@@ -1,11 +1,19 @@
 import { STAGE_LABELS, type StageOverview } from "../../types";
 import { StateIcon, type StepState } from "../../components/ui/StateIcon";
+import { STEP, STEP_TOP, STEPS, stepName, stepWhy } from "../deploy/ui";
 
 const ICON: Record<StageOverview["state"], StepState> = {
   queued: "todo",
   running: "running",
   done: "done",
   failed: "failed",
+};
+/** Each stage state's cell tint. */
+const CELL: Record<StageOverview["state"], string> = {
+  done: "bg-accent-2-100",
+  failed: "bg-[var(--dv-danger-bg)]",
+  running: "bg-accent-100",
+  queued: "",
 };
 
 function stageWhy({ total, state }: StageOverview): string {
@@ -23,9 +31,15 @@ function StageFocus({
 }) {
   const running = stage.running_listing;
   const focus = running ?? stage.attention_listing;
-  if (focus === null) return <div className="dv-step__why">{stageWhy(stage)}</div>;
+  if (focus === null) {
+    return <div className={`${stepWhy(false)} phone:col-span-full`}>{stageWhy(stage)}</div>;
+  }
   return (
-    <button type="button" className="batch-stage__current" onClick={() => onOpenListing(focus)}>
+    <button
+      type="button"
+      className="justify-start p-0 [border:0] [background:transparent] text-left text-accent-800 [font:700_11.5px/1.3_var(--font-body)] hover:text-accent-600 phone:col-span-full"
+      onClick={() => onOpenListing(focus)}
+    >
       {`${running === null ? "Attention" : "Running"} · `}
       {focus} →
     </button>
@@ -40,12 +54,14 @@ function AggregateStage({
   onOpenListing: (listing: string) => void;
 }) {
   return (
-    <div className={`dv-step batch-stage batch-stage--${stage.state}`}>
-      <div className="dv-step__top">
+    <div
+      className={`${STEP} min-w-0 ${CELL[stage.state]} phone:grid-cols-[minmax(0,1fr)_auto] phone:items-center phone:gap-x-2 phone:p-[10px]`}
+    >
+      <div className={`${STEP_TOP} phone:min-w-0`}>
         <StateIcon state={ICON[stage.state]} />
-        <span className="dv-step__name">{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
+        <span className={stepName(false)}>{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
       </div>
-      <div className="batch-stage__count tabular-nums">
+      <div className="mt-1 text-lg leading-[1] font-bold tabular-nums phone:text-base">
         {stage.completed}/{stage.total}
       </div>
       <StageFocus stage={stage} onOpenListing={onOpenListing} />
@@ -66,9 +82,9 @@ export function BatchAggregateStages({
         Overall run stages
       </span>
       {stages.length === 0 ? (
-        <p className="batch-aggregate__empty">No stages were returned by the plan.</p>
+        <p className="m-0 text-md text-ink-soft">No stages were returned by the plan.</p>
       ) : (
-        <div className="dv-steps batch-aggregate__steps">
+        <div className={`${STEPS} batch-aggregate__steps`}>
           {stages.map((stage) => (
             <AggregateStage key={stage.stage} stage={stage} onOpenListing={onOpenListing} />
           ))}

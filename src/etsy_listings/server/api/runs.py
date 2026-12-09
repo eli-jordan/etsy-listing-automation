@@ -26,7 +26,7 @@ from etsy_listings.core.application.deploy.registry import (
 )
 from etsy_listings.core.application.deploy.run_view import RunDelta
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import Refusal, refusals
+from etsy_listings.server.api.refusal_status import Refusal, RunConflict, refusals, run_conflict
 from etsy_listings.server.api.schemas import (
     ApplyRunDetail,
     ApplyRunSummary,
@@ -37,7 +37,6 @@ from etsy_listings.server.api.schemas import (
     ListingPlanRequest,
     PlanRunDetail,
     PlanRunSummary,
-    RunConflict,
     RunDetail,
     RunSummary,
     WorkspaceApplyRequest,
@@ -120,7 +119,7 @@ def create_run(request: Request, body: CreateRunRequest) -> RunSummary | JSONRes
     deployments = _deployments(request)
     result = deployments.submit(_run_command(request, body))
     if isinstance(result, Conflict):
-        return JSONResponse(status_code=409, content={"active_run": result.active_run})
+        return run_conflict(result.active_run, "A deploy is already running for these listings.")
     return _summary(result, deployments)
 
 

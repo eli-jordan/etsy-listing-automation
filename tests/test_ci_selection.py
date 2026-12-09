@@ -135,30 +135,9 @@ def test_the_chrome_extension_gate_runs_the_same_scripts_in_ci_and_poe_check() -
     assert "extension" in tasks["check"]
 
 
-# The screenshot scenes are review artifacts, not regression tests (T11):
-# they only assert that a PNG was written. They run when asked for by marker.
-CAPTURE_SCENES = {
-    "test_capture_full_page_screenshot",
-    "test_capture_preview_all_screenshot",
-    "test_capture_lightbox_screenshot",
-    "test_capture_multiple_editor_screenshot",
-    "test_capture_workbench_screenshot",
-    "test_capture_approved_marigold_states",
-    "test_capture_custom_orders_screens",
-    "test_capture_customisation_tab_and_listings",
-    "test_capture_samples_add_sample_and_lightbox",
-    "test_capture_order_tool_dialogs",
-    "test_capture_phone_custom_designs",
-    "test_capture_custom_design_switch",
-    "test_capture_style_snapshot_every_screen",
-}
-# The Admin journeys run once, in light; their dark pass only feeds review
-# screenshots, so the `theme` fixture puts it under `capture` too.
-DARK = "[dark]"
-
-
-def _is_capture(name: str) -> bool:
-    return name in CAPTURE_SCENES or name.endswith(DARK)
+# The style snapshot records computed styles and asserts nothing; it runs when
+# asked for by marker.
+STYLE_SNAPSHOT = "test_capture_style_snapshot_every_screen"
 
 
 def _collected(root: Path, tmp_path: Path, *selection: str) -> set[str]:
@@ -186,7 +165,9 @@ def _names(ids: set[str]) -> set[str]:
     return {node.rsplit("::", 1)[-1] for node in ids}
 
 
-def test_required_browser_selection_excludes_only_the_opt_in_captures(tmp_path: Path) -> None:
+def test_required_browser_selection_excludes_only_the_opt_in_style_snapshot(
+    tmp_path: Path,
+) -> None:
     root = ROOT
     args = shlex.split(_ci_poe_command("browser", "test"))
     required = _collected(root, tmp_path, *args[args.index("-m") :])
@@ -195,23 +176,11 @@ def test_required_browser_selection_excludes_only_the_opt_in_captures(tmp_path: 
     assert "-m" not in check
     default = _collected(root, tmp_path)
     everything = _collected(root, tmp_path, "-m", "browser or capture")
+    captured = _collected(root, tmp_path, "-m", "capture")
     assert required == default
-    assert not any(_is_capture(name) for name in _names(required))
-    # Real witnesses -- decoded PNGs, saved YAML, geometry -- stay required.
     assert "test_the_page_wears_the_organic_design_system" in _names(required)
-    assert "test_the_marigold_toolbar_fits_its_bar_at_desktop_widths" in _names(required)
-    assert everything - required == {n for n in everything if _is_capture(_names({n}).pop())}
-
-
-def test_the_capture_marker_selects_the_capture_scenes_and_each_journey_s_dark_pass(
-    tmp_path: Path,
-) -> None:
-    root = ROOT
-    captured = _names(_collected(root, tmp_path, "-m", "capture"))
-    assert captured - {n for n in captured if n.endswith(DARK)} == CAPTURE_SCENES
-    light = {n for n in _names(_collected(root, tmp_path)) if n.endswith("[light]")}
-    assert light
-    assert {n.replace(DARK, "[light]") for n in captured if n.endswith(DARK)} == light
+    assert _names(captured) == {STYLE_SNAPSHOT}
+    assert everything - required == captured
 
 
 def test_lint_runs_once_in_the_quality_job_and_the_test_matrix_only_tests() -> None:

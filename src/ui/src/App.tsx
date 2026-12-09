@@ -21,10 +21,9 @@ import { useTemplateReadiness } from "./hooks/useTemplateReadiness";
 import {
   useTemplateSession,
   type TemplateLoad,
-  type TemplateSaveState,
   type TemplateSession,
 } from "./hooks/useTemplateSession";
-import { SavedAgo } from "./pages/editor/SavedAgo";
+import { SaveState, type SaveStatus } from "./components/ui/SaveState";
 import { useIsPhone } from "./phone/usePhone";
 import { queryClient, useData } from "./shell/query";
 import type {
@@ -151,27 +150,29 @@ function TemplateCrumb({
   );
 }
 
-function SaveStatus({
+/** The template's save indicator; a conflict shows its message beside the Reload button. */
+function TemplateSave({
   save,
   load,
   catalogState,
 }: {
-  save: TemplateSaveState;
+  save: SaveStatus;
   load: TemplateLoad;
   catalogState: CatalogState;
-}): ReactNode {
-  if (save.kind === "saved") {
-    return (
-      <span className="page-head__saved">
-        <span className="page-head__dot" aria-hidden="true" />
-        <SavedAgo savedAt={save.savedAt} />
-      </span>
-    );
-  }
-  if (save.kind === "saving") return "Saving…";
-  if (save.kind === "failed" || save.kind === "conflict") return save.message;
-  if (load === "error") return "failed to load template config";
-  return catalogState === "error" ? "failed to load templates" : "";
+}) {
+  return <SaveState status={templateStatus(save, load, catalogState)} />;
+}
+
+function templateStatus(
+  save: SaveStatus,
+  load: TemplateLoad,
+  catalogState: CatalogState,
+): SaveStatus {
+  if (save.kind === "conflict") return { kind: "error", message: save.message };
+  if (save.kind !== "idle") return save;
+  if (load === "error") return { kind: "error", message: "failed to load template config" };
+  if (catalogState === "error") return { kind: "error", message: "failed to load templates" };
+  return save;
 }
 
 interface ChipState {
@@ -213,8 +214,8 @@ function PhoneHeader({
         contentsAndSaveState={
           <>
             <span className="app__meta">{crumbSummary(selected, chip.config)}</span>
-            <span className="app__status" role="status">
-              <SaveStatus save={session.save} load={session.load} catalogState={catalogState} />
+            <span className="app__status">
+              <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
             </span>
           </>
         }
@@ -240,8 +241,8 @@ function CalibratorHeader(props: HeaderProps) {
       {selected && <TemplateCrumb selected={selected} {...chip} rename={rename} />}
 
       <div className="app__actions">
-        <p className="app__status" role="status">
-          <SaveStatus save={session.save} load={session.load} catalogState={catalogState} />
+        <p className="app__status">
+          <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
         </p>
         {session.save.kind === "conflict" && (
           <button onClick={session.reload}>Reload template</button>
@@ -252,7 +253,7 @@ function CalibratorHeader(props: HeaderProps) {
 }
 
 function unsavedLabelsFailure({ save, config, saved }: TemplateSession): string | null {
-  if (save.kind !== "failed" && save.kind !== "conflict") return null;
+  if (save.kind !== "error" && save.kind !== "conflict") return null;
   const waiting = JSON.stringify(config?.labels) !== JSON.stringify(saved?.labels);
   return waiting ? save.message : null;
 }
@@ -494,7 +495,7 @@ export function CalibratorPage() {
           {templateName && session.load === "ready" && config && (
             <PositionedListingsNote
               templateName={templateName}
-              savedAt={save.kind === "saved" ? save.savedAt : null}
+              savedAt={save.kind === "saved" ? (save.savedAt ?? null) : null}
             />
           )}
           {templateName && session.load === "ready" && config && (

@@ -158,12 +158,14 @@ describe("MessagesTab", () => {
           revision: "absent",
         }),
         "Hello {buyer_first_name}",
+        undefined,
       ),
     );
     expect(save).not.toHaveBeenCalled();
-    expect(
-      screen.getByText("Saved in common-copy/follow_up_messages/shipped.md"),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText("common-copy/follow_up_messages/shipped.md").length).toBeGreaterThan(
+      0,
+    );
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reset to the default" })).toBeInTheDocument();
   });
 
@@ -178,7 +180,7 @@ describe("MessagesTab", () => {
     fireEvent.change(text, { target: { value: "Hello" } });
     fireEvent.blur(text);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("changed on disk");
+    expect(await screen.findByText(/changed on disk/)).toBeInTheDocument();
   });
 
   it("takes each message's text from the common-copy file picked for it", async () => {
@@ -216,7 +218,7 @@ describe("MessagesTab", () => {
       screen.getByRole("button", { name: "New common-copy file from this text" }),
     );
 
-    expect(made).toHaveBeenCalledWith("follow-ups", "shipped", SHIPPED);
+    expect(made).toHaveBeenCalledWith("follow-ups", "shipped", SHIPPED, undefined);
     await waitFor(() =>
       expect(lastFollowUps()).toEqual({
         shipped: { ref: "common-copy/follow_up_messages/shipped-3.md" },
@@ -238,11 +240,11 @@ describe("MessagesTab", () => {
     fireEvent.change(text, { target: { value: "Hi {oops}" } });
     fireEvent.blur(text);
 
+    expect(await screen.findByText("no follow-up fills {oops}")).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
-        "no follow-up fills {oops}",
+      expect(screen.getByRole("alert")).toHaveTextContent(
         "unknown placeholder {oops}; use one of {buyer_first_name}",
-      ]),
+      ),
     );
     expect(save).not.toHaveBeenCalled();
   });

@@ -1,26 +1,19 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
+import { describe, expect, it } from "vitest";
+import { ApiError } from "./client";
 import {
-  CustomListingsApiError,
   listProofModels,
   modelInfo,
   styleReferenceUrl,
   uploadStyleReference,
 } from "./customListings";
-import { ok } from "../test/api";
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+import { fakeApi, refusal } from "../test/api";
 
 describe("listProofModels", () => {
   it("answers each model with its label, why and price in dollars", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(
-      ok([
-        { id: "nano-banana-2.1", cost: "0.03" },
-        { id: "new-model", cost: null },
-      ]),
-    );
+    fakeApi().on("GET", "/api/proof-models", () => [
+      { id: "nano-banana-2.1", cost: "0.03" },
+      { id: "new-model", cost: null },
+    ]);
 
     await expect(listProofModels()).resolves.toEqual([
       {
@@ -35,25 +28,21 @@ describe("listProofModels", () => {
 });
 
 describe("uploadStyleReference", () => {
-  it("sends the file and answers the ref to save", async () => {
-    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok({ ref: "./style-reference.png" }));
+  const route = "/api/listings/{name}/style-reference";
+
+  it("puts the file on the listing and answers the ref to save", async () => {
+    const server = fakeApi().on("PUT", route, () => ({ ref: "./style-reference.png" }));
     const file = new File(["x"], "badge.png", { type: "image/png" });
 
     await expect(uploadStyleReference("pet tee", file)).resolves.toBe("./style-reference.png");
-    const [path, init] = put.mock.calls[0] as unknown as [string, { body: FormData }];
-    expect(path).toBe("/api/listings/{name}/style-reference");
-    expect(init.body.get("file")).toBe(file);
+    expect(server.sent("PUT", "/api/listings/pet%20tee/style-reference")).toHaveLength(1);
   });
 
   it("says why the server refused the file", async () => {
-    vi.spyOn(api, "PUT").mockResolvedValue({
-      data: undefined,
-      error: { detail: "a style reference must be a PNG or JPEG" },
-      response: new Response(null, { status: 422 }),
-    } as never);
+    fakeApi().on("PUT", route, () => refusal(422, "a style reference must be a PNG or JPEG"));
 
-    await expect(uploadStyleReference("pet", new File(["x"], "a.gif"))).rejects.toEqual(
-      new CustomListingsApiError("a style reference must be a PNG or JPEG"),
+    await expect(uploadStyleReference("pet", new File(["x"], "a.gif"))).rejects.toThrow(
+      new ApiError(422, "a style reference must be a PNG or JPEG"),
     );
   });
 });

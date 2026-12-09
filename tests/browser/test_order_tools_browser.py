@@ -1,12 +1,9 @@
 """The order page's tools through the built SPA: the Design editor runs an edit against the
-scripted T3 host and the new version becomes current. The `capture` journey only writes the
-Design editor and Mockup review screenshots at 1280x800 (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so
-it is opt-in: `uv run pytest -m capture` runs it."""
+scripted T3 host and the new version becomes current."""
 
 from __future__ import annotations
 
 import itertools
-import os
 import threading
 from datetime import timedelta
 from pathlib import Path
@@ -25,7 +22,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
 from tests.support.clients import FakeClients
-from tests.support.orders import BOARD, seed_custom_orders, use_folded_shirt_photos
+from tests.support.orders import seed_custom_orders
 from tests.support.t3 import LINK, DesignAgent, key_design, turn_finished
 
 pytestmark = pytest.mark.browser
@@ -34,12 +31,8 @@ AGENT_WAIT_SECONDS = 60
 
 
 @pytest.fixture
-def workspace_root(workspace_root: Path, request: pytest.FixtureRequest) -> Path:
-    if request.node.get_closest_marker("capture"):
-        use_folded_shirt_photos(workspace_root)
-        seed_custom_orders(workspace_root, BOARD)
-    else:
-        seed_custom_orders(workspace_root)
+def workspace_root(workspace_root: Path) -> Path:
+    seed_custom_orders(workspace_root)
     settings = workspace_root / "settings.yaml"
     document = (
         (yaml.safe_load(settings.read_text(encoding="utf-8")) or {}) if settings.exists() else {}
@@ -110,26 +103,3 @@ def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(
     assert (order.status, order.current_version) == ("awaiting_review", "v4")
     editor.get_by_role("button", name="Done").click()
     page.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
-
-
-@pytest.mark.capture
-def test_capture_order_tool_dialogs(browser_type, calibrator_server: str, tmp_path: Path) -> None:
-    destination = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
-    destination.mkdir(parents=True, exist_ok=True)
-    # Reduced motion skips the dialog's opening fade, which would show the page through it.
-    context = browser_type.new_context(
-        viewport={"width": 1280, "height": 800}, reduced_motion="reduce"
-    )
-    page = context.new_page()
-    for name, receipt, pill in (
-        ("order-design-editor", orders.REVISION, "Edit design"),
-        ("order-mockup", orders.PICK, "Edit mockup"),
-    ):
-        page.goto(f"{calibrator_server}/orders/{receipt}")
-        page.get_by_role("heading", level=1).wait_for()
-        page.get_by_role("button", name=pill).click()
-        page.get_by_role("dialog").wait_for()
-        # The order page holds its event stream open, so the network never goes idle.
-        page.wait_for_function("[...document.images].every((image) => image.complete)")
-        page.screenshot(path=str(destination / f"{name}.png"))
-    context.close()

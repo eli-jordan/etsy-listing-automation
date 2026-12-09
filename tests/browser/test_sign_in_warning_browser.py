@@ -3,13 +3,11 @@
 
 Wiring only: the warning and the Etsy row's sub-line on the desktop, the chip's dot on a phone.
 The day counts and the cases further off are Vitest's (``AdminPage.test.tsx``) and the API's
-(``tests/server/behaviour/test_shop_api.py``). ``PUSH_SCREENSHOT_DIR`` saves the review
-screenshots.
+(``tests/server/behaviour/test_shop_api.py``).
 """
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -63,13 +61,6 @@ def app_options(workspace_root: Path) -> dict[str, Any]:
     return {"clients": clients.factories()}
 
 
-def capture(page, name: str) -> None:
-    if directory := os.environ.get("PUSH_SCREENSHOT_DIR"):
-        target = Path(directory)
-        target.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(target / f"{name}.png"))
-
-
 def test_connected_shops_warns_that_the_etsy_sign_in_ends(
     page, expect, calibrator_server: str
 ) -> None:
@@ -80,7 +71,6 @@ def test_connected_shops_warns_that_the_etsy_sign_in_ends(
     expect(warning).to_contain_text("in 11 days. Orders stop syncing after that.")
     expect(warning.locator("code")).to_have_text("etsy-listings auth")
     expect(page.get_by_test_id("connection-etsy")).to_contain_text("Sign-in ends ")
-    capture(page, "sign-in-warning-desktop")
 
 
 def test_the_phone_chip_carries_the_warning_dot(
@@ -93,6 +83,5 @@ def test_the_phone_chip_carries_the_warning_dot(
         chip = page.get_by_role("link", name="Connected shops")
         expect(chip.get_by_role("img", name="Needs attention")).to_be_visible()
         expect(page.get_by_role("alert")).to_contain_text("in 11 days")
-        capture(page, "sign-in-warning-phone")
     finally:
         context.close()

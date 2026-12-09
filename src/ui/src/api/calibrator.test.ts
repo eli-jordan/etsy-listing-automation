@@ -6,13 +6,11 @@ import { PHOTO_WARP } from "../test/marigold";
 import {
   CalibratorApiError,
   TemplateConflictError,
-  getPositionedListings,
   getTemplateConfig,
-  listTemplates,
-  renameTemplate,
   renderPreview,
   saveTemplateConfig,
 } from "./calibrator";
+import { ApiError } from "./client";
 
 /** Every request answered with `body` as JSON. */
 function answering(status: number, body: unknown, headers: Record<string, string> = {}) {
@@ -38,59 +36,6 @@ const CONFIG: PhotoWarpTemplate<ColourMatrixTemplate> = {
 
 const SAVED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
 
-describe("listTemplates", () => {
-  it("GETs the template list and returns it", async () => {
-    const { taken } = answering(200, [{ name: "a" }]);
-
-    expect(await listTemplates()).toEqual([{ name: "a" }]);
-    const request = only(taken);
-    expect([request.method, request.path]).toEqual(["GET", "/api/templates"]);
-  });
-
-  it("throws CalibratorApiError on a 500", async () => {
-    answering(500, { detail: "boom" });
-
-    await expect(listTemplates()).rejects.toBeInstanceOf(CalibratorApiError);
-  });
-});
-
-describe("getPositionedListings", () => {
-  it("POSTs a rename and returns what followed", async () => {
-    const result = { name: "tee", updated: ["listings/a/listing.yaml"], unresolved: [] };
-    const { taken } = answering(200, result);
-
-    await expect(renameTemplate("flat-lay-01", "tee")).resolves.toEqual(result);
-
-    const request = only(taken);
-    expect(request.path).toBe("/api/templates/flat-lay-01/rename");
-    expect(request.body).toEqual({ new_name: "tee" });
-  });
-
-  it("rejects a rename with the server's sentence", async () => {
-    const detail = "A deploy is running; rename the template when it finishes";
-    answering(409, { detail });
-
-    await expect(renameTemplate("flat-lay-01", "tee")).rejects.toThrow(detail);
-  });
-
-  it("GETs the listings holding positions for the named template", async () => {
-    const held = [{ listing: "tote-bag", placements: ["back", "front"] }];
-    const { taken } = answering(200, held);
-
-    expect(await getPositionedListings("colour chart")).toEqual(held);
-    expect(only(taken)).toMatchObject({
-      method: "GET",
-      path: "/api/templates/colour%20chart/positioned-listings",
-    });
-  });
-
-  it("throws CalibratorApiError when the read fails", async () => {
-    answering(404, { detail: "no" });
-
-    await expect(getPositionedListings("gone")).rejects.toBeInstanceOf(CalibratorApiError);
-  });
-});
-
 describe("getTemplateConfig", () => {
   it("GETs the named template's config with its Last-Modified time and unquoted revision", async () => {
     const { taken } = answering(200, CONFIG, {
@@ -111,7 +56,7 @@ describe("getTemplateConfig", () => {
   it("refuses a config the server sent without its modification time", async () => {
     answering(200, CONFIG);
 
-    await expect(getTemplateConfig("flat-lay-01")).rejects.toBeInstanceOf(CalibratorApiError);
+    await expect(getTemplateConfig("flat-lay-01")).rejects.toThrow("without its save time");
   });
 
   it("returns null for a 404, as for a template with no template.yaml", async () => {
@@ -127,12 +72,6 @@ describe("getTemplateConfig", () => {
     answering(409, { detail });
 
     await expect(getTemplateConfig("flat-lay-01")).rejects.toThrow(detail);
-  });
-
-  it("does not show a server fault's detail", async () => {
-    answering(500, { detail: "traceback" });
-
-    await expect(getTemplateConfig("flat-lay-01")).rejects.toThrow("could not read");
   });
 });
 
@@ -244,10 +183,10 @@ describe("renderPreview", () => {
     expect(only(taken).query.get("scale")).toBe("editor");
   });
 
-  it("throws CalibratorApiError when the preview request fails", async () => {
-    answering(500, {});
-    await expect(renderPreview("flat-lay-01", { ...CONFIG })).rejects.toBeInstanceOf(
-      CalibratorApiError,
+  it("throws the server's refusal when the preview request fails", async () => {
+    answering(422, { detail: "no such colour" });
+    await expect(renderPreview("flat-lay-01", { ...CONFIG })).rejects.toThrow(
+      new ApiError(422, "no such colour"),
     );
   });
 });

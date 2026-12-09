@@ -330,8 +330,8 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
       )}
 
       {list && orders.length === 0 && (
-        <div className="bc-empty">
-          <p className="bc-empty__title">No orders yet</p>
+        <div className="flex flex-col items-start gap-2 py-6">
+          <p className="m-0 text-lg font-bold">No orders yet</p>
           <p className="text-ink-soft text-sm">
             Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
             note when it ships, a check-in once it arrives, and a review request if the buyer is

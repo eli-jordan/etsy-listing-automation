@@ -290,7 +290,7 @@ thread per run**. It never uses the
 plan/apply worker thread, so AI work and deploys don't block each other.
 
 ```
-POST /api/ai/runs {listing, draft_brief} -> 202 AiRunSummary | 409 {active_run} | 409 {reason}
+POST /api/ai/runs {listing, draft_brief} -> 202 AiRunSummary | 409 {detail, active_run} | 409 {detail}
 GET /api/ai/runs?listing= the listing's current or most recent run, or 404
 GET /api/ai/runs/{id} AiRunDetail: phase, steps, events so far
 GET /api/ai/runs/{id}/events text/event-stream; replays after Last-Event-ID

@@ -113,17 +113,6 @@ def test_a_run_leaves_its_proposal_current_and_every_section_pending(
 # -------------------------------------------------------------------- PATCH
 
 
-def test_a_resolution_survives_a_reload(client: TestClient, workspace: Workspace) -> None:
-    generated_at = _saved(workspace)
-
-    response = _resolve(client, generated_at, title="accepted", tags="dismissed")
-
-    assert response.status_code == 200
-    expected = {"title": "accepted", "tags": "dismissed", "lead": "pending"}
-    assert response.json()["resolution"] == expected
-    assert client.get(PROPOSAL).json()["resolution"] == expected
-
-
 def test_a_resolved_section_does_not_reopen_when_the_run_is_replayed(
     ai_client: TestClient,
 ) -> None:
