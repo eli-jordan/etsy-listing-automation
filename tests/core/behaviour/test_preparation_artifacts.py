@@ -1,19 +1,53 @@
 from __future__ import annotations
 
+import hashlib
+import io
+import json
+import os
+import subprocess
+import sys
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from threading import Event
+
 import numpy as np
 import pytest
+from PIL import Image
 
+from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.preparation import artifacts
 from etsy_listings.core.preparation.artifacts import (
+    ArtifactError,
     Artifacts,
     Manifest,
     PreparationInputs,
     Provenance,
     PublishOptions,
+    StalePreparationError,
+)
+from etsy_listings.core.preparation.numerics import (
+    Evidence,
+    EvidenceIdentity,
+    Placement,
+    plan_crop,
+    prepare,
+)
+from etsy_listings.core.render import (
+    MarigoldAppearance,
+    MaterialLayer,
+    load_template_config,
+    render_marigold_scene,
 )
 from etsy_listings.core.workspace import Workspace
-from etsy_listings.core.workspace.calibration import CalibrationStore
+from etsy_listings.core.workspace.calibration import (
+    AutomaticMask,
+    CalibrationStore,
+    MaskPhotoMismatchError,
+)
+from etsy_listings.core.workspace.trees import remove_tree
 
-from tests.support.marigold import material_maps, preparation_inputs
+from tests.support.marigold import material_maps, preparation_inputs, rewrite_map_manifest
 
 
 @pytest.fixture
@@ -70,9 +104,6 @@ def test_cleanup_cannot_remove_a_generation_while_publication_is_validating(
 def test_malformed_manifest_structures_report_an_actionable_readiness(
     store: Artifacts, document
 ) -> None:
-    import hashlib
-    import json
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     path = store.workspace.template_map_manifest("shirt", generation.generation_id)
@@ -133,8 +164,6 @@ def test_old_generation_is_retained_by_alias_readers(
 def test_stale_publication_and_crash_before_pointer_preserve_the_current_generation(
     store: Artifacts,
 ) -> None:
-    from etsy_listings.core.preparation.artifacts import StalePreparationError
-
     inputs = preparation_inputs()
     first = _publish(store, inputs)
     changed = inputs.model_copy(
@@ -163,8 +192,6 @@ def test_stale_publication_and_crash_before_pointer_preserve_the_current_generat
 def test_shared_colour_dimensions_and_all_placement_completeness_are_mandatory(
     store: Artifacts,
 ) -> None:
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs(("left", "right"))
     with pytest.raises(ArtifactError, match="exact"):
         store.publish("shirt", inputs, {"left": material_maps()}, current_inputs=lambda: inputs)
@@ -184,11 +211,6 @@ def test_shared_colour_dimensions_and_all_placement_completeness_are_mandatory(
 def test_saved_readiness_reuses_durable_evidence_identity_without_runtime_or_cache(
     workspace_root,
 ) -> None:
-    from PIL import Image
-
-    from etsy_listings.core.render import load_template_config
-    from etsy_listings.core.workspace.trees import remove_tree
-
     workspace = Workspace.discover(root_override=workspace_root)
     workspace.template_dir("shirt").mkdir()
     Image.new("RGB", (16, 16), "navy").save(workspace.template_scene_image("shirt"))
@@ -227,11 +249,6 @@ def test_saved_readiness_reuses_durable_evidence_identity_without_runtime_or_cac
     "damage", ["unsupported_schema", "extent", "placement_set", "numerical_checksum"]
 )
 def test_invalid_generations_are_refused_as_one_complete_set(store: Artifacts, damage) -> None:
-    import hashlib
-    import json
-
-    from tests.support.marigold import rewrite_map_manifest
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     path = store.workspace.template_map_manifest("shirt", generation.generation_id)
@@ -262,13 +279,6 @@ def test_invalid_generations_are_refused_as_one_complete_set(store: Artifacts, d
 def test_malicious_array_headers_are_rejected_before_numpy_can_allocate(
     store: Artifacts, monkeypatch
 ) -> None:
-    import hashlib
-    import io
-    import json
-    import zipfile
-
-    from tests.support.marigold import rewrite_map_manifest
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     archive = store.workspace.template_map_file("shirt", generation.generation_id, None)
@@ -310,8 +320,6 @@ def test_malicious_array_headers_are_rejected_before_numpy_can_allocate(
 def test_publication_refuses_nonfinite_or_out_of_bounds_maps(
     store: Artifacts, field, value
 ) -> None:
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs()
     maps = material_maps()
     getattr(maps, field).flat[0] = value
@@ -323,10 +331,6 @@ def test_publication_refuses_nonfinite_or_out_of_bounds_maps(
 def test_prepared_rendering_in_a_fresh_cpu_process_cannot_import_models(
     store: Artifacts, workspace_root
 ) -> None:
-    import json
-    import subprocess
-    import sys
-
     inputs = preparation_inputs()
     _publish(store, inputs)
     probe = """
@@ -409,14 +413,6 @@ def test_reader_lease_releases_after_the_renderer_raises_its_own_error(store: Ar
 def test_small_placement_on_a_large_photo_prepares_and_publishes_invisible_coordinates_safely(
     store: Artifacts,
 ) -> None:
-    from etsy_listings.core.preparation.numerics import (
-        Evidence,
-        EvidenceIdentity,
-        Placement,
-        plan_crop,
-        prepare,
-    )
-
     box = np.array([[240, 240], [272, 240], [272, 272], [240, 272]], np.float32)
     crop = plan_crop(box, (512, 512))
     width, height = crop.prediction_size
@@ -454,11 +450,6 @@ def test_small_placement_on_a_large_photo_prepares_and_publishes_invisible_coord
 
 @pytest.mark.parametrize("damage", ["photo", "same_photo", "missing", "missing_edited", "corrupt"])
 def test_explicit_photo_reset_capture_only_bypasses_photo_mismatch(workspace_root, damage) -> None:
-    from PIL import Image
-
-    from etsy_listings.core.render import load_template_config
-    from etsy_listings.core.workspace.calibration import AutomaticMask, MaskPhotoMismatchError
-
     workspace = Workspace.discover(root_override=workspace_root)
     workspace.template_dir("shirt").mkdir()
     photo = workspace.template_scene_image("shirt")
@@ -497,8 +488,6 @@ def test_explicit_photo_reset_capture_only_bypasses_photo_mismatch(workspace_roo
 
 
 def _damage_saved_inputs(workspace: Workspace, damage: str) -> None:
-    from PIL import Image
-
     damages = {
         "photo": lambda: Image.new("RGB", (16, 16), "red").save(
             workspace.template_scene_image("shirt")
@@ -516,8 +505,6 @@ def _damage_saved_inputs(workspace: Workspace, damage: str) -> None:
 def _assert_photo_reset(store: Artifacts, damage: str, checksum: str) -> None:
     """A reset clears the masks of a replaced photo, keeps those of the same
     photo, and refuses anything else that is wrong."""
-    from etsy_listings.core.errors import UserFacingError
-
     if damage in ("photo", "same_photo"):
         expected = "0" * 64 if damage == "photo" else checksum
         assert (
@@ -532,8 +519,6 @@ def _assert_photo_reset(store: Artifacts, damage: str, checksum: str) -> None:
 def test_validate_inputs_enforces_last_accepted_aggregate_height_without_allocating(
     store: Artifacts, monkeypatch, height, accepted
 ) -> None:
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs(tuple(f"placement-{i}" for i in range(8)), (1024, height))
 
     def forbidden(*args, **kwargs):
@@ -554,8 +539,6 @@ def test_validate_inputs_enforces_last_accepted_aggregate_height_without_allocat
 def test_validate_inputs_refuses_invalid_dimensions_even_for_unchecked_inputs(
     store: Artifacts, size
 ):
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs()
     inputs = inputs.model_copy(
         update={"photo": inputs.photo.model_copy(update={"width": size[0], "height": size[1]})}
@@ -565,8 +548,6 @@ def test_validate_inputs_refuses_invalid_dimensions_even_for_unchecked_inputs(
 
 
 def test_validate_inputs_refuses_known_ten_placement_2048_generation(store: Artifacts):
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs(tuple(f"placement-{i}" for i in range(10)), (2048, 2048))
     with pytest.raises(ArtifactError, match="allocation budget"):
         store.validate_inputs(inputs)
@@ -578,8 +559,6 @@ def test_validate_inputs_accepts_exact_axis_and_photo_pixel_limits(store: Artifa
 
 def test_interactive_publication_uses_lossless_stored_arrays(store: Artifacts) -> None:
     """Full-resolution edit maps must not pay DEFLATE CPU cost twice."""
-    import zipfile
-
     inputs = preparation_inputs()
     maps = material_maps()
     generation = store.publish("shirt", inputs, {None: maps}, current_inputs=lambda: inputs)
@@ -600,8 +579,6 @@ def test_interactive_publication_uses_lossless_stored_arrays(store: Artifacts) -
 
 
 def test_inspection_validates_changed_or_removed_maps_after_a_warm_read(store: Artifacts) -> None:
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     assert store.inspect("shirt", inputs).generation_id == generation.generation_id
@@ -618,8 +595,6 @@ def test_inspection_validates_changed_or_removed_maps_after_a_warm_read(store: A
 
 
 def test_acquisition_rejects_corruption_after_warm_generation_reads(store: Artifacts) -> None:
-    from etsy_listings.core.preparation.artifacts import ArtifactError
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     with store.acquire("shirt", inputs) as acquired:
@@ -657,10 +632,6 @@ def test_unchanged_placements_can_be_reused_while_the_generation_stays_leased(
 
 
 def test_compact_maps_roundtrip_at_their_photo_origin_and_hash_the_extent(store: Artifacts) -> None:
-    from dataclasses import replace
-
-    from etsy_listings.core.render import MarigoldAppearance, MaterialLayer, render_marigold_scene
-
     inputs = preparation_inputs(size=(32, 32))
     maps = replace(material_maps(), origin=(8, 8), photo_size=(32, 32))
     generation = store.publish("shirt", inputs, {None: maps}, current_inputs=lambda: inputs)
@@ -690,12 +661,6 @@ def test_compact_maps_roundtrip_at_their_photo_origin_and_hash_the_extent(store:
 def test_reusing_maps_does_not_hold_template_lock_during_archive_read(
     store: Artifacts, monkeypatch
 ) -> None:
-    import os
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    from etsy_listings.core.preparation import artifacts
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     path = store.workspace.template_map_file("shirt", generation.generation_id, None)
@@ -744,8 +709,6 @@ def test_reusing_maps_does_not_hold_template_lock_during_archive_read(
 def test_a_current_pointer_refuses_its_schema_apart_from_its_shape(
     store: Artifacts, change, reason
 ) -> None:
-    import json
-
     inputs = preparation_inputs()
     _publish(store, inputs)
     path = store.workspace.template_map_current("shirt")

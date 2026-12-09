@@ -1,9 +1,16 @@
 import hashlib
+import subprocess
+import sys
 
 import numpy as np
 import pytest
 
-from etsy_listings.core.preparation.predictions import PredictionError, read_prediction
+from etsy_listings.core.preparation.predictions import (
+    PredictionError,
+    cache_path,
+    read_prediction,
+    validate_prediction_file,
+)
 
 
 def test_validated_prediction_requires_safe_numeric_shape_and_checksum(tmp_path):
@@ -53,16 +60,11 @@ def test_unsafe_numeric_artifacts_are_refused(tmp_path, array, reason):
     ],
 )
 def test_cache_paths_refuse_escapes_and_unexpected_files(tmp_path, relative):
-    from etsy_listings.core.preparation.predictions import cache_path
-
     with pytest.raises(PredictionError):
         cache_path(tmp_path, relative, suffix=".png")
 
 
 def test_prediction_loading_imports_no_model_runtime(tmp_path):
-    import subprocess
-    import sys
-
     result = subprocess.run(
         [
             sys.executable,
@@ -79,8 +81,6 @@ def test_prediction_loading_imports_no_model_runtime(tmp_path):
 
 
 def test_warm_file_validation_detects_prediction_replacement(tmp_path):
-    from etsy_listings.core.preparation.predictions import validate_prediction_file
-
     path = tmp_path / "depth.npz"
     np.savez(path, prediction=np.full((1, 8, 12, 1), 0.5, dtype=np.float32))
     checksum = hashlib.sha256(path.read_bytes()).hexdigest()
