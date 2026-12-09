@@ -278,3 +278,37 @@ it("clears pending for the departing template without clearing the new template"
   unmount();
   expect(listeners.second).toHaveBeenLastCalledWith(false);
 });
+
+it("needs no pending listener to hold off or to fail", async () => {
+  const { spy, fail } = heldRenders();
+  const { result, rerender } = renderHook(
+    ({ body }: { body: Body | null }) => usePreview("lifestyle-01", body, "bundled-grid"),
+    { initialProps: { body: null as Body | null } },
+  );
+  await debounce();
+  expect(spy).not.toHaveBeenCalled();
+
+  rerender({ body: BODY });
+  await debounce();
+  await fail(0);
+  expect(result.current).toBeNull();
+});
+
+it("tells its pending listener when it holds off and when a request fails", async () => {
+  const { fail } = heldRenders();
+  const onPending = vi.fn();
+  const { rerender } = renderHook(
+    ({ body }: { body: Body | null }) =>
+      usePreview("lifestyle-01", body, "bundled-grid", false, onPending),
+    { initialProps: { body: BODY as Body | null } },
+  );
+  expect(onPending).toHaveBeenLastCalledWith(true);
+  await debounce();
+  await fail(0);
+  expect(onPending).toHaveBeenLastCalledWith(false);
+
+  rerender({ body: BODY });
+  onPending.mockClear();
+  rerender({ body: null });
+  expect(onPending).toHaveBeenCalledWith(false);
+});

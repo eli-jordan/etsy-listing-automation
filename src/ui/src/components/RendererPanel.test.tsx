@@ -25,8 +25,8 @@ function job(kind: api.PreparationJob["kind"]): api.PreparationJob {
   };
 }
 
-function setup(kind: api.PreparationJob["kind"]) {
-  vi.spyOn(api, "getRuntime").mockReturnValue(new Promise(() => {}));
+function setup(kind: api.PreparationJob["kind"], runtime = new Promise<api.Runtime>(() => {})) {
+  vi.spyOn(api, "getRuntime").mockReturnValue(runtime);
   render(
     <RendererPanel
       settings={() => null}
@@ -55,5 +55,15 @@ describe("RendererPanel", () => {
     setup("prepare");
     expect(screen.getByText("Surface direction")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel preparation" })).toBeInTheDocument();
+  });
+
+  it("names a runtime it could not check", async () => {
+    setup("prepare", Promise.reject(new Error("Could not check the Marigold runtime.")));
+    expect(await screen.findByText("Could not check the Marigold runtime.")).toBeInTheDocument();
+  });
+
+  it("says it could not check a runtime that failed without a message", async () => {
+    setup("prepare", Promise.reject(new Response()));
+    expect(await screen.findByText("Could not check runtime")).toBeInTheDocument();
   });
 });

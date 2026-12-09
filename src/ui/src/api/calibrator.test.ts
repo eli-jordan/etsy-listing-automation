@@ -1,5 +1,5 @@
 import type { ColourMatrixTemplate, PhotoWarpTemplate } from "../types";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fakeApi, type Taken } from "../test/api";
 import { must } from "../test/helpers";
 import { PHOTO_WARP } from "../test/marigold";
@@ -37,8 +37,6 @@ const CONFIG: PhotoWarpTemplate<ColourMatrixTemplate> = {
 };
 
 const SAVED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
-
-afterEach(() => vi.unstubAllGlobals());
 
 describe("listTemplates", () => {
   it("GETs the template list and returns it", async () => {
@@ -220,11 +218,7 @@ describe("saveTemplateConfig", () => {
 
 describe("renderPreview", () => {
   it("posts the body with the design selector and returns an object URL", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(["png-bytes"]),
-    });
-    vi.stubGlobal("fetch", fetchMock);
+    const { taken } = answering(200, "png-bytes");
 
     const url = await renderPreview(
       "flat-lay-01",
@@ -233,30 +227,25 @@ describe("renderPreview", () => {
     );
 
     expect(url).toBe("blob:mock-url");
-    const [requestUrl, init] = must(fetchMock.mock.calls[0]);
+    const request = only(taken);
     // `full` is the default: an explicit caller (the Preview tab) and an
     // absent one both mean "the size that is actually the output".
-    expect(requestUrl).toBe("/api/templates/flat-lay-01/preview?scale=full");
-    const body = JSON.parse(init.body as string);
-    expect(body.design).toBe("bundled-on-dark");
-    expect(body.colour).toBe("black");
+    expect(`${request.path}?${request.query}`).toBe(
+      "/api/templates/flat-lay-01/preview?scale=full",
+    );
+    expect(request.body).toMatchObject({ design: "bundled-on-dark", colour: "black" });
   });
 
   it("asks for the editor size when told to", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      blob: async () => new Blob(["webp-bytes"]),
-    });
-    vi.stubGlobal("fetch", fetchMock);
+    const { taken } = answering(200, "webp-bytes");
 
     await renderPreview("flat-lay-01", { colour: "black", ...CONFIG }, "bundled-grid", "editor");
 
-    const [requestUrl] = must(fetchMock.mock.calls[0]);
-    expect(requestUrl).toBe("/api/templates/flat-lay-01/preview?scale=editor");
+    expect(only(taken).query.get("scale")).toBe("editor");
   });
 
   it("throws CalibratorApiError when the preview request fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    answering(500, {});
     await expect(renderPreview("flat-lay-01", { ...CONFIG })).rejects.toBeInstanceOf(
       CalibratorApiError,
     );
