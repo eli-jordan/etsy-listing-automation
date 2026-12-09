@@ -14,7 +14,6 @@ const NEXT_BOX =
   "flex-none flex-col rounded-md border border-divider bg-neutral-100 px-4 py-3 [border-left:4px_solid_var(--color-accent)] phone:p-3";
 export const NEXT = `flex gap-2 ${NEXT_BOX}`;
 export const FOLLOW_UP_NEXT = `grid gap-3 ${NEXT_BOX}`;
-export const NEXT_EYEBROW = "text-2xs font-bold tracking-[0.09em] text-accent-700 uppercase";
 export const NEXT_TITLE =
   "mx-0 mt-[2px] mb-[4px] font-heading text-lg leading-[1.2] [font-weight:var(--font-heading-weight)] [text-wrap:balance] phone-landscape:text-base";
 export const NEXT_BODY =

@@ -26,7 +26,6 @@ import {
   LINK,
   NEXT_ACTIONS,
   NEXT_BODY,
-  NEXT_EYEBROW,
   NEXT_TITLE,
   QUIET,
   QUOTE,
@@ -151,7 +150,7 @@ function PrintifyApproval({
   return (
     <>
       <div>
-        <span className={NEXT_EYEBROW}>Next</span>
+        <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>Approve the order in Printify</h2>
       </div>
       <p className={NEXT_BODY}>{next}</p>
@@ -181,7 +180,7 @@ function DueMessage({
   return (
     <>
       <div>
-        <span className={NEXT_EYEBROW}>Next</span>
+        <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>{dueTitle(kind, name)}</h2>
       </div>
       <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-md leading-[1.5] [overflow-wrap:anywhere]">
@@ -254,7 +253,7 @@ function ReplyNeeds({ page }: { page: OrderPage }) {
   return (
     <>
       <div>
-        <span className={NEXT_EYEBROW}>Next</span>
+        <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>Is {name} happy?</h2>
       </div>
       <figure className={QUOTE}>
@@ -318,7 +317,7 @@ function Standing({ page }: { page: OrderPage }) {
   return (
     <>
       <div>
-        <span className={NEXT_EYEBROW}>Follow-ups</span>
+        <span className="eyebrow text-accent-700">Follow-ups</span>
         <h2 className={NEXT_TITLE}>{row.label}</h2>
         <p className={NEXT_BODY}>
           {row.next}

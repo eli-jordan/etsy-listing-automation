@@ -5,7 +5,6 @@ import {
   CHIP,
   NEXT,
   NEXT_ACTIONS,
-  NEXT_EYEBROW,
   NEXT_TITLE,
   READING_ACTION,
   READING_ROW,
@@ -52,7 +51,7 @@ export function AskingCard({
   return (
     <section className={NEXT} aria-label="What was this message?">
       <div>
-        <span className={NEXT_EYEBROW}>Next</span>
+        <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>What was this message?</h2>
       </div>
       <figure className={QUOTE}>
