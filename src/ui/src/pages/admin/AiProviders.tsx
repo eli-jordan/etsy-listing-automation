@@ -10,6 +10,7 @@ import {
 } from "../../api/workspaceSettings";
 import type { components } from "../../api/schema";
 import { useIsPhone } from "../../phone/usePhone";
+import { Panel } from "./Panel";
 
 type ProviderCatalog = components["schemas"]["ProviderCatalog"];
 type ModelChoice = components["schemas"]["ModelChoice"];
@@ -119,15 +120,7 @@ export function AiProviders({
   const allFailed = problem || (!!catalogs && names.every((n) => catalogs.providers?.[n]?.problem));
   let number = 0;
   return (
-    <section className="b-panel" aria-labelledby="settings-providers">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="settings-providers">
-            AI providers
-          </h2>
-          <ProvidersLede />
-        </div>
-      </div>
+    <Panel id="settings-providers" title="AI providers" lede={<ProvidersLede />}>
       <div className="sp-discovery">
         <span role="status">{discoveryStatus(busy, failed)}</span>
         <button
@@ -199,7 +192,7 @@ export function AiProviders({
           );
         })}
       </ol>
-    </section>
+    </Panel>
   );
 }
 
@@ -251,19 +244,19 @@ function ProvidersLede() {
   const isPhone = useIsPhone();
   if (isPhone) {
     return (
-      <p className="b-panel__lede">
+      <>
         Each run starts at the top and falls through if a provider is unavailable or rejects its
         saved model or reasoning. Tap a number to turn it off, or a dash to turn it on. Use the
         arrows to reorder. Changes start with the next run.
-      </p>
+      </>
     );
   }
   return (
-    <p className="b-panel__lede">
+    <>
       Each run starts at the top and falls through if a provider is unavailable or rejects its saved
       model or reasoning. Click a number to turn it off, or a dash to turn it on. Drag a handle or
       use its Up/Down keys to reorder. Changes start with the next run.
-    </p>
+    </>
   );
 }
 

@@ -9,6 +9,7 @@ import type { ReactNode, Ref } from "react";
 import type { ConnectionRow, ShopConnections, ShopSettings } from "../../api/shop";
 import { Info, type InfoState } from "./Info";
 import { signInEnding } from "./signIn";
+import { Panel } from "./Panel";
 
 export function ConnectedShops({
   shop,
@@ -30,18 +31,11 @@ export function ConnectedShops({
   const currencyName =
     shop?.supported_currencies.find((c) => c.code === shop.currency)?.name ?? null;
   return (
-    <section className="b-panel" aria-labelledby="sp-conn">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="sp-conn">
-            Connected shops
-          </h2>
-          <p className="b-panel__lede">
-            Listings are created in Printify and published to Etsy. Both shops come from the
-            accounts you signed in with, so they can't be changed here.
-          </p>
-        </div>
-      </div>
+    <Panel
+      id="sp-conn"
+      title="Connected shops"
+      lede="Listings are created in Printify and published to Etsy. Both shops come from the accounts you signed in with, so they can't be changed here."
+    >
       {connectionsError !== null && (
         <p className="adm-error-text" role="alert">
           {connectionsError}
@@ -108,7 +102,7 @@ export function ConnectedShops({
           </div>
         </div>
       </div>
-    </section>
+    </Panel>
   );
 }
 

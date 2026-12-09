@@ -204,26 +204,6 @@
     gap: var(--space-3);
   }
 
-  .b-panel {
-    padding: var(--space-4) var(--space-4) var(--space-5, 20px);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--space-4);
-  }
-
-  .b-panel__head {
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .b-panel__head > :first-child {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  .b-panel__title {
-    font-size: 19px;
-  }
-
   /* AI providers: arrow buttons stand in for the drag handle. */
   .adm-reorder {
     display: inline-flex;
@@ -261,11 +241,7 @@
   }
 
   /* Market SEO: a finger-wide hit area around each 18px divider. */
-  .sp-weights__divider::before {
-    content: "";
-    position: absolute;
-    inset: 0 -13px;
-  }
+  
 
   .b-step {
     grid-template-columns: 36px minmax(0, 1fr);
@@ -273,32 +249,10 @@
   }
 
   /* Template rendering: each limit's label over a full-width slider. */
-  .tl-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    padding: var(--space-3) 0;
-  }
-
-  .tl-row__label {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    column-gap: var(--space-2);
-  }
-
-  .sp-slider {
-    max-width: none;
-  }
+  
 
   /* A thumb a finger can find. */
-  .sp-slider input[type="range"] {
-    height: 36px;
-  }
-
-  .tl-foot .btn {
-    flex: 1 1 0;
-    min-height: 44px;
-    justify-content: center;
-  }
+  
 
   /* — dialogs: bottom sheets over the tab bar — */
   .sa-scrim,

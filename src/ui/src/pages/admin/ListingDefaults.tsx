@@ -23,6 +23,7 @@ import {
 import type { useShopLookups } from "./useShopLookups";
 import type { FieldErrors } from "./useShopSettings";
 import type { RefusedValue } from "./useSaveQueue";
+import { Panel } from "./Panel";
 
 type Lookups = ReturnType<typeof useShopLookups>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
@@ -84,18 +85,11 @@ export function ListingDefaults({
   }
 
   return (
-    <section className="b-panel" aria-labelledby="sp-defaults">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="sp-defaults">
-            Listing defaults
-          </h2>
-          <p className="b-panel__lede">
-            What every listing is set up with on Etsy, unless its own file says otherwise.
-          </p>
-        </div>
-      </div>
-
+    <Panel
+      id="sp-defaults"
+      title="Listing defaults"
+      lede="What every listing is set up with on Etsy, unless its own file says otherwise."
+    >
       <span className="sd-label__name sp-tier-label">
         How your items are made <Info field="tier" info={info} />
       </span>
@@ -197,7 +191,7 @@ export function ListingDefaults({
         </button>
       </div>
       {lookups.failed && !lookups.pending && (
-        <div className="adm-warn sp-notice" role="alert">
+        <div className="adm-warn mb-4" role="alert">
           <WarningOctagonIcon size={18} />
           <span>
             Your defaults have not changed. Retry to load available choices. You can still edit
@@ -282,7 +276,7 @@ export function ListingDefaults({
       <p className="sd-refresh">
         Made something new on Etsy? The lists refresh when you come back to this tab.
       </p>
-    </section>
+    </Panel>
   );
 }
 
