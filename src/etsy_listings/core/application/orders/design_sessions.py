@@ -26,7 +26,6 @@ from etsy_listings.core.orders.runs import (
     AgentThread,
     RunCaps,
     RunRecord,
-    adopted_thread,
     is_samples_run,
     ledger_spend,
     listing_of,
@@ -89,7 +88,7 @@ def _open_order_session(workspace: Workspace, receipt: int, at: datetime) -> Run
             caps=RunCaps.of(planned),
             state="interactive",
         )
-        thread = _thread(workspace, record.id, runs)
+        thread = saved_thread(workspace, record.id)
         record = update_run(workspace, record.id, lambda r: _started(r, at, thread))
         folder = run_dir(workspace, record)
         (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
@@ -102,7 +101,7 @@ def _open_samples_session(workspace: Workspace, listing: str, at: datetime) -> R
         runs = listing_runs(workspace, listing)
         if found := _open_one(workspace, runs, at, None):
             return found
-        thread = (saved_thread(workspace, runs[-1].id) if runs else None) or adopted_thread(runs)
+        thread = saved_thread(workspace, runs[-1].id) if runs else None
         ids = (thread.thread_id, thread.link) if thread else (None, None)
         return samples.new_run(
             workspace, listing, state="interactive", at=at, session=True, thread=ids
@@ -120,10 +119,6 @@ def _open_one(
             close(workspace, record, at=at, why=CLOSED_SPENT)
     kept = [r for r in opened if _spent(workspace, r) is None]
     return kept[-1] if kept else None
-
-
-def _thread(workspace: Workspace, run_id: str, runs: list[RunRecord]) -> AgentThread | None:
-    return saved_thread(workspace, run_id) or adopted_thread(runs)
 
 
 def _started(record: RunRecord, at: datetime, thread: AgentThread | None) -> RunRecord:
@@ -179,13 +174,13 @@ class SessionSpentError(ConflictError):
 def require_budget(workspace: Workspace, record: RunRecord) -> None:
     """Refuse a write once the session's ledger is past its spend cap."""
     spent = _spent(workspace, record)
-    if spent is not None and record.caps is not None:
+    if spent is not None:
         raise SessionSpentError(record, spent, record.caps.max_spend)
 
 
 def _spent(workspace: Workspace, record: RunRecord) -> float | None:
     """What the session spent once it is past its cap; ``None`` while within it."""
-    if record.state != "interactive" or record.caps is None:
+    if record.state != "interactive":
         return None
     spent = ledger_spend(workspace, record.id)
     return spent if spent > record.caps.max_spend else None

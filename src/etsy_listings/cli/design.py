@@ -266,19 +266,6 @@ def reading(
     _record_reading(server, receipt, message, value, note)
 
 
-@app.command("reply-reading", deprecated=True)
-def reply_reading(
-    receipt: Receipt,
-    *,
-    message: Annotated[str, typer.Option("--message", help="The reply's message id.")],
-    reading: Annotated[str, typer.Option("--reading", help="happy, unhappy, question or unclear.")],
-    note: Note = "",
-    server: Server = DEFAULT_SERVER,
-) -> None:
-    """Deprecated: use design reading. Its old name, kept for one release (ADR-0070)."""
-    _record_reading(server, receipt, message, reading, note)
-
-
 def _record_reading(server: str, receipt: int, message: str, value: str, note: str) -> None:
     body = {"value": value, "note": note}
     _request(server, "POST", f"/api/orders/{receipt}/messages/{message}/reading", json=body)

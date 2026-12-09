@@ -29,7 +29,6 @@ from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
-from etsy_listings.core.application.retired_layout import refuse_old_layout
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingStore
@@ -98,7 +97,6 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
     live server and the simulator, which checks with ``NoSender`` unless started with --push."""
-    refuse_old_layout(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)

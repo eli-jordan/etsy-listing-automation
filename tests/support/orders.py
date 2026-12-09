@@ -13,6 +13,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import (
     CHECKOUT_NOTE,
@@ -33,6 +34,7 @@ from etsy_listings.core.orders import (
     new_event,
     transitions,
 )
+from etsy_listings.core.orders.runs import RunCaps, RunJob, RunRecord, RunState, new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -488,3 +490,21 @@ def delivered_regular_order(store: OrderStore, receipt: int, *, at: datetime) ->
         delivered_at=at - timedelta(days=1),
     )
     store.save(Order(**dict(fields)))
+
+
+def order_run(
+    workspace: Workspace,
+    receipt: int,
+    *,
+    job: RunJob,
+    at: datetime,
+    notes: str = "",
+    state: RunState = "queued",
+    messages: list[str] | None = None,
+) -> RunRecord:
+    """An order's run queued under the shop's budget, as the app queues one."""
+    order = OrderStore(workspace).require_custom(receipt)
+    caps = RunCaps.of(run_budget(workspace, order))
+    return new_run(
+        workspace, receipt, job=job, notes=notes, at=at, caps=caps, state=state, messages=messages
+    )

@@ -23,7 +23,6 @@ from etsy_listings.core.orders.runs import (
     RunRecord,
     RunState,
     load_run,
-    new_run,
     order_runs,
     run_dir,
     save_run,
@@ -34,6 +33,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
+from tests.support.orders import order_run
 from tests.support.t3 import key_design
 
 RECEIPT = 4270811257
@@ -77,7 +77,7 @@ def _run(workspace: Workspace, job: Any = "photo-check", state: RunState = "runn
     if job != "photo-check":
         store = OrderStore(workspace)
         transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-        record = new_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
+        record = order_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
         (run_dir(store.workspace, record) / "brief.txt").write_bytes(
             b"Use the custom-order-design skill."
         )
@@ -222,7 +222,7 @@ def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
 ) -> None:
     """A classify run left from before reading turns read the buyer's own words: they mustn't
     reach the order as a design."""
-    run = new_run(workspace, RECEIPT, job=job, notes="", at=NOW, state="running")
+    run = order_run(workspace, RECEIPT, job=job, notes="", at=NOW, state="running")
     image = {"image": ("design.png", key_design(), "image/png")}
 
     added = _add(client, run.id, key_design())
@@ -327,7 +327,9 @@ def test_no_write_but_a_run_s_first_version_changes_status(
     run = _run(workspace, job="generate")
     save_run(workspace, run.model_copy(update={"versions": ["v0"]}))
     store = OrderStore(workspace)
-    check = new_run(store.workspace, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
+    check = order_run(
+        store.workspace, RECEIPT, job="photo-check", notes="", at=NOW, state="running"
+    )
     before = (
         store.require_custom(RECEIPT).status,
         [e for e in store.events(RECEIPT) if e.kind == "status"],

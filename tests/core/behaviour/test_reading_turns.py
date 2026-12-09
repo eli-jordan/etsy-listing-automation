@@ -37,7 +37,6 @@ from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReplyTurn
 from etsy_listings.core.orders.runs import (
     AgentThread,
     load_run,
-    new_run,
     order_runs,
     order_thread,
     save_order_thread,
@@ -45,7 +44,12 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_follow_up_message
-from tests.support.orders import custom_order_to_review, delivered_regular_order, send_proof
+from tests.support.orders import (
+    custom_order_to_review,
+    delivered_regular_order,
+    order_run,
+    send_proof,
+)
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -238,7 +242,7 @@ def test_a_classify_run_left_from_before_becomes_a_reading_turn(workspace: Works
         RECEIPT,
         buyer_replies.message_entry(CapturedMessage(id="m1", sender="buyer", text="Hi"), NOW),
     )
-    run = new_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
+    run = order_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
     threads = ScriptedThreads()
 
     assert buyer_replies.unread(workspace, RECEIPT)

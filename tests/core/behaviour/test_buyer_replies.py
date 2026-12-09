@@ -25,11 +25,10 @@ from etsy_listings.core.orders import (
     OrderStore,
     Status,
 )
-from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
-from tests.support.orders import custom_order_to_review, send_proof
+from tests.support.orders import custom_order_to_review, order_run, send_proof
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -160,7 +159,7 @@ def test_a_reply_stays_unread_while_a_classify_run_left_from_before_is_in_hand(
 ) -> None:
     assert not buyer_replies.unread(workspace, RECEIPT)
 
-    new_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
+    order_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
 
     assert buyer_replies.unread(workspace, RECEIPT)
 

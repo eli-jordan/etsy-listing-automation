@@ -39,18 +39,19 @@ from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
+    AgentThread,
     RunLogLine,
     load_run,
-    new_run,
     order_runs,
     order_thread,
     save_run,
+    save_thread,
 )
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.orders import assert_regular_order_untouched, seed_regular_order
+from tests.support.orders import assert_regular_order_untouched, order_run, seed_regular_order
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -229,25 +230,6 @@ def test_an_order_s_jobs_share_one_thread_the_first_starts(
     ]
 
 
-def test_an_order_from_before_adopts_its_newest_run_s_thread(
-    workspace: Workspace, started: Started
-) -> None:
-    """Older runs keep their own links on the timeline."""
-    old = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    ended = {"state": "failed", "thread_id": OTHER_THREAD, "link": OTHER_LINK}
-    save_run(workspace, old.model_copy(update=ended))
-    agent = DesignAgent(workspace, _jobs(workspace))
-    queue = started.queue(agent)
-
-    _run_until_idle(queue)
-
-    assert agent.sent[0] == ("send", OTHER_THREAD)
-    thread = order_thread(workspace, RECEIPT)
-    assert thread is not None
-    assert (thread.thread_id, thread.link) == (OTHER_THREAD, OTHER_LINK)
-    assert load_run(workspace, old.id).link == OTHER_LINK
-
-
 def test_an_edit_run_makes_the_version_it_saved_current(
     workspace: Workspace, started: Started
 ) -> None:
@@ -343,7 +325,7 @@ def test_a_classify_run_left_from_before_is_never_sent(
     queue = started.queue(agent)
     _waiting_on_the_buyer(workspace, queue)
     sent = len(agent.sent)
-    left = new_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
+    left = order_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
 
     _run_until_idle(queue)
     queue.retry_blocked()
@@ -451,6 +433,7 @@ def test_a_restart_watches_a_sent_run_again_rather_than_sending_it_twice(
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     sent = {"state": "running", "started_at": NOW, "sent_at": NOW, "thread_id": THREAD}
     save_run(workspace, record.model_copy(update=sent))
+    save_thread(workspace, record.id, AgentThread(thread_id=THREAD))
     agent = DesignAgent(workspace, {"generate": _saves_a_version(workspace)})
     queue = started.queue(agent, idle_grace=3600)
 

@@ -35,7 +35,6 @@ from etsy_listings.core.application.orders.fulfilment import (
     save_supplied_print_file,
     supply_print_file,
 )
-from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
@@ -229,7 +228,7 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
     record = load_run(workspace, run)
     order = store.require_custom(record.order_receipt)
     folder = run_dir(workspace, record)
-    budget = _shown_budget(workspace, record, _budget(store, record, order))
+    budget = _shown_budget(workspace, record)
     try:
         custom = workspace.load_listing(order.listing).custom
     except (OSError, ValueError):
@@ -259,7 +258,7 @@ def _samples_context(workspace: Workspace, run: str) -> RunContext:
     record = load_run(workspace, run)
     listing = listing_of(run)
     custom = samples.custom_of(workspace, listing)
-    budget = _shown_budget(workspace, record, _samples_budget(record))
+    budget = _shown_budget(workspace, record)
     paths = samples.context_paths(workspace, record)
     found = samples.context_samples(workspace, listing, custom)
     return _run_context(workspace, record, custom, budget, paths, listed=found)
@@ -285,7 +284,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
         samples=listed or [],
         custom=custom,
         brief=read_bytes_retrying(paths["run"] / BRIEF_FILE).decode("utf-8"),
-        allowed_models=_allowed(budget),
+        allowed_models=record.caps.allowed_models,
         budget=budget,
         paths={name: str(path) for name, path in paths.items()},
     )
@@ -321,7 +320,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         order = store.require_custom(receipt)
         if transitions.design_settled(order):
             raise DesignSettledError(record)
-        warning = _within_budget(record, _budget(store, record, order), said, problems)
+        warning = _within_budget(record, said, problems)
         version = Version(
             id=f"v{len(order.versions) + 1}",
             model=said.model,
@@ -353,19 +352,15 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         return version
 
 
-def _within_budget(
-    record: RunRecord,
-    budget: dict[str, JsonValue],
-    said: AgentVersion,
-    problems: list[str],
-) -> str | None:
-    """Refuse a model the run may not use or a version past its cap; answer the version's
+def _within_budget(record: RunRecord, said: AgentVersion, problems: list[str]) -> str | None:
+    """Refuse a model the run may not use or a version past its cap (the caps the server holds
+    in ``run.json``, never ``budget.json``, which the agent can write); answer the version's
     warning, the agent's own with the checks it fails."""
-    allowed = _allowed(budget)
+    allowed = record.caps.allowed_models
     if said.model not in allowed:
         raise ModelNotAllowedError(said.model, allowed)
-    cap = record.caps.max_versions if record.caps else budget.get("max_versions")
-    if isinstance(cap, int) and len(record.versions) >= cap:
+    cap = record.caps.max_versions
+    if cap is not None and len(record.versions) >= cap:
         raise VersionCapError(record, cap)
     return " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
 
@@ -384,7 +379,7 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
         raise SampleNotNamedError(run, samples_run=True)
     with samples.lock(workspace, listing_of(run)):
         record = _taking_samples(workspace, run, at)
-        warning = _within_budget(record, _samples_budget(record), said, problems)
+        warning = _within_budget(record, said, problems)
         return samples.add_proof(
             workspace,
             record,
@@ -405,12 +400,6 @@ def _taking_samples(workspace: Workspace, run: str, at: datetime) -> RunRecord:
     if record.state == "interactive":
         _check_session(workspace, record, None, at)
     return _written(workspace, record, at)
-
-
-def _samples_budget(record: RunRecord) -> dict[str, JsonValue]:
-    """The caps the server holds in ``run.json``: the ``budget.json`` beside it is the skill's
-    copy, which the agent can write."""
-    return _caps_budget(record) or {}
 
 
 def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
@@ -676,34 +665,15 @@ def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
     return record
 
 
-def _budget(store: OrderStore, record: RunRecord, order: CustomPart) -> dict[str, JsonValue]:
-    """The caps the run was queued with, from ``run.json``; a run saved without them gets
-    today's. Never ``budget.json``, which the agent can write."""
-    return _caps_budget(record) or run_budget(store.workspace, order)
-
-
-def _shown_budget(
-    workspace: Workspace, record: RunRecord, caps: dict[str, JsonValue]
-) -> dict[str, JsonValue]:
+def _shown_budget(workspace: Workspace, record: RunRecord) -> dict[str, JsonValue]:
     """What ``design context`` shows: the ``budget.json`` the skill's helpers read (prices,
     providers), with the caps the server enforces over it."""
     try:
         saved = json.loads(read_bytes_retrying(run_dir(workspace, record) / BUDGET_FILE))
     except (OSError, ValueError):
         saved = {}
-    return {**(saved if isinstance(saved, dict) else {}), **caps}
-
-
-def _caps_budget(record: RunRecord) -> dict[str, JsonValue] | None:
-    if record.caps is None:
-        return None
     caps: dict[str, JsonValue] = record.caps.model_dump(mode="json")
-    return caps
-
-
-def _allowed(budget: dict[str, JsonValue]) -> list[str]:
-    models = budget.get("allowed_models")
-    return [m for m in models if isinstance(m, str)] if isinstance(models, list) else []
+    return {**(saved if isinstance(saved, dict) else {}), **caps}
 
 
 def _write(path: Path, data: bytes) -> None:

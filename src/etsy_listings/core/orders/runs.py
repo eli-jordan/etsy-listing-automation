@@ -135,8 +135,7 @@ class RunRecord(BaseModel):
     """What ``design finish`` said; while ``asking``, the question."""
     spend: float | None = None
     error: str | None = None
-    caps: RunCaps | None = None
-    """``None`` on a run saved before caps moved here: today's shop budget applies."""
+    caps: RunCaps
 
     @property
     def order_receipt(self) -> int:
@@ -243,11 +242,10 @@ class AgentThread(BaseModel):
     thread_id: str
     link: str | None = None
     started_at: datetime | None = None
-    """``None`` for a thread adopted from a run that started it before 2026-12-04."""
 
 
 def saved_thread(workspace: Workspace, run_id: str) -> AgentThread | None:
-    """The thread saved for the run's owner; ``None`` before its first job (or 2026-12-04)."""
+    """The thread saved for the run's owner; ``None`` before its first job."""
     return _read_thread(run_dir(workspace, run_id).parent)
 
 
@@ -257,18 +255,9 @@ def save_thread(workspace: Workspace, run_id: str, thread: AgentThread) -> None:
     write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
 
 
-def adopted_thread(records: list[RunRecord]) -> AgentThread | None:
-    """The thread an owner from before 2026-12-04 takes: its newest run's."""
-    newest = next((r for r in reversed(records) if r.thread_id), None)
-    if newest is None or newest.thread_id is None:
-        return None
-    return AgentThread(thread_id=newest.thread_id, link=newest.link)
-
-
 def order_thread(workspace: Workspace, receipt: int) -> AgentThread | None:
-    """The thread the order page links to: the saved one, else the one it will adopt."""
-    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
-    return _read_thread(folder) or adopted_thread(order_runs(workspace, receipt))
+    """The thread the order page links to."""
+    return _read_thread(workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR)
 
 
 def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -> None:
@@ -280,9 +269,8 @@ def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -
 
 
 def listing_thread(workspace: Workspace, listing: str) -> AgentThread | None:
-    """The thread the samples panel links to: the saved one, else the one it will adopt."""
-    folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
-    return _read_thread(folder) or adopted_thread(listing_runs(workspace, listing))
+    """The thread the samples panel links to."""
+    return _read_thread(workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR)
 
 
 def _read_thread(folder: Path) -> AgentThread | None:
@@ -351,7 +339,7 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes, first state, messages and
     job: RunJob,
     notes: str,
     at: datetime,
-    caps: RunCaps | None = None,
+    caps: RunCaps,
     state: RunState = "queued",
     messages: list[str] | None = None,
 ) -> RunRecord:

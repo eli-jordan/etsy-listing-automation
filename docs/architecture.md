@@ -1045,11 +1045,8 @@ by message id and keeps only its own state, so it holds none of the buyer's word
 
 **Retired migrations** (ADR-0073). The one-off `migrate conversations`, `migrate orders` and
 `migrate cache-records` commands that moved a workspace kept before 2026-12-08 to this layout
-are gone; they run from the release tagged `workspace-migrations-final`. `create_app` refuses a
-workspace that still has a top-level `orders/`, `conversations/` or `follow-ups/`, or
-`.cache/batches/` or `.cache/proposals/`, with those commands
-(`core/application/retired_layout.py`). The copies the migrations kept in `.state/migrations/`
-stay, and the retention job still clears a cleared receipt's files from them.
+are gone; they run from the release tagged `workspace-migrations-final`, by hand, before the
+app opens such a workspace. The copies the migrations kept in `.state/migrations/` stay, and the retention job still clears a cleared receipt's files from them.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1099,8 +1096,7 @@ is flagged to the seller instead.
 `custom-order-design` skill in T3 Code (ADR-0065), in one thread per order and one per
 custom listing's samples. The same order thread takes the reading turns (*One receipt*
 below). The
-owner's thread is `thread.json` in its runs folder; one from before keeps its
-newest run's thread, adopted the first time a job needs it. `core/clients/t3.py`
+owner's thread is `thread.json` in its runs folder. `core/clients/t3.py`
 runs, through the injected `CliHost`, `t3 thread start <project> - --json` for
 the owner's first job and `t3 thread send <thread> - --json` for every later
 one (a busy thread queues it as its next turn), both with the brief on stdin and
@@ -1381,8 +1377,8 @@ message marked sent, a custom message through `orders/proofs.py`, the seller's o
 recorded). `readings.py` is the one reading job (`follow_up_replies`, every minute): each
 unread buyer reply, and each seller message the classifier couldn't place, goes as a turn
 into the order's one T3 Code thread, started for an order that has none, and the agent
-answers with `etsy-listings design reading <receipt> <message> <value>`
-(`reply-reading` is its deprecated old name for one release). `vocabularies.py` holds the
+answers with `etsy-listings design reading <receipt> <message> <value>`.
+`vocabularies.py` holds the
 three vocabularies: the custom one before shipping, the follow-up's after, and the
 message kinds for a seller message. Each says which captured messages it claims and which
 of its turns it reads now. The order's turns change only through its own methods

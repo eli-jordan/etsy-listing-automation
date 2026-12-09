@@ -19,7 +19,6 @@ transition and its run.
 from __future__ import annotations
 
 import itertools
-import json
 import logging
 import threading
 import time
@@ -55,12 +54,10 @@ from etsy_listings.core.orders.runs import (
     RunLogLine,
     RunRecord,
     RunState,
-    adopted_thread,
     all_listing_runs,
     is_samples_run,
     ledger_spend,
     listing_of,
-    listing_runs,
     load_run,
     new_run,
     order_runs,
@@ -189,33 +186,20 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
         if last.state == "blocked":
             save_run(workspace, last.model_copy(update={"state": "queued", "ended_at": None}))
         elif last.state in _STOPPED:
-            budget, models = _budget_of(store, last)
+            caps = last.caps
+            budget = DesignBudgetSettings(
+                max_generations=caps.max_generations, max_spend=Decimal(str(caps.max_spend))
+            )
             _queue_run(
-                store, receipt, job=last.job, notes=last.notes, at=at, budget=budget, models=models
+                store,
+                receipt,
+                job=last.job,
+                notes=last.notes,
+                at=at,
+                budget=budget,
+                models=[*caps.allowed_models],
             )
         return order
-
-
-def _budget_of(
-    store: OrderStore, record: RunRecord
-) -> tuple[DesignBudgetSettings | None, list[str] | None]:
-    """The budget and models the run was queued with, for the run that takes its place: its
-    caps in ``run.json``, else the ``budget.json`` a run saved before caps moved there."""
-    if record.caps is not None:
-        caps = record.caps
-        budget = DesignBudgetSettings(
-            max_generations=caps.max_generations, max_spend=Decimal(str(caps.max_spend))
-        )
-        return budget, [*caps.allowed_models]
-    try:
-        saved = json.loads(read_bytes_retrying(run_dir(store.workspace, record) / BUDGET_FILE))
-        budget = DesignBudgetSettings.model_validate(
-            {key: saved[key] for key in ("max_generations", "max_spend")}
-        )
-    except (OSError, ValueError, KeyError, TypeError):
-        return None, None
-    models = saved.get("allowed_models")
-    return budget, [m for m in models if isinstance(m, str)] if isinstance(models, list) else None
 
 
 def t3_project_of(workspace: Workspace, settings: DesignRunSettings) -> str:
@@ -536,7 +520,7 @@ class DesignRuns:
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         message = brief + run_host_words()
         with owner_lock(self._workspace, owner_of(record.id)):
-            thread = self._owner_thread(record)
+            thread = saved_thread(self._workspace, record.id)
             if thread is None:
                 start = ThreadStart(
                     project=t3_project_of(self._workspace, settings),
@@ -560,23 +544,6 @@ class DesignRuns:
             self._sent(record, thread)
         design_sessions.close_open(self._workspace, record.id, at=self._clock())
         return None
-
-    def _owner_thread(self, record: RunRecord) -> AgentThread | None:
-        """The owner's saved thread, or the one an owner from before 2026-12-04 adopts from
-        its newest run, which is saved now."""
-        with run_lock(self._workspace, record.id):
-            saved = saved_thread(self._workspace, record.id)
-            if saved is not None:
-                return saved
-            runs = (
-                order_runs(self._workspace, record.receipt)
-                if record.receipt is not None
-                else listing_runs(self._workspace, record.listing or "")
-            )
-            adopted = adopted_thread(runs)
-            if adopted is not None:
-                save_thread(self._workspace, record.id, adopted)
-            return adopted
 
     def _sent(self, record: RunRecord, thread: AgentThread) -> None:
         """T3 took the turn: the run names the thread, so its timeline entry links it. The
