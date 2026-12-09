@@ -1,0 +1,1295 @@
+paid:
+  label: Generating
+  tone: busy
+  group: waiting
+  stage: 0
+  stage_warning: false
+  next:
+    title: Checking the photo
+    body: The design agent checks Lena's photo and crops it to the subject, then generates the designs.
+    primary:
+      label: Generating…
+      does: wait
+  tools:
+    edit_pills: true
+    design_lock: The photo check hasn't finished yet.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+photo_check:
+  label: Generating
+  tone: busy
+  group: waiting
+  stage: 0
+  stage_warning: false
+  next:
+    title: Checking the photo
+    body: The design agent checks Lena's photo and crops it to the subject, then generates the designs.
+    primary:
+      label: Generating…
+      does: wait
+  tools:
+    edit_pills: true
+    design_lock: The photo check hasn't finished yet.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+needs_photo:
+  label: Needs a clearer photo
+  tone: warn
+  group: needs_you
+  stage: 0
+  stage_warning: true
+  next:
+    title: Ask Lena for a new photo
+    body: The photo check failed. Nothing was generated. Send the drafted message, or generate anyway
+      if you think the photo is good enough.
+    primary:
+      label: Ask for a new photo
+      does: etsy
+      message: photo-request
+    secondary:
+    - label: Generate anyway
+      tool: design
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+generating:
+  label: Generating
+  tone: busy
+  group: waiting
+  stage: 1
+  stage_warning: false
+  next:
+    title: The design agent is working
+    body: The order moves to Pick a proof when the run finishes, usually within a few minutes. Open the
+      agent session from the timeline to watch it.
+    primary:
+      label: Generating…
+      does: wait
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+awaiting_review:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+      message: proof
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+proof_ready:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+      message: proof
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+proof_sent:
+  label: Proof sent
+  tone: neutral
+  group: waiting
+  stage: 2
+  stage_warning: false
+  next:
+    title: Waiting for Lena to reply
+    body: If Lena hasn't replied within 24 hours, the app drafts a reminder. After 48 hours the proof
+      counts as approved and prints, and the app drafts a printing notice, as the listing says.
+    primary:
+      label: Send a reminder now
+      does: etsy
+      message: reminder
+  tools:
+    edit_pills: true
+    design_lock: The proof is with the buyer. The editor opens again when they reply.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+changes_requested:
+  label: Generating
+  tone: busy
+  group: waiting
+  stage: 1
+  stage_warning: false
+  next:
+    title: The design agent is working
+    body: The order moves to Pick a proof when the run finishes, usually within a few minutes. Open the
+      agent session from the timeline to watch it.
+    primary:
+      label: Generating…
+      does: wait
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+question:
+  label: Buyer asked a question
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Answer Lena's question
+    body: Lena asked a question about the proof. Answer on Etsy; the order waits on Lena again once you
+      reply.
+    primary:
+      label: Answer on Etsy
+      does: etsy
+    secondary:
+    - label: Edit again
+      tool: design
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+awaiting_seller:
+  label: Buyer asked a question
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Answer Lena's question
+    body: Lena asked a question about the proof. Answer on Etsy; the order waits on Lena again once you
+      reply.
+    primary:
+      label: Answer on Etsy
+      does: etsy
+    secondary:
+    - label: Edit again
+      tool: design
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+extra_revision_requested:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 0 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for $5.50 (Etsy prices
+      it in the shop's currency, about NOK 55), with free shipping. Once Lena has paid, press Make it
+      anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+silent:
+  label: Proof sent
+  tone: neutral
+  group: waiting
+  stage: 2
+  stage_warning: false
+  next:
+    title: No reply from Lena yet
+    body: Lena hasn't replied within 24 hours, so a reminder is drafted. After 48 hours the proof counts
+      as approved and prints, and the app drafts a printing notice.
+    primary:
+      label: Send the reminder
+      does: etsy
+      message: reminder
+  tools:
+    edit_pills: true
+    design_lock: The proof is with the buyer. The editor opens again when they reply.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+reminder_sent:
+  label: Proof sent
+  tone: neutral
+  group: waiting
+  stage: 2
+  stage_warning: false
+  next:
+    title: Reminder sent to Lena
+    body: After 48 hours the proof counts as approved and prints, and the app drafts a printing notice.
+  tools:
+    edit_pills: true
+    design_lock: The proof is with the buyer. The editor opens again when they reply.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+approved:
+  label: Preparing print
+  tone: busy
+  group: waiting
+  stage: 3
+  stage_warning: false
+  next:
+    title: 'Approved: making the print file'
+    body: Lena approved the proof. The app upscales the design, removes the background and checks the
+      print area, then creates the Printify order on hold.
+    primary:
+      label: Preparing print…
+      does: wait
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+finishing:
+  label: Preparing print
+  tone: busy
+  group: waiting
+  stage: 3
+  stage_warning: false
+  next:
+    title: 'Approved: making the print file'
+    body: Lena approved the proof. The print file is ready. The app uploads it and creates the Printify
+      order on hold.
+    primary:
+      label: Preparing print…
+      does: wait
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+on_hold_in_printify:
+  label: Approve in Printify
+  tone: accent
+  group: needs_you
+  stage: 3
+  stage_warning: false
+  next:
+    title: Approve the order in Printify
+    body: Lena approved the proof. Printify order None is on hold until you approve it there, like every
+      other order.
+    primary:
+      label: Approve in Printify
+      does: printify
+      url: https://printify.com/app/orders
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+in_production:
+  label: In production
+  tone: neutral
+  group: waiting
+  stage: 3
+  stage_warning: false
+  next:
+    title: In production
+    body: Printify is making the shirt. The tracking goes to Etsy when it ships.
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+shipped:
+  label: Shipped
+  tone: ok
+  group: done
+  stage: 4
+  stage_warning: false
+  next:
+    title: Shipped
+    body: Tracking sent to Etsy. Etsy completes the order when it's delivered.
+    primary:
+      label: Track shipment
+      does: track
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+closed:
+  label: Shipped
+  tone: ok
+  group: done
+  stage: 4
+  stage_warning: false
+  next:
+    title: Delivered
+    body: Etsy completed the order.
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+cancelled:
+  label: Cancelled
+  tone: neutral
+  group: done
+  stage: 0
+  stage_warning: false
+  next:
+    title: Cancelled
+    body: The order was cancelled on Etsy. Nothing more happens to it.
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the order was cancelled.'
+    mockup_lock: 'Locked: the order was cancelled.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+blocked:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 1
+  stage_warning: true
+  next:
+    title: Start T3 Code
+    body: The design agent runs through T3 Code, and T3 isn't running on this computer. Open T3 Code and
+      the app retries at the next hourly sync, or retry now.
+    primary:
+      label: Retry now
+      does: retry
+  tools:
+    edit_pills: true
+    design_lock: T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry the
+      order.
+    mockup_lock: 'Locked while the order is blocked: start T3 Code, then retry the order.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+review revision:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 1, then send it to Lena
+    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    primary:
+      label: Send revision 1 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 1 of 2 free.
+  version_labels:
+    a: Revision 0
+    b: Candidate B
+the first revision past the free ones:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 3, then send it to Lena
+    body: Revision 3 answers Lena's change request. Lena has used the 2 free revisions. The message says
+      this one comes at no additional cost, but further revisions will cost extra.
+    primary:
+      label: Send revision 3 for approval
+      does: etsy
+      message: extra-revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 3, the first past the 2 free, at no extra cost.
+  version_labels:
+    a: Revision 0
+a later extra revision:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 4, then send it to Lena
+    body: Revision 4 answers Lena's change request. Lena has used the 2 free revisions, so this one is
+      extra.
+    primary:
+      label: Send revision 4 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 4, past the 2 free.
+  version_labels:
+    a: Revision 0
+one free revision set:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 2, then send it to Lena
+    body: Revision 2 answers Lena's change request. Lena has used the 1 free revisions. The message says
+      this one comes at no additional cost, but further revisions will cost extra.
+    primary:
+      label: Send revision 2 for approval
+      does: etsy
+      message: extra-revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 2, the first past the 1 free, at no extra cost.
+  version_labels:
+    a: Revision 0
+no version picked:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision at the default price in NOK:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for $5.50 (Etsy prices
+      it in the shop's currency, about NOK 55), with free shipping. Once Lena has paid, press Make it
+      anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision in USD:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for $5.50, with free
+      shipping. Once Lena has paid, press Make it anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision at $8 in NOK:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for $8.00 (Etsy prices
+      it in the shop's currency, about NOK 80), with free shipping. Once Lena has paid, press Make it
+      anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision in EUR:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for $5.50 (Etsy prices
+      it in the shop's currency), with free shipping. Once Lena has paid, press Make it anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an extra revision with no price set:
+  label: Extra revision requested
+  tone: accent
+  group: needs_you
+  stage: 2
+  stage_warning: false
+  next:
+    title: Lena asked for an extra revision
+    body: Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked for another
+      change. Reply with the price, then create a custom order in the conversation for your extra revision
+      fee (Etsy prices it in NOK), with free shipping. Once Lena has paid, press Make it anyway.
+    primary:
+      label: Reply with price
+      does: etsy
+      message: extra-revision-price
+    make_anyway: true
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+proof sent with its deadlines from settings:
+  label: Proof sent
+  tone: neutral
+  group: waiting
+  stage: 2
+  stage_warning: false
+  next:
+    title: Waiting for Lena to reply
+    body: If Lena hasn't replied within 12 hours, the app drafts a reminder. After 36 hours the proof
+      counts as approved and prints, and the app drafts a printing notice, as the listing says.
+    primary:
+      label: Send a reminder now
+      does: etsy
+      message: reminder
+    reminder_at: '2026-12-02T21:41:00Z'
+    print_anyway_at: '2026-12-03T21:41:00Z'
+  tools:
+    edit_pills: true
+    design_lock: The proof is with the buyer. The editor opens again when they reply.
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Sending the result uses revision 1 of 2 free.
+  version_labels:
+    a: Revision 0
+a photo too dark to use:
+  label: Needs a clearer photo
+  tone: warn
+  group: needs_you
+  stage: 0
+  stage_warning: true
+  next:
+    title: Ask Lena for a new photo
+    body: Half of Maple's face is in shadow. Nothing was generated. Send the drafted message, or generate
+      anyway if you think the photo is good enough.
+    primary:
+      label: Ask for a new photo
+      does: etsy
+      message: photo-request
+    secondary:
+    - label: Generate anyway
+      tool: design
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: true
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+generating a revision:
+  label: Generating
+  tone: busy
+  group: waiting
+  stage: 1
+  stage_warning: false
+  next:
+    title: The design agent is working
+    body: The order moves to Review revision when the run finishes, usually within a few minutes. Open
+      the agent session from the timeline to watch it.
+    primary:
+      label: Generating…
+      does: wait
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Sending the result uses revision 1 of 2 free.
+  version_labels:
+    a: Revision 0
+blocked on the print file while finishing:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 3
+  stage_warning: true
+  next:
+    title: The order is blocked
+    body: The print file is too small. Fix that, then retry now.
+    primary:
+      label: Retry now
+      does: retry
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+blocked on the provider:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 1
+  stage_warning: true
+  next:
+    title: The order is blocked
+    body: Kie is out of credits. Fix that, then retry now.
+    primary:
+      label: Retry now
+      does: retry
+  tools:
+    edit_pills: true
+    design_lock: 'The order is blocked: Kie is out of credits. Retry the order first.'
+    mockup_lock: 'Locked while the order is blocked: retry the order first.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+blocked on the print file while generating:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 1
+  stage_warning: true
+  next:
+    title: The order is blocked
+    body: Kie is out of credits. Fix that, then retry now.
+    primary:
+      label: Retry now
+      does: retry
+  tools:
+    edit_pills: true
+    design_lock: 'The order is blocked: Kie is out of credits. Retry the order first.'
+    mockup_lock: 'Locked while the order is blocked: retry the order first.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+a failed design run:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 1
+  stage_warning: true
+  next:
+    title: The design run failed
+    body: 'Kie: 402. Open the agent session from the timeline to see what happened, then retry.'
+    primary:
+      label: Retry now
+      does: retry
+  tools:
+    edit_pills: true
+    design_lock: 'The order is blocked: Kie: 402. Retry the order first.'
+    mockup_lock: 'Locked while the order is blocked: retry the order first.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+an approved order blocked on its print file:
+  label: Blocked
+  tone: error
+  group: needs_you
+  stage: 3
+  stage_warning: true
+  next:
+    title: The print file needs fixing
+    body: Too small. The design Lena approved stays as it is. Supply a print file, have an agent make
+      one from the approved design, or retry.
+    primary:
+      label: Retry now
+      does: retry
+    print_file:
+      problems:
+      - Too small.
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+on hold in a numbered Printify order:
+  label: Approve in Printify
+  tone: accent
+  group: needs_you
+  stage: 3
+  stage_warning: false
+  next:
+    title: Approve the order in Printify
+    body: Lena approved the proof. Printify order 28877318.6 is on hold until you approve it there, like
+      every other order.
+    primary:
+      label: Approve in Printify
+      does: printify
+      url: https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+on hold before Printify numbers the order:
+  label: Approve in Printify
+  tone: accent
+  group: needs_you
+  stage: 3
+  stage_warning: false
+  next:
+    title: Approve the order in Printify
+    body: Lena approved the proof. Printify order 6748F2C1 is on hold until you approve it there, like
+      every other order.
+    primary:
+      label: Approve in Printify
+      does: printify
+      url: https://printify.com/app/orders
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+shipped with UPS:
+  label: Shipped
+  tone: ok
+  group: done
+  stage: 4
+  stage_warning: false
+  next:
+    title: Shipped
+    body: Tracking sent to Etsy. Etsy completes the order when it's delivered.
+    primary:
+      label: Track on UPS
+      does: track
+  tools:
+    edit_pills: false
+    design_lock: 'Locked: the buyer approved this design. A new design would need a new approval.'
+    mockup_lock: 'Locked: the buyer approved this design.'
+    can_edit: false
+    can_generate: false
+    can_pick: false
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+a buyer without a first name:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for the buyer's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open the buyer''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+      message: proof
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    a: Candidate A
+free until the first proof:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+      message: proof
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    v1: Candidate A
+    v2: Candidate B
+0 revisions used:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 1, then send it to Lena
+    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    primary:
+      label: Send revision 1 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 1 of 2 free.
+  version_labels:
+    v1: Revision 0
+    v2: Revision 1
+1 revisions used:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 2, then send it to Lena
+    body: Revision 2 answers Lena's change request. Sending it uses 2 of Lena's 2 free revisions.
+    primary:
+      label: Send revision 2 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 2 of 2 free.
+  version_labels:
+    v1: Revision 0
+    v2: Revision 1
+2 revisions used:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 3, then send it to Lena
+    body: Revision 3 answers Lena's change request. Lena has used the 2 free revisions. The message says
+      this one comes at no additional cost, but further revisions will cost extra.
+    primary:
+      label: Send revision 3 for approval
+      does: etsy
+      message: extra-revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 3, the first past the 2 free, at no extra cost.
+  version_labels:
+    v1: Revision 0
+    v2: Revision 1
+3 revisions used:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 4, then send it to Lena
+    body: Revision 4 answers Lena's change request. Lena has used the 2 free revisions, so this one is
+      extra.
+    primary:
+      label: Send revision 4 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 4, past the 2 free.
+  version_labels:
+    v1: Revision 0
+    v2: Revision 1
+no version to edit:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: false
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels: {}
+candidates before the first proof:
+  label: Pick a proof
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Pick the design for Lena's proof
+    body: 'Pick a version and check the mockup. Sending opens the order on Etsy: open Lena''s conversation
+      from it, and the Etsy extension attaches both images and fills in the message; you press Send there.'
+    primary:
+      label: Send proof for approval
+      does: etsy
+      message: proof
+    secondary:
+    - label: Refine design
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Free until the first proof is sent.
+  version_labels:
+    v1: Candidate A
+    v2: Candidate B
+    v3: Candidate C
+revisions after the first proof:
+  label: Review revision
+  tone: accent
+  group: needs_you
+  stage: 1
+  stage_warning: false
+  next:
+    title: Check revision 1, then send it to Lena
+    body: Revision 1 answers Lena's change request. Sending it uses 1 of Lena's 2 free revisions.
+    primary:
+      label: Send revision 1 for approval
+      does: etsy
+      message: revised-proof
+    secondary:
+    - label: Edit again
+      tool: design
+    - label: Adjust mockup
+      tool: mockup
+  tools:
+    edit_pills: true
+    design_lock: null
+    mockup_lock: null
+    can_edit: true
+    can_generate: true
+    can_pick: true
+    revision_line: Sending the result uses revision 1 of 2 free.
+  version_labels:
+    v1: Candidate A
+    v2: Revision 0
+    v3: Revision 1
