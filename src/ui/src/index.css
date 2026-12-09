@@ -2234,7 +2234,130 @@ table.listings tbody tr:last-child td {
    Caprasimo (a decorative display face) everywhere else, which reads fine at
    heading sizes but not at this one -- scoped to `.add-panel`, the only
    place this button lives, rather than every pill button in the app. */
-.add-panel /* — validation issues banner (editor page head) — */
+.add-panel .btn {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px 6px;
+  border-radius: var(--radius-md);
+}
+
+.color-row--selected {
+  background: var(--color-accent-100);
+}
+
+/* Switched off: still listed, so turning one back on doesn't need the user to
+   remember it existed. */
+.color-row--off .color-row__name,
+.color-row--off .tag {
+  opacity: 0.45;
+}
+
+.color-row__name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The real garment shade (sampled off its own scene photo), not an invented
+   hex value -- see GET /api/templates/{name}/swatch. */
+.color-row__swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--color-text) 20%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+
+.color-row--off .color-row__swatch {
+  opacity: 0.45;
+}
+
+/* A colour's own design (interactions Part 2 §5): the tag beside its name,
+   and the chip of the file each sold colour prints, on its own cloth. */
+.color-row__own {
+  padding: 1px 7px;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.color-row__chip {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--color-text) 18%, transparent);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.12s ease;
+}
+
+.color-row__chip img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+}
+
+.color-row__chip:hover,
+.color-row__chip:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.color-row__chip--own {
+  box-shadow: 0 0 0 2px var(--color-accent-2);
+}
+
+.color-row__chip--empty {
+  background: transparent;
+  border: 1.5px dashed var(--color-warning);
+}
+
+/* A switch is a `<button role="switch">` here, not a styled checkbox --
+   simplest keyboard- and screen-reader-correct shape for a boolean toggle
+   with no native element of its own. */
+.switch {
+  flex: none;
+  width: 30px;
+  height: 17px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-neutral-300);
+  position: relative;
+  cursor: pointer;
+}
+
+.switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  transition: transform 0.12s ease;
+  box-shadow: var(--shadow-sm);
+}
+
+.switch--on {
+  background: var(--color-accent-2);
+}
+
+.switch--on .switch__knob {
+  transform: translateX(13px);
+}
+
+/* — validation issues banner (editor page head) — */
 .issues {
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-md);
