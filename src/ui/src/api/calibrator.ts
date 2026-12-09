@@ -1,5 +1,5 @@
 import type { MaskEdit } from "./preparation";
-import { api, ApiError, client, dataOf, detailMessage, formBody, withTuples } from "./client";
+import { ApiError, client, dataOf, formBody, withTuples } from "./client";
 import type { components } from "./schema";
 import type {
   BoundingBox,
@@ -11,20 +11,12 @@ import type {
 } from "../types";
 
 /** A template.yaml save's failure; the save path moves onto `ApiError` with the save engine. */
-export class CalibratorApiError extends Error {}
-
 /** `revision` is the bare id preparation reports as `config_revision` and a
  * preview takes as `calibration_revision`, not the quoted ETag; `""` without one. */
 export interface TemplateConfigDocument {
   config: TemplateConfigState;
   modifiedAt: string;
   revision: string;
-}
-
-export class TemplateConflictError extends CalibratorApiError {
-  constructor() {
-    super("Template changed elsewhere. Reload before saving.");
-  }
 }
 
 function revisionOf(response: Response | undefined): string {
@@ -57,23 +49,18 @@ export interface SavedTemplateConfig {
   revision: string;
 }
 
+/** Refused with a `409` or `412` when the template changed elsewhere: reload before saving. */
 export async function saveTemplateConfig(
   name: string,
   config: TemplateConfigState,
   maskEdits: MaskEdit[],
   revision: string,
 ): Promise<SavedTemplateConfig> {
-  const { data, error, response } = await api.PUT("/api/templates/{name}/config", {
+  const { data, response } = await client.PUT("/api/templates/{name}/config", {
     params: { path: { name }, header: { "if-match": revision ? '"' + revision + '"' : "" } },
     body: { request_id: crypto.randomUUID(), config, mask_edits: maskEdits },
   });
-  if (error) {
-    if (response?.status === 409 || response?.status === 412) throw new TemplateConflictError();
-    const fallback = "could not save template.yaml";
-    throw new CalibratorApiError(
-      response?.status === 422 ? detailMessage(error, fallback) : fallback,
-    );
-  }
+  if (data === undefined) throw new Error("The server answered without a body.");
   return { config: withTuples<TemplateConfigState>(data), revision: revisionOf(response) };
 }
 

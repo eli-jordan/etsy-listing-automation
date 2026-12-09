@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../api/calibrator";
+import type { PositionedListing } from "../api/calibrator";
+import { refusal } from "../test/api";
 import { fakeCalibrator } from "../test/calibrator";
 import { deferred } from "../test/helpers";
 import { PositionedListingsNote } from "./PositionedListingsNote";
@@ -11,9 +12,7 @@ afterEach(() => {
 
 describe("PositionedListingsNote", () => {
   it("shows nothing when the read fails", async () => {
-    const read = fakeCalibrator().getPositionedListings.mockRejectedValue(
-      new calibrator.CalibratorApiError("down"),
-    );
+    const read = fakeCalibrator().getPositionedListings.mockResolvedValue(refusal(503, "down"));
 
     render(<PositionedListingsNote templateName="flat-lay-01" savedAt={null} />);
 
@@ -22,7 +21,7 @@ describe("PositionedListingsNote", () => {
   });
 
   it("does not show the previous template's listings under the next one", async () => {
-    const next = deferred<calibrator.PositionedListing[]>();
+    const next = deferred<PositionedListing[]>();
     fakeCalibrator()
       .getPositionedListings.mockResolvedValueOnce([{ listing: "take-a-hike", placements: [] }])
       .mockReturnValueOnce(next.promise);

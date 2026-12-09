@@ -3,13 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fakeApi, type Taken } from "../test/api";
 import { must } from "../test/helpers";
 import { PHOTO_WARP } from "../test/marigold";
-import {
-  CalibratorApiError,
-  TemplateConflictError,
-  getTemplateConfig,
-  renderPreview,
-  saveTemplateConfig,
-} from "./calibrator";
+import { getTemplateConfig, renderPreview, saveTemplateConfig } from "./calibrator";
 import { ApiError } from "./client";
 
 /** Every request answered with `body` as JSON. */
@@ -83,11 +77,11 @@ describe("saveTemplateConfig", () => {
     await expect(saveTemplateConfig("tee", CONFIG, [], "sha256:read")).rejects.toThrow(detail);
   });
 
-  it("keeps its own words when the refusal is not a sentence", async () => {
+  it("names the status when the refusal is not a sentence", async () => {
     answering(422, { detail: [{ msg: "field required" }] });
 
     await expect(saveTemplateConfig("tee", CONFIG, [], "sha256:read")).rejects.toThrow(
-      "could not save template.yaml",
+      "The server could not do that (422).",
     );
   });
 
@@ -133,26 +127,13 @@ describe("saveTemplateConfig", () => {
     expect(second).not.toBe(first);
   });
 
-  it.each([404, 500])("throws CalibratorApiError, not a conflict, on a %i", async (status) => {
-    answering(status, { detail: "bad" });
+  it.each([404, 409, 412, 500])("throws the server's refusal on a %i", async (status) => {
+    answering(status, { detail: "template.yaml changed on disk" });
 
-    const refusal = saveTemplateConfig("flat-lay-01", CONFIG, [], "sha256:read");
-    await expect(refusal).rejects.toBeInstanceOf(CalibratorApiError);
-    await expect(refusal).rejects.not.toBeInstanceOf(TemplateConflictError);
+    await expect(saveTemplateConfig("flat-lay-01", CONFIG, [], "sha256:read")).rejects.toEqual(
+      new ApiError(status, "template.yaml changed on disk"),
+    );
   });
-
-  it.each([409, 412])(
-    "throws a TemplateConflictError telling the user to reload on a %i",
-    async (status) => {
-      answering(status, {
-        detail: "stale",
-      });
-
-      const refusal = saveTemplateConfig("flat-lay-01", CONFIG, [], "sha256:read");
-      await expect(refusal).rejects.toBeInstanceOf(TemplateConflictError);
-      await expect(refusal).rejects.toThrow("Template changed elsewhere. Reload before saving.");
-    },
-  );
 });
 
 describe("renderPreview", () => {

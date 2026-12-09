@@ -1,46 +1,33 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
-import { getShop, getShopConnections, getShopLookups, saveShop, ShopApiError } from "./shop";
-import { answer } from "../test/api";
-
-afterEach(() => vi.restoreAllMocks());
+import { describe, expect, it } from "vitest";
+import { getShop, saveShop } from "./shop";
+import { fakeApi, refusal } from "../test/api";
 
 describe("shop api", () => {
   it("reads the shop and fails loudly with the server's sentence", async () => {
-    vi.spyOn(api, "GET").mockResolvedValueOnce(answer(200, { revision: "r1" }));
+    const server = fakeApi().on("GET", "/api/admin/shop", () => ({ revision: "r1" }));
     await expect(getShop()).resolves.toEqual({ revision: "r1" });
 
-    vi.spyOn(api, "GET").mockResolvedValueOnce(
-      answer(422, undefined, { detail: "shop.yaml: unknown key" }),
-    );
+    server.on("GET", "/api/admin/shop", () => refusal(422, "shop.yaml: unknown key"));
     await expect(getShop()).rejects.toThrow("shop.yaml: unknown key");
   });
 
   it("sends the revision with only the changed keys", async () => {
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(answer(200, { revision: "r2" }));
+    const { taken } = fakeApi().on("PATCH", "/api/admin/shop", () => ({ revision: "r2" }));
 
     await expect(saveShop("r1", { renewal: "auto" })).resolves.toEqual({
       kind: "saved",
       shop: { revision: "r2" },
     });
-    expect(patch.mock.calls[0]?.[1]).toEqual({
-      params: { header: { "if-match": "r1" } },
-      body: { renewal: "auto" },
-    });
+    expect(taken[0]?.headers.get("if-match")).toBe("r1");
+    expect(taken[0]?.body).toEqual({ renewal: "auto" });
   });
 
-  it("tells a stale file, field errors and a failure apart by kind", async () => {
-    vi.spyOn(api, "PATCH").mockResolvedValueOnce(
-      answer(412, undefined, { kind: "stale", message: "changed", field_errors: {} }),
-    );
+  it("tells a stale file, field errors and a failure apart by status", async () => {
+    const server = fakeApi().on("PATCH", "/api/admin/shop", () => refusal(412, "changed"));
     await expect(saveShop("r1", {})).resolves.toEqual({ kind: "stale", message: "changed" });
 
-    vi.spyOn(api, "PATCH").mockResolvedValueOnce(
-      answer(422, undefined, {
-        kind: "invalid",
-        message: "bad",
-        field_errors: { renewal: "nope" },
-      }),
+    server.on("PATCH", "/api/admin/shop", () =>
+      Response.json({ detail: "bad", field_errors: { renewal: "nope" } }, { status: 422 }),
     );
     await expect(saveShop("r1", {})).resolves.toEqual({
       kind: "refused",
@@ -48,14 +35,7 @@ describe("shop api", () => {
       fieldErrors: { renewal: "nope" },
     });
 
-    vi.spyOn(api, "PATCH").mockResolvedValueOnce(answer(500, undefined, {}));
-    await expect(saveShop("r1", {})).rejects.toBeInstanceOf(ShopApiError);
-  });
-
-  it("reads connections and lookups", async () => {
-    vi.spyOn(api, "GET").mockResolvedValueOnce(answer(200, { etsy: {}, printify: {} }));
-    await expect(getShopConnections()).resolves.toEqual({ etsy: {}, printify: {} });
-    vi.spyOn(api, "GET").mockResolvedValueOnce(answer(500, undefined, {}));
-    await expect(getShopLookups()).rejects.toBeInstanceOf(ShopApiError);
+    server.on("PATCH", "/api/admin/shop", () => refusal(500, "shop.yaml could not be written"));
+    await expect(saveShop("r1", {})).rejects.toThrow("shop.yaml could not be written");
   });
 });

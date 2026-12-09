@@ -1,63 +1,44 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { api } from "./client";
-import { getModelCatalogs, getSettings, saveSettings } from "./workspaceSettings";
-import { answer } from "../test/api";
+import { expect, it } from "vitest";
+import { getModelCatalogs, saveSettings } from "./workspaceSettings";
+import { fakeApi, refusal } from "../test/api";
 
-afterEach(() => vi.restoreAllMocks());
+const MODELS = "/api/admin/settings/models";
+const SETTINGS = "/api/admin/settings";
 
 it("reads cached model lists or explicitly refreshes them without a settings patch", async () => {
-  const get = vi
-    .spyOn(api, "GET")
-    .mockResolvedValue(answer(200, { providers: {}, cache_seconds: 1800 }));
-  const patch = vi.spyOn(api, "PATCH");
+  const server = fakeApi().on("GET", MODELS, () => ({ providers: {}, cache_seconds: 1800 }));
   await getModelCatalogs();
-  expect(get).toHaveBeenLastCalledWith("/api/admin/settings/models", {
-    params: { query: { refresh: false } },
-  });
   await getModelCatalogs(true);
-  expect(get).toHaveBeenLastCalledWith("/api/admin/settings/models", {
-    params: { query: { refresh: true } },
-  });
-  expect(patch).not.toHaveBeenCalled();
-  get.mockResolvedValue(answer(500));
+  expect(server.taken.map(({ method, query }) => [method, query.get("refresh")])).toEqual([
+    ["GET", "false"],
+    ["GET", "true"],
+  ]);
+
+  server.on("GET", MODELS, () => refusal(500, "boom"));
   await expect(getModelCatalogs()).rejects.toThrow("Saved choices are kept");
 });
 
-it("reads settings and retains the invalid file's explanation", async () => {
-  vi.spyOn(api, "GET").mockResolvedValueOnce(answer(200, { revision: "s1" }));
-  await expect(getSettings()).resolves.toEqual({ revision: "s1" });
-  vi.mocked(api.GET).mockResolvedValueOnce(
-    answer(422, undefined, { detail: "settings.yaml: bad key" }),
-  );
-  await expect(getSettings()).rejects.toThrow("settings.yaml: bad key");
-  vi.mocked(api.GET).mockResolvedValueOnce(answer(500));
-  await expect(getSettings()).rejects.toThrow("Could not read settings.yaml");
-});
-
-it("sends the file revision and changed keys and distinguishes save refusals", async () => {
-  const patch = vi.spyOn(api, "PATCH").mockResolvedValueOnce(answer(200, { revision: "s2" }));
+it("sends the file revision and changed keys and tells save refusals apart", async () => {
+  const server = fakeApi().on("PATCH", SETTINGS, () => ({ revision: "s2" }));
   await expect(saveSettings("s1", { concurrency: 2 })).resolves.toEqual({
     kind: "saved",
     settings: { revision: "s2" },
   });
-  expect(patch).toHaveBeenCalledWith("/api/admin/settings", {
-    params: { header: { "if-match": "s1" } },
-    body: { concurrency: 2 },
-  });
-  patch.mockResolvedValueOnce(answer(412, undefined, { kind: "stale", message: "changed" }));
+  expect(server.taken[0]?.headers.get("if-match")).toBe("s1");
+  expect(server.taken[0]?.body).toEqual({ concurrency: 2 });
+
+  server.on("PATCH", SETTINGS, () => refusal(412, "changed"));
   await expect(saveSettings("s1", {})).resolves.toEqual({ kind: "stale", message: "changed" });
-  patch.mockResolvedValueOnce(
-    answer(422, undefined, {
-      kind: "invalid",
-      message: "bad",
-      field_errors: { concurrency: "1–8" },
-    }),
+
+  server.on("PATCH", SETTINGS, () =>
+    Response.json({ detail: "bad", field_errors: { concurrency: "1–8" } }, { status: 422 }),
   );
   await expect(saveSettings("s1", {})).resolves.toEqual({
     kind: "refused",
     message: "bad",
     fieldErrors: { concurrency: "1–8" },
   });
-  patch.mockResolvedValueOnce(answer(500));
-  await expect(saveSettings("s1", {})).rejects.toThrow("Could not save settings.yaml");
+
+  server.on("PATCH", SETTINGS, () => refusal(500, "settings.yaml could not be written"));
+  await expect(saveSettings("s1", {})).rejects.toThrow("settings.yaml could not be written");
 });

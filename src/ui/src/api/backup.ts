@@ -1,5 +1,5 @@
-import { ApiError, client, dataOf } from "./client";
-import type { Refusal } from "./refusal";
+import { client, dataOf } from "./client";
+import { orRefusal, type Refusal } from "./refusal";
 import type { components } from "./schema";
 
 export type BackupStatus = components["schemas"]["BackupOverview"];
@@ -25,31 +25,8 @@ export type RestoreStatus = components["schemas"]["RestoreStatus"];
 export type BackupSnapshot = components["schemas"]["BackupSnapshot"];
 export type BackupSnapshots = components["schemas"]["BackupSnapshotsResponse"];
 
-/** A refusal the form shows: a `412` (settings.yaml changed: reload, then try again), or a
- * `409`/`422` with the answers it refuses. Any other failure is not one. */
-function backupRefusal(error: unknown): Refusal | null {
-  if (!(error instanceof ApiError)) return null;
-  if (error.status === 412) return { kind: "stale", message: error.message };
-  if (error.status !== 409 && error.status !== 422) return null;
-  return {
-    kind: "refused",
-    message: error.message,
-    fieldErrors: error.fieldErrors,
-    ...(error.connectFrom && { connectFrom: error.connectFrom }),
-  };
-}
-
-async function started<Status extends BackupStatus>(
-  call: Promise<{ data?: Status }>,
-): Promise<{ kind: "started"; status: Status } | Refusal> {
-  try {
-    return { kind: "started", status: await dataOf(call) };
-  } catch (e) {
-    const refusal = backupRefusal(e);
-    if (refusal) return refusal;
-    throw e;
-  }
-}
+const started = <Status extends BackupStatus>(call: Promise<{ data?: Status }>) =>
+  orRefusal(dataOf(call).then((status) => ({ kind: "started", status }) as const));
 
 export async function setUpBackup(answers: BackupSetUp): Promise<SetUpOutcome> {
   const result = await started(client.POST("/api/backup/setup", { body: answers }));

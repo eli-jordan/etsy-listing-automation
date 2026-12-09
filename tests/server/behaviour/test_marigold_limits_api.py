@@ -121,6 +121,5 @@ def test_impact_refuses_cleanly_when_settings_do_not_load(workspace: Workspace):
 
     assert refused.status_code == 422, refused.text
     body = refused.json()
-    assert body["kind"] == "invalid"
-    assert "settings.yaml" in body["message"]
-    assert "template_positions.rotation" in body["message"]
+    assert "settings.yaml" in body["detail"]
+    assert "template_positions.rotation" in body["detail"]

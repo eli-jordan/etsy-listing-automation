@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Literal
+from typing import Any
 
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -39,9 +39,9 @@ through. Core declares the category and never a code (ADR-0052).
 The detail is the refusal's message: a ``UserFacingError``'s message is the
 whole of what should reach a reader. A refusal that carries more than a
 sentence keeps ``detail`` and adds its extra beside it: a run conflict's
-``active_run``, a staging refusal's ``remedy``, a backup refusal's
-``field_errors`` and ``connect_from``. A document save's refusal
-(:class:`SaveRefusal`) still answers itself, with :func:`refusal_status`.
+``active_run``, a staging refusal's ``remedy``, a save's ``field_errors``
+and a backup refusal's ``connect_from``. A save answers its own refusal
+(:func:`save_refused`), with :func:`refusal_status`.
 Starlette picks a handler by walking the exception's MRO, so a class answers as
 the first category among its bases."""
 
@@ -75,13 +75,18 @@ class StagingRefusal(Refusal):
     remedy: str
 
 
-class BackupRefusal(Refusal):
-    """A backup set-up's, create's or connect's refusal: a ``412`` when
-    settings.yaml changed since the page read it, a ``409`` for a folder that
-    holds files or a repository's copy, a ``422`` for an answer it refuses."""
+class SaveRefusal(Refusal):
+    """Why a document save wrote nothing: a ``412`` when the file changed since
+    the page read it (reload), a ``422`` for an edit it refuses."""
 
     field_errors: dict[str, str] = Field(default_factory=dict)
-    """The answers it refuses, keyed by field."""
+    """Each refused field, by the path the page sent it under, with its reason."""
+
+
+class BackupRefusal(SaveRefusal):
+    """A backup set-up's, create's or connect's refusal: a save's, plus a
+    ``409`` for a folder that holds files or a repository's copy."""
+
     connect_from: str | None = None
     """Create refused because this destination holds a repository's copy:
     connect it instead."""
@@ -99,16 +104,6 @@ def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": Refusal, "description": text} for status, text in described.items()}
 
 
-class SaveRefusal(BaseModel):
-    """Why a document save wrote nothing: ``stale`` (412: the file changed since the page
-    read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
-    to its reason)."""
-
-    kind: Literal["stale", "invalid"]
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-
 SAVE_REFUSALS: dict[int | str, dict[str, Any]] = {
     412: {"model": SaveRefusal, "description": "The file changed since the `If-Match` revision"},
     422: {"model": SaveRefusal, "description": "An edit it refuses"},
@@ -122,10 +117,10 @@ def save_refused(
     path it answers (``weights.reviews`` for ``market_seo.weights.reviews``), so the page
     matches it to its own change; a key no field writes keeps its file name."""
     if isinstance(exc, DocumentRevisionConflictError):
-        refusal = SaveRefusal(kind="stale", message=str(exc))
+        refusal = SaveRefusal(detail=str(exc))
     else:
         errors = {_patch_path(key, paths): message for key, message in exc.field_errors.items()}
-        refusal = SaveRefusal(kind="invalid", message=str(exc), field_errors=errors)
+        refusal = SaveRefusal(detail=str(exc), field_errors=errors)
     return JSONResponse(status_code=refusal_status(exc), content=refusal.model_dump())
 
 
