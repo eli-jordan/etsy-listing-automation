@@ -249,7 +249,7 @@ export function ArtworkStrip({
               {failed}
             </span>
           ) : (
-            <span className="design-strip__hint">
+            <span className="inline-flex items-center gap-[5px] text-[11.5px] text-ink-55 phone:hidden">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -352,7 +352,7 @@ function SlotName({
     );
   }
   if (file !== null) return <div className="design-row__name">{refName(file)}</div>;
-  return <div className="design-row__name design-row__name--empty">{emptyText}</div>;
+  return <div className="design-row__name italic font-semibold text-ink-55">{emptyText}</div>;
 }
 
 function Slot({
@@ -412,7 +412,7 @@ function Slot({
         if (dropped !== undefined) onFile(dropped);
       }}
     >
-      <div className="design-strip__shirts">
+      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200 phone:p-[4px]">
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}

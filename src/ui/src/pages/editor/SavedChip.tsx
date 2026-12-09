@@ -78,7 +78,7 @@ export function SavedChip({
       )}
       {open && !phone && (
         <div className="save-card" id={cardId} role="dialog" aria-label={title}>
-          <div className="save-card__title">{title}</div>
+          <div className="mb-2 text-[12.5px] font-semibold text-ink-60">{title}</div>
           {card}
         </div>
       )}

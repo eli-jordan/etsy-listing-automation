@@ -88,7 +88,7 @@ function TemplateCard({
         {template.media.length === 0 ? (
           <span className="bc-card__no-gallery">No gallery images</span>
         ) : (
-          <div className="bc-deck">
+          <div className="relative size-[132px]">
             {template.media.slice(0, 3).map((entry, index) => (
               <span
                 key={`${mediaLabel(entry)}-${index}`}
@@ -113,12 +113,12 @@ function TemplateCard({
           <span className="bc-deck__count">{plural(template.media.length, "item", "items")}</span>
         )}
       </div>
-      <div className="bc-card__body">
-        <span className="bc-card__name">{template.name}</span>
-        <span className="bc-card__facts">
+      <div className="p-3 flex flex-col gap-[2px]">
+        <span className="font-bold text-[15px]">{template.name}</span>
+        <span className="text-[12.5px] text-ink-60">
           {template.garment} · {plural(template.colour_count, "colour", "colours")} · {pricing}
         </span>
-        <span className="bc-card__facts">
+        <span className="text-[12.5px] text-ink-60">
           {plural(template.media.length, "gallery image", "gallery images")} ·{" "}
           {template.batch_count === 0 ? (
             "No batches yet"
@@ -128,7 +128,9 @@ function TemplateCard({
             </Link>
           )}
         </span>
-        <span className="bc-card__drop-hint">Drop PNGs or a ZIP here to start a batch</span>
+        <span className="text-[11.5px] text-ink-50 mt-1 phone:hidden">
+          Drop PNGs or a ZIP here to start a batch
+        </span>
       </div>
       <div className="bc-card__foot">
         <Link className="btn btn-secondary" to={`/batches/new?template=${encoded}`}>
@@ -227,7 +229,7 @@ export function ListingTemplatesPage() {
       )}
 
       {rows.length > 0 && (
-        <div className="bc-cards">
+        <div className="grid grid-cols-[repeat(auto-fill,_minmax(290px,_1fr))] gap-4">
           {rows.map((template) => (
             <TemplateCard
               key={template.name}

@@ -89,12 +89,7 @@ export function CommonCopyPicker({
 
   const selected = items.find((item) => item.ref === value);
   return (
-    <div
-      className={
-        detailedTrigger ? "description-source-picker bm-picker" : "description-source-picker"
-      }
-      ref={root}
-    >
+    <div className={detailedTrigger ? "relative bm-picker" : "relative"} ref={root}>
       <button
         id={id}
         ref={trigger}
@@ -108,7 +103,10 @@ export function CommonCopyPicker({
         }}
       >
         <TriggerLabel value={value} selected={selected} own={own} detailed={detailedTrigger} />
-        <span aria-hidden="true" className="description-source-picker__chevron" />
+        <span
+          aria-hidden="true"
+          className="size-[7px] flex-none [border-right:1.5px_solid_currentColor] [border-bottom:1.5px_solid_currentColor] [transform:rotate(45deg)_translateY(-2px)]"
+        />
       </button>
       {open && (
         <div className="description-source-picker__menu" ref={menu}>

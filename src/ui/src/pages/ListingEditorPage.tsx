@@ -320,7 +320,11 @@ export function EditorHead({
         </div>
         {isPhone && <div className="head-alerts" ref={setAlertSlot} />}
         {inlineActions && (
-          <div className="action-row" role="group" aria-label="Actions">
+          <div
+            className="flex items-center flex-wrap gap-y-1 gap-x-4 mb-4 pb-3 border-b border-b-divider text-[13px]"
+            role="group"
+            aria-label="Actions"
+          >
             {inlineActions}
           </div>
         )}

@@ -210,6 +210,16 @@ def _screens() -> list[Screen]:
                 "preview": _click("tab", "Preview"),
                 "labels": _click("button", "Add label"),
                 "label-menu": _click("combobox", "Search templates by title or label"),
+                "label-create": _then(
+                    _click("button", "Add label"), lambda page: page.keyboard.type("zz")
+                ),
+                "preview-large": _then(_click("tab", "Preview"), _press(".preview-grid__open")),
+                "kind-picker": _click("button", "photo-set-01", exact=False),
+                # A phone picks templates from a sheet.
+                "kind-picker-sheet": _then(
+                    _click("button", "Choose another", exact=False),
+                    _click("button", "photo-set-01", exact=False),
+                ),
                 "label-pill": _then(
                     _click("combobox", "Search templates by title or label"),
                     lambda page: page.get_by_role("option").first.click(),
@@ -263,6 +273,12 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     chart = workspace_root / "mockup-templates" / "colour-chart-01" / "template.yaml"
     with chart.open("a", encoding="utf-8") as file:
         file.write("labels: [theme:christmas, cosy]\n")
+    # A folder of photos with no template.yaml yet, which opens on the kind picker.
+    photos = workspace_root / "mockup-templates" / "photo-set-01"
+    photos.mkdir()
+    black = (workspace_root / "mockup-templates" / "flat-lay-01" / "black.png").read_bytes()
+    for name in ("black.png", "ivory.png", "studio-shot.png"):
+        (photos / name).write_bytes(black)
     records = BatchRecords(StagingStore(workspace), BatchStore(workspace))
     market = seeded_market()
     queue = AiCoordinator(

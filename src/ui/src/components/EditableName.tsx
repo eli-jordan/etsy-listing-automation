@@ -30,7 +30,7 @@ export function EditableName({
   onDraftChange,
   as: Title = "h1",
   titleClassName = "page-head__title",
-  inputClassName = "page-head__name",
+  inputClassName = "text-[25px] font-bold py-[2px] px-[10px] min-w-[20ch] phone:w-full phone:min-w-0 phone:text-[18px]",
 }: EditableNameProps) {
   const [opened, setOpened] = useState(false);
   const [text, setText] = useState(value);

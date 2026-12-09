@@ -81,7 +81,7 @@ function ListingsTable({
         {rows.map((row) => (
           <tr key={row.name}>
             <td>
-              <div className="listing-cell">
+              <div className="flex items-center gap-[6px]">
                 <ListingHover listing={row}>
                   <button
                     type="button"
@@ -106,9 +106,9 @@ function ListingsTable({
                 )}
               </div>
             </td>
-            <td className="listing-row__garment">{row.garment_profile}</td>
+            <td className="text-ink-60 text-[12.5px]">{row.garment_profile}</td>
             <td>
-              <span className="listings__status">
+              <span className="inline-flex items-center gap-[6px]">
                 <StatusTag status={row.status} />
                 {(row.gestures ?? []).includes("cancel") && (
                   <span className="status-tag">

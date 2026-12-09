@@ -46,13 +46,13 @@ export function KindPicker({ templateName, onAssigned }: Props) {
 
   return (
     <section className="kind-picker">
-      <h2 className="kind-picker__question">What kind of template is this?</h2>
-      <p className="kind-picker__sub">
+      <h2 className="m-0 text-[25px]">What kind of template is this?</h2>
+      <p className="m-0 text-[12px] text-ink-55">
         {templateName} · {report.length || "no"} photo{report.length === 1 ? "" : "s"} · not
         calibrated
       </p>
 
-      <div className="kind-picker__options">
+      <div className="grid grid-cols-[repeat(3,_1fr)] gap-2">
         {KINDS.map((option) => {
           const disabled = option.kind === "colour-matrix" && colourMatrixDisabled;
           return (
@@ -70,8 +70,8 @@ export function KindPicker({ templateName, onAssigned }: Props) {
                 disabled={disabled}
                 onChange={() => setChosen(option.kind)}
               />
-              <span className="kind-picker__label">{option.label}</span>
-              <span className="kind-picker__blurb">
+              <span className="font-semibold text-[13px]">{option.label}</span>
+              <span className="text-[11px] text-ink-60">
                 {disabled ? "needs more than one photo" : option.blurb}
               </span>
             </label>
@@ -81,8 +81,10 @@ export function KindPicker({ templateName, onAssigned }: Props) {
 
       {kind === "colour-matrix" && report.length > 0 && (
         <div className="kind-picker__report">
-          <h3 className="kind-picker__report-heading">Colours read from filenames</h3>
-          <ul className="kind-picker__files">
+          <h3 className="m-0 mb-1 font-body text-[10px] font-semibold tracking-[0.1em] uppercase text-ink-55">
+            Colours read from filenames
+          </h3>
+          <ul className="list-none m-0 p-0 flex flex-col gap-[2px]">
             {report.map((row) => (
               <li key={row.filename} className="kind-picker__file">
                 <span className="kind-picker__filename">{row.filename}</span>
@@ -104,14 +106,14 @@ export function KindPicker({ templateName, onAssigned }: Props) {
               {" — rename to <colour>.png so the file on disk matches the colour it means."}
             </p>
           )}
-          <p className="kind-picker__note">
+          <p className="m-0 text-[11px] text-ink-50">
             The filename is the colour; there is no mapping to set.
           </p>
         </div>
       )}
 
       <div className="kind-picker__actions">
-        <span className="kind-picker__status" role="status">
+        <span className="text-[12px] text-ink-55" role="status">
           {status}
         </span>
         <button type="button" className="btn btn-primary" onClick={handleAssign}>

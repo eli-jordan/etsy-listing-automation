@@ -580,11 +580,6 @@
     transform: rotate(45deg);
   }
 
-  /* — Listing templates — */
-  .bc-card__drop-hint {
-    display: none;
-  }
-
   .bc-card__foot .btn {
     min-height: 44px;
   }
@@ -602,19 +597,9 @@
     height: 18px !important;
   }
 
-  /* — New batch — */
-  .bc-picks {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .bc-pick {
     min-height: 64px;
     text-align: left;
-  }
-
-  .bc-reqs {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
   }
 
   .bc-req {
@@ -738,13 +723,5 @@
 
   .stat-row {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .bc-picks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .bc-reqs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

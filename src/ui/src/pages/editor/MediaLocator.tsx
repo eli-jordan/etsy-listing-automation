@@ -150,7 +150,7 @@ export function MediaLocator({
     <div className="locator">
       <div className="locator__head">
         <span className="locator__title">Add media</span>
-        <span className="locator__hint">
+        <span className="text-[10.5px] text-ink-48">
           {phone ? "Tap a template for its colours" : "Hover to preview · click to add"}
         </span>
       </div>

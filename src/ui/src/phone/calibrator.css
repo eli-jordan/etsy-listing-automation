@@ -269,12 +269,6 @@
     font-size: 13px;
   }
 
-  /* — labels bar and the positioned-listings note — */
-  .label-bar {
-    flex-wrap: wrap;
-    row-gap: var(--space-2);
-  }
-
   .label-bar__chip,
   .label-bar__add {
     min-height: 40px;

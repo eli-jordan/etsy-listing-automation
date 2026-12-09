@@ -125,8 +125,10 @@ function DesignsStep({
         onDragOver={(event) => event.preventDefault()}
         onDrop={onDrop}
       >
-        <FileZipIcon className="bc-drop__icon" />
-        <span className="bc-drop__title">{dropTitle(busy, refused !== null, isPhone)}</span>
+        <FileZipIcon className="size-[36px] text-accent-600" />
+        <span className="font-heading text-[20px]">
+          {dropTitle(busy, refused !== null, isPhone)}
+        </span>
         <span className="bc-small bc-muted">
           Kittl exports work as they are. Every PNG in the ZIP, in any folder, becomes a design.
         </span>
@@ -153,7 +155,7 @@ function DesignsStep({
         />
       </div>
 
-      <div className="bc-reqs">
+      <div className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-2 mt-3 phone:grid-cols-[minmax(0,_1fr)] phone:gap-2 phone-landscape:grid-cols-[repeat(2,_minmax(0,_1fr))]">
         <span className="bc-req">
           <CheckCircleIcon className="bc-icon" />
           PNG with a transparent background
@@ -210,20 +212,28 @@ function NewBatch() {
 
       <PageError error={error} />
 
-      <div className="bc-steps">
+      <div className="grid gap-6 max-w-[980px]">
         <section className="bc-step">
           <h2>1. Listing template</h2>
           <p className="bc-muted bc-small">
             Every design in this batch gets the same product settings.
           </p>
-          <div className="bc-picks" role="radiogroup" aria-label="Listing template">
+          <div
+            className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-2 phone:grid-cols-[minmax(0,_1fr)] phone-landscape:grid-cols-[repeat(2,_minmax(0,_1fr))]"
+            role="radiogroup"
+            aria-label="Listing template"
+          >
             {(templates ?? []).map((t) => (
               <button
                 key={t.name}
                 type="button"
                 role="radio"
                 aria-checked={t.name === chosen}
-                className={t.name === chosen ? "bc-pick bc-pick--on" : "bc-pick"}
+                className={
+                  t.name === chosen
+                    ? "bc-pick border-accent [background:color-mix(in_srgb,_var(--color-accent)_7%,_var(--color-neutral-100))]"
+                    : "bc-pick"
+                }
                 onClick={() => setChosen(t.name)}
               >
                 {t.media[0] !== undefined && (
@@ -233,8 +243,8 @@ function NewBatch() {
                   />
                 )}
                 <span className="bc-cell__text">
-                  <span className="bc-pick__name">{t.name}</span>
-                  <span className="bc-pick__facts">
+                  <span className="font-bold text-[14px]">{t.name}</span>
+                  <span className="text-[12px] text-ink-58">
                     {t.garment} · {t.colour_count} colours
                   </span>
                 </span>
@@ -312,7 +322,7 @@ function AddDesigns({ batchId }: { batchId: string }) {
       <PageError error={error} />
 
       {batch && (
-        <div className="bc-steps">
+        <div className="grid gap-6 max-w-[980px]">
           <p className="bc-small bc-muted">
             New listings join <strong>{batch.label}</strong> and use its copy of{" "}
             <strong>{batch.listing_template}</strong>, frozen {dayMonth(new Date(batch.created_at))}

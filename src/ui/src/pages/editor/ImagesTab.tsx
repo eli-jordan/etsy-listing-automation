@@ -491,7 +491,7 @@ function PanePicker({
       choice={entry.sample ?? null}
       samples={samples}
       scene={mediaLabel(entry)}
-      className="preview-pane__sample"
+      className="max-w-[220px]"
       onChoose={(choice) => onChoose(index, choice)}
     />
   );

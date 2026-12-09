@@ -72,7 +72,7 @@ export function TemplateRow({
         <span className="loc-tmpl__mini">
           <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" />
         </span>
-        <span className="loc-tmpl__text">
+        <span className="flex-1 min-w-0">
           <span className="loc-tmpl__name">{template.name}</span>
           <span
             className={`loc-tmpl__labels${template.labels.length === 0 ? " loc-tmpl__labels--none" : ""}`}
@@ -81,7 +81,7 @@ export function TemplateRow({
           </span>
         </span>
         {badge !== null && <span className="loc-tmpl__count">{badge}</span>}
-        <span className="loc-tmpl__caret" aria-hidden="true">
+        <span className="text-[9px] text-ink-45" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
       </div>
