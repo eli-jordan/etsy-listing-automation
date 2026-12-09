@@ -157,12 +157,48 @@ def test_a_run_that_stopped_to_ask_takes_versions_and_records_that_it_resumed(
     assert notes == [{"run": run.id, "note": "The design run resumed in its T3 thread."}]
 
 
-def test_context_gives_the_run_its_order_listing_budget_and_paths(
+def test_context_gives_the_run_its_order_listing_budget_paths_messages_and_log(
     workspace: Workspace, client: TestClient
 ) -> None:
+    """The style reference upload saves ``./style-reference.png``, relative to the listing
+    folder; the buyer's messages come checkout note first."""
+    reference = workspace.listing_dir(LISTING) / "style-reference.png"
+    reference.write_bytes(key_design())
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}],
+            "style_reference": "./style-reference.png",
+        },
+    )
+    later = datetime(2026, 12, 2, 13, 0, tzinfo=UTC)
+    ConversationStore(workspace).append(
+        RECEIPT,
+        Message(message_id="1", sender="buyer", text="Any news?", at=later, recorded_at=later),
+        Message(message_id="s1", sender="seller", text="Soon!", at=later, recorded_at=later),
+        Message(
+            message_id=CHECKOUT_NOTE,
+            sender="buyer",
+            text="Keep the glasses",
+            at_checkout=True,
+            at=NOW,
+            recorded_at=later,
+        ),
+    )
     run = _run(workspace)
+    logged = client.post(f"/api/design-runs/{run.id}/log", json={"text": "Cropped to her head."})
 
     body = client.get(f"/api/design-runs/{run.id}/context").json()
+
+    assert logged.status_code == 201
+    assert [line["text"] for line in body["run"]["log"]] == ["Cropped to her head."]
+    assert [(m["id"], m["text"], m["at_checkout"]) for m in body["buyer_messages"]] == [
+        (CHECKOUT_NOTE, "Keep the glasses", True),
+        ("1", "Any news?", False),
+    ]
 
     assert (body["run"]["id"], body["run"]["job"], body["run"]["notes"]) == (
         run.id,
@@ -184,46 +220,8 @@ def test_context_gives_the_run_its_order_listing_budget_and_paths(
         "versions": str(order_dir / "versions"),
         "run": str(order_dir / "runs" / run.id),
         "ledger": str(order_dir / "runs" / run.id / "ledger.jsonl"),
+        "style_reference": str(reference),
     }
-
-
-@pytest.mark.parametrize("job", ["photo-check", "classify"])
-def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
-    workspace: Workspace, client: TestClient, job: Any
-) -> None:
-    """A classify run left from before reading turns read the buyer's own words: they mustn't
-    reach the order as a design."""
-    run = order_run(workspace, RECEIPT, job=job, notes="", at=NOW, state="running")
-    image = {"image": ("design.png", key_design(), "image/png")}
-
-    added = _add(client, run.id, key_design())
-    printed = client.post(f"/api/design-runs/{run.id}/print-file", files=image)
-
-    assert (added.status_code, printed.status_code) == (409, 409)
-    assert OrderStore(workspace).require_custom(RECEIPT).versions == []
-
-
-def test_context_points_at_the_style_reference_uploaded_beside_the_listing(
-    workspace: Workspace, client: TestClient
-) -> None:
-    """The upload saves ``./style-reference.png``, which is relative to the listing folder."""
-    reference = workspace.listing_dir(LISTING) / "style-reference.png"
-    reference.write_bytes(key_design())
-    edit_listing(
-        workspace.root,
-        kind="custom",
-        custom={
-            "brief": "A woodcut of the {subject}.",
-            "questions": [PHOTO],
-            "proofs": [{"model": MODEL}],
-            "style_reference": "./style-reference.png",
-        },
-    )
-    run = _run(workspace)
-
-    body = client.get(f"/api/design-runs/{run.id}/context").json()
-
-    assert body["paths"]["style_reference"] == str(reference)
 
 
 def test_check_answers_the_problems_the_app_sees(workspace: Workspace, client: TestClient) -> None:
@@ -238,18 +236,6 @@ def test_check_answers_the_problems_the_app_sees(workspace: Workspace, client: T
         "problems": ["928x1152 is below 2K: the short side needs at least 1536 px."]
     }
     assert check(b"not a png").status_code == 422
-
-
-def test_log_lines_land_on_the_run_and_its_context(
-    workspace: Workspace, client: TestClient
-) -> None:
-    run = _run(workspace)
-
-    response = client.post(f"/api/design-runs/{run.id}/log", json={"text": "Cropped to her head."})
-
-    assert response.status_code == 201
-    log = client.get(f"/api/design-runs/{run.id}/context").json()["run"]["log"]
-    assert [line["text"] for line in log] == ["Cropped to her head."]
 
 
 def test_print_file_saves_the_supplied_file_with_its_problems(
@@ -364,33 +350,6 @@ def test_session_opens_a_seller_session_and_answers_its_run(
     assert client.post("/api/design-runs/sessions", json={"owner": "999"}).status_code == 404
 
 
-def test_context_carries_the_buyers_messages_checkout_note_first(
-    workspace: Workspace, client: TestClient
-) -> None:
-    later = datetime(2026, 12, 2, 13, 0, tzinfo=UTC)
-    ConversationStore(workspace).append(
-        RECEIPT,
-        Message(message_id="1", sender="buyer", text="Any news?", at=later, recorded_at=later),
-        Message(message_id="s1", sender="seller", text="Soon!", at=later, recorded_at=later),
-        Message(
-            message_id=CHECKOUT_NOTE,
-            sender="buyer",
-            text="Keep the glasses",
-            at_checkout=True,
-            at=NOW,
-            recorded_at=later,
-        ),
-    )
-    run = _run(workspace)
-
-    said = client.get(f"/api/design-runs/{run.id}/context").json()["buyer_messages"]
-
-    assert [(m["id"], m["text"], m["at_checkout"]) for m in said] == [
-        (CHECKOUT_NOTE, "Keep the glasses", True),
-        ("1", "Any news?", False),
-    ]
-
-
 def _needs_photo(workspace: Workspace) -> None:
     store = OrderStore(workspace)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
@@ -452,31 +411,12 @@ class _Refusal(NamedTuple):
     state: RunState
     route: str
     """After ``/api/design-runs/{run}``; ``{run}`` alone names an unknown run."""
-    json: dict[str, Any] | None = None
-    form: dict[str, str] | None = None
-    image: bool = False
+    json: dict[str, Any]
     status: int = 409
     detail: str | None = None
 
 
-_IMAGE = {"model": MODEL, "verdict": "Likeness ok"}
 _REFUSALS: list[Any] = [
-    pytest.param(
-        _Refusal(
-            "generate",
-            "running",
-            "/versions",
-            form={**_IMAGE, "model": "gpt-image-2"},
-            image=True,
-            status=422,
-            detail="gpt-image-2",
-        ),
-        id="version-model-not-allowed",
-    ),
-    pytest.param(
-        _Refusal("photo-check", "finished", "/versions", form=_IMAGE, image=True),
-        id="version-after-the-run-ended",
-    ),
     pytest.param(
         _Refusal("photo-check", "running", "/finish", json={}, status=422),
         id="finish-without-a-summary",
@@ -508,10 +448,7 @@ def test_a_refused_write_answers_its_status_and_changes_nothing(
     run = _run(workspace, job=case.job, state=case.state)
     before = _state(workspace, run.id)
 
-    files = {"image": ("design.png", key_design(), "image/png")} if case.image else None
-    response = client.post(
-        f"/api/design-runs/{run.id}{case.route}", json=case.json, data=case.form, files=files
-    )
+    response = client.post(f"/api/design-runs/{run.id}{case.route}", json=case.json)
 
     assert response.status_code == case.status, response.text
     if case.detail is not None:

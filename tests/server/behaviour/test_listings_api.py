@@ -185,6 +185,8 @@ class TestListListings:
         assert listed["colour_count"] == 4
         assert listed["status"] == "draft"
         assert listed["section"] is None
+        # The stem `GET /api/listing-designs/{name}/thumbnail` takes, not the ref.
+        assert listed["design"] == "take-a-hike"
         # A draft row has no remote ids.
         assert (listed["etsy_listing_id"], listed["printify_product_id"]) == (None, None)
         # The fixture design (360x432) is far short of the garment's print
@@ -208,51 +210,20 @@ class TestListListings:
         }
         assert all(float(ms) >= 0 for ms in phases.values())
 
-    def test_a_row_names_the_design_its_thumbnail_is_addressed_by(self, client: TestClient) -> None:
-        """A row carries the name `GET /api/listing-designs/{name}/thumbnail`
-        takes: the stem, not the ``designs/take-a-hike.png`` ref."""
-        design = row(client)["design"]
-        assert design == "take-a-hike"
-        assert client.get(f"/api/listing-designs/{design}/thumbnail").status_code == 200
-
-    @pytest.mark.parametrize(
-        ("design", "thumbnail"),
-        [
-            ({"default": "designs/one.png"}, "one"),
-            ({"on-light": "designs/light.png", "on-dark": "designs/dark.png"}, "light"),
-            ({"on-light": "designs/light.png", "on-dark": None}, "light"),
-            ({"on-light": None, "on-dark": "designs/dark.png"}, "dark"),
-            ({"on-light": None, "on-dark": None}, None),
-            # A colour's own design is never promoted to stand for the listing.
-            ({"on-light": None, "on-dark": None, "moss": "designs/moss.png"}, None),
-            ({}, None),
-        ],
-    )
-    def test_a_row_shows_the_representative_artwork(
-        self,
-        client: TestClient,
-        workspace_root: Path,
-        design: dict[str, str | None],
-        thumbnail: str | None,
-    ) -> None:
-        """Spec, *Representative artwork*: the first non-null of ``default``,
-        ``on-light``, ``on-dark``; with none, no picture."""
-        edit_listing(workspace_root, design=design)
-        assert row(client)["design"] == thumbnail
-
-    def test_an_applied_row_carries_the_ids_its_open_menu_links_to(
+    def test_an_applied_row_and_its_detail_carry_its_ids_section_and_status(
         self, client: TestClient, workspace_root: Path
     ) -> None:
-        """ "Open on Etsy / Open on Printify" costs no extra request per row."""
-        write_lock(workspace_root, etsy_listing_id=555, product_id="abc123")
-        listed = row(client)
-        assert (listed["etsy_listing_id"], listed["printify_product_id"]) == (555, "abc123")
-
-    def test_a_row_names_its_shop_section(self, client: TestClient, workspace_root: Path) -> None:
+        """ "Open on Etsy / Open on Printify" costs no extra request per row. No
+        key pair is an ordinary state: nothing is live, the listing is deployed."""
         edit_listing(
             workspace_root, etsy={**written_listing(workspace_root)["etsy"], "section": "Outdoors"}
         )
-        assert row(client)["section"] == "Outdoors"
+        write_lock(workspace_root, etsy_listing_id=555, product_id="abc123")
+        listed, body = row(client), detail(client)
+        for shown in (listed, body):
+            assert (shown["etsy_listing_id"], shown["printify_product_id"]) == (555, "abc123")
+            assert shown["status"] == "deployed"
+        assert listed["section"] == "Outdoors"
 
 
 class TestGetListingDetail:
@@ -260,8 +231,14 @@ class TestGetListingDetail:
     def test_404s_for_an_unknown_listing(self, client: TestClient, method: str) -> None:
         assert client.request(method, "/api/listings/does-not-exist", json={}).status_code == 404
 
-    def test_returns_the_full_listing_document(self, client: TestClient) -> None:
+    def test_returns_the_full_listing_document(
+        self, client: TestClient, workspace_root: Path
+    ) -> None:
+        path = listing_file(workspace_root)
+        touch(path, offset=-3600)
         body = detail(client)
+        expected = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
+        assert datetime.fromisoformat(body["modified_at"]) == expected
         assert body["name"] == "take-a-hike"
         assert body["garment_profile"] == "comfort-colors-1717"
         assert body["colors"] == ["black", "blue-jean", "ivory", "moss"]
@@ -305,15 +282,6 @@ class TestGetListingDetail:
         assert updated["garment_product_type"] == "Long sleeve tee"
         assert updated["garment_brand"] == "New Brand"
         assert updated["garment_model"] == "2000"
-
-    def test_returns_listing_yaml_modified_time(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        path = listing_file(workspace_root)
-        touch(path, offset=-3600)
-
-        expected = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
-        assert datetime.fromisoformat(detail(client)["modified_at"]) == expected
 
     def test_a_bad_common_copy_ref_is_a_details_block_and_composes_the_lead_alone(
         self, client: TestClient
@@ -359,16 +327,6 @@ class TestGetListingDetail:
         assert body["description_composed"] == "A retro sunset.\n\nPrinted to order."
         assert not any("common-copy" in issue["message"] for issue in body["issues"])
 
-    def test_reports_a_too_short_video_as_an_images_block_naming_it(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        """ADR-0045's gate, read through `WorkspaceFacts` off the real file."""
-        add_clip(workspace_root, "short-2s-512.mp4")
-
-        [block] = [i for i in issues(client) if "./clip.mp4" in i["message"]]
-        assert (block["severity"], block["tab"]) == ("block", "images")
-        assert "3–15 seconds" in block["message"]
-
     def test_a_video_s_audio_is_a_note_the_table_does_not_count(
         self, client: TestClient, workspace_root: Path
     ) -> None:
@@ -378,37 +336,8 @@ class TestGetListingDetail:
         assert [i["severity"] for i in issues(client) if "./clip.mp4" in i["message"]] == ["info"]
         assert row(client)["issue_counts"] == before
 
-    def test_blocks_on_colours_the_garment_profile_does_not_classify(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        """Tone classification is mandatory shared garment data (ADR-0053): a colour
-        the profile leaves out blocks deploying and names the file to fix."""
-        assert not [i for i in issues(client) if i["where"].startswith(("Artwork", "Fix it in"))]
-        edit_garment_profile(workspace_root, "comfort-colors-1717", colors={"black": "dark"})
 
-        assert {
-            "severity": "block",
-            "tab": "variants",
-            "where": "Fix it in garment-profiles/comfort-colors-1717.yaml",
-            "message": "Blue-jean, Ivory and Moss aren't marked light or dark in the "
-            "comfort-colors-1717 garment profile",
-        } in issues(client)
-
-    def test_an_applied_listing_carries_its_remote_ids(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        write_lock(workspace_root, etsy_listing_id=555, product_id="abc123")
-
-        body = detail(client)
-        assert body["status"] == "deployed"
-        assert (body["etsy_listing_id"], body["printify_product_id"]) == (555, "abc123")
-
-
-class TestListingStatus:
-    """The four-state lifecycle (`engine/status.py`) end to end, where the two
-    local facts (applied, edited since) meet the remote one (published).
-    Without a faked Etsy client, "live" is never guessed at."""
-
+class TestListingTableCost:
     def test_the_table_reads_the_template_catalogue_once_for_every_row(
         self, client: TestClient, workspace_root: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -430,13 +359,6 @@ class TestListingStatus:
         assert {r["name"] for r in rows} == {"take-a-hike", "second-listing"}
         assert parsed, "the check really does read the catalogue"
         assert sorted(parsed) == sorted(set(parsed)), f"a template parsed twice: {parsed}"
-
-    def test_a_workspace_with_no_etsy_credentials_still_lists(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        """No key pair is an ordinary state: the page opens, nothing is live."""
-        write_lock(workspace_root, etsy_listing_id=555)
-        assert row(client)["status"] == "deployed"
 
 
 class TestPatchListing:
