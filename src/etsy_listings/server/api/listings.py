@@ -64,6 +64,7 @@ from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
+from etsy_listings.core.engine.status import deploy_change
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -171,6 +172,7 @@ def _summary(row: ListingRow) -> ListingSummary:
         gestures=list(row.gestures),
         section=listing.etsy.section if listing is not None else None,
         kind=listing.kind if listing is not None else "stock",
+        deploy=deploy_change(row.status, row.etsy_listing_id),
     )
 
 

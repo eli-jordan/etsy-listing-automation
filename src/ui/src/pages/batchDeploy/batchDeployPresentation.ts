@@ -6,22 +6,11 @@ export interface CandidateNames {
   remove: string[];
 }
 
+/** The listings a deploy of every listing would add, edit or remove, by the server's `deploy`. */
 export function candidateNames(summaries: readonly ListingSummary[]): CandidateNames {
   const names: CandidateNames = { add: [], edit: [], remove: [] };
   for (const summary of summaries) {
-    const hasEtsyListing =
-      summary.etsy_listing_id !== null && summary.etsy_listing_id !== undefined;
-    if (summary.status === "pending-delete") {
-      names.remove.push(summary.name);
-    } else if (summary.status === "draft" && !hasEtsyListing) {
-      names.add.push(summary.name);
-    } else if (
-      summary.status === "dirty" ||
-      (summary.status === "draft" && hasEtsyListing) ||
-      summary.status === "pending-retire"
-    ) {
-      names.edit.push(summary.name);
-    }
+    if (summary.deploy) names[summary.deploy].push(summary.name);
   }
   return names;
 }

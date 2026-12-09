@@ -8349,6 +8349,23 @@
             "title": "Colour Count",
             "type": "integer"
           },
+          "deploy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "add",
+                  "edit",
+                  "remove"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deploying every listing would do to this one on Etsy; ``None`` for nothing.",
+            "title": "Deploy"
+          },
           "design": {
             "anyOf": [
               {

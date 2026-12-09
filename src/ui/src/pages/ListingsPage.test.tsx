@@ -53,8 +53,8 @@ beforeEach(() => {
 describe("ListingsPage", () => {
   it("mounts the batch candidate control and navigates to a fresh workspace plan", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "new-shirt", status: "draft", etsy_listing_id: null }),
-      listingSummary({ name: "dirty-shirt", status: "dirty" }),
+      listingSummary({ name: "new-shirt", status: "draft", etsy_listing_id: null, deploy: "add" }),
+      listingSummary({ name: "dirty-shirt", status: "dirty", deploy: "edit" }),
     ]);
     vi.spyOn(runsApi, "createRun").mockResolvedValue({
       kind: "created",

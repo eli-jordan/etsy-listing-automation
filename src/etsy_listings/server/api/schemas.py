@@ -54,7 +54,7 @@ from etsy_listings.core.config.settings import (
     RetentionSettings,
     TemplatePositionLimits,
 )
-from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.engine.status import DeployChange, ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
@@ -255,6 +255,8 @@ class ListingSummary(ApiModel):
     """The shop section the listing files under, by name; ``None`` with none chosen."""
     kind: ListingKind = "stock"
     """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
+    deploy: DeployChange | None = None
+    """What deploying every listing would do to this one on Etsy; ``None`` for nothing."""
 
 
 class ResolvedPrice(ApiModel):

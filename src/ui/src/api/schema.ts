@@ -7411,6 +7411,11 @@ export interface components {
       /** Colour Count */
       colour_count: number;
       /**
+       * Deploy
+       * @description What deploying every listing would do to this one on Etsy; ``None`` for nothing.
+       */
+      deploy?: ("add" | "edit" | "remove") | null;
+      /**
        * Design
        * @description The representative artwork's name, as
        *     `GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null
