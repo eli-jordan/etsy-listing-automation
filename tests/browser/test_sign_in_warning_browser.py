@@ -32,13 +32,6 @@ USER_ID = 81120455
 
 
 @pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
-
-
-@pytest.fixture
 def app_options(workspace_root: Path) -> dict[str, Any]:
     """Signed in to Etsy until 11 days from now, as the shop's owner."""
     set_etsy_shop_id(workspace_root, SHOP_ID)

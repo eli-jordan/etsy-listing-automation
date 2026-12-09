@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.browser import css_token
+
 pytestmark = pytest.mark.browser
 
 PREVIEW_IMAGE = "img.quad-editor__image"
@@ -33,13 +35,6 @@ def _rgb(hex_colour: str) -> str:
     return f"rgb({r}, {g}, {b})"
 
 
-def _token(page, name: str) -> str:
-    """Read a custom property off :root, trimmed."""
-    return page.evaluate(
-        f"() => getComputedStyle(document.documentElement).getPropertyValue('{name}').trim()"
-    )
-
-
 def _computed(page, selector: str, prop: str) -> str:
     return page.evaluate(
         f"() => {{ const el = document.querySelector('{selector}');"
@@ -52,23 +47,23 @@ def test_the_page_wears_the_organic_design_system(page) -> None:
     the contract between it and us -- if one drifts, the page has silently
     stopped being Organic."""
     page.wait_for_selector(PREVIEW_IMAGE)
-    assert _token(page, "--color-bg") == ORGANIC_BG
-    assert _token(page, "--color-text") == ORGANIC_TEXT
-    assert _token(page, "--color-accent") == ORGANIC_ACCENT
-    assert _token(page, "--color-accent-2") == ORGANIC_ACCENT_2
-    assert _token(page, "--color-surface") == ORGANIC_SURFACE
+    assert css_token(page, "--color-bg") == ORGANIC_BG
+    assert css_token(page, "--color-text") == ORGANIC_TEXT
+    assert css_token(page, "--color-accent") == ORGANIC_ACCENT
+    assert css_token(page, "--color-accent-2") == ORGANIC_ACCENT_2
+    assert css_token(page, "--color-surface") == ORGANIC_SURFACE
     # Density 1.10x from the vendored Organic; radii are flattened to a
     # single 4px by the app's :root override (index.css:347) for boxes,
     # inputs and buttons.
-    assert _token(page, "--space-3") == "13.2px"
-    assert _token(page, "--radius-md") == "4px"
-    assert _token(page, "--radius-lg") == "4px"
-    assert _token(page, "--shadow-md") != ""
+    assert css_token(page, "--space-3") == "13.2px"
+    assert css_token(page, "--radius-md") == "4px"
+    assert css_token(page, "--radius-lg") == "4px"
+    assert css_token(page, "--shadow-md") != ""
     # All three roles carry a 100-900 ramp; tinted fills and pressed states
     # come from these rather than ad-hoc color-mix().
     for role in ("neutral", "accent", "accent-2"):
         for step in (100, 500, 900):
-            assert _token(page, f"--color-{role}-{step}") != "", f"--color-{role}-{step} missing"
+            assert css_token(page, f"--color-{role}-{step}") != "", f"--color-{role}-{step} missing"
 
     # The warm ground, not the old grey, and the two faces.
     assert _computed(page, "body", "background-color") == _rgb(ORGANIC_BG)

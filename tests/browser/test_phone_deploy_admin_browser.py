@@ -15,11 +15,9 @@ from typing import Any
 import pytest
 
 from etsy_listings.core.application.backup_coordinator import BackupEnvironment
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
-from etsy_listings.core.engine.context import EventSink, RunContext
-from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support.builders import offline_context
 from tests.support.deploy_runs import route_run
 from tests.support.mobile import assert_mobile_page_fits, swipe
 
@@ -29,33 +27,15 @@ PASSWORD = "correct horse battery staple"
 RESTIC_TIMEOUT_MS = 120_000
 
 
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
-
-
 @pytest.fixture
 def app_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Fake vendors for plans, and backup state under ``tmp_path``. The
     restic test finds restic through ``ETSY_LISTINGS_RESTIC_BINARY``."""
     monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
     return {
-        "context_factory": _context_factory,
+        "context_factory": offline_context,
         "backup": BackupEnvironment(home=tmp_path / "home"),
     }
-
-
-@pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
 
 
 def _origin(page) -> str:

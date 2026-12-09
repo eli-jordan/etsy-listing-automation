@@ -16,21 +16,27 @@ the skill does, with ``etsy-listings design finish`` (in process, through ``agen
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import re
 import subprocess
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
+import yaml
 from PIL import Image, ImageDraw
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.process import ProcessResult
+from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.orders.agent_api import finish
-from etsy_listings.core.application.orders.design_runs import TurnEnd
+from etsy_listings.core.application.orders.design_runs import DesignRuns, TurnEnd
 from etsy_listings.core.application.receipts.readings import record_reading
+from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders.runs import load_run
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -280,3 +286,35 @@ def key_design(
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def nothing_saved(_run: str) -> Turn:
+    """A job the test leaves alone, such as a seeded order's run."""
+    return turn_finished({"summary": "Nothing saved."})
+
+
+def name_t3_project(root: Path) -> None:
+    """Names the T3 project design runs start their threads in, in ``settings.yaml``."""
+    settings = root / "settings.yaml"
+    document = (yaml.safe_load(settings.read_bytes()) if settings.exists() else None) or {}
+    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
+    settings.write_bytes(yaml.safe_dump(document).encode())
+
+
+def design_run_queue(
+    jobs: Callable[[Workspace], Mapping[str, JobAnswer]],
+) -> Callable[[Workspace, ClientFactories], tuple[TimedJob, ...]]:
+    """``create_app``'s ``timed_jobs``: the design-run queue every half second, over a ``t3``
+    whose agent does each job as ``jobs(workspace)`` scripts it."""
+
+    def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
+        agent = DesignAgent(workspace, jobs(workspace))
+        runs = DesignRuns(
+            workspace,
+            T3Client(agent.host()),
+            delays=lambda: itertools.repeat(0.05),
+            idle_grace=0,
+        )
+        return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
+
+    return timed_jobs

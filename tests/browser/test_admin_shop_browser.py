@@ -27,13 +27,6 @@ pytestmark = pytest.mark.browser
 
 
 @pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
-
-
-@pytest.fixture
 def app_options(fake_clients: FakeClients) -> dict[str, Any]:
     """Serve the app with in-memory Etsy and Printify clients."""
     return {"clients": fake_clients.factories()}
