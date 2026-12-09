@@ -4,10 +4,10 @@ import type { components } from "./schema";
 
 export type ShopSettings = components["schemas"]["ShopSettingsResponse"];
 export type ShopChanges = components["schemas"]["ShopChanges"];
-export type ShopConnections = components["schemas"]["ShopConnectionsResponse"];
-export type ConnectionRow = components["schemas"]["ConnectionRowBody"];
-export type ShopLookups = components["schemas"]["ShopLookupsResponse"];
-export type ReturnPolicyTerms = components["schemas"]["ReturnPolicyTermsBody"];
+export type ShopConnections = components["schemas"]["ShopConnections"];
+export type ConnectionRow = components["schemas"]["ConnectionRow"];
+export type ShopLookups = components["schemas"]["ShopLookups"];
+export type ReturnPolicyTerms = components["schemas"]["EtsyReturnPolicyDefaults-Input"];
 
 export type ShopField = keyof ShopChanges;
 

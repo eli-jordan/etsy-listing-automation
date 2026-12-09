@@ -6,8 +6,9 @@ listing's document lock (``core/workspace/listing_documents.py``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -44,7 +45,6 @@ from etsy_listings.server.api.schemas import (
     StagingDetail,
     StagingPatch,
     StagingRefusal,
-    StagingRowDetail,
     WorkflowStep,
 )
 from etsy_listings.server.api.thumbnails import thumbnail_response
@@ -72,21 +72,7 @@ def _staging_detail(request: Request, session: StagingSession) -> StagingDetail:
         label=session.label,
         template_saved_at=session.template_saved_at,
         expires_at=session.expires_at,
-        rows=[
-            StagingRowDetail(
-                id=row.id,
-                sources=row.sources,
-                name=row.name,
-                typed=row.typed,
-                state=row.state,
-                message=row.message,
-                note=row.note,
-                suggestion=row.suggestion,
-                reuse=row.reuse,
-                in_batch=row.in_batch,
-            )
-            for row in reviewed.rows
-        ],
+        rows=reviewed.rows,
         ignored=session.ignored,
     )
 
@@ -113,24 +99,17 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
     for row in batch.rows:
         proposal, stale = batch_workflow.row_proposal(workspace, proposals, row, facts=facts)
         rows.append(
-            BatchRowDetail(
-                id=row.id,
-                sources=row.sources,
-                name=row.name,
-                design=row.design,
-                creation=row.creation,
-                error=row.error,
-                ai=row.ai,
-                ai_steps=_steps(request, row),
-                ai_error=row.ai_error,
-                queue_position=positions.get((batch.id, row.id)),
-                waiting_for_backup=_queue(request).waiting_for_backup(row),
-                proposal=proposal,
-                stale_reasons=stale,
-                reviewed=row.reviewed,
-                reviewable=reviewable(row),
-                deleted=row.deleted,
-                deployable=batch_workflow.deployable(workspace, row),
+            BatchRowDetail.model_validate(
+                {
+                    **row.model_dump(),
+                    "ai_steps": _steps(request, row),
+                    "queue_position": positions.get((batch.id, row.id)),
+                    "waiting_for_backup": queue.waiting_for_backup(row),
+                    "proposal": proposal,
+                    "stale_reasons": stale,
+                    "reviewable": reviewable(row),
+                    "deployable": batch_workflow.deployable(workspace, row),
+                }
             )
         )
     return BatchDetail(
@@ -281,7 +260,7 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
     queues it once it exists -- else its AI, keeping the saved brief."""
     batch = batch_workflow.retry_batch_row(
         app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+        _records(request),
         batch_id,
         row,
         queue=_queue(request),
@@ -289,41 +268,47 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
     return _batch_detail(request, batch)
 
 
-@router.post("/api/batches/{batch_id}/retry", response_model=BatchDetail)
-def retry_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Retry N failed**: every row whose creation or AI failed."""
-    batch = batch_workflow.retry_batch(
-        app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+def _records(request: Request) -> BatchRecords:
+    return BatchRecords(app_state.staging_store(request), app_state.batch_store(request))
 
 
-@router.post("/api/batches/{batch_id}/cancel", response_model=BatchDetail)
-def cancel_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Cancel batch** (spec, *Cancellation and deletion*): queued rows are
-    stopped and running ones asked to stop. Everything written stays."""
-    batch = batch_workflow.cancel_batch(
-        app_state.workspace(request),
-        app_state.batch_store(request),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+_BATCH_ACTIONS: dict[str, tuple[Callable[..., Batch], Callable[[Request], object], str]] = {
+    "retry": (
+        batch_workflow.retry_batch,
+        _records,
+        "**Retry N failed**: every row whose creation or AI failed.",
+    ),
+    "cancel": (
+        batch_workflow.cancel_batch,
+        app_state.batch_store,
+        "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and "
+        "running ones asked to stop. Everything written stays.",
+    ),
+    "resume": (
+        batch_workflow.resume_batch,
+        app_state.batch_store,
+        "**Resume**: stopped and cancelled rows join the queue again.",
+    ),
+}
 
 
-@router.post("/api/batches/{batch_id}/resume", response_model=BatchDetail)
-def resume_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Resume**: stopped and cancelled rows join the queue again."""
-    batch = batch_workflow.resume_batch(
-        app_state.workspace(request),
-        app_state.batch_store(request),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+def _batch_action(
+    act: Callable[..., Batch], store: Callable[[Request], object]
+) -> Callable[[Request, str], BatchDetail]:
+    def run(request: Request, batch_id: str) -> BatchDetail:
+        batch = act(app_state.workspace(request), store(request), batch_id, queue=_queue(request))
+        return _batch_detail(request, batch)
+
+    return run
+
+
+for _action, (_act, _store, _summary) in _BATCH_ACTIONS.items():
+    router.post(
+        f"/api/batches/{{batch_id}}/{_action}",
+        response_model=BatchDetail,
+        name=f"{_action}_batch",
+        description=_summary,
+    )(_batch_action(_act, _store))
 
 
 @router.get("/api/batches", response_model=list[BatchIndexEntry])
@@ -342,33 +327,9 @@ def list_batches(request: Request) -> list[BatchIndexEntry]:
 
 
 def _index_entry(entry: RecentBatch) -> BatchIndexEntry:
-    counts = entry.standing
-    if counts is None:
-        return BatchIndexEntry(
-            kind="staging",
-            id=entry.id,
-            label=entry.label,
-            listing_template=entry.listing_template,
-            created_at=entry.created_at,
-            status="staging",
-            designs=entry.designs,
-            expires_at=entry.expires_at,
-        )
-    return BatchIndexEntry(
-        kind="batch",
-        id=entry.id,
-        label=entry.label,
-        listing_template=entry.listing_template,
-        created_at=entry.created_at,
-        status=counts.status,
-        designs=entry.designs,
-        listings=counts.listings,
-        drafted=counts.drafted,
-        reviewed=counts.reviewed,
-        undrafted=counts.undrafted,
-        failures=counts.failures,
-        pending_add=entry.pending_add,
-    )
+    fields = asdict(entry)
+    fields.update(fields.pop("standing") or {"status": "staging"})
+    return BatchIndexEntry(**fields)
 
 
 @router.patch("/api/batches/{batch_id}", response_model=BatchDetail)

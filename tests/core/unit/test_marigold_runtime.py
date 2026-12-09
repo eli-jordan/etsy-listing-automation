@@ -1,6 +1,9 @@
+import json
 from pathlib import Path
 
-from etsy_listings.core.preparation.runtime import Runtime
+import pytest
+
+from etsy_listings.core.preparation.runtime import Capability, Runtime, SetupError
 
 
 def test_inspection_of_missing_runtime_is_read_only(tmp_path):
@@ -12,10 +15,6 @@ def test_inspection_of_missing_runtime_is_read_only(tmp_path):
 
 
 def test_failed_update_keeps_previous_installation_and_engine_selection(tmp_path):
-    import pytest
-
-    from etsy_listings.core.preparation.runtime import Capability, SetupError
-
     class Installer:
         fail = False
 
@@ -41,18 +40,12 @@ def test_failed_update_keeps_previous_installation_and_engine_selection(tmp_path
 
 
 def test_engine_version_cannot_escape_global_installation(tmp_path):
-    import pytest
-
-    from etsy_listings.core.preparation.runtime import SetupError
-
     with pytest.raises(SetupError, match="engine version"):
         Runtime(home=tmp_path, engine_version="../outside")
     assert not (tmp_path / ".etsy-listings").exists()
 
 
 def test_explicit_same_engine_repair_keeps_selected_installation(tmp_path):
-    from etsy_listings.core.preparation.runtime import Capability
-
     class Installer:
         def install(self, target, weights, version):
             (target / "python.exe").write_bytes(b"valid")
@@ -80,10 +73,6 @@ def test_explicit_same_engine_repair_keeps_selected_installation(tmp_path):
 
 
 def test_failed_post_rename_probe_leaves_previous_current_and_allows_retry(tmp_path):
-    import pytest
-
-    from etsy_listings.core.preparation.runtime import Capability, SetupError
-
     class Installer:
         def __init__(self) -> None:
             self.rejected_versions: set[str] = set()
@@ -117,10 +106,6 @@ def test_failed_post_rename_probe_leaves_previous_current_and_allows_retry(tmp_p
 
 
 def test_malformed_installation_pointers_are_actionable_and_repairable(tmp_path):
-    import json
-
-    from etsy_listings.core.preparation.runtime import Capability
-
     class Installer:
         def install(self, target, weights, version):
             (target / "python.exe").write_bytes(b"valid")
@@ -158,8 +143,6 @@ def test_malformed_installation_pointers_are_actionable_and_repairable(tmp_path)
 
 
 def test_installation_pointers_keep_their_indented_json(tmp_path):
-    from etsy_listings.core.preparation.runtime import Capability
-
     class Installer:
         def install(self, target, weights, version):
             (target / "python.exe").write_bytes(b"valid")

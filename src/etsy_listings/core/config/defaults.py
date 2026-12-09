@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.config.errors import ConfigLoadError, format_validation_error, parse_yaml
+from etsy_listings.core.wire import WIRE
 
 
 class MissingDefaultError(ValueError):
@@ -45,7 +46,7 @@ class EtsyReturnPolicyDefaults(BaseModel):
     """Etsy return policies have no title: `getShopReturnPolicies` is matched
     on these three terms exactly."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", **WIRE)
 
     accepts_returns: bool
     accepts_exchanges: bool
@@ -53,7 +54,7 @@ class EtsyReturnPolicyDefaults(BaseModel):
 
 
 class EtsyListingDefaults(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", **WIRE)
 
     who_made: str = "someone_else"
     when_made: str = "made_to_order"

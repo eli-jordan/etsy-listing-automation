@@ -8,6 +8,7 @@ from etsy_listings.core.config.listing_validation import (
     CheckInputs,
     check_listing,
     check_template_positions,
+    positions_outside_limits,
 )
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.engine.plan import build_plan
@@ -15,6 +16,7 @@ from etsy_listings.core.engine.stages import STAGES
 from etsy_listings.core.render.config import load_template_config
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.calibration import CalibrationStore
+from etsy_listings.core.workspace.facts import template_info
 from etsy_listings.core.workspace.template_state import template_state
 
 from tests.support.builders import FIXTURE_LISTING, a_context, a_lock, edit_listing
@@ -98,8 +100,6 @@ def test_current_limits_and_recalibration_revalidate_without_rewriting_positions
 def test_listing_health_check_includes_positions_with_the_supplied_limits(
     workspace_root: Path,
 ) -> None:
-    from etsy_listings.core.workspace.facts import template_info
-
     ctx = a_context(workspace_root)
     template = template_state(ctx.workspace, TEMPLATE).require()
     box = compose(template.bounding_box, Pose(scale=1.1))
@@ -174,8 +174,6 @@ NOTHING_ALLOWED = TemplatePositionLimits.model_validate(
 
 
 def test_a_sheared_position_is_not_listed_as_outside_the_limits(workspace_root: Path) -> None:
-    from etsy_listings.core.config.listing_validation import positions_outside_limits
-
     ctx = a_context(workspace_root)
     original = template_state(ctx.workspace, TEMPLATE).require()
     config, position = shape_case("shear", [point.model_dump() for point in original.bounding_box])
@@ -188,8 +186,6 @@ def test_a_sheared_position_is_not_listed_as_outside_the_limits(workspace_root: 
 def test_a_position_for_a_template_not_in_media_is_not_listed_as_outside_the_limits(
     workspace_root: Path,
 ) -> None:
-    from etsy_listings.core.config.listing_validation import positions_outside_limits
-
     ctx = a_context(workspace_root)
     original = template_state(ctx.workspace, TEMPLATE).require()
     scaled = compose(original.bounding_box, Pose(scale=1.05))
@@ -204,8 +200,6 @@ def test_a_position_for_a_template_not_in_media_is_not_listed_as_outside_the_lim
 def test_marigold_positions_validate_like_photo_warp_ones(workspace_root: Path) -> None:
     """Spec rule 5 is lifted (option B): a Marigold position is refused only
     for what refuses any position, and a limits change lists it."""
-    from etsy_listings.core.config.listing_validation import positions_outside_limits
-
     ctx = a_context(workspace_root)
     original = template_state(ctx.workspace, TEMPLATE).require()
     config, _ = shape_case("marigold", [point.model_dump() for point in original.bounding_box])

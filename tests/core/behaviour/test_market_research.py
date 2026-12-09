@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 import pytest
 
 from etsy_listings.core.clients.etsy.fakes import (
@@ -451,8 +452,6 @@ def test_a_failed_review_count_starts_no_new_call() -> None:
 
 
 def test_a_timeout_with_no_message_still_names_a_reason() -> None:
-    import httpx
-
     fake = _thirty_graded_listings()
     fake.fail("listings_by_ids", httpx.ReadTimeout(""))
     with pytest.raises(MarketResearchError) as raised:

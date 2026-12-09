@@ -54,7 +54,6 @@ from etsy_listings.server.api.schemas import (
     AssignKindRequest,
     CalibrationSaveRequest,
     ColourMatrixPreviewRequest,
-    ColourReportRow,
     MapReadinessResponse,
     MultiplePreviewRequest,
     PositionedListingResponse,
@@ -151,13 +150,14 @@ def rename_template(
     )
 
 
-@router.get("/{name}/colour-report", response_model=list[ColourReportRow])
-def colour_report(template: Annotated[Target, Depends(target)]) -> list[ColourReportRow]:
+@router.get("/{name}/colour-report", response_model=list[calibration.ColourAssignment])
+def colour_report(
+    template: Annotated[Target, Depends(target)],
+) -> list[calibration.ColourAssignment]:
     """What each photo will be taken as if this becomes a colour-matrix set,
     shown in the kind picker before committing. ``clean: false`` is a file
     assigning the kind will rename (ADR-0004)."""
-    rows = calibration.colour_report(template.workspace, template.name)
-    return [ColourReportRow(filename=r.filename, colour=r.colour, clean=r.clean) for r in rows]
+    return calibration.colour_report(template.workspace, template.name)
 
 
 @router.post(

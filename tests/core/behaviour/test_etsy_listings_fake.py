@@ -10,7 +10,11 @@ import pytest
 
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import ImageUpload
-from etsy_listings.core.clients.etsy.models import VariationImageLink
+from etsy_listings.core.clients.etsy.models import (
+    ProductionPartner,
+    ShippingProfile,
+    VariationImageLink,
+)
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.media import MAX_IMAGES
 
@@ -194,8 +198,6 @@ def test_an_empty_list_clears_the_links() -> None:
 
 
 def test_shipping_profiles_and_production_partners_are_seeded() -> None:
-    from etsy_listings.core.clients.etsy.models import ProductionPartner, ShippingProfile
-
     client = FakeEtsyListingClient(
         shipping_profiles=[ShippingProfile(shipping_profile_id=1, title="NOK standard tee")],
         production_partners=[ProductionPartner(production_partner_id=2, partner_name="Partner")],
