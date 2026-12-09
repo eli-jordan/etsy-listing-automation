@@ -4,13 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import { fakeCalibrator } from "../test/calibrator";
-import { fakeApi } from "../test/api";
-import * as listingsApi from "../api/listings";
+import { fakeApi, refusal } from "../test/api";
 import { fakeSamples } from "../test/samples";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
-import type { DesignMap, Issue, ListingDetail } from "../types";
+import type { DesignMap, Issue, ListingDetail, ListingSummary } from "../types";
 import { ListingEditorPage } from "./ListingEditorPage";
-import { listingDetail as detail } from "../test/listings";
+import { listingDetail as detail, fakeListings } from "../test/listings";
 import { AUTOSAVE_DEBOUNCE_MS } from "../hooks/writeLoop";
 import { controlledClock } from "../test/clock";
 import { type Deferred, deferred, must } from "../test/helpers";
@@ -41,7 +40,7 @@ function openAt(path: string) {
 }
 
 function listed(over: Partial<ListingDetail> = {}) {
-  return vi.spyOn(listingsApi, "getListing").mockResolvedValue(detail(over));
+  return fakeListings().getListing.mockResolvedValue(detail(over));
 }
 
 /** `take-a-hike` with `over`, opened at `path` and loaded. */
@@ -53,13 +52,13 @@ async function openListing(over: Partial<ListingDetail> = {}, path = "/listings/
 }
 
 function designs(...names: string[]) {
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(
+  fakeListings().listListingDesigns.mockResolvedValue(
     names.map((name) => ({ name, file: `designs/${name}.png` })),
   );
 }
 
 function garmentColours(colors: Record<string, "dark" | "light">) {
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([
+  fakeListings().listGarmentProfiles.mockResolvedValue([
     { name: "comfort-colors-1717", sizes: ["S"], colors, preview_template: "flat-lay-01" },
   ]);
 }
@@ -107,11 +106,11 @@ let runs: FakeAiRuns;
 beforeEach(() => {
   runs = fakeAiRuns();
   fakeCalibrator().listTemplates.mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue([]);
+  fakeListings().listGarmentProfiles.mockResolvedValue([]);
+  fakeListings().listListingDesigns.mockResolvedValue([]);
   // The editor asks these as soon as a saved listing has a design, brief or
   // not. A fixture that never opens Listing Details still mounts the hook.
-  vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+  fakeListings().getWorkspace.mockResolvedValue({
     shop_name: "Pine & Thread",
     storage_id: "workspace-1",
   });
@@ -153,9 +152,7 @@ describe("ListingEditorPage", () => {
     const REASON = "media position 1 must be an image";
 
     async function editRefused() {
-      vi.spyOn(listingsApi, "patchListing").mockResolvedValue(
-        detail({ field_errors: { __root__: REASON } }),
-      );
+      fakeListings().patchListing.mockResolvedValue(detail({ field_errors: { __root__: REASON } }));
       fireEvent.click(await screen.findByText("Listing Details"));
       fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "Refused" } });
     }
@@ -175,7 +172,7 @@ describe("ListingEditorPage", () => {
     });
 
     it("still deletes: the edit is going with the listing", async () => {
-      const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
+      const del = fakeListings().deleteListing.mockResolvedValue(null);
       await openListing({ gestures: ["delete"] });
       await editRefused();
 
@@ -241,7 +238,7 @@ describe("ListingEditorPage", () => {
     });
 
     it("goes back to the batch, not Listings, after deleting a draft", async () => {
-      const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
+      const del = fakeListings().deleteListing.mockResolvedValue(null);
       await openListing({ gestures: ["delete"] }, "/listings/take-a-hike?batch=b1");
 
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -276,7 +273,7 @@ describe("ListingEditorPage", () => {
   });
 
   it("offers no actions before the listing exists", async () => {
-    vi.spyOn(listingsApi, "getListingDraft").mockResolvedValue(detail({ name: "" }));
+    fakeListings().getListingDraft.mockResolvedValue(detail({ name: "" }));
     openAt("/listings/new");
 
     await screen.findByLabelText("Listing name");
@@ -306,7 +303,7 @@ describe("ListingEditorPage", () => {
     });
 
     it("deletes a never-pushed listing after asking, and leaves for Listings", async () => {
-      const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
+      const del = fakeListings().deleteListing.mockResolvedValue(null);
       await openListing({ gestures: ["delete"] });
 
       fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -318,10 +315,10 @@ describe("ListingEditorPage", () => {
     });
 
     it("marks a pushed listing for deletion and offers the undo in place", async () => {
-      vi.spyOn(listingsApi, "deleteListing").mockResolvedValue({
+      fakeListings().deleteListing.mockResolvedValue({
         status: "pending-delete",
         gestures: ["cancel"],
-      } as unknown as Awaited<ReturnType<typeof listingsApi.deleteListing>>);
+      } as unknown as ListingSummary);
       await openListing({ printify_product_id: "p1", gestures: ["delete"] });
 
       fireEvent.click(await screen.findByRole("button", { name: "Mark for deletion" }));
@@ -343,11 +340,9 @@ describe("ListingEditorPage", () => {
       }));
 
     it("sends a retire as an edit to lifecycle, straight away", async () => {
-      const patch = vi
-        .spyOn(listingsApi, "patchListing")
-        .mockResolvedValue(
-          detail({ status: "pending-retire", etsy_listing_id: 555, gestures: ["un-retire"] }),
-        );
+      const patch = fakeListings().patchListing.mockResolvedValue(
+        detail({ status: "pending-retire", etsy_listing_id: 555, gestures: ["un-retire"] }),
+      );
       await openListing({ status: "live", etsy_listing_id: 555, gestures: ["retire"] });
 
       fireEvent.click(await screen.findByRole("button", { name: "Retire" }));
@@ -372,7 +367,7 @@ describe("ListingEditorPage", () => {
   });
 
   it("shows pricing on its own tab, immediately after Variants, and a stock listing no more", async () => {
-    vi.spyOn(listingsApi, "listPricingPlans").mockResolvedValue([]);
+    fakeListings().listPricingPlans.mockResolvedValue([]);
     const { container } = await openListing({
       resolved_prices: [{ size: "S", amount: "349 NOK" }],
     });
@@ -392,7 +387,7 @@ describe("ListingEditorPage", () => {
   });
 
   it("flushes a pending edit when switching tabs", async () => {
-    const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+    const patchSpy = fakeListings().patchListing.mockResolvedValue(detail());
     await openListing();
 
     fireEvent.click(screen.getByText("Listing Details"));
@@ -472,7 +467,7 @@ describe("ListingEditorPage", () => {
         outside("template_positions.kept", "has rotation 18°; the limit is ±15°"),
       ],
     });
-    const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+    const patchSpy = fakeListings().patchListing.mockResolvedValue(detail());
     openAt("/listings/take-a-hike");
 
     const remove = await screen.findByRole("button", {
@@ -546,7 +541,7 @@ describe("ListingEditorPage", () => {
     const clock = controlledClock();
     designs("take-a-hike", "cosmic-cat");
     listed();
-    const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail(saved));
+    const patchSpy = fakeListings().patchListing.mockResolvedValue(detail(saved));
     openAt("/listings/take-a-hike");
     await screen.findByText("For all shirts");
     return { ...clock, patchSpy };
@@ -555,7 +550,7 @@ describe("ListingEditorPage", () => {
   it("saves a newly picked design, keeping the listing's name", async () => {
     /* A listing called something is called that on purpose. Only a draft with no name at
        all takes one from its artwork. */
-    const rename = vi.spyOn(listingsApi, "renameListing");
+    const rename = fakeListings().renameListing;
     const { user, advance, patchSpy } = await withTwoDesigns();
 
     await pickDesign(user, /Change design/);
@@ -592,8 +587,8 @@ describe("ListingEditorPage", () => {
     expect(toast?.parentElement).toBe(document.body);
     expect(document.querySelector(".editor .ai-auto-toast")).toBeNull();
 
-    vi.spyOn(listingsApi, "listPricingPlans").mockResolvedValue([]);
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
+    fakeListings().listPricingPlans.mockResolvedValue([]);
+    fakeListings().listCommonMedia.mockResolvedValue([]);
     for (const tab of ["Pricing", "Listing Images", "Listing Details"]) {
       fireEvent.click(screen.getByText(tab));
       expect(screen.getByText(notice)).toBeInTheDocument();
@@ -698,14 +693,14 @@ describe("ListingEditorPage", () => {
     }
 
     const patchAnswers = (over: Partial<ListingDetail>) =>
-      vi.spyOn(listingsApi, "patchListing").mockImplementation(async () => detail(over));
+      fakeListings().patchListing.mockImplementation(async () => detail(over));
 
     it("turns a stock listing to designed per order with the default proofs", async () => {
       fakeApi().on("GET", "/api/proof-models", () => []);
       withSamples(0);
-      const patch = vi
-        .spyOn(listingsApi, "patchListing")
-        .mockImplementation(async (_name, body) => detail(body as Partial<ListingDetail>));
+      const patch = fakeListings().patchListing.mockImplementation(async (_name, body) =>
+        detail(body as Partial<ListingDetail>),
+      );
       const { container } = await openListing();
       expect(container.querySelector(".design-strip")).not.toBeNull();
 
@@ -771,9 +766,9 @@ describe("ListingEditorPage", () => {
   });
 
   it("opens New listing on a custom draft from ?kind=custom", async () => {
-    const draft = vi
-      .spyOn(listingsApi, "getListingDraft")
-      .mockResolvedValue(detail({ name: "", kind: "custom", design: {} }));
+    const draft = fakeListings().getListingDraft.mockResolvedValue(
+      detail({ name: "", kind: "custom", design: {} }),
+    );
     openAt("/listings/new?kind=custom");
     await waitFor(() => expect(draft).toHaveBeenCalledWith("custom"));
   });
@@ -784,7 +779,7 @@ describe("ListingEditorPage", () => {
     designs("take-a-hike", "light-ink");
     listed();
     const { user, advance } = controlledClock();
-    const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+    const patchSpy = fakeListings().patchListing.mockResolvedValue(detail());
     openAt("/listings/take-a-hike");
     await screen.findByText("For all shirts");
 
@@ -840,9 +835,9 @@ describe("ListingEditorPage", () => {
     designs("take-a-hike", "moss-special");
     listed({ colors: ["black", "moss"] });
     const saved = { default: "designs/take-a-hike.png", moss: "designs/moss-special.png" };
-    const patchSpy = vi
-      .spyOn(listingsApi, "patchListing")
-      .mockResolvedValue(detail({ colors: ["black", "moss"], design: saved }));
+    const patchSpy = fakeListings().patchListing.mockResolvedValue(
+      detail({ colors: ["black", "moss"], design: saved }),
+    );
     const { user, advance } = controlledClock();
     openAt("/listings/take-a-hike");
 
@@ -895,7 +890,7 @@ describe("ListingEditorPage", () => {
 
   it("reports a load failure, and keeps it up until another listing has loaded", async () => {
     const other = deferred<ListingDetail>();
-    vi.spyOn(listingsApi, "getListing").mockImplementation((name) =>
+    fakeListings().getListing.mockImplementation((name) =>
       name === "does-not-exist" ? Promise.reject(new Error("404")) : other.promise,
     );
     function GoElsewhere() {
@@ -927,7 +922,7 @@ describe("ListingEditorPage at /listings/new", () => {
 
   /** A new draft holding `design`, whose picker offers `cosmic-cat`. */
   async function openDraft(design: DesignMap = {}) {
-    vi.spyOn(listingsApi, "getListingDraft").mockResolvedValue(draft(design));
+    fakeListings().getListingDraft.mockResolvedValue(draft(design));
     designs("cosmic-cat");
     const clock = controlledClock();
     openAt("/listings/new");
@@ -936,11 +931,11 @@ describe("ListingEditorPage at /listings/new", () => {
   }
 
   function creates(over: Partial<ListingDetail> = { name: "cosmic-cat" }) {
-    return vi.spyOn(listingsApi, "createListing").mockResolvedValue(detail(over));
+    return fakeListings().createListing.mockResolvedValue(detail(over));
   }
 
   const describesDraft = (design: DesignMap) =>
-    vi.spyOn(listingsApi, "describeListingDraft").mockResolvedValue(draft(design));
+    fakeListings().describeListingDraft.mockResolvedValue(draft(design));
 
   /** The pick, dispatched rather than clicked: a real click elsewhere blurs the name field,
    * and blur commits the name. */
@@ -1024,7 +1019,7 @@ describe("ListingEditorPage at /listings/new", () => {
     /* An uncommitted name is not the listing's name -- `detail.name` is still
        empty -- so the pick has to be told about the field's own text or it
        would overwrite what they were in the middle of writing. */
-    const create = vi.spyOn(listingsApi, "createListing");
+    const create = fakeListings().createListing;
     const described = describesDraft({ default: "designs/cosmic-cat.png" });
     const { user, advance } = await openDraft();
 
@@ -1044,7 +1039,7 @@ describe("ListingEditorPage at /listings/new", () => {
 
   it("keeps a name the seller already typed, even if the design is picked after", async () => {
     const create = creates({ name: "my-shirt" });
-    vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail({ name: "my-shirt" }));
+    fakeListings().patchListing.mockResolvedValue(detail({ name: "my-shirt" }));
     const { user, advance } = await openDraft();
 
     await user.type(screen.getByLabelText("Listing name"), "my-shirt{Enter}");
@@ -1053,7 +1048,7 @@ describe("ListingEditorPage at /listings/new", () => {
     await pickDesign(user, /Change design for all shirts/);
     await advance(AUTOSAVE_DEBOUNCE_MS);
 
-    expect(listingsApi.patchListing).toHaveBeenCalled();
+    expect(fakeListings().patchListing).toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "my-shirt" })).toBeInTheDocument();
   });
@@ -1086,7 +1081,7 @@ describe("ListingEditorPage at /listings/new", () => {
   });
 
   it("explains a draft that cannot be started at all", async () => {
-    vi.spyOn(listingsApi, "getListingDraft").mockRejectedValue(new Error("nope"));
+    fakeListings().getListingDraft.mockResolvedValue(refusal(422, "nope"));
     openAt("/listings/new");
 
     expect(await screen.findByText("could not start a new listing")).toBeInTheDocument();
@@ -1169,7 +1164,7 @@ describe("ListingEditorPage's AI chain follows the representative artwork (PRD 6
     listed({ design });
     const { user, advance } = controlledClock();
     const writes: Deferred<ListingDetail>[] = [];
-    const patch = vi.spyOn(listingsApi, "patchListing").mockImplementation(() => {
+    const patch = fakeListings().patchListing.mockImplementation(() => {
       const write = deferred<ListingDetail>();
       writes.push(write);
       return write.promise;
@@ -1198,9 +1193,7 @@ describe("ListingEditorPage renaming", () => {
   }
 
   it("double-clicking the title renames the listing and follows it to the new URL", async () => {
-    const rename = vi
-      .spyOn(listingsApi, "renameListing")
-      .mockResolvedValue(detail({ name: "hike-away" }));
+    const rename = fakeListings().renameListing.mockResolvedValue(detail({ name: "hike-away" }));
     await openListing();
 
     await renameTo("hike-away");
@@ -1210,9 +1203,7 @@ describe("ListingEditorPage renaming", () => {
   });
 
   it("a refused rename says so and leaves the listing where it was", async () => {
-    vi.spyOn(listingsApi, "renameListing").mockRejectedValue(
-      new listingsApi.ListingsApiError("409"),
-    );
+    fakeListings().renameListing.mockResolvedValue(refusal(409, "taken is already a listing"));
     await openListing();
 
     await renameTo("taken");
@@ -1234,9 +1225,7 @@ describe("ListingEditorPage renaming", () => {
   });
 
   it("opens another listing on Variants, not on the tab this one was left on", async () => {
-    vi.spyOn(listingsApi, "getListing").mockImplementation((name) =>
-      Promise.resolve(detail({ name })),
-    );
+    fakeListings().getListing.mockImplementation((name) => Promise.resolve(detail({ name })));
     const first = openAt("/listings/take-a-hike");
     fireEvent.click(await screen.findByText("Listing Images"));
     first.unmount();

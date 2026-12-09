@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { fakeCalibrator } from "../test/calibrator";
-import * as listingsApi from "../api/listings";
+import { fakeListings } from "../test/listings";
 import * as templatesApi from "../api/listingTemplates";
+import { refusal } from "../test/api";
+import { fakeListingTemplates } from "../test/listingTemplates";
 import type { ListingTemplateDetail, ListingTemplateSaveResult } from "../types";
 import { ListingTemplateEditorPage } from "./ListingTemplateEditorPage";
 
@@ -86,12 +88,12 @@ beforeEach(() => {
   fakeCalibrator().listDesigns.mockResolvedValue([
     { id: "bundled-grid", label: "Grid / ruler target", source: "bundled" },
   ]);
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue([
+  fakeListings().listGarmentProfiles.mockResolvedValue([]);
+  fakeListings().listListingDesigns.mockResolvedValue([
     { name: "night-hike-club", file: "designs/night-hike-club.png" },
   ]);
-  vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available: false, sections: [] });
-  vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([]);
+  fakeListings().listEtsySections.mockResolvedValue({ available: false, sections: [] });
+  fakeListings().listCommonCopy.mockResolvedValue([]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -158,7 +160,7 @@ describe("ListingTemplateEditorPage, unsaved (UI doc §1)", () => {
 
 describe("ListingTemplateEditorPage, saved", () => {
   it("has a head with no status and no Deploy, and the template's file", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
     renderAt("/listing-templates/heavyweight-tee");
 
     fireEvent.click(await screen.findByRole("button", { name: /^Saved / }));
@@ -172,7 +174,7 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("clones the saved template into the unsaved name-it state (UI doc §3)", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
     const { router } = renderAt("/listing-templates/heavyweight-tee");
 
     fireEvent.click(await screen.findByRole("button", { name: "Clone" }));
@@ -182,8 +184,10 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("stays on the template when a failed save would leave an edit out of the clone", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    const put = vi.spyOn(templatesApi, "putListingTemplate").mockRejectedValue(new Error("500"));
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const put = fakeListingTemplates().putListingTemplate.mockResolvedValue(
+      refusal(500, "Internal Server Error"),
+    );
     const { router } = renderAt("/listing-templates/heavyweight-tee");
     await screen.findByRole("button", { name: "Clone" });
     await editBody("An incomplete edit.");
@@ -198,8 +202,8 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("deletes the saved template after asking, and leaves for the templates page", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    const del = vi.spyOn(templatesApi, "deleteListingTemplate").mockResolvedValue();
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const del = fakeListingTemplates().deleteListingTemplate.mockResolvedValue(undefined);
     renderAt("/listing-templates/heavyweight-tee");
 
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -211,8 +215,8 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("keeps the preview design out of the saved document, and resets it on remount", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    const put = vi.spyOn(templatesApi, "putListingTemplate").mockResolvedValue(saved());
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const put = fakeListingTemplates().putListingTemplate.mockResolvedValue(saved());
     const first = renderAt("/listing-templates/heavyweight-tee");
 
     expect(await screen.findByText("Preview design: Grid / ruler target")).toBeInTheDocument();
@@ -232,8 +236,8 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("an incomplete edit is not saved: the head, the banner and the badge say so", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    vi.spyOn(templatesApi, "putListingTemplate").mockResolvedValue({
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    fakeListingTemplates().putListingTemplate.mockResolvedValue({
       saved: false,
       issues: [NO_COLOUR],
       field_errors: {},
@@ -257,8 +261,8 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("warns before navigating away from an unsaved edit", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    vi.spyOn(templatesApi, "putListingTemplate").mockResolvedValue({
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    fakeListingTemplates().putListingTemplate.mockResolvedValue({
       saved: false,
       issues: [NO_COLOUR],
       field_errors: {},
@@ -290,10 +294,10 @@ describe("ListingTemplateEditorPage, saved", () => {
   });
 
   it("renames by the name field, exactly like a listing", async () => {
-    vi.spyOn(templatesApi, "getListingTemplate").mockResolvedValue(template());
-    const rename = vi
-      .spyOn(templatesApi, "renameListingTemplate")
-      .mockResolvedValue(template({ name: "everyday-tee" }));
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const rename = fakeListingTemplates().renameListingTemplate.mockResolvedValue(
+      template({ name: "everyday-tee" }),
+    );
     const { router } = renderAt("/listing-templates/heavyweight-tee");
     await screen.findByRole("button", { name: /^Saved / });
 

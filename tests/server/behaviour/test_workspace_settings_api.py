@@ -157,9 +157,9 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
         headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 422
-    assert saved.json()["kind"] == "invalid"
-    assert "settings.yaml" in saved.json()["message"]
-    assert "edit" in saved.json()["message"].lower()
+    assert saved.status_code == 422
+    assert "settings.yaml" in saved.json()["detail"]
+    assert "edit" in saved.json()["detail"].lower()
     assert "__root__" in saved.json()["field_errors"]
     assert path.read_bytes() == source
 

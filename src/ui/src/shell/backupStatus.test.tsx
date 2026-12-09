@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as backupApi from "../api/backup";
+import { fakeBackup } from "../test/backup";
 import type { BackupStatus } from "../api/backup";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
@@ -16,7 +16,7 @@ const OLD = backupsOn({ warnings: [backupWarning("stale")] });
 const NEW = backupsOn();
 
 async function mounted(first: Promise<BackupStatus>) {
-  const read = vi.spyOn(backupApi, "getBackupStatus").mockReturnValueOnce(first);
+  const read = fakeBackup().getBackupStatus.mockReturnValueOnce(first);
   const hook = renderHook(() => useBackupStatus({ polls: true }));
   await waitFor(() => expect(hook.result.current.view.state).toBe("on"));
   const drawn = () => {

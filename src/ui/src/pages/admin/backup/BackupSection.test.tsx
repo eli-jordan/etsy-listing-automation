@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import * as backupApi from "../../../api/backup";
+import { refusal } from "../../../test/api";
+import { type FakeBackup, fakeBackup } from "../../../test/backup";
 import type { HistoryEntry } from "../../../api/backup";
 import * as settingsApi from "../../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../../api/workspaceSettings";
@@ -64,13 +66,13 @@ function run(startedHoursAgo: number, extra: Partial<HistoryEntry["run"]> = {}):
   };
 }
 
-let status: MockInstance<typeof backupApi.getBackupStatus>;
-let history: MockInstance<typeof backupApi.getBackupHistory>;
+let status: FakeBackup["getBackupStatus"];
+let history: FakeBackup["getBackupHistory"];
 
 beforeEach(() => {
   serveSettings(workspace(SAVED_BLOCK));
-  status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(healthy());
-  history = vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([run(2)]);
+  status = fakeBackup().getBackupStatus.mockResolvedValue(healthy());
+  history = fakeBackup().getBackupHistory.mockResolvedValue([run(2)]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -410,7 +412,7 @@ describe("Status and history", () => {
   });
 
   it("starts a backup with Back up now, and says what the run is doing", async () => {
-    const start = vi.spyOn(backupApi, "runBackup").mockResolvedValue(healthy());
+    const start = fakeBackup().runBackup.mockResolvedValue(healthy());
     open();
     await screen.findByRole("heading", { name: "Backed up 2 hrs ago" });
     status.mockResolvedValue(
@@ -465,7 +467,7 @@ describe("Status and history", () => {
 
 describe("Warnings on the Backup page", () => {
   it("shows a failure with Try again, an amber status and a pill on the destination", async () => {
-    const start = vi.spyOn(backupApi, "runBackup").mockResolvedValue(healthy());
+    const start = fakeBackup().runBackup.mockResolvedValue(healthy());
     status.mockResolvedValue(
       healthy({
         destinations: [
@@ -546,7 +548,7 @@ describe("Changed and unexpected files", () => {
   });
 
   it("Cancel in the repair dialog changes nothing", async () => {
-    const repair = vi.spyOn(backupApi, "repairDestination");
+    const repair = fakeBackup().repairDestination;
     status.mockResolvedValue(changed());
     open();
     await userEvent.click(
@@ -560,9 +562,9 @@ describe("Changed and unexpected files", () => {
 
   it("repairs with the buttons held, then names the set-aside folder in a note", async () => {
     let finish!: (result: backupApi.RepairResult) => void;
-    const repair = vi
-      .spyOn(backupApi, "repairDestination")
-      .mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const repair = fakeBackup().repairDestination.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
     status.mockResolvedValue(changed());
     open();
     await userEvent.click(
@@ -604,9 +606,7 @@ describe("Changed and unexpected files", () => {
   });
 
   it("keeps the dialog open with the reason when the repair fails", async () => {
-    vi.spyOn(backupApi, "repairDestination").mockRejectedValue(
-      new Error("iCloud Drive is offline"),
-    );
+    fakeBackup().repairDestination.mockResolvedValue(refusal(409, "iCloud Drive is offline"));
     status.mockResolvedValue(changed());
     open();
     await userEvent.click(
@@ -640,7 +640,7 @@ describe("Restore", () => {
   let start: MockInstance<typeof backupApi.startRestore>;
 
   beforeEach(() => {
-    vi.spyOn(backupApi, "getBackupSnapshots").mockResolvedValue({
+    fakeBackup().getBackupSnapshots.mockResolvedValue({
       workspace: LIVE,
       snapshots: [
         {
@@ -779,7 +779,7 @@ describe("Restore", () => {
     }));
 
   it("Stop restore stops it and says how far it got", async () => {
-    const stop = vi.spyOn(backupApi, "stopRestore").mockImplementation(async () => {
+    const stop = fakeBackup().stopRestore.mockImplementation(async () => {
       status.mockResolvedValue(healthy({ restore: restoring({ outcome: "stopped" }) }));
       return healthy({ restore: restoring({ outcome: "stopped" }) });
     });

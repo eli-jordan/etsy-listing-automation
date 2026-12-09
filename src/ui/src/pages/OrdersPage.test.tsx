@@ -2,10 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
-import * as listingsApi from "../api/listings";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow, serveOrders } from "../test/orders";
-import { listingDetail, listingEtsy } from "../test/listings";
+import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
 import { type FakeApi, refusal } from "../test/api";
@@ -90,9 +89,7 @@ function group(name: string) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   server = serveOrders(LIST);
-  vi.spyOn(listingsApi, "getListing").mockResolvedValue(
-    listingDetail({ media: ["common-media/cover.png"] }),
-  );
+  fakeListings().getListing.mockResolvedValue(listingDetail({ media: ["common-media/cover.png"] }));
 });
 
 afterEach(() => {
@@ -124,7 +121,7 @@ describe("OrdersPage", () => {
   });
 
   it("uses the purchased colour from the listing's variation mockups", async () => {
-    vi.mocked(listingsApi.getListing).mockResolvedValueOnce(
+    fakeListings().getListing.mockResolvedValueOnce(
       listingDetail({
         etsy: listingEtsy({ variation_images: "folded" }),
         media: [

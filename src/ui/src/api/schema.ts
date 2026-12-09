@@ -4232,28 +4232,18 @@ export interface components {
     };
     /**
      * BackupRefusal
-     * @description Set-up's, create's and connect's refusals.
+     * @description A backup set-up's, create's or connect's refusal: a save's, plus a
+     *     ``409`` for a folder that holds files or a repository's copy.
      */
     BackupRefusal: {
-      /**
-       * Connect From
-       * @description Create refused because this destination holds a repository's copy:
-       *     connect it instead.
-       */
+      /** Connect From */
       connect_from?: string | null;
+      /** Detail */
+      detail: string;
       /** Field Errors */
       field_errors?: {
         [key: string]: string;
       };
-      /**
-       * Kind
-       * @description As a settings save's, plus ``conflict`` (409): a folder that holds
-       *     files or a repository's copy.
-       * @enum {string}
-       */
-      kind: "stale" | "conflict" | "invalid";
-      /** Message */
-      message: string;
     };
     /** BackupRepairRequest */
     BackupRepairRequest: {
@@ -10108,22 +10098,16 @@ export interface components {
     };
     /**
      * SaveRefusal
-     * @description Why a document save wrote nothing: ``stale`` (412: the file changed since the page
-     *     read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
-     *     to its reason).
+     * @description Why a document save wrote nothing: a ``412`` when the file changed since
+     *     the page read it (reload), a ``422`` for an edit it refuses.
      */
     SaveRefusal: {
+      /** Detail */
+      detail: string;
       /** Field Errors */
       field_errors?: {
         [key: string]: string;
       };
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
     };
     /**
      * SceneCheckResponse

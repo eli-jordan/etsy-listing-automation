@@ -212,7 +212,7 @@ def test_a_password_that_does_not_open_the_backup_is_refused_on_the_password(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert f"{cloud} already holds a backup" in body["field_errors"]["password"]
-    assert body["message"] == body["field_errors"]["password"]
+    assert body["detail"] == body["field_errors"]["password"]
     assert _untouched(workspace_root, storage) == before
 
 

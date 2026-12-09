@@ -5,13 +5,11 @@ import {
   type BackupConnected,
   type BackupSettings,
   type DestinationStatus,
-  getBackupHistory,
   type HistoryEntry,
   type RetentionSettings,
-  repairDestination,
-  runBackup,
   type SetUpOutcome,
 } from "../../../api/backup";
+import { client, dataOf } from "../../../api/client";
 import type { Refusal } from "../../../api/refusal";
 import type { SettingsChanges } from "../../../api/workspaceSettings";
 import type { BackupsOn } from "../../../shell/backupAttention";
@@ -211,7 +209,9 @@ function StatusPage({
 
   const backUp = () => {
     setNote(null);
-    runBackup().then(refresh, (e: unknown) => setNote(errorMessage(e, "Could not start a backup")));
+    dataOf(client.POST("/api/backup/run")).then(refresh, (e: unknown) =>
+      setNote(errorMessage(e, "Could not start a backup")),
+    );
   };
   const replace = async (action: RepositoryAction): Promise<Refused | null> => {
     try {
@@ -232,7 +232,9 @@ function StatusPage({
   const runRepair = async (destination: DestinationStatus) => {
     setRepair({ destination, working: true, error: null });
     try {
-      const result = await repairDestination(destination.path);
+      const result = await dataOf(
+        client.POST("/api/backup/repair", { body: { destination: destination.path } }),
+      );
       setRepair(null);
       setNote(repairNote(destination, result));
       void refresh();
@@ -368,8 +370,8 @@ function useHistory({ status, running }: BackupsOn) {
     opened.current ??= Date.now();
     const since = opened.current;
     let active = true;
-    getBackupHistory().then(
-      (list) => {
+    dataOf(client.GET("/api/backup/history")).then(
+      ({ runs: list }) => {
         if (!active) return;
         const top = list[0]?.run;
         if (top && Date.parse(top.finished_at) > since) setFresh(top.started_at);
