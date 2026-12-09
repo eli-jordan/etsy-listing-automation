@@ -36,6 +36,14 @@ class Probe:
         self.images: dict[str, int] = {}
         self.videos: dict[str, int] = {}
 
+    @classmethod
+    def of(cls, *labels: str, client: FakeEtsyListingClient | None = None) -> Probe:
+        """A probe with each label uploaded in turn: digits are images, letters videos."""
+        probe = cls(client)
+        for label in labels:
+            (probe.image if label.isdigit() else probe.video)(label)
+        return probe
+
     def image(self, label: str) -> None:
         image = self.client.upload_listing_image(
             SHOP_ID,
@@ -70,8 +78,7 @@ class Probe:
 
 
 def test_an_uploaded_video_is_active_on_the_listing_at_once() -> None:
-    probe = Probe()
-    probe.image("1")
+    probe = Probe.of("1")
 
     probe.video("A")
 
@@ -81,10 +88,7 @@ def test_an_uploaded_video_is_active_on_the_listing_at_once() -> None:
 
 
 def test_videos_are_listed_newest_upload_first() -> None:
-    probe = Probe()
-    probe.image("1")
-    probe.video("A")
-    probe.video("B")
+    probe = Probe.of("1", "A", "B")
 
     listing = probe.client.get_listing(LISTING_ID, include_videos=True)
 
@@ -93,9 +97,7 @@ def test_videos_are_listed_newest_upload_first() -> None:
 
 
 def test_videos_are_absent_unless_asked_for() -> None:
-    probe = Probe()
-    probe.image("1")
-    probe.video("A")
+    probe = Probe.of("1", "A")
 
     listing = probe.client.get_listing(LISTING_ID)
 
@@ -238,10 +240,7 @@ class Clock:
 
 
 def test_a_third_active_video_is_refused_with_409() -> None:
-    probe = Probe()
-    probe.image("1")
-    probe.video("A")
-    probe.video("B")
+    probe = Probe.of("1", "A", "B")
 
     with pytest.raises(VideoSlotsFullError) as caught:
         probe.video("C")
@@ -254,9 +253,7 @@ def test_the_eleventh_association_in_a_day_is_refused_with_400_on_an_empty_listi
     """Measured on duke: re-attaches count as uploads do, and the refusal
     comes with no video on the listing at all."""
 
-    probe = Probe(FakeEtsyListingClient(clock=Clock()))
-    probe.image("1")
-    probe.video("A")
+    probe = Probe.of("1", "A", client=FakeEtsyListingClient(clock=Clock()))
     for _ in range(9):
         probe.delete("A")
         probe.attach("A")
@@ -271,9 +268,7 @@ def test_the_eleventh_association_in_a_day_is_refused_with_400_on_an_empty_listi
 
 def test_the_budget_is_per_listing_and_frees_up_after_24_hours() -> None:
     clock = Clock()
-    probe = Probe(FakeEtsyListingClient(clock=clock))
-    probe.image("1")
-    probe.video("A")
+    probe = Probe.of("1", "A", client=FakeEtsyListingClient(clock=clock))
     for _ in range(9):
         clock.now += 60
         probe.delete("A")
@@ -297,8 +292,7 @@ def test_an_inactive_video_stays_listed_takes_no_slot_and_does_not_show() -> Non
     """Measured after a legacy-mode upload: the others turn `inactive` but
     stay in every list, and a listing holding two inactive videos accepted
     two re-attaches, each reactivating one."""
-    probe = Probe()
-    probe.image("1")
+    probe = Probe.of("1")
     first = probe.client.seed_video(LISTING_ID, video_state="inactive")
     second = probe.client.seed_video(LISTING_ID, video_state="inactive")
     probe.videos |= {"X": first.video_id, "Y": second.video_id}
@@ -325,8 +319,7 @@ def test_an_inactive_video_stays_listed_takes_no_slot_and_does_not_show() -> Non
 
 
 def test_an_inactive_video_can_be_deleted() -> None:
-    probe = Probe()
-    probe.image("1")
+    probe = Probe.of("1")
     stale = probe.client.seed_video(LISTING_ID, video_state="inactive")
 
     probe.client.delete_listing_video(SHOP_ID, LISTING_ID, stale.video_id)
@@ -339,9 +332,7 @@ def test_an_inactive_video_can_be_deleted() -> None:
 def test_a_seeded_active_video_is_placed_like_an_attach_without_spending_budget() -> None:
     """A foreign video already on the listing -- a seller's own, uploaded in
     Shop Manager -- for the stage's sweep to find."""
-    probe = Probe(FakeEtsyListingClient(clock=Clock()))
-    probe.image("1")
-    probe.image("2")
+    probe = Probe.of("1", "2", client=FakeEtsyListingClient(clock=Clock()))
     foreign = probe.client.seed_video(LISTING_ID)
     probe.videos["F"] = foreign.video_id
     probe.video("A")
@@ -356,9 +347,7 @@ def test_a_seeded_active_video_is_placed_like_an_attach_without_spending_budget(
 def test_what_decision_9_did_not_measure_is_refused_rather_than_guessed() -> None:
     """A stage that comes to depend on one of these finds out here, not
     against a real listing."""
-    probe = Probe()
-    probe.image("1")
-    probe.video("A")
+    probe = Probe.of("1", "A")
 
     with pytest.raises(ValueError, match=r"unmeasured: attaching .* already active"):
         probe.attach("A")
@@ -370,8 +359,7 @@ def test_what_decision_9_did_not_measure_is_refused_rather_than_guessed() -> Non
 
 
 def test_a_file_that_is_neither_mp4_nor_mov_is_refused_as_the_real_client_refuses_it() -> None:
-    probe = Probe()
-    probe.image("1")
+    probe = Probe.of("1")
 
     with pytest.raises(ValueError, match="webm"):
         probe.client.upload_listing_video(SHOP_ID, LISTING_ID, file_name="a.webm", contents=b"x")
