@@ -107,7 +107,7 @@ def test_a_reload_keeps_a_file_and_the_files_half_of_the_locator(
 
     _open_listing(page)
     _open_images(page)
-    files = page.get_by_role("button", name="Files", exact=True)
+    files = page.get_by_role("tab", name="Files", exact=True)
     files.click()
     page.get_by_role("button", name="sizing.png").hover()
     title = page.locator(".preview-meta__title")
@@ -164,7 +164,7 @@ def test_a_view_picture_that_has_gone_falls_back_to_the_first_image(
 
     _open_listing(page)
     _open_images(page)
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
     page.get_by_role("button", name="sizing.png").hover()
     page.locator(".preview-meta__title").wait_for(state="visible")
     wait_until(lambda: _removed(shared), "the server letting go of the picture")
