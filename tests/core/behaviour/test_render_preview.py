@@ -15,6 +15,7 @@ import pytest
 
 import etsy_listings.core.engine.stages.render as render_module
 from etsy_listings.core.engine.apply import execute
+from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.events import EnginePreviewRendered, EngineRunEvent
 from etsy_listings.core.engine.plan import StageState, build_plan
 from etsy_listings.core.engine.run import preview_listing
@@ -44,15 +45,23 @@ def _render_state(ctx, lock=None) -> StageState:
     return next(s for s in planned.states if s.stage.name == "render")
 
 
+def _stage(state: StageState) -> RenderStage:
+    assert isinstance(state.stage, RenderStage)
+    return state.stage
+
+
+@pytest.fixture
+def ctx(workspace_root: Path) -> RunContext:
+    return a_context(workspace_root)
+
+
 def _preview_path(ctx, desired, work) -> Path:
     return preview_path(ctx.workspace, desired, work)
 
 
-def test_preview_renders_every_scene_on_a_first_plan(workspace_root: Path) -> None:
-    ctx = a_context(workspace_root)
+def test_preview_renders_every_scene_on_a_first_plan(ctx: RunContext) -> None:
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
 
     ready = stage.preview(ctx, state.desired, state.live)
 
@@ -62,12 +71,10 @@ def test_preview_renders_every_scene_on_a_first_plan(workspace_root: Path) -> No
 
 
 def test_preview_does_not_re_render_a_scene_already_current(
-    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+    ctx: RunContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ctx = a_context(workspace_root)
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     stage.preview(ctx, state.desired, state.live)  # first call renders everything
 
     calls: list[None] = []
@@ -84,8 +91,7 @@ def test_preview_does_not_re_render_a_scene_already_current(
 def test_preview_prunes_a_stale_file_when_a_photo_changes(workspace_root: Path) -> None:
     ctx = a_context(workspace_root)
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     stage.preview(ctx, state.desired, state.live)
 
     black = next(w for w in state.desired.works if w.colour == "black")
@@ -115,8 +121,7 @@ def test_preview_skips_a_scene_that_is_already_cached(workspace_root: Path) -> N
     photo.write_bytes(photo.read_bytes() + b"\x00")
 
     state = _render_state(ctx, lock)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     by_scene = {s.scene: s.state for s in stage.snapshot(state.desired, state.live).scenes}
     assert by_scene["flat-lay-01/black"] == "stale"
     assert all(v == "cached" for k, v in by_scene.items() if k != "flat-lay-01/black")
@@ -132,8 +137,7 @@ def test_prune_removes_a_dropped_templates_whole_directory(workspace_root: Path)
     files that used to match a scene."""
     ctx = a_context(workspace_root)
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     stage.preview(ctx, state.desired, state.live)
     dropped_dir = ctx.workspace.preview_dir(LISTING) / "flat-lay-01"
     assert dropped_dir.is_dir()
@@ -150,11 +154,9 @@ def test_prune_removes_a_dropped_templates_whole_directory(workspace_root: Path)
     assert (ctx.workspace.preview_dir(LISTING) / "colour-chart-01").is_dir()
 
 
-def test_prune_ignores_a_stray_file_in_the_preview_root(workspace_root: Path) -> None:
-    ctx = a_context(workspace_root)
+def test_prune_ignores_a_stray_file_in_the_preview_root(ctx: RunContext) -> None:
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     preview_root = ctx.workspace.preview_dir(LISTING)
     preview_root.mkdir(parents=True)
     stray = preview_root / "not-a-template-dir.txt"
@@ -166,13 +168,11 @@ def test_prune_ignores_a_stray_file_in_the_preview_root(workspace_root: Path) ->
 
 
 def test_apply_promotes_previews_without_rendering_again_and_keeps_them_available(
-    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+    ctx: RunContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    ctx = a_context(workspace_root)
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
     state = next(s for s in planned.states if s.stage.name == "render")
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
     stage.preview(ctx, state.desired, state.live)
 
     preview_paths = {
@@ -198,8 +198,7 @@ def test_snapshot_is_missing_then_cached_then_stale_for_only_the_edited_scene(
 ) -> None:
     ctx = a_context(workspace_root)
     state = _render_state(ctx)
-    stage = state.stage
-    assert isinstance(stage, RenderStage)
+    stage = _stage(state)
 
     first = stage.snapshot(state.desired, state.live)
     assert {s.state for s in first.scenes} == {"missing"}
@@ -221,8 +220,7 @@ def test_snapshot_is_missing_then_cached_then_stale_for_only_the_edited_scene(
     assert all(v == "cached" for k, v in by_scene.items() if k != "flat-lay-01/black")
 
 
-def test_preview_listing_emits_one_event_per_scene(workspace_root: Path) -> None:
-    ctx = a_context(workspace_root)
+def test_preview_listing_emits_one_event_per_scene(ctx: RunContext) -> None:
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
 
     events: list[tuple[str, str, str | None]] = []
@@ -231,8 +229,7 @@ def test_preview_listing_emits_one_event_per_scene(workspace_root: Path) -> None
     assert sorted(events) == sorted((LISTING, "flat-lay-01", colour) for colour in COLOURS)
 
 
-def test_preview_listing_stops_before_any_scene_when_asked_to(workspace_root: Path) -> None:
-    ctx = a_context(workspace_root)
+def test_preview_listing_stops_before_any_scene_when_asked_to(ctx: RunContext) -> None:
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
 
     events: list[tuple[str, str, str | None]] = []
@@ -243,7 +240,7 @@ def test_preview_listing_stops_before_any_scene_when_asked_to(workspace_root: Pa
 
 
 def test_preview_listing_stops_partway_through_a_multi_scene_batch(
-    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+    ctx: RunContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Cancellation drains only the bounded batch already in flight.
 
@@ -251,7 +248,6 @@ def test_preview_listing_stops_partway_through_a_multi_scene_batch(
     can still have its sibling in flight. It must not submit the rest of the
     gallery, and every completed image must be reported immediately.
     """
-    ctx = a_context(workspace_root)
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
     assert len(COLOURS) > 1  # the batch must have more than one scene to prove "partway"
 
@@ -273,9 +269,8 @@ def test_preview_listing_stops_partway_through_a_multi_scene_batch(
     assert len(events) < len(COLOURS)
 
 
-def test_preview_listing_uses_the_default_sink_when_none_is_given(workspace_root: Path) -> None:
+def test_preview_listing_uses_the_default_sink_when_none_is_given(ctx: RunContext) -> None:
     """A bare call still renders every scene when nobody consumes events."""
-    ctx = a_context(workspace_root)
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
 
     preview_listing(ctx, planned)  # no observer, no should_stop
