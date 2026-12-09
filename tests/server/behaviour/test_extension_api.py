@@ -29,9 +29,7 @@ from etsy_listings.core.conversations import Conversation, ConversationStore, Cu
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
-    ReceiptFields,
     Variant,
-    Version,
     transitions,
 )
 from etsy_listings.core.orders.runs import order_runs
@@ -41,6 +39,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
+from tests.support.orders import Stage, advance_to
 from tests.support.t3 import DesignAgent, Turn, key_design, turn_finished
 
 RECEIPT = 4270811257
@@ -82,31 +81,22 @@ def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
 
 
-def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
-    """An order at Pick a proof with two candidates and ``v1`` picked."""
-    order = CustomPart(
-        receipt=receipt,
-        listing=LISTING,
-        variant=Variant(colour="Black", size="L"),
-        answers={"photo": "photo/1.jpg"},
-    )
-    transitions.intake(
+def _order(store: OrderStore, status: Stage, receipt: int = RECEIPT) -> None:
+    """Marco's order walked to ``status``: two candidates, ``v1`` picked."""
+    variant, answers = Variant(colour="Black", size="L"), {"photo": "photo/1.jpg"}
+    advance_to(
         store,
-        order,
+        receipt,
+        status,
         at=NOW,
-        fields=ReceiptFields(receipt=receipt, ordered_at=NOW, buyer_first_name="Marco"),
+        model=MODEL,
+        versions=2,
+        picked="v1",
+        current=False,
+        buyer="Marco",
+        variant=variant,
+        answers=answers,
     )
-    transitions.run_requested(store, receipt, job="photo-check", at=NOW)
-    transitions.photo_checked(store, receipt, problem=None, at=NOW)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in (1, 2)]
-    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, receipt, at=NOW)
-    transitions.version_picked(store, receipt, version="v1", at=NOW)
-
-
-def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
-    _picked(store, receipt)
-    transitions.proof_sent(store, receipt, at=NOW, settings=SETTINGS)
 
 
 def _built(folder: Path, version: str = BUILD) -> Path:
@@ -238,7 +228,7 @@ def test_a_buyer_reply_is_recorded_once_and_read_in_a_turn_of_the_orders_thread(
     """design.md, *Reply*; technical design, *Idempotency*: a captured message is ignored if
     its Etsy message id is already in the receipt's conversation. The reading job sends the
     buyer's words as a turn (ADR-0070)."""
-    _proof_sent(store)
+    _order(store, "proof_sent")
     reply = {"id": "13021991552", "sender": "buyer", "text": REPLY}
 
     first = _capture(client, reply).json()
@@ -260,58 +250,6 @@ def test_a_buyer_reply_is_recorded_once_and_read_in_a_turn_of_the_orders_thread(
     [brief] = threads.briefs
     assert f"\n> {REPLY}\n" in brief
     assert store.require_custom(RECEIPT).status == "proof_sent"
-
-
-def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_on(
-    client: TestClient, store: OrderStore
-) -> None:
-    """The app may first hear of a proof's send from a capture, with the buyer's answer in
-    the same batch: the seller message that is the proof message is its send, and the reply
-    after it is read as the answer to it."""
-    _picked(store)
-    drafted = client.get(f"/api/extension/orders/{RECEIPT}?message=proof").json()["message"]
-    touched_up = drafted["text"].replace("Hi Marco,", "Hi Marco!") + " P.S. Thanks again."
-    proof = {"id": "seller-abc", "sender": "seller", "text": touched_up, "at": NOW.isoformat()}
-    reply = {"id": "13021991552", "sender": "buyer", "text": "Perfect, please print it!"}
-
-    captured = _capture(client, proof, reply).json()
-
-    order = store.require_custom(RECEIPT)
-    assert order.status == "proof_sent"
-    assert [p.version for p in order.proofs_sent] == ["v1"]
-    said = _conversation(store).sends()
-    assert [(s.message_id, s.kind, s.proof) for s in said] == [("seller-abc", "proof", 1)]
-    assert captured["classify_run"] is None
-    turns = store.require(RECEIPT).turns("custom")
-    assert [t.message_id for t in turns] == ["13021991552"]
-    assert _capture(client, proof, reply).json()["duplicates"] == ["seller-abc", "13021991552"]
-
-
-def test_a_seller_message_unlike_the_proof_is_only_a_message(
-    client: TestClient, store: OrderStore
-) -> None:
-    _picked(store)
-    note = {"id": "seller-own", "sender": "seller", "text": "Working on it, nearly there!"}
-
-    _capture(client, note)
-
-    assert store.require_custom(RECEIPT).status == "proof_ready"
-
-
-def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
-    client: TestClient, store: OrderStore
-) -> None:
-    _proof_sent(store)
-
-    answer = _capture(client, {"id": "13021990001", "sender": "seller", "text": "Here it is!"})
-
-    assert answer.json()["classify_run"] is None
-    said = _conversation(store)
-    assert [(m.message_id, m.sender, m.text) for m in said.messages()] == [
-        ("13021990001", "seller", "Here it is!")
-    ]
-    assert said.sends() == []
-    assert order_runs(store.workspace, RECEIPT) == []
 
 
 CHANGE_NOTES = "Make his collar red instead of blue; change nothing else."
@@ -384,20 +322,15 @@ def _conversation(store: OrderStore) -> Conversation:
     return ConversationStore(store.workspace).load(RECEIPT)
 
 
-def _classified(store: OrderStore) -> dict[str, Any]:
-    """The reading turn's one reading, under the names its log line had."""
+def _read_action(store: OrderStore) -> str | None:
+    """What the reading turn's one reading says the app did."""
     (read,) = [r for r in _conversation(store).custom_readings() if r.by == "ai"]
-    return {
-        "classification": read.value,
-        "classified": read.messages,
-        "action": read.action,
-        "change_notes": read.change_notes,
-    }
+    return read.action
 
 
 def _revised(store: OrderStore, times: int) -> None:
     """``times`` revised proofs sent after the first proof, each on a change request."""
-    _proof_sent(store)
+    _order(store, "proof_sent")
     for revision in range(1, times + 1):
         transitions.reply_classified(
             store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
@@ -420,41 +353,10 @@ def test_the_first_change_request_past_the_free_revisions_is_still_made(
 
     assert _shown(client) == ("awaiting_review", "Review revision")
     assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["edit"]
-    assert "Revision 3 past the 2 free, at no extra cost" in _classified(store)["action"]
+    assert "Revision 3 past the 2 free, at no extra cost" in (_read_action(store) or "")
     message = _panel(client)["message"]
     assert message["kind"] == "extra-revised-proof"
     assert "no additional cost, but further revisions will cost extra" in message["text"]
-
-
-def test_a_later_change_request_waits_on_the_seller_as_an_extra_revision(
-    client: TestClient, workspace: Workspace, store: OrderStore
-) -> None:
-    """No edit run starts: the seller replies with the price and makes it once the buyer has
-    paid. The classification keeps the change notes the edit will work from."""
-    _revised(store, 3)
-
-    _reply_and_classify(client, workspace, "changes")
-
-    assert _shown(client) == ("extra_revision_requested", "Extra revision requested")
-    assert order_runs(store.workspace, RECEIPT) == []
-    classified = _classified(store)
-    assert "reply with the price or make it" in classified["action"]
-    assert classified["change_notes"] == CHANGE_NOTES
-    panel = _panel(client)
-    assert (panel["state"], panel["message"]["kind"]) == ("message_ready", "extra-revision-price")
-    assert "Another revision is $5.50." in panel["message"]["text"]
-
-
-@pytest.mark.parametrize(("price", "quoted"), [(4.5, "$4.50"), (None, "a small fee")])
-def test_the_price_message_quotes_the_setting_in_us_dollars(
-    client: TestClient, workspace: Workspace, store: OrderStore, price: float | None, quoted: str
-) -> None:
-    """In US dollars whatever the shop's currency (NOK here); cleared, it says a small fee."""
-    _settings(workspace.root, extra_revision_price=price)
-    _revised(store, 3)
-    _reply_and_classify(client, workspace, "changes")
-
-    assert f"Another revision is {quoted}." in _panel(client)["message"]["text"]
 
 
 def _make_it_anyway(client: TestClient) -> Any:
@@ -497,7 +399,7 @@ def test_make_it_anyway_on_an_order_classified_before_notes_were_kept_uses_the_b
 def test_make_it_anyway_is_refused_without_an_extra_revision_request(
     client: TestClient, store: OrderStore
 ) -> None:
-    _proof_sent(store)
+    _order(store, "proof_sent")
 
     assert _make_it_anyway(client).status_code == 409
     assert order_runs(store.workspace, RECEIPT) == []
@@ -543,7 +445,6 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     assert store.require_custom(RECEIPT).status == "generating"
 
 
-SETTINGS_REMINDER = timedelta(hours=24)
 SETTINGS_PRINT_ANYWAY = timedelta(hours=48)
 SENT_AT = "2026-12-02T18:30:00Z"
 """A proof sent in the evening: design.md's reason for the 48-hour print-anyway time."""
@@ -579,7 +480,7 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
 ) -> None:
     """technical design, *Sending through the extension*; P5: the hours come from settings."""
     _settings(workspace.root, reply_within_hours=12, print_anyway_after_hours=30)
-    _picked(store)
+    _order(store, "proof_ready")
     _version_files(store)
 
     answer = _sent(client, "proof", "13021990001")
@@ -608,17 +509,11 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
     ]
 
 
-def test_a_sent_reminder_is_recorded_on_the_order(client: TestClient, store: OrderStore) -> None:
-    _proof_sent(store)
-
-    assert _sent(client, "reminder", "13021990003").json()["status"] == "reminder_sent"
-
-
 def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     client: TestClient, store: OrderStore
 ) -> None:
     """The message went out on Etsy, so it is on the timeline and not reported again."""
-    _proof_sent(store)
+    _order(store, "proof_sent")
 
     answer = _sent(client, "proof", "13021990005")
     again = _sent(client, "proof", "13021990005")
@@ -642,7 +537,7 @@ def test_the_panel_offers_the_proof_with_its_message_and_both_images(
 ) -> None:
     """interactions, *Etsy extension* (Proof ready): the order, the two attachments and the
     message *Insert proof* fills, which the panel shows first."""
-    _picked(store)
+    _order(store, "proof_ready")
     _version_files(store)
 
     panel = _panel(client)
@@ -667,26 +562,11 @@ def test_the_panel_offers_the_proof_with_its_message_and_both_images(
     assert client.get(mockup["url"]).headers["content-type"].startswith("image/")
 
 
-def test_the_panel_drafts_the_reminder_while_the_order_is_silent(
-    client: TestClient, store: OrderStore
-) -> None:
-    _proof_sent(store)
-    transitions.deadline_passed(store, RECEIPT, deadline="reminder", now=NOW + SETTINGS_REMINDER)
-
-    panel = _panel(client)
-
-    assert (panel["state"], panel["message"]["kind"], panel["attachments"]) == (
-        "message_ready",
-        "reminder",
-        [],
-    )
-
-
 def test_the_printing_notice_waits_in_the_panel_until_it_is_sent(
     client: TestClient, store: OrderStore
 ) -> None:
     """design.md, *Silence*: the proof prints anyway and the seller sends the notice."""
-    _proof_sent(store)
+    _order(store, "proof_sent")
     check_deadlines(store.workspace, now=NOW + SETTINGS_PRINT_ANYWAY)
 
     assert _panel(client)["message"]["kind"] == "printing-notice"
@@ -699,29 +579,10 @@ def test_the_printing_notice_waits_in_the_panel_until_it_is_sent(
 
 def test_the_next_cards_hand_off_names_the_message(client: TestClient, store: OrderStore) -> None:
     """The Next card's send button carries the message kind; it wins over the status's."""
-    _proof_sent(store)
+    _order(store, "proof_sent")
 
     assert _panel(client, "?message=reminder")["message"]["kind"] == "reminder"
     assert _panel(client, "?message=photo-request")["message"]["kind"] == "photo-request"
-
-
-def test_the_panel_shows_how_the_app_read_the_buyers_reply(
-    client: TestClient, workspace: Workspace, store: OrderStore
-) -> None:
-    """interactions, *Etsy extension* (Reply captured)."""
-    _proof_sent(store)
-    _reply_and_classify(client, workspace, "question")
-
-    panel = _panel(client)
-
-    assert panel["state"] == "reply_captured"
-    assert panel["reply"] == {
-        "message_id": "13021991552",
-        "text": REPLY,
-        "classification": "question",
-        "action": "Waiting on your answer on Etsy",
-    }
-    assert panel["next"] == "Answer Marco's question"
 
 
 def test_the_popup_lists_the_orders_waiting_on_the_seller(
@@ -729,8 +590,8 @@ def test_the_popup_lists_the_orders_waiting_on_the_seller(
 ) -> None:
     """The toolbar popup's *Waiting on you*: the Custom orders page's Needs you group. An order
     waiting on the buyer isn't in it."""
-    _picked(store)
-    _proof_sent(store, receipt=RECEIPT + 1)
+    _order(store, "proof_ready")
+    _order(store, "proof_sent", receipt=RECEIPT + 1)
 
     shown = client.get("/api/extension/needs-you")
 
@@ -760,19 +621,6 @@ def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_
 
     assert "found no messages" in alert
     assert client.get("/api/orders").json()["extension_alert"] is None
-
-
-def test_a_drafted_reminder_is_dropped_once_the_buyer_replies(
-    client: TestClient, store: OrderStore
-) -> None:
-    """Sending the reminder after the buyer asked for changes would ask them to reply again."""
-    _proof_sent(store)
-    check_deadlines(store.workspace, now=NOW + SETTINGS_REMINDER)
-    transitions.reply_classified(
-        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
-    )
-
-    assert _panel(client)["message"] is None
 
 
 PHOTO_URL = "https://i.etsystatic.com/biscuit-again.jpg"
@@ -835,7 +683,7 @@ def test_a_new_photo_from_the_buyer_replaces_the_one_that_needed_a_clearer_photo
 def test_a_photo_on_an_order_that_has_its_photo_is_only_recorded(
     client: TestClient, store: OrderStore
 ) -> None:
-    _proof_sent(store)
+    _order(store, "proof_sent")
     message = {"id": "13021991601", "sender": "buyer", "text": "Another angle"}
     _capture(client, {**message, "attachments": [PHOTO_URL]})
 

@@ -25,11 +25,10 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
 from tests.support.orders import (
+    advance_to,
     assert_regular_order_untouched,
-    custom_order_to_review,
     order_run,
     seed_regular_order,
-    send_proof,
 )
 
 RECEIPT = 4269902218
@@ -58,12 +57,14 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    custom_order_to_review(store, RECEIPT, at=SENT - timedelta(days=1), model=MODEL, versions=2)
+    advance_to(
+        store, RECEIPT, "awaiting_review", at=SENT - timedelta(days=1), model=MODEL, versions=2
+    )
     return store
 
 
 def _send_proof(store: OrderStore) -> None:
-    send_proof(store, RECEIPT, at=SENT)
+    advance_to(store, RECEIPT, "proof_sent", at=SENT)
 
 
 def _drafts(store: OrderStore) -> list[dict[str, Any]]:

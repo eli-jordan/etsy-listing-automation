@@ -1,7 +1,7 @@
 """A custom listing's samples on the Customisation tab (interactions, *Samples*; plan PR 19):
 save a sample's answers, remove it, **Generate** over all of them, and **Agent session**, the
 link to the listing's T3 thread.
-The pictures are served as the listing's own files (``/media-files/samples/…``)."""
+The pictures are served as the listing's own files (``/api/files/listings/<listing>/samples/…``)."""
 
 from __future__ import annotations
 

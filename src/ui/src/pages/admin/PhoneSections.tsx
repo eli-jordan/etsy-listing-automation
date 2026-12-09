@@ -35,7 +35,7 @@ function Chip({
   return (
     <a
       href={address(id)}
-      className={current ? "adm-chip is-active" : "adm-chip"}
+      className={`flex-none inline-flex items-center gap-[6px] min-h-[40px] py-0 px-[14px] border rounded-pill text-md font-semibold no-underline whitespace-nowrap [-webkit-tap-highlight-color:transparent] ${current ? "border-accent-300 bg-accent-200 text-accent-800" : "border-divider bg-surface text-ink-muted"}`}
       aria-current={current ? "page" : undefined}
       onClick={(event) => {
         event.preventDefault();
@@ -44,9 +44,13 @@ function Chip({
       }}
     >
       {SECTION_LABELS[id]}
-      {backup && !backupOn && <span className="adm-chip__hint">off</span>}
+      {backup && !backupOn && <span className="text-ink-faint text-sm font-medium">off</span>}
       {warn && (
-        <span className="adm-chip__warn" role="img" aria-label="Needs attention">
+        <span
+          className="inline-flex text-[var(--color-warning-600,var(--color-accent-700))]"
+          role="img"
+          aria-label="Needs attention"
+        >
           <WarningIcon size={14} weight="fill" />
         </span>
       )}
@@ -81,8 +85,14 @@ export function PhoneSections({
   }, [section]);
 
   return (
-    <nav className="adm-chips" aria-label="Admin sections">
-      <div ref={row} className="adm-chips__row">
+    <nav
+      className="sticky top-0 z-15 grid gap-2 -mt-2 -mx-3 mb-0 py-2 px-0 border-b border-b-divider bg-[color-mix(in_srgb,var(--color-bg)_94%,transparent)] [-webkit-backdrop-filter:saturate(1.4)_blur(14px)] [backdrop-filter:saturate(1.4)_blur(14px)]"
+      aria-label="Admin sections"
+    >
+      <div
+        ref={row}
+        className="relative flex gap-2 py-0 px-3 overflow-x-auto overscroll-x-contain scroll-px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {SECTIONS.map((id) => (
           <Chip
             key={id}
@@ -95,12 +105,12 @@ export function PhoneSections({
         ))}
       </div>
       {section === "backup" && on && (
-        <div className="adm-chips__pages">
+        <div className="grid grid-cols-[1fr_1fr] mx-3 my-0 p-[3px] rounded-md bg-ink-7">
           {BACKUP_PAGES.map(([page, label]) => (
             <a
               key={page}
               href={address("backup", page)}
-              className={backupPage === page ? "adm-chips__page is-active" : "adm-chips__page"}
+              className={`relative flex items-center justify-center min-h-[36px] rounded-[calc(var(--radius-md)-2px)] text-md font-semibold no-underline after:absolute after:inset-[-4px_0] after:content-[''] ${backupPage === page ? "bg-surface text-text [box-shadow:0_1px_2px_rgb(40_30_20/0.12)]" : "text-ink-muted"}`}
               aria-current={backupPage === page ? "page" : undefined}
               onClick={(event) => {
                 event.preventDefault();

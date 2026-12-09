@@ -163,9 +163,7 @@ describe("ComparisonView", () => {
     ]);
 
     expect(
-      document.querySelector(
-        'img[src="/api/listings/take-a-hike/media-files/shots/back.png/file"]',
-      ),
+      document.querySelector('img[src="/api/files/listings/take-a-hike/shots%2Fback.png"]'),
     ).not.toBeNull();
   });
 });
@@ -335,8 +333,8 @@ describe("ComparisonView's videos", () => {
     const after = block("After apply");
     const clips = after.querySelectorAll("video");
     expect(Array.from(clips).map((c) => c.getAttribute("src"))).toEqual([
-      "/api/common-media/size-guide.mp4/file#t=0.5",
-      "/api/listings/take-a-hike/media-files/how-it-fits.mp4/file#t=0.5",
+      "/api/files/common-media/shop/size-guide.mp4#t=0.5",
+      "/api/files/listings/take-a-hike/how-it-fits.mp4#t=0.5",
     ]);
     expect(after).toHaveTextContent("Featured · 2nd");
     expect(after).toHaveTextContent("After 2 images");
@@ -348,7 +346,7 @@ describe("ComparisonView's videos", () => {
     expect(after.querySelectorAll(".dv-thumb__badge--new")).toHaveLength(1);
     expect(after.querySelectorAll(".dv-thumb--new video")[0]).toHaveAttribute(
       "src",
-      "/api/listings/take-a-hike/media-files/how-it-fits.mp4/file#t=0.5",
+      "/api/files/listings/take-a-hike/how-it-fits.mp4#t=0.5",
     );
   });
 

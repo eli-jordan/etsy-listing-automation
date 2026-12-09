@@ -1,3 +1,4 @@
+import { fileUrl } from "./files";
 import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
@@ -50,7 +51,6 @@ export function sampleFileUrl(
   version: string,
   size: "file" | "thumbnail" = "file",
 ): string {
-  const where = `samples/${sample}/${file}`;
-  const query = new URLSearchParams({ v: version });
-  return `/api/listings/${encodeURIComponent(listing)}/media-files/${where}/${size}?${query.toString()}`;
+  const thumbnail = size === "thumbnail";
+  return fileUrl("listings", listing, `samples/${sample}/${file}`, { thumbnail, version });
 }

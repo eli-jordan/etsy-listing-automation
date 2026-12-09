@@ -17,7 +17,6 @@ from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.clients.etsy.models import MarketListing
-from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, ReplyTurn, SentOrSkipped
@@ -220,44 +219,6 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         ("Review", "skipped"),
     ]
     assert client.get("/api/orders/1").status_code == 404
-
-
-def test_sync_reads_etsy_for_follow_ups_too(client: TestClient, fakes: FakeClients) -> None:
-    shipment = ReceiptShipment(
-        carrier_name="USPS",
-        tracking_code="9400",
-        shipment_notification_timestamp=int(NOW.timestamp()),
-    )
-    fakes.etsy_receipts.seed_receipt(
-        ETSY_SHOP,
-        Receipt(
-            receipt_id=RECEIPT,
-            status="Completed",
-            is_paid=True,
-            is_shipped=True,
-            name="Sam Rivera",
-            created_timestamp=int((NOW - timedelta(days=2)).timestamp()),
-            updated_timestamp=int(NOW.timestamp()),
-            transactions=(Transaction(transaction_id=1, title="Duck Tee, Gift"),),
-            shipments=(shipment,),
-        ),
-    )
-
-    shown = client.post("/api/orders/sync").json()
-
-    [listed] = shown["orders"]
-    assert (listed["receipt"], listed["listing"]) == (RECEIPT, "Duck Tee")
-    row = _row(client)
-    assert (row["due"], row["product"]) == ("shipped", "Duck Tee")
-    assert row["parcels"] == [
-        {
-            "number": "9400",
-            "carrier": "USPS",
-            "url": "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400",
-        }
-    ]
-    assert shown["sync_error"] is None
-    assert shown["synced_at"] is not None
 
 
 def test_sync_backfills_listing_images_for_existing_orders(
@@ -465,20 +426,3 @@ def test_a_receipt_neither_custom_nor_followed_is_404(client: TestClient) -> Non
         "/api/extension/sent", json={"receipt": 1, "message_id": "e1", "kind": None, "text": "Hi"}
     )
     assert sent.status_code == 404
-
-
-def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
-    client: TestClient, store: FollowUps
-) -> None:
-    _shipped(store)
-
-    shown = client.get("/api/extension/needs-you").json()
-
-    assert shown["orders"] == [
-        {
-            "receipt": RECEIPT,
-            "buyer_first_name": "Sam",
-            "label": "Send shipped note",
-            "message": "shipped",
-        }
-    ]

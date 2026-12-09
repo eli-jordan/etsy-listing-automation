@@ -1,3 +1,4 @@
+import { fileUrl } from "./files";
 import { $api, ApiError, apiQuery, client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
@@ -74,9 +75,9 @@ export function controlBatch(id: string, action: keyof typeof CONTROLS): Promise
 }
 
 export function stagingThumbnailUrl(id: string, row: string): string {
-  return `/api/staging/${encodeURIComponent(id)}/rows/${encodeURIComponent(row)}/thumbnail`;
+  return fileUrl("staging", id, row, { thumbnail: true });
 }
 
 export function batchRowThumbnailUrl(id: string, row: string): string {
-  return `/api/batches/${encodeURIComponent(id)}/rows/${encodeURIComponent(row)}/thumbnail`;
+  return fileUrl("batches", id, row, { thumbnail: true });
 }

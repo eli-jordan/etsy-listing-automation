@@ -486,7 +486,7 @@ describe("the live scene", () => {
     const box = await adjust("folded · black");
     drag(box, [200, 250], [210, 250]);
 
-    expect(stageImages().some((href) => href.includes("/templates/folded/photo"))).toBe(true);
+    expect(stageImages().some((href) => href.includes("/api/files/templates/folded/"))).toBe(true);
     const artwork = document.querySelector(".tp-overlay img")?.getAttribute("src");
     expect(artwork).toContain("/scene-artwork?");
     expect(artwork).toContain("colour=black");

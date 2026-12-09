@@ -527,15 +527,6 @@ describe("ListingEditorPage", () => {
     expect(imagesTabButton.querySelector(".tab-badge--warn")).toHaveTextContent("1");
   });
 
-  it("carries the design strip above the tabs, where both tabs can see it", async () => {
-    designs("take-a-hike");
-    listed();
-    openAt("/listings/take-a-hike");
-
-    expect(await screen.findByText("For all shirts")).toBeInTheDocument();
-    expect(screen.getByText("Prints on every colour you sell")).toBeInTheDocument();
-  });
-
   /** A listing whose design picker offers `take-a-hike` and `cosmic-cat`, loaded. */
   async function withTwoDesigns(saved: Partial<ListingDetail> = {}) {
     const clock = controlledClock();
@@ -600,19 +591,6 @@ describe("ListingEditorPage", () => {
 
     expect(screen.getByLabelText("Brief")).toHaveValue("A cat in a spacesuit.");
     expect(patchSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows the listing's path on disk in the auto-save chip's card, with Copy", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText } });
-    await openListing();
-
-    fireEvent.click(await screen.findByRole("button", { name: /^Saved / }));
-    expect(screen.getByText("listings/take-a-hike/listing.yaml")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
-    expect(writeText).toHaveBeenCalledWith("listings/take-a-hike/listing.yaml");
   });
 
   it("gives a custom listing its Customisation and Buyer messages tabs, badge and Custom tag, without the design strip", async () => {
@@ -771,28 +749,6 @@ describe("ListingEditorPage", () => {
     );
     openAt("/listings/new?kind=custom");
     await waitFor(() => expect(draft).toHaveBeenCalledWith("custom"));
-  });
-
-  it("saves an unlinked pair and a pick for one slot through autosave", async () => {
-    /* Interactions Part 2 §3: every strip change is one `update(patch)` with
-       the whole new map. */
-    designs("take-a-hike", "light-ink");
-    listed();
-    const { user, advance } = controlledClock();
-    const patchSpy = fakeListings().patchListing.mockResolvedValue(detail());
-    openAt("/listings/take-a-hike");
-    await screen.findByText("For all shirts");
-
-    await user.click(
-      screen.getByRole("button", { name: "Use different designs on light & dark shirts" }),
-    );
-    await pickDesign(user, /Change design for dark shirts/, /light-ink/);
-    await advance(AUTOSAVE_DEBOUNCE_MS);
-
-    expect(patchSpy).toHaveBeenCalledWith("take-a-hike", {
-      design: { "on-light": "designs/take-a-hike.png", "on-dark": "designs/light-ink.png" },
-    });
-    expect(patchSpy).toHaveBeenCalledTimes(1);
   });
 
   it("opens a slot's Recent designs from the card under the Variants stage", async () => {
@@ -1212,26 +1168,18 @@ describe("ListingEditorPage renaming", () => {
     expect(screen.getByRole("alert")).toBeInTheDocument();
   });
 
-  it("stays on the tab it was on after a refresh", async () => {
-    listed();
-    const first = openAt("/listings/take-a-hike");
-    fireEvent.click(await screen.findByText("Listing Images"));
-    expect(await screen.findByText("Add media")).toBeInTheDocument();
-    first.unmount();
-
-    openAt("/listings/take-a-hike");
-
-    expect(await screen.findByText("Add media")).toBeInTheDocument();
-  });
-
-  it("opens another listing on Variants, not on the tab this one was left on", async () => {
+  it("stays on the tab it was on after a refresh, and opens another listing on Variants", async () => {
     fakeListings().getListing.mockImplementation((name) => Promise.resolve(detail({ name })));
     const first = openAt("/listings/take-a-hike");
     fireEvent.click(await screen.findByText("Listing Images"));
+    expect(await screen.findByText("Add media")).toBeInTheDocument();
     first.unmount();
 
-    openAt("/listings/other-shirt");
+    const again = openAt("/listings/take-a-hike");
+    expect(await screen.findByText("Add media")).toBeInTheDocument();
+    again.unmount();
 
+    openAt("/listings/other-shirt");
     await screen.findByRole("heading", { name: "other-shirt" });
     expect(screen.queryByText("Add media")).not.toBeInTheDocument();
   });

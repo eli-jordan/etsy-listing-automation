@@ -156,6 +156,7 @@ markers = [
     "e2e: exercises real Printify/Etsy APIs against a throwaway shop; skipped by default",
     "browser: drives the calibrator in a real browser via playwright; skipped when it is unavailable",
     "capture: opt-in computed-style snapshot for proving a stylesheet change; run only when -m names capture",
+    "custom_listing: the core workspace fixture's listing is a custom listing proofed with one model",
     "restic: runs the pinned restic binary (ETSY_LISTINGS_RESTIC_BINARY or backup.restic_binary); skipped when it is absent",
 ]
 addopts = "-m 'not e2e'"

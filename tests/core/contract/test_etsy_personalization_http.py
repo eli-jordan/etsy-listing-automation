@@ -9,7 +9,6 @@ and against the fake.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 
 import httpx
@@ -26,7 +25,7 @@ from etsy_listings.core.clients.etsy.personalization import (
 )
 
 from tests.support.etsy_cassettes import cassette
-from tests.support.http import etsy_transport
+from tests.support.http import Recorder, etsy_transport
 
 SHOP_ID = 67961328
 LISTING_ID = 4630158848
@@ -62,35 +61,24 @@ ONE_SLOT = PHOTO.model_copy(
 
 
 def test_questions_are_written_as_the_json_body_spike_8_sent() -> None:
-    seen: dict = {}
+    seen = Recorder(httpx.Response(201, json=cassette("personalization-written.json")))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["method"] = request.method
-        seen["path"] = request.url.path
-        seen["params"] = dict(request.url.params)
-        seen["body"] = json.loads(request.content)
-        return httpx.Response(201, json=cassette("personalization-written.json"))
-
-    HttpEtsyPersonalizationClient(etsy_transport(handler)).update_personalization(
+    HttpEtsyPersonalizationClient(etsy_transport(seen)).update_personalization(
         SHOP_ID, LISTING_ID, [PHOTO, NAME]
     )
 
-    assert seen["method"] == "POST"
-    assert seen["path"] == f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/personalization"
-    assert seen["params"] == {"supports_multiple_personalization_questions": "true"}
-    assert seen["body"] == cassette("personalization-request.json")
+    assert seen.method == "POST"
+    assert seen.path == f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/personalization"
+    assert dict(seen.params) == {"supports_multiple_personalization_questions": "true"}
+    assert seen.body == cassette("personalization-request.json")
 
 
 def test_questions_are_read_from_the_unscoped_path() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("personalization-read.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        return httpx.Response(200, json=cassette("personalization-read.json"))
+    HttpEtsyPersonalizationClient(etsy_transport(seen)).get_personalization(LISTING_ID)
 
-    HttpEtsyPersonalizationClient(etsy_transport(handler)).get_personalization(LISTING_ID)
-
-    assert seen["path"] == f"/v3/application/listings/{LISTING_ID}/personalization"
+    assert seen.path == f"/v3/application/listings/{LISTING_ID}/personalization"
 
 
 # ------------------------------------------------- shared with the fake

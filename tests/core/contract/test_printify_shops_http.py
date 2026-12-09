@@ -23,7 +23,7 @@ from etsy_listings.core.clients.printify import (
 )
 from etsy_listings.core.clients.retry import RetryPolicy
 
-from tests.support.http import always, transport
+from tests.support.http import Recorder, always, transport
 
 SHOPS_PAYLOAD = [
     {"id": 28819281, "title": "My new store", "sales_channel": "disconnected"},
@@ -53,15 +53,13 @@ def _client(handler, token: str = "test-token") -> HttpPrintifyClient:
 
 
 def test_shops_carries_the_bearer_token_and_hits_the_documented_path() -> None:
-    seen: list[tuple[str, str | None]] = []
+    seen = Recorder(SHOPS_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.url.path, request.headers.get("Authorization")))
-        return httpx.Response(200, json=SHOPS_PAYLOAD)
+    _client(seen).shops()
 
-    _client(handler).shops()
-
-    assert seen == [("/v1/shops.json", "Bearer test-token")]
+    assert [(r.url.path, r.headers.get("Authorization")) for r in seen.requests] == [
+        ("/v1/shops.json", "Bearer test-token")
+    ]
 
 
 def test_shops_decodes_the_documented_payload_shape() -> None:
@@ -215,13 +213,9 @@ def test_retries_that_run_out_surface_the_real_error_not_a_wrapper() -> None:
 def test_a_rejected_token_is_not_retried() -> None:
     """401 is a verdict. Retrying it three times just delays the message that
     says what to fix."""
-    calls: list[int] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        calls.append(1)
-        return httpx.Response(401, json={"message": "Unauthenticated."})
+    seen = Recorder(httpx.Response(401, json={"message": "Unauthenticated."}))
 
     with pytest.raises(PrintifyAuthError):
-        _retrying_client(handler, INSTANT).shops()
+        _retrying_client(seen, INSTANT).shops()
 
-    assert len(calls) == 1
+    assert seen.calls == 1

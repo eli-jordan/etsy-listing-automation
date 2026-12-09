@@ -20,11 +20,9 @@ from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.clients import FakeClients
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import key_design
@@ -52,11 +50,6 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
 
 
 def _now() -> datetime:

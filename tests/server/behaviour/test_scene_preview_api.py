@@ -14,15 +14,12 @@ from io import BytesIO
 from pathlib import Path
 
 import numpy as np
-import pytest
 import yaml
 from fastapi.testclient import TestClient
 from httpx import Response
 from PIL import Image
 
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -36,11 +33,6 @@ def _design(root: Path, name: str, rgb: tuple[int, int, int]) -> str:
     path = root / "designs" / f"{name}.png"
     Image.new("RGBA", (240, 300), (*rgb, 255)).save(path)
     return f"designs/{name}.png"
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
 def _get(client: TestClient, **params: str) -> bytes:

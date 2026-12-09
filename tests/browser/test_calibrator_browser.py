@@ -222,7 +222,7 @@ class TestTemplateRail:
         assert _selected_template(page) == "needs-a-kind"
 
     def test_rail_thumbnails_decode_as_real_images(self, page) -> None:
-        """Served by /thumbnail off the template's own photo -- if the endpoint
+        """Served by the thumbnail of the template's own photo -- if the endpoint
         404s or returns something that isn't a PNG, naturalWidth stays 0."""
         # `img.` explicitly: a template with no photo renders a <span> tile
         # wearing the same class, and a span has no naturalWidth.

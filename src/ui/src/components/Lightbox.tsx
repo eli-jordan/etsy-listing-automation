@@ -82,7 +82,7 @@ export function Lightbox({
   const box = (
     <div
       ref={root}
-      className="lightbox"
+      className="lightbox phone:z-70"
       role="dialog"
       aria-modal="true"
       aria-label={`${item.label}, preview ${index + 1} of ${items.length}`}
@@ -95,7 +95,7 @@ export function Lightbox({
         {items.length > 1 && (
           <span className="lightbox__count">{`${index + 1} / ${items.length}`}</span>
         )}
-        <div className="lightbox__actions">
+        <div className="lightbox__actions phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
           {items.length > 1 && (
             <>
               <button type="button" onClick={() => step(-1)} aria-label="Previous preview">
@@ -122,7 +122,7 @@ export function Lightbox({
 
       <div
         ref={stage}
-        className={actualSize ? "lightbox__stage lightbox__stage--actual" : "lightbox__stage"}
+        className={`lightbox__stage ${actualSize ? "lightbox__stage--actual" : ""} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`}
       >
         {swipesEnabled ? (
           <div ref={track} className="lightbox__track">

@@ -50,10 +50,10 @@ describe("saveSample", () => {
 describe("sampleFileUrl", () => {
   it("serves a sample's file as the listing's own, changing with its version", () => {
     expect(sampleFileUrl("pet tee", "s1", "proofs/v1.png", "2026-12-03T09:00:00Z")).toBe(
-      "/api/listings/pet%20tee/media-files/samples/s1/proofs/v1.png/file?v=2026-12-03T09%3A00%3A00Z",
+      "/api/files/listings/pet%20tee/samples%2Fs1%2Fproofs%2Fv1.png?v=2026-12-03T09%3A00%3A00Z",
     );
     expect(sampleFileUrl("pet", "s1", "photo.jpg", "x", "thumbnail")).toBe(
-      "/api/listings/pet/media-files/samples/s1/photo.jpg/thumbnail?v=x",
+      "/api/files/listings/pet/samples%2Fs1%2Fphoto.jpg?thumbnail=1&v=x",
     );
   });
 });

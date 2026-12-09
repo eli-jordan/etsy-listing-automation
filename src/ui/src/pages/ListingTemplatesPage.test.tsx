@@ -73,9 +73,9 @@ describe("ListingTemplatesPage", () => {
       img.getAttribute("src"),
     );
     expect(sources).toEqual([
-      "/api/templates/flat-lay-01/thumbnail?colour=black",
-      "/api/listing-templates/heavyweight-tee/media-files/assets/shots/back.png/thumbnail",
-      "/api/common-media/size-guide.png/thumbnail",
+      "/api/files/templates/flat-lay-01/black?thumbnail=1",
+      "/api/files/listing-templates/heavyweight-tee/assets%2Fshots%2Fback.png?thumbnail=1",
+      "/api/files/common-media/shop/size-guide.png?thumbnail=1",
     ]);
   });
 

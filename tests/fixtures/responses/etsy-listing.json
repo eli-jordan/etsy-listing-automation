@@ -1,0 +1,31 @@
+{
+  "listing_id": 4572550919,
+  "shop_id": 67961328,
+  "state": "draft",
+  "title": "OUR COPY - written by the tool, must survive republish",
+  "description": "A retro sunset.",
+  "tags": [
+    "experiment",
+    "donotbuy"
+  ],
+  "materials": [
+    "cotton"
+  ],
+  "shop_section_id": 4455667,
+  "shipping_profile_id": 314944410819,
+  "return_policy_id": 1513785862328,
+  "who_made": "someone_else",
+  "when_made": "made_to_order",
+  "is_supply": false,
+  "should_auto_renew": false,
+  "production_partners": [
+    {
+      "production_partner_id": 5785693,
+      "partner_name": "The Print Provider",
+      "location": "Miami Gardens, FL"
+    }
+  ],
+  "readiness_state_id": 1513785863458,
+  "processing_min": 2,
+  "processing_max": 5
+}

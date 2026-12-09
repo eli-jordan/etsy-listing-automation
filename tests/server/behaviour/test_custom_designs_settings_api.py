@@ -3,17 +3,8 @@
 
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
-
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
 def _save(client: TestClient, changes: dict[str, object]) -> Response:

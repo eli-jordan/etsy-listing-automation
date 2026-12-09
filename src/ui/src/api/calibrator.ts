@@ -1,3 +1,4 @@
+import { fileUrl, SHOP } from "./files";
 import type { MaskEdit } from "./preparation";
 import { ApiError, client, dataOf, formBody, withTuples } from "./client";
 import type { components } from "./schema";
@@ -86,17 +87,15 @@ export function uploadDesign(file: File): Promise<DesignSummary> {
  * Omit `colour` only where the photo stands for the whole template (the
  * calibrator's rail): without it every colour of a set draws the same picture. */
 export function templateThumbnailUrl(name: string, colour?: string | null): string {
-  const base = `/api/templates/${encodeURIComponent(name)}/thumbnail`;
-  return colour ? `${base}?colour=${encodeURIComponent(colour)}` : base;
+  return fileUrl("templates", name, colour ?? "", { thumbnail: true });
 }
 
 export function templatePhotoUrl(name: string, colour?: string | null): string {
-  const base = `/api/templates/${encodeURIComponent(name)}/photo`;
-  return colour ? `${base}?colour=${encodeURIComponent(colour)}` : base;
+  return fileUrl("templates", name, colour ?? "");
 }
 
 export function designThumbnailUrl(id: string): string {
-  return `/api/designs/${encodeURIComponent(id)}/thumbnail`;
+  return fileUrl("test-designs", SHOP, id, { thumbnail: true });
 }
 
 export function templateDesignPreviewUrl(

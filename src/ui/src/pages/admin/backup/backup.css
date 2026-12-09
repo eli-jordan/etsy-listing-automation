@@ -1,38 +1,6 @@
-/* Backup: what utilities express badly. The history table (a card per backup on a phone),
-   a fresh run's highlight, the interval picker's take on the shared seg control, and a
-   running restore's strip. Semantic tokens only, so both canvas themes carry it. */
-
-/* --- history table ----------------------------------------------------- */
-.bk-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: var(--text-md);
-}
-.bk-table th {
-  padding: 0 var(--space-3) var(--space-2);
-  text-align: left;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-neutral-600);
-  border-bottom: 1px solid var(--color-divider);
-}
-.bk-table td {
-  padding: var(--space-2) var(--space-3);
-  vertical-align: top;
-  border-bottom: 1px solid var(--color-divider);
-}
-.bk-table tr:last-child td {
-  border-bottom: 0;
-}
-.bk-table .bk-num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.bk-run:hover td {
-  background: color-mix(in srgb, var(--color-text) 3%, transparent);
-}
+/* Backup: what utilities express badly. A fresh run's highlight, the interval picker's take
+   on the shared seg control, and a running restore's strip. The history table is utilities
+   on BackupPanels' table. Semantic tokens only, so both canvas themes carry it. */
 
 .bk-seg {
   justify-self: start;
@@ -76,68 +44,6 @@
 
 /* --- phones (the shell's 700px breakpoint) ------------------------------- */
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  /* History: one card per backup. When and Kept as on the first line,
-     Result and size on the second, Restore under them. */
-  .bk-table,
-  .bk-table tbody {
-    display: block;
-  }
-  .bk-table colgroup {
-    display: none;
-  }
-  .bk-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .bk-table tr.bk-run {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--space-3);
-    row-gap: var(--space-1);
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--color-divider);
-  }
-  .bk-table tr.bk-run:last-child {
-    border-bottom: 0;
-  }
-  .bk-table td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-  .bk-run:hover td {
-    background: none;
-  }
-  .bk-run > td:nth-child(1) {
-    grid-area: 1 / 1;
-  }
-  .bk-run > td:nth-child(4) {
-    grid-area: 1 / 2;
-    justify-self: end;
-  }
-  .bk-run > td:nth-child(2) {
-    grid-area: 2 / 1;
-  }
-  .bk-run > td:nth-child(3) {
-    grid-area: 2 / 2;
-    font-size: var(--text-md);
-  }
-  .bk-run > td:nth-child(3)::before {
-    content: "Added ";
-    color: var(--color-neutral-600);
-  }
-  .bk-run > td:nth-child(5) {
-    grid-area: 3 / 1 / 4 / -1;
-    text-align: left;
-  }
-  .bk-run > td:nth-child(5):empty {
-    display: none;
-  }
-
   /* The interval picker spans the row. */
   .bk-seg {
     display: flex;
