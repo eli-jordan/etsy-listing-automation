@@ -537,8 +537,7 @@ export interface paths {
     put?: never;
     /**
      * Cancel Batch
-     * @description **Cancel batch** (spec, *Cancellation and deletion*): queued rows are
-     *     stopped and running ones asked to stop. Everything written stays.
+     * @description **Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and running ones asked to stop. Everything written stays.
      */
     post: operations["cancel_batch_api_batches__batch_id__cancel_post"];
     delete?: never;
