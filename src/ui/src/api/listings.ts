@@ -1,4 +1,4 @@
-import { api, detailMessage, formBody, withTuples } from "./client";
+import { api, dataOr, detailMessage, formBody, withTuples } from "./client";
 import type {
   CommonCopySummary,
   MediaFileSummary,
@@ -15,18 +15,21 @@ import type {
 
 export class ListingsApiError extends Error {}
 
+const dataOf = dataOr(ListingsApiError);
+
 export async function listListings(): Promise<ListingSummary[]> {
-  const { data, error } = await api.GET("/api/listings");
-  if (error || !data) throw new ListingsApiError("could not load listings");
-  return data;
+  return dataOf(await api.GET("/api/listings"), "could not load listings");
 }
 
 export async function getListing(name: string): Promise<ListingDetail> {
-  const { data, error } = await api.GET("/api/listings/{name}", {
-    params: { path: { name } },
-  });
-  if (error || !data) throw new ListingsApiError(`could not load listing ${name}`);
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(
+      await api.GET("/api/listings/{name}", {
+        params: { path: { name } },
+      }),
+      `could not load listing ${name}`,
+    ),
+  );
 }
 
 export async function tryGetListing(name: string): Promise<ListingDetail | null> {
@@ -42,36 +45,45 @@ export async function patchListing(
   name: string,
   patch: Record<string, unknown>,
 ): Promise<ListingDetail> {
-  const { data, error } = await api.PATCH("/api/listings/{name}", {
-    params: { path: { name } },
-    body: patch,
-  });
-  if (error || !data) throw new ListingsApiError(`could not save listing ${name}`);
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(
+      await api.PATCH("/api/listings/{name}", {
+        params: { path: { name } },
+        body: patch,
+      }),
+      `could not save listing ${name}`,
+    ),
+  );
 }
 
 /** `custom`: a draft with `kind: custom` and the default proofs (`?kind=custom`). */
 export async function getListingDraft(kind: "stock" | "custom" = "stock"): Promise<ListingDetail> {
-  const { data, error } = await api.GET("/api/listing-draft", {
-    params: { query: { kind } },
-  });
-  if (error || !data) throw new ListingsApiError("could not start a new listing");
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(
+      await api.GET("/api/listing-draft", {
+        params: { query: { kind } },
+      }),
+      "could not start a new listing",
+    ),
+  );
 }
 
 export async function describeListingDraft(
   document: Record<string, unknown>,
 ): Promise<ListingDetail> {
-  const { data, error } = await api.POST("/api/listing-draft", { body: { document } });
-  if (error || !data) throw new ListingsApiError("could not check the draft");
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(
+      await api.POST("/api/listing-draft", { body: { document } }),
+      "could not check the draft",
+    ),
+  );
 }
 
 /** An empty `name` in the answer means nothing was created. */
 export async function createListing(body: CreateListingRequest): Promise<ListingDetail> {
-  const { data, error } = await api.POST("/api/listings", { body });
-  if (error || !data) throw new ListingsApiError("could not create listing");
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(await api.POST("/api/listings", { body }), "could not create listing"),
+  );
 }
 
 export async function deleteListing(name: string): Promise<ListingSummary | null> {
@@ -84,12 +96,15 @@ export async function deleteListing(name: string): Promise<ListingSummary | null
 }
 
 export async function renameListing(name: string, newName: string): Promise<ListingDetail> {
-  const { data, error } = await api.POST("/api/listings/{name}/rename", {
-    params: { path: { name } },
-    body: { new_name: newName },
-  });
-  if (error || !data) throw new ListingsApiError(`could not rename ${name} to ${newName}`);
-  return withTuples<ListingDetail>(data);
+  return withTuples<ListingDetail>(
+    dataOf(
+      await api.POST("/api/listings/{name}/rename", {
+        params: { path: { name } },
+        body: { new_name: newName },
+      }),
+      `could not rename ${name} to ${newName}`,
+    ),
+  );
 }
 
 /** A custom listing whose draft was deleted on Etsy: **Create it again** (the next deploy makes
@@ -106,31 +121,29 @@ export async function relinkDeletedListing(
 }
 
 export async function listGarmentProfiles(): Promise<GarmentProfileSummary[]> {
-  const { data, error } = await api.GET("/api/garment-profiles");
-  if (error || !data) throw new ListingsApiError("could not load garment profiles");
-  return data;
+  return dataOf(await api.GET("/api/garment-profiles"), "could not load garment profiles");
 }
 
 export async function listPricingPlans(garmentProfile: string): Promise<PricingPlanSummary[]> {
-  const { data, error } = await api.GET("/api/pricing-plans", {
-    params: { query: { garment_profile: garmentProfile } },
-  });
-  if (error || !data) throw new ListingsApiError("could not load pricing plans");
-  return data;
+  return dataOf(
+    await api.GET("/api/pricing-plans", {
+      params: { query: { garment_profile: garmentProfile } },
+    }),
+    "could not load pricing plans",
+  );
 }
 
 export async function listCommonMedia(): Promise<MediaFileSummary[]> {
-  const { data, error } = await api.GET("/api/common-media");
-  if (error || !data) throw new ListingsApiError("could not load shared files");
-  return data;
+  return dataOf(await api.GET("/api/common-media"), "could not load shared files");
 }
 
 export async function listListingMediaFiles(listing: string): Promise<MediaFileSummary[]> {
-  const { data, error } = await api.GET("/api/listings/{listing}/media-files", {
-    params: { path: { listing } },
-  });
-  if (error || !data) throw new ListingsApiError("could not load this listing's files");
-  return data;
+  return dataOf(
+    await api.GET("/api/listings/{listing}/media-files", {
+      params: { path: { listing } },
+    }),
+    "could not load this listing's files",
+  );
 }
 
 export function escapedEachSegment(name: string): string {
@@ -210,9 +223,7 @@ export async function listCommonCopy(): Promise<CommonCopySummary[]> {
 }
 
 export async function getWorkspace(): Promise<WorkspaceSummary> {
-  const { data, error } = await api.GET("/api/workspace");
-  if (error || !data) throw new ListingsApiError("could not load the workspace");
-  return data;
+  return dataOf(await api.GET("/api/workspace"), "could not load the workspace");
 }
 
 export function listingDesignThumbnailUrl(name: string): string {
@@ -220,9 +231,7 @@ export function listingDesignThumbnailUrl(name: string): string {
 }
 
 export async function listListingDesigns(): Promise<ListingDesignSummary[]> {
-  const { data, error } = await api.GET("/api/listing-designs");
-  if (error || !data) throw new ListingsApiError("could not load listing designs");
-  return data;
+  return dataOf(await api.GET("/api/listing-designs"), "could not load listing designs");
 }
 
 export async function uploadListingDesign(file: File): Promise<ListingDesignSummary> {
@@ -244,9 +253,10 @@ export async function listEtsySections(): Promise<EtsySectionsResponse> {
 }
 
 export async function createEtsySection(title: string): Promise<EtsySectionSummary> {
-  const { data, error } = await api.POST("/api/etsy/sections", {
-    body: { title },
-  });
-  if (error || !data) throw new ListingsApiError("could not create Etsy section");
-  return data;
+  return dataOf(
+    await api.POST("/api/etsy/sections", {
+      body: { title },
+    }),
+    "could not create Etsy section",
+  );
 }

@@ -17,6 +17,7 @@ import { MarigoldEditor } from "./editors/MarigoldEditor";
 import { MultipleEditor } from "./editors/MultipleEditor";
 import { SingleEditor } from "./editors/SingleEditor";
 import { usePreparationQueue } from "./hooks/usePreparationQueue";
+import { type Resource, useResource } from "./hooks/useResource";
 import { useTemplateReadiness } from "./hooks/useTemplateReadiness";
 import {
   useTemplateSession,
@@ -41,6 +42,13 @@ const KIND_LABELS: Record<TemplateKind, string> = {
 };
 
 type CatalogState = "loading" | "ready" | "error";
+
+const NO_TEMPLATES: TemplateSummary[] = [];
+
+function catalogStateOf({ data, error }: Resource<TemplateSummary[]>): CatalogState {
+  if (error) return "error";
+  return data ? "ready" : "loading";
+}
 
 function initialRendererFor(
   type: Renderer["type"],
@@ -317,38 +325,29 @@ function TemplateEditor({
 export function CalibratorPage() {
   const preparationJobs = usePreparationQueue();
   const rendererCache = useRef<Record<string, Partial<Record<Renderer["type"], Renderer>>>>({});
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [catalogState, setCatalogState] = useState<CatalogState>("loading");
   const [templateName, setTemplateName] = useState<string | null>(null);
   const [design, setDesign] = useState("bundled-grid");
   const isPhone = useIsPhone();
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
-  const refreshSeq = useRef(0);
-  const refreshTemplates = useCallback(() => {
-    const seq = ++refreshSeq.current;
-    listTemplates()
-      .then((loaded) => {
-        if (seq !== refreshSeq.current) return;
-        setCatalogState("ready");
-        setTemplates(loaded);
+  const loadTemplates = useCallback(
+    () =>
+      listTemplates().then((loaded) => {
         setTemplateName((current) => current ?? loaded[0]?.name ?? null);
-      })
-      .catch(() => {
-        if (seq !== refreshSeq.current) return;
-        setCatalogState("error");
-      });
-  }, []);
-
-  useEffect(() => {
-    refreshTemplates();
-  }, [refreshTemplates]);
+        return loaded;
+      }),
+    [],
+  );
+  const catalog = useResource(loadTemplates);
+  const templates = catalog.data ?? NO_TEMPLATES;
+  const refreshTemplates = catalog.reload;
+  const catalogState = catalogStateOf(catalog);
 
   const session = useTemplateSession(templateName, { onCatalogChanged: refreshTemplates });
   const { config, preparation, preparing, save, update: setConfig, reloadPreparation } = session;
   const rename = useTemplateRename(templateName, session.flush, (newName) => {
-    setTemplates((current) =>
+    catalog.setData((current = NO_TEMPLATES) =>
       current.map((t) => (t.name === templateName ? { ...t, name: newName } : t)),
     );
     setTemplateName(newName);

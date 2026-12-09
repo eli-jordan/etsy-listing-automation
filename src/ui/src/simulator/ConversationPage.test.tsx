@@ -71,6 +71,7 @@ async function opened() {
     />,
   );
   await screen.findByText("This is Biscuit");
+  await screen.findByRole("button", { name: "Buyer · Maya R." });
   return say;
 }
 

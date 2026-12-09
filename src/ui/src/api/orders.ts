@@ -1,4 +1,4 @@
-import { api, detailMessage, formBody, withTuples } from "./client";
+import { api, dataOr, detailMessage, formBody, withTuples } from "./client";
 import type { components } from "./schema";
 import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
 
@@ -28,6 +28,8 @@ export type OrderStreamEvent = OrderEvent & { seq: number };
 
 export class OrdersApiError extends Error {}
 
+const dataOrDetail = dataOr(OrdersApiError, { detail: true });
+
 /** An order-page action: the updated page, or the reason the order refused it (its status
  * forbids it, 409; or the request names something it can't take, 422). */
 export type OrderActionResult =
@@ -53,23 +55,21 @@ function path(receipt: number) {
 }
 
 export async function listOrders(): Promise<OrderList> {
-  const { data, error } = await api.GET("/api/orders");
-  if (error || !data) throw new OrdersApiError(detailMessage(error, "Could not load the orders"));
-  return data;
+  return dataOrDetail(await api.GET("/api/orders"), "Could not load the orders");
 }
 
 /** **Sync orders**: take in new receipts from Etsy now, then the list. */
 export async function syncOrders(): Promise<OrderList> {
-  const { data, error } = await api.POST("/api/orders/sync");
-  if (error || !data) throw new OrdersApiError(detailMessage(error, "The orders were not synced"));
-  return data;
+  return dataOrDetail(await api.POST("/api/orders/sync"), "The orders were not synced");
 }
 
 export async function getOrder(receipt: number): Promise<OrderPage> {
-  const { data, error } = await api.GET("/api/orders/{receipt}", path(receipt));
-  if (error || !data)
-    throw new OrdersApiError(detailMessage(error, `Could not load order ${receipt}`));
-  return withTuples<OrderPage>(data);
+  return withTuples<OrderPage>(
+    dataOrDetail(
+      await api.GET("/api/orders/{receipt}", path(receipt)),
+      `Could not load order ${receipt}`,
+    ),
+  );
 }
 
 /** The version strip: only at Pick a proof and Review revision. */

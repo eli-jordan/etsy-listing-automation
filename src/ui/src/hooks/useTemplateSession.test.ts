@@ -11,16 +11,6 @@ import { AUTOSAVE_DEBOUNCE_MS } from "./writeLoop";
 import { useTemplateRename } from "./useTemplateRename";
 import { useTemplateSession } from "./useTemplateSession";
 
-// Node requires absolute Request URLs; browsers resolve the app's relative paths.
-vi.hoisted(() => {
-  class BrowserRequest extends Request {
-    constructor(input: RequestInfo | URL, init?: RequestInit) {
-      super(typeof input === "string" ? new URL(input, "http://localhost") : input, init);
-    }
-  }
-  vi.stubGlobal("Request", BrowserRequest);
-});
-
 const MODIFIED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
 
 const PHOTO_WARP: TemplateConfigState = {
