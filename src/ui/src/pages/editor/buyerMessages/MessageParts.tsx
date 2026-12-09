@@ -1,6 +1,6 @@
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import type { ReactNode } from "react";
-import type { Mode } from "./MessageDetail";
+import type { Mode } from "./MessageEditor";
 import { LINK, MUTED } from "./ui";
 import { Segmented } from "../../../components/ui/Segmented";
 

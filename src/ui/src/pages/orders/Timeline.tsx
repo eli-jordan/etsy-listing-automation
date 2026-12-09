@@ -5,12 +5,8 @@ import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useLayoutEffect, useRef, useState } from "react";
-import {
-  type Classification,
-  orderImageUrl,
-  reclassifyMessage,
-  type TimelineEntry,
-} from "../../api/orders";
+import { client } from "../../api/client";
+import { type Classification, orderImageUrl, type TimelineEntry } from "../../api/orders";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ReplyReading } from "../followUps/ReplyReading";
 import { useAppConfig } from "../../api/appConfig";
@@ -205,7 +201,14 @@ function TimelineItem({
           <Classified
             classified={entry.reading.classification}
             action={entry.reading.action ?? undefined}
-            onRerun={(c) => act(() => reclassifyMessage(receipt, entry.id, c))}
+            onRerun={(classification) =>
+              act(() =>
+                client.POST("/api/orders/{receipt}/messages/{message}/classification", {
+                  params: { path: { receipt, message: entry.id } },
+                  body: { classification },
+                }),
+              )
+            }
           />
         )}
       </div>

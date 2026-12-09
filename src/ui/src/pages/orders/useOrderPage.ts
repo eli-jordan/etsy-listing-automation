@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getOrder,
   openOrderEvents,
-  type OrderActionResult,
+  type OrderAnswer,
   type OrderPage,
+  pageOf,
 } from "../../api/orders";
 import { onRefresh } from "../../shell/query";
 import { announceOrdersChanged } from "./useOrderList";
@@ -82,18 +83,17 @@ export function useOrderPage(receipt: number) {
    * reloads, since a refusal means the page was out of date. The promise gives a dialog the
    * refusal to show too: empty once the order took it. */
   const act = useCallback(
-    (action: () => Promise<OrderActionResult>): Promise<string> => {
+    (action: () => OrderAnswer): Promise<string> => {
       setRefusal("");
       const refused = (why: string) => {
         setRefusal(why);
         reload().catch(() => {});
         return why;
       };
-      return action().then(
+      return pageOf(action()).then(
         (answer) => {
-          if (answer.kind === "refused") return refused(answer.message);
           announceOrdersChanged();
-          shown(answer.page);
+          shown(answer);
           return "";
         },
         (failure: unknown) => refused(errorMessage(failure, "The order did not take that.")),

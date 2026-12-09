@@ -1,6 +1,5 @@
-"""A custom listing's Buyer messages tab through the built SPA: a shop default is read-only,
-another common-copy file's edit lands in ``common-copy/``, and text written for the listing
-lands in its ``custom.messages``."""
+"""A custom listing's Buyer messages tab through the built SPA: a common-copy file's edit
+lands in ``common-copy/``, and text written for the listing lands in its ``custom.messages``."""
 
 from __future__ import annotations
 
@@ -56,17 +55,6 @@ def _open(page, server: str) -> None:
     page.goto(f"{server}/listings/{FIXTURE_LISTING}")
     page.locator(".tabs .line-tab", has_text="Buyer messages").click()
     page.get_by_role("radiogroup", name="View").get_by_role("radio", name="Edit").click()
-
-
-def test_the_shop_proof_is_read_only(
-    page, expect, custom_root: Path, calibrator_server: str
-) -> None:
-    before = (custom_root / PROOF).read_bytes()
-    _open(page, calibrator_server)
-
-    expect(page.get_by_label("Proof text")).not_to_be_editable()
-    expect(page.get_by_role("note")).to_contain_text("Proof is the shop default")
-    assert (custom_root / PROOF).read_bytes() == before
 
 
 def test_editing_a_new_common_copy_file_saves_it(

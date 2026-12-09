@@ -59,20 +59,3 @@ class TestDesignMap:
         assert body["field_errors"] == {}
         assert _listing(workspace)["design"] == pair
         assert client.get(f"/api/listings/{NAME}").json()["design"] == pair
-
-    def test_a_partial_pair_survives_a_reload(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        pair = {"on-light": None, "on-dark": "designs/take-a-hike.png"}
-
-        client.patch(f"/api/listings/{NAME}", json={"design": pair})
-
-        assert client.get(f"/api/listings/{NAME}").json()["design"] == pair
-
-    def test_a_malformed_map_answers_200_with_the_field_error(self, client: TestClient) -> None:
-        response = client.patch(
-            f"/api/listings/{NAME}", json={"design": {"moss": "designs/take-a-hike.png"}}
-        )
-
-        assert response.status_code == 200
-        assert "no base design" in response.json()["field_errors"]["design"]

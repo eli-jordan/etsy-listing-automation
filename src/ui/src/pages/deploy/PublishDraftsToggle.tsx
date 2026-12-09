@@ -14,18 +14,22 @@ export function PublishDraftsToggle({
   single?: boolean;
 }) {
   return (
-    <label className="dv-publish">
+    <label className="m-0 flex cursor-pointer items-start gap-2 text-md">
       <input
         type="checkbox"
+        className="mt-[3px] [accent-color:var(--color-accent)]"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span>
+      <span className="[input:disabled+&]:opacity-60">
         <strong>{single ? "Publish on Etsy" : "Publish new listings on Etsy"}</strong>
-        <span className="dv-publish__hint">{hint(checked, goingLive.length, single)}</span>
+        <span className="block text-ink-soft">{hint(checked, goingLive.length, single)}</span>
         {checked && !single && (
-          <ul className="dv-publish__list" aria-label="Listings that go live">
+          <ul
+            className="mx-0 mt-1 mb-0 flex flex-wrap gap-[4px] p-0 [list-style:none]"
+            aria-label="Listings that go live"
+          >
             {goingLive.map((listing) => (
               <li key={listing}>
                 <Chip className="whitespace-normal [overflow-wrap:anywhere]">{listing}</Chip>

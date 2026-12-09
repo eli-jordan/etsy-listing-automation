@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
-import * as calibrator from "../../../api/calibrator";
+import { fakeCalibrator } from "../../../test/calibrator";
 import * as samplesApi from "../../../api/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { must } from "../../../test/helpers";
@@ -136,7 +136,7 @@ function renderPanel(
 
 beforeEach(() => {
   vi.spyOn(window, "open").mockReturnValue(null);
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -292,7 +292,7 @@ describe("the selected sample", () => {
 
 describe("the mockup colour", () => {
   it("is the first listing colour the proof mockup's template has a photo for", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
+    fakeCalibrator().listTemplates.mockResolvedValue([
       folded(["comfort-colors-ivory", "comfort-colors-moss"]),
     ]);
     renderPanel(pageOf([sample("s1", "Golden")]), undefined, ["black", "blue-jean", "moss"]);
@@ -309,7 +309,7 @@ describe("the mockup colour", () => {
   });
 
   it("falls back to the first colour when the template has none of them", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([folded(["crimson"])]);
+    fakeCalibrator().listTemplates.mockResolvedValue([folded(["crimson"])]);
     renderPanel(pageOf([sample("s1", "Golden")]), undefined, ["blue-jean", "moss"]);
 
     fireEvent.click(await screen.findByRole("button", { name: "Open GPT Image 2 mockup" }));

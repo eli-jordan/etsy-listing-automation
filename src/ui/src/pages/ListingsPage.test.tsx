@@ -2,12 +2,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
-import * as runsApi from "../api/runs";
+import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import type { ListingDetail, ListingSummary } from "../types";
 import { runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
-import { orderRow } from "../test/orders";
+import { orderRow, serveOrders } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { renderAt } from "../test/router";
 
@@ -46,8 +45,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+beforeEach(() => {});
+
+let runs: FakeRuns;
+
 beforeEach(() => {
-  vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue(null);
+  runs = fakeRuns();
 });
 
 describe("ListingsPage", () => {
@@ -56,14 +59,13 @@ describe("ListingsPage", () => {
       listingSummary({ name: "new-shirt", status: "draft", etsy_listing_id: null, deploy: "add" }),
       listingSummary({ name: "dirty-shirt", status: "dirty", deploy: "edit" }),
     ]);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({
+    runs.create.mockResolvedValue(
+      runSummary({
         id: "batch-1",
         scope: "workspace",
         listings: ["dirty-shirt", "new-shirt"],
       }),
-    });
+    );
     renderPage();
 
     const deploy = await screen.findByRole("button", { name: /Deploy changes/ });
@@ -71,7 +73,7 @@ describe("ListingsPage", () => {
     fireEvent.click(deploy);
 
     await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
+      expect(runs.create).toHaveBeenCalledWith({
         kind: "plan",
         scope: "workspace",
         publish: false,
@@ -84,7 +86,7 @@ describe("ListingsPage", () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
       listingSummary({ name: "new-shirt" }),
     ]);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "conflict", activeRun: "batch-2" });
+    runs.create.mockResolvedValue(conflict("batch-2"));
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Deploy changes/ }));
@@ -99,7 +101,7 @@ describe("ListingsPage", () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
       listingSummary({ name: "new-shirt" }),
     ]);
-    vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue(
+    runs.latest.mockResolvedValue(
       runSummary({
         id: "batch-3",
         kind: phase === "applying" ? "apply" : "plan",
@@ -122,7 +124,7 @@ describe("ListingsPage", () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
       listingSummary({ name: "new-shirt" }),
     ]);
-    vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue({
+    runs.latest.mockResolvedValue({
       id: "batch-4",
       kind: "apply",
       scope: "workspace",
@@ -568,10 +570,8 @@ describe("custom listings on the Listings page", () => {
 
   beforeEach(() => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue(ROWS);
-    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+    serveOrders({
       needs_you: 2,
-      synced_at: null,
-      extension_alert: null,
       orders: [
         orderRow({ receipt: 1, listing: "Western Pet Portrait Tee", group: "needs_you" }),
         orderRow({ receipt: 2, listing: "Western Pet Portrait Tee", group: "needs_you" }),

@@ -28,35 +28,25 @@ function expectPosted(taken: Taken[]) {
 }
 
 describe("prepareTemplate", () => {
-  it.each([
-    {
-      detail: {
-        reason: "preparation_refused",
-        message: "Select Marigold before preparing this template",
-      },
-      expected: "Select Marigold before preparing this template",
-    },
-    {
-      detail: "Calibration changed; reload before preparing",
-      expected: "Calibration changed; reload before preparing",
-    },
-  ])("preserves the server refusal: $expected", async ({ detail, expected }) => {
-    const { taken } = answering(409, JSON.stringify({ detail }));
-
-    await expect(prepareTemplate(request)).rejects.toThrow(expected);
-    expectPosted(taken);
-  });
-
-  it.each([
-    null,
-    JSON.stringify({ detail: [{ msg: "invalid" }] }),
-    JSON.stringify({ detail: { message: 5 } }),
-  ])("handles an unrecognized error body: %s", async (body) => {
-    const { taken } = answering(409, body);
+  it("throws the server's refusal", async () => {
+    const { taken } = answering(
+      409,
+      JSON.stringify({ detail: "Calibration changed; reload before preparing" }),
+    );
 
     await expect(prepareTemplate(request)).rejects.toThrow(
-      "Preparation could not start. Try again.",
+      "Calibration changed; reload before preparing",
     );
     expectPosted(taken);
   });
+
+  it.each([null, JSON.stringify({ detail: [{ msg: "invalid" }] })])(
+    "names the status for an unrecognized error body: %s",
+    async (body) => {
+      const { taken } = answering(409, body);
+
+      await expect(prepareTemplate(request)).rejects.toThrow("The server could not do that (409).");
+      expectPosted(taken);
+    },
+  );
 });

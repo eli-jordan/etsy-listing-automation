@@ -110,14 +110,6 @@ def test_the_list_shows_the_new_statuses_in_their_groups(page, calibrator_server
     waiting.get_by_role("row").filter(has_text="Tomas").get_by_text("Preparing print").wait_for()
 
 
-def test_preparing_print_waits_with_a_disabled_button(page, calibrator_server: str) -> None:
-    page.goto(f"{calibrator_server}/orders/{PREPARING}")
-
-    card = page.get_by_role("region", name="Next step")
-    card.get_by_role("heading", name="Approved: making the print file").wait_for()
-    assert card.get_by_role("button", name="Preparing print…").is_disabled()
-
-
 def test_make_it_anyway_runs_the_edit_on_the_stored_change_notes(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:

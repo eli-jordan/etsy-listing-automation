@@ -1,13 +1,11 @@
 """Custom designs on a phone through the built SPA, upright (390x844) and on its side (844x390
 with touch, so the coarse-pointer landscape query holds): an Orders row opens its order,
 the Design editor sheet runs an edit against the scripted T3 host, and the Customisation tab's
-Add sample sheet saves a sample. The `capture` journey only writes the phone review
-screenshots (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture`."""
+Add sample sheet saves a sample."""
 
 from __future__ import annotations
 
 import itertools
-import os
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -26,17 +24,14 @@ from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.browser.conftest import DEFAULT_TIMEOUT_MS
-from tests.browser.test_samples_browser import _board_samples
 from tests.support import orders
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.clients import FakeClients
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT, assert_mobile_page_fits
 from tests.support.orders import (
-    BOARD,
     DESIGN_ASSETS,
     TEMPLATE,
     seed_custom_orders,
-    use_folded_shirt_photos,
 )
 from tests.support.t3 import DesignAgent, key_design, turn_finished
 
@@ -63,15 +58,11 @@ DEVICES = {"upright": PHONE_CONTEXT, "sideways": PHONE_LANDSCAPE_CONTEXT}
 
 
 @pytest.fixture
-def workspace_root(workspace_root: Path, request: pytest.FixtureRequest) -> Path:
+def workspace_root(workspace_root: Path) -> Path:
     """The seeded orders, and the fixture listing as a custom listing with a style reference,
     two questions and a proof mockup, with a T3 project for design runs. It sells black first,
     as in the samples tests, so its proofs are mocked up on ivory."""
-    if request.node.get_closest_marker("capture"):
-        use_folded_shirt_photos(workspace_root)
-        seed_custom_orders(workspace_root, BOARD)
-    else:
-        seed_custom_orders(workspace_root)
+    seed_custom_orders(workspace_root)
     folder = workspace_root / "listings" / FIXTURE_LISTING
     Image.open(PETS / "ref-western-notext.webp").save(folder / "style-reference.png")
     edit_listing(
@@ -188,61 +179,3 @@ def test_the_add_sample_sheet_saves_a_sample(
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
     [sample] = list_samples(Workspace.discover(root_override=workspace_root), FIXTURE_LISTING)
     assert sample.answers == {"photo": "photo.jpg", "name": "BISCUIT"}
-
-
-def _shot(page, path: Path) -> None:
-    # The order page holds its event stream open, so the network never goes idle.
-    page.wait_for_function("[...document.images].every((image) => image.complete)")
-    page.screenshot(path=str(path))
-
-
-@pytest.mark.capture
-def test_capture_phone_custom_designs(
-    browser_type, calibrator_server: str, workspace_root: Path, tmp_path: Path
-) -> None:
-    _board_samples(workspace_root)
-    out = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
-    out.mkdir(parents=True, exist_ok=True)
-    tab = f"{calibrator_server}/listings/{FIXTURE_LISTING}"
-    to_tabs = "document.querySelector('.tabs').scrollIntoView({ block: 'start' })"
-    for device, context_options in DEVICES.items():
-        # Reduced motion skips the sheets' slide-up, which would show the page through them.
-        context = browser_type.new_context(**context_options, reduced_motion="reduce")
-        page = context.new_page()
-        prefix = "phone" if device == "upright" else "phone-landscape"
-
-        # As the targets: Hannah's Pick a proof upright, Marco's revision on its side.
-        receipt = orders.PICK if device == "upright" else orders.REVISION
-        page.goto(f"{calibrator_server}/orders/{receipt}")
-        page.get_by_role("heading", level=1).wait_for()
-        _shot(page, out / f"{prefix}-order.png")
-        page.goto(tab)
-        page.locator(".tabs .line-tab", has_text="Customisation").tap()
-        page.get_by_role("complementary", name="Samples").get_by_role("option").first.wait_for()
-        page.evaluate("document.querySelector('.page-head').scrollIntoView({ block: 'start' })")
-        _shot(page, out / f"{prefix}-customisation.png")
-        if device == "sideways":
-            context.close()
-            continue
-
-        page.goto(f"{calibrator_server}/orders")
-        page.get_by_role("list", name="Needs you orders").wait_for()
-        _shot(page, out / "phone-custom-orders.png")
-        page.goto(f"{calibrator_server}/orders/{orders.REVISION}")
-        page.get_by_role("button", name="Edit design").tap()
-        page.get_by_role("dialog", name="Design editor").wait_for()
-        _shot(page, out / "phone-order-design-editor.png")
-
-        page.goto(tab)
-        page.locator(".tabs .line-tab", has_text="Customisation").tap()
-        dock = page.get_by_role("complementary", name="Samples")
-        dock.get_by_role("option", name="Golden, BISCUIT").tap()
-        dock.get_by_role("button", name="Open GPT Image 2 mockup").wait_for()
-        page.evaluate(to_tabs)
-        page.evaluate("document.querySelector('.lse-dock').scrollIntoView({ block: 'start' })")
-        page.evaluate("window.scrollBy(0, -120)")
-        _shot(page, out / "phone-customisation-samples.png")
-        dock.get_by_role("button", name="Add sample").tap()
-        page.get_by_role("dialog", name="Add sample").wait_for()
-        _shot(page, out / "phone-customisation-add-sample.png")
-        context.close()
