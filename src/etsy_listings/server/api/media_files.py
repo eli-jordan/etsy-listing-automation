@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import MediaFileSummary
@@ -23,12 +24,8 @@ def list_common_media(request: Request) -> list[MediaFileSummary]:
     files uploaded to Etsy as-is, never rendered onto a garment.
     """
     workspace = app_state.workspace(request)
-    shared = workspace.common_media_dir()
-    rows: list[MediaFileSummary] = []
-    for path in workspace.common_media_files():
-        ref = workspace.relative_path(path)
-        rows.append(_summary(path, shared, file=ref, ref=ref))
-    return rows
+    files = workspace.common_media_files()
+    return _rows(workspace, workspace.common_media_dir(), files, local=False)
 
 
 @router.get(
@@ -42,19 +39,8 @@ def list_listing_media_files(request: Request, listing: str) -> list[MediaFileSu
     workspace = app_state.workspace(request)
     if not ListingDocuments(workspace).exists(listing):
         raise HTTPException(status_code=404, detail=f"no listing {listing!r}")
-    directory = workspace.listing_dir(listing)
-    rows: list[MediaFileSummary] = []
-    for path in workspace.listing_media_files(listing):
-        relative = path.relative_to(directory).as_posix()
-        rows.append(
-            _summary(
-                path,
-                directory,
-                file=workspace.relative_path(path),
-                ref=f"./{relative}",
-            )
-        )
-    return rows
+    files = workspace.listing_media_files(listing)
+    return _rows(workspace, workspace.listing_dir(listing), files, local=True)
 
 
 @router.get("/api/listing-templates/{template}/media-files", response_model=list[MediaFileSummary])
@@ -65,22 +51,20 @@ def list_listing_template_media_files(request: Request, template: str) -> list[M
     workspace = app_state.workspace(request)
     if not workspace.listing_template_file(template).is_file():
         raise HTTPException(status_code=404, detail=f"no listing template {template!r}")
-    directory = workspace.listing_template_dir(template)
-    rows: list[MediaFileSummary] = []
-    for path in workspace.listing_template_media_files(template):
-        relative = path.relative_to(directory).as_posix()
-        rows.append(
-            _summary(
-                path,
-                directory,
-                file=workspace.relative_path(path),
-                ref=f"./{relative}",
-            )
-        )
-    return rows
+    files = workspace.listing_template_media_files(template)
+    return _rows(workspace, workspace.listing_template_dir(template), files, local=True)
 
 
-def _summary(path: Path, directory: Path, *, file: str, ref: str) -> MediaFileSummary:
-    return MediaFileSummary(
-        name=path.relative_to(directory).as_posix(), file=file, ref=ref, kind=media_kind(ref)
-    )
+def _rows(
+    workspace: Workspace, directory: Path, paths: list[Path], *, local: bool
+) -> list[MediaFileSummary]:
+    """Each file's ref is ``./``-relative to its owner's folder when ``local``, else
+    workspace-relative."""
+    return [_summary(workspace, directory, path, local=local) for path in paths]
+
+
+def _summary(workspace: Workspace, directory: Path, path: Path, *, local: bool) -> MediaFileSummary:
+    name = path.relative_to(directory).as_posix()
+    file = workspace.relative_path(path)
+    ref = f"./{name}" if local else file
+    return MediaFileSummary(name=name, file=file, ref=ref, kind=media_kind(ref))
