@@ -5,19 +5,12 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-import pytest
-
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.listing_templates.check import template_issues
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 
 VIDEO = Path(__file__).parents[2] / "fixtures" / "video" / "valid-3s-512.mp4"
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _template(*media: str) -> ListingTemplate:

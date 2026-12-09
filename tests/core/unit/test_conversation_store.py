@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -23,11 +22,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 AT = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
 RECEIPT = 4271093384
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

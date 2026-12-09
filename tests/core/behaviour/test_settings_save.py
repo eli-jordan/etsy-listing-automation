@@ -56,11 +56,6 @@ class _Told:
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def told() -> _Told:
     return _Told()
 

@@ -3,8 +3,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from etsy_listings.core.application.retired_layout import (
@@ -14,11 +12,6 @@ from etsy_listings.core.application.retired_layout import (
     refuse_old_layout,
 )
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def test_a_current_workspace_starts(workspace: Workspace) -> None:

@@ -64,11 +64,6 @@ class Mover:
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def records(workspace: Workspace) -> BatchRecords:
     return BatchRecords(StagingStore(workspace), BatchStore(workspace))
 

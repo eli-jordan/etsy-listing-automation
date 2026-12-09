@@ -28,11 +28,6 @@ from tests.support.source_files import crlf, identity
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def documents(workspace: Workspace) -> ListingDocuments:
     return ListingDocuments(workspace)
 

@@ -11,7 +11,6 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
-from etsy_listings.core.clients.etsy.models import ReturnPolicy, ShippingProfile
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.change import StagePlan
 from etsy_listings.core.engine.context import RunContext
@@ -32,10 +31,8 @@ from tests.support.builders import (
     a_context,
     a_lock,
     edit_listing,
-    set_copy,
-    set_etsy_listing_defaults,
-    set_etsy_shop_id,
 )
+from tests.support.pipeline import an_etsy_shop, etsy_ready
 
 SHOP_ID = 12345678
 ETSY_LISTING_ID = 4572550919
@@ -44,25 +41,12 @@ STAGE = EtsyActivateStage()
 
 @pytest.fixture
 def etsy() -> FakeEtsyListingClient:
-    return FakeEtsyListingClient(
-        shipping_profiles=[ShippingProfile(shipping_profile_id=1, title="NOK standard tee")],
-        policies=[
-            ReturnPolicy(
-                return_policy_id=99,
-                accepts_returns=True,
-                accepts_exchanges=True,
-                return_deadline=30,
-            )
-        ],
-    )
+    return an_etsy_shop()
 
 
 @pytest.fixture
 def root(workspace_root: Path) -> Path:
-    set_etsy_shop_id(workspace_root, SHOP_ID)
-    set_copy(workspace_root, title="Take A Hike Tee", description="A retro sunset.")
-    set_etsy_listing_defaults(workspace_root, shipping_profile="NOK standard tee")
-    return workspace_root
+    return etsy_ready(workspace_root)
 
 
 def _ctx(root: Path, etsy: FakeEtsyListingClient) -> RunContext:

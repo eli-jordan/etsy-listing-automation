@@ -43,7 +43,7 @@ from tests.support.pipeline import (
     FULL_PRINT_AREA,
     SIZES,
     a_catalog,
-    at_print_area,
+    printify_ready,
     variants,
 )
 
@@ -74,10 +74,7 @@ def root(workspace_root: Path) -> Path:
 
     All three are things `plan` refuses without, and each has its own test
     below -- these are the *passing* values."""
-    set_shop_id(workspace_root, SHOP_ID)
-    set_copy(workspace_root, title="Take A Hike Tee", description="A retro sunset.")
-    at_print_area(workspace_root)
-    return workspace_root
+    return printify_ready(workspace_root)
 
 
 def _ctx(root: Path, catalog: FakeCatalogClient, printify: FakePrintifyClient) -> RunContext:

@@ -23,7 +23,7 @@ from etsy_listings.core.application.orders.retention import (
     record_name,
 )
 from etsy_listings.core.application.retired_layout import OLD_FOLLOW_UPS_DIR
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.clients.printify import (
     OrderCreateUncertainError,
     OrderLineItemSpec,
@@ -32,7 +32,6 @@ from etsy_listings.core.clients.printify import (
     ShippingAddress,
 )
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
 from etsy_listings.core.orders import OrderStore, Parcel, transitions
 from etsy_listings.core.workspace import layout
@@ -55,10 +54,7 @@ DELETED = (
 )
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture
