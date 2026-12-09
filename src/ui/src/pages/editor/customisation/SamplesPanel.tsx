@@ -655,6 +655,7 @@ export function RemoveUsedSampleDialog({
     <ConfirmDialog
       title={`Remove ${sample.label}?`}
       confirmLabel="Remove sample"
+      danger
       onConfirm={onConfirm}
       onCancel={onCancel}
     >

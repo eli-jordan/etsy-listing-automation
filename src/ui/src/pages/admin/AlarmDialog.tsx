@@ -2,7 +2,7 @@ import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctago
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useRef } from "react";
 import { SheetGrabber } from "../../phone/SheetGrabber";
-import { useModalKeys } from "../../components/useModalKeys";
+import { useModal } from "../../hooks/useModal";
 
 export const DIALOG_BODY = "p-4 text-md";
 export const DIALOG_FACTS =
@@ -29,7 +29,7 @@ export function AlarmDialog({
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
-  useModalKeys(dialog, onCancel);
+  useModal(dialog, onCancel);
   return (
     <div
       className="sa-scrim fixed inset-0 z-20 grid place-items-center bg-[rgb(46_43_37/0.45)] phone:z-70 phone:[place-items:end_stretch] phone-landscape:[place-items:end_center]"

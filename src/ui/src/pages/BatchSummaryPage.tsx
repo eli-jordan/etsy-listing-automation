@@ -594,6 +594,7 @@ export function BatchSummaryPage() {
         <ConfirmDialog
           title={`Delete the record of ${batch?.label ?? "this batch"}?`}
           confirmLabel="Delete record"
+          danger
           details={DELETE_DETAILS}
           onConfirm={deleteRecord}
           onCancel={() => setDeleting(false)}

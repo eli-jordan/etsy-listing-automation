@@ -197,6 +197,7 @@ function ListingTemplateEditor({
         <ConfirmDialog
           title={templateDeleteTitle(savedName)}
           confirmLabel="Delete"
+          danger
           details={TEMPLATE_DELETE_DETAILS}
           onConfirm={() => confirmDelete(savedName)}
           onCancel={() => setDeleting(false)}

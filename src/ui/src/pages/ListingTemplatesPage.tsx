@@ -256,6 +256,7 @@ export function ListingTemplatesPage() {
         <ConfirmDialog
           title={templateDeleteTitle(deleting)}
           confirmLabel="Delete"
+          danger
           details={TEMPLATE_DELETE_DETAILS}
           onConfirm={() => confirmDelete(deleting)}
           onCancel={() => setDeleting(null)}

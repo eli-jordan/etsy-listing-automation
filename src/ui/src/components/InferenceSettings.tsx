@@ -3,6 +3,7 @@ import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import "./marigold.css";
 import { SheetGrabber } from "../phone/SheetGrabber";
+import { useModal } from "../hooks/useModal";
 import { useIsPhone } from "../phone/usePhone";
 const defaults = { num_inference_steps: 10, ensemble_size: 3 };
 type Key = keyof typeof defaults;
@@ -48,6 +49,7 @@ export function InferenceSettings({
     setOpen(false);
     launch.current?.focus();
   };
+  useModal(dialog, close, open);
   return (
     <div className="font-body [&_svg]:shrink-0">
       <button
@@ -61,30 +63,7 @@ export function InferenceSettings({
         Advanced settings <span>→</span>
       </button>
       {open && (
-        <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-[#3028204d] p-[20px] max-[600px]:p-[10px] phone:items-end phone:p-0"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              close();
-            }
-            if (e.key === "Tab") {
-              const elements = dialog.current?.querySelectorAll<HTMLElement>(
-                "button:not(:disabled), input, a[href]",
-              );
-              if (!elements?.length) return;
-              const first = elements[0],
-                last = elements[elements.length - 1];
-              if (e.shiftKey && document.activeElement === first) {
-                e.preventDefault();
-                last?.focus();
-              } else if (!e.shiftKey && document.activeElement === last) {
-                e.preventDefault();
-                first?.focus();
-              }
-            }
-          }}
-        >
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-[#3028204d] p-[20px] max-[600px]:p-[10px] phone:items-end phone:p-0">
           <section
             ref={dialog}
             className="flex max-h-[calc(100vh-40px)] w-[730px] max-w-full flex-col overflow-hidden rounded-[12px] bg-bg text-text [box-shadow:0_12px_50px_#30282035] max-[600px]:max-h-[calc(100vh-20px)] phone:max-h-[calc(100dvh-40px)] phone:w-full phone:overflow-y-auto phone:overscroll-contain phone:rounded-[18px_18px_0_0] phone:motion-safe:animate-[phone-sheet-in_0.24s_cubic-bezier(0.2,0.8,0.2,1)] phone:[&>.sheet-grabber]:m-0 phone-landscape:max-h-[calc(100dvh-12px)] phone-landscape:w-[min(100%,600px)]"

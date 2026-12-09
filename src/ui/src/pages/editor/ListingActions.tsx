@@ -174,6 +174,7 @@ export function ListingActions({
           <ConfirmDialog
             title={deleteTitle(detail)}
             confirmLabel={deleteLabel(detail)}
+            danger
             details={deleteDetails(detail)}
             onConfirm={() => void confirmDelete()}
             onCancel={() => setConfirming(false)}

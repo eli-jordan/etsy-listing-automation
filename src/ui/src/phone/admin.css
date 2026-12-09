@@ -178,10 +178,6 @@
     margin: 0;
   }
 
-  .bk-dialog > :first-child:not(.sheet-grabber) {
-    margin-top: var(--space-4);
-  }
-
   .bk-dialog .sheet-grabber {
     margin-bottom: calc(-1 * var(--space-4));
   }
@@ -200,8 +196,7 @@
 
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference),
   (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
-  .sa-modal,
-  .bk-dialog {
+  .sa-modal {
     animation: phone-admin-sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 

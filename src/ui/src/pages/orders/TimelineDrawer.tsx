@@ -2,6 +2,7 @@ import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockC
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { useModal } from "../../hooks/useModal";
 import { usePhoneModal } from "../../phone/usePhoneModal";
 import { useSheetDrag, useSwipeToOpenSheet } from "../../phone/useSheetDrag";
 
@@ -11,14 +12,8 @@ function TimelineSheet({ onClose, children }: { onClose: () => void; children: R
   usePhoneModal(panel, { onClose });
   useSheetDrag(panel, { direction: "right", onDismiss: onClose });
 
-  useEffect(() => {
-    close.current?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useModal(panel, onClose);
+  useEffect(() => close.current?.focus({ preventScroll: true }), []);
 
   return createPortal(
     <div

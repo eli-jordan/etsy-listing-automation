@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -23,6 +22,7 @@ import type { BatchListingState } from "./batchDeployState";
 import { useDrawerSwipe } from "./useDrawerSwipe";
 import { useIsPhone } from "../../phone/usePhone";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useModal } from "../../hooks/useModal";
 
 export type BatchDrawerMode = "review" | "applying" | "applied";
 
@@ -67,14 +67,6 @@ function drawerBounds(panel: HTMLElement): DrawerBounds {
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
-}
-
-function focusableElements(dialog: HTMLDialogElement): HTMLElement[] {
-  return Array.from(
-    dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
-    ),
-  );
 }
 
 function drawerSummary(
@@ -199,6 +191,7 @@ export function BatchListingDrawer({
   onClose: () => void;
 } & ListingRemedies) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useModal(dialogRef, onClose, open);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -259,32 +252,6 @@ export function BatchListingDrawer({
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const dialog = dialogRef.current;
-    if (dialog === null) return;
-    const focusable = focusableElements(dialog);
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialog.focus();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first?.focus();
-    }
-  }
 
   function handleScrimClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) onClose();
@@ -353,7 +320,6 @@ export function BatchListingDrawer({
       aria-labelledby={titleId}
       aria-hidden={!open}
       onClick={handleScrimClick}
-      onKeyDown={handleKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

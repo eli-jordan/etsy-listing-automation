@@ -415,6 +415,7 @@ export function ListingsPage() {
         <ConfirmDialog
           title={deleteTitle(pendingDelete)}
           confirmLabel={deleteLabel(pendingDelete)}
+          danger
           details={deleteDetails(pendingDelete)}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setPendingDelete(null)}

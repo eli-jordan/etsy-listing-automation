@@ -350,6 +350,7 @@ function Devices({ push }: { push: Push }) {
         <ConfirmDialog
           title="Stop notifications on this iPhone?"
           confirmLabel="Remove"
+          danger
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}
         >

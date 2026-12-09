@@ -34,6 +34,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - Where a save stands is `<SaveState status>` (unsaved with a note, saving, saved with a note, or the failure as an alert with Retry); the phone's admin toast places it.
 - A choice of a few options is `<Segmented>` (a radio group, or `tabs` when it swaps a panel); the views of a page are `<Tabs>`, underlined over a divider. The editor's section tabs are `<Tabs className="tabs">`.
 - A dropdown is `<Menu>` with `<MenuItem>`/`<MenuLink>` rows, closed by `useMenuDismiss` (a press outside or Escape); a hover card is `<Tip>`, or `.tip` on a block element. Callers only place them.
+- A modal is `<Dialog title onClose>` (or `labelledBy` for its own heading; `onClose={null}` while work runs); its keys are `useModal`: Escape closes the newest one only and Tab stays inside. A confirm is `<ConfirmDialog>`, Cancel first, `danger` for what cannot be undone.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout

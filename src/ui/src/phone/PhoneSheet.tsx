@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
+import { useModal } from "../hooks/useModal";
 import { createPortal } from "react-dom";
 import { SheetGrabber } from "./SheetGrabber";
 
@@ -30,14 +31,7 @@ export function PhoneSheet({
   const head = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useModal(sheet, onClose, open);
 
   return createPortal(
     <div

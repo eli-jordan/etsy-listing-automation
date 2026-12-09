@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { expect, it, vi } from "vitest";
-import { useModalKeys } from "./useModalKeys";
+import { useModal } from "./useModal";
 
 function Dialog({ onCancel }: { onCancel: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
-  useModalKeys(dialog, onCancel);
+  useModal(dialog, onCancel);
   return (
     <div ref={dialog} role="dialog">
       <p>Some text that cannot take focus.</p>
@@ -39,7 +39,7 @@ it("wraps Tab and Shift+Tab around the dialog's controls", () => {
 it("reaches a textarea and a [tabindex] element, but not tabindex -1", () => {
   function Form() {
     const dialog = useRef<HTMLDivElement>(null);
-    useModalKeys(dialog, () => {});
+    useModal(dialog, () => {});
     return (
       <div ref={dialog} role="dialog">
         <button type="button">First</button>
