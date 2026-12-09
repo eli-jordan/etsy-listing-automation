@@ -135,7 +135,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
             }}
           />
           {status && (
-            <span className="bc-small bc-muted" role="status">
+            <span className="text-sm text-ink-soft" role="status">
               {status}
             </span>
           )}

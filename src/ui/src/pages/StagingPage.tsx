@@ -20,6 +20,22 @@ import { client, dataOf } from "../api/client";
 import { clock, dayMonth } from "../dates";
 import { useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
+import {
+  CELL,
+  CELL_TEXT,
+  COUNT,
+  COUNTS,
+  Count,
+  END,
+  ICON,
+  LINK,
+  MUTED_ROW,
+  OK_TEXT,
+  ROW,
+  STATUS_TEXT,
+  Status,
+  QUIET,
+} from "./batches/ui";
 
 function time(iso: string): string {
   return clock(new Date(iso));
@@ -32,26 +48,24 @@ function day(iso: string): string {
 function Check({ row, onUse }: { row: StagingRow; onUse: (name: string) => void }) {
   if (row.state === "invalid") {
     return (
-      <span className="bc-status bc-status--error">
-        <ProhibitIcon className="bc-icon" />
+      <Status tone="error" icon={ProhibitIcon}>
         <span>
-          <strong>Not created.</strong> <span className="bc-status__text">{row.message}</span>
+          <strong>Not created.</strong> <span className={STATUS_TEXT}>{row.message}</span>
         </span>
-      </span>
+      </Status>
     );
   }
   if (row.state === "name") {
     return (
-      <span className="bc-status bc-status--warn">
-        <WarningIcon className="bc-icon" />
-        <span className="bc-status__text">
+      <Status tone="warn" icon={WarningIcon}>
+        <span className={STATUS_TEXT}>
           {row.message}
           {row.suggestion && (
             <>
               {" "}
               <button
                 type="button"
-                className="bc-link"
+                className={LINK}
                 onClick={() => onUse(row.suggestion as string)}
               >
                 Use {row.suggestion}
@@ -59,33 +73,29 @@ function Check({ row, onUse }: { row: StagingRow; onUse: (name: string) => void 
             </>
           )}
         </span>
-      </span>
+      </Status>
     );
   }
   if (!row.note) {
     return (
-      <span className="bc-status bc-status--ok">
-        <CheckCircleIcon className="bc-icon" />
+      <Status tone="ok" icon={CheckCircleIcon}>
         Ready
-      </span>
+      </Status>
     );
   }
   return (
-    <span className="bc-status bc-status--info">
-      {row.sources.length > 1 ? (
-        <CopySimpleIcon className="bc-icon" />
-      ) : (
-        <InfoIcon className="bc-icon" />
-      )}
+    <Status tone="info" icon={row.sources.length > 1 ? CopySimpleIcon : InfoIcon}>
       <span>
-        <span className="bc-status--ok" style={{ fontWeight: 600 }}>
-          Ready.
-        </span>{" "}
-        {row.note}
+        <span className={`${OK_TEXT} font-semibold`}>Ready.</span> {row.note}
       </span>
-    </span>
+    </Status>
   );
 }
+
+/** Compact on the desktop. On a phone's card, 16px so iOS doesn't zoom in on focus. The
+ * !important beats `.input`. */
+const NAME_INPUT =
+  "w-full max-w-[260px] min-h-[30px]! py-[3px]! px-[10px]! text-md! phone:[.m-card_&]:max-w-none phone:[.m-card_&]:min-h-[44px]! phone:[.m-card_&]:py-[8px]! phone:[.m-card_&]:px-[12px]! phone:[.m-card_&]:text-[16px]!";
 
 function NameInput({ row, onCommit }: { row: StagingRow; onCommit: (name: string) => void }) {
   const [value, setValue] = useState(row.name);
@@ -94,9 +104,7 @@ function NameInput({ row, onCommit }: { row: StagingRow; onCommit: (name: string
   };
   return (
     <input
-      className={
-        row.state === "name" ? "input bc-name-input bc-name-input--invalid" : "input bc-name-input"
-      }
+      className={`input ${NAME_INPUT}${row.state === "name" ? " border-danger!" : ""}`}
       type="text"
       value={value}
       placeholder="Type a name"
@@ -139,7 +147,7 @@ function PhoneStagingCard({
           aria-label={`Remove ${row.sources[0]}`}
           onClick={() => onEdit({ remove: [row.id] })}
         >
-          <XIcon className="bc-icon" />
+          <XIcon className={ICON} />
         </button>
       </span>
       <RowName row={row} onRename={(name) => onEdit({ names: { [row.id]: name } })} />
@@ -352,30 +360,26 @@ export function StagingPage() {
 
       {session && (
         <>
-          <div className="bc-counts">
-            <span className="bc-count">
-              <span className="bc-dot bc-dot--ok" />
+          <div className={COUNTS}>
+            <Count dot="ok">
               <strong>{ready}</strong> ready
-            </span>
+            </Count>
             {nameProblems > 0 && (
-              <span className="bc-count">
-                <span className="bc-dot bc-dot--warn" />
+              <Count dot="warn">
                 <strong>{nameProblems}</strong> {nameProblems === 1 ? "name" : "names"} to fix
-              </span>
+              </Count>
             )}
-            <span className="bc-count">
-              <span className="bc-dot bc-dot--error" />
+            <Count dot="error">
               <strong>{invalid}</strong> won't be created
-            </span>
+            </Count>
             {merged > 0 && (
-              <span className="bc-count">
-                <span className="bc-dot" />
+              <Count dot="idle">
                 <strong>{merged}</strong> {merged === 1 ? "duplicate" : "duplicates"} merged
-              </span>
+              </Count>
             )}
             {ignored.length > 0 && (
-              <details className="bc-disclosure bc-count">
-                <summary className="text-ink-soft">
+              <details className={COUNT}>
+                <summary className="text-ink-soft cursor-pointer [list-style:none] [&::-webkit-details-marker]:hidden hover:text-accent-700">
                   <strong>{ignored.length}</strong> other {ignored.length === 1 ? "file" : "files"}{" "}
                   ignored ▾
                 </summary>
@@ -384,9 +388,13 @@ export function StagingPage() {
             )}
             {aiBlocked && (
               <>
-                <span className="bc-spacer" />
-                <div className="dv-callout dv-callout--blocked bc-ai-blocked" role="alert">
-                  <WarningCircleIcon className="dv-callout__icon" />
+                <span className="flex-1" />
+                {/* In the strip's right side, so it keeps to the strip's height. */}
+                <div
+                  className="dv-callout dv-callout--blocked gap-[8px] items-center -my-1 py-[5px] px-[10px] text-md"
+                  role="alert"
+                >
+                  <WarningCircleIcon className="dv-callout__icon w-[16px] h-[16px] mt-0" />
                   <div>
                     <strong>AI drafting can't run yet.</strong> {aiBlocked.message}{" "}
                     {aiBlocked.remedy}
@@ -402,7 +410,7 @@ export function StagingPage() {
             <NewBatchNote session={session} />
           )}
 
-          <div className="bc-row bc-staging-label" style={{ marginBottom: "var(--space-3)" }}>
+          <div className={`${ROW} mb-3`}>
             {adding ? (
               <>
                 <strong>{plural(rows.length, "design", "designs")} staged</strong>
@@ -411,10 +419,10 @@ export function StagingPage() {
                 </span>
               </>
             ) : (
-              <label className="toolbar__filter">
+              <label className="toolbar__filter phone:w-full phone:flex-col phone:[align-items:stretch] phone:gap-[4px]">
                 <span className="toolbar__filter-label">Batch label</span>
                 <input
-                  className="input"
+                  className="input phone:w-full!"
                   type="text"
                   value={label}
                   style={{ width: 300 }}
@@ -424,12 +432,11 @@ export function StagingPage() {
                 />
               </label>
             )}
-            <span className="bc-spacer" />
+            <span className="flex-1" />
             {nameProblems > 0 ? (
-              <span className="bc-status bc-status--warn text-sm">
-                <WarningIcon className="bc-icon" />
-                <span className="bc-status__text">{fixNames} to create the listings.</span>
-              </span>
+              <Status tone="warn" icon={WarningIcon}>
+                <span className={STATUS_TEXT}>{fixNames} to create the listings.</span>
+              </Status>
             ) : (
               <span className="text-sm text-ink-soft">
                 Briefs are drafted automatically. Review each brief, then start AI Mode for research
@@ -451,21 +458,21 @@ export function StagingPage() {
                   <th style={{ width: "28%" }}>Design</th>
                   <th style={{ width: "26%" }}>Listing name</th>
                   <th>Check</th>
-                  <th className="bc-end"> </th>
+                  <th className={END}> </th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id} className={row.state === "invalid" ? "bc-tr--muted" : undefined}>
+                  <tr key={row.id} className={row.state === "invalid" ? MUTED_ROW : undefined}>
                     <td>
-                      <span className="bc-cell">
+                      <span className={CELL}>
                         <img
                           className="listing-thumb"
                           src={stagingThumbnailUrl(id, row.id)}
                           alt=""
                         />
-                        <span className="bc-cell__text">
-                          <span className="bc-cell__sub" style={{ color: "var(--color-text)" }}>
+                        <span className={CELL_TEXT}>
+                          <span className="text-xs text-text whitespace-nowrap overflow-hidden text-ellipsis">
                             {row.sources[0]}
                           </span>
                         </span>
@@ -477,15 +484,15 @@ export function StagingPage() {
                     <td>
                       <Check row={row} onUse={(name) => edit({ names: { [row.id]: name } })} />
                     </td>
-                    <td className="bc-end">
+                    <td className={END}>
                       <button
                         type="button"
-                        className="bc-quiet"
+                        className={QUIET}
                         aria-label={`Remove ${row.sources[0]}`}
                         title="Remove from batch"
                         onClick={() => edit({ remove: [row.id] })}
                       >
-                        <XIcon className="bc-icon" style={{ width: 13, height: 13 }} />
+                        <XIcon className="flex-none w-[13px] h-[13px]" />
                       </button>
                     </td>
                   </tr>

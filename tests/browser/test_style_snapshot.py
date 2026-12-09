@@ -17,9 +17,11 @@ import os
 import re
 import shutil
 import uuid
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, tzinfo
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +36,8 @@ from etsy_listings.core.application.batch_staging import stage_upload
 from etsy_listings.core.application.batch_workflow import confirm_batch
 from etsy_listings.core.batches import BatchRecords, BatchStore, StagingStore
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api import app as api_app
+from etsy_listings.server.api import batches as api_batches
 
 from tests.support import backup_responses as backups
 from tests.support import orders
@@ -88,6 +92,29 @@ def _hover(selector: str) -> Action:
 
 def _select(label: str, value: str) -> Action:
     return lambda page: page.get_by_label(label, exact=True).first.select_option(value)
+
+
+def _rename(name: str) -> Action:
+    def act(page: Page) -> None:
+        field = page.locator("td input").last
+        field.fill(name)
+        field.press("Enter")
+
+    return act
+
+
+def _refuse_drop(page: Page) -> None:
+    page.locator("input[type=file]").set_input_files(
+        [{"name": "notes.txt", "mimeType": "text/plain", "buffer": b"not a design"}]
+    )
+
+
+def _zip(*entries: tuple[str, bytes]) -> bytes:
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in entries:
+            archive.writestr(name, data)
+    return buffer.getvalue()
 
 
 def _answer(body: Callable[[datetime], backups.Json]) -> Callable[[Route], None]:
@@ -155,6 +182,7 @@ def _editor_tab(label: str) -> Action:
 class Seeded:
     staging: str = ""
     batch: str = ""
+    checks: str = ""
 
 
 SEEDED = Seeded()
@@ -257,7 +285,14 @@ def _screens() -> list[Screen]:
             },
         ),
         Screen("editor-new", "/listings/new"),
-        Screen("listing-templates", "/listing-templates"),
+        Screen(
+            "listing-templates",
+            "/listing-templates",
+            {
+                "hover-card": _hover("article"),
+                "hover-clone": _hover("a[title='Clone listing template']"),
+            },
+        ),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
         Screen("listing-template-new", "/listing-templates/new"),
         Screen(
@@ -302,9 +337,25 @@ def _screens() -> list[Screen]:
                 "row-sheet": _click("button", "More actions for", exact=False),
             },
         ),
-        Screen("batch-new", "/batches/new"),
+        Screen("batch-new", "/batches/new", {"refused": _refuse_drop}),
         Screen("batch-staging", f"/batches/staging/{SEEDED.staging}"),
-        Screen("batch", f"/batches/{SEEDED.batch}"),
+        Screen(
+            "batch-staging-checks",
+            f"/batches/staging/{SEEDED.checks}",
+            {
+                "hover-remove": _hover("td button"),
+                "ignored-open": _press("details summary"),
+                "name-taken": _rename("cedar-trail"),
+            },
+        ),
+        Screen(
+            "batch",
+            f"/batches/{SEEDED.batch}",
+            {
+                "hover-review": _hover("td button"),
+                "hover-delete": _hover('button:has-text("Delete batch record")'),
+            },
+        ),
         Screen("batch-add", f"/batches/{SEEDED.batch}/add"),
         Screen(
             "admin",
@@ -469,6 +520,10 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     monkeypatch.setattr(uuid, "uuid4", lambda: next(ids))
     # The orders are seeded hours before "now", and the timeline groups them by day.
     monkeypatch.setattr(orders, "datetime", _FrozenClock)
+    # The server sweeps expired staging sessions as it starts and lists batches: they were
+    # staged at NOW.
+    monkeypatch.setattr(api_app, "datetime", _FrozenClock)
+    monkeypatch.setattr(api_batches, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
     # A regular listing, before the fixture's turns custom: it has the design slot and AI Mode.
     shutil.copytree(
@@ -525,6 +580,18 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
         LISTING_TEMPLATE,
         uploads(("night-hike.png", png(2)), ("moss.png", png(3))),
         now=NOW,
+    ).id
+    # Every check a staged row can fail or pass with a note, and a ZIP's ignored file.
+    checks = _zip(
+        ("tiny.png", png(4, size=(20, 20))),
+        ("!!!.png", png(5)),
+        ("a/twin.png", png(6)),
+        ("b/twin.png", png(6)),
+        ("cedar-trail.png", png(1)),
+        ("readme.txt", b"notes"),
+    )
+    SEEDED.checks = stage_upload(
+        records.staging, LISTING_TEMPLATE, uploads(("kittl-export.zip", checks)), now=NOW
     ).id
     return workspace_root
 

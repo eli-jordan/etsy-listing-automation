@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
 import type { BatchIndexEntry, BatchStatus } from "../../api/batches";
 import { STATUS_LABELS } from "./batchIndex";
+import { Dot, Status } from "./ui";
 
 const TAG_CLASS: Record<BatchStatus, string> = {
   staging: "tag tag-neutral",
@@ -21,12 +21,12 @@ export function BatchStatusTag({ status }: { status: BatchStatus }) {
   );
 }
 
-export function Failures({ entry, style }: { entry: BatchIndexEntry; style?: CSSProperties }) {
+export function Failures({ entry, className }: { entry: BatchIndexEntry; className?: string }) {
   if (entry.failures === 0) return null;
   return (
-    <span className="bc-status bc-status--error" style={style}>
-      <span className="bc-dot bc-dot--error" style={{ marginTop: 5 }} />
+    <Status tone="error" className={className ?? ""}>
+      <Dot tone="error" className="mt-[5px]" />
       {entry.failures} {entry.failures === 1 ? "needs" : "need"} retry
-    </span>
+    </Status>
   );
 }
