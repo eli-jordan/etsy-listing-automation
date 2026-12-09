@@ -24,14 +24,14 @@ export function PositionControls({
       {positioning.reset !== null && (
         <button
           type="button"
-          className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-[13px] leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-[15px]"
+          className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-md leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-base"
           disabled={positioning.reset.run === null}
           onClick={positioning.reset.run ?? undefined}
         >
           {positioning.reset.label}
         </button>
       )}
-      <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-[13px] text-neutral-700">
+      <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-md text-neutral-700">
         <span>Adjust position</span>
         <button
           type="button"
@@ -58,9 +58,7 @@ export function PositionNote({ note }: { note: Positioning["note"] }) {
   if (note === null) return null;
   return (
     <span
-      className={
-        note.warn ? "text-[12px] font-semibold text-warning-ink" : "text-[12px] text-neutral-600"
-      }
+      className={note.warn ? "text-sm font-semibold text-warning-ink" : "text-sm text-neutral-600"}
     >
       {note.text}
     </span>

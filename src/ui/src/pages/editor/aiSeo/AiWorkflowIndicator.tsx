@@ -167,7 +167,7 @@ export function AiWorkflowIndicator({
                       {STATE_WORD[step.state]}
                     </span>
                   </span>
-                  <span className="text-ink-72">{meta.about}</span>
+                  <span className="text-ink-muted">{meta.about}</span>
                   {step.detail && <span className="aiflow__tip-detail">{step.detail}</span>}
                 </span>
               </span>

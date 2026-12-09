@@ -4,7 +4,7 @@ import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
 import { errorMessage } from "../../../errors";
-import { DROP, ERROR, FIELD, HELP, HELP_TEXT, OVER } from "./ui";
+import { DROP, ERROR, FIELD, OVER } from "./ui";
 
 /**
  * **Add sample** and **Edit inputs** (interactions, *Samples*): one field per current buyer
@@ -58,9 +58,9 @@ export function SampleForm({
       role={inSheet ? undefined : "dialog"}
       aria-label={inSheet ? undefined : formTitle(initial)}
     >
-      <div className="[&_h3]:[margin:0_0_2px] [&_h3]:text-[18px]">
+      <div className="[&_h3]:[margin:0_0_2px] [&_h3]:text-lg">
         <h3>{questions.length ? "Answer the buyer questions" : "Add sample"}</h3>
-        <span className={HELP}>
+        <span className="hint block">
           This sample is a pretend order. It answers each question the way a buyer would.
         </span>
       </div>
@@ -79,13 +79,11 @@ export function SampleForm({
           className={`${FIELD} [&>label]:flex [&>label]:items-center [&>label]:gap-[6px]`}
         >
           <label htmlFor={`ls-a-${q.id}`}>
-            <span className="inline-grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-neutral-200 text-[13px]">
+            <span className="inline-grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-neutral-200 text-md">
               <QuestionTypeIcon type={q.type} />
             </span>
             {i + 1}. {q.label}
-            {!q.required && (
-              <span className={`${HELP_TEXT} ml-[4px] inline font-normal`}>Optional</span>
-            )}
+            {!q.required && <span className="hint ml-[4px] inline font-normal">Optional</span>}
           </label>
           <AnswerField
             question={q}
@@ -109,7 +107,7 @@ export function SampleForm({
           Cancel
         </button>
         {missing > 0 && (
-          <span className={HELP}>
+          <span className="hint block">
             Answer the required {missing === 1 ? "question" : "questions"} first
           </span>
         )}

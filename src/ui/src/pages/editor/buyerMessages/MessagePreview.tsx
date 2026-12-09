@@ -84,7 +84,7 @@ function FilledText({ filled }: { filled: Filled }) {
   return (
     <>
       <div className={BUBBLE}>
-        <p className="m-0 whitespace-pre-line text-[14px] leading-[1.55]">
+        <p className="m-0 whitespace-pre-line text-md leading-[1.55]">
           {lines.map((line, row) => (
             <span key={row}>
               {row > 0 && "\n"}

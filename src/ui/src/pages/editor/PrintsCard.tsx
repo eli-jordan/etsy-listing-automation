@@ -175,10 +175,10 @@ export function PrintsCard({
         <span className="color-prints__thumb design-tile--empty" />
       )}
       <div className="flex-1 min-w-0">
-        <div className="font-bold text-[14px]">{title}</div>
-        <div className="text-[12.5px] leading-[1.45] text-ink-72 max-w-[62ch]">{why}</div>
+        <div className="font-bold text-md">{title}</div>
+        <div className="text-sm leading-[1.45] text-ink-muted max-w-[62ch]">{why}</div>
         {file !== null && (
-          <div className="mt-[4px] text-[11px] text-ink-55">
+          <div className="mt-[4px] text-xs text-ink-soft">
             Listing Images and Printify use this same file.
           </div>
         )}

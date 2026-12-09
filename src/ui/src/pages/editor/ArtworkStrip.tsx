@@ -248,7 +248,7 @@ export function ArtworkStrip({
               {failed}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-[5px] text-[11.5px] text-ink-55 phone:hidden">
+            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -258,7 +258,7 @@ export function ArtworkStrip({
 
       {open !== null && (
         <div className="add-panel">
-          <span className="section-label">Recent designs for {targetLabel(open)}</span>
+          <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
           <div className="template-grid">
             {library.slice(0, RECENT).map((d) => (
               <button
@@ -351,7 +351,7 @@ function SlotName({
     );
   }
   if (file !== null) return <div className="design-row__name">{refName(file)}</div>;
-  return <div className="design-row__name italic font-semibold text-ink-55">{emptyText}</div>;
+  return <div className="design-row__name italic font-semibold text-ink-soft">{emptyText}</div>;
 }
 
 function Slot({

@@ -163,10 +163,6 @@ figcaption {
   color: var(--ink-soft);
 }
 
-.text-muted {
-  color: var(--ink-soft);
-}
-
 /* Interaction states are themed, never browser defaults. */
 :focus {
   outline: none;
@@ -293,7 +289,6 @@ input[type="checkbox"] {
 .realism__heading,
 fieldset legend,
 table.listings thead th,
-.section-label,
 .seo-tag-group > small,
 .locator__title,
 .loc-group__label,
@@ -2381,11 +2376,6 @@ table.listings tbody tr:last-child td {
   align-items: start;
 }
 
-.section-label {
-  display: block;
-  margin: 0 0 4px;
-}
-
 /* The design-select strip's "Find a design…" button: `.btn-like` is
    Caprasimo (a decorative display face) everywhere else, which reads fine at
    heading sizes but not at this one -- scoped to `.add-panel`, the only
@@ -2874,13 +2864,6 @@ table.listings tbody tr:last-child td {
   font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--color-accent-700);
-  margin-top: 3px;
-}
-
-.field__hint {
-  display: block;
-  font-size: var(--text-2xs);
-  color: var(--ink-faint);
   margin-top: 3px;
 }
 
@@ -6268,12 +6251,6 @@ button.seo-ai-mode.seo-ai-mode--busy:disabled {
    Moved from the batch-creation mockups' _batch.css, unchanged, as each
    surface ships. The `bc-` prefix is the mockups' and is kept so a frame and
    the app share one rule. */
-.bc-muted {
-  color: var(--ink-soft);
-}
-.bc-small {
-  font-size: var(--text-sm);
-}
 .bc-row {
   display: flex;
   align-items: center;

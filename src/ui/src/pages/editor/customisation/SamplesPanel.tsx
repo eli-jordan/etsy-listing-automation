@@ -31,11 +31,11 @@ import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
-import { ERROR, HELP, LINK } from "./ui";
+import { ERROR, LINK } from "./ui";
 
 /** A proof's check failure, or the run's error. */
 const WARN =
-  "mx-0 mt-[2px] mb-0 block rounded-[4px] bg-[color-mix(in_srgb,var(--color-warning)_22%,transparent)] px-[6px] py-[2px] text-[12px] text-warning-ink";
+  "mx-0 mt-[2px] mb-0 block rounded-[4px] bg-[color-mix(in_srgb,var(--color-warning)_22%,transparent)] px-[6px] py-[2px] text-sm text-warning-ink";
 /** A proof that opens the lightbox: the design on checks, or its mockup. */
 const PROOF =
   "grid aspect-square w-full cursor-zoom-in place-items-center overflow-hidden rounded-sm [border:0] p-0 [font:inherit] hover:[outline:2px_solid_var(--color-accent)] hover:[outline-offset:1px]";
@@ -45,7 +45,7 @@ const PROOFS =
 const THUMB =
   "flex w-[60px] min-w-0 flex-none cursor-pointer flex-col gap-[3px] [border:0] [background:none] p-0 text-left [font:inherit] text-inherit";
 const FACE = "relative grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-sm";
-const THUMB_LABEL = "block w-full truncate text-[11px] leading-[1.25]";
+const THUMB_LABEL = "block w-full truncate text-xs leading-[1.25]";
 
 /** What max $ takes: dollars, with at most two places of cents. */
 const SPEND = /^\d+(\.\d{1,2})?$/;
@@ -128,7 +128,7 @@ export function SamplesPanel({
   }
 
   const head = (busyBar: boolean) => (
-    <div className="flex items-center gap-[10px] phone:flex-wrap [&_h2]:m-0 [&_h2]:text-[18px]">
+    <div className="flex items-center gap-[10px] phone:flex-wrap [&_h2]:m-0 [&_h2]:text-lg">
       <h2>Samples</h2>
       {busyBar && page && (
         <RunBar
@@ -147,7 +147,7 @@ export function SamplesPanel({
     return (
       <>
         {head(false)}
-        <p className={HELP}>Save the listing first, then add samples to try its setup on.</p>
+        <p className="hint block">Save the listing first, then add samples to try its setup on.</p>
       </>
     );
   }
@@ -226,7 +226,9 @@ export function SamplesPanel({
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
         />
       ) : (
-        page && <p className={HELP}>No samples yet. Add one to see what orders will look like.</p>
+        page && (
+          <p className="hint block">No samples yet. Add one to see what orders will look like.</p>
+        )
       )}
       {page && (
         <SampleStrip
@@ -304,10 +306,7 @@ function RunBar({
         {working ? "Generating…" : "Generate"}
       </button>
       {working && (
-        <span
-          className="inline-flex items-center gap-[6px] text-[12.5px] text-neutral-700"
-          role="status"
-        >
+        <span className="inline-flex items-center gap-[6px] text-sm text-neutral-700" role="status">
           <span
             className="h-[8px] w-[8px] animate-[ls-pulse_1.4s_ease-in-out_infinite] rounded-[99px] bg-accent-400"
             aria-hidden="true"
@@ -317,7 +316,7 @@ function RunBar({
       )}
       {page.thread?.link && (
         <a
-          className={`${LINK} text-[13px] no-underline`}
+          className={`${LINK} text-md no-underline`}
           href={page.thread.link}
           target="_blank"
           rel="noreferrer"
@@ -327,12 +326,12 @@ function RunBar({
         </a>
       )}
       <label
-        className="ml-auto inline-flex items-center gap-[6px] text-[12.5px] text-ink-70"
+        className="ml-auto inline-flex items-center gap-[6px] text-sm text-ink-muted"
         title="The run stops here, retries for failed checks included"
       >
         max $
         <input
-          className="input w-[44px] p-[3px_6px] text-[12.5px] tabular-nums phone:w-[58px]"
+          className="input w-[44px] p-[3px_6px] text-sm tabular-nums phone:w-[58px]"
           inputMode="decimal"
           value={maxSpend}
           onChange={(e) => onMaxSpend(e.target.value)}
@@ -354,7 +353,9 @@ function Answer({
 }) {
   const value = sample.answers[question.id];
   if (!value)
-    return <span className={HELP}>{question.type === "photo" ? "No photo" : "Left blank"}</span>;
+    return (
+      <span className="hint block">{question.type === "photo" ? "No photo" : "Left blank"}</span>
+    );
   if (question.type !== "photo") return <strong>{value}</strong>;
   return (
     <ZoomImage
@@ -390,7 +391,7 @@ function SampleDetail({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <dl className="m-0 flex flex-col gap-[6px] border-b border-b-divider pb-2 text-[13px] [&_dd]:[margin:1px_0_0] [&_dd_img]:block [&_dd_img]:h-[48px] [&_dd_img]:w-[48px] [&_dd_img]:rounded-[4px] [&_dd_img]:object-cover [&_dt]:text-[11.5px] [&_dt]:text-ink-58">
+      <dl className="m-0 flex flex-col gap-[6px] border-b border-b-divider pb-2 text-md [&_dd]:[margin:1px_0_0] [&_dd_img]:block [&_dd_img]:h-[48px] [&_dd_img]:w-[48px] [&_dd_img]:rounded-[4px] [&_dd_img]:object-cover [&_dt]:text-xs [&_dt]:text-ink-soft">
         {custom.questions.map((q) => (
           <div key={q.id}>
             <dt>{q.label}</dt>
@@ -399,7 +400,7 @@ function SampleDetail({
             </dd>
           </div>
         ))}
-        <div className="flex gap-3 text-[12.5px]">
+        <div className="flex gap-3 text-sm">
           <button
             type="button"
             className={`${LINK} text-[length:inherit]`}
@@ -410,7 +411,7 @@ function SampleDetail({
           </button>
           <button
             type="button"
-            className={`${LINK} text-[length:inherit] text-ink-60`}
+            className={`${LINK} text-[length:inherit] text-ink-soft`}
             onClick={onRemove}
             disabled={working}
           >
@@ -424,10 +425,7 @@ function SampleDetail({
             const label = modelInfo(proof.model).label;
             const mockup = mockupOf(listing, sample, proof, custom, colour);
             return (
-              <figure
-                key={proof.id}
-                className="m-0 flex flex-col gap-[4px] text-[12px] text-ink-70"
-              >
+              <figure key={proof.id} className="m-0 flex flex-col gap-[4px] text-sm text-ink-muted">
                 <span className="grid grid-cols-[1fr_1fr] gap-[4px]">
                   <button
                     type="button"
@@ -456,7 +454,7 @@ function SampleDetail({
             );
           })
         ) : (
-          <p className="col-span-full m-0 rounded-sm bg-neutral-200 p-3 text-[13px]">
+          <p className="col-span-full m-0 rounded-sm bg-neutral-200 p-3 text-md">
             Not generated yet. Press Generate to see its proofs.
           </p>
         )}
@@ -534,13 +532,13 @@ function SampleStrip({
                 )
               )}
               {!first && (
-                <span className="absolute right-[3px] bottom-[3px] left-[3px] rounded-[3px] bg-[color-mix(in_srgb,var(--color-bg)_88%,transparent)] py-[1px] text-center text-[9.5px] font-bold">
+                <span className="absolute right-[3px] bottom-[3px] left-[3px] rounded-[3px] bg-[color-mix(in_srgb,var(--color-bg)_88%,transparent)] py-[1px] text-center text-2xs font-bold">
                   Not run
                 </span>
               )}
               {warned && !working && (
                 <span
-                  className="absolute top-[2px] right-[2px] text-[14px] text-warning [filter:drop-shadow(0_0_1px_var(--color-bg))]"
+                  className="absolute top-[2px] right-[2px] text-md text-warning [filter:drop-shadow(0_0_1px_var(--color-bg))]"
                   aria-label="A proof failed a check"
                   role="img"
                 >
@@ -549,7 +547,7 @@ function SampleStrip({
               )}
             </span>
             <span
-              className={`${THUMB_LABEL} ${s.id === selected ? "font-semibold text-text" : "text-ink-72"}`}
+              className={`${THUMB_LABEL} ${s.id === selected ? "font-semibold text-text" : "text-ink-muted"}`}
             >
               {s.label}
             </span>
@@ -558,12 +556,12 @@ function SampleStrip({
       })}
       <button type="button" className={`group ${THUMB}`} onClick={onAdd} disabled={working}>
         <span
-          className={`${FACE} border-[1.5px] border-dashed border-ink-30 [background:none] text-[18px] text-ink-60 group-hover:border-accent group-hover:text-accent-700`}
+          className={`${FACE} border-[1.5px] border-dashed border-ink-30 [background:none] text-lg text-ink-soft group-hover:border-accent group-hover:text-accent-700`}
           aria-hidden="true"
         >
           <PlusIcon weight="bold" />
         </span>
-        <span className={`${THUMB_LABEL} text-ink-72`}>Add sample</span>
+        <span className={`${THUMB_LABEL} text-ink-muted`}>Add sample</span>
       </button>
     </div>
   );

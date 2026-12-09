@@ -188,7 +188,7 @@ export function VariantsTab({
               {profile.sizes.map((size) => (
                 <span
                   key={size}
-                  className="text-[10.5px] py-[2px] px-[9px] rounded-pill border border-divider text-ink-65"
+                  className="text-2xs py-[2px] px-[9px] rounded-pill border border-divider text-ink-muted"
                 >
                   {size}
                 </span>
@@ -200,7 +200,7 @@ export function VariantsTab({
         <div className="field">
           <div className="flex items-baseline justify-between mb-[4px]">
             <label style={{ margin: 0 }}>Colours</label>
-            <span className="text-[11px] text-ink-55">
+            <span className="text-xs text-ink-soft">
               {detail.colors.length} of {colourNames.length} included
             </span>
           </div>
@@ -213,7 +213,7 @@ export function VariantsTab({
               <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("light")}>
                 Light
               </button>
-              <span className="text-[11px] text-ink-50">only these shades</span>
+              <span className="text-xs text-ink-faint">only these shades</span>
             </div>
           )}
 

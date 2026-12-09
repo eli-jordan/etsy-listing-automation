@@ -216,7 +216,7 @@ export function DetailsTab(props: Props) {
                   </span>
                 ))}
                 {tags.length === 0 && (
-                  <span className="text-[11.5px] italic text-ink-45">No tags yet</span>
+                  <span className="text-xs italic text-ink-faint">No tags yet</span>
                 )}
               </div>
               <div className="field__line">
@@ -325,7 +325,7 @@ export function DetailsTab(props: Props) {
             </span>
           ))}
           {aiSeo === null && (
-            <span className="field__hint">
+            <span className="hint block mt-[3px]">
               Each listing's own description lead is placed above this body.
             </span>
           )}

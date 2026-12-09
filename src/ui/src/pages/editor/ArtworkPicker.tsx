@@ -32,7 +32,7 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
           <h2 className="modal-dialog__title">{title}</h2>
           <button
             type="button"
-            className="cursor-pointer size-[28px] rounded-sm flex items-center justify-center text-ink-55 text-[16px] [&:hover]:bg-ink-8 phone:[.design-picker_&]:size-[40px] phone:[.design-picker_&]:text-[22px]"
+            className="cursor-pointer size-[28px] rounded-sm flex items-center justify-center text-ink-soft text-base [&:hover]:bg-ink-8 phone:[.design-picker_&]:size-[40px] phone:[.design-picker_&]:text-lg"
             aria-label="Close"
             onClick={onClose}
           >
@@ -70,13 +70,13 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
                   <img src={listingDesignThumbnailUrl(d.name)} alt="" loading="lazy" />
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-[13px] font-semibold">{d.name}</span>
-                  <span className="block text-[10.5px] [font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] text-ink-55">
+                  <span className="block text-md font-semibold">{d.name}</span>
+                  <span className="block text-2xs [font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] text-ink-soft">
                     {d.file}
                   </span>
                 </span>
                 {on && (
-                  <span className="inline-flex items-center gap-[4px] text-[11px] font-bold text-accent-700">
+                  <span className="inline-flex items-center gap-[4px] text-xs font-bold text-accent-700">
                     <CheckIcon weight="bold" aria-hidden="true" /> Current
                   </span>
                 )}

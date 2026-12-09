@@ -5,7 +5,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type ReactNode, useState } from "react";
 import type { CustomQuestion, QuestionType } from "../../../api/customListings";
-import { FIELD, HELP, LABEL, LINK, VAR } from "./ui";
+import { FIELD, LABEL, LINK, VAR } from "./ui";
 
 /** Etsy's limits (interactions, *Inputs*), as `listing_validation.py` checks them. */
 export const MAX_QUESTIONS = 5;
@@ -82,8 +82,8 @@ export function QuestionsEditor({
               key={q.id}
               className="grid grid-cols-[18px_30px_minmax(0,1fr)_32px] items-center gap-[8px] rounded-md border border-divider bg-neutral-100 [padding:8px_6px_8px_10px]"
             >
-              <span className="text-[12px] text-ink-55 tabular-nums">{i + 1}</span>
-              <span className="grid h-[30px] w-[30px] place-items-center rounded-sm bg-neutral-200 text-[16px]">
+              <span className="text-sm text-ink-soft tabular-nums">{i + 1}</span>
+              <span className="grid h-[30px] w-[30px] place-items-center rounded-sm bg-neutral-200 text-base">
                 {TYPE_ICON[q.type]}
               </span>
               <button
@@ -91,8 +91,8 @@ export function QuestionsEditor({
                 className="group flex min-w-0 cursor-pointer flex-col items-start gap-[2px] [border:0] [background:none] p-0 text-left [font:inherit] text-inherit"
                 onClick={() => setEditing(q.id)}
               >
-                <span className="text-[14px] font-medium group-hover:underline">{q.label}</span>
-                <span className="text-[12px] text-ink-60">
+                <span className="text-md font-medium group-hover:underline">{q.label}</span>
+                <span className="text-sm text-ink-soft">
                   {TYPE_LABEL[q.type]}
                   {q.max_length ? ` · up to ${q.max_length}` : ""} ·{" "}
                   {q.required ? "Required" : "Optional"} · fills{" "}
@@ -101,7 +101,7 @@ export function QuestionsEditor({
               </button>
               <button
                 type="button"
-                className="grid cursor-pointer place-items-center rounded-sm [border:0] [background:none] p-[6px] text-[16px] text-ink-55 hover:[background:var(--color-neutral-200)] hover:text-text"
+                className="grid cursor-pointer place-items-center rounded-sm [border:0] [background:none] p-[6px] text-base text-ink-soft hover:[background:var(--color-neutral-200)] hover:text-text"
                 aria-label={`Remove question ${i + 1}`}
                 onClick={() => onChange(questions.filter((x) => x.id !== q.id))}
               >
@@ -134,7 +134,7 @@ export function QuestionsEditor({
           >
             <PlusIcon weight="bold" aria-hidden="true" /> Add question
           </button>
-          <span className={HELP}>
+          <span className="hint block">
             {questions.length} of {MAX_QUESTIONS} · Etsy allows one photo upload
           </span>
         </div>
@@ -259,7 +259,7 @@ function QuestionForm({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <label className="inline-flex items-center gap-[6px] text-[13px]">
+        <label className="inline-flex items-center gap-[6px] text-md">
           <input
             type="checkbox"
             checked={draft.required}
@@ -267,13 +267,13 @@ function QuestionForm({
           />{" "}
           Required
         </label>
-        <span className="inline-flex items-center gap-[6px] text-[13px]">
+        <span className="inline-flex items-center gap-[6px] text-md">
           <label htmlFor={`${draft.id}-fills`}>Fills</label>
           <span className="inline-flex items-center gap-[2px] font-[ui-monospace,Consolas,monospace]">
             {"{"}
             <input
               id={`${draft.id}-fills`}
-              className="input w-[96px] p-[3px_6px] text-[12.5px]"
+              className="input w-[96px] p-[3px_6px] text-sm"
               value={draft.fills}
               placeholder={draft.type === "photo" ? "subject" : "name"}
               onChange={(e) =>
@@ -282,7 +282,7 @@ function QuestionForm({
             />
             {"}"}
           </span>
-          <span className={HELP}>
+          <span className="hint block">
             {filledElsewhere ? `Another question fills {${draft.fills}}` : "in the style brief"}
           </span>
         </span>

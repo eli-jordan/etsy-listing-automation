@@ -73,7 +73,7 @@ export function IssuesBanner({
     <div className="issues">
       <div className="flex items-baseline gap-2 flex-wrap mb-[3px] phone:items-center phone:flex-nowrap phone:mb-0">
         <span className="issues__summary text-accent-2-700">{summarise(visible, subject)}</span>
-        <span className="ml-auto text-[10.5px] text-ink-45 phone:hidden">{when}</span>
+        <span className="ml-auto text-2xs text-ink-faint phone:hidden">{when}</span>
         {phone && (
           <button
             type="button"
@@ -94,8 +94,8 @@ export function IssuesBanner({
             <WarnIcon />
           </span>
           <span className="flex-1 min-w-0">
-            <span className="block text-[12.5px]">{issue.message}</span>
-            <span className="block text-[10.5px] text-ink-50">
+            <span className="block text-sm">{issue.message}</span>
+            <span className="block text-2xs text-ink-faint">
               {issue.where}
               {issue.severity === "block" && subject === "listing" && (
                 <span className="ml-[8px] py-[1px] px-[6px] rounded-pill [background:color-mix(in_srgb,_var(--color-warning)_30%,_transparent)] text-warning-ink font-semibold">
@@ -142,7 +142,7 @@ function RowAction({
   }
   if (issue.tab === activeTab)
     return (
-      <span className="issue__fix text-ink-45 cursor-default [&:hover]:no-underline">Below</span>
+      <span className="issue__fix text-ink-faint cursor-default [&:hover]:no-underline">Below</span>
     );
   return (
     <button

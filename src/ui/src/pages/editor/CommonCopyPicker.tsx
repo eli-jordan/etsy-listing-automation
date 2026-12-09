@@ -147,7 +147,7 @@ export function CommonCopyPicker({
                   {detailedTrigger ? <strong>{own.title}</strong> : own.title}
                   {detailedTrigger && value === null && <CheckIcon size={14} />}
                 </span>
-                {own.summary && <span className="text-[12.5px] text-ink-70">{own.summary}</span>}
+                {own.summary && <span className="text-sm text-ink-muted">{own.summary}</span>}
               </button>
             )}
             {matches.map((item, index) => (
@@ -166,7 +166,7 @@ export function CommonCopyPicker({
           {create && (
             <button
               type="button"
-              className="mt-[6px] flex w-full cursor-pointer items-center justify-start gap-[6px] p-[9px] [background:transparent] [border-color:var(--color-divider)_currentColor_currentColor] [border-style:solid_none_none] [border-width:1px_0_0] text-left font-[inherit] text-[13.5px] leading-[inherit] font-semibold text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
+              className="mt-[6px] flex w-full cursor-pointer items-center justify-start gap-[6px] p-[9px] [background:transparent] [border-color:var(--color-divider)_currentColor_currentColor] [border-style:solid_none_none] [border-width:1px_0_0] text-left font-[inherit] text-md leading-[inherit] font-semibold text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 create.onCreate();
                 close();
@@ -210,7 +210,7 @@ function TriggerLabel({
     <>
       {value === null ? <PencilSimpleLineIcon size={16} /> : <FileTextIcon size={16} />}
       <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap [&_strong]:font-semibold">
-        <strong>{title}</strong> {meta && <span className="text-[12px] text-ink-50">{meta}</span>}
+        <strong>{title}</strong> {meta && <span className="text-sm text-ink-faint">{meta}</span>}
       </span>
     </>
   );
@@ -235,7 +235,7 @@ function Option({
   return (
     <>
       {heading && (
-        <span className="block px-[9px] pt-[8px] pb-[4px] text-[11.5px] font-bold text-ink-55">
+        <span className="block px-[9px] pt-[8px] pb-[4px] text-xs font-bold text-ink-soft">
           {item.group}
         </span>
       )}
@@ -254,7 +254,7 @@ function Option({
           {checked && <CheckIcon size={14} />}
         </span>
         {showSummary && item.summary && (
-          <span className="text-[12.5px] text-ink-70">{item.summary}</span>
+          <span className="text-sm text-ink-muted">{item.summary}</span>
         )}
         <span id={pathId} className="description-source-picker__path">
           {item.ref}

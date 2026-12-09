@@ -31,13 +31,13 @@ import {
 
 /** A file other listings share, or the shop default, in Edit. */
 const SHARED =
-  "flex items-center gap-3 rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))] px-3 py-2 text-[13.5px] text-warning-ink phone:flex-wrap [&_.btn]:flex-none [&>span]:flex-1";
+  "flex items-center gap-3 rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))] px-3 py-2 text-md text-warning-ink phone:flex-wrap [&_.btn]:flex-none [&>span]:flex-1";
 const CHIP_BASE =
-  "cursor-pointer rounded-pill border border-dashed px-[10px] py-[3px] font-[inherit] text-[12px] leading-[inherit] [font-weight:inherit]";
+  "cursor-pointer rounded-pill border border-dashed px-[10px] py-[3px] font-[inherit] text-sm leading-[inherit] [font-weight:inherit]";
 const CHIP = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)] text-accent-800 [background:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[background:color-mix(in_srgb,var(--color-accent)_18%,transparent)]`;
 const CHIP_QUESTION = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent-2)_70%,transparent)] text-accent-2-800 [background:var(--color-accent-2-100)] hover:[background:var(--color-accent-2-200)]`;
-const CHIPS_LABEL = "mr-[2px] text-[12.5px] font-semibold text-ink-60";
-const SAVE = "ml-auto inline-flex items-center gap-[5px] text-[12.5px] font-semibold";
+const CHIPS_LABEL = "mr-[2px] text-sm font-semibold text-ink-soft";
+const SAVE = "ml-auto inline-flex items-center gap-[5px] text-sm font-semibold";
 
 const OWN_TEXT = {
   title: "Written for this listing",
@@ -265,7 +265,7 @@ function SaveTag({ state }: { state: SaveState }) {
   switch (state.kind) {
     case "saving":
       return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
+        <span className={`${SAVE} whitespace-nowrap text-ink-soft`} role="status">
           <CircleNotchIcon
             size={14}
             className="animate-[bm-spin_0.9s_linear_infinite] motion-reduce:animate-none"
@@ -281,7 +281,7 @@ function SaveTag({ state }: { state: SaveState }) {
       );
     case "unsaved":
       return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
+        <span className={`${SAVE} whitespace-nowrap text-ink-soft`} role="status">
           Saves when you leave the text
         </span>
       );

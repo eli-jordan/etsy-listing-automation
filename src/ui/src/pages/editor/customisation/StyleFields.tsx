@@ -4,7 +4,7 @@ import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 import { ZoomImage } from "../../../components/ZoomImage";
 import { errorMessage } from "../../../errors";
-import { DROP, ERROR, FIELD, HELP, LABEL, OVER, VAR } from "./ui";
+import { DROP, ERROR, FIELD, LABEL, OVER, VAR } from "./ui";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
@@ -100,8 +100,8 @@ export function StyleReference({
             <img src={styleReferenceUrl(listing, value, version)} alt="Style reference" />
           </ZoomImage>
           <div className="flex min-w-0 flex-col gap-[6px]">
-            <span className="text-[13px] font-semibold">{value.split("/").pop()}</span>
-            <span className={HELP}>
+            <span className="text-md font-semibold">{value.split("/").pop()}</span>
+            <span className="hint block">
               No lettering in the image. Describe lettering in the brief.
             </span>
             <div className="flex flex-wrap gap-[6px]">
@@ -165,7 +165,7 @@ export function BriefField({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
       />
-      <span className={HELP}>
+      <span className="hint block">
         Describe how this style looks. Use <code className={VAR}>{"{subject}"}</code> for
         what&apos;s in the buyer&apos;s photo and <code className={VAR}>{"{name}"}</code> for their
         text.

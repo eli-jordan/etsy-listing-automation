@@ -12,7 +12,6 @@ import { ProofsPerOrder } from "./customisation/ProofsPerOrder";
 import { QuestionsEditor } from "./customisation/QuestionsEditor";
 import { BriefField, StyleReference } from "./customisation/StyleFields";
 import { EMPTY_CUSTOM, proofFile } from "./perOrder";
-import { HELP } from "./customisation/ui";
 
 /**
  * A custom listing's Customisation tab (interactions, *Customisation tab*): one page in two
@@ -77,7 +76,7 @@ export function CustomisationTab({
   );
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_minmax(400px,42%)] gap-6 [align-items:start] max-[900px]:grid-cols-[minmax(0,1fr)] max-[900px]:[&_.mockup-picker]:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] phone-landscape:gap-4 [&_.btn.btn-sm]:gap-[6px] [&_.btn.btn-sm]:[padding:5px_12px] [&_.btn.btn-sm]:text-[13px]">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(400px,42%)] gap-6 [align-items:start] max-[900px]:grid-cols-[minmax(0,1fr)] max-[900px]:[&_.mockup-picker]:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] phone-landscape:gap-4 [&_.btn.btn-sm]:gap-[6px] [&_.btn.btn-sm]:[padding:5px_12px] [&_.btn.btn-sm]:text-md">
       <div className="flex min-w-0 flex-col gap-2">
         <Group title="Inputs" help="What every order starts from" />
         <Row title="Buyer questions" help="What the buyer fills in on Etsy.">
@@ -104,7 +103,7 @@ export function CustomisationTab({
         </Row>
         <Row title="Proof mockup" help="The shirt photo each proof is shown on.">
           {preview === null ? (
-            <p className={HELP}>
+            <p className="hint block">
               Upload a style reference or add a sample to preview the proof mockup on it.
             </p>
           ) : (
@@ -224,7 +223,7 @@ function ProofMockupSummary({
     return (
       <div className={MOCK_SUM}>
         <span className="flex min-w-0 flex-col items-start gap-[6px]">
-          <span className={HELP}>No proof mockup yet.</span>
+          <span className="hint block">No proof mockup yet.</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
             Choose a mockup…
           </button>
@@ -240,7 +239,7 @@ function ProofMockupSummary({
       />
       <span className="flex min-w-0 flex-col items-start gap-[6px]">
         <strong className="[overflow-wrap:anywhere]">{value.template}</strong>
-        <span className={HELP}>
+        <span className="hint block">
           {`Shown on ${preview.on}, in the colour each buyer ordered · ${value.position == null ? "default position" : "position adjusted"}`}
         </span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
@@ -253,9 +252,9 @@ function ProofMockupSummary({
 
 function Group({ title, help }: { title: string; help: string }) {
   return (
-    <div className="mx-0 mt-3 mb-0 flex items-baseline gap-3 border-b-2 border-b-text pb-[6px] first:mt-0 [&_h2]:m-0 [&_h2]:text-[22px]">
+    <div className="mx-0 mt-3 mb-0 flex items-baseline gap-3 border-b-2 border-b-text pb-[6px] first:mt-0 [&_h2]:m-0 [&_h2]:text-lg">
       <h2>{title}</h2>
-      <span className={HELP}>{help}</span>
+      <span className="hint block">{help}</span>
     </div>
   );
 }
@@ -267,8 +266,8 @@ function Row({ title, help, children }: { title: string; help: string; children:
       aria-label={title}
     >
       <div className="flex flex-col gap-[4px]">
-        <span className="text-[15px] font-bold">{title}</span>
-        <span className={HELP}>{help}</span>
+        <span className="text-base font-bold">{title}</span>
+        <span className="hint block">{help}</span>
       </div>
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>

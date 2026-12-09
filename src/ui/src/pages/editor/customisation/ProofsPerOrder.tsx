@@ -8,7 +8,7 @@ import {
 } from "../../../api/customListings";
 import { errorMessage } from "../../../errors";
 import { useData } from "../../../shell/query";
-import { ERROR, HELP, LINK } from "./ui";
+import { ERROR, LINK } from "./ui";
 
 /** interactions, *Outputs*: at least one proof, and four is the most. */
 export const MAX_PROOFS = 4;
@@ -46,7 +46,7 @@ export function ProofsPerOrder({
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-[8px] rounded-md border border-divider bg-neutral-100 px-[10px] py-[6px]"
             >
               <select
-                className="input w-auto min-w-[170px] [justify-self:start] p-[4px_8px] text-[13px]"
+                className="input w-auto min-w-[170px] [justify-self:start] p-[4px_8px] text-md"
                 value={proof.model}
                 aria-label={`Model for proof ${i + 1}`}
                 onChange={(e) =>
@@ -62,13 +62,13 @@ export function ProofsPerOrder({
                   </option>
                 ))}
               </select>
-              <span className={`${HELP} col-span-full row-start-2`}>{model?.why}</span>
-              <span className="text-[13px] tabular-nums">
+              <span className="hint block col-span-full row-start-2">{model?.why}</span>
+              <span className="text-md tabular-nums">
                 {model?.cost == null ? "" : dollars(model.cost)}
               </span>
               <button
                 type="button"
-                className="grid cursor-pointer place-items-center rounded-sm [border:0] [background:none] p-[4px] text-[16px] text-ink-60 hover:not-disabled:[background:var(--color-neutral-200)] hover:not-disabled:text-danger disabled:cursor-not-allowed disabled:opacity-30"
+                className="grid cursor-pointer place-items-center rounded-sm [border:0] [background:none] p-[4px] text-base text-ink-soft hover:not-disabled:[background:var(--color-neutral-200)] hover:not-disabled:text-danger disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={`Remove proof ${i + 1}`}
                 title={
                   proofs.length === 1 ? "Every order needs at least one proof" : "Remove this proof"
@@ -90,13 +90,13 @@ export function ProofsPerOrder({
       <div className="flex flex-wrap items-center gap-4 tabular-nums">
         <button
           type="button"
-          className={`${LINK} text-[13px]`}
+          className={`${LINK} text-md`}
           disabled={proofs.length >= MAX_PROOFS || models.length === 0}
           onClick={add}
         >
           <PlusIcon weight="bold" aria-hidden="true" /> Add proof
         </button>
-        <span className={HELP}>
+        <span className="hint block">
           {proofs.length} {proofs.length === 1 ? "proof" : "proofs"} to pick from · about{" "}
           {dollars(perOrder)} per order
         </span>

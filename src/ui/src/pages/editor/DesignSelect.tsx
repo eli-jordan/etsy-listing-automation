@@ -79,7 +79,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
 
       {picking && (
         <div className="add-panel">
-          <span className="section-label">Preview designs</span>
+          <span className="eyebrow m-0 mb-1 block">Preview designs</span>
           <div className="template-grid">
             {tests.map((d) => {
               const candidate: PreviewDesign = { kind: "test", id: d.id };
@@ -135,7 +135,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
             }}
           />
           {status && (
-            <span className="bc-small bc-muted" role="status">
+            <span className="text-sm text-ink-soft" role="status">
               {status}
             </span>
           )}
