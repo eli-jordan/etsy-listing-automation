@@ -17,7 +17,33 @@ import {
 } from "./comparison";
 import { DriftTextRow, DriftValueRow } from "./DriftRows";
 import { previewKey } from "./deployState";
+import { BLOCK_LABEL, DIFF } from "./ui";
 import { wordDiff } from "./wordDiff";
+
+const THUMB_WRAP = "m-0";
+/** A square tile its picture or clip fills; a mark (`--new`, `--gone`) outlines it. */
+const THUMB =
+  "dv-thumb relative flex max-w-full items-center justify-center overflow-hidden rounded-sm bg-neutral-200 [aspect-ratio:1] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_video]:block [&_video]:h-full [&_video]:w-full [&_video]:object-cover";
+const NEW = "dv-thumb--new [outline:2px_solid_var(--color-accent-2)] [outline-offset:-2px]";
+const GONE =
+  "[outline:2px_solid_var(--color-danger)] [outline-offset:-2px] [&_img]:opacity-35 [&_img]:[filter:grayscale(1)]";
+/** A re-rendered image: the after block's green edge, as a red line along the bottom. Drawn
+ * over the image, which would cover an inset shadow. */
+const REPLACED =
+  "dv-thumb--replaced after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-danger after:content-['']";
+const EMPTY =
+  "block h-full w-full [background:linear-gradient(135deg,var(--color-neutral-200),var(--color-neutral-300))]";
+const CAPTION = "mt-[3px] text-2xs leading-[1.25] text-ink-soft";
+const BADGE =
+  "absolute inset-x-[4px] bottom-[4px] rounded-[3px] text-center text-2xs leading-[16px] font-bold";
+const BADGES = {
+  new: `${BADGE} dv-thumb__badge--new bg-accent-2 text-bg`,
+  moved: `${BADGE} dv-thumb__badge--moved bg-neutral-100 text-neutral-800`,
+  gone: `${BADGE} dv-thumb__badge--gone bg-danger text-bg`,
+};
+const GALLERY = "grid grid-cols-[repeat(5,minmax(0,1fr))] gap-[6px]";
+
+const thumb = (...marks: (string | false)[]) => [THUMB, ...marks.filter(Boolean)].join(" ");
 
 export interface ListingMediaContext {
   name: string;
@@ -98,9 +124,9 @@ function AfterTile({
   );
 
   return (
-    <figure className="dv-thumb-wrap">
+    <figure className={THUMB_WRAP}>
       <div
-        className={`dv-thumb${tile.badge === "new" ? " dv-thumb--new" : ""}${tile.reRendered ? " dv-thumb--replaced" : ""}`}
+        className={thumb(tile.badge === "new" && NEW, tile.reRendered && REPLACED)}
         title={tile.reRendered ? "Changed" : undefined}
       >
         {pending ? (
@@ -108,10 +134,8 @@ function AfterTile({
         ) : (
           <img alt={tile.ref} src={src ?? undefined} />
         )}
-        {tile.badge === "new" && <span className="dv-thumb__badge dv-thumb__badge--new">New</span>}
-        {tile.badge === "moved" && (
-          <span className="dv-thumb__badge dv-thumb__badge--moved">was {tile.movedFrom}</span>
-        )}
+        {tile.badge === "new" && <span className={BADGES.new}>New</span>}
+        {tile.badge === "moved" && <span className={BADGES.moved}>was {tile.movedFrom}</span>}
       </div>
     </figure>
   );
@@ -131,19 +155,17 @@ function previewUrl(
 
 function BeforeTile({ tile }: { tile: BeforeImageTile }) {
   return (
-    <figure className="dv-thumb-wrap">
+    <figure className={THUMB_WRAP}>
       <div
-        className={`dv-thumb${tile.badge === "removed" ? " dv-thumb--gone" : ""}${tile.reRendered ? " dv-thumb--replaced" : ""}`}
+        className={thumb(tile.badge === "removed" && GONE, tile.reRendered && REPLACED)}
         title={tile.reRendered ? "Changed" : undefined}
       >
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing image"} src={tile.url} />
         ) : (
-          <span className="dv-thumb--empty" aria-hidden="true" />
+          <span className={EMPTY} aria-hidden="true" />
         )}
-        {tile.badge === "removed" && (
-          <span className="dv-thumb__badge dv-thumb__badge--gone">Removed</span>
-        )}
+        {tile.badge === "removed" && <span className={BADGES.gone}>Removed</span>}
       </div>
     </figure>
   );
@@ -152,12 +174,12 @@ function BeforeTile({ tile }: { tile: BeforeImageTile }) {
 function AfterVideo({ tile, listing }: { tile: AfterVideoTile; listing: string }) {
   const isNew = tile.badge === "new";
   return (
-    <figure className="dv-thumb-wrap">
-      <div className={`dv-thumb${isNew ? " dv-thumb--new" : ""}`}>
+    <figure className={THUMB_WRAP}>
+      <div className={thumb(isNew && NEW)}>
         <MutedClip src={pictureFor(tile.ref, null, "full", listing || null)} label={tile.ref} />
-        {isNew && <span className="dv-thumb__badge dv-thumb__badge--new">New</span>}
+        {isNew && <span className={BADGES.new}>New</span>}
       </div>
-      <figcaption className="dv-thumb__caption">
+      <figcaption className={CAPTION}>
         {tile.slot === "featured" ? "Featured · 2nd" : `After ${tile.afterImages ?? 0} images`}
       </figcaption>
     </figure>
@@ -167,22 +189,36 @@ function AfterVideo({ tile, listing }: { tile: AfterVideoTile; listing: string }
 function BeforeVideo({ tile }: { tile: BeforeVideoTile }) {
   const gone = tile.badge === "removed";
   return (
-    <figure className="dv-thumb-wrap">
-      <div className={`dv-thumb${gone ? " dv-thumb--gone" : ""}`}>
+    <figure className={THUMB_WRAP}>
+      <div className={thumb(gone && GONE)}>
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing video"} src={tile.url} />
         ) : (
-          <span className="dv-thumb--empty" aria-hidden="true" />
+          <span className={EMPTY} aria-hidden="true" />
         )}
-        {gone && <span className="dv-thumb__badge dv-thumb__badge--gone">Removed</span>}
+        {gone && <span className={BADGES.gone}>Removed</span>}
       </div>
-      <figcaption className="dv-thumb__caption">
+      <figcaption className={CAPTION}>
         {tile.ref === null ? "Not uploaded by this tool" : tile.ref.split("/").pop()}
         {tile.inactive && " · Not playing on Etsy"}
       </figcaption>
     </figure>
   );
 }
+
+/** A field this plan changes: red under what goes, green with an edge on what comes. */
+const BLOCK_TINT = {
+  before: "bg-[color-mix(in_srgb,var(--color-danger)_5%,transparent)]",
+  after:
+    "bg-[color-mix(in_srgb,var(--color-accent-2)_13%,transparent)] [box-shadow:inset_3px_0_0_var(--color-accent-2)]",
+};
+
+const CHIP = "rounded-pill border px-[9px] py-[2px] text-sm whitespace-nowrap";
+const CHIPS = {
+  plain: `${CHIP} border-divider bg-neutral-100`,
+  add: `${CHIP} border-[color-mix(in_srgb,var(--color-accent-2)_55%,transparent)] bg-[var(--dv-ins)] font-semibold text-accent-2-800 before:content-['+_']`,
+  rm: `${CHIP} border-[color-mix(in_srgb,var(--color-danger)_30%,transparent)] bg-[var(--dv-del)] text-danger-700 line-through`,
+};
 
 function Block({
   label,
@@ -195,13 +231,15 @@ function Block({
   side: "before" | "after";
   children: React.ReactNode;
 }) {
-  const cls = changed ? `dv-block dv-block--${side}` : "dv-block";
+  const tint = changed ? ` ${BLOCK_TINT[side]}` : "";
   return (
-    <div className={cls}>
-      <div className="dv-block__label">
+    <div className={`dv-block mx-[-10px] grid gap-[6px] rounded-sm px-[10px] py-[8px]${tint}`}>
+      <div className={BLOCK_LABEL}>
         <span className="eyebrow">{label}</span>
         {changed && (
-          <span className={side === "before" ? "dv-changed dv-changed--before" : "dv-changed"}>
+          <span
+            className={`text-2xs font-bold tracking-[0.06em] uppercase ${side === "before" ? "text-danger-700" : "text-accent-2-700"}`}
+          >
             {side === "after" ? "Changes" : "Replaced"}
           </span>
         )}
@@ -225,13 +263,11 @@ function StringList({
     <Block label={label} changed={block.changed} side={side}>
       <div className="flex flex-wrap gap-[5px]">
         {(isAfter ? block.after : block.before).map((value) => {
-          const added = isAfter && block.added.includes(value);
-          const removed = !isAfter && block.removed.includes(value);
+          let chip = CHIPS.plain;
+          if (isAfter && block.added.includes(value)) chip = CHIPS.add;
+          if (!isAfter && block.removed.includes(value)) chip = CHIPS.rm;
           return (
-            <span
-              key={value}
-              className={`dv-chip${added ? " dv-chip--add" : ""}${removed ? " dv-chip--rm" : ""}`}
-            >
+            <span key={value} className={chip}>
               {value}
             </span>
           );
@@ -251,7 +287,7 @@ function TextDiff({
   if (!isAfter) return field.before ?? "—";
   if (!field.changed) return field.after;
   return wordDiff(field.before ?? "", field.after).map((token, index) => (
-    <span key={index} className={token.type === "same" ? undefined : `dv-${token.type}`}>
+    <span key={index} className={token.type === "same" ? undefined : DIFF[token.type]}>
       {token.text}{" "}
     </span>
   ));
@@ -279,7 +315,9 @@ function mediaRows({ images, videos }: ComparisonData, media: MediaContext): Fie
       key: "images",
       cell: (side) => (
         <Block label="Images" changed={images.changed} side={side}>
-          <div className="dv-gallery">
+          <div
+            className={`${GALLERY} [&>:first-child]:[grid-column:span_2] [&>:first-child]:[grid-row:span_2]`}
+          >
             {side === "after"
               ? images.after.map((tile) => <AfterTile key={tile.rank} tile={tile} {...media} />)
               : images.before.map((tile) => <BeforeTile key={tile.rank} tile={tile} />)}
@@ -293,7 +331,7 @@ function mediaRows({ images, videos }: ComparisonData, media: MediaContext): Fie
       key: "videos",
       cell: (side) => (
         <Block label="Videos" changed={videos.changed} side={side}>
-          <div className="dv-gallery dv-gallery--videos">
+          <div className={GALLERY}>
             {side === "after"
               ? videos.after.map((tile) => (
                   <AfterVideo key={tile.ref} tile={tile} listing={media.listing.name} />
@@ -335,7 +373,10 @@ function coloursRow(colours: ColoursBlock): FieldRow {
           {(side === "after" ? colours.after : colours.before).map((colour) => {
             const isNew = side === "after" && colours.added.includes(colour);
             return (
-              <span key={colour} className={isNew ? "dv-sw dv-sw--new" : "dv-sw"}>
+              <span
+                key={colour}
+                className={`flex items-center gap-[6px] text-sm${isNew ? " font-bold text-accent-2-800" : ""}`}
+              >
                 {colour}
                 {isNew && " · new"}
               </span>
@@ -352,7 +393,7 @@ function priceRow(price: PriceBlock): FieldRow {
     key: "price",
     cell: (side) => (
       <Block label="Price" changed={price.changed} side={side}>
-        <div className="dv-price tabular-nums">
+        <div className="text-lg font-bold tabular-nums">
           {formatPriceRange(side === "after" ? price.after : price.before)}
         </div>
       </Block>
@@ -403,7 +444,7 @@ function ColumnHeads({ sides, idLabel }: { sides: Side[]; idLabel: string }) {
     <div className="dv-row dv-row--head">
       {sides.map((side) => (
         <div key={side} className="dv-cell">
-          <div className="dv-col__head">
+          <div className="dv-col__head flex flex-wrap items-baseline justify-between gap-[8px] [&_h3]:m-0 [&_h3]:text-base">
             <h3>{side === "after" ? "After apply" : "On Etsy now"}</h3>
             <span className="eyebrow">{side === "after" ? "from this plan" : idLabel}</span>
           </div>
