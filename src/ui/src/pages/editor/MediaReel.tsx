@@ -393,7 +393,7 @@ function ReelTile({
         )}
         {positioned && (
           <span
-            className="tp-tile-badge"
+            className="absolute right-[5px] bottom-[28px] grid h-[19px] w-[19px] place-items-center rounded-[50%] bg-bg text-accent-700 [box-shadow:var(--shadow-sm)]"
             title="This listing positions the design on this template"
           >
             <PositionGlyph />

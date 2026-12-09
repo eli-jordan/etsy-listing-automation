@@ -10,7 +10,7 @@ import { MessageDetail } from "./MessageDetail";
 import { MessageListItem } from "./MessageParts";
 import { isEdited, WHEN } from "./model";
 import { type BuyerMessages, useBuyerMessages } from "./useBuyerMessages";
-import "./buyerMessages.css";
+import { LIST, MUTED, SPLIT } from "./ui";
 
 /**
  * A custom listing's Buyer messages tab (interactions, *Buyer messages tab*): each message the
@@ -30,11 +30,11 @@ export function BuyerMessagesTab({
   const messages = useBuyerMessages({ detail, onUpdate, onFlush });
   if (messages.loadError !== null)
     return (
-      <p className="bm-muted" role="alert">
+      <p className={MUTED} role="alert">
         {messages.loadError}
       </p>
     );
-  if (messages.data === null) return <p className="bm-muted">Loading the buyer messages…</p>;
+  if (messages.data === null) return <p className={MUTED}>Loading the buyer messages…</p>;
   return <Loaded listing={detail.name} data={messages.data} messages={messages} />;
 }
 
@@ -77,9 +77,9 @@ function Loaded({
     />
   );
 
-  if (isPhone) return <div className="bm">{phoneDetail ? detailView : list}</div>;
+  if (isPhone) return <div>{phoneDetail ? detailView : list}</div>;
   return (
-    <div className="bm bm--split">
+    <div className={SPLIT}>
       {list}
       {detailView}
     </div>
@@ -98,7 +98,7 @@ function MessageList({
   onChoose: (kind: MessageKind) => void;
 }) {
   return (
-    <ol className="bm-list" aria-label="Buyer messages">
+    <ol className={LIST} aria-label="Buyer messages">
       {kinds.map((item, index) => {
         const source = messages.source(item.kind);
         const file = source.kind === "file" ? messages.files[source.ref] : undefined;

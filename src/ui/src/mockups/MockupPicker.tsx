@@ -11,7 +11,6 @@ import { PreviewPane } from "./PreviewPane";
 import { TemplateLocator, TemplateRow } from "./TemplateLocator";
 import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
 import { useTemplates } from "./useProofColour";
-import "../pages/editor/positions/positions.css";
 
 export type { MockupChoice };
 
@@ -360,7 +359,11 @@ function ChoicePreview({
       actions={
         <>
           {resetToListing !== null && (
-            <button type="button" className="tp-link" onClick={resetToListing}>
+            <button
+              type="button"
+              className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-[13px] leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
+              onClick={resetToListing}
+            >
               Reset to listing
             </button>
           )}
