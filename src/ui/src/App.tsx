@@ -12,7 +12,7 @@ import { RendererPanel } from "./components/RendererPanel";
 import { TemplateRail } from "./components/TemplateRail";
 import { TemplateSheet, TemplateSwitcher } from "./components/TemplateSwitcher";
 import { ColourMatrixEditor } from "./editors/ColourMatrixEditor";
-import { MARIGOLD_DEFAULTS } from "./editors/marigoldDefaults";
+import { MARIGOLD_DEFAULTS, PHOTO_WARP_DEFAULTS } from "./editors/rendererDefaults";
 import { MarigoldEditor } from "./editors/MarigoldEditor";
 import { MultipleEditor } from "./editors/MultipleEditor";
 import { SingleEditor } from "./editors/SingleEditor";
@@ -41,14 +41,6 @@ const KIND_LABELS: Record<TemplateKind, string> = {
 };
 
 type CatalogState = "loading" | "ready" | "error";
-
-const PHOTO_WARP_DEFAULTS: Renderer = {
-  type: "photo-warp",
-  config: {
-    displace: { enabled: false, strength: 0 },
-    shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-  },
-};
 
 function initialRendererFor(
   type: Renderer["type"],

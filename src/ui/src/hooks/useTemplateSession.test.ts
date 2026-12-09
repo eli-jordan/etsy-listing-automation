@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import type { MaskEdit, MaskOperation, Preparation, PreparationJob } from "../api/preparation";
 import { controlledClock } from "../test/clock";
 import { deferred, must } from "../test/helpers";
-import { MARIGOLD, READY, SINGLE } from "../test/marigold";
+import { MARIGOLD, PHOTO_WARP as PHOTO_WARP_RENDERER, READY, SINGLE } from "../test/marigold";
 import type { TemplateConfigState } from "../types";
 import { AUTOSAVE_DEBOUNCE_MS } from "./writeLoop";
 import { useTemplateRename } from "./useTemplateRename";
@@ -25,13 +25,7 @@ const MODIFIED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
 
 const PHOTO_WARP: TemplateConfigState = {
   ...SINGLE,
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP_RENDERER,
 };
 
 function edited(config: TemplateConfigState, x: number): TemplateConfigState {

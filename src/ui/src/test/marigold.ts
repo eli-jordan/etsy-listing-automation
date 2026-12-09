@@ -1,17 +1,8 @@
 import type { Preparation } from "../api/preparation";
-import type { BoundingBox, SingleTemplate, Renderer } from "../types";
-export const MARIGOLD: Extract<Renderer, { type: "marigold" }> = {
-  type: "marigold",
-  config: {
-    appearance: {
-      lighting_source: "estimated",
-      lighting_strength: 1,
-      fabric_texture: 0.25,
-      print_shine: 0,
-    },
-    inference: { num_inference_steps: 10, ensemble_size: 3 },
-  },
-};
+import { MARIGOLD_DEFAULTS, PHOTO_WARP_DEFAULTS } from "../editors/rendererDefaults";
+import type { BoundingBox, SingleTemplate } from "../types";
+export const MARIGOLD = MARIGOLD_DEFAULTS;
+export const PHOTO_WARP = PHOTO_WARP_DEFAULTS;
 export const BOX: BoundingBox = [
   { x: 10, y: 20 },
   { x: 110, y: 20 },

@@ -1,18 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHONE_QUERY } from "../phone/usePhone";
-import type { BoundingBox } from "../types";
-import { QuadEditor } from "./QuadEditor";
+import { renderQuad } from "../test/quad";
 
 /** The phone layout's additions to the canvas: finger-sized grips over the
  * corner dots, and the box actions a right-click gives on the desktop. */
-
-const BOX: BoundingBox = [
-  { x: 0, y: 0 },
-  { x: 100, y: 0 },
-  { x: 100, y: 100 },
-  { x: 0, y: 100 },
-];
 
 function stubPhone(matches: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -20,22 +12,6 @@ function stubPhone(matches: boolean) {
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
-}
-
-function renderQuad(extra: Partial<Parameters<typeof QuadEditor>[0]> = {}) {
-  const result = render(
-    <QuadEditor
-      imageUrl="preview.png"
-      space={[400, 200]}
-      boxes={[BOX]}
-      selectedIndex={0}
-      onSelect={vi.fn()}
-      onChangeBox={vi.fn()}
-      {...extra}
-    />,
-  );
-  fireEvent.load(screen.getByAltText("Rendered preview"));
-  return result;
 }
 
 describe("QuadEditor on a phone", () => {

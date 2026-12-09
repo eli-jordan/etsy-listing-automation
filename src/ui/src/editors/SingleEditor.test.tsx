@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import type { SingleTemplate } from "../types";
 import { SingleEditor } from "./SingleEditor";
+import { PHOTO_WARP } from "../test/marigold";
 
 const SPACE: [number, number] = [400, 200];
 
@@ -17,13 +18,7 @@ const CONFIG: PhotoWarpTemplate<SingleTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 afterEach(() => vi.restoreAllMocks());

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import type { SingleTemplate } from "../types";
 import { EditorShell } from "./EditorShell";
+import { PHOTO_WARP } from "../test/marigold";
 
 /** The chrome every kind shares, tested once against a stub canvas.
  *
@@ -24,13 +25,7 @@ const CONFIG: PhotoWarpTemplate<PhotoWarpTemplate<SingleTemplate>> = {
     { x: 10, y: 10 },
     { x: 0, y: 10 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 afterEach(() => vi.restoreAllMocks());

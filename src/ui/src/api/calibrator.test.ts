@@ -2,6 +2,7 @@ import type { PhotoWarpTemplate } from "../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { must } from "../test/helpers";
 import type { ColourMatrixTemplate } from "../types";
+import { PHOTO_WARP } from "../test/marigold";
 
 /** The generated client's requests, answered with real `Response`s. `api`
  * captures `fetch` and `Request` when it is created, so each test stubs them
@@ -69,13 +70,7 @@ const CONFIG: PhotoWarpTemplate<ColourMatrixTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const SAVED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
