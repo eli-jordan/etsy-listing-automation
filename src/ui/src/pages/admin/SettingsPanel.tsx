@@ -11,7 +11,6 @@ import { NotificationsSection } from "./NotificationsSection";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
 import type { SettingsChanges } from "../../api/workspaceSettings";
-import "./settings.css";
 import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
 

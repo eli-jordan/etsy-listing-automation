@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { METRICS, sharesOf, weightsOf } from "./marketShares";
 import { Panel } from "./Panel";
+import "./marketWeights.css";
 
 const SEG = [
   "var(--color-accent-600)",

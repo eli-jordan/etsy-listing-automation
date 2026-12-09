@@ -10,7 +10,7 @@ import {
 } from "../../api/workspaceSettings";
 import type { components } from "../../api/schema";
 import { useIsPhone } from "../../phone/usePhone";
-import { Panel } from "./Panel";
+import { DISCOVERY, Panel, SELECT } from "./Panel";
 
 type ProviderCatalog = components["schemas"]["ProviderCatalog"];
 type ModelChoice = components["schemas"]["ModelChoice"];
@@ -121,7 +121,7 @@ export function AiProviders({
   let number = 0;
   return (
     <Panel id="settings-providers" title="AI providers" lede={<ProvidersLede />}>
-      <div className="sp-discovery">
+      <div className={DISCOVERY}>
         <span role="status">{discoveryStatus(busy, failed)}</span>
         <button
           type="button"
@@ -146,7 +146,7 @@ export function AiProviders({
           At least one provider stays on
         </p>
       )}
-      <ol className="b-chain">
+      <ol className="b-chain relative m-0 list-none p-0 before:absolute before:top-[22px] before:bottom-[22px] before:left-[15px] before:w-[2px] before:bg-ink-14">
         {rows.map((p, index) => {
           const enabled = p.enabled !== false;
           return (
@@ -195,6 +195,12 @@ export function AiProviders({
     </Panel>
   );
 }
+
+const REORDER_BUTTON =
+  "adm-reorder__btn inline-grid h-[44px] w-[44px] place-items-center rounded-sm border border-divider p-0 text-ink-70 [background:var(--color-bg)] disabled:opacity-35";
+// A provider's number is a button; on a phone, a 44px hit area around the circle.
+const STEP_NUMBER =
+  "relative z-1 grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[50%] font-[inherit] text-[length:inherit] leading-[inherit] font-bold hover:[box-shadow:0_0_0_2px_var(--color-accent)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-3 phone:h-[36px] phone:w-[36px] phone:after:absolute phone:after:inset-[-4px] phone:after:rounded-[50%]";
 
 function discoveryStatus(busy: boolean, failed: boolean): string {
   if (busy) return "Checking installed CLIs…";
@@ -273,10 +279,10 @@ function ReorderControl({
   // Native drag and drop does not answer a finger.
   if (isPhone) {
     return (
-      <span className="adm-reorder">
+      <span className="inline-flex gap-[2px]">
         <button
           type="button"
-          className="adm-reorder__btn"
+          className={REORDER_BUTTON}
           aria-label={`Move ${label} up`}
           disabled={locked || drag.first}
           onClick={() => drag.move(-1)}
@@ -285,7 +291,7 @@ function ReorderControl({
         </button>
         <button
           type="button"
-          className="adm-reorder__btn"
+          className={REORDER_BUTTON}
           aria-label={`Move ${label} down`}
           disabled={locked || drag.last}
           onClick={() => drag.move(1)}
@@ -298,7 +304,7 @@ function ReorderControl({
   return (
     <button
       type="button"
-      className="adm-handle"
+      className="inline-flex cursor-grab rounded-sm p-[2px] text-ink-45 [border:none] [background:none] focus-visible:[outline:2px_solid_var(--color-accent)]"
       draggable={!locked}
       aria-label={`Move ${label}. Use the up and down arrow keys.`}
       onDragStart={(event) => {
@@ -352,7 +358,7 @@ function ProviderRow({
   );
   return (
     <li
-      className={enabled ? "b-step" : "b-step is-off"}
+      className="relative grid grid-cols-[32px_minmax(0,1fr)] gap-3 py-2 phone:grid-cols-[36px_minmax(0,1fr)] phone:gap-2"
       onDragOver={(event) => {
         if (drag.active()) event.preventDefault();
       }}
@@ -363,7 +369,7 @@ function ProviderRow({
     >
       <button
         type="button"
-        className="b-step__num sp-num"
+        className={`sp-num ${STEP_NUMBER} ${enabled ? "text-bg [background:var(--color-accent)] [border:none]" : "text-ink-50 [background:var(--color-bg)] [border:2px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]"}`}
         aria-pressed={enabled}
         aria-label={
           enabled ? `${label} is step ${step}. Turn it off` : `${label} is off. Turn it on`
@@ -372,12 +378,14 @@ function ProviderRow({
       >
         {step ?? "–"}
       </button>
-      <div className="b-step__body">
-        <div className="b-step__top">
+      <div
+        className={`min-w-0 rounded-md border border-divider p-3 ${enabled ? "bg-bg" : "border-dashed [background:transparent]"}`}
+      >
+        <div className="mb-3 flex items-center gap-3">
           <ReorderControl label={label} locked={locked} drag={drag} />
-          <span className="b-step__name">{label}</span>
-          <span className="b-step__spacer" />
-          {!enabled && <span className="b-step__off-note">Off — runs skip it</span>}
+          <span className="b-step__name text-[15px] font-bold">{label}</span>
+          <span className="flex-1" />
+          {!enabled && <span className="text-[13px] text-ink-60">Off — runs skip it</span>}
         </div>
         {catalog?.problem && !allFailed && (
           <p className="adm-warn">
@@ -386,7 +394,7 @@ function ProviderRow({
           </p>
         )}
         {enabled && (
-          <div className="b-step__fields">
+          <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3 [@media(max-width:580px)]:grid-cols-[1fr]">
             <ChoiceSelect
               id={`model-${p.name}`}
               label={`Model · ${sources[name]}`}
@@ -457,11 +465,13 @@ function ChoiceSelect({
 }) {
   return (
     <div>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className="mb-[5px] block text-[12px] text-ink-70">
+        {label}
+      </label>
       <select
         id={id}
         aria-label={ariaLabel}
-        className={stale ? "adm-select adm-select--invalid" : "adm-select"}
+        className={`${SELECT} ${stale ? "border-warning" : ""}`}
         value={saved ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
         onBlur={onCommit}

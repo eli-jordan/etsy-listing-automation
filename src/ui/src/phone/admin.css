@@ -205,54 +205,14 @@
   }
 
   /* AI providers: arrow buttons stand in for the drag handle. */
-  .adm-reorder {
-    display: inline-flex;
-    gap: 2px;
-  }
-
-  .adm-reorder__btn {
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--color-divider);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .adm-reorder__btn:disabled {
-    opacity: 0.35;
-  }
-
-  .sp-num,
-  .b-step__num {
-    width: 36px;
-    height: 36px;
-  }
 
   /* A provider's number is a button: a 44px hit area around the circle. */
-  .sp-num::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-  }
 
   /* Market SEO: a finger-wide hit area around each 18px divider. */
-  
-
-  .b-step {
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: var(--space-2);
-  }
 
   /* Template rendering: each limit's label over a full-width slider. */
-  
 
   /* A thumb a finger can find. */
-  
 
   /* — dialogs: bottom sheets over the tab bar — */
   .sa-scrim,

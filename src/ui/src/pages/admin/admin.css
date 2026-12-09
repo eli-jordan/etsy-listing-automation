@@ -443,6 +443,10 @@
   background: var(--color-accent-100);
 }
 
+.s-subnav[hidden] {
+  display: none;
+}
+
 .adm-sections .adm-sections__item--active + .s-subnav {
   margin-top: 4px;
 }
@@ -690,17 +694,6 @@
   display: block;
   white-space: nowrap;
   font-size: 11px;
-}
-
-.sp-discovery {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 65%, transparent);
 }
 
 /* ---- production additions ---- */

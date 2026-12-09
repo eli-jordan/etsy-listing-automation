@@ -23,7 +23,7 @@ import {
 import type { useShopLookups } from "./useShopLookups";
 import type { FieldErrors } from "./useShopSettings";
 import type { RefusedValue } from "./useSaveQueue";
-import { Panel } from "./Panel";
+import { DISCOVERY, Panel } from "./Panel";
 
 type Lookups = ReturnType<typeof useShopLookups>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
@@ -179,7 +179,7 @@ export function ListingDefaults({
       )}
 
       <h3 className="sa-subhead">Fulfilment and policies</h3>
-      <div className="sp-discovery">
+      <div className={DISCOVERY}>
         <span role="status">{lookupStatus(lookups)}</span>
         <button
           type="button"
