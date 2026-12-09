@@ -224,7 +224,7 @@ function StringList({
   const isAfter = side === "after";
   return (
     <Block label={label} changed={block.changed} side={side}>
-      <div className="dv-chips">
+      <div className="flex flex-wrap gap-[5px]">
         {(isAfter ? block.after : block.before).map((value) => {
           const added = isAfter && block.added.includes(value);
           const removed = !isAfter && block.removed.includes(value);
@@ -332,7 +332,7 @@ function coloursRow(colours: ColoursBlock): FieldRow {
     key: "colours",
     cell: (side) => (
       <Block label="Colours" changed={colours.changed} side={side}>
-        <div className="dv-swatches">
+        <div className="flex flex-wrap gap-y-[8px] gap-x-[12px]">
           {(side === "after" ? colours.after : colours.before).map((colour) => {
             const isNew = side === "after" && colours.added.includes(colour);
             return (

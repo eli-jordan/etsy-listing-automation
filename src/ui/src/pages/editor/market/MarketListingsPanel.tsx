@@ -42,7 +42,7 @@ function sentence(reason: string): string {
 function Queries({ queries, searching }: { queries: string[]; searching?: boolean }) {
   return (
     <p className={searching ? "mkt-queries mkt-queries--searching" : "mkt-queries"}>
-      <span className="mkt-queries__label">
+      <span className="inline-flex items-center gap-[3px] mr-[2px] font-semibold [&_svg]:size-[10px]">
         <MagnifyingGlassIcon weight="bold" aria-hidden="true" />{" "}
         {searching ? "Searching Etsy for" : "Searched Etsy for"}
       </span>{" "}
@@ -76,10 +76,14 @@ function ListingRow({
   return (
     <li className={open ? "mkt-row mkt-row--open" : "mkt-row"}>
       <button className="mkt-row__main" type="button" aria-expanded={open} onClick={onToggle}>
-        <span className="mkt-row__rank">{item.rank}</span>
+        <span className="text-ink-45 text-[11px] font-bold [font-variant-numeric:tabular-nums] text-right">
+          {item.rank}
+        </span>
         <Thumb url={item.thumbnail_url} />
-        <span className="mkt-row__text">
-          <span className="mkt-row__title">{item.title}</span>
+        <span className="grid gap-[1px] min-w-0">
+          <span className="[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:1] text-[11.5px] font-semibold leading-[1.35] [.mkt-row--open_&]:[-webkit-line-clamp:3]">
+            {item.title}
+          </span>
           <span className="mkt-row__shop">
             {item.own_shop ? (
               <span className="mkt-own">
@@ -112,13 +116,22 @@ function ListingRow({
             )}
           </span>
         </span>
-        <span className="mkt-score" title={`Market score ${item.score} of 100`}>
-          <span className="mkt-score__value">{item.score}</span>
+        <span
+          className="grid gap-[3px] [justify-items:end]"
+          title={`Market score ${item.score} of 100`}
+        >
+          <span className="text-[var(--seo-ink)] text-[13px] font-bold [font-variant-numeric:tabular-nums]">
+            {item.score}
+          </span>
           <span className="mkt-score__bar">
             <span style={{ width: `${item.score}%` }} />
           </span>
         </span>
-        <CaretDownIcon weight="bold" className="mkt-row__caret" aria-hidden="true" />
+        <CaretDownIcon
+          weight="bold"
+          className="size-[10px] text-ink-40 [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          aria-hidden="true"
+        />
       </button>
       {open && (
         <div className="mkt-row__detail">
@@ -161,12 +174,12 @@ function Listings({ snapshot }: { snapshot: MarketSnapshot }) {
   );
   return (
     <>
-      <p className="mkt-group">Examples shown to AI Mode</p>
+      <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">Examples shown to AI Mode</p>
       <ol className="mkt-list">{examples.map(row)}</ol>
       {rest.length > 0 &&
         (all ? (
           <>
-            <p className="mkt-group">Also scored</p>
+            <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">Also scored</p>
             <ol className="mkt-list">{rest.map(row)}</ol>
           </>
         ) : (
@@ -199,7 +212,9 @@ function Phrases({
 }) {
   return (
     <>
-      <p className="mkt-group">Tags the top listings share, strongest first</p>
+      <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">
+        Tags the top listings share, strongest first
+      </p>
       <ol className="mkt-phrases">
         {phrases.map((p) => (
           <li className="mkt-phrase" key={p.phrase}>
@@ -260,8 +275,8 @@ export function MarketListingsPanel({
   const [view, setView] = useState<View>("listings");
   return (
     <aside className="mkt-panel" aria-label="Similar Etsy Listings">
-      <header className="mkt-head">
-        <h2 className="mkt-head__title">Similar Etsy Listings</h2>
+      <header className="grid gap-[2px]">
+        <h2 className="m-0 text-[17px] [text-wrap:balance]">Similar Etsy Listings</h2>
         {state.kind === "ready" && (
           <span className="mkt-head__meta">
             {state.snapshot.scored} scored from {state.snapshot.found} found · searched{" "}
@@ -274,7 +289,7 @@ export function MarketListingsPanel({
         <>
           {state.queries === null ? (
             <p className="mkt-queries mkt-queries--searching">
-              <span className="mkt-queries__label">
+              <span className="inline-flex items-center gap-[3px] mr-[2px] font-semibold [&_svg]:size-[10px]">
                 <MagnifyingGlassIcon weight="bold" aria-hidden="true" /> Choosing Etsy searches from
                 the brief…
               </span>

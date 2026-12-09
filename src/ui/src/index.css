@@ -885,12 +885,6 @@ button:not([class]):active:not(:disabled) {
   border-radius: var(--radius-md);
 }
 
-/* One output, so the tile is the panel rather than a lonely thumbnail in a
-   four-column grid. */
-.preview-grid--single .preview-grid__tiles {
-  grid-template-columns: 1fr;
-}
-
 /* — the large view — */
 .lightbox {
   position: fixed;
@@ -985,12 +979,6 @@ button:not([class]):active:not(:disabled) {
   max-width: none;
   max-height: none;
   object-fit: none;
-}
-
-.preview-grid__tiles {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-2);
 }
 
 .preview-grid__tile {
@@ -2991,14 +2979,6 @@ table.listings tbody tr:last-child td {
   opacity: 0;
 }
 
-.aiflow__nodes {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .aiflow__step {
   display: flex;
   align-items: center;
@@ -3183,13 +3163,6 @@ table.listings tbody tr:last-child td {
   transform: translateY(0);
 }
 
-.aiflow__tip-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .aiflow__tip-state {
   font-size: 10.5px;
   font-weight: 700;
@@ -3207,10 +3180,6 @@ table.listings tbody tr:last-child td {
 
 .aiflow__tip-state--failed {
   color: var(--color-danger);
-}
-
-.aiflow__tip-about {
-  color: color-mix(in srgb, var(--color-text) 72%, transparent);
 }
 
 .aiflow__tip-detail {
@@ -3257,17 +3226,6 @@ table.listings tbody tr:last-child td {
   font-size: 12px;
 }
 
-.mkt-head {
-  display: grid;
-  gap: 2px;
-}
-
-.mkt-head__title {
-  margin: 0;
-  font-size: 17px;
-  text-wrap: balance;
-}
-
 .mkt-head__meta {
   color: color-mix(in srgb, var(--color-text) 58%, transparent);
   font-size: 11px;
@@ -3281,19 +3239,6 @@ table.listings tbody tr:last-child td {
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
   font-size: 11px;
   line-height: 1.45;
-}
-
-.mkt-queries__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-right: 2px;
-  font-weight: 600;
-}
-
-.mkt-queries__label svg {
-  width: 10px;
-  height: 10px;
 }
 
 .mkt-query {
@@ -3344,13 +3289,6 @@ table.listings tbody tr:last-child td {
   outline-color: var(--color-bg);
 }
 
-.mkt-group {
-  margin: 4px 0 0;
-  color: color-mix(in srgb, var(--color-text) 58%, transparent);
-  font-size: 10.5px;
-  font-weight: 700;
-}
-
 .mkt-list,
 .mkt-phrases {
   display: grid;
@@ -3389,14 +3327,6 @@ table.listings tbody tr:last-child td {
   outline-offset: -2px;
 }
 
-.mkt-row__rank {
-  color: color-mix(in srgb, var(--color-text) 45%, transparent);
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
 .mkt-thumb {
   display: block;
   width: 40px;
@@ -3408,26 +3338,6 @@ table.listings tbody tr:last-child td {
 /* No image, or one that failed to load. */
 .mkt-thumb--none {
   background: var(--color-neutral-200);
-}
-
-.mkt-row__text {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.mkt-row__title {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.35;
-}
-
-.mkt-row--open .mkt-row__title {
-  -webkit-line-clamp: 3;
 }
 
 .mkt-row__shop,
@@ -3470,19 +3380,6 @@ table.listings tbody tr:last-child td {
   font-weight: 700;
 }
 
-.mkt-score {
-  display: grid;
-  gap: 3px;
-  justify-items: end;
-}
-
-.mkt-score__value {
-  color: var(--seo-ink);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .mkt-score__bar {
   display: block;
   width: 100%;
@@ -3497,17 +3394,6 @@ table.listings tbody tr:last-child td {
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--seo-purple), var(--seo-pink));
-}
-
-.mkt-row__caret {
-  width: 10px;
-  height: 10px;
-  color: color-mix(in srgb, var(--color-text) 40%, transparent);
-  transition: transform 150ms ease-out;
-}
-
-.mkt-row--open .mkt-row__caret {
-  transform: rotate(180deg);
 }
 
 .mkt-row__detail {
@@ -3945,28 +3831,6 @@ table.listings tbody tr:last-child td {
 .seo-tag-choice:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.seo-suggestion__count {
-  margin: 7px 0 0;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-  font-size: 10px;
-}
-
-.seo-suggestion__why {
-  margin-top: 7px;
-  color: color-mix(in srgb, var(--color-text) 58%, transparent);
-  font-size: 10.5px;
-}
-
-.seo-suggestion__why summary {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.seo-suggestion__why ul {
-  margin: 3px 0 6px;
-  padding-left: 16px;
 }
 
 /* — pricing table (Pricing tab) — */
@@ -4479,37 +4343,6 @@ table.listings tbody tr:last-child td {
   object-fit: contain;
 }
 
-.color-prints__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.color-prints__title {
-  font-weight: 700;
-  font-size: 14px;
-}
-
-.color-prints__why {
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: color-mix(in srgb, var(--color-text) 72%, transparent);
-  max-width: 62ch;
-}
-
-.color-prints__note {
-  margin-top: 4px;
-  font-size: 11px;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-}
-
-.color-prints__actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  flex: none;
-}
-
 /* The same body-face override `.add-panel .btn-like` applies: Caprasimo is
    for headings, not 12px row actions. */
 .color-prints__btn {
@@ -4789,30 +4622,6 @@ table.listings tbody tr:last-child td {
   font-size: 18px;
 }
 
-.modal-dialog__close {
-  cursor: pointer;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-  font-size: 16px;
-}
-
-.modal-dialog__close:hover {
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-}
-
-.modal-dialog__list {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-right: 2px;
-}
-
 .modal-design-row {
   display: flex;
   align-items: center;
@@ -4837,19 +4646,6 @@ table.listings tbody tr:last-child td {
   border-radius: var(--radius-sm);
   object-fit: cover;
   background: var(--color-neutral-200);
-}
-
-.modal-design-row__name {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.modal-design-row__file {
-  display: block;
-  font-size: 10.5px;
-  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
 
 /* The full design list for one target (interactions Part 2 §4): titled for
@@ -4892,20 +4688,6 @@ table.listings tbody tr:last-child td {
 
 .design-picker__row--on {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.design-picker__text {
-  flex: 1;
-  min-width: 0;
-}
-
-.design-picker__current {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-accent-700);
 }
 
 .modal-empty {
@@ -4998,11 +4780,6 @@ table.listings tbody tr:last-child td {
   font-size: 15px;
 }
 
-.dv-impacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .dv-eyebrow {
   font-size: 11px;
   font-weight: 700;
@@ -5150,13 +4927,6 @@ table.listings tbody tr:last-child td {
 .dv-row--drift .dv-block__label {
   min-height: 18px;
 }
-.dv-drift-mark {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-accent-700);
-}
 .dv-clamp {
   font-size: 13.5px;
   line-height: 1.5;
@@ -5207,22 +4977,12 @@ table.listings tbody tr:last-child td {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
-.dv-lens {
-  border-block: 1px solid var(--color-accent-300);
-  background: var(--color-accent-100);
-}
 .dv-lens__band {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
   align-items: baseline;
   padding: 10px 18px;
-}
-.dv-lens__verdict {
-  flex: 1;
-  min-width: 12em;
-  font-size: 14px;
-  font-weight: 600;
 }
 .dv-row--text .dv-cell {
   display: block;
@@ -5312,19 +5072,9 @@ table.listings tbody tr:last-child td {
   align-items: center;
   justify-content: space-between;
 }
-.dv-title {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.35;
-}
 .dv-price {
   font-size: 20px;
   font-weight: 700;
-}
-.dv-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
 }
 .dv-sw {
   display: flex;
@@ -5347,11 +5097,6 @@ table.listings tbody tr:last-child td {
   color: var(--color-danger-700);
 }
 
-.dv-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
 .dv-chip {
   font-size: 12px;
   padding: 2px 9px;
@@ -5496,10 +5241,6 @@ table.listings tbody tr:last-child td {
 }
 .dv-prices tr:last-child > * {
   border-bottom: 0;
-}
-.dv-up {
-  color: var(--color-accent-700);
-  font-weight: 700;
 }
 .dv-bad {
   color: var(--color-danger-700);
