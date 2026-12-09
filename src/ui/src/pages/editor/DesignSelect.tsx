@@ -68,7 +68,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
         </div>
         <button
           type="button"
-          className="design-row__change"
+          className="btn-link design-row__change text-xs"
           aria-label="Change preview design"
           aria-expanded={picking}
           onClick={() => setPicking((open) => !open)}
@@ -118,7 +118,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
           </div>
           <button
             type="button"
-            className="btn-like btn-like--ghost btn-sm"
+            className="btn btn-secondary btn-sm"
             onClick={() => input.current?.click()}
           >
             Upload a PNG to preview…

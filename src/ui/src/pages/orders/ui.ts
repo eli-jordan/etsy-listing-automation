@@ -4,10 +4,8 @@
 export const NAV_COUNT =
   "min-w-[20px] rounded-pill bg-accent px-[6px] py-0 text-center text-xs leading-[18px] font-bold text-bg";
 
-/** A quiet link or link-like button; LINK in the accent, at the size most of them use. */
-export const LINK_BASE =
-  "inline-flex cursor-pointer items-center gap-[4px] p-0 font-[inherit] leading-[inherit] no-underline [border:0] [background:none] hover:underline";
-export const LINK = `${LINK_BASE} text-sm font-semibold text-accent-700`;
+/** A link or link-like button, at the size most of them use. */
+export const LINK = "btn-link text-sm";
 
 /** The Next card: what the order needs now, above the timeline. The follow-ups' is a grid. */
 const NEXT_BOX =

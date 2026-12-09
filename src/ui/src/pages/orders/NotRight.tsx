@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LINK_BASE, READING_ACTION } from "./ui";
+import { READING_ACTION } from "./ui";
 
 const MENU_HEIGHT = 140;
 const PANEL =
@@ -26,7 +26,7 @@ export function NotRightMenu<T extends string>({
     <span className="relative ml-auto inline-block">
       <button
         type="button"
-        className={`${LINK_BASE} text-sm font-medium text-ink-soft`}
+        className="btn-link text-sm font-medium text-ink-soft"
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}

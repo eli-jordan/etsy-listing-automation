@@ -30,12 +30,7 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
         <SheetGrabber sheetRef={sheet} onDismiss={onClose} />
         <div className="modal-dialog__head">
           <h2 className="modal-dialog__title">{title}</h2>
-          <button
-            type="button"
-            className="cursor-pointer size-[28px] rounded-sm flex items-center justify-center text-ink-soft text-base [&:hover]:bg-ink-8 phone:[.design-picker_&]:size-[40px] phone:[.design-picker_&]:text-lg"
-            aria-label="Close"
-            onClick={onClose}
-          >
+          <button type="button" className="btn-icon" aria-label="Close" onClick={onClose}>
             ×
           </button>
         </div>

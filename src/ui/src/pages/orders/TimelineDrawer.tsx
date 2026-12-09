@@ -37,7 +37,7 @@ function TimelineSheet({ onClose, children }: { onClose: () => void; children: R
         <button
           ref={close}
           type="button"
-          className="absolute top-3 right-3 grid h-[32px] w-[32px] place-items-center rounded-pill p-0 text-lg text-text [background:var(--color-neutral-100)] [border:0]"
+          className="btn-icon absolute top-3 right-3"
           aria-label="Close the timeline"
           onClick={onClose}
         >

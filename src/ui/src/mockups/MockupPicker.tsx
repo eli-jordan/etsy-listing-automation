@@ -292,7 +292,7 @@ function chipClass(photo: boolean, on: boolean): string {
 
 function UseButton({ mode, onUse }: { mode: Props["mode"]; onUse: () => void }) {
   return (
-    <button type="button" className="btn-like btn-like--primary btn-sm" onClick={onUse}>
+    <button type="button" className="btn btn-primary btn-sm" onClick={onUse}>
       {mode === "order" ? "Use for this order" : "Use as proof mockup"}
     </button>
   );
@@ -359,11 +359,7 @@ function ChoicePreview({
       actions={
         <>
           {resetToListing !== null && (
-            <button
-              type="button"
-              className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-md leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
-              onClick={resetToListing}
-            >
+            <button type="button" className="btn-link text-md" onClick={resetToListing}>
               Reset to listing
             </button>
           )}

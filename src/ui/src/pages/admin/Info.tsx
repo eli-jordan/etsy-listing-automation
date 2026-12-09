@@ -74,7 +74,7 @@ export function Info({ field, info }: { field: string; info: InfoState }) {
           {isPhone && (
             <button
               type="button"
-              className="absolute top-[2px] right-[2px] grid h-[44px] w-[44px] place-items-center rounded-pill p-0 text-ink-soft [background:none] [border:0]"
+              className="btn-icon absolute top-[2px] right-[2px]"
               aria-label={`Close ${copy.title}`}
               onClick={() => info.toggle(field)}
             >

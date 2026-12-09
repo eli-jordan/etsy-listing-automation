@@ -89,12 +89,16 @@ function PrintsActions({
   if (own) {
     return (
       <>
-        <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm color-prints__btn"
+          onClick={onPickColour}
+        >
           Change
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onUseAutomatic}
         >
           Use automatic design
@@ -107,14 +111,14 @@ function PrintsActions({
       <>
         <button
           type="button"
-          className="btn-like btn-like--primary btn-sm color-prints__btn"
+          className="btn btn-primary btn-sm color-prints__btn"
           onClick={() => onChooseSlot(emptySlot)}
         >
           Choose design for {toneLabel(emptySlot)}
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onPickColour}
         >
           Select different design for {name}
@@ -123,7 +127,11 @@ function PrintsActions({
     );
   }
   return (
-    <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm color-prints__btn"
+      onClick={onPickColour}
+    >
       Select different design
     </button>
   );

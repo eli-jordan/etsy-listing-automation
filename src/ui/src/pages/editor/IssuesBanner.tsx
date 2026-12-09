@@ -132,7 +132,7 @@ function RowAction({
     return (
       <button
         type="button"
-        className="issue__fix"
+        className="btn-link issue__fix text-xs font-bold"
         aria-label={`Remove ${issue.where}`}
         onClick={() => onRemovePosition(target.template, target.placement)}
       >
@@ -141,13 +141,11 @@ function RowAction({
     );
   }
   if (issue.tab === activeTab)
-    return (
-      <span className="issue__fix text-ink-faint cursor-default [&:hover]:no-underline">Below</span>
-    );
+    return <span className="issue__fix text-xs font-bold text-ink-faint">Below</span>;
   return (
     <button
       type="button"
-      className="issue__fix"
+      className="btn-link issue__fix text-xs font-bold"
       aria-label={`Fix: ${issue.message}`}
       onClick={() => onJumpTo(issue.tab)}
     >

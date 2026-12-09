@@ -25,6 +25,12 @@
     font-size: 16px !important;
   }
 
+  /* An icon button is small to the eye but a finger's size to the touch. */
+  .btn-icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
   /* No double-tap-to-zoom wait on things that are tapped. */
   a,
   button,

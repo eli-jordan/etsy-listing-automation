@@ -107,7 +107,7 @@ export function InferenceSettings({
                 </p>
               </div>
               <button
-                className="ml-auto bg-transparent px-[3px] py-0 text-xl text-neutral-700 [border:0] phone:min-h-[44px] phone:min-w-[44px]"
+                className="btn-icon ml-auto"
                 aria-label="Close Advanced Marigold Settings"
                 onClick={close}
               >
@@ -183,7 +183,7 @@ export function InferenceSettings({
             </div>
             <footer className="flex items-center justify-between gap-[16px] border-t border-t-divider px-[24px] py-[18px] max-[600px]:px-[18px] max-[600px]:py-[14px] phone:sticky phone:bottom-0 phone:bg-bg phone:px-[18px] phone:pt-[12px] phone:pb-[calc(12px+env(safe-area-inset-bottom,0px))]">
               <button
-                className="inline-flex cursor-pointer items-center gap-[6px] bg-transparent p-0 text-accent-800 [border:0] [font:11px_var(--font-body)] phone:min-h-[44px] [&_svg]:size-[16px]"
+                className="btn-link gap-[6px] text-xs phone:min-h-[44px] [&_svg]:size-[16px]"
                 onClick={() => setDraft({ ...defaults })}
               >
                 <ArrowCounterClockwiseIcon />

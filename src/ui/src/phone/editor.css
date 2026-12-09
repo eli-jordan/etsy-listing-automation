@@ -165,7 +165,7 @@
     flex-direction: column;
   }
 
-  .head-more__list .action-link {
+  .head-more__list .btn-quiet {
     display: flex;
     justify-content: flex-start;
     width: 100%;
@@ -177,7 +177,7 @@
     text-decoration: none;
   }
 
-  .head-more__list .action-link svg {
+  .head-more__list .btn-quiet svg {
     width: 22px;
     height: 22px;
   }
@@ -259,7 +259,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .design-strip__panel-actions .btn-like {
+  .design-strip__panel-actions .btn {
     min-height: 40px;
   }
 
@@ -367,7 +367,7 @@
     transform: translateX(18px);
   }
 
-  .shade-picker .btn-like {
+  .shade-picker .btn {
     min-height: 36px;
   }
 
@@ -574,7 +574,7 @@
     align-items: stretch;
   }
 
-  .preview-actions .btn-like {
+  .preview-actions .btn {
     min-height: 40px;
   }
 
@@ -584,7 +584,7 @@
     font-size: var(--text-md);
   }
 
-  .add-media-sheet .loc-tmpl .btn-like {
+  .add-media-sheet .loc-tmpl .btn {
     min-height: 40px;
   }
 

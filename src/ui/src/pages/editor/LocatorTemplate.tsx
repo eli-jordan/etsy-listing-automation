@@ -145,7 +145,7 @@ function ColourMatrixBody({
       {missing.length > 1 && (
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm"
+          className="btn btn-secondary btn-sm"
           onClick={() => actions.onAddMissingColours(template)}
         >
           + Add all {missing.length} remaining colours
@@ -187,9 +187,7 @@ function FixedTemplateBody({
       </p>
       <button
         type="button"
-        className={
-          inListing ? "btn-like btn-like--ghost btn-sm" : "btn-like btn-like--primary btn-sm"
-        }
+        className={inListing ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
         onClick={() => onToggleTemplate(template.name, null)}
       >
         {inListing ? "Remove from listing" : "+ Add"}

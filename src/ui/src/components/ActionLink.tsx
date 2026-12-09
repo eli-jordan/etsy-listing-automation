@@ -12,7 +12,7 @@ export function ActionLink({
   children: ReactNode;
   tone?: "danger" | "done";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const classes = ["action-link", tone ? `action-link--${tone}` : "", className ?? ""]
+  const classes = ["btn-quiet", tone ? `btn-quiet--${tone}` : "", className ?? ""]
     .filter(Boolean)
     .join(" ");
   return (

@@ -27,13 +27,13 @@ export function OpenInMenu({ etsyListingId, printifyProductId, variant = "row" }
       {action ? (
         <button
           type="button"
-          className="action-link"
+          className="btn-quiet"
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
         >
           <ArrowSquareOutIcon aria-hidden="true" />
           Open in
-          <CaretDownIcon className="action-link__caret" weight="bold" aria-hidden="true" />
+          <CaretDownIcon className="btn-quiet__caret" weight="bold" aria-hidden="true" />
         </button>
       ) : (
         <button

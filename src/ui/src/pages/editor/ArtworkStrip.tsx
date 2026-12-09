@@ -279,7 +279,7 @@ export function ArtworkStrip({
           <div className="design-strip__panel-actions">
             <button
               type="button"
-              className="btn-like btn-like--ghost btn-sm"
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 setFinding(open);
                 onOpen(null);
@@ -287,7 +287,7 @@ export function ArtworkStrip({
             >
               Find a design…
             </button>
-            <label className="btn-like btn-like--ghost btn-sm">
+            <label className="btn btn-secondary btn-sm">
               Upload a PNG…
               <input
                 type="file"
@@ -431,7 +431,7 @@ function Slot({
         </div>
         <button
           type="button"
-          className="design-row__change"
+          className="btn-link design-row__change text-xs"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}

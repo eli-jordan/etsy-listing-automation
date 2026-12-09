@@ -40,7 +40,7 @@ export function WideDialog({
           {meta !== undefined && <span className="text-sm text-ink-soft">{meta}</span>}
           <button
             type="button"
-            className="ml-auto p-[4px] [border:0] text-lg leading-none text-inherit"
+            className="btn-icon ml-auto"
             aria-label="Close"
             onClick={onClose}
             ref={close}

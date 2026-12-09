@@ -207,10 +207,18 @@ export function VariantsTab({
 
           {hasShades && (
             <div className="shade-picker">
-              <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("dark")}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onlyShade("dark")}
+              >
                 Dark
               </button>
-              <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("light")}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onlyShade("light")}
+              >
                 Light
               </button>
               <span className="text-xs text-ink-faint">only these shades</span>

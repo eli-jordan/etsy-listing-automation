@@ -12,11 +12,7 @@ export function PositionControls({
   return (
     <span className="flex items-center gap-3 flex-none phone:[.adjust-screen_&]:justify-between">
       {positioning.fit !== null && (
-        <button
-          type="button"
-          className="btn-like btn-like--primary btn-sm"
-          onClick={positioning.fit}
-        >
+        <button type="button" className="btn btn-primary btn-sm" onClick={positioning.fit}>
           Fit within limits
         </button>
       )}
@@ -24,7 +20,7 @@ export function PositionControls({
       {positioning.reset !== null && (
         <button
           type="button"
-          className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-md leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-base"
+          className="btn-link text-md phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-base"
           disabled={positioning.reset.run === null}
           onClick={positioning.reset.run ?? undefined}
         >

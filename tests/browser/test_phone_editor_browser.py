@@ -213,7 +213,7 @@ def test_a_failed_action_from_the_more_sheet_shows_under_the_head(phone_page) ->
     _open_editor(page)
     page.get_by_role("button", name="More actions").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
-    sheet.locator(".action-link--danger").tap()
+    sheet.locator(".btn-quiet--danger").tap()
     sheet.wait_for(state="hidden")
     confirm = page.get_by_role("dialog")
     confirm.get_by_role("button").filter(has_text="elet").last.tap()

@@ -14,7 +14,7 @@ import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
 import { workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
-import { BUYER_TINT, LINK_BASE, LOCKED, MESSAGE, REFUSED } from "./ui";
+import { BUYER_TINT, LOCKED, MESSAGE, REFUSED } from "./ui";
 import { OrderStatusTag } from "./OrderStatusTag";
 
 /** The dialog's two columns, or the phone sheet's one with the versions first; a phone on its
@@ -322,10 +322,7 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
         )}
         <figcaption>
           Style ·{" "}
-          <Link
-            className={`${LINK_BASE} text-xs font-semibold text-accent-700`}
-            to={`/listings/${encodeURIComponent(order.listing)}`}
-          >
+          <Link className="btn-link text-xs" to={`/listings/${encodeURIComponent(order.listing)}`}>
             set on the listing
           </Link>
         </figcaption>

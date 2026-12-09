@@ -8,8 +8,7 @@ export const VAR =
   "rounded-[4px] bg-accent-100 px-[5px] py-0 font-[ui-monospace,Consolas,monospace] text-sm text-accent-800";
 
 /** A text button; add the font size it takes, `text-[length:inherit]` for its parent's. */
-export const LINK =
-  "inline-flex cursor-pointer items-center gap-[4px] [border:0] [background:none] p-0 font-[inherit] leading-[inherit] font-semibold [font-variant:inherit] whitespace-nowrap text-accent-700 hover:not-disabled:underline disabled:cursor-not-allowed disabled:opacity-40";
+export const LINK = "btn-link";
 
 /** A dashed drop zone; add its padding. */
 export const DROP =

@@ -13,8 +13,7 @@ const OPT_ON = `${OPT} cursor-default text-[#fff] [background:var(--color-accent
 const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-faint`;
 const THUMB =
   "flex h-[64px] w-[64px] flex-none items-center justify-center overflow-hidden rounded-sm [&_img]:h-full [&_img]:w-full [&_img]:object-cover";
-const SUMMARY_BUTTON =
-  "btn-like btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
+const SUMMARY_BUTTON = "btn btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
 const TODO = "design-source__todo font-semibold text-accent-700";
 
 const HINTS: Record<ListingDetail["kind"], string> = {
@@ -132,7 +131,7 @@ export function CustomSummary({
       </div>
       <button
         type="button"
-        className={started ? SUMMARY_BUTTON : `${SUMMARY_BUTTON} btn-like--primary`}
+        className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
         onClick={onOpen}
       >
         {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}

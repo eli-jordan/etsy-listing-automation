@@ -249,7 +249,7 @@ function OpenInLinks({
     <>
       {etsyListingId !== null && etsyListingId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={etsyListingUrl(etsyListingId)}
           target="_blank"
           rel="noreferrer"
@@ -260,7 +260,7 @@ function OpenInLinks({
       )}
       {printifyProductId !== null && printifyProductId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={printifyProductUrl(printifyProductId)}
           target="_blank"
           rel="noreferrer"
