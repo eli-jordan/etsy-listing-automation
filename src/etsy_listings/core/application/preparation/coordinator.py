@@ -81,8 +81,6 @@ class Preparations:
         self._active: set[str] = set()
         self.worker_slot = WorkerSlot()
         self._futures: list[Future[Any]] = []
-        self._gpu_busy = False
-        self._cpu_busy = False
         self.execution = Execution(self)
 
     @property

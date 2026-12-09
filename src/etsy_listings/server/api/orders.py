@@ -20,6 +20,7 @@ from etsy_listings.core.application.orders import (
 )
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
@@ -118,7 +119,7 @@ def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> Or
     """The version strip: only at Pick a proof or Review revision (interactions, *Design and
     versions*); a version the order doesn't have is refused too."""
     store = OrderStore(app_state.workspace(request))
-    transitions.version_picked(store, receipt, version=body.version, at=_now())
+    transitions.version_picked(store, receipt, version=body.version, at=utc_now())
     return order_page(store.workspace, receipt)
 
 
@@ -132,7 +133,7 @@ def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> Or
 def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
     """The Mockup dialog: this order's own template and position."""
     store = OrderStore(app_state.workspace(request))
-    seller_actions.set_mockup(store, receipt, body, at=_now())
+    seller_actions.set_mockup(store, receipt, body, at=utc_now())
     return order_page(store.workspace, receipt)
 
 
@@ -143,7 +144,7 @@ def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
 def reset_mockup(request: Request, receipt: int) -> OrderPage:
     """*Reset to listing*: the order uses the listing's proof mockup again."""
     store = OrderStore(app_state.workspace(request))
-    seller_actions.set_mockup(store, receipt, None, at=_now())
+    seller_actions.set_mockup(store, receipt, None, at=utc_now())
     return order_page(store.workspace, receipt)
 
 
@@ -163,7 +164,7 @@ def reclassify_message(
     has moved past the reply, only the reading is corrected and the order stays."""
     workspace = app_state.workspace(request)
     value = body.classification
-    readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=_now())
+    readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=utc_now())
     return order_page(workspace, receipt)
 
 
@@ -184,7 +185,7 @@ def set_message_kind(
     any send. A re-tag makes a follow-up the message marked sent due again; a custom message's
     move stays and the timeline says so (ADR-0070)."""
     workspace = app_state.workspace(request)
-    readings.read_as_seller(workspace, receipt, "sent", body.kind, message=message, at=_now())
+    readings.read_as_seller(workspace, receipt, "sent", body.kind, message=message, at=utc_now())
 
 
 @router.post(
@@ -207,7 +208,7 @@ def record_reading(
         message=message,
         value=body.value,
         note=body.note,
-        at=_now(),
+        at=utc_now(),
     )
     return RecordedReading(vocabulary=vocabulary, value=body.value)
 
@@ -231,7 +232,7 @@ def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPag
         workspace,
         receipt,
         job=body.job,
-        at=_now(),
+        at=utc_now(),
         notes=body.notes,
         budget=body.budget,
         models=body.models,
@@ -248,7 +249,7 @@ def make_extra_revision(request: Request, receipt: int) -> OrderPage:
     """**Make it anyway** on an extra revision request: queues the edit on the change notes the
     buyer's request was classified with, as an automatic revision would."""
     store = OrderStore(app_state.workspace(request))
-    seller_actions.make_extra_revision(store, receipt, at=_now())
+    seller_actions.make_extra_revision(store, receipt, at=utc_now())
     return order_page(store.workspace, receipt)
 
 
@@ -264,7 +265,7 @@ async def supply_print_file(request: Request, receipt: int, image: UploadFile) -
     checked like the app's own, and the Printify order follows when it passes."""
     workspace = app_state.workspace(request)
     data = await image.read()
-    await run_in_threadpool(fulfilment.supply_print_file, workspace, receipt, data, at=_now())
+    await run_in_threadpool(fulfilment.supply_print_file, workspace, receipt, data, at=utc_now())
     return await run_in_threadpool(order_page, workspace, receipt)
 
 
@@ -277,7 +278,7 @@ def request_print_file_run(request: Request, receipt: int) -> OrderPage:
     """**Fix with an agent**: a job, sent into the order's T3 thread, that only makes a print
     file from the approved design; the file it supplies is checked at once."""
     workspace = app_state.workspace(request)
-    design_runs.request_print_file(workspace, receipt, at=_now())
+    design_runs.request_print_file(workspace, receipt, at=utc_now())
     return order_page(workspace, receipt)
 
 
@@ -292,7 +293,7 @@ def print_anyway(request: Request, receipt: int) -> OrderPage:
     """**Print anyway**: the print file that failed its checks goes to Printify as it is; the
     timeline records the override."""
     workspace = app_state.workspace(request)
-    fulfilment.print_anyway(workspace, receipt, at=_now())
+    fulfilment.print_anyway(workspace, receipt, at=utc_now())
     return order_page(workspace, receipt)
 
 
@@ -301,7 +302,7 @@ def retry_order(request: Request, receipt: int) -> OrderPage:
     """**Retry now** on a blocked order: back to its step, its run queued again for the
     ``design_runs`` job, which starts it within a minute."""
     workspace = app_state.workspace(request)
-    design_runs.retry(workspace, receipt, at=_now())
+    design_runs.retry(workspace, receipt, at=utc_now())
     return order_page(workspace, receipt)
 
 
@@ -317,7 +318,7 @@ def retry_order(request: Request, receipt: int) -> OrderPage:
 def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
     """Finish a run that stopped to ask and carried on in its T3 thread, on what it saved."""
     workspace = app_state.workspace(request)
-    design_runs.finish_resumed(workspace, receipt, run, at=_now())
+    design_runs.finish_resumed(workspace, receipt, run, at=utc_now())
     return order_page(workspace, receipt)
 
 
@@ -376,7 +377,3 @@ def _order_image(request: Request, receipt: int, path: str) -> Path:
     if not image.is_file():
         raise HTTPException(status_code=404, detail=f"order {receipt} has no picture {path!r}")
     return image
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)

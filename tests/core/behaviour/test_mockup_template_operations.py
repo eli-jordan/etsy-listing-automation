@@ -30,7 +30,6 @@ from etsy_listings.core.application.mockup_templates import (
     positioned_listings,
     read_config,
     save_calibration,
-    save_config,
     saved_preview,
     scaled,
     template_photo,
@@ -52,6 +51,7 @@ from etsy_listings.core.render.config import (
     SingleTemplate,
 )
 from etsy_listings.core.render.io import load_design, load_template_base
+from etsy_listings.core.workspace.calibration import CalibrationStore
 from etsy_listings.core.workspace.template_state import TemplateConfigMissingError
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
@@ -141,8 +141,8 @@ class TestOverview:
             p.model_copy(update={"colour": c})
             for p, c in zip(config.placements, colours, strict=False)
         ]
-        save_config(
-            workspace, "colour-chart-01", config.model_copy(update={"placements": placements})
+        CalibrationStore(workspace).write_config(
+            "colour-chart-01", config.model_copy(update={"placements": placements})
         )
         assert _overview(workspace, "colour-chart-01").status_reason == reason
 
@@ -251,7 +251,7 @@ class TestConfig:
                 )
             }
         )
-        save_config(workspace, "flat-lay-01", moved)
+        CalibrationStore(workspace).write_config("flat-lay-01", moved)
         again = read_config(workspace, "flat-lay-01")
         assert again.config == moved
         assert again.modified_at.timestamp() == pytest.approx(
@@ -262,13 +262,6 @@ class TestConfig:
         _folder(workspace, "fresh", "black.png")
         with pytest.raises(TemplateConfigMissingError, match=r"no template.yaml for 'fresh'"):
             read_config(workspace, "fresh")
-
-    def test_saving_needs_a_template_to_save_into(self, workspace: Workspace) -> None:
-        with pytest.raises(MissingError, match="no template"):
-            save_config(
-                workspace, "nope", SingleTemplate(renderer={"type": "photo-warp"}, bounding_box=BOX)
-            )
-        assert not (workspace.root / "mockup-templates" / "nope").exists()
 
     def test_a_calibration_save_cannot_change_the_kind(self, workspace: Workspace) -> None:
         before = workspace.template_config_file("flat-lay-01").read_bytes()

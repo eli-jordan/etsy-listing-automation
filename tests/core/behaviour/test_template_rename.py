@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from etsy_listings.core.application import template_rename as template_rename_module
 from etsy_listings.core.application.refusals import (
     TemplateNameTakenError,
 )
@@ -34,6 +33,7 @@ from etsy_listings.core.engine.run import preview_listing
 from etsy_listings.core.engine.stages.etsy_media import IMAGE_IDS_KEY, EtsyMediaStage
 from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.errors import ConflictError, MissingError
+from etsy_listings.core.workspace import atomic
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -280,7 +280,7 @@ def test_a_file_held_open_refuses_with_nothing_changed(
         raise PermissionError
 
     monkeypatch.setattr(Path, "rename", held_open)
-    monkeypatch.setattr(template_rename_module, "REPLACE_BACKOFF_SECONDS", 0)
+    monkeypatch.setattr(atomic, "REPLACE_BACKOFF_SECONDS", 0)
 
     with pytest.raises(ConflictError):
         _rename(workspace, records)

@@ -5,7 +5,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +50,7 @@ from etsy_listings.core.backup.repository import (
     Snapshot,
 )
 from etsy_listings.core.backup.state import BackupState, BackupStateStore, RunRecord
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.settings import BackupSettings
 from etsy_listings.core.errors import ConflictError, MissingError, UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -66,15 +67,11 @@ class RestoreBusyError(ConflictError):
         super().__init__("A restore is already running; stop it or wait for it to end.")
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(frozen=True)
 class BackupEnvironment:
     home: Path | None = None
     restic: OpenRepository | None = None
-    now: Callable[[], datetime] = _utc_now
+    now: Callable[[], datetime] = utc_now
 
 
 class BackupCoordinator:
