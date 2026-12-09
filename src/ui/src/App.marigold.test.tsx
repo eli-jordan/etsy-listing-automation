@@ -101,7 +101,7 @@ describe("App Marigold workflow", () => {
     fireEvent.click(button);
     await screen.findByRole("alert");
     expect(server.jobs).toEqual([]);
-    expect(screen.getByRole("alert")).toHaveTextContent("Template changed elsewhere");
+    expect(screen.getByRole("alert")).toHaveTextContent("stale");
     fireEvent.click(screen.getByRole("button", { name: "Reload template" }));
     await waitFor(() => expect(sent("/tee/config")).toBe(3)); // read, refused PUT, read
   });

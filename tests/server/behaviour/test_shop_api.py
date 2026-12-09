@@ -87,7 +87,7 @@ def test_a_save_returns_the_new_revision_for_the_next_one(
 @pytest.mark.parametrize(
     ("kind", "status", "errors"), [("stale", 412, []), ("invalid", 422, ["renewal"])]
 )
-def test_a_refused_save_answers_its_kind_and_patch_paths_and_writes_nothing(
+def test_a_refused_save_answers_its_status_and_patch_paths_and_writes_nothing(
     client: TestClient, workspace_root: Path, kind: str, status: int, errors: list[str]
 ) -> None:
     original = shop_bytes(workspace_root)
@@ -97,8 +97,8 @@ def test_a_refused_save_answers_its_kind_and_patch_paths_and_writes_nothing(
         "/api/admin/shop", json={"renewal": "weekly"}, headers={"If-Match": revision}
     )
 
-    assert refused.status_code == status
-    assert (refused.json()["kind"], list(refused.json()["field_errors"])) == (kind, errors)
+    assert (refused.status_code, list(refused.json()["field_errors"])) == (status, errors)
+    assert refused.json()["detail"]
     assert shop_bytes(workspace_root) == original
 
 

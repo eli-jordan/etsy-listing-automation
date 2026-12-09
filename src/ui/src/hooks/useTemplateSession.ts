@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { getTemplateConfig, saveTemplateConfig, TemplateConflictError } from "../api/calibrator";
+import { ApiError } from "../api/client";
+import { getTemplateConfig, saveTemplateConfig } from "../api/calibrator";
 import {
   cancelPreparation,
   getPreparation,
@@ -123,7 +124,9 @@ const NO_EDITS: MaskEdit[] = [];
 const NO_LABELS: string[] = [];
 
 function saveFailure(e: unknown): Extract<TemplateSaveState, { message: string }> {
-  if (e instanceof TemplateConflictError) return { kind: "conflict", message: e.message };
+  // A 409 or 412: the template changed elsewhere, so reload before saving.
+  if (e instanceof ApiError && (e.status === 409 || e.status === 412))
+    return { kind: "conflict", message: e.message };
   return { kind: "failed", message: e instanceof Error ? e.message : "Save failed" };
 }
 

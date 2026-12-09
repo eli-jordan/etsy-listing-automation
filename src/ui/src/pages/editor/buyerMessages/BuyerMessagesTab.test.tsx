@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/client";
 import type { CustomListing } from "../../../api/customListings";
 import * as api from "../../../api/listingMessages";
 import * as files from "../../../api/messageFiles";
@@ -346,7 +347,7 @@ describe("Buyer messages tab", () => {
 
   it("says a stale file write overwrote nothing, and reloads", async () => {
     vi.spyOn(files, "saveMessageFile").mockRejectedValue(
-      new files.MessageFileError("reminder-friendly.md changed on disk, nothing overwritten", true),
+      new ApiError(412, "reminder-friendly.md changed on disk, nothing overwritten"),
     );
     await openTab();
     edit(/Reminder/);

@@ -491,7 +491,7 @@ describe("Currency", () => {
   });
 
   it("stays open with the error when the save fails", async () => {
-    save.mockRejectedValueOnce(new shopApi.ShopApiError("could not save shop.yaml"));
+    save.mockRejectedValueOnce(new Error("could not save shop.yaml"));
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByLabelText(/prices won't be converted/));
     await userEvent.click(within(dialog).getByRole("button", { name: "Change to EUR" }));

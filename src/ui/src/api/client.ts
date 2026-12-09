@@ -131,10 +131,6 @@ export async function dataOrNull<T>(
   }
 }
 
-/** The client before the one error path: failures come back as `error`. Being retired area
- * by area in favour of `client`. */
-export const api = createClient<paths>({ baseUrl: "" });
-
 export type Widened<T> = T extends readonly (infer Item)[]
   ? Widened<Item>[]
   : T extends object
@@ -151,32 +147,4 @@ export function withTuples<T>(data: Widened<T>): T {
  * sends a `FormData` as it is and the browser sets the boundary. */
 export function formBody<Body>(form: FormData): Body {
   return form as unknown as Body;
-}
-
-export function detailMessage(error: unknown, fallback: string): string {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  return typeof detail === "string" ? detail : fallback;
-}
-
-/** What an `api` call answers: `data` on success, `error` (the body) otherwise. */
-export interface Answer<T> {
-  data?: T;
-  error?: unknown;
-  response: Response;
-}
-
-type Failure = new (message: string) => Error;
-
-/**
- * The data of a successful answer, for a module whose failures are `Failure`.
- * Anything else throws `Failure` with `message`, or with the server's `detail`
- * when it sent one and `detail` is set.
- */
-export function dataOr(Failure: Failure, { detail = false } = {}) {
-  return function data<T>(answer: Answer<T>, message: string): T {
-    if (answer.error || !answer.data) {
-      throw new Failure(detail ? detailMessage(answer.error, message) : message);
-    }
-    return answer.data;
-  };
 }
