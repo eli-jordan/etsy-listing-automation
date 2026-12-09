@@ -22,7 +22,7 @@ from etsy_listings.core.application.ai.readiness import (
     current_providers,
     unready_reason,
 )
-from etsy_listings.core.application.ai.t3_provider import T3Entry, T3Provider, t3_providers
+from etsy_listings.core.application.ai.t3_provider import T3Provider, t3_providers
 from etsy_listings.core.workspace.layout import (
     BRIEF_PROMPT_FILE,
     MARKET_QUERIES_PROMPT_FILE,
@@ -184,8 +184,8 @@ def test_the_default_providers_are_codex_then_claude_then_grok(workspace: Worksp
     providers = current_providers(t3_providers, workspace)
 
     assert isinstance(providers, tuple)
-    assert [p.entry for p in providers if isinstance(p, T3Provider)] == [
-        T3Entry("codex", "gpt-6.2-sol"),
-        T3Entry("claudeAgent", "claude-opus-5-5"),
-        T3Entry("cursor", "grok-4.7"),
+    assert [(p.entry.name, p.entry.model) for p in providers if isinstance(p, T3Provider)] == [
+        ("codex", "gpt-6.2-sol"),
+        ("claudeAgent", "claude-opus-5-5"),
+        ("cursor", "grok-4.7"),
     ]

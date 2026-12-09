@@ -223,8 +223,7 @@ Local commands are reached through one injected host, `core/ai/host.py`.
 `CliHost` adds `run_managed`, the process-tree owner in `ai/process.py`.
 `LOCAL_CLI_HOST` is the machine itself, through `shutil.which`,
 `subprocess.run` and `run_managed`, adding no policy of its own. `t3_providers`
-passes one to the `T3Client` every AI task waits through, and `ModelDiscovery`
-takes one at construction. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
+passes one to the `T3Client` every AI task waits through. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
 with the rest of what choosing a backend asks: whether this is Windows,
 whether prompt_toolkit can draw, and how a plain line is read. Its two-step
 fzf lookup (`shutil.which`, then cygwin's `sh.exe` beside `cygpath`) asks
@@ -606,10 +605,10 @@ proposals and batch records persist on disk. There is no run-history recorder.
 
 The AI runner optionally drafts an empty brief, extracts three buyer queries,
 researches comparable Etsy listings, then generates and validates a proposal.
-`settings.yaml`'s ordered `ai.providers` configures enabled providers and each
-provider's model and effort for all tasks (ADR-0056); each becomes a T3 entry
-(*AI tasks in T3 Code* below). Missing AI settings use Codex, Claude and Grok at
-their default models; omitted providers are off. The factory captures entries
+`settings.yaml`'s ordered `ai.providers` lists T3 entries for all tasks (ADR-0056):
+each holds a T3 provider instance id (`name`), `enabled`, a `model` and the model
+`options` passed as `--option` (*AI tasks in T3 Code* below). Missing AI settings use
+Codex, Claude and Grok at their default models; omitted providers are off. The factory captures entries
 before scheduling a run, so edits affect subsequent runs and readiness checks,
 while repairs and fallback keep their captured preferences. A turn that fails,
 stops to ask, or finds T3 Code stopped lets the next entry try. There is one
@@ -628,18 +627,7 @@ rather than new garment facts (ADR-0044). The runner may save an automatically
 drafted brief after rechecking that it is still empty; SEO suggestions enter
 the listing through the seller's acceptance workflow (ADR-0003).
 
-The server owns one advisory `ai/discovery.ModelDiscovery` instance. Construction
-starts no thread. The lifespan starts a background discovery attempt and cancels
-it on shutdown, waiting at most six seconds. Startup can serve the dashboard
-while that attempt is running. Startup, 30-minute cache expiry and explicit
-Refresh read the installed Codex/Grok model catalogs; Claude uses pinned ids.
-One refresh shares a 15-second monotonic probe budget across both CLIs and uses
-the generation adapters' managed process-tree runner, with at most five further
-seconds for cleanup. The cache lock covers state publication, never a process
-wait. Concurrent catalog reads retain successful choices with an in-progress
-status instead of queuing behind the probe. Failed discovery retains earlier
-catalog values and reports the failure. It never validates or rewrites preferences.
-The shared process owner ends remaining descendants on launcher completion,
+The process owner (`ai/process.py`) ends remaining descendants on launcher completion,
 timeout or cancellation and drains its pipe readers before returning. On
 Windows 10 or later, process creation atomically assigns an unnamed,
 non-inherited kill-on-close Job Object through `PROC_THREAD_ATTRIBUTE_JOB_LIST`;
@@ -648,9 +636,10 @@ job's active-process count within the same five-second allowance. POSIX uses
 a new session and observes exit with `waitid(WNOWAIT)`, retaining the unreaped
 leader until group termination so its PID/PGID cannot be reused. Children must
 remain in that process group on POSIX. Platform details stay inside the
-process owner; discovery and generation use the same public runner
+process owner; the waiting `t3` and Real-ESRGAN use the same public runner
 (ADR-0056, ADR-0057).
-Admin retains stale saved model/effort choices and warns without blocking runs.
+Admin offers a fixed model list per provider; a saved model outside it is kept, passed
+as it is, and warned about without blocking runs.
 Invalid saved settings become the coordinator's `AiNotReadyError` refusal before a
 run is registered. Listing readiness and run start report the same file/key
 detail; batch readiness carries that detail and a correction remedy while
@@ -670,10 +659,12 @@ and 2 an agent waiting for an answer. Validation stays the app's: the one repair
 reasons, since the thread holds the first answer. The waiting `t3` runs under
 `run_managed`, so a timeout or Stop kills it and its `node` child.
 
-Each saved provider maps to its T3 entry: `codex` to provider `codex` (default model
-`gpt-6.2-sol`, effort as `reasoningEffort`), `claude` to `claudeAgent`
-(`claude-opus-5-5`, effort as `effort`) and `grok` to `cursor`, T3 Code's Grok Build
-(`grok-4.7`, `reasoningEffort`). A saved model is passed as it is.
+Rows saved in the retired CLI shape (`name: codex|claude|grok`, optional `model` and
+`effort`) load as their T3 entries, and Admin's next save writes the new shape:
+`codex` stays provider `codex` (default model `gpt-6.2-sol`, effort as the
+`reasoningEffort` option), `claude` becomes `claudeAgent` (`claude-opus-5-5`, effort as
+`effort`) and `grok` becomes `cursor`, T3 Code's Grok Build (`grok-4.7`,
+`reasoningEffort`). A saved model is kept as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on

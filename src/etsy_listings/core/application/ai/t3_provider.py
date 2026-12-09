@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from functools import cache
 from typing import Final
 
@@ -29,38 +29,6 @@ from etsy_listings.core.ai.providers import AiProvider
 from etsy_listings.core.clients.t3 import T3Client, T3Projects, ThreadRun, ThreadStart, Wait
 from etsy_listings.core.config.settings import AiProviderSettings, Settings
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-@dataclass(frozen=True)
-class T3Entry:
-    """One fallback entry: a T3 provider instance, its model and its model options."""
-
-    provider: str
-    model: str
-    options: Mapping[str, str] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class _CliDefaults:
-    provider: str
-    model: str
-    effort_option: str
-
-
-CLI_ENTRIES: Final[dict[str, _CliDefaults]] = {
-    "codex": _CliDefaults("codex", "gpt-6.2-sol", "reasoningEffort"),
-    "claude": _CliDefaults("claudeAgent", "claude-opus-5-5", "effort"),
-    "grok": _CliDefaults("cursor", "grok-4.7", "reasoningEffort"),
-}
-"""Each provider CLI's T3 provider instance, the model an "Account default" entry runs, and
-the model option its reasoning effort becomes (T3 Code calls Grok Build ``cursor``)."""
-
-
-def t3_entry(provider: AiProviderSettings) -> T3Entry:
-    defaults = CLI_ENTRIES[provider.name]
-    options = {} if provider.effort is None else {defaults.effort_option: provider.effort}
-    return T3Entry(defaults.provider, provider.model or defaults.model, options)
-
 
 NO_PROJECT: Final = (
     "this workspace has no T3 Code project; set it up in Admin, Custom designs, Design agent"
@@ -85,7 +53,7 @@ def design_image_words(task: ProviderTask) -> str:
 
 @dataclass(frozen=True)
 class T3Provider:
-    entry: T3Entry
+    entry: AiProviderSettings
     project: str
     client: T3Client
     ready: Callable[[], ProviderReadiness]
@@ -107,19 +75,19 @@ class T3Provider:
             start = ThreadStart(
                 self.project,
                 task.prompt_text + design_image_words(task),
-                provider=self.entry.provider,
+                provider=self.entry.name,
                 model=self.entry.model,
                 options=self.entry.options,
                 title=task.title or None,
             )
             return self._result(self.client.start_and_wait(start, wait))
         if repair.thread_id is None:
-            raise ProviderUnavailableError(self.entry.provider, "T3 named no thread to repair in")
+            raise ProviderUnavailableError(self.entry.name, "T3 named no thread to repair in")
         message = build_repair_prompt(repair.reasons)
         return self._result(self.client.send_and_wait(repair.thread_id, message, wait))
 
     def _result(self, run: ThreadRun) -> RawProviderResult:
-        name = self.entry.provider
+        name = self.entry.name
         if run.outcome == "completed":
             raw = (run.reply or "") if run.output is None else json.dumps(run.output)
             return RawProviderResult(provider=name, raw_output=raw, thread_id=run.thread_id)
@@ -141,7 +109,7 @@ def t3_providers(
     ready = cache(lambda: project_readiness(projects, project))
     client = T3Client(host)
     return tuple(
-        T3Provider(t3_entry(provider), project, client, ready)
+        T3Provider(provider, project, client, ready)
         for provider in settings.ai.providers
         if provider.enabled
     )

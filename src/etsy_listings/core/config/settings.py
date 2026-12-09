@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import (
     BaseModel,
@@ -13,6 +13,7 @@ from pydantic import (
     ValidationInfo,
     ValidatorFunctionWrapHandler,
     field_validator,
+    model_validator,
 )
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
@@ -57,27 +58,71 @@ DEFAULT_RUN_LIMIT_MINUTES = 20
 15-minute maximum need 45, within the 60-minute maximum."""
 
 
-ProviderName = Literal["codex", "claude", "grok"]
-PROVIDER_NAMES: tuple[ProviderName, ...] = ("codex", "claude", "grok")
+@dataclass(frozen=True)
+class ProviderCli:
+    """A provider CLI ``ai.providers`` once named, as the T3 entry it reads as."""
+
+    provider: str
+    model: str
+    """What an entry that left the model to the CLI's account runs."""
+    effort_option: str
+    """The T3 model option a saved ``effort`` becomes."""
+
+
+PROVIDER_CLIS: Final[dict[str, ProviderCli]] = {
+    "codex": ProviderCli("codex", "gpt-6.2-sol", "reasoningEffort"),
+    "claude": ProviderCli("claudeAgent", "claude-opus-5-5", "effort"),
+    "grok": ProviderCli("cursor", "grok-4.7", "reasoningEffort"),
+}
+"""``codex``, ``claude`` and ``grok`` entries, with an optional ``model`` and ``effort``,
+load as T3 entries (T3 Code calls Grok Build ``cursor``); the Admin page writes the new
+shape on its next save. docs/architecture.md, *AI tasks in T3 Code*, has the mapping."""
+
+
+def from_provider_cli(row: object) -> object:
+    """``row`` as a T3 entry, when it is an ``ai.providers`` row of the CLI shape."""
+    if not isinstance(row, dict) or row.get("name") not in PROVIDER_CLIS:
+        return row
+    cli = PROVIDER_CLIS[row["name"]]
+    if row["name"] == cli.provider and row.get("model") is not None and "effort" not in row:
+        return row
+    entry = {key: value for key, value in row.items() if key != "effort"}
+    entry["name"] = cli.provider
+    entry["model"] = row.get("model") or cli.model
+    if row.get("effort") is not None:
+        entry["options"] = {**row.get("options", {}), cli.effort_option: row["effort"]}
+    return entry
+
+
+def provider_cli_shaped(row: object) -> bool:
+    return from_provider_cli(row) is not row
 
 
 class AiProviderSettings(BaseModel):
-    """One provider's preferences for every task."""
+    """One fallback entry for every task: a T3 Code provider instance, its model and the
+    model's options."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    name: ProviderName
+    name: str = Field(min_length=1)
+    """The T3 provider instance id, such as ``claudeAgent`` or ``codex``."""
     enabled: bool = True
-    model: str | None = Field(None, min_length=1)
-    effort: str | None = Field(None, min_length=1)
+    model: str = Field(min_length=1)
+    options: dict[str, str] = Field(default_factory=dict)
+    """Passed as ``--option key=value``, such as ``effort: high``."""
+
+    _from_provider_cli = model_validator(mode="before")(from_provider_cli)
+
+
+DEFAULT_PROVIDERS: Final = tuple(
+    AiProviderSettings(name=cli.provider, model=cli.model) for cli in PROVIDER_CLIS.values()
+)
 
 
 class AiSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    providers: tuple[AiProviderSettings, ...] = Field(
-        default_factory=lambda: tuple(AiProviderSettings(name=name) for name in PROVIDER_NAMES)
-    )
+    providers: tuple[AiProviderSettings, ...] = DEFAULT_PROVIDERS
 
     step_limit_minutes: int = Field(
         DEFAULT_STEP_LIMIT_MINUTES, ge=MIN_STEP_LIMIT_MINUTES, le=MAX_STEP_LIMIT_MINUTES
