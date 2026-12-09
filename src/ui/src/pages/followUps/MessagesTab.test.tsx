@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as followUpsApi from "../../api/followUps";
 import type { FollowUpMessages, FollowUpPreview } from "../../api/followUps";
+import * as files from "../../api/messageFiles";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { FOLLOW_UPS } from "../../test/customDesigns";
@@ -35,7 +36,18 @@ function file(
   text: string,
   ref = `common-copy/follow_up_messages/${kind}.md`,
 ): FollowUpMessages["files"][number] {
-  return { ref, title, summary: null, kinds: [kind], text, revision: "absent" };
+  return {
+    ref,
+    title,
+    summary: null,
+    targets: [],
+    kinds: [kind],
+    body: text,
+    revision: "absent",
+    default_body: null,
+    edited: false,
+    used_by_others: 0,
+  };
 }
 
 const HOLIDAY = file(
@@ -127,7 +139,7 @@ describe("MessagesTab", () => {
   });
 
   it("edits the text with placeholder chips and saves it to its common-copy file", async () => {
-    const saved = vi.spyOn(followUpsApi, "saveFollowUpFile").mockResolvedValue({
+    const saved = vi.spyOn(files, "saveMessageFile").mockResolvedValue({
       ...file("shipped", "Shipped", "Hello {buyer_first_name}"),
       revision: "r2",
     });
@@ -140,9 +152,12 @@ describe("MessagesTab", () => {
 
     await waitFor(() =>
       expect(saved).toHaveBeenCalledWith(
-        "common-copy/follow_up_messages/shipped.md",
+        "follow-ups",
+        expect.objectContaining({
+          ref: "common-copy/follow_up_messages/shipped.md",
+          revision: "absent",
+        }),
         "Hello {buyer_first_name}",
-        "absent",
       ),
     );
     expect(save).not.toHaveBeenCalled();
@@ -153,7 +168,7 @@ describe("MessagesTab", () => {
   });
 
   it("says why a save to the file was refused", async () => {
-    vi.spyOn(followUpsApi, "saveFollowUpFile").mockRejectedValue(
+    vi.spyOn(files, "saveMessageFile").mockRejectedValue(
       new Error("common-copy/follow_up_messages/shipped.md changed on disk"),
     );
     await open();
@@ -188,7 +203,7 @@ describe("MessagesTab", () => {
 
   it("makes a new common-copy file from the text and picks it", async () => {
     const made = vi
-      .spyOn(followUpsApi, "createFollowUpFile")
+      .spyOn(files, "createMessageFile")
       .mockResolvedValue(
         file("shipped", "Shipped 3", SHIPPED, "common-copy/follow_up_messages/shipped-3.md"),
       );
@@ -201,7 +216,7 @@ describe("MessagesTab", () => {
       screen.getByRole("button", { name: "New common-copy file from this text" }),
     );
 
-    expect(made).toHaveBeenCalledWith("shipped", SHIPPED);
+    expect(made).toHaveBeenCalledWith("follow-ups", "shipped", SHIPPED);
     await waitFor(() =>
       expect(lastFollowUps()).toEqual({
         shipped: { ref: "common-copy/follow_up_messages/shipped-3.md" },
@@ -215,9 +230,7 @@ describe("MessagesTab", () => {
         ? Promise.reject(new Error("unknown placeholder {oops}; use one of {buyer_first_name}"))
         : Promise.resolve(echo(text)),
     );
-    vi.spyOn(followUpsApi, "saveFollowUpFile").mockRejectedValue(
-      new Error("no follow-up fills {oops}"),
-    );
+    vi.spyOn(files, "saveMessageFile").mockRejectedValue(new Error("no follow-up fills {oops}"));
     await open();
     await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
     const text = screen.getByRole("textbox", { name: "Shipped text" });

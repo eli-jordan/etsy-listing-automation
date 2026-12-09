@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CustomListing } from "../../../api/customListings";
 import {
-  createMessageFile,
   getListingMessages,
   type ListingBuyerMessages,
+  type MessageKind,
+} from "../../../api/listingMessages";
+import {
+  createMessageFile,
   type MessageFile,
   MessageFileError,
-  type MessageKind,
   saveMessageFile,
-} from "../../../api/listingMessages";
+} from "../../../api/messageFiles";
 import type { SaveStatus } from "../../../components/ui/SaveState";
 import type { ListingDetail } from "../../../types";
 import { EMPTY_CUSTOM } from "../perOrder";
@@ -129,12 +131,13 @@ export function useBuyerMessages({
       return;
     }
     const file = files[s.ref];
-    if (file && text !== file.body) void write(saveMessageFile(listing, file, text));
+    if (file && text !== file.body)
+      void write(saveMessageFile("buyer-messages", file, text, listing));
   };
   const pick = (kind: MessageKind, ref: string | null) =>
     setSource(kind, ref === null ? { kind: "listing", text: textOf(kind) } : { kind: "file", ref });
   const newFile = async (kind: MessageKind) => {
-    const file = await write(createMessageFile(listing, kind, textOf(kind)));
+    const file = await write(createMessageFile("buyer-messages", kind, textOf(kind), listing));
     if (file) setSource(kind, { kind: "file", ref: file.ref });
     return file !== null;
   };
