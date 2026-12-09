@@ -434,7 +434,7 @@ export function QuadEditor({
                 key={boxIndex}
                 type="button"
                 style={style}
-                className={`quad-editor__label ${LABEL} text-bg ${labelLook(Boolean(text), boxIndex === selectedIndex)}`}
+                className={`quad-editor__label ${text ? "" : "quad-editor__label--empty"} ${LABEL} text-bg ${labelLook(Boolean(text), boxIndex === selectedIndex)}`}
                 title={onLabelChange ? "Click to edit" : undefined}
                 onClick={() => {
                   onSelect(boxIndex);

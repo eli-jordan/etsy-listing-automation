@@ -129,7 +129,7 @@ function Row({ template, selected, onSelect, preparationStatus }: RowProps) {
         </span>
         {template.renderer === "marigold" && (
           <span
-            className={`mt-1 block text-xs font-semibold ${marigoldMapsReady(template.maps) ? "text-accent-2-800" : "text-accent-800"}`}
+            className={`mg-rail-state mt-1 block text-xs font-semibold ${marigoldMapsReady(template.maps) ? "text-accent-2-800" : "text-accent-800"}`}
           >
             {preparationStatus || mapsLabel(template.maps)}
           </span>
@@ -164,7 +164,7 @@ function Group({
 
   return (
     <section className="template-rail__group mt-2 flex flex-col gap-1">
-      <h2 className={HEADING}>{`${heading} · ${templates.length}`}</h2>
+      <h2 className={`template-rail__heading ${HEADING}`}>{`${heading} · ${templates.length}`}</h2>
       {visible.map((t) => (
         <Row
           key={t.name}
@@ -356,10 +356,10 @@ export function TemplateRail({
       />
       {jobs.length > 0 && (
         <section className="mg-queue mt-2 border-t border-t-divider pt-3">
-          <h2 className={HEADING}>Preparation queue</h2>
+          <h2 className={`template-rail__heading ${HEADING}`}>Preparation queue</h2>
           {jobs.map((job) => (
             <button
-              className="flex w-full justify-between gap-2 rounded-none [border-color:currentcolor_currentcolor_var(--color-divider)] [border-style:none_none_solid] [border-width:0_0_1px] [background:transparent] px-0 py-2 text-left font-body text-xs [.tsheet_&]:min-h-[44px] [.tsheet_&]:text-md"
+              className="mg-queue-entry flex w-full justify-between gap-2 rounded-none [border-color:currentcolor_currentcolor_var(--color-divider)] [border-style:none_none_solid] [border-width:0_0_1px] [background:transparent] px-0 py-2 text-left font-body text-xs [.tsheet_&]:min-h-[44px] [.tsheet_&]:text-md"
               type="button"
               key={job.id}
               onClick={() => onSelect(job.template)}
