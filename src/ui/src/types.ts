@@ -87,6 +87,9 @@ export type CreateRunRequest =
   | components["schemas"]["BatchApplyRequest"];
 export type RunView = components["schemas"]["RunView"];
 export type ListingRunView = components["schemas"]["ListingRunView"];
+export type RunOverview = components["schemas"]["RunOverview"];
+export type StageOverview = components["schemas"]["StageOverview"];
+export type RunResult = components["schemas"]["RunResult"];
 /** What one run event changed in its `RunView`: a run's event stream sends one per event,
  * the first carrying the whole view. */
 export interface RunDelta {

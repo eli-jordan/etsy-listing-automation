@@ -82,6 +82,7 @@ def _summary(run: Run, deployments: Deployments) -> RunSummary:
             listings=list(run.listings),
             phase=run.plan_phase,
             waiting_for_backup=waiting,
+            finished=run.finished,
         )
     return from_object(
         ApplyRunSummary,
@@ -90,6 +91,7 @@ def _summary(run: Run, deployments: Deployments) -> RunSummary:
         listings=list(run.listings),
         phase=run.apply_phase,
         waiting_for_backup=waiting,
+        finished=run.finished,
     )
 
 

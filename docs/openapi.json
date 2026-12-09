@@ -726,6 +726,12 @@
             "title": "Created At",
             "type": "string"
           },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -825,6 +831,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -7258,6 +7270,32 @@
         "title": "GarmentProfileSummary",
         "type": "object"
       },
+      "GroupCounts": {
+        "properties": {
+          "add": {
+            "default": 0,
+            "title": "Add",
+            "type": "integer"
+          },
+          "edit": {
+            "default": 0,
+            "title": "Edit",
+            "type": "integer"
+          },
+          "remove": {
+            "default": 0,
+            "title": "Remove",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "add",
+          "edit",
+          "remove"
+        ],
+        "title": "GroupCounts",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8189,6 +8227,18 @@
             ],
             "title": "Fingerprint"
           },
+          "group": {
+            "description": "Which list the review shows this listing under.",
+            "enum": [
+              "add",
+              "change",
+              "remove",
+              "attention"
+            ],
+            "readOnly": true,
+            "title": "Group",
+            "type": "string"
+          },
           "plan": {
             "anyOf": [
               {
@@ -8218,6 +8268,15 @@
               "type": "string"
             },
             "title": "Previews Rendered",
+            "type": "array"
+          },
+          "previews_waiting": {
+            "description": "``template|colour`` of each scene the shown plan re-renders with no preview yet.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "title": "Previews Waiting",
             "type": "array"
           },
           "reviewed_plan": {
@@ -8259,6 +8318,12 @@
             "default": false,
             "title": "Stale",
             "type": "boolean"
+          },
+          "status": {
+            "description": "The listing's row status: its failure, its stage progress, or why nothing runs.",
+            "readOnly": true,
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -8270,7 +8335,10 @@
           "stale",
           "checking_stage",
           "stage_runtime",
-          "previews_rendered"
+          "previews_rendered",
+          "group",
+          "status",
+          "previews_waiting"
         ],
         "title": "ListingRunView",
         "type": "object"
@@ -8280,6 +8348,23 @@
           "colour_count": {
             "title": "Colour Count",
             "type": "integer"
+          },
+          "deploy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "add",
+                  "edit",
+                  "remove"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deploying every listing would do to this one on Etsy; ``None`` for nothing.",
+            "title": "Deploy"
           },
           "design": {
             "anyOf": [
@@ -11561,6 +11646,12 @@
             "title": "Created At",
             "type": "string"
           },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -11655,6 +11746,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -12108,6 +12205,27 @@
           "text"
         ],
         "title": "PreviewBody",
+        "type": "object"
+      },
+      "PreviewCounts": {
+        "properties": {
+          "ready": {
+            "default": 0,
+            "title": "Ready",
+            "type": "integer"
+          },
+          "required": {
+            "default": 0,
+            "description": "Scenes the reviewed plans re-render that had no preview when planned.",
+            "title": "Required",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "required",
+          "ready"
+        ],
+        "title": "PreviewCounts",
         "type": "object"
       },
       "PriceChangeDTO": {
@@ -13796,6 +13914,73 @@
         "title": "RunLogLine",
         "type": "object"
       },
+      "RunOverview": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "going_live": {
+            "default": [],
+            "description": "Reviewed listings an apply that publishes would make live.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Going Live",
+            "type": "array"
+          },
+          "previews": {
+            "$ref": "#/components/schemas/PreviewCounts"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RunResult"
+          },
+          "stage": {
+            "default": "planning",
+            "enum": [
+              "planning",
+              "applying",
+              "applied",
+              "review"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StageOverview"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work"
+          },
+          "work_publishing": {
+            "$ref": "#/components/schemas/Work",
+            "description": "``work`` for an apply that also publishes the listings going live."
+          }
+        },
+        "required": [
+          "stage",
+          "finished",
+          "counts",
+          "previews",
+          "stages",
+          "result",
+          "work",
+          "work_publishing",
+          "going_live"
+        ],
+        "title": "RunOverview",
+        "type": "object"
+      },
       "RunRecord": {
         "properties": {
           "copies": {
@@ -13907,6 +14092,45 @@
         "title": "RunRecord",
         "type": "object"
       },
+      "RunResult": {
+        "properties": {
+          "blocked": {
+            "default": 0,
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "partial": {
+            "default": false,
+            "description": "A finished apply that changed some listings and failed or went stale on others.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "stale": {
+            "default": 0,
+            "title": "Stale",
+            "type": "integer"
+          },
+          "succeeded": {
+            "default": 0,
+            "title": "Succeeded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "succeeded",
+          "failed",
+          "stale",
+          "blocked",
+          "partial"
+        ],
+        "title": "RunResult",
+        "type": "object"
+      },
       "RunView": {
         "properties": {
           "apply_started": {
@@ -13954,6 +14178,10 @@
             },
             "title": "Listings",
             "type": "object"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/RunOverview",
+            "description": "What the page reads off the rest of the view, refolded with every event."
           },
           "phase": {
             "anyOf": [
@@ -14029,7 +14257,8 @@
           "reviewed_listing_order",
           "listings",
           "current_listing",
-          "current_stage"
+          "current_stage",
+          "overview"
         ],
         "title": "RunView",
         "type": "object"
@@ -15698,6 +15927,67 @@
         "title": "Stage",
         "type": "object"
       },
+      "StageOverview": {
+        "description": "One stage across the reviewed listings.",
+        "properties": {
+          "attention_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first listing this stage failed or went stale for, while none is running.",
+            "title": "Attention Listing"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "running_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Listing"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "Reviewed listings this stage will run for.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage",
+          "total",
+          "completed",
+          "state",
+          "running_listing",
+          "attention_listing"
+        ],
+        "title": "StageOverview",
+        "type": "object"
+      },
       "StagingDetail": {
         "properties": {
           "ai_blocked": {
@@ -16854,6 +17144,28 @@
           "url"
         ],
         "title": "WantedAttachment",
+        "type": "object"
+      },
+      "Work": {
+        "properties": {
+          "listings": {
+            "default": 0,
+            "description": "Reviewed listings an apply would change.",
+            "title": "Listings",
+            "type": "integer"
+          },
+          "nothing_to_do": {
+            "default": false,
+            "description": "A finished review that planned no change and no failure.",
+            "title": "Nothing To Do",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "listings",
+          "nothing_to_do"
+        ],
+        "title": "Work",
         "type": "object"
       },
       "WorkOutcomeDTO": {

@@ -3,13 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getBatch } from "../api/batches";
 import { listListings } from "../api/listings";
 import { cancelRun, createRun, getRun, markRunSeen, runIdOf } from "../api/runs";
-import {
-  stageWillRun,
-  type ListingSummary,
-  type PlanDTO,
-  type RunDetail,
-  type RunView,
-} from "../types";
+import type { ListingSummary, RunDetail, RunView } from "../types";
 import { BatchAggregateStages } from "./batchDeploy/BatchAggregateStages";
 import { BatchListingDrawer } from "./batchDeploy/BatchListingDrawer";
 import { BatchListingGroups } from "./batchDeploy/BatchListingGroups";
@@ -18,7 +12,6 @@ import {
   type BatchDeployState,
   type BatchListingState,
 } from "./batchDeploy/batchDeployState";
-import { batchResult, planGroup } from "./batchDeploy/batchDeployPresentation";
 import {
   BatchResultCallout,
   FooterAction,
@@ -29,7 +22,6 @@ import {
 import {
   applyRequest,
   batchFooterMessage,
-  batchStage,
   exitPath,
   planRequest,
   scopeCopy,
@@ -44,7 +36,7 @@ import type { Relink } from "./deploy/Callouts";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
-import { isPlanInProgress, MARK_SEEN_GRACE_MS, TERMINAL_PHASES } from "./deploy/runPhases";
+import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 
 function formatGeneratedAt(value: string | null): string {
   if (value === null) return "";
@@ -54,12 +46,8 @@ function formatGeneratedAt(value: string | null): string {
     : `Generated ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
 }
 
-function planFor(listing: BatchListingState) {
-  return listing.plan ?? listing.reviewedPlan;
-}
-
 function renderSnapshotOf(listing: BatchListingState | null) {
-  const plan = listing === null ? null : planFor(listing);
+  const plan = listing === null ? null : (listing.plan ?? listing.reviewedPlan);
   return plan?.stage_plans.find((stage) => stage.stage === "render")?.snapshot ?? null;
 }
 
@@ -69,88 +57,31 @@ function reviewedListings(state: BatchDeployState): BatchListingState[] {
     .filter((listing): listing is BatchListingState => listing?.reviewedPlan !== null);
 }
 
-function requiredPreviewKeys(listings: readonly BatchListingState[]): string[] {
-  const keys: string[] = [];
-  for (const listing of listings) {
-    const render = planFor(listing)?.stage_plans.find((stage) => stage.stage === "render");
-    const snapshot = render?.snapshot;
-    for (const scene of snapshot?.scenes ?? []) {
-      if (scene.state !== "cached" && !scene.preview) {
-        keys.push(`${listing.listing}|${scene.template}|${scene.colour ?? ""}`);
-      }
-    }
-  }
-  return keys;
-}
-
-function planCounts(listings: readonly BatchListingState[]) {
-  const counts = { add: 0, edit: 0, remove: 0 };
-  for (const listing of listings) {
-    const group = planGroup(planFor(listing), listing.planFailure);
-    if (group === "add") counts.add += 1;
-    if (group === "change") counts.edit += 1;
-    if (group === "remove") counts.remove += 1;
-  }
-  return counts;
-}
-
-function isTerminalApply(state: BatchDeployState): boolean {
-  return state.applyStarted && TERMINAL_PHASES.has(state.phase);
-}
-
-function hasWork(plan: PlanDTO, publish: boolean): boolean {
-  return plan.stage_plans.some(stageWillRun) || (publish && plan.publishable);
-}
-
-function nothingToApply(
-  state: BatchDeployState,
-  plans: readonly PlanDTO[],
-  publish: boolean,
-): boolean {
-  if (state.phase !== "ready") return false;
-  const failed = Object.values(state.listings).some(
-    (listing) => listing.planFailure !== null || listing.failureMessage !== null,
-  );
-  return !failed && plans.every((plan) => !hasWork(plan, publish));
-}
-
 /** What a review shows of `state`, with drafts published or not. */
 function reviewFacts(state: BatchDeployState, publish: boolean) {
-  const listings = reviewedListings(state);
-  const plans = listings
-    .map(planFor)
-    .filter((plan): plan is NonNullable<ReturnType<typeof planFor>> => plan !== null);
-  const requiredPreviews = requiredPreviewKeys(listings);
-  const readyPreviews = requiredPreviews.filter((key) => state.previewsRendered.has(key)).length;
-  const terminalApply = isTerminalApply(state);
-  const applying = state.applyStarted && !terminalApply;
-  const planning = !state.applyStarted && isPlanInProgress(state.phase);
-  const reviewing = state.phase === "ready" && !state.applyStarted;
-  const goingLive = plans.filter((plan) => plan.publishable).map((plan) => plan.listing);
+  const { overview, phase, applyStarted } = state;
+  const { stage, previews } = overview;
+  const work = publish ? overview.work_publishing : overview.work;
+  const reviewing = phase === "ready" && !applyStarted;
   return {
-    listings,
-    plans,
-    counts: planCounts(listings),
-    requiredPreviews: requiredPreviews.length,
-    readyPreviews,
-    previewsReady: readyPreviews === requiredPreviews.length,
-    goingLive,
-    runnableCount: plans.filter((plan) => hasWork(plan, publish)).length,
-    nothingToDo: nothingToApply(state, plans, publish),
-    result: batchResult(state),
-    terminalApply,
-    applying,
-    planning,
+    listings: reviewedListings(state),
+    counts: overview.counts,
+    stages: overview.stages,
+    requiredPreviews: previews.required,
+    readyPreviews: previews.ready,
+    previewsReady: previews.ready === previews.required,
+    goingLive: overview.going_live,
+    runnableCount: work.listings,
+    nothingToDo: work.nothing_to_do,
+    result: overview.result,
+    terminalApply: stage === "applied",
+    applying: stage === "applying",
+    planning: stage === "planning",
     reviewing,
-    offerPublish: reviewing && goingLive.length > 0,
-    stage: batchStage({ planning, applying, terminalApply }),
-    showReview:
-      planning ||
-      state.phase === "previewing" ||
-      state.phase === "ready" ||
-      applying ||
-      terminalApply,
-    showPlanningFailure: state.phase === "failed" && !state.applyStarted,
+    offerPublish: reviewing && overview.going_live.length > 0,
+    stage,
+    showReview: stage !== "review" || phase === "ready",
+    showPlanningFailure: phase === "failed" && !applyStarted,
   };
 }
 
@@ -333,7 +264,7 @@ export function BatchDeployPage() {
         if (activeRunRef.current !== id) return;
         setRun(loaded);
         setView(loaded.view);
-        if (!TERMINAL_PHASES.has(loaded.phase)) openStream(id, loaded.view.version);
+        if (!loaded.finished) openStream(id, loaded.view.version);
         else streamRef.current?.close();
         setStatus("");
       } catch {
@@ -374,7 +305,7 @@ export function BatchDeployPage() {
       run.id !== runId ||
       run.seen ||
       seenRef.current === run.id ||
-      !TERMINAL_PHASES.has(state.phase)
+      !state.overview.finished
     ) {
       return;
     }
@@ -385,7 +316,7 @@ export function BatchDeployPage() {
       void markRunSeen(id);
     };
 
-    if (!isTerminalApply(state)) {
+    if (state.overview.stage !== "applied") {
       markSeen();
       return;
     }
@@ -394,7 +325,7 @@ export function BatchDeployPage() {
   }, [run, runId, state]);
 
   useEffect(() => {
-    if (!isTerminalApply(state)) return;
+    if (state.overview.stage !== "applied") return;
     let current = true;
     void listListings()
       .then((loaded) => {
@@ -496,7 +427,7 @@ export function BatchDeployPage() {
     // Wait for the apply POST to register its run, not for the apply: a fast Back
     // would otherwise leave the old, already-seen plan's page offering it.
     await applyStartRef.current;
-    if (shown?.kind === "plan" && isPlanInProgress(visibleState.phase)) {
+    if (shown?.kind === "plan" && visibleState.overview.stage === "planning") {
       await cancelRun(shown.id).catch(() => false);
     }
     streamRef.current?.close();
@@ -613,11 +544,7 @@ export function BatchDeployPage() {
 
           {facts.showReview && (
             <>
-              <BatchAggregateStages
-                plans={facts.plans}
-                listings={facts.listings}
-                onOpenListing={setSelectedListing}
-              />
+              <BatchAggregateStages stages={facts.stages} onOpenListing={setSelectedListing} />
               <BatchListingGroups
                 listings={Object.values(visibleState.listings)}
                 onOpenListing={setSelectedListing}
@@ -634,7 +561,6 @@ export function BatchDeployPage() {
         name={selectedListing}
         listing={selected}
         mode={DRAWER_MODES[stage]}
-        previewsRendered={visibleState.previewsRendered}
         renderSnapshot={renderSnapshotOf(selected)}
         pending={planningNote}
         {...(stage === "review" &&
