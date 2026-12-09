@@ -10,7 +10,6 @@ are ``tests/server/behaviour/test_shop_api.py``'s.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -40,16 +39,8 @@ def app_options(fake_clients: FakeClients) -> dict[str, Any]:
     return {"clients": fake_clients.factories()}
 
 
-def capture(page, theme: str, state: str) -> None:
-    if directory := os.environ.get("ADMIN_SHOP_SCREENSHOT_DIR"):
-        target = Path(directory)
-        target.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(target / f"shop-{state}-{theme}.png"))
-
-
-def open_defaults(page, base: str, theme: str) -> None:
+def open_defaults(page, base: str) -> None:
     page.set_viewport_size({"width": 1280, "height": 800})
-    page.emulate_media(color_scheme=theme)
     page.goto(f"{base}/admin")
     page.get_by_role("link", name="Listing defaults").click()
 
@@ -83,12 +74,10 @@ def test_a_choice_and_a_retried_failure_reach_shop_yaml(
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
 ) -> None:
-    open_defaults(page, calibrator_server, theme)
+    open_defaults(page, calibrator_server)
     renewal = page.get_by_role("combobox", name="Renewal")
     expect(renewal).to_have_value("manual")
-    capture(page, theme, "default")
 
     with page.expect_response(is_save):
         choose(page.get_by_role("combobox", name="Who made it"), "collective")
@@ -100,7 +89,6 @@ def test_a_choice_and_a_retried_failure_reach_shop_yaml(
     retry = page.get_by_role("button", name="Retry save")
     expect(retry).to_be_visible()
     assert on_disk(workspace_root).etsy.listing_defaults.renewal == "manual"
-    capture(page, theme, "failed")
 
     page.unroute("**/api/admin/shop", fail_every_save)
     with page.expect_response(is_save) as retried:
@@ -110,7 +98,6 @@ def test_a_choice_and_a_retried_failure_reach_shop_yaml(
     expect(retry).to_have_count(0)
     defaults = on_disk(workspace_root).etsy.listing_defaults
     assert (defaults.renewal, defaults.who_made) == ("auto", "collective")
-    capture(page, theme, "retried")
 
 
 @pytest.fixture
@@ -127,7 +114,6 @@ def test_use_it_writes_the_profile_a_lookup_refresh_newly_offers(
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
     fake_clients: FakeClients,
 ) -> None:
     titles = ["Printify US standard", "Printify EU standard"]
@@ -139,7 +125,7 @@ def test_use_it_writes_the_profile_a_lookup_refresh_newly_offers(
             return [ShippingProfile(shipping_profile_id=n, title=t) for n, t in enumerate(titles)]
 
     fake_clients.etsy_listing = Profiles()
-    open_defaults(page, calibrator_server, theme)
+    open_defaults(page, calibrator_server)
     shipping = page.get_by_role("combobox", name="Shipping profile")
     expect(shipping).to_be_enabled()
 
@@ -153,4 +139,3 @@ def test_use_it_writes_the_profile_a_lookup_refresh_newly_offers(
     expect(page.get_by_text("Saved", exact=True)).to_be_visible()
     expect(shipping).to_have_value("Printify UK standard")
     assert on_disk(workspace_root).etsy.listing_defaults.shipping_profile == "Printify UK standard"
-    capture(page, theme, "use-it")
