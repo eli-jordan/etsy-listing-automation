@@ -18,17 +18,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
-
 VIDEOS = Path(__file__).parents[2] / "fixtures" / "video"
 CLIP = VIDEOS / "valid-3s-512.mp4"
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    workspace = Workspace.discover(root_override=workspace_root)
-    return TestClient(create_app(workspace))
 
 
 @pytest.fixture

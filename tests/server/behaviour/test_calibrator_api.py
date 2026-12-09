@@ -13,9 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import imagecache, templates
-from etsy_listings.server.api.app import create_app
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 FLAT = "/api/templates/flat-lay-01"
@@ -27,12 +25,6 @@ def _cold_preview_cache() -> None:
     """The preview memo is process-wide, and these tests write photos under
     it. Cleared per test so one can never be served another's bytes."""
     templates.PREVIEW_IMAGES.clear()
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    workspace = Workspace.discover(root_override=workspace_root)
-    return TestClient(create_app(workspace))
 
 
 def listed(client: TestClient) -> dict[str, dict[str, Any]]:

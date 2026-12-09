@@ -23,6 +23,7 @@ from etsy_listings.core.application.orders.agent_api import (
     log,
     open_session,
     photo_crop,
+    print_file,
     request_generate,
 )
 from etsy_listings.core.application.orders.design_runs import (
@@ -857,6 +858,24 @@ def _settled_photo_check(w: Workspace, _run: str) -> object:
         pytest.param(
             _Refused("photo-check", "finished", _version("nano-banana-2.1"), ConflictError),
             id="version-after-the-run-ended",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", _version("nano-banana-2.1"), ConflictError),
+            id="version-from-a-photo-check",
+        ),
+        pytest.param(
+            # Left from before reading turns: the buyer's words must never reach the order.
+            _Refused("classify", "running", _version("nano-banana-2.1"), ConflictError),
+            id="version-from-a-classify-run",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check",
+                "running",
+                lambda w, run: print_file(w, run, key_design()),
+                ConflictError,
+            ),
+            id="print-file-from-a-photo-check",
         ),
         pytest.param(
             _Refused("photo-check", "finished", lambda w, run: log(w, run, "x"), ConflictError),

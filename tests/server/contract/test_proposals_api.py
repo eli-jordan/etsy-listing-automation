@@ -51,12 +51,6 @@ def provider() -> ChainProvider:
 
 
 @pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    """The HTTP surface alone: no lifespan, so no AI or deploy worker runs."""
-    return TestClient(create_app(workspace))
-
-
-@pytest.fixture
 def ai_client(workspace: Workspace, provider: ChainProvider) -> Iterator[TestClient]:
     """A started app whose AI runs answer from ``provider``."""
     market = seeded_market()
