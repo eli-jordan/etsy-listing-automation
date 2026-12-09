@@ -1,14 +1,6 @@
-import {
-  stageBlocked,
-  stageWillRun,
-  type ListingRunView,
-  type PlanDTO,
-  type RunDelta,
-  type RunPhase,
-  type RunView,
-} from "../../types";
+import type { ListingRunView, PlanDTO, RunDelta, RunView } from "../../types";
 
-/** What the deploy pages show of a run: the server's `RunView` (`run_view.py`), with times
+/** What the review page shows of a run: the server's `RunView` (`run_view.py`), with times
  * as epoch milliseconds and previews as sets. */
 
 export type StageRuntimeStatus =
@@ -25,12 +17,6 @@ export interface ListingRunState {
   stale: boolean;
   checkingStage: string | null;
   stageRuntime: Record<string, StageRuntimeStatus>;
-}
-
-export interface DeployState extends ListingRunState {
-  phase: RunPhase;
-  /** `previewKey`s of the scenes this run has rendered previews of. */
-  previewsRendered: Set<string>;
 }
 
 const EMPTY_LISTING: ListingRunView = {
@@ -65,14 +51,6 @@ export function mergeDelta(view: RunView, delta: RunDelta): RunView {
     listings[name] = { ...EMPTY_LISTING, ...listings[name], ...patch };
   }
   return { ...view, ...delta.run, listings };
-}
-
-/** The view a listing apply shows until its stream's first delta: the plan stays on screen. */
-export function applyStarted(view: RunView, listing: string): RunView {
-  const shown = view.listings[listing];
-  if (shown === undefined) return initialRunView;
-  const kept = { ...EMPTY_LISTING, plan: shown.plan, fingerprint: shown.fingerprint };
-  return { ...initialRunView, apply_started: true, listings: { [listing]: kept } };
 }
 
 function epochMs(at: string): number {
@@ -117,38 +95,4 @@ export function listingRunState(view: ListingRunView = EMPTY_LISTING): ListingRu
 
 export function previewKey(template: string, colour: string | null): string {
   return `${template}|${colour ?? ""}`;
-}
-
-export function deployState(view: RunView, listing: string): DeployState {
-  const shown = view.listings[listing];
-  return {
-    ...listingRunState(shown),
-    phase: view.phase,
-    previewsRendered: new Set(shown?.previews_rendered),
-  };
-}
-
-export type ControlPhase =
-  | "queued"
-  | "planning"
-  | "previewing"
-  | "ready-work"
-  | "ready-blocked"
-  | "ready-clean"
-  | "applying"
-  | "applied"
-  | "stale"
-  | "failed"
-  | "cancelled";
-
-export function controlPhase(state: DeployState, publish = false): ControlPhase {
-  if (state.phase === "ready") {
-    const stagePlans = state.plan?.stage_plans ?? [];
-    if (stagePlans.some(stageWillRun)) return "ready-work";
-    if (publish && state.plan?.publishable === true) return "ready-work";
-    if (stagePlans.some((stage) => stageBlocked(stage) !== null)) return "ready-blocked";
-    return "ready-clean";
-  }
-  if (state.phase === "planned") return "planning";
-  return state.phase;
 }

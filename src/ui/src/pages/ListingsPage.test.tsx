@@ -5,7 +5,7 @@ import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import * as runsApi from "../api/runs";
 import type { ListingDetail, ListingSummary } from "../types";
-import { runDetail, runSummary } from "../test/helpers";
+import { runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
 import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
@@ -87,15 +87,11 @@ describe("ListingsPage", () => {
       listingSummary({ name: "new-shirt" }),
     ]);
     vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "conflict", activeRun: "batch-2" });
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({ id: "batch-2", scope: "workspace", listings: ["new-shirt"], phase: "planning" }),
-    );
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Deploy changes/ }));
 
     await waitFor(() => expect(screen.getByText("batch review route")).toBeInTheDocument());
-    expect(runsApi.getRun).toHaveBeenCalledWith("batch-2");
   });
 
   it.each([

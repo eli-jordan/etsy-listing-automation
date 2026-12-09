@@ -16,7 +16,7 @@ import { BatchDeployPage } from "./pages/BatchDeployPage";
 import { BatchesPage } from "./pages/BatchesPage";
 import { BatchSummaryPage } from "./pages/BatchSummaryPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { DeployPage } from "./pages/DeployPage";
+import { DeployEntry } from "./pages/deploy/DeployEntry";
 import { ListingEditorPage } from "./pages/ListingEditorPage";
 import { ListingTemplateEditorPage } from "./pages/ListingTemplateEditorPage";
 import { ListingTemplatesPage } from "./pages/ListingTemplatesPage";
@@ -46,7 +46,7 @@ const router = createBrowserRouter(
       <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
       <Route path="/listings/new" element={<ListingEditorPage />} />
       <Route path="/listings/:name" element={<ListingEditorPage />} />
-      <Route path="/listings/:name/deploy" element={<DeployPage />} />
+      <Route path="/listings/:name/deploy" element={<DeployEntry />} />
       <Route path="/listing-templates" element={<ListingTemplatesPage />} />
       <Route path="/listing-templates/new" element={<ListingTemplateEditorPage />} />
       <Route path="/listing-templates/:name" element={<ListingTemplateEditorPage />} />

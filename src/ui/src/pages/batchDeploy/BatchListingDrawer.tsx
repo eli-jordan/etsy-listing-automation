@@ -7,11 +7,14 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
-import { stageBlocked, type ListingSummary, type PlanDTO, type RenderSnapshot } from "../../types";
+import { stageBlocked, type PlanDTO, type RenderSnapshot } from "../../types";
 import { sceneSource } from "../../media";
+import { Callouts, type Relink } from "../deploy/Callouts";
 import { ComparisonView } from "../deploy/ComparisonView";
-import { buildComparison, type Comparison } from "../deploy/comparison";
+import { buildComparison, type Comparison, type DriftedField } from "../deploy/comparison";
+import { scrollToDriftRow } from "../deploy/driftRowAnchor";
 import { PriceTable } from "../deploy/PriceTable";
 import { StepStrip } from "../deploy/StepStrip";
 import type { DrawerBounds } from "./drawerSheet";
@@ -114,30 +117,60 @@ const STEP_HEADINGS: Record<BatchDrawerMode, string> = {
   review: "What apply will do",
 };
 
+/** Fixes the drawer offers for a listing's plan while it is under review. */
+export interface ListingRemedies {
+  /** Pins Printify's placement in the listing, so apply leaves the design where it is. */
+  onUsePrintifyPlacement?: (field: DriftedField) => void;
+  /** **Create it again** or **Unlink**, for a listing deleted on Etsy. */
+  onRelink?: (choice: Relink) => void;
+}
+
+function appliedCleanly(listing: BatchListingState): boolean {
+  return listing.failureMessage === null && listing.planFailure === null && !listing.stale;
+}
+
 function DrawerPlan({
   name,
+  listing,
   plan,
   comparison,
-  stageRuntime,
   mode,
   previewsRendered,
   renderSnapshot,
   collapsed,
   imageUrlForRef,
+  remedies,
 }: {
   name: string;
+  listing: BatchListingState | null;
   plan: PlanDTO;
   comparison: Comparison;
-  stageRuntime: BatchListingState["stageRuntime"];
   mode: BatchDrawerMode;
   previewsRendered: ReadonlySet<string>;
   renderSnapshot: RenderSnapshot | null;
   collapsed: boolean;
   imageUrlForRef: ((ref: string) => string | null) | undefined;
+  remedies: ListingRemedies;
 }) {
+  const [openDrift, setOpenDrift] = useState<string | null>(null);
+  const reviewing = mode === "review";
+  const revealDrift = (field: DriftedField) => {
+    if (field.expandable) setOpenDrift(field.key);
+    scrollToDriftRow(field.key);
+  };
   return (
     <>
-      <StepStrip plan={plan} stageRuntime={stageRuntime} heading={STEP_HEADINGS[mode]} />
+      <Callouts
+        plan={plan}
+        comparison={comparison}
+        applied={mode === "applied" && listing !== null && appliedCleanly(listing)}
+        {...(reviewing && { onRevealDrift: revealDrift, ...remedies })}
+      />
+      <StepStrip
+        plan={plan}
+        stageRuntime={listing?.stageRuntime ?? {}}
+        heading={STEP_HEADINGS[mode]}
+      />
       <ComparisonView
         comparison={comparison}
         listing={{
@@ -150,6 +183,8 @@ function DrawerPlan({
         previewsRendered={comparisonPreviews(name, previewsRendered)}
         collapsed={collapsed}
         etsyListingId={plan.etsy_listing_id}
+        openDrift={openDrift}
+        onOpenDriftChange={setOpenDrift}
         {...(imageUrlForRef === undefined ? {} : { imageUrlForRef })}
       />
       <PriceTable rows={comparison.priceRows} />
@@ -159,25 +194,33 @@ function DrawerPlan({
 
 export function BatchListingDrawer({
   open,
+  name: shownName = null,
   listing,
-  summary,
   mode = "review",
   previewsRendered = new Set(),
   renderSnapshot = null,
   collapsed = false,
   imageUrlForRef,
+  pending = null,
+  footer = null,
   onClose,
+  ...remedies
 }: {
   open: boolean;
+  /** The listing's name, before its run says anything about it. */
+  name?: string | null;
   listing: BatchListingState | null;
-  summary?: Pick<ListingSummary, "name" | "design"> | null;
   mode?: BatchDrawerMode;
   previewsRendered?: ReadonlySet<string>;
   renderSnapshot?: RenderSnapshot | null;
   collapsed?: boolean;
   imageUrlForRef?: (ref: string) => string | null;
+  /** Shown in place of a plan not made yet. */
+  pending?: ReactNode;
+  /** Under the body: a listing deploy's apply actions. */
+  footer?: ReactNode;
   onClose: () => void;
-}) {
+} & ListingRemedies) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -188,7 +231,7 @@ export function BatchListingDrawer({
   const [expanded, setExpanded] = useState(false);
   const [drawerHeight, setDrawerHeight] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const name = summary?.name ?? listing?.listing ?? "Listing";
+  const name = shownName ?? listing?.listing ?? "Listing";
   const plan = listing?.plan ?? listing?.reviewedPlan ?? null;
   const titleId = `batch-drawer-title-${name.replace(/[^a-z0-9]+/gi, "-")}`;
   const comparison = useMemo(() => (plan === null ? null : buildComparison(plan)), [plan]);
@@ -371,24 +414,28 @@ export function BatchListingDrawer({
         </button>
         <div id={`${titleId}-panel`} className="batch-drawer__body">
           {plan === null || comparison === null ? (
-            <div className="batch-drawer__empty">
-              <h3>{name}</h3>
-              <p>The reviewed plan is no longer available for this listing.</p>
-            </div>
+            (pending ?? (
+              <div className="batch-drawer__empty">
+                <h3>{name}</h3>
+                <p>The reviewed plan is no longer available for this listing.</p>
+              </div>
+            ))
           ) : (
             <DrawerPlan
               name={name}
+              listing={listing}
               plan={plan}
               comparison={comparison}
-              stageRuntime={listing?.stageRuntime ?? {}}
               mode={mode}
               previewsRendered={previewsRendered}
               renderSnapshot={renderSnapshot}
               collapsed={collapsed}
               imageUrlForRef={imageUrlForRef}
+              remedies={remedies}
             />
           )}
         </div>
+        {footer !== null && <div className="batch-drawer__foot">{footer}</div>}
       </div>
     </dialog>
   );
