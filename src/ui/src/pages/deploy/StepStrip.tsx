@@ -145,7 +145,7 @@ function StepCell({
                 {action.outputs.length > 0 && (
                   <>
                     {" → "}
-                    <span className="dv-mono">{action.outputs[0]?.split("/").pop()}</span>
+                    <span className="font-mono text-sm">{action.outputs[0]?.split("/").pop()}</span>
                   </>
                 )}
               </li>
@@ -191,7 +191,7 @@ export function StepStrip({
 
   return (
     <div className="dv-stack" style={{ gap: 8 }}>
-      <span className="dv-eyebrow">{heading}</span>
+      <span className="eyebrow">{heading}</span>
       <div className="dv-steps">
         {nest(plan.stage_plans).map((row) => {
           const head = row[0] as StagePlanDTO;

@@ -6,11 +6,9 @@ import { type ReactNode, useId } from "react";
 // The Custom designs section's pieces: cards, settings rows, numbers with their unit inside
 // the field, the segmented control, tone icons and the Kittl reserve meter.
 
-/** A row's hint, or any small grey line of explanation. */
-export const HINT = "text-[13px] leading-[1.45] text-ink-62 phone:text-[12.5px]";
 /** A line with a tone icon: "Ready", "Kie goes first today". */
-export const STATUS = "inline-flex items-center gap-[6px] text-[13.5px] font-semibold";
-export const STRONG = "text-[14px] font-semibold";
+export const STATUS = "inline-flex items-center gap-[6px] text-md font-semibold";
+export const STRONG = "text-md font-semibold";
 
 /** A card of the section, with its title and an aside when it has one. */
 export function Card({
@@ -34,10 +32,10 @@ export function Card({
     >
       {title && (
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-3">
-          <h3 className="m-0 text-[20px]" id={id}>
+          <h3 className="m-0 text-lg" id={id}>
             {title}
           </h3>
-          {aside && <span className="text-[13px] text-ink-60">{aside}</span>}
+          {aside && <span className="text-md text-ink-soft">{aside}</span>}
         </div>
       )}
       {children}
@@ -77,12 +75,12 @@ export function Row({
       aria-labelledby={id}
     >
       <div className="grid min-w-0 gap-[2px]">
-        <span className="text-[14.5px] font-semibold" id={id}>
+        <span className="text-base font-semibold" id={id}>
           {name}
         </span>
-        {hint && <span className={HINT}>{hint}</span>}
+        {hint && <span className="hint">{hint}</span>}
         {error && (
-          <span className="text-[12.5px] text-danger" role="alert">
+          <span className="text-sm text-danger" role="alert">
             {error}
           </span>
         )}
@@ -118,7 +116,7 @@ export function UnitInput({
 }) {
   return (
     <span
-      className={`inline-flex min-h-[36px] cursor-text items-center gap-[6px] rounded-sm border bg-bg px-[12px] text-[14px] hover:border-ink-32 focus-within:border-accent focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--color-accent)_22%,transparent)] phone:min-h-[44px] ${invalid ? "border-danger" : "border-divider"}`}
+      className={`inline-flex min-h-[36px] cursor-text items-center gap-[6px] rounded-sm border bg-bg px-[12px] text-md hover:border-ink-32 focus-within:border-accent focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--color-accent)_22%,transparent)] phone:min-h-[44px] ${invalid ? "border-danger" : "border-divider"}`}
     >
       {prefix && <span className={AFFIX}>{prefix}</span>}
       <input
@@ -136,7 +134,7 @@ export function UnitInput({
   );
 }
 
-const AFFIX = "whitespace-nowrap text-ink-58";
+const AFFIX = "whitespace-nowrap text-ink-soft";
 
 /** The app's segmented control (`.seg`), as a radio group; two to a line on a phone. */
 export function Seg<T extends string>({

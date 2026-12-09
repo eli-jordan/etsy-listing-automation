@@ -57,7 +57,7 @@ export function AskingCard({
       </div>
       <figure className={QUOTE}>
         <blockquote className={QUOTE_TEXT}>“{asking.text}”</blockquote>
-        <figcaption className="text-[12.5px] text-ink-60">
+        <figcaption className="text-sm text-ink-soft">
           You sent this on Etsy and the app couldn't tell which message it was. The order moves on
           as the one you pick.
         </figcaption>

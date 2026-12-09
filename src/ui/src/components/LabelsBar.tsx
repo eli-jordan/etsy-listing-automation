@@ -52,7 +52,7 @@ function AddLabel({
   return (
     <div className="relative">
       <input
-        className="input w-[200px] py-[4px] text-[13px]"
+        className="input w-[200px] py-[4px] text-md"
         autoFocus
         aria-label="Add a label"
         placeholder="Add a label…"
@@ -121,7 +121,7 @@ export function LabelsBar({
       role="group"
       aria-label="Labels"
     >
-      <span className="text-[13px] font-semibold">Labels</span>
+      <span className="text-md font-semibold">Labels</span>
       {saved.map((label) => (
         <span key={label} className="tag tag-neutral label-bar__chip">
           {label}

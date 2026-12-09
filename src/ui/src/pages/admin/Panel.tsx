@@ -3,13 +3,13 @@ import type { ReactNode, Ref } from "react";
 /** A settings card; on a phone it takes the page's width rather than the card's. */
 export const PANEL =
   "mb-6 max-w-[860px] rounded-lg bg-surface px-6 pt-4 pb-6 phone:mb-4 phone:rounded-md phone:px-4 phone:pb-[20px]";
-export const PANEL_TITLE = "m-0 mb-[4px] text-[20px] phone:text-[19px]";
-export const PANEL_LEDE = "m-0 max-w-[60ch] text-[13.5px] text-ink-64";
+export const PANEL_TITLE = "m-0 mb-[4px] text-lg phone:text-lg";
+export const PANEL_LEDE = "m-0 max-w-[60ch] text-md text-ink-soft";
 
 /** A lookup's status line, with its refresh button at the far end. */
 export const DISCOVERY =
-  "mb-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-65";
-export const MONO = "font-mono text-[12px]";
+  "mb-4 flex flex-wrap items-center justify-between gap-3 text-md text-ink-muted";
+export const MONO = "font-mono text-sm";
 export const SELECT = "min-h-[34px] w-full min-w-0 px-[10px] py-[5px]";
 
 export function Panel({

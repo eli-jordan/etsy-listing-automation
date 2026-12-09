@@ -51,7 +51,7 @@
     margin: -4px 0 -4px -6px;
     padding: 0 6px;
     border: none;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .page-head--editor > .head-more {
@@ -94,7 +94,7 @@
   .page-head--editor > .page-head__actions .btn {
     min-height: 38px;
     padding: 6px 14px;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   /* Mark reviewed, beside Deploy (ReviewButton). */
@@ -129,7 +129,7 @@
     border-radius: 999px;
     background: transparent;
     color: var(--color-text);
-    font-size: 24px;
+    font-size: var(--text-xl);
     cursor: pointer;
   }
 
@@ -146,7 +146,7 @@
     border: none;
     background: none;
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 700;
     color: var(--color-accent-700);
     cursor: pointer;
@@ -173,7 +173,7 @@
     gap: var(--space-3);
     padding: 0 var(--space-1);
     border-bottom: 1px solid var(--color-divider);
-    font-size: 16px;
+    font-size: var(--text-base);
     text-decoration: none;
   }
 
@@ -194,7 +194,7 @@
 
   .head-alerts .action-row__error {
     display: block;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   /* Its hit area a finger's height, without growing the line it sits in. */
@@ -220,7 +220,7 @@
   .phone-sheet .save-card__copy {
     min-height: 40px;
     padding-inline: var(--space-3);
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .design-row--slot {
@@ -441,15 +441,15 @@
   .reel-moves__what {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .reel-moves__why {
-    font-size: 13px;
-    color: color-mix(in srgb, var(--color-text) 65%, transparent);
+    font-size: var(--text-md);
+    color: var(--ink-muted);
   }
 
   .reel-moves__buttons {
@@ -475,7 +475,7 @@
     min-width: 44px;
     min-height: 44px;
     padding-inline: 10px;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .reel-moves__remove {
@@ -581,7 +581,7 @@
   .cchip {
     min-height: 36px;
     padding-inline: 12px;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .add-media-sheet .loc-tmpl .btn-like {
@@ -628,11 +628,11 @@
     top: 0;
     right: 0;
     margin-top: 0;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .chip {
-    font-size: 13px;
+    font-size: var(--text-md);
     padding: 6px 4px 6px 12px;
   }
 
@@ -644,7 +644,7 @@
     min-width: 26px;
     min-height: 26px;
     margin: -6px 0 -6px 0;
-    font-size: 16px;
+    font-size: var(--text-base);
   }
 
   /* A 44px hit area round the 26px ×. */
@@ -736,7 +736,7 @@
     /* At most its own width, so a short name leaves no gap after it. */
     min-width: 0;
     min-width: calc-size(max-content, min(size, 5em));
-    font-size: 20px;
+    font-size: var(--text-lg);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

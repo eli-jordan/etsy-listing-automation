@@ -166,7 +166,7 @@ export function NextCard({
         </div>
       )}
       {fromComputer && !handedOver && (
-        <p className="m-0 text-[12.5px] text-ink-65">
+        <p className="m-0 text-sm text-ink-muted">
           Sending goes through the Etsy extension in Chrome, so it happens on your computer.
         </p>
       )}

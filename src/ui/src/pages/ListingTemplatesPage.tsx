@@ -115,11 +115,11 @@ function TemplateCard({
         )}
       </div>
       <div className="p-3 flex flex-col gap-[2px]">
-        <span className="font-bold text-[15px]">{template.name}</span>
-        <span className="text-[12.5px] text-ink-60">
+        <span className="font-bold text-base">{template.name}</span>
+        <span className="text-sm text-ink-soft">
           {template.garment} · {plural(template.colour_count, "colour", "colours")} · {pricing}
         </span>
-        <span className="text-[12.5px] text-ink-60">
+        <span className="text-sm text-ink-soft">
           {plural(template.media.length, "gallery image", "gallery images")} ·{" "}
           {template.batch_count === 0 ? (
             "No batches yet"
@@ -132,7 +132,7 @@ function TemplateCard({
             </Link>
           )}
         </span>
-        <span className="text-[11.5px] text-ink-50 mt-1 phone:hidden">
+        <span className="text-xs text-ink-faint mt-1 phone:hidden">
           Drop PNGs or a ZIP here to start a batch
         </span>
       </div>
@@ -166,7 +166,7 @@ function TemplateCard({
         <div className="bc-card__overlay">
           <UploadSimpleIcon className="bc-icon" />
           <strong>Drop to stage {what}</strong>
-          <span className="bc-small">
+          <span className="text-sm">
             with {template.name}. You review everything before any listing is created.
           </span>
         </div>
@@ -246,7 +246,7 @@ export function ListingTemplatesPage() {
       )}
 
       {templates !== null && (
-        <p className="bc-small bc-muted bc-row" style={{ marginTop: "var(--space-3)" }}>
+        <p className="text-sm text-ink-soft bc-row" style={{ marginTop: "var(--space-3)" }}>
           <InfoIcon className="bc-icon" />
           To make another template, open a finished listing and choose Create listing template.
         </p>

@@ -14,7 +14,7 @@ const RUN_MAX = 60;
 const runFloor = (enabled: number, step: number) => Math.max(RUN_MIN, enabled * step);
 
 const LIMIT_VALUE = `${SLIDER_VALUE} flex items-baseline justify-between gap-2 font-semibold`;
-const LIMIT_HINT = "mt-2 mb-3 text-[13px] leading-[1.55] text-ink-65";
+const LIMIT_HINT = "mt-2 mb-3 text-md leading-[1.55] text-ink-muted";
 const LIMIT_TICKS = `${SLIDER_TICKS} *:text-center *:whitespace-nowrap`;
 
 type Limits = { step: number; run: number };
@@ -181,7 +181,7 @@ function TimeLimits({
           </div>
         </div>
       </div>
-      <p className="text-[13px]">
+      <p className="text-md">
         Minimum whole run: <strong>{floor} minutes</strong> with {enabled} enabled{" "}
         {enabled === 1 ? "provider" : "providers"} × {step} minutes per step
         {enabled * step < RUN_MIN ? ` (${RUN_MIN}-minute minimum)` : ""}.

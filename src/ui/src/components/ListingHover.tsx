@@ -23,9 +23,9 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
           loading="lazy"
         />
       )}
-      <span className="font-bold text-[13.5px] mb-[2px]">{listing.name}</span>
-      <span className="text-[11.5px] text-ink-60 mb-[8px]">{listing.garment_profile}</span>
-      <span className="flex items-center justify-between text-[11px] text-ink-55">
+      <span className="font-bold text-md mb-[2px]">{listing.name}</span>
+      <span className="text-xs text-ink-soft mb-[8px]">{listing.garment_profile}</span>
+      <span className="flex items-center justify-between text-xs text-ink-soft">
         <StatusTag status={listing.status} />
         <span>
           {listing.colour_count} {listing.colour_count === 1 ? "colour" : "colours"}

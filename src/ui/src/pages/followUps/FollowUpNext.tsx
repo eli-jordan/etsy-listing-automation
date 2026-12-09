@@ -184,7 +184,7 @@ function DueMessage({
         <span className={NEXT_EYEBROW}>Next</span>
         <h2 className={NEXT_TITLE}>{dueTitle(kind, name)}</h2>
       </div>
-      <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-[14px] leading-[1.5] [overflow-wrap:anywhere]">
+      <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-md leading-[1.5] [overflow-wrap:anywhere]">
         {message}
       </p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
@@ -223,7 +223,7 @@ function DueMessage({
         )}
       </div>
       <p
-        className="m-0 text-[13px] leading-[1.45] text-ink-66"
+        className="m-0 text-md leading-[1.45] text-ink-muted"
         role={opened || copied ? "status" : undefined}
       >
         {hint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
@@ -259,7 +259,7 @@ function ReplyNeeds({ page }: { page: OrderPage }) {
       </div>
       <figure className={QUOTE}>
         <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
-        <figcaption className="text-[12.5px] text-ink-60">
+        <figcaption className="text-sm text-ink-soft">
           {reply.read_error
             ? `Couldn't read it automatically: ${reply.read_error}`
             : "Not read yet"}
@@ -290,18 +290,18 @@ function ClosedReply({ page }: { page: OrderPage }) {
     <>
       <figure className={QUOTE}>
         <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
-        <figcaption className="text-[12.5px]">
-          <span className="text-ink-60">
+        <figcaption className="text-sm">
+          <span className="text-ink-soft">
             {reply.read_by === "seller" ? "You read it as " : "Reads as "}
           </span>
           <strong>{READING_LABEL[reply.reading]}</strong>
           {reply.note && reply.read_by === "ai" && (
-            <span className="text-ink-60"> · {reply.note}</span>
+            <span className="text-ink-soft"> · {reply.note}</span>
           )}
         </figcaption>
       </figure>
       <div className={QUIET}>
-        <span className="text-ink-60 text-[12.5px]">Read it wrong?</span>
+        <span className="text-ink-soft text-sm">Read it wrong?</span>
         <Act look="quiet" icon={SmileyIcon} action={() => readAs(page.receipt, "happy")}>
           They're happy after all
         </Act>

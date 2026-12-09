@@ -162,7 +162,7 @@ export function AiProviders({
 }
 
 const REORDER_BUTTON =
-  "adm-reorder__btn inline-grid h-[44px] w-[44px] place-items-center rounded-sm border border-divider p-0 text-ink-70 [background:var(--color-bg)] disabled:opacity-35";
+  "adm-reorder__btn inline-grid h-[44px] w-[44px] place-items-center rounded-sm border border-divider p-0 text-ink-muted [background:var(--color-bg)] disabled:opacity-35";
 // A provider's number is a button; on a phone, a 44px hit area around the circle.
 const STEP_NUMBER =
   "relative z-1 grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[50%] font-[inherit] text-[length:inherit] leading-[inherit] font-bold hover:[box-shadow:0_0_0_2px_var(--color-accent)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-3 phone:h-[36px] phone:w-[36px] phone:after:absolute phone:after:inset-[-4px] phone:after:rounded-[50%]";
@@ -269,7 +269,7 @@ function ReorderControl({
   return (
     <button
       type="button"
-      className="inline-flex cursor-grab rounded-sm p-[2px] text-ink-45 [border:none] [background:none] focus-visible:[outline:2px_solid_var(--color-accent)]"
+      className="inline-flex cursor-grab rounded-sm p-[2px] text-ink-faint [border:none] [background:none] focus-visible:[outline:2px_solid_var(--color-accent)]"
       draggable={!locked}
       aria-label={`Move ${label}. Use the up and down arrow keys.`}
       onDragStart={(event) => {
@@ -334,7 +334,7 @@ function ProviderRow({
     >
       <button
         type="button"
-        className={`sp-num ${STEP_NUMBER} ${enabled ? "text-bg [background:var(--color-accent)] [border:none]" : "text-ink-50 [background:var(--color-bg)] [border:2px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]"}`}
+        className={`sp-num ${STEP_NUMBER} ${enabled ? "text-bg [background:var(--color-accent)] [border:none]" : "text-ink-faint [background:var(--color-bg)] [border:2px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]"}`}
         aria-pressed={enabled}
         aria-label={
           enabled ? `${label} is step ${step}. Turn it off` : `${label} is off. Turn it on`
@@ -348,9 +348,9 @@ function ProviderRow({
       >
         <div className="mb-3 flex items-center gap-3">
           <ReorderControl label={label} locked={locked} drag={drag} />
-          <span className="b-step__name text-[15px] font-bold">{label}</span>
+          <span className="b-step__name text-base font-bold">{label}</span>
           <span className="flex-1" />
-          {!enabled && <span className="text-[13px] text-ink-60">Off — runs skip it</span>}
+          {!enabled && <span className="text-md text-ink-soft">Off — runs skip it</span>}
         </div>
         {catalog?.problem && !allFailed && (
           <p className="adm-warn">
@@ -430,7 +430,7 @@ function ChoiceSelect({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-[5px] block text-[12px] text-ink-70">
+      <label htmlFor={id} className="mb-[5px] block text-sm text-ink-muted">
         {label}
       </label>
       <select

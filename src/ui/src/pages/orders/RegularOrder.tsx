@@ -80,7 +80,7 @@ export function ItemPicture({
     />
   ) : (
     <span
-      className={`${className} fu-picture--none inline-flex items-center justify-center bg-neutral-100 text-ink-45 [&_svg]:h-[55%] [&_svg]:w-[55%]`}
+      className={`${className} fu-picture--none inline-flex items-center justify-center bg-neutral-100 text-ink-faint [&_svg]:h-[55%] [&_svg]:w-[55%]`}
       aria-hidden="true"
     >
       <TShirtIcon />
@@ -139,7 +139,7 @@ export function OrderFacts({ page }: { page: OrderPage }) {
           <dt>Buyer</dt>
           <dd>
             {who(page)}{" "}
-            <span className="text-ink-60">{`· placed ${monthDay(row.ordered_at)}`}</span>
+            <span className="text-ink-soft">{`· placed ${monthDay(row.ordered_at)}`}</span>
           </dd>
           {row.ship_by && row.shipped_at === null && (
             <>
@@ -160,7 +160,7 @@ export function OrderFacts({ page }: { page: OrderPage }) {
                 )}
               </>
             ) : (
-              <span className="text-ink-60">Not yet</span>
+              <span className="text-ink-soft">Not yet</span>
             )}
           </dd>
           <dt>Delivered</dt>
@@ -168,7 +168,7 @@ export function OrderFacts({ page }: { page: OrderPage }) {
             {row.delivered_at ? (
               monthDay(row.delivered_at)
             ) : (
-              <span className="text-ink-60">Not yet</span>
+              <span className="text-ink-soft">Not yet</span>
             )}
           </dd>
         </dl>

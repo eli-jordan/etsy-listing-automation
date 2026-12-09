@@ -56,13 +56,13 @@ const ICON_WARN = `${WARN_TINT} text-warning-ink`;
 const INTRO_ICON = "mt-[3px] text-accent";
 const NODE =
   "grid min-w-0 [align-content:start] [justify-items:start] gap-[4px] rounded-md border border-divider bg-bg p-3";
-const NODE_HEAD = "inline-flex items-center gap-[6px] text-[14px] font-semibold";
+const NODE_HEAD = "inline-flex items-center gap-[6px] text-md font-semibold";
 // On a phone each step reads top to bottom, its arrow pointing down.
 const ARROW =
   "grid content-center justify-items-center self-center gap-[4px] px-2 text-center text-neutral-700 phone:grid-cols-[auto_minmax(0,1fr)_auto] phone:[justify-items:start] phone:items-center phone:gap-2 phone:px-3 phone:py-1 phone:text-left";
 const ARROW_STEP =
-  "grid h-[22px] w-[22px] place-items-center rounded-[50%] bg-accent-100 text-[12px] font-bold text-accent-800";
-const ARROW_TEXT = "grid gap-[2px] text-[12px] leading-[1.35] phone:grid-flow-row";
+  "grid h-[22px] w-[22px] place-items-center rounded-[50%] bg-accent-100 text-sm font-bold text-accent-800";
+const ARROW_TEXT = "grid gap-[2px] text-sm leading-[1.35] phone:grid-flow-row";
 const ARROW_ICON = "text-accent phone:[transform:rotate(90deg)]";
 const RESULT_TONE = { ok: "text-accent-2-700", warn: "text-warning-ink", bad: "text-danger-700" };
 const CHANGED_ROW =
@@ -79,7 +79,7 @@ export function Pill({
 }) {
   return (
     <span
-      className={`bk-pill--${tone} inline-flex items-center rounded-pill px-[10px] py-[2px] text-[12px] whitespace-nowrap ${PILL[tone]} ${className}`}
+      className={`bk-pill--${tone} inline-flex items-center rounded-pill px-[10px] py-[2px] text-sm whitespace-nowrap ${PILL[tone]} ${className}`}
     >
       {children}
     </span>
@@ -93,7 +93,7 @@ export function NotSetUp({ onStart }: { onStart: () => void }) {
       title="Backups are off"
       lede="This workspace isn't backed up yet. Set up a backup and the app saves a copy of everything in it on a schedule, while it's open."
     >
-      <ul className="m-0 mb-4 grid max-w-[72ch] list-none gap-3 p-0 text-[14px] *:grid *:grid-cols-[16px_minmax(0,1fr)] *:[align-items:start] *:gap-x-2">
+      <ul className="m-0 mb-4 grid max-w-[72ch] list-none gap-3 p-0 text-md *:grid *:grid-cols-[16px_minmax(0,1fr)] *:[align-items:start] *:gap-x-2">
         <li>
           <ClockCounterClockwiseIcon size={16} className={INTRO_ICON} />
           <span>
@@ -249,7 +249,7 @@ export function StoragePipeline({
         <li className={ARROW} aria-label={`Step 1: back up, ${every.toLowerCase()}`}>
           <span className={ARROW_STEP}>1</span>
           <span className={ARROW_TEXT}>
-            <strong className="text-[13px] text-text">Back up</strong>
+            <strong className="text-md text-text">Back up</strong>
             <span>{every}. Only changes are stored, encrypted.</span>
           </span>
           <ArrowRightIcon size={18} className={ARROW_ICON} />
@@ -271,14 +271,14 @@ export function StoragePipeline({
         <li className={ARROW} aria-label="Step 2: copy new files one way">
           <span className={ARROW_STEP}>2</span>
           <span className={ARROW_TEXT}>
-            <strong className="text-[13px] text-text">Copy</strong>
+            <strong className="text-md text-text">Copy</strong>
             <span>New files only, one way. Removed when they expire.</span>
           </span>
           <ArrowRightIcon size={18} className={ARROW_ICON} />
         </li>
         <li className="grid [align-content:start] gap-2">
           {view.copies.length === 0 && (
-            <span className={`${NODE} text-[12px] leading-[1.4] text-neutral-600`}>
+            <span className={`${NODE} text-sm leading-[1.4] text-neutral-600`}>
               No destinations. A failed disk loses the backups too.
             </span>
           )}
@@ -437,7 +437,7 @@ export function ChangedFilesBanner({
             <li key={f.name} className={CHANGED_ROW}>
               <span className={MONO}>{f.name}</span>
               <Pill tone="warn">Changed</Pill>
-              <span className="text-[12.5px] phone:col-[1/-1]">
+              <span className="text-sm phone:col-[1/-1]">
                 {bytes(f.expected_size)} when copied, {bytes(f.actual_size)} now
               </span>
             </li>
@@ -446,7 +446,7 @@ export function ChangedFilesBanner({
             <li key={file} className={CHANGED_ROW}>
               <span className={MONO}>{file}</span>
               <Pill tone="warn">Unexpected</Pill>
-              <span className="text-[12.5px] phone:col-[1/-1]">
+              <span className="text-sm phone:col-[1/-1]">
                 Not a name restic writes. Probably an iCloud conflict copy.
               </span>
             </li>

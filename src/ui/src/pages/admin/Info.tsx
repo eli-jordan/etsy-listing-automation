@@ -11,7 +11,7 @@ const INFO_BUTTON =
 // On a phone: under its button across the content width (usePhoneCardPlacement), each part on a
 // line of its own, clear of its close button.
 const POPOVER =
-  "absolute z-5 w-[300px] rounded-md border border-divider bg-bg px-4 py-3 text-left text-[13px] leading-[1.5] font-normal whitespace-normal text-text [box-shadow:0_10px_28px_rgb(40_30_20/0.18)] before:absolute before:top-[-6px] before:left-[18px] before:h-[10px] before:w-[10px] before:border-t before:border-l before:border-t-divider before:border-l-divider before:bg-bg before:[transform:rotate(45deg)] phone:top-[calc(100%+10px)] phone:z-25 phone:max-w-none phone:pr-[48px] phone:before:left-[var(--s-info-arrow,18px)] phone:[&>span]:block";
+  "absolute z-5 w-[300px] rounded-md border border-divider bg-bg px-4 py-3 text-left text-md leading-[1.5] font-normal whitespace-normal text-text [box-shadow:0_10px_28px_rgb(40_30_20/0.18)] before:absolute before:top-[-6px] before:left-[18px] before:h-[10px] before:w-[10px] before:border-t before:border-l before:border-t-divider before:border-l-divider before:bg-bg before:[transform:rotate(45deg)] phone:top-[calc(100%+10px)] phone:z-25 phone:max-w-none phone:pr-[48px] phone:before:left-[var(--s-info-arrow,18px)] phone:[&>span]:block";
 
 export interface InfoState {
   open: string | null;
@@ -57,7 +57,7 @@ export function Info({ field, info }: { field: string; info: InfoState }) {
     <span className="relative inline-flex" ref={anchor}>
       <button
         type="button"
-        className={`s-info-btn ${INFO_BUTTON} ${open ? "text-accent-600 [background:var(--color-accent-100)]" : "text-ink-50 [background:none]"}`}
+        className={`s-info-btn ${INFO_BUTTON} ${open ? "text-accent-600 [background:var(--color-accent-100)]" : "text-ink-faint [background:none]"}`}
         aria-label={`About ${copy.title}`}
         aria-expanded={open}
         onClick={() => info.toggle(field)}
@@ -74,20 +74,20 @@ export function Info({ field, info }: { field: string; info: InfoState }) {
           {isPhone && (
             <button
               type="button"
-              className="absolute top-[2px] right-[2px] grid h-[44px] w-[44px] place-items-center rounded-pill p-0 text-ink-60 [background:none] [border:0]"
+              className="absolute top-[2px] right-[2px] grid h-[44px] w-[44px] place-items-center rounded-pill p-0 text-ink-soft [background:none] [border:0]"
               aria-label={`Close ${copy.title}`}
               onClick={() => info.toggle(field)}
             >
               <XIcon size={16} />
             </button>
           )}
-          <span className="mb-[4px]! text-[13.5px] font-bold">{copy.title}</span>
+          <span className="mb-[4px]! text-md font-bold">{copy.title}</span>
           <span className="mb-[6px]!">{copy.what}</span>
-          <span className="text-ink-78">
+          <span className="text-ink-muted">
             <strong>If you change it: </strong>
             {copy.effect}
           </span>
-          <span className="mt-[8px]! font-mono text-[11.5px] [overflow-wrap:anywhere] text-ink-52">
+          <span className="mt-[8px]! font-mono text-xs [overflow-wrap:anywhere] text-ink-faint">
             {copy.source}
           </span>
         </span>

@@ -24,7 +24,7 @@ export function NotRightMenu<T extends string>({
     <span className="row-menu relative ml-auto">
       <button
         type="button"
-        className={`${LINK_BASE} text-[12.5px] font-medium text-ink-60`}
+        className={`${LINK_BASE} text-sm font-medium text-ink-soft`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}

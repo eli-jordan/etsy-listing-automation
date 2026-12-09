@@ -102,7 +102,7 @@
     overflow: hidden;
     min-width: 0;
     font-weight: 600;
-    font-size: 15px;
+    font-size: var(--text-base);
     line-height: 1.3;
     overflow-wrap: break-word;
   }
@@ -110,7 +110,7 @@
   .m-row__name--file {
     flex: 1;
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 13px;
+    font-size: var(--text-md);
     font-weight: 500;
     overflow-wrap: anywhere;
   }
@@ -120,9 +120,9 @@
     align-items: center;
     gap: 6px;
     min-width: 0;
-    font-size: 12.5px;
+    font-size: var(--text-sm);
     line-height: 1.35;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    color: var(--ink-soft);
   }
 
   .m-row__main > .tag {
@@ -134,8 +134,8 @@
     width: 48px;
     border: 0;
     background: transparent;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
-    font-size: 22px;
+    color: var(--ink-soft);
+    font-size: var(--text-lg);
     line-height: 1;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -211,15 +211,15 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: 6px var(--space-3);
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .m-card__facts dt {
-    font-size: 10.5px;
+    font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: color-mix(in srgb, var(--color-text) 50%, transparent);
+    color: var(--ink-faint);
     padding-top: 2px;
   }
 
@@ -238,7 +238,7 @@
   .m-card__actions .btn {
     min-height: 40px;
     padding: 0 var(--space-4);
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   /* — a labelled on/off switch (the batch card's Reviewed) — */
@@ -257,7 +257,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    font-size: 15px;
+    font-size: var(--text-base);
     font-weight: 600;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
@@ -306,7 +306,7 @@
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+    color: var(--ink-soft);
     cursor: pointer;
   }
 
@@ -354,7 +354,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
@@ -422,11 +422,11 @@
   .m-sheet .phone-sheet__title {
     margin: 0;
     font-family: var(--font-body);
-    font-size: 15px;
+    font-size: var(--text-base);
     font-weight: 600;
     text-align: center;
     overflow-wrap: anywhere;
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+    color: var(--ink-muted);
   }
 
   .m-sheet__actions {
@@ -448,7 +448,7 @@
     background: transparent;
     color: var(--color-accent-700);
     font: inherit;
-    font-size: 16px;
+    font-size: var(--text-base);
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
@@ -523,7 +523,7 @@
   }
 
   .m-candidates .tag {
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .m-candidates__sheet {
@@ -536,12 +536,12 @@
   }
 
   .m-candidates__sheet strong {
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .m-candidates__sheet .batch-candidate-popover__group span,
   .m-candidates__sheet p {
-    font-size: 13.5px;
+    font-size: var(--text-md);
   }
 
   table.listings {
@@ -603,7 +603,7 @@
   }
 
   .bc-req {
-    font-size: 13.5px;
+    font-size: var(--text-md);
   }
 
   .bc-drop {
@@ -614,7 +614,7 @@
   .bc-drop .btn {
     min-height: 48px;
     padding: 0 var(--space-6);
-    font-size: 16px;
+    font-size: var(--text-base);
   }
 
   /* — Staging and batch summary — */
@@ -650,7 +650,7 @@
 
   .bc-delete-record .bc-quiet {
     min-height: 44px;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   /* — EditableName: the pencil that says a tap renames — */

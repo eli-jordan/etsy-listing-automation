@@ -200,7 +200,7 @@ function Block({
   return (
     <div className={cls}>
       <div className="dv-block__label">
-        <span className="dv-eyebrow">{label}</span>
+        <span className="eyebrow">{label}</span>
         {changed && (
           <span className={side === "before" ? "dv-changed dv-changed--before" : "dv-changed"}>
             {side === "after" ? "Changes" : "Replaced"}
@@ -353,7 +353,7 @@ function priceRow(price: PriceBlock): FieldRow {
     key: "price",
     cell: (side) => (
       <Block label="Price" changed={price.changed} side={side}>
-        <div className="dv-price dv-tnum">
+        <div className="dv-price tabular-nums">
           {formatPriceRange(side === "after" ? price.after : price.before)}
         </div>
       </Block>
@@ -406,7 +406,7 @@ function ColumnHeads({ sides, idLabel }: { sides: Side[]; idLabel: string }) {
         <div key={side} className="dv-cell">
           <div className="dv-col__head">
             <h3>{side === "after" ? "After apply" : "On Etsy now"}</h3>
-            <span className="dv-eyebrow">{side === "after" ? "from this plan" : idLabel}</span>
+            <span className="eyebrow">{side === "after" ? "from this plan" : idLabel}</span>
           </div>
         </div>
       ))}
@@ -479,7 +479,7 @@ export function ComparisonView({
       )}
       {extraDrift.map(driftRow)}
       {!comparison.hasEtsyListing && (
-        <p className="m-0 text-[12px] italic text-ink-55">Not on Etsy yet.</p>
+        <p className="m-0 text-sm italic text-ink-soft">Not on Etsy yet.</p>
       )}
     </div>
   );

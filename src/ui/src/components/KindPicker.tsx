@@ -46,8 +46,8 @@ export function KindPicker({ templateName, onAssigned }: Props) {
 
   return (
     <section className="kind-picker">
-      <h2 className="m-0 text-[25px]">What kind of template is this?</h2>
-      <p className="m-0 text-[12px] text-ink-55">
+      <h2 className="m-0 text-xl">What kind of template is this?</h2>
+      <p className="m-0 text-sm text-ink-soft">
         {templateName} · {report.length || "no"} photo{report.length === 1 ? "" : "s"} · not
         calibrated
       </p>
@@ -70,8 +70,8 @@ export function KindPicker({ templateName, onAssigned }: Props) {
                 disabled={disabled}
                 onChange={() => setChosen(option.kind)}
               />
-              <span className="font-semibold text-[13px]">{option.label}</span>
-              <span className="text-[11px] text-ink-60">
+              <span className="font-semibold text-md">{option.label}</span>
+              <span className="text-xs text-ink-soft">
                 {disabled ? "needs more than one photo" : option.blurb}
               </span>
             </label>
@@ -81,9 +81,7 @@ export function KindPicker({ templateName, onAssigned }: Props) {
 
       {kind === "colour-matrix" && report.length > 0 && (
         <div className="kind-picker__report">
-          <h3 className="m-0 mb-1 font-body text-[10px] font-semibold tracking-[0.1em] uppercase text-ink-55">
-            Colours read from filenames
-          </h3>
+          <h3 className="eyebrow m-0 mb-1">Colours read from filenames</h3>
           <ul className="list-none m-0 p-0 flex flex-col gap-[2px]">
             {report.map((row) => (
               <li key={row.filename} className="kind-picker__file">
@@ -106,14 +104,14 @@ export function KindPicker({ templateName, onAssigned }: Props) {
               {" — rename to <colour>.png so the file on disk matches the colour it means."}
             </p>
           )}
-          <p className="m-0 text-[11px] text-ink-50">
+          <p className="m-0 text-xs text-ink-faint">
             The filename is the colour; there is no mapping to set.
           </p>
         </div>
       )}
 
       <div className="kind-picker__actions">
-        <span className="text-[12px] text-ink-55" role="status">
+        <span className="text-sm text-ink-soft" role="status">
           {status}
         </span>
         <button type="button" className="btn btn-primary" onClick={handleAssign}>

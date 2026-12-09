@@ -89,27 +89,27 @@ const NODE_STATE: Record<Shown, string> = {
   // Dashed: the step hasn't happened yet, someone else is on it.
   wait: "[border:1.5px_dashed_var(--color-accent)] bg-[color-mix(in_srgb,var(--color-accent)_8%,var(--color-bg))] text-accent-700",
   warn: "border border-warning bg-[color-mix(in_srgb,var(--color-warning)_22%,var(--color-bg))] text-warning-ink",
-  todo: "border border-divider bg-bg text-ink-32",
-  skipped: "border border-dashed border-divider bg-bg text-ink-32",
+  todo: "border border-divider bg-bg text-ink-faint",
+  skipped: "border border-dashed border-divider bg-bg text-ink-faint",
 };
 const TIP_STATE: Record<Shown, string> = {
   done: "text-accent-2-800",
   now: "text-accent-700",
   wait: "text-accent-700",
   warn: "text-warning-ink",
-  todo: "text-ink-55",
-  skipped: "text-ink-55",
+  todo: "text-ink-soft",
+  skipped: "text-ink-soft",
 };
 const NAME: Record<Shown, string> = {
   done: "text-text",
   now: "font-bold text-text",
   wait: "font-bold text-text",
   warn: "font-bold text-text",
-  todo: "text-ink-55",
-  skipped: "text-ink-55",
+  todo: "text-ink-soft",
+  skipped: "text-ink-soft",
 };
 const BADGE =
-  "absolute right-[-4px] bottom-[-3px] grid place-items-center rounded-[50%] [border:1.5px_solid_var(--color-bg)] text-[8px] [font-weight:800] [&_svg]:h-[7px] [&_svg]:w-[7px]";
+  "absolute right-[-4px] bottom-[-3px] grid place-items-center rounded-[50%] [border:1.5px_solid_var(--color-bg)] text-2xs [font-weight:800] [&_svg]:h-[7px] [&_svg]:w-[7px]";
 
 function shownState(stage: Stage, current: boolean, waiting: boolean): Shown {
   return current && stage.state === "now" && waiting ? "wait" : stage.state;
@@ -150,17 +150,17 @@ function Tip({
     // The hover card, built like AI Mode's: under the node, opening towards the chain's middle.
     // Not visibility: a hidden card still widens its table cell.
     <span
-      className={`pointer-events-none absolute top-[calc(100%+10px)] z-30 hidden w-[250px] gap-[5px] rounded-sm border border-divider bg-neutral-100 px-[12px] py-[10px] text-left text-[11.5px] leading-[1.4] font-normal whitespace-normal text-text [box-shadow:var(--shadow-md)] group-hover:grid group-focus:grid ${end ? "right-[-8px] left-auto" : "left-[-8px]"}`}
+      className={`pointer-events-none absolute top-[calc(100%+10px)] z-30 hidden w-[250px] gap-[5px] rounded-sm border border-divider bg-neutral-100 px-[12px] py-[10px] text-left text-xs leading-[1.4] font-normal whitespace-normal text-text [box-shadow:var(--shadow-md)] group-hover:grid group-focus:grid ${end ? "right-[-8px] left-auto" : "left-[-8px]"}`}
       id={id}
       role="tooltip"
     >
       <span className="flex items-baseline justify-between gap-[8px]">
-        <strong className="text-[12.5px]">{stage.name}</strong>
-        <span className={`text-[11px] font-semibold whitespace-nowrap ${TIP_STATE[state]}`}>
+        <strong className="text-sm">{stage.name}</strong>
+        <span className={`text-xs font-semibold whitespace-nowrap ${TIP_STATE[state]}`}>
           {STATE_WORD[state]}
         </span>
       </span>
-      <span className="text-ink-70">{ABOUT[stage.name] ?? ""}</span>
+      <span className="text-ink-muted">{ABOUT[stage.name] ?? ""}</span>
       {detail && (
         <span className="pt-[5px] font-medium [border-top:1px_solid_var(--color-divider)]">
           {detail}
@@ -227,7 +227,7 @@ export function StageChain({
             </span>
             {size === "page" && (
               <span
-                className={`stage-chain__name text-[12px] whitespace-nowrap phone:hidden ${NAME[state]}`}
+                className={`stage-chain__name text-sm whitespace-nowrap phone:hidden ${NAME[state]}`}
               >
                 {stage.name}
               </span>

@@ -310,7 +310,7 @@ describe("ComparisonView's videos", () => {
   function block(side: "On Etsy now" | "After apply"): HTMLElement {
     const dataSide = side === "After apply" ? "after" : "before";
     const label = Array.from(
-      document.querySelectorAll(`.dv-cell[data-side="${dataSide}"] .dv-eyebrow`),
+      document.querySelectorAll(`.dv-cell[data-side="${dataSide}"] .eyebrow`),
     ).find((e) => e.textContent === "Videos");
     return label?.closest(".dv-block") as HTMLElement;
   }

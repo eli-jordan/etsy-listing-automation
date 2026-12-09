@@ -106,7 +106,7 @@ function ListingsTable({
                 )}
               </div>
             </td>
-            <td className="text-ink-60 text-[12.5px]">{row.garment_profile}</td>
+            <td className="text-ink-soft text-sm">{row.garment_profile}</td>
             <td>
               <span className="inline-flex items-center gap-[6px]">
                 <StatusTag status={row.status} />
@@ -396,7 +396,7 @@ export function ListingsPage() {
       )}
 
       {listings !== null && rows.length === 0 && !status && (
-        <p className="text-muted">No listings match.</p>
+        <p className="text-ink-soft">No listings match.</p>
       )}
 
       {floatingNew && (
