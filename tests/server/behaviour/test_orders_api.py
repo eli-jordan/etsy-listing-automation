@@ -22,16 +22,13 @@ from PIL import Image, ImageDraw
 from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
+from etsy_listings.core.config.custom_designs import DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    ReceiptFields,
     Variant,
-    Version,
     transitions,
 )
 from etsy_listings.core.orders.runs import (
@@ -52,7 +49,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import order_run
+from tests.support.orders import Stage, advance_to, order_run
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
@@ -87,37 +84,29 @@ def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
 
 
-def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> None:
-    order = CustomPart(
-        receipt=receipt,
-        listing=LISTING,
-        variant=Variant(colour="Black", size="L"),
-        answers={"photo": "photo/1.jpg"},
-    )
-    transitions.intake(
+def _order(
+    store: OrderStore,
+    status: Stage = "paid",
+    receipt: int = RECEIPT,
+    *,
+    at: datetime = NOW,
+    **fields: Any,
+) -> None:
+    """Ana's order, walked to ``status``; a generate run leaves two candidates."""
+    variant = Variant(colour="Black", size="L")
+    answers = {"photo": "photo/1.jpg"}
+    advance_to(
         store,
-        order,
+        receipt,
+        status,
         at=at,
-        fields=ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name="Ana"),
-    )
-
-
-def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) -> None:
-    """An order at Pick a proof with ``count`` candidates, as a generate run leaves it."""
-    transitions.run_requested(store, receipt, job="photo-check", at=NOW)
-    transitions.photo_checked(store, receipt, problem=None, at=NOW)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in range(1, count + 1)]
-    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, receipt, at=NOW)
-
-
-def _approved(store: OrderStore, receipt: int = RECEIPT) -> None:
-    _with_versions(store, receipt)
-    settings = CustomDesignsSettings()
-    transitions.version_picked(store, receipt, version="v1", at=NOW)
-    transitions.proof_sent(store, receipt, at=NOW, settings=settings)
-    transitions.reply_classified(
-        store, receipt, classification="approval", at=NOW, settings=settings
+        model=MODEL,
+        versions=2,
+        buyer="Ana",
+        current=False,
+        **fields,
+        variant=variant,
+        answers=answers,
     )
 
 
@@ -131,12 +120,6 @@ def _two_models(workspace: Workspace) -> None:
             "proofs": [{"model": MODEL}, {"model": "gpt-image-2"}],
         },
     )
-
-
-def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
-    _with_versions(store, receipt)
-    transitions.version_picked(store, receipt, version="v1", at=NOW)
-    transitions.proof_sent(store, receipt, at=NOW, settings=CustomDesignsSettings())
 
 
 def _message(
@@ -201,10 +184,9 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store, RECEIPT)
-    _with_versions(store, RECEIPT)
+    _order(store, "awaiting_review")
     store.update_custom(RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5)})
-    _order(store, OTHER, at=NOW + timedelta(hours=1))
+    _order(store, receipt=OTHER, at=NOW + timedelta(hours=1))
 
     response = client.get("/api/orders")
 
@@ -233,8 +215,7 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
 def test_the_order_page_carries_its_versions_timeline_and_next_card(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.get(f"/api/orders/{RECEIPT}")
 
@@ -378,8 +359,7 @@ def test_a_server_without_the_receipts_job_cannot_sync(client: TestClient) -> No
 def test_picking_a_version_makes_it_current_for_the_proof(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
 
@@ -397,8 +377,7 @@ def test_picking_a_version_makes_it_current_for_the_proof(
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     corners = [(300.0, 200.0), (700.0, 210.0), (690.0, 700.0), (290.0, 690.0)]
     position = {"bounding_box": [{"x": x, "y": y} for x, y in corners]}
 
@@ -426,8 +405,7 @@ def test_a_mockup_change_signals_other_pages_silently(
 ) -> None:
     """Each nudge is one ``changed`` event the order's SSE stream carries to other open pages;
     the timeline shows none of them, and saving the same mockup again sends nothing."""
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     choice = {"template": "flat-lay-01", "position": None}
 
     client.put(f"/api/orders/{RECEIPT}/mockup", json=choice)
@@ -441,8 +419,7 @@ def test_a_mockup_change_signals_other_pages_silently(
 def test_not_right_on_an_approved_order_only_corrects_the_reading(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _approved(store)
+    _order(store, "approved", picked="v1")
     message = _message(store, "buyer", "Love it!", classification="approval")
 
     response = client.post(
@@ -458,8 +435,7 @@ def test_not_right_on_an_approved_order_only_corrects_the_reading(
 def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
 
     response = client.post(
@@ -486,8 +462,7 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     _two_models(workspace)
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.post(
         f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "models": ["gpt-image-2"]}
@@ -520,8 +495,7 @@ def test_the_order_page_links_the_order_s_thread_once_it_has_one(
 def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     transitions.version_picked(store, RECEIPT, version="v1", at=NOW)
     budget = DesignBudgetSettings(max_generations=2, max_spend=Decimal("0.20"))
     run = request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes", budget=budget)
@@ -694,8 +668,7 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
 ) -> None:
     """Technical design, *Retention and backups*: 90 days after delivery the photo and the
     versions are deleted. A page or a tab left open asks for them; each answer is a clean 404."""
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     paths = ("photo/1.jpg", "photo/crop.png", "versions/v1.png")
     for path in paths:
         _picture(store, path)
@@ -836,14 +809,12 @@ def test_the_order_list_carries_the_intake_alert(store: OrderStore, client: Test
 
 
 def _versions(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     return {}
 
 
 def _approval(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _approved(store)
+    _order(store, "approved", picked="v1")
     return {}
 
 
@@ -857,8 +828,7 @@ def _nothing(workspace: Workspace, store: OrderStore) -> dict[str, str]:
 
 
 def _seller_said(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _proof_sent(store)
+    _order(store, "proof_sent", picked="v1")
     return {"message": _message(store, "seller", "Here is your proof!")}
 
 
