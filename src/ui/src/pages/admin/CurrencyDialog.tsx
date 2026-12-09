@@ -1,7 +1,8 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { useEffect, useRef, useState } from "react";
 import type { ShopSettings } from "../../api/shop";
-import { AlarmDialog } from "./AlarmDialog";
+import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
+import { SELECT } from "./Panel";
 import type { SubmitFailure } from "./backup/backupText";
 
 export function CurrencyDialog({
@@ -45,8 +46,8 @@ export function CurrencyDialog({
       lede="Read this before you change it. It can't be undone automatically."
       onCancel={onCancel}
     >
-      <div className="sa-modal__body">
-        <ul className="sp-modal__facts">
+      <div className={DIALOG_BODY}>
+        <ul className={DIALOG_FACTS}>
           <li>
             <strong>No conversion.</strong> Prices saved in listing files keep the currency written
             beside them. Re-price them in {next} yourself; a listing still priced in {current} may
@@ -63,13 +64,13 @@ export function CurrencyDialog({
             </li>
           )}
         </ul>
-        <label className="sd-modal-label" htmlFor="sp-cur">
+        <label className="mb-[4px] block font-semibold" htmlFor="sp-cur">
           New currency
         </label>
         <select
           ref={select}
           id="sp-cur"
-          className="adm-select"
+          className={SELECT}
           value={next}
           onChange={(e) => setNext(e.target.value)}
         >
@@ -79,26 +80,34 @@ export function CurrencyDialog({
             </option>
           ))}
         </select>
-        <label className="sp-ack">
-          <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-          <span className={ack ? "sb-box is-on" : "sb-box"} aria-hidden="true">
+        <label className="relative mt-4 flex cursor-pointer items-center gap-[8px] font-semibold">
+          <input
+            className="peer absolute m-0 h-[16px] w-[16px] opacity-0"
+            type="checkbox"
+            checked={ack}
+            onChange={(e) => setAck(e.target.checked)}
+          />
+          <span
+            className={`inline-grid h-[16px] w-[16px] flex-none place-items-center rounded-[3px] border-[1.5px] peer-focus-visible:[outline:2px_solid_var(--color-accent)] ${ack ? "border-danger bg-danger text-[#fff]" : "border-neutral-600 bg-bg"}`}
+            aria-hidden="true"
+          >
             {ack && <CheckIcon size={12} weight="bold" />}
           </span>
           I understand prices won't be converted
         </label>
         {error !== null && (
-          <p className="adm-error-text" role="alert">
+          <p className="text-[12.5px] text-danger" role="alert">
             {error}
           </p>
         )}
       </div>
-      <div className="sa-modal__foot sd-foot">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+      <div className={DIALOG_FOOT}>
+        <button type="button" className={`btn btn-ghost ${DIALOG_BUTTON}`} onClick={onCancel}>
           Keep {current}
         </button>
         <button
           type="button"
-          className="btn btn-danger"
+          className={`btn btn-danger ${DIALOG_BUTTON}`}
           disabled={!ack || busy}
           onClick={() => void confirm()}
         >

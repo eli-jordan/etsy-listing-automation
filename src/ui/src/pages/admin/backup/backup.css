@@ -22,9 +22,6 @@
   background: color-mix(in srgb, var(--color-warning) 18%, var(--color-bg));
   color: var(--color-warning-ink);
 }
-.bk-status__text .b-panel__lede {
-  margin-top: 2px;
-}
 .bk-status__running {
   display: flex;
   align-items: center;

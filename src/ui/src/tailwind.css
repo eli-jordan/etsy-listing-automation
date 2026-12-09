@@ -52,6 +52,7 @@
 
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;

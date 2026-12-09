@@ -114,46 +114,8 @@
 
   /* — info cards: under their button, across the content width (Info's
      placement), closed by their own ✕; the 22px (i) gets a 44px hit area — */
-  .s-info-btn {
-    position: relative;
-  }
-
-  .s-info-btn::after {
-    content: "";
-    position: absolute;
-    inset: -11px;
-  }
-
-  .sp-info .s-info--popover {
-    top: calc(100% + 10px);
-    z-index: 25;
-    max-width: none;
-    padding-right: 48px;
-  }
 
   /* Title, explanation, effect and source each on a line of their own. */
-  .sp-info .s-info--popover > span {
-    display: block;
-  }
-
-  .sp-info .s-info--popover::before {
-    left: var(--s-info-arrow, 18px);
-  }
-
-  .s-info__close {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  }
 
   /* — a field's save: a toast above the tab bar (AdminPage's
      PhoneSaveToast), since the page head scrolls away under the chips — */
@@ -204,110 +166,22 @@
     gap: var(--space-3);
   }
 
-  .b-panel {
-    padding: var(--space-4) var(--space-4) var(--space-5, 20px);
-    border-radius: var(--radius-md);
-    margin-bottom: var(--space-4);
-  }
-
-  .b-panel__head {
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .b-panel__head > :first-child {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  .b-panel__title {
-    font-size: 19px;
-  }
-
   /* AI providers: arrow buttons stand in for the drag handle. */
-  .adm-reorder {
-    display: inline-flex;
-    gap: 2px;
-  }
-
-  .adm-reorder__btn {
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--color-divider);
-    border-radius: var(--radius-sm);
-    background: var(--color-bg);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-
-  .adm-reorder__btn:disabled {
-    opacity: 0.35;
-  }
-
-  .sp-num,
-  .b-step__num {
-    width: 36px;
-    height: 36px;
-  }
 
   /* A provider's number is a button: a 44px hit area around the circle. */
-  .sp-num::after {
-    content: "";
-    position: absolute;
-    inset: -4px;
-    border-radius: 50%;
-  }
 
   /* Market SEO: a finger-wide hit area around each 18px divider. */
-  .sp-weights__divider::before {
-    content: "";
-    position: absolute;
-    inset: 0 -13px;
-  }
-
-  .b-step {
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: var(--space-2);
-  }
 
   /* Template rendering: each limit's label over a full-width slider. */
-  .tl-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    padding: var(--space-3) 0;
-  }
-
-  .tl-row__label {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: baseline;
-    column-gap: var(--space-2);
-  }
-
-  .sp-slider {
-    max-width: none;
-  }
 
   /* A thumb a finger can find. */
-  .sp-slider input[type="range"] {
-    height: 36px;
-  }
-
-  .tl-foot .btn {
-    flex: 1 1 0;
-    min-height: 44px;
-    justify-content: center;
-  }
 
   /* — dialogs: bottom sheets over the tab bar — */
-  .sa-scrim,
   .bk-scrim {
     z-index: 70;
     place-items: end stretch;
   }
 
-  .sa-modal,
   .bk-dialog {
     width: 100%;
     max-width: 100%;
@@ -315,10 +189,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 18px 18px 0 0;
-  }
-
-  .sa-modal {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .sa-modal .sheet-grabber {
@@ -337,14 +207,12 @@
     margin-bottom: calc(-1 * var(--space-4));
   }
 
-  .bk-dialog__foot,
-  .sa-modal__foot {
+  .bk-dialog__foot {
     flex-direction: column-reverse;
     align-items: stretch;
   }
 
-  .bk-dialog__foot .btn,
-  .sa-modal__foot .btn {
+  .bk-dialog__foot .btn {
     width: 100%;
     min-height: 46px;
     justify-content: center;
@@ -379,7 +247,6 @@
 /* — A phone on its side: the dialogs rise at a readable width in the
    middle, like every other sheet (phone/base.css). — */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .sa-scrim,
   .bk-scrim {
     place-items: end center;
   }
@@ -391,7 +258,6 @@
     max-width: 600px;
   }
 
-  .sa-modal,
   .bk-dialog {
     width: min(100%, 600px);
     max-height: calc(100dvh - 12px);

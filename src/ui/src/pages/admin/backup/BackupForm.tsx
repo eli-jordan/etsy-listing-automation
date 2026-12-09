@@ -8,7 +8,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useEffect, useState } from "react";
 import type { BackupStatus, IntervalHours, RetentionSettings } from "../../../api/backup";
-import { Panel } from "./BackupPanels";
+import { Panel } from "../Panel";
 import {
   type BackupAnswers,
   connectingLine,
