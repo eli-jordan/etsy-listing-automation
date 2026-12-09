@@ -537,8 +537,10 @@ class DesignRuns:
                 sent = self._t3.send(thread.thread_id, message)
             if sent.outcome != "started" or thread is None:
                 return ThreadRun(sent.outcome, error=sent.error)
+            # Close the owner's open sessions before the run shows as sent, so a session
+            # opened once it shows (in reply to this turn) is never closed by it.
+            design_sessions.close_open(self._workspace, record.id, at=self._clock())
             self._sent(record, thread)
-        design_sessions.close_open(self._workspace, record.id, at=self._clock())
         return None
 
     def _sent(self, record: RunRecord, thread: AgentThread) -> None:
