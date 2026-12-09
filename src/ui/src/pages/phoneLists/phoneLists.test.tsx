@@ -2,13 +2,12 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../../api/listings";
-import * as ordersApi from "../../api/orders";
-import * as runsApi from "../../api/runs";
+import { fakeRuns } from "../../test/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
 import { must } from "../../test/helpers";
-import { orderRow } from "../../test/orders";
+import { orderRow, serveOrders } from "../../test/orders";
 import { listingSummary } from "../../test/listings";
 import { renderAt } from "../../test/router";
 import { PhoneStatusChips } from "./PhoneListingList";
@@ -60,7 +59,6 @@ const LISTINGS = [
 ];
 
 beforeEach(() => {
-  vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue(null);
   vi.spyOn(listingsApi, "listListings").mockResolvedValue(LISTINGS);
 });
 
@@ -68,6 +66,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+beforeEach(() => void fakeRuns());
 
 describe("rowActions", () => {
   it("offers the row's links out, then its gestures in the table's words", () => {
@@ -118,12 +118,7 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("tags a custom listing's row Custom", async () => {
-    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
-      needs_you: 0,
-      synced_at: null,
-      extension_alert: null,
-      orders: [],
-    });
+    serveOrders();
     vi.mocked(listingsApi.listListings).mockResolvedValue([
       ...LISTINGS,
       listingSummary({ name: "pet-portrait", kind: "custom" }),
@@ -137,10 +132,8 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("gives a custom listing with open orders an orders line that opens Custom orders", async () => {
-    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+    serveOrders({
       needs_you: 1,
-      synced_at: null,
-      extension_alert: null,
       orders: [
         orderRow({ listing: "pet-portrait", group: "needs_you" }),
         orderRow({ receipt: 2, listing: "pet-portrait", group: "waiting" }),
@@ -165,12 +158,7 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("filters by kind with an All, Stock, Custom switch kept in the address", async () => {
-    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
-      needs_you: 0,
-      synced_at: null,
-      extension_alert: null,
-      orders: [],
-    });
+    serveOrders();
     vi.mocked(listingsApi.listListings).mockResolvedValue([
       ...LISTINGS,
       listingSummary({ name: "pet-portrait", kind: "custom" }),

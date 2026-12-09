@@ -101,8 +101,41 @@ export function DriftTextRow({
   onToggle: () => void;
 }) {
   if (open) return <Comparison field={field} onClose={onToggle} />;
-  const valueClass = field.path === "title" ? "text-base font-semibold leading-[1.35]" : CLAMP;
+  return (
+    <DriftRow
+      field={field}
+      valueClass={field.path === "title" ? "text-base font-semibold leading-[1.35]" : CLAMP}
+      toggle={
+        // Stretched over the row, so the whole field is the click target.
+        <button
+          type="button"
+          className="dv-drift-toggle"
+          aria-expanded={false}
+          aria-label={`Compare ${field.label}`}
+          onClick={onToggle}
+        >
+          Compare
+          <CaretDownIcon aria-hidden="true" />
+        </button>
+      }
+    />
+  );
+}
 
+export function DriftValueRow({ field }: { field: DriftedField }) {
+  return <DriftRow field={field} valueClass={SETTING} />;
+}
+
+/** A drifted field: what it is there now, beside what apply sets it back to. */
+function DriftRow({
+  field,
+  valueClass,
+  toggle,
+}: {
+  field: DriftedField;
+  valueClass: string;
+  toggle?: React.ReactNode;
+}) {
   return (
     <div id={driftRowId(field.key)} className="dv-row dv-row--drift">
       <div className="dv-cell">
@@ -110,38 +143,8 @@ export function DriftTextRow({
         <div className={valueClass}>{field.live}</div>
       </div>
       <div className="dv-cell">
-        <RowLabel
-          label={field.label}
-          action={
-            // Stretched over the row, so the whole field is the click target.
-            <button
-              type="button"
-              className="dv-drift-toggle"
-              aria-expanded={false}
-              aria-label={`Compare ${field.label}`}
-              onClick={onToggle}
-            >
-              Compare
-              <CaretDownIcon aria-hidden="true" />
-            </button>
-          }
-        />
+        <RowLabel label={field.label} action={toggle} />
         <div className={valueClass}>{field.after}</div>
-      </div>
-    </div>
-  );
-}
-
-export function DriftValueRow({ field }: { field: DriftedField }) {
-  return (
-    <div id={driftRowId(field.key)} className="dv-row dv-row--drift">
-      <div className="dv-cell">
-        <RowLabel label={field.label} action={<Mark field={field} />} />
-        <div className={SETTING}>{field.live}</div>
-      </div>
-      <div className="dv-cell">
-        <RowLabel label={field.label} />
-        <div className={SETTING}>{field.after}</div>
       </div>
     </div>
   );

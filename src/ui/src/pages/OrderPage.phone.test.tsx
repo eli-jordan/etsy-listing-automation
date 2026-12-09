@@ -1,9 +1,8 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as ordersApi from "../api/orders";
 import { must } from "../test/helpers";
-import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { nextCard, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 
@@ -107,10 +106,11 @@ describe("sending on a phone", () => {
   });
 
   it("drops the hand-over note when the order moves on to another send", async () => {
-    renderOrderPage();
+    const server = renderOrderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Send from your computer" }));
     const sent = orderPage({ status: "proof_sent" });
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+    answerOrder(
+      server,
       orderPage(sent.custom.order, {
         presentation: {
           ...sent.custom.presentation,

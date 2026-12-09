@@ -36,7 +36,7 @@ from etsy_listings.core.batches import (
     stage_pngs,
 )
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
-from etsy_listings.core.config.settings import SettingsProblem
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -204,9 +204,8 @@ def test_invalid_settings_refuse_dispatch_instead_of_using_a_default(q: Queue) -
     """Admin config-validation rule: a broken file is never a default limit."""
     q.workspace.settings_file().write_text("batch_ai:\n  concurency: 2\n", encoding="utf-8")
     batch = q.confirm(*_designs("night-hike-club"))
-    concurrency = q.queue.concurrency()
-    assert isinstance(concurrency, SettingsProblem)
-    assert "batch_ai.concurency" in concurrency.message
+    with pytest.raises(RefusedError, match=r"batch_ai\.concurency"):
+        q.queue.concurrency()
     q.queue.start()
     q.idle()
     assert q.batch_runs() == []

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getBatch } from "../api/batches";
+import { batchPath } from "../api/batches";
 import { listListings } from "../api/listings";
-import { cancelRun, createRun, getRun, markRunSeen, runIdOf } from "../api/runs";
+import { client, dataOf } from "../api/client";
+import { getRun, startRun } from "../api/runs";
 import type { ListingSummary, RunDetail, RunView } from "../types";
 import { BatchAggregateStages } from "./batchDeploy/BatchAggregateStages";
 import { BatchListingDrawer } from "./batchDeploy/BatchListingDrawer";
@@ -320,7 +321,9 @@ export function BatchDeployPage() {
     const markSeen = () => {
       if (leavingRef.current) return;
       seenRef.current = id;
-      void markRunSeen(id);
+      void client
+        .POST("/api/runs/{run_id}/seen", { params: { path: { run_id: id } } })
+        .catch(() => {});
     };
 
     if (state.overview.stage !== "applied") {
@@ -357,7 +360,7 @@ export function BatchDeployPage() {
   useEffect(() => {
     if (batchId === null) return;
     let current = true;
-    getBatch(batchId)
+    dataOf(client.GET("/api/batches/{batch_id}", batchPath(batchId)))
       .then((loaded) => {
         if (current) setBatchLabel(loaded.label);
       })
@@ -383,13 +386,13 @@ export function BatchDeployPage() {
   const drawerListing = sole === null ? null : selectedListing;
 
   /** Follows a created run, or the run already holding these listings. */
-  function followCreatedRun(created: Awaited<ReturnType<typeof createRun>>) {
-    navigate(runReviewUrl(runIdOf(created), drawerListing), { replace: true });
+  function followCreatedRun(id: string) {
+    navigate(runReviewUrl(id, drawerListing), { replace: true });
   }
 
   async function startFreshPlan() {
     try {
-      followCreatedRun(await createRun(planRequest(shown)));
+      followCreatedRun(await startRun(planRequest(shown)));
     } catch {
       setStatus(copy.planRefused);
     }
@@ -397,7 +400,7 @@ export function BatchDeployPage() {
 
   async function requestApply(plan: RunDetail, listingsToApply: BatchListingState[]) {
     try {
-      const created = await createRun(
+      const created = await startRun(
         applyRequest(plan, {
           listings: listingsToApply.map((listing) => listing.listing),
           expect: Object.fromEntries(
@@ -435,7 +438,9 @@ export function BatchDeployPage() {
     // would otherwise leave the old, already-seen plan's page offering it.
     await applyStartRef.current;
     if (shown?.kind === "plan" && visibleState.overview.stage === "planning") {
-      await cancelRun(shown.id).catch(() => false);
+      await client
+        .DELETE("/api/runs/{run_id}", { params: { path: { run_id: shown.id } } })
+        .catch(() => {});
     }
     streamRef.current?.close();
     navigate(exitPath(shown, soleGone));

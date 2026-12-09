@@ -6,12 +6,9 @@ import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useRef, useState, type ReactNode } from "react";
+import { client } from "../../api/client";
 import {
-  finishDesignRun,
-  makeExtraRevision,
-  printAnyway,
-  retryOrder,
-  startPrintFileRun,
+  orderPath,
   supplyPrintFile,
   type NextAction,
   type CustomOrderPage,
@@ -109,14 +106,18 @@ export function NextCard({
   function retry() {
     if (retrying) return;
     setRetrying(true);
-    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
+    void act(() => client.POST("/api/orders/{receipt}/retry", orderPath(order.receipt))).finally(
+      () => setRetrying(false),
+    );
   }
 
   const [making, setMaking] = useState(false);
   function makeIt() {
     if (making) return;
     setMaking(true);
-    void act(() => makeExtraRevision(order.receipt)).finally(() => setMaking(false));
+    void act(() =>
+      client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
+    ).finally(() => setMaking(false));
   }
 
   function press({ does, message, url }: NextAction) {
@@ -228,7 +229,11 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
   const finish = (run: string) => {
     if (finishing !== null) return;
     setFinishing(run);
-    void act(() => finishDesignRun(page.receipt, run)).finally(() => setFinishing(null));
+    void act(() =>
+      client.POST("/api/orders/{receipt}/runs/{run}/finish", {
+        params: { path: { receipt: page.receipt, run } },
+      }),
+    ).finally(() => setFinishing(null));
   };
   return resumed.map((run) => (
     <div key={run.id} className={NEXT_ACTIONS}>
@@ -299,7 +304,9 @@ function PrintFileFixes({
         type="button"
         className="btn btn-secondary"
         disabled={busy || fixing}
-        onClick={() => run(() => startPrintFileRun(receipt))}
+        onClick={() =>
+          run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
+        }
         title="Sends a job into the order's T3 thread to make a print file that passes"
       >
         {fixing ? "Agent fixing the print file…" : "Fix with an agent"}
@@ -321,7 +328,7 @@ function PrintFileFixes({
           details="The file goes to Printify as it is, with the checks it failed:"
           onConfirm={() => {
             setConfirming(false);
-            run(() => printAnyway(receipt));
+            run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
           }}
           onCancel={() => setConfirming(false)}
         >

@@ -4,6 +4,11 @@ export type SheetAction =
   | { kind: "link"; label: string; href: string }
   | { kind: "action"; label: string; onSelect: () => void; danger?: boolean };
 
+/** A row of the sheet: a link or a button, full width, with the press colour of a native sheet. */
+const ACTION =
+  "flex min-h-[52px] cursor-pointer items-center justify-center px-3 py-0 font-[inherit] text-base leading-[inherit] font-semibold no-underline active:[background:color-mix(in_srgb,var(--color-text)_7%,transparent)]";
+const ROW = `m-sheet__action ${ACTION} rounded-none [border:0] [background:transparent]`;
+
 export function ActionSheet({
   title,
   actions,
@@ -15,12 +20,12 @@ export function ActionSheet({
 }) {
   return (
     <PhoneSheet title={title} onClose={onClose} done={false} className="m-sheet">
-      <div className="m-sheet__actions">
+      <div className="m-sheet__actions flex flex-col overflow-hidden rounded-md border border-divider [&>*+*]:[border-top:1px_solid_var(--color-divider)]">
         {actions.map((action) =>
           action.kind === "link" ? (
             <a
               key={action.label}
-              className="m-sheet__action"
+              className={`${ROW} text-accent-700`}
               href={action.href}
               target="_blank"
               rel="noreferrer"
@@ -32,9 +37,7 @@ export function ActionSheet({
             <button
               key={action.label}
               type="button"
-              className={
-                action.danger ? "m-sheet__action m-sheet__action--danger" : "m-sheet__action"
-              }
+              className={`${ROW} ${action.danger ? "text-danger" : "text-accent-700"}`}
               onClick={() => {
                 onClose();
                 action.onSelect();
@@ -45,7 +48,11 @@ export function ActionSheet({
           ),
         )}
       </div>
-      <button type="button" className="m-sheet__action m-sheet__cancel" onClick={onClose}>
+      <button
+        type="button"
+        className={`m-sheet__action ${ACTION} mt-2 w-full rounded-md border border-divider [background:transparent] text-text`}
+        onClick={onClose}
+      >
         Cancel
       </button>
     </PhoneSheet>

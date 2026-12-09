@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
-import { createRun, currentWorkspaceRun, runIdOf } from "../api/runs";
+import { latestRun, startRun } from "../api/runs";
 import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
 import { hasOpenTargets } from "../components/openOn";
-import { STATUS_LABELS, StatusTag } from "../components/StatusTag";
+import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import type { ListingStatus, ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
@@ -55,6 +55,10 @@ function UndoMarkIcon() {
     </svg>
   );
 }
+
+/** Delete, quieter than the other row actions until hovered. */
+const QUIET =
+  "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
 
 function ListingsTable({
   rows,
@@ -110,16 +114,16 @@ function ListingsTable({
               <span className="inline-flex items-center gap-[6px]">
                 <StatusTag status={row.status} />
                 {(row.gestures ?? []).includes("cancel") && (
-                  <span className="status-tag">
+                  <span className={STATUS_TAG}>
                     <button
                       type="button"
-                      className="listings__undo"
+                      className="flex-none border border-divider [background:transparent] px-[6px] py-[3px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:border-ink-45 hover:not-disabled:[background:color-mix(in_srgb,var(--color-text)_8%,transparent)] hover:not-disabled:text-text [&_svg]:block [&_svg]:h-[1.2em] [&_svg]:w-auto"
                       aria-label="Undo mark for delete"
                       onClick={() => onGesture(row, "cancel")}
                     >
                       <UndoMarkIcon />
                     </button>
-                    <span className="status-tag__hint" role="tooltip">
+                    <span className={STATUS_HINT} role="tooltip">
                       Undo mark for delete
                     </span>
                   </span>
@@ -134,7 +138,7 @@ function ListingsTable({
                   <button
                     key={gesture}
                     type="button"
-                    className={gesture === "delete" ? "listings__quiet" : "btn btn-ghost"}
+                    className={gesture === "delete" ? QUIET : "btn btn-ghost"}
                     onClick={() => onGesture(row, gesture)}
                   >
                     {gestureLabel(row, gesture)}
@@ -229,9 +233,9 @@ function statusNow(failure: { text: string; at: number }, loaded: Loaded): strin
   return loaded.error ? "failed to load listings" : "";
 }
 
-type WorkspaceRun = Awaited<ReturnType<typeof currentWorkspaceRun>>;
+type WorkspaceRun = Awaited<ReturnType<typeof latestRun>>;
 
-const loadWorkspaceRun = () => currentWorkspaceRun().catch(() => null);
+const loadWorkspaceRun = () => latestRun({ scope: "workspace" }).catch(() => null);
 
 /** While a plan of every listing runs, the rows show its progress. */
 const pollWhileRunning = (run: WorkspaceRun | undefined) => (run && !run.finished ? 500 : false);
@@ -273,8 +277,7 @@ export function ListingsPage() {
   const startBatchPlan = useCallback(async () => {
     setStatus("");
     try {
-      const result = await createRun({ kind: "plan", scope: "workspace", publish: false });
-      navigate(runReviewUrl(runIdOf(result)));
+      navigate(runReviewUrl(await startRun({ kind: "plan", scope: "workspace", publish: false })));
     } catch {
       setStatus("could not start a workspace plan");
     }

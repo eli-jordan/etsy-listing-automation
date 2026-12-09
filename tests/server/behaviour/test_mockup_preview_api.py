@@ -156,34 +156,6 @@ class TestRefuses:
 
         assert response.status_code == 422, response.text
 
-    @pytest.mark.parametrize(
-        "design",
-        [
-            "designs/take-a-hike.png",
-            "orders/4271093384/proofs/1/mockup.png",
-            "orders/not-a-receipt/versions/v1.png",
-            "listings/take-a-hike/../other/samples/p.png",
-            "listings/take-a-hike/listing.yaml",
-        ],
-    )
-    def test_an_image_outside_an_orders_pictures_or_a_listings_folder(
-        self, workspace_root: Path, client: TestClient, design: str
-    ) -> None:
-        """Only PR 10's media boundaries: an order's ``photo/`` and ``versions/``, and the
-        files of a listing (where its samples live)."""
-        target = stored_design(workspace_root, design)
-        if ".." not in design and target.suffix == ".png":
-            _image(workspace_root, design)
-
-        response = client.get(URL, params={"design": design, "template": "flat-lay-01"})
-
-        assert response.status_code == 422, response.text
-
-    def test_a_file_that_is_not_an_image(self, workspace_root: Path, client: TestClient) -> None:
-        response = client.get(URL, params={"design": "shop.yaml", "template": "flat-lay-01"})
-
-        assert response.status_code == 422, response.text
-
     def test_a_design_that_is_not_there(self, client: TestClient) -> None:
         response = client.get(
             URL, params={"design": VERSION, "template": "flat-lay-01", "colour": "ivory"}

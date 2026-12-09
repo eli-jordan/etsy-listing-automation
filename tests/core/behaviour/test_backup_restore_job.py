@@ -17,7 +17,7 @@ from etsy_listings.core.application.backup_coordinator import (
     BackupEnvironment,
 )
 from etsy_listings.core.backup.state import BackupState, BackupStateStore, CheckResult
-from etsy_listings.core.errors import ConflictError
+from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import wait_for
@@ -100,6 +100,16 @@ def test_a_refusal_just_before_restic_writes_is_the_restore_s_failure(
     assert result is not None
     assert (result.outcome, restic.ran("restore")) == ("failed", 0)
     assert "already holds files" in (result.message or "")
+
+
+def test_a_refused_restore_starts_no_job(
+    coordinator: BackupCoordinator, restic: InMemoryRestic, tmp_path: Path
+) -> None:
+    with pytest.raises(MissingError):
+        coordinator.start_restore("beef", tmp_path / "restored")
+
+    assert coordinator.overview().restore is None
+    assert restic.ran("restore") == 0
 
 
 def test_one_restore_at_a_time(

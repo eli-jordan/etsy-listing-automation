@@ -1,6 +1,7 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useState } from "react";
-import { syncOrders, type OrderList } from "../../api/orders";
+import { client, dataOf } from "../../api/client";
+import type { OrderList } from "../../api/orders";
 import "./orders.css";
 import { errorMessage } from "../../errors";
 
@@ -18,9 +19,9 @@ export function SyncButton({
   function sync() {
     setSyncing(true);
     setError("");
-    syncOrders()
+    dataOf(client.POST("/api/orders/sync"))
       .then(onSynced) // the shared list, so the nav's count of orders that need the seller too
-      .catch((failure: unknown) => setError(errorMessage(failure, "The orders were not synced.")))
+      .catch((failure: unknown) => setError(errorMessage(failure)))
       .finally(() => setSyncing(false));
   }
 

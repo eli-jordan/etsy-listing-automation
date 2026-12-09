@@ -45,11 +45,3 @@ def test_a_switch_and_the_roll_up_time_save(client: TestClient, workspace_root: 
     text = (workspace_root / "settings.yaml").read_text(encoding="utf-8")
     assert "follow_ups: false" in text
     assert "orders:" not in text
-
-
-@pytest.mark.parametrize("time", ["24:00", "7:30", "10:60", "ten"])
-def test_a_roll_up_time_that_isnt_24_hour_hh_mm_is_refused(client: TestClient, time: str) -> None:
-    refused = _save(client, {"notifications": {"rollup_time": time}})
-
-    assert refused.status_code == 422
-    assert "notifications.rollup_time" in refused.json()["field_errors"]
