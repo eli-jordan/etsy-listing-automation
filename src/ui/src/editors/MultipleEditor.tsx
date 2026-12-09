@@ -7,6 +7,7 @@ import { QuadEditor } from "../components/QuadEditor";
 import { usePreview } from "../hooks/usePreview";
 import type { BoundingBox, MultipleTemplate, Placement } from "../types";
 import { previewJobs } from "./marigoldEditorModel";
+import { WARN } from "../components/calibratorUi";
 import { EditorShell } from "./EditorShell";
 
 interface Props {
@@ -159,12 +160,12 @@ function PhotoWarpMultipleEditor(props: Props) {
       outlineLabel="Show all design boxes"
       canvas={({ imageUrl, space: box_space, showOutlines }) =>
         config.placements.length === 0 ? (
-          <div className="quad-editor__empty">
+          <div className="quad-editor__empty m-3 flex min-h-[280px] flex-col items-center justify-center gap-2 rounded-lg border-[1.5px] border-dashed border-neutral-400 text-ink-soft">
             <p>No bounding boxes on this photo</p>
             <button type="button" className="btn btn-primary" onClick={addBox}>
               + Add box
             </button>
-            <p className="quad-editor__empty-hint">first box lands ready to drag</p>
+            <p className="m-0 text-xs">first box lands ready to drag</p>
           </div>
         ) : (
           <QuadEditor
@@ -186,7 +187,7 @@ function PhotoWarpMultipleEditor(props: Props) {
           />
         )
       }
-      footer={warning ? <p className="app__warn">{warning}</p> : null}
+      footer={warning ? <p className={`m-0 ${WARN}`}>{warning}</p> : null}
     />
   );
 }

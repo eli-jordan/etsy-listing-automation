@@ -5,6 +5,7 @@ import {
   preparationAction,
   prepareButtonLabel,
   mapStatusClass,
+  STATUS_CHIP,
 } from "./preparationPresentation";
 
 it.each([
@@ -56,8 +57,8 @@ it.each([
   expect(prepareButtonLabel(action, recovery)).toBe(expected);
 });
 
-it("keeps the existing map status classes", () => {
-  expect(mapStatusClass("Ready")).toBe(" mg-status--ready");
-  expect(mapStatusClass("Failed")).toBe(" mg-status--failed");
-  expect(mapStatusClass("Preparing")).toBe("");
+it("tones the map status chip by its label", () => {
+  expect(mapStatusClass("Ready")).toBe(STATUS_CHIP.ready);
+  expect(mapStatusClass("Failed")).toBe(STATUS_CHIP.failed);
+  expect(mapStatusClass("Preparing")).toBe(STATUS_CHIP.working);
 });
