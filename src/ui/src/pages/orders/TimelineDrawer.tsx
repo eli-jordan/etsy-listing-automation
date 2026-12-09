@@ -37,7 +37,7 @@ function TimelineSheet({ onClose, children }: { onClose: () => void; children: R
         <button
           ref={close}
           type="button"
-          className="absolute top-3 right-3 grid h-[32px] w-[32px] place-items-center rounded-pill p-0 text-[18px] text-text [background:var(--color-neutral-100)] [border:0]"
+          className="absolute top-3 right-3 grid h-[32px] w-[32px] place-items-center rounded-pill p-0 text-lg text-text [background:var(--color-neutral-100)] [border:0]"
           aria-label="Close the timeline"
           onClick={onClose}
         >
@@ -80,7 +80,7 @@ export function TimelineDrawer({
       >
         <ClockCounterClockwiseIcon aria-hidden="true" />
         Timeline
-        <span className="min-w-[20px] rounded-pill bg-neutral-200 px-[6px] py-0 text-[12px] [font-variant-numeric:tabular-nums]">
+        <span className="min-w-[20px] rounded-pill bg-neutral-200 px-[6px] py-0 text-sm [font-variant-numeric:tabular-nums]">
           {count}
         </span>
       </button>

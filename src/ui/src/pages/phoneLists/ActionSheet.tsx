@@ -6,7 +6,7 @@ export type SheetAction =
 
 /** A row of the sheet: a link or a button, full width, with the press colour of a native sheet. */
 const ACTION =
-  "flex min-h-[52px] cursor-pointer items-center justify-center px-3 py-0 font-[inherit] text-[16px] leading-[inherit] font-semibold no-underline active:[background:color-mix(in_srgb,var(--color-text)_7%,transparent)]";
+  "flex min-h-[52px] cursor-pointer items-center justify-center px-3 py-0 font-[inherit] text-base leading-[inherit] font-semibold no-underline active:[background:color-mix(in_srgb,var(--color-text)_7%,transparent)]";
 const ROW = `m-sheet__action ${ACTION} rounded-none [border:0] [background:transparent]`;
 
 export function ActionSheet({

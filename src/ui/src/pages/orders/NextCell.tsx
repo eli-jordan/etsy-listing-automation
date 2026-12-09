@@ -16,8 +16,8 @@ import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
 
 const KIND =
-  "inline-flex items-center gap-[3px] px-[6px] py-0 align-[2px] text-[11px] [&_svg]:h-[12px] [&_svg]:w-[12px]";
-const MINI_BODY = "overflow-hidden whitespace-normal text-ink-66 line-clamp-2 [line-clamp:2]";
+  "inline-flex items-center gap-[3px] px-[6px] py-0 align-[2px] text-xs [&_svg]:h-[12px] [&_svg]:w-[12px]";
+const MINI_BODY = "overflow-hidden whitespace-normal text-ink-muted line-clamp-2 [line-clamp:2]";
 
 /** Which kind of order a row is, at a glance: a design made per order, or a stock design. */
 export function OrderKind({ custom }: { custom: boolean }) {

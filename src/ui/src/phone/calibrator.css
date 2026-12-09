@@ -120,7 +120,7 @@
     -webkit-line-clamp: 2;
     font-family: var(--font-body);
     font-weight: 600;
-    font-size: 14px;
+    font-size: var(--text-md);
     line-height: 1.25;
   }
 
@@ -135,16 +135,16 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .tswitch__meta .tag {
     padding: 1px 8px;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   .tswitch__position {
-    color: color-mix(in srgb, var(--color-text) 55%, transparent);
+    color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -155,14 +155,14 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 2px var(--space-2);
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .tswitch__status .app__meta,
   .tswitch__status .app__status {
     min-height: 0;
     margin: 0;
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   /* — the templates sheet — */
@@ -189,7 +189,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     font-weight: 600;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .tsheet__rename {
@@ -201,14 +201,14 @@
   }
 
   .tsheet__rename-label {
-    font-size: 12px;
+    font-size: var(--text-sm);
     font-weight: 600;
   }
 
   .tsheet__rename-error {
     margin: 0;
     color: var(--color-danger, #b3261e);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .tsheet__rename-actions {
@@ -234,7 +234,7 @@
   .tsheet__dialog .template-rail__pill {
     min-height: 36px;
     padding: 0 14px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .tsheet__dialog .template-rail__item {
@@ -250,13 +250,13 @@
 
   .tsheet__dialog .template-rail__meta,
   .tsheet__dialog .template-rail__labels {
-    font-size: 12px;
+    font-size: var(--text-sm);
   }
 
   .tsheet__dialog .template-rail__more,
   .tsheet__dialog .mg-queue-entry {
     min-height: 44px;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .label-bar__chip,
@@ -275,7 +275,7 @@
 
   .app__positions-note {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
     overflow-wrap: anywhere;
   }
 
@@ -302,7 +302,7 @@
   .app__preview-bar > .seg .seg-opt {
     flex: 1;
     min-height: 44px;
-    font-size: 15px;
+    font-size: var(--text-base);
   }
 
   .app__preview-bar .design-picker {
@@ -314,7 +314,6 @@
   .app__bar-field > span {
     flex: none;
     width: 56px;
-    font-size: 10px;
   }
 
   .app__preview-bar .design-picker__select,
@@ -333,7 +332,7 @@
     flex: none;
     min-height: 44px;
     padding: 0 var(--space-2);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .app__bar-field {
@@ -352,7 +351,7 @@
     width: 100%;
     min-height: 40px;
     justify-content: space-between;
-    font-size: 14px;
+    font-size: var(--text-md);
   }
 
   .box-toggle::before {
@@ -414,12 +413,12 @@
     /* 16px round the drawn 32px pill once the 6px borders are taken off. */
     border-radius: 16px / 22px;
     background-clip: padding-box;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .quad-editor__menu button {
     min-height: 44px;
-    font-size: 15px;
+    font-size: var(--text-base);
   }
 
   /* — the Marigold mask dock — */
@@ -555,7 +554,7 @@
     flex: 1;
     min-height: 44px;
     padding: 0 var(--space-2);
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   /* Its own danger style: the desktop menu's carries a dashed separator. */

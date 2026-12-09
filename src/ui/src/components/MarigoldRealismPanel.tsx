@@ -57,7 +57,7 @@ export function MarigoldRealismPanel({
         <div className="realism__pass" key={key}>
           <div className="flex items-center gap-1 [&_label]:m-0">
             <label
-              className={key === "lighting_source" ? "text-[12px]" : "realism__title text-[12px]"}
+              className={key === "lighting_source" ? "text-sm" : "realism__title text-sm"}
               htmlFor={`realism-${key}`}
             >
               {fields[key].label}
@@ -107,7 +107,7 @@ export function MarigoldRealismPanel({
           )}
           {help === key && (
             <p
-              className="m-0 rounded-sm border-l-2 border-l-accent bg-bg p-2 text-[12px] leading-[1.5]"
+              className="m-0 rounded-sm border-l-2 border-l-accent bg-bg p-2 text-sm leading-[1.5]"
               id={`help-${key}`}
             >
               {fields[key].help}

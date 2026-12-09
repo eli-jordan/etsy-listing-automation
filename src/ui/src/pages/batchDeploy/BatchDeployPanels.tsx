@@ -43,7 +43,7 @@ export function ReviewSummary({
   return (
     <section className="batch-review-summary" aria-labelledby="batch-review-heading">
       <div>
-        <span className="dv-eyebrow">Authoritative review</span>
+        <span className="eyebrow">Authoritative review</span>
         <h2 id="batch-review-heading">{affected} affected listings</h2>
         <p>
           {counts.add} to add · {counts.edit} to edit · {counts.remove} to remove

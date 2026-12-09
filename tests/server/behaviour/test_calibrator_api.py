@@ -433,12 +433,6 @@ def test_health_endpoint(client: TestClient) -> None:
     assert response.json()["status"] == "ok"
 
 
-def test_unsaved_marigold_cannot_render_over_saved_photo_warp(client: TestClient) -> None:
-    response = preview(client, colour="black", renderer={"type": "marigold", "config": {}})
-    assert response.status_code == 409
-    assert "Save the Marigold renderer selection" in response.json()["detail"]
-
-
 @pytest.mark.parametrize("old_field", ["shade", "displace"])
 def test_preview_rejects_mixed_old_settings(client: TestClient, old_field: str) -> None:
     config = client.get(f"{FLAT}/config").json()

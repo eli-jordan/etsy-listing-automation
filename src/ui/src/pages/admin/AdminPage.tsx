@@ -237,12 +237,12 @@ function PhoneSaveToast({
 }
 
 const sectionItem = (active: boolean) =>
-  `flex items-center gap-2 rounded-md px-2 py-[8px] text-[14px] font-semibold no-underline focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-1 ${active ? "bg-accent-100 text-accent-800" : "text-ink-75 hover:bg-ink-6"}`;
+  `flex items-center gap-2 rounded-md px-2 py-[8px] text-md font-semibold no-underline focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-1 ${active ? "bg-accent-100 text-accent-800" : "text-ink-muted hover:bg-ink-6"}`;
 const sectionHint = (active: boolean) =>
-  `text-[12px] font-medium ${active ? "text-accent-700" : "text-ink-55"}`;
+  `text-sm font-medium ${active ? "text-accent-700" : "text-ink-soft"}`;
 const SUBNAV = "flex flex-col gap-[1px] border-l-2 border-l-divider pl-[10px]";
 const subnavItem = (active: boolean) =>
-  `rounded-sm px-[8px] py-[6px] text-[13.5px] font-semibold no-underline ${active ? "bg-accent-100 text-accent-700" : "text-ink-68 hover:bg-ink-5"}`;
+  `rounded-sm px-[8px] py-[6px] text-md font-semibold no-underline ${active ? "bg-accent-100 text-accent-700" : "text-ink-muted hover:bg-ink-5"}`;
 
 const SHOP_SECTIONS = SECTIONS.filter((id) => !isSettings(id));
 /** Backup has its own entry below these. */
@@ -320,7 +320,7 @@ function Nav({
           }}
         >
           <ArchiveIcon size={15} /> Backup
-          {!on && <span className="text-[12px] font-medium text-ink-55">off</span>}
+          {!on && <span className="text-sm font-medium text-ink-soft">off</span>}
           {warn && (
             <span
               className="ml-auto inline-flex text-warning-ink"

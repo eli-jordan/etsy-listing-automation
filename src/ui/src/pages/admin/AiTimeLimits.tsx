@@ -14,7 +14,6 @@ const RUN_MAX = 60;
 const runFloor = (enabled: number, step: number) => Math.max(RUN_MIN, enabled * step);
 
 const LIMIT_VALUE = `${SLIDER_VALUE} flex items-baseline justify-between gap-2 font-semibold`;
-const LIMIT_HINT = "mt-2 mb-3 text-[13px] leading-[1.55] text-ink-65";
 const LIMIT_TICKS = `${SLIDER_TICKS} *:text-center *:whitespace-nowrap`;
 
 type Limits = { step: number; run: number };
@@ -132,7 +131,7 @@ function TimeLimits({
           <label className={LIMIT_VALUE} htmlFor="settings-step-limit">
             Per step <strong className={SLIDER_STRONG}>{step} min</strong>
           </label>
-          <p className={LIMIT_HINT}>
+          <p className="hint mt-2 mb-3">
             One provider attempt and its repair share this time. A fallback provider gets a fresh
             allowance.
           </p>
@@ -158,7 +157,7 @@ function TimeLimits({
           <label className={LIMIT_VALUE} htmlFor="settings-run-limit">
             Whole run <strong className={SLIDER_STRONG}>{run} min</strong>
           </label>
-          <p className={LIMIT_HINT}>
+          <p className="hint mt-2 mb-3">
             The upper bound for all attempts and research together. Running jobs keep their current
             limit.
           </p>
@@ -181,7 +180,7 @@ function TimeLimits({
           </div>
         </div>
       </div>
-      <p className="text-[13px]">
+      <p className="text-md">
         Minimum whole run: <strong>{floor} minutes</strong> with {enabled} enabled{" "}
         {enabled === 1 ? "provider" : "providers"} × {step} minutes per step
         {enabled * step < RUN_MIN ? ` (${RUN_MIN}-minute minimum)` : ""}.
@@ -194,7 +193,7 @@ function TimeLimits({
           </>
         )}
       </div>
-      <p className={LIMIT_HINT}>
+      <p className="hint mt-2 mb-3">
         Turning a provider off or lowering the step limit leaves your whole-run limit where you set
         it.
       </p>

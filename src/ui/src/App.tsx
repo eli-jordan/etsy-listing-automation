@@ -123,7 +123,7 @@ function TemplateCrumb({
 }) {
   return (
     <>
-      <span className="text-ink-35">/</span>
+      <span className="text-ink-faint">/</span>
       <EditableName
         value={selected.name}
         onCommit={(next) => void rename.commit(next)}
@@ -237,7 +237,7 @@ function CalibratorHeader(props: HeaderProps) {
   if (phone && selected) return <PhoneHeader {...props} selected={selected} />;
   return (
     <header className="app__header">
-      <h1 className="text-[25px] m-0">Mockup Templates</h1>
+      <h1 className="text-xl m-0">Mockup Templates</h1>
       {selected && <TemplateCrumb selected={selected} {...chip} rename={rename} />}
 
       <div className="app__actions">

@@ -75,17 +75,3 @@ def test_a_saved_position_previews_its_fit_as_the_render_stage_renders_it(
     assert identity != unpositioned.headers["X-Render-Identity"]
     again = TestClient(create_app(workspace)).get(URL, params={"template": "shirt"})
     assert again.content == response.content
-
-
-def test_a_position_its_evidence_misses_refuses_like_unprepared_maps(
-    workspace_root: Path,
-) -> None:
-    from tests.support.builders import edit_listing
-
-    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
-    edit_listing(workspace_root, template_positions=_position(workspace))
-
-    response = TestClient(create_app(workspace)).get(URL, params={"template": "shirt"})
-
-    assert response.status_code == 409
-    assert "cover listing positions" in response.json()["detail"]

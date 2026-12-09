@@ -36,7 +36,7 @@ export function ToolDialog({
   if (phone)
     return (
       <PhoneScreen title={TITLE[tool]} onClose={onClose} className="ox-sheet">
-        <p className="mx-0 mt-0 mb-3 text-[12.5px] text-ink-60">{facts(page.custom)}</p>
+        <p className="mx-0 mt-0 mb-3 text-sm text-ink-soft">{facts(page.custom)}</p>
         {body}
       </PhoneScreen>
     );

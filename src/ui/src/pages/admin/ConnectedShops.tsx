@@ -37,7 +37,7 @@ export function ConnectedShops({
       lede="Listings are created in Printify and published to Etsy. Both shops come from the accounts you signed in with, so they can't be changed here."
     >
       {connectionsError !== null && (
-        <p className="text-[12.5px] text-danger" role="alert">
+        <p className="text-sm text-danger" role="alert">
           {connectionsError}
         </p>
       )}
@@ -74,18 +74,18 @@ export function ConnectedShops({
       </div>
 
       <div className="mt-6">
-        <h3 className="m-0 mb-2 flex items-center gap-2 text-[17px] text-danger-700">
+        <h3 className="m-0 mb-2 flex items-center gap-2 text-lg text-danger-700">
           <WarningOctagonIcon size={18} weight="bold" /> Danger zone
         </h3>
         <div className="rounded-md border border-[color-mix(in_srgb,var(--color-danger)_55%,transparent)] bg-bg">
           <div className="grid grid-cols-[minmax(0,1fr)_190px] items-center gap-4 px-4 py-[13px] phone:grid-cols-[minmax(0,1fr)] phone:gap-3">
             <div>
-              <p className="m-0 mb-[2px] flex items-center gap-[6px] text-[14px] font-bold">
+              <p className="m-0 mb-[2px] flex items-center gap-[6px] text-md font-bold">
                 <CurrencyCircleDollarIcon size={16} /> Currency:{" "}
                 {currencyLabel(shop?.currency, currencyName)}
                 <Info field="currency" info={info} />
               </p>
-              <p className="m-0 text-[13px] leading-[1.45] text-ink-66">
+              <p className="m-0 text-md leading-[1.45] text-ink-muted">
                 Every price in this workspace is written in this currency. Changing it converts
                 nothing: saved prices keep their currency, and listings already on Etsy keep theirs.
               </p>
@@ -155,7 +155,7 @@ function Row({
 }) {
   return (
     <div
-      className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-[14px] not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-1 phone:px-3"
+      className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-md not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-1 phone:px-3"
       data-testid={testId}
     >
       {icon}
@@ -165,7 +165,7 @@ function Row({
       <span className="phone:col-[2/-1] phone:row-2 phone:min-w-0 phone:[overflow-wrap:anywhere]">
         <RowValue row={row} connected={connected} missing={missing} />
       </span>
-      <span className="inline-flex items-center gap-[4px] rounded-pill bg-surface px-[8px] py-[2px] text-[12px] font-semibold text-ink-62">
+      <span className="inline-flex items-center gap-[4px] rounded-pill bg-surface px-[8px] py-[2px] text-sm font-semibold text-ink-soft">
         <LockSimpleIcon size={12} /> Read-only
       </span>
     </div>
@@ -191,15 +191,15 @@ function RowValue({
   connected: (row: ConnectionRow) => ReactNode;
   missing: string;
 }) {
-  if (row === null) return <span className="text-ink-62">Checking…</span>;
+  if (row === null) return <span className="text-ink-soft">Checking…</span>;
   if (row.state === "not_connected")
     return (
       <>
         <strong className="font-semibold">Not connected</strong>
-        <span className="mt-[2px] block items-center gap-[4px] text-[12.5px] leading-[1.7] text-ink-60">
+        <span className="mt-[2px] block items-center gap-[4px] text-sm leading-[1.7] text-ink-soft">
           {notConnectedHint(row.commands, missing)}
           {row.commands.map((command) => (
-            <code key={command} className="block text-[11px] whitespace-nowrap">
+            <code key={command} className="block text-xs whitespace-nowrap">
               {command}
             </code>
           ))}
@@ -209,13 +209,13 @@ function RowValue({
   return (
     <>
       <strong className="font-semibold">{row.shop_name ?? "Unnamed shop"}</strong>{" "}
-      {row.shop_id !== null && <span className={`${MONO} text-ink-62`}>#{row.shop_id}</span>}
+      {row.shop_id !== null && <span className={`${MONO} text-ink-soft`}>#{row.shop_id}</span>}
       {row.state === "lookup_failed" ? (
-        <span className="mt-[2px] flex items-center gap-[4px] text-[12px] text-danger-700">
+        <span className="mt-[2px] flex items-center gap-[4px] text-sm text-danger-700">
           <WarningIcon size={12} weight="bold" /> {row.problem}
         </span>
       ) : (
-        <span className="mt-[2px] flex items-center gap-[4px] text-[12.5px] text-ink-60">
+        <span className="mt-[2px] flex items-center gap-[4px] text-sm text-ink-soft">
           {connected(row)}
         </span>
       )}

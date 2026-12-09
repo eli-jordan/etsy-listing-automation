@@ -51,8 +51,8 @@
     border: 1px solid var(--color-divider);
     border-radius: 999px;
     background: var(--color-surface);
-    color: color-mix(in srgb, var(--color-text) 78%, transparent);
-    font-size: 14px;
+    color: var(--ink-muted);
+    font-size: var(--text-md);
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
@@ -66,8 +66,8 @@
   }
 
   .adm-chip__hint {
-    color: color-mix(in srgb, var(--color-text) 50%, transparent);
-    font-size: 12px;
+    color: var(--ink-faint);
+    font-size: var(--text-sm);
     font-weight: 500;
   }
 
@@ -93,8 +93,8 @@
     justify-content: center;
     min-height: 36px;
     border-radius: calc(var(--radius-md) - 2px);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    font-size: 13.5px;
+    color: var(--ink-muted);
+    font-size: var(--text-md);
     font-weight: 600;
     text-decoration: none;
   }
@@ -139,7 +139,7 @@
   .adm-save-toast .adm-save {
     flex: 1;
     min-width: 0;
-    font-size: 14px;
+    font-size: var(--text-md);
     white-space: normal;
   }
 

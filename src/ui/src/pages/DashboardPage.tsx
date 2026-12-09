@@ -49,11 +49,9 @@ export function DashboardPage() {
           {CARDS.map((card) => {
             const body = (
               <>
-                <span className="text-[10px] font-bold tracking-[0.09em] uppercase text-ink-55">
-                  {STATUS_LABELS[card.status]}
-                </span>
+                <span className="eyebrow">{STATUS_LABELS[card.status]}</span>
                 <span className="font-heading text-[34px]">{counts(card.status)}</span>
-                <span className="text-[12px] text-ink-60">{card.caption}</span>
+                <span className="text-sm text-ink-soft">{card.caption}</span>
               </>
             );
             return isPhone ? (

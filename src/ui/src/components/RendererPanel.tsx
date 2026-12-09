@@ -60,7 +60,7 @@ export function RendererPanel({
             <span className={`tag mg-status${mapStatusClass(label)}`}>{label}</span>
           </div>
           {!job && preparation?.maps.state === "out_of_date" && preparation.maps.reason && (
-            <p className="mg-help">{preparation.maps.message}</p>
+            <p className="hint m-0">{preparation.maps.message}</p>
           )}
           {rebuilding && (
             <div className="mg-progress mg-rebuild" role="status">
@@ -99,7 +99,7 @@ export function RendererPanel({
             </p>
           )}
           {(!runtime?.available || runtimeError) && (
-            <p className="mg-help" role="status">
+            <p className="hint m-0" role="status">
               {runtimeError || runtime?.problem || "Checking Marigold runtime…"}
             </p>
           )}
@@ -108,15 +108,17 @@ export function RendererPanel({
             preparation.prepared_engine &&
             runtime?.engine_version &&
             preparation.prepared_engine !== runtime.engine_version && (
-              <p className="mg-help">
+              <p className="hint m-0">
                 These maps were prepared with {preparation.prepared_engine}. They remain usable.
                 Prepare again to use {runtime.engine_version}.
               </p>
             )}
           {job && !rebuilding && (
-            <p className="mg-help">You can close this browser. Preparation will continue.</p>
+            <p className="hint m-0">You can close this browser. Preparation will continue.</p>
           )}
-          {!job && action === "retry" && <p className="mg-help">Completed steps will be reused.</p>}
+          {!job && action === "retry" && (
+            <p className="hint m-0">Completed steps will be reused.</p>
+          )}
           {settings(runtime)}
         </>
       )}
