@@ -663,8 +663,8 @@ Rows saved in the retired CLI shape (`name: codex|claude|grok`, optional `model`
 `effort`) load as their T3 entries, and Admin's next save writes the new shape:
 `codex` stays provider `codex` (default model `gpt-6.2-sol`, effort as the
 `reasoningEffort` option), `claude` becomes `claudeAgent` (`claude-opus-5-5`, effort as
-`effort`) and `grok` becomes `cursor`, T3 Code's Grok Build (`grok-4.7`,
-`reasoningEffort`). A saved model is kept as it is.
+`effort`) and `grok` stays `grok` (`grok-4.7`; T3 Code publishes no effort option for
+it, so a Grok effort is dropped). A saved model is kept as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on

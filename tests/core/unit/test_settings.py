@@ -200,7 +200,7 @@ def test_ai_defaults_and_ordered_preferences(workspace: Workspace) -> None:
     assert [(p.name, p.model) for p in workspace.capture_settings().ai.providers] == [
         ("codex", "gpt-6.2-sol"),
         ("claudeAgent", "claude-opus-5-5"),
-        ("cursor", "grok-4.7"),
+        ("grok", "grok-4.7"),
     ]
     _write(
         workspace,
@@ -223,7 +223,7 @@ def test_provider_cli_entries_load_as_their_t3_entries(workspace: Workspace) -> 
     )
     providers = workspace.capture_settings().ai.providers
     assert [(p.name, p.enabled, p.model, p.options) for p in providers] == [
-        ("cursor", True, "retired-model", {"reasoningEffort": "retired-effort"}),
+        ("grok", True, "retired-model", {}),
         ("codex", False, "gpt-6.2-sol", {}),
         ("claudeAgent", True, "claude-opus-5-5", {"effort": "high"}),
     ]

@@ -86,8 +86,8 @@ def test_invalid_file_names_its_key_instead_of_returning_defaults(
 
 def test_provider_rows_include_omitted_providers_and_save_preferences(client: TestClient) -> None:
     initial = client.get("/api/admin/settings").json()
-    assert [p["name"] for p in initial["providers"]] == ["codex", "claudeAgent", "cursor"]
-    entry = {"name": "cursor", "model": "old", "options": {"reasoningEffort": "high"}}
+    assert [p["name"] for p in initial["providers"]] == ["codex", "claudeAgent", "grok"]
+    entry = {"name": "grok", "model": "old"}
     saved = client.patch(
         "/api/admin/settings",
         json={"providers": [entry]},
@@ -95,11 +95,11 @@ def test_provider_rows_include_omitted_providers_and_save_preferences(client: Te
     )
     assert saved.status_code == 200
     assert [(p["name"], p["enabled"]) for p in saved.json()["providers"]] == [
-        ("cursor", True),
+        ("grok", True),
         ("codex", False),
         ("claudeAgent", False),
     ]
-    assert saved.json()["providers"][0] == {**entry, "enabled": True}
+    assert saved.json()["providers"][0] == {**entry, "enabled": True, "options": {}}
 
 
 @pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
@@ -110,11 +110,11 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
     source = b"# preferences\nai:\n  providers:\n  - name: codex\n    model: c\n"
-    source += b"  - name: cursor\n    model: g" + ending
+    source += b"  - name: grok\n    model: g" + ending
     path.write_bytes(source.replace(b"\n", newline))
     initial = client.get("/api/admin/settings").json()
-    models = {"codex": "c", "cursor": "g", "claudeAgent": "o"}
-    names = ["codex", "cursor", "claudeAgent"] if insert else ["cursor", "codex"]
+    models = {"codex": "c", "grok": "g", "claudeAgent": "o"}
+    names = ["codex", "grok", "claudeAgent"] if insert else ["grok", "codex"]
     changes = {"providers": [{"name": name, "model": models[name]} for name in names]}
     saved = client.patch(
         "/api/admin/settings",
@@ -123,8 +123,8 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     )
     assert saved.status_code == 200
     assert client.get("/api/admin/settings").json() == saved.json()
-    codex, cursor = b"  - name: codex\n    model: c", b"  - name: cursor\n    model: g"
-    rows = [codex, cursor, b"  - name: claudeAgent\n    model: o"] if insert else [cursor, codex]
+    codex, grok = b"  - name: codex\n    model: c", b"  - name: grok\n    model: g"
+    rows = [codex, grok, b"  - name: claudeAgent\n    model: o"] if insert else [grok, codex]
     expected = b"# preferences\nai:\n  providers:\n" + b"\n".join(rows)
     assert path.read_bytes() == (expected + ending).replace(b"\n", newline)
     before = identity(path)

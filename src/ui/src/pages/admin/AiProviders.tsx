@@ -7,12 +7,18 @@ import type { ProviderPreference } from "../../api/workspaceSettings";
 import { useIsPhone } from "../../phone/usePhone";
 import { Panel, SELECT } from "./Panel";
 
-type Catalog = { label: string; effortOption: string; models: string[]; efforts: string[] };
+type Catalog = {
+  label: string;
+  effortOption: string | null;
+  models: string[];
+  efforts: string[];
+};
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 /** The T3 Code providers AI Mode offers, by provider instance id, with the models and the
- * model option a reasoning choice is passed as. A saved model outside the list still runs. */
+ * model option a reasoning choice is passed as, when T3 Code publishes one. A saved model
+ * outside the list still runs. */
 const CATALOG: Record<string, Catalog> = {
   codex: {
     label: "Codex",
@@ -26,16 +32,16 @@ const CATALOG: Record<string, Catalog> = {
     models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"],
     efforts: EFFORTS,
   },
-  cursor: {
+  grok: {
     label: "Grok",
-    effortOption: "reasoningEffort",
-    models: ["grok-4.7"],
-    efforts: ["low", "medium", "high"],
+    effortOption: null,
+    models: ["grok-4.7", "grok-4.6", "grok-build"],
+    efforts: [],
   },
 };
 
 const catalogOf = (name: string): Catalog =>
-  CATALOG[name] ?? { label: name, effortOption: "effort", models: [], efforts: [] };
+  CATALOG[name] ?? { label: name, effortOption: null, models: [], efforts: [] };
 
 export function AiProviders({
   initial,
@@ -237,13 +243,13 @@ function ProviderRow({
 }) {
   const enabled = step !== null;
   const { label, effortOption, models, efforts } = catalogOf(p.name);
-  const effort = p.options?.[effortOption] ?? null;
+  const effort = effortOption === null ? null : (p.options?.[effortOption] ?? null);
   const unlisted = !models.includes(p.model);
-  const withEffort = (value: string | null) => {
+  const withEffort = (option: string, value: string | null) => {
     const options = Object.fromEntries(
-      Object.entries(p.options ?? {}).filter(([key]) => key !== effortOption),
+      Object.entries(p.options ?? {}).filter(([key]) => key !== option),
     );
-    return value === null ? options : { ...options, [effortOption]: value };
+    return value === null ? options : { ...options, [option]: value };
   };
   return (
     <li
@@ -287,16 +293,20 @@ function ProviderRow({
               onChange={(value) => onChange({ model: value ?? p.model })}
               onCommit={onCommit}
             />
-            <ChoiceSelect
-              id={`effort-${p.name}`}
-              label="Reasoning"
-              ariaLabel={`${label} reasoning`}
-              value={effort}
-              empty="Model default"
-              options={effort === null || efforts.includes(effort) ? efforts : [effort, ...efforts]}
-              onChange={(value) => onChange({ options: withEffort(value) })}
-              onCommit={onCommit}
-            />
+            {effortOption !== null && (
+              <ChoiceSelect
+                id={`effort-${p.name}`}
+                label="Reasoning"
+                ariaLabel={`${label} reasoning`}
+                value={effort}
+                empty="Model default"
+                options={
+                  effort === null || efforts.includes(effort) ? efforts : [effort, ...efforts]
+                }
+                onChange={(value) => onChange({ options: withEffort(effortOption, value) })}
+                onCommit={onCommit}
+              />
+            )}
           </div>
         )}
         {enabled && unlisted && (

@@ -4,7 +4,7 @@ import { AiProviders } from "./AiProviders";
 
 const CODEX = { name: "codex", enabled: true, model: "gpt-6.2-sol" };
 const CLAUDE = { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" };
-const GROK = { name: "cursor", enabled: false, model: "grok-4.7" };
+const GROK = { name: "grok", enabled: false, model: "grok-4.7" };
 
 it("numbers enabled rows, guards the last toggle, and reorders by keyboard", () => {
   const save = vi.fn();
@@ -24,7 +24,7 @@ it("numbers enabled rows, guards the last toggle, and reorders by keyboard", () 
   expect(save.mock.lastCall?.[0].map((p: { name: string }) => p.name)).toEqual([
     "codex",
     "claudeAgent",
-    "cursor",
+    "grok",
   ]);
   expect(screen.getByRole("button", { name: "Codex is step 1. Turn it off" })).toBeInTheDocument();
 });
@@ -72,7 +72,7 @@ it("keeps an unlisted model and effort selectable and says the run still passes 
 
 it("only drags from the handle, keeps disabled choices, and avoids no-op reorder saves", () => {
   const save = vi.fn();
-  const grok = { ...GROK, options: { reasoningEffort: "high" } };
+  const grok = { ...GROK, model: "grok-4.6" };
   render(<AiProviders initial={[CODEX, grok]} onSave={save} locked={false} />);
   const handle = screen.getByRole("button", { name: /Move Grok/ });
   const target = screen.getByRole("button", { name: /Move Codex/ }).closest("li");
@@ -84,5 +84,6 @@ it("only drags from the handle, keeps disabled choices, and avoids no-op reorder
   fireEvent.drop(target);
   expect(save.mock.lastCall?.[0][0]).toEqual(grok);
   fireEvent.click(screen.getByRole("button", { name: "Grok is off. Turn it on" }));
-  expect(screen.getByRole("combobox", { name: "Grok reasoning" })).toHaveValue("high");
+  expect(screen.getByRole("combobox", { name: "Grok model" })).toHaveValue("grok-4.6");
+  expect(screen.queryByRole("combobox", { name: "Grok reasoning" })).not.toBeInTheDocument();
 });

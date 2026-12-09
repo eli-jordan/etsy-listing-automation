@@ -65,18 +65,18 @@ class ProviderCli:
     provider: str
     model: str
     """What an entry that left the model to the CLI's account runs."""
-    effort_option: str
-    """The T3 model option a saved ``effort`` becomes."""
+    effort_option: str | None
+    """The T3 model option a saved ``effort`` becomes; None drops it."""
 
 
 PROVIDER_CLIS: Final[dict[str, ProviderCli]] = {
     "codex": ProviderCli("codex", "gpt-6.2-sol", "reasoningEffort"),
     "claude": ProviderCli("claudeAgent", "claude-opus-5-5", "effort"),
-    "grok": ProviderCli("cursor", "grok-4.7", "reasoningEffort"),
+    "grok": ProviderCli("grok", "grok-4.7", None),
 }
 """``codex``, ``claude`` and ``grok`` entries, with an optional ``model`` and ``effort``,
-load as T3 entries (T3 Code calls Grok Build ``cursor``); the Admin page writes the new
-shape on its next save. docs/architecture.md, *AI tasks in T3 Code*, has the mapping."""
+load as T3 entries (T3 Code publishes no effort option for Grok); the Admin page writes
+the new shape on its next save. docs/architecture.md, *AI tasks in T3 Code*, has the mapping."""
 
 
 def from_provider_cli(row: object) -> object:
@@ -89,8 +89,9 @@ def from_provider_cli(row: object) -> object:
     entry = {key: value for key, value in row.items() if key != "effort"}
     entry["name"] = cli.provider
     entry["model"] = row.get("model") or cli.model
-    if row.get("effort") is not None:
-        entry["options"] = {**row.get("options", {}), cli.effort_option: row["effort"]}
+    effort = row.get("effort")
+    if effort is not None and cli.effort_option is not None:
+        entry["options"] = {**row.get("options", {}), cli.effort_option: effort}
     return entry
 
 
