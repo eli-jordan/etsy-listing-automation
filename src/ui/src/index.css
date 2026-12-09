@@ -5836,18 +5836,6 @@ button.seo-ai-mode.seo-ai-mode--busy:disabled {
   font-size: var(--text-sm);
 }
 
-.description-preview-control__link {
-  border: 0;
-  padding: 0;
-  background: none;
-  color: var(--color-accent-700);
-  font: inherit;
-  font-size: var(--text-md);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
 .description-preview-card {
   position: absolute;
   z-index: 10;
@@ -6054,19 +6042,6 @@ button.seo-ai-mode.seo-ai-mode--busy:disabled {
   border-color: var(--color-accent-2-400);
 }
 
-.bc-link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--color-accent-700);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.bc-link:hover {
-  color: var(--color-accent-800);
-}
 table.bc-table tr.bc-tr--muted td {
   background: color-mix(in srgb, var(--color-text) 3%, transparent);
 }

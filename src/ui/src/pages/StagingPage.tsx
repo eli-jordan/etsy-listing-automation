@@ -52,7 +52,7 @@ function Check({ row, onUse }: { row: StagingRow; onUse: (name: string) => void 
               {" "}
               <button
                 type="button"
-                className="bc-link"
+                className="btn-link"
                 onClick={() => onUse(row.suggestion as string)}
               >
                 Use {row.suggestion}

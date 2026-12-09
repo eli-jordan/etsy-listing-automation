@@ -335,7 +335,7 @@ export function DetailsTab(props: Props) {
           <button
             ref={previewButtonRef}
             type="button"
-            className="description-preview-control__link"
+            className="btn-link text-md phone:min-h-[44px]"
             aria-expanded={previewOpen}
             aria-controls="details-description-preview"
             onClick={() => setPreviewOpen((open) => !open)}

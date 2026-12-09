@@ -654,10 +654,6 @@
     inset: -9px;
   }
 
-  .description-preview-control__link {
-    min-height: 44px;
-  }
-
   .add-media-sheet .locator__modes .seg-opt {
     min-height: 44px;
   }
