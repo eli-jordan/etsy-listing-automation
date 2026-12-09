@@ -170,37 +170,10 @@
     font-weight: 600;
   }
 
-  .batch-review-summary {
-    padding: var(--space-3);
-  }
-
   /* Stage tiles: the count beside the name, two to a row, so six stages
      take half the height. */
   .batch-aggregate__steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .batch-stage {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--space-2);
-    padding: 10px;
-  }
-
-  .batch-stage > .dv-step__top {
-    min-width: 0;
-  }
-
-  .batch-stage > .batch-stage__count {
-    font-size: var(--text-base);
-  }
-
-  .batch-stage > :nth-child(n + 3) {
-    grid-column: 1 / -1;
-  }
-
-  .batch-listing-row {
-    min-height: 56px;
   }
 
   /* The listing drawer is a bottom sheet (useDrawerSwipe): the handle reads
@@ -219,30 +192,6 @@
     width: 40px;
     height: 5px;
     background: color-mix(in srgb, var(--color-text) 22%, transparent);
-  }
-
-  .batch-drawer__head {
-    padding-top: 26px;
-  }
-
-  /* A summary can be one long path or URL; it wraps rather than widening
-     the head past the screen. */
-  .batch-drawer__head > div {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .batch-drawer__head .btn {
-    min-height: 40px;
-  }
-
-  .batch-drawer__body {
-    padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* A listing deploy's actions sit under the sheet's body, not on the tab bar. */
-  .batch-drawer__foot {
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   }
 
   .batch-drawer__foot > .dv-foot {

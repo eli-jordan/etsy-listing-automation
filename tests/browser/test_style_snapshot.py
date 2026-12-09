@@ -408,6 +408,16 @@ def _screens() -> list[Screen]:
             routes={RUNS: run_answer("w1", "workspace", ["take-a-hike", REGULAR])},
         ),
         Screen(
+            "batch-deploy-attention",
+            "/listings/deploy/w2",
+            {"hover-row": _hover(".batch-listing-row")},
+            routes={
+                RUNS: run_answer(
+                    "w2", "workspace", [REGULAR], failed={"fern-gully": "Printify was unreachable."}
+                )
+            },
+        ),
+        Screen(
             "deploy-drift",
             "/listings/take-a-hike/deploy",
             {"compare": _click("button", "Compare Title")},

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { StageRuntimeStatus } from "./deployState";
 import type { PlanDTO, StagePlanDTO } from "../../types";
 import { STAGE_LABELS, stageActions, stageBlocked, stageReason, stageWillRun } from "../../types";
-import { MONO } from "./ui";
+import { MONO, STEP, STEP_TOP, STEPS, stepName, stepWhy } from "./ui";
 
 type CellState =
   "run" | "skip" | "blocked" | "running" | "applying-log" | "done" | "failed" | "not-reached";
@@ -138,19 +138,13 @@ function StepCell({
   const actions = stageActions(stagePlan);
 
   return (
-    <div className={`dv-step dv-step--${state} ${CELL_TONE[state]}`}>
-      <div className="dv-step__top">
+    <div className={`${STEP} dv-step--${state} ${CELL_TONE[state]}`}>
+      <div className={STEP_TOP}>
         <Icon state={state} />
-        <span
-          className={`dv-step__name${state === "skip" || state === "not-reached" ? " text-ink-soft" : ""}`}
-        >
-          {label}
-        </span>
+        <span className={stepName(state === "skip" || state === "not-reached")}>{label}</span>
         {runtime && <StageTimer runtime={runtime} />}
       </div>
-      <div
-        className={`dv-step__why${state === "blocked" || state === "failed" ? " text-danger-700" : ""}`}
-      >
+      <div className={stepWhy(state === "blocked" || state === "failed")}>
         {whyText(state, stagePlan, runtime)}
       </div>
       {log !== null && (
@@ -221,7 +215,7 @@ export function StepStrip({
   return (
     <div className="grid gap-[8px]">
       <span className="eyebrow">{heading}</span>
-      <div className="dv-steps">
+      <div className={`${STEPS} grid-cols-[repeat(auto-fit,minmax(150px,1fr))]`}>
         {nest(plan.stage_plans).map((row) => {
           const head = row[0] as StagePlanDTO;
           if (row.length === 1) return cell(head);
