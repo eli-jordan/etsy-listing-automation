@@ -1,4 +1,4 @@
-import type { RunPhase, RunView } from "../../types";
+import type { RunOverview, RunPhase, RunView } from "../../types";
 import { listingRunState, type ListingRunState } from "../deploy/deployState";
 
 export interface BatchListingState extends ListingRunState {
@@ -14,7 +14,7 @@ export interface BatchDeployState {
   /** Not `Object.keys(listings)`: JavaScript sorts integer-like names numerically. */
   reviewedListingOrder: string[];
   listings: Record<string, BatchListingState>;
-  previewsRendered: Set<string>;
+  overview: RunOverview;
   currentListing: string | null;
   currentStage: string | null;
 }
@@ -31,11 +31,7 @@ export function batchDeployState(view: RunView): BatchDeployState {
     listings: Object.fromEntries(
       entries.map(([listing, shown]) => [listing, { ...listingRunState(shown), listing }]),
     ),
-    previewsRendered: new Set(
-      entries.flatMap(([listing, shown]) =>
-        shown.previews_rendered.map((key) => `${listing}|${key}`),
-      ),
-    ),
+    overview: view.overview,
     currentListing: view.current_listing,
     currentStage: view.current_stage,
   };

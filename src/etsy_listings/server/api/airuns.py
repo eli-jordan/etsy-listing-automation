@@ -7,8 +7,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry, Conflict
+from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import Refusal, RunConflict, refusals, run_conflict
-from etsy_listings.server.api.schemas import AiRunDetail, AiRunSummary, CreateAiRunRequest
+from etsy_listings.server.api.schemas import (
+    AiRunDetail,
+    AiRunSummary,
+    CreateAiRunRequest,
+    from_object,
+)
 from etsy_listings.server.api.sse import event_stream
 
 router = APIRouter(prefix="/api/ai/runs", tags=["ai-runs"])
@@ -17,8 +23,7 @@ router = APIRouter(prefix="/api/ai/runs", tags=["ai-runs"])
 
 
 def _ai(request: Request) -> AiCoordinator:
-    ai: AiCoordinator = request.app.state.ai
-    return ai
+    return app_state.services(request).ai
 
 
 def _registry(request: Request) -> AiRunRegistry:
@@ -33,18 +38,7 @@ def _run(request: Request, run_id: str) -> AiRun:
 
 
 def _summary(request: Request, run: AiRun) -> AiRunSummary:
-    return AiRunSummary(
-        id=run.id,
-        listing=run.listing,
-        draft_brief=run.draft_brief,
-        origin=run.origin,
-        phase=run.phase,
-        steps=run.steps,
-        created_at=run.created_at,
-        started_at=run.started_at,
-        finished_at=run.finished_at,
-        waiting_for_backup=_ai(request).waiting_for_backup(run),
-    )
+    return from_object(AiRunSummary, run, waiting_for_backup=_ai(request).waiting_for_backup(run))
 
 
 @router.post(

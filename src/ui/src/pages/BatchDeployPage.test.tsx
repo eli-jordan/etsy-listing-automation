@@ -8,7 +8,14 @@ import * as listingsApi from "../api/listings";
 import type { ListingDetail } from "../types";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
-import type { ListingSummary, PlanDTO, RunDelta, RunDetail, StagePlanDTO } from "../types";
+import type {
+  ListingSummary,
+  PlanDTO,
+  RunDelta,
+  RunDetail,
+  RunOverview,
+  StagePlanDTO,
+} from "../types";
 import {
   runDetail as makeRunDetail,
   runSummary as makeRunSummary,
@@ -16,7 +23,13 @@ import {
   type RunSummaryOverrides,
   type StagePlanOverrides,
 } from "../test/helpers";
-import { listingDelta, phaseDelta, viewOf, type RunDeltaDraft } from "../test/runViews";
+import {
+  listingDelta,
+  overviewDelta,
+  phaseDelta,
+  viewOf,
+  type RunDeltaDraft,
+} from "../test/runViews";
 import * as runStreamModule from "./deploy/runStream";
 import { listingSummary } from "../test/listings";
 import { renderAt } from "../test/router";
@@ -59,23 +72,59 @@ function plan(overrides: Partial<PlanDTO> = {}): PlanDTO {
 }
 
 const CLEAN = plan({ stage_plans: [stage("render")] });
+const NO_RESULT = { succeeded: 0, failed: 0, stale: 0, blocked: 0, partial: false };
 
-/** A workspace run `batch-1` showing the view `deltas` leave. */
+/** A workspace run `batch-1` showing the view `deltas` leave, finished as its overview says. */
 function run(overrides: RunSummaryOverrides = {}, ...deltas: RunDeltaDraft[]): RunDetail {
-  return makeRunDetail({ id: "batch-1", scope: "workspace", ...overrides, view: viewOf(deltas) });
+  const view = viewOf(deltas);
+  return makeRunDetail({
+    id: "batch-1",
+    scope: "workspace",
+    finished: view.overview.finished,
+    ...overrides,
+    view,
+  });
+}
+
+/** The server's overview of a finished review: `listings` would change, whether published or not. */
+function reviewed(listings: number, facts: Partial<RunOverview> = {}): RunDeltaDraft {
+  const work = { listings, nothing_to_do: listings === 0 };
+  return overviewDelta({
+    stage: "review",
+    finished: true,
+    work,
+    work_publishing: work,
+    ...facts,
+  });
+}
+
+/** The server's overview of an apply in `stage`, with `facts` over it. */
+function applied(stage: "applying" | "applied", facts: Partial<RunOverview> = {}): RunDeltaDraft {
+  return overviewDelta({ stage, finished: stage === "applied", ...facts });
 }
 
 /** `p` reviewed: planned, and the plan an apply must repeat, after the listings in `order`. */
 function reviewedDelta(p: PlanDTO, order: string[] = [p.listing]): RunDeltaDraft {
   return listingDelta(
     p.listing,
-    { plan: p, reviewed_plan: p, fingerprint: `fp-${p.listing}` },
+    {
+      plan: p,
+      reviewed_plan: p,
+      fingerprint: `fp-${p.listing}`,
+      group: "change",
+      status: "1 stage",
+    },
     { reviewed_listing_order: order },
   );
 }
 
-/** The reviewed plan `plan-1`, queued then ready with each of `plans` planned in between. */
-function review(plans: PlanDTO[], overrides: RunSummaryOverrides = {}): RunDetail {
+/** The reviewed plan `plan-1`, queued then ready with each of `plans` planned in between;
+ * every plan changes something unless `facts` say otherwise. */
+function review(
+  plans: PlanDTO[],
+  overrides: RunSummaryOverrides = {},
+  facts: RunDeltaDraft = reviewed(plans.length),
+): RunDetail {
   return run(
     { id: "plan-1", phase: "ready", listings: plans.map((p) => p.listing), ...overrides },
     phaseDelta("queued"),
@@ -86,6 +135,7 @@ function review(plans: PlanDTO[], overrides: RunSummaryOverrides = {}): RunDetai
       ),
     ),
     phaseDelta("ready"),
+    facts,
   );
 }
 
@@ -96,13 +146,15 @@ function applyRun(
   ...deltas: RunDeltaDraft[]
 ): RunDetail {
   const seed = { ...reviewed.view, version: 0, apply_started: true };
+  const view = viewOf(deltas, seed);
   return makeRunDetail({
     id: "apply-1",
     scope: "workspace",
     kind: "apply",
     phase,
     reviewed_run_id: "plan-1",
-    view: viewOf(deltas, seed),
+    finished: view.overview.finished,
+    view,
   });
 }
 
@@ -164,7 +216,15 @@ describe("BatchDeployPage", () => {
 
   it("replays a completed workspace plan as the authoritative review", async () => {
     serve(
-      [run({ phase: "ready" }, phaseDelta("queued"), reviewedDelta(plan()), phaseDelta("ready"))],
+      [
+        run(
+          { phase: "ready" },
+          phaseDelta("queued"),
+          reviewedDelta(plan()),
+          phaseDelta("ready"),
+          reviewed(1),
+        ),
+      ],
       ["take-a-hike"],
     );
     const streams = streamStub();
@@ -219,6 +279,7 @@ describe("BatchDeployPage", () => {
           reviewedDelta(renderPlan),
           phaseDelta("previewing"),
           phaseDelta("ready"),
+          reviewed(1, { previews: { required: 1, ready: 0 } }),
         ),
       ],
       ["take-a-hike"],
@@ -235,7 +296,13 @@ describe("BatchDeployPage", () => {
 
   it("creates an exact reviewed workspace apply and replaces the route with its run", async () => {
     const reviewed = review([plan({ listing: "alpha" }), plan({ listing: "bravo" })]);
-    const apply = applyRun("applying", reviewed, phaseDelta("queued"), phaseDelta("applying"));
+    const apply = applyRun(
+      "applying",
+      reviewed,
+      phaseDelta("queued"),
+      phaseDelta("applying"),
+      applied("applying"),
+    );
     serve([reviewed, apply], ["alpha", "bravo"]);
     runs.create.mockResolvedValue(apply);
     streamStub();
@@ -270,7 +337,10 @@ describe("BatchDeployPage", () => {
   });
 
   it("offers Plan again instead of Apply when the workspace is already up to date", async () => {
-    serve([run({ phase: "ready" }, reviewedDelta(CLEAN), phaseDelta("ready"))], ["take-a-hike"]);
+    serve(
+      [run({ phase: "ready" }, reviewedDelta(CLEAN), phaseDelta("ready"), reviewed(0))],
+      ["take-a-hike"],
+    );
     planCreated();
 
     renderPage();
@@ -314,6 +384,7 @@ describe("BatchDeployPage", () => {
           { scope: "batch", batch_id: "b1", phase: "ready" },
           reviewedDelta(CLEAN),
           phaseDelta("ready"),
+          reviewed(0),
         ),
       ],
       ["take-a-hike"],
@@ -351,6 +422,7 @@ describe("BatchDeployPage", () => {
             { current_listing: "bravo", result_at: at },
           ),
           phaseDelta("failed"),
+          applied("applied", { result: { ...NO_RESULT, succeeded: 1, failed: 1 } }),
         ),
       ],
       ["alpha", "bravo"],
@@ -389,6 +461,7 @@ describe("BatchDeployPage", () => {
             fingerprint: null,
           }),
           phaseDelta("stale"),
+          applied("applied", { result: { ...NO_RESULT, stale: 1 } }),
         ),
       ],
       [listing],
@@ -415,6 +488,7 @@ describe("BatchDeployPage", () => {
           failure_message: "service unavailable",
         }),
         phaseDelta("failed"),
+        overviewDelta({ stage: "review", finished: true }),
       ),
     ]);
     planCreated({ kind: "plan" });
@@ -428,7 +502,7 @@ describe("BatchDeployPage", () => {
 
   it("leaves an apply without cancelling it", async () => {
     const reviewed = review([]);
-    serve([reviewed, applyRun("applying", reviewed, phaseDelta("applying"))]);
+    serve([reviewed, applyRun("applying", reviewed, phaseDelta("applying"), applied("applying"))]);
     const cancel = runs.cancel.mockResolvedValue(false);
     streamStub();
 
@@ -487,7 +561,7 @@ describe("BatchDeployPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "next run" }));
     expect(await screen.findByRole("heading", { name: "Review all changes" })).toBeInTheDocument();
 
-    releaseApply(applyRun("applying", next, phaseDelta("applying")));
+    releaseApply(applyRun("applying", next, phaseDelta("applying"), applied("applying")));
     await slowApply;
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -495,9 +569,9 @@ describe("BatchDeployPage", () => {
     expect(opened).not.toHaveBeenCalledWith("apply-1", expect.anything());
   });
 
-  function renderReview(plans: PlanDTO[]) {
+  function renderReview(plans: PlanDTO[], facts?: RunDeltaDraft) {
     serve(
-      [review(plans)],
+      [review(plans, {}, facts)],
       plans.map((p) => p.listing),
     );
     streamStub();
@@ -506,10 +580,13 @@ describe("BatchDeployPage", () => {
 
   it("opts in to publishing without planning again, naming what goes live", async () => {
     const create = runs.create.mockResolvedValue(run({ id: "apply-1", kind: "apply" }));
-    renderReview([
-      plan({ listing: "alpha", is_live: false, publishable: true }),
-      plan({ listing: "beta", is_live: true, publishable: false }),
-    ]);
+    renderReview(
+      [
+        plan({ listing: "alpha", is_live: false, publishable: true }),
+        plan({ listing: "beta", is_live: true, publishable: false }),
+      ],
+      reviewed(2, { going_live: ["alpha"] }),
+    );
 
     const toggle = await screen.findByRole("checkbox", { name: /Publish new listings on Etsy/ });
     expect(toggle).not.toBeChecked();
@@ -545,14 +622,20 @@ describe("BatchDeployPage", () => {
   });
 
   it("can apply a set of drafts with nothing else to change, once publishing is on", async () => {
-    renderReview([
-      plan({
-        listing: "alpha",
-        is_live: false,
-        publishable: true,
-        stage_plans: [stage("render", { will_run: false })],
+    renderReview(
+      [
+        plan({
+          listing: "alpha",
+          is_live: false,
+          publishable: true,
+          stage_plans: [stage("render", { will_run: false })],
+        }),
+      ],
+      reviewed(0, {
+        work_publishing: { listings: 1, nothing_to_do: false },
+        going_live: ["alpha"],
       }),
-    ]);
+    );
 
     expect(await screen.findByText("Everything is up to date.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /Publish new listings on Etsy/ }));
@@ -597,13 +680,15 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     ...deltas: RunDeltaDraft[]
   ): RunDetail {
     const seed = { ...reviewed.view, version: 0, apply_started: true };
+    const view = viewOf(deltas, seed);
     return makeRunDetail({
       id: "apply-1",
       scope: "listings",
       kind: "apply",
       phase,
       listings: reviewed.listings,
-      view: viewOf(deltas, seed),
+      finished: view.overview.finished,
+      view,
     });
   }
 
@@ -611,7 +696,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
 
   it("opens the listing's drawer with Apply in it, and applies by its fingerprint", async () => {
     const reviewed = listingReview();
-    const apply = listingApply("applying", reviewed, phaseDelta("applying"));
+    const apply = listingApply("applying", reviewed, phaseDelta("applying"), applied("applying"));
     serve([reviewed, apply], ["take-a-hike"]);
     const create = runs.create.mockResolvedValue(apply);
     streamStub();
@@ -823,7 +908,10 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
 
   it("ends an apply with Back to the editor and the listing on Etsy", async () => {
     const reviewed = listingReview();
-    serve([reviewed, listingApply("applied", reviewed, phaseDelta("applied"))], ["take-a-hike"]);
+    serve(
+      [reviewed, listingApply("applied", reviewed, phaseDelta("applied"), applied("applied"))],
+      ["take-a-hike"],
+    );
     streamStub();
 
     renderListing("/listings/deploy/apply-1?listing=take-a-hike");
@@ -839,7 +927,10 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
 
   it("returns to Listings once the apply removed the listing", async () => {
     const reviewed = listingReview();
-    serve([reviewed, listingApply("applied", reviewed, phaseDelta("applied"))], []);
+    serve(
+      [reviewed, listingApply("applied", reviewed, phaseDelta("applied"), applied("applied"))],
+      [],
+    );
     streamStub();
 
     renderListing("/listings/deploy/apply-1?listing=take-a-hike");
@@ -851,7 +942,13 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
   });
 
   it("offers Plan again for a cancelled plan", async () => {
-    serve([run({ id: "plan-1", scope: "listings", phase: "cancelled" }, phaseDelta("cancelled"))]);
+    serve([
+      run(
+        { id: "plan-1", scope: "listings", phase: "cancelled" },
+        phaseDelta("cancelled"),
+        overviewDelta({ stage: "review", finished: true }),
+      ),
+    ]);
     planCreated({ id: "plan-2", scope: "listings" });
     streamStub();
 

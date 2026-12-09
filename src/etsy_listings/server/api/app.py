@@ -29,7 +29,6 @@ from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
-from etsy_listings.core.application.retired_layout import refuse_old_layout
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
@@ -38,6 +37,7 @@ from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
+from etsy_listings.server.api.app_state import Services
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
 from etsy_listings.server.api.custom_listings import router as custom_listings_router
@@ -98,7 +98,6 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
     live server and the simulator, which checks with ``NoSender`` unless started with --push."""
-    refuse_old_layout(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)
@@ -152,8 +151,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             await run_in_threadpool(preparations.close)
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
-    _keep_on_state(
-        app,
+    app.state.services = Services(
         preparations=preparations,
         workspace=workspace,
         model_discovery=discovery,
@@ -239,12 +237,6 @@ API_ROUTERS = (
     simulator_orders_router,
     app_config_router,
 )
-
-
-def _keep_on_state(app: FastAPI, **services: object) -> None:
-    """``app_state`` reads each back by its keyword, typed."""
-    for name, service in services.items():
-        setattr(app.state, name, service)
 
 
 def register_refusals(app: FastAPI) -> None:

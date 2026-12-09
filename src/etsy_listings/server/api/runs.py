@@ -25,7 +25,6 @@ from etsy_listings.core.application.deploy.registry import (
     WorkspacePlan,
 )
 from etsy_listings.core.application.deploy.run_view import RunDelta
-from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import Refusal, RunConflict, refusals, run_conflict
 from etsy_listings.server.api.schemas import (
@@ -42,6 +41,7 @@ from etsy_listings.server.api.schemas import (
     RunSummary,
     WorkspaceApplyRequest,
     WorkspacePlanRequest,
+    from_object,
 )
 from etsy_listings.server.api.sse import event_stream
 
@@ -54,8 +54,7 @@ an idle stream is not a busy loop."""
 
 
 def _deployments(request: Request) -> Deployments:
-    deployments: Deployments = request.app.state.deployments
-    return deployments
+    return app_state.services(request).deployments
 
 
 @dataclass(frozen=True)
@@ -75,30 +74,23 @@ def target(request: Request, run_id: str) -> Target:
 def _summary(run: Run, deployments: Deployments) -> RunSummary:
     waiting = deployments.waiting_for_backup(run)
     if run.kind == "plan":
-        return PlanRunSummary(
-            id=run.id,
+        return from_object(
+            PlanRunSummary,
+            run,
             kind="plan",
-            scope=run.scope,
-            batch_id=run.batch_id,
             listings=list(run.listings),
             phase=run.plan_phase,
-            seen=run.seen,
-            created_at=run.created_at,
-            publish=run.publish,
             waiting_for_backup=waiting,
+            finished=run.finished,
         )
-    return ApplyRunSummary(
-        id=run.id,
+    return from_object(
+        ApplyRunSummary,
+        run,
         kind="apply",
-        scope=run.scope,
-        batch_id=run.batch_id,
         listings=list(run.listings),
         phase=run.apply_phase,
-        seen=run.seen,
-        reviewed_run_id=run.reviewed_run_id,
-        created_at=run.created_at,
-        publish=run.publish,
         waiting_for_backup=waiting,
+        finished=run.finished,
     )
 
 
@@ -132,7 +124,7 @@ def create_run(request: Request, body: CreateRunRequest) -> RunSummary | JSONRes
 
 
 def _run_command(request: Request, body: CreateRunRequest) -> RunCommand:
-    workspace: Workspace = request.app.state.workspace
+    workspace = app_state.services(request).workspace
     match body:
         case ListingPlanRequest():
             return ListingPlan(tuple(body.listings), publish=body.publish)
@@ -140,7 +132,7 @@ def _run_command(request: Request, body: CreateRunRequest) -> RunCommand:
             return WorkspacePlan(tuple(workspace.listing_names()), publish=body.publish)
         case BatchPlanRequest():
             listings = batch_workflow.batch_deploy_listings(
-                workspace, app_state.batch_store(request), body.batch_id
+                workspace, app_state.services(request).batch_store, body.batch_id
             )
             return BatchPlan(body.batch_id, listings, publish=body.publish)
         case ListingApplyRequest():

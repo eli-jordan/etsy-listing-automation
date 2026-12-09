@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.config.template_labels import (
-    TemplateLabelRefusedError,
     saved_labels,
 )
+from etsy_listings.core.errors import RefusedError
 
 CHARACTERS = "Letters, numbers, spaces, hyphens and colons only"
 LENGTH = "Labels can be up to 30 characters"
@@ -50,7 +50,7 @@ def test_a_new_label_is_saved_lower_case_with_its_spaces_tidied(typed: str, save
     ],
 )
 def test_a_new_label_breaking_a_rule_is_refused_naming_it(typed: str, message: str) -> None:
-    with pytest.raises(TemplateLabelRefusedError) as refused:
+    with pytest.raises(RefusedError) as refused:
         saved_labels([typed], held=[])
 
     assert str(refused.value) == message
@@ -63,7 +63,7 @@ def test_the_length_limit_is_read_after_tidying() -> None:
 def test_the_eleventh_label_is_refused() -> None:
     ten = [f"label {number}" for number in range(10)]
 
-    with pytest.raises(TemplateLabelRefusedError) as refused:
+    with pytest.raises(RefusedError) as refused:
         saved_labels([*ten, "one more"], held=ten)
 
     assert str(refused.value) == COUNT
@@ -105,7 +105,7 @@ def test_a_template_over_the_limit_by_hand_still_saves_and_can_lose_labels() -> 
 def test_a_template_over_the_limit_by_hand_takes_no_new_label() -> None:
     twelve = [f"label {number}" for number in range(12)]
 
-    with pytest.raises(TemplateLabelRefusedError) as refused:
+    with pytest.raises(RefusedError) as refused:
         saved_labels([*twelve[:11], "new"], held=twelve)
 
     assert str(refused.value) == COUNT
@@ -127,7 +127,7 @@ def test_the_shared_cases_save_as_the_labels_bar_expects(typed: str, saved: str)
 
 @pytest.mark.parametrize(("typed", "message"), RULES["refused"])
 def test_the_shared_cases_refuse_as_the_labels_bar_expects(typed: str, message: str) -> None:
-    with pytest.raises(TemplateLabelRefusedError) as refused:
+    with pytest.raises(RefusedError) as refused:
         saved_labels([typed], held=[])
 
     assert str(refused.value) == message
@@ -136,7 +136,7 @@ def test_the_shared_cases_refuse_as_the_labels_bar_expects(typed: str, message: 
 def test_the_shared_cap_message_is_the_servers() -> None:
     labels = [f"label {number}" for number in range(11)]
 
-    with pytest.raises(TemplateLabelRefusedError) as refused:
+    with pytest.raises(RefusedError) as refused:
         saved_labels(labels, held=[])
 
     assert str(refused.value) == RULES["cap_message"]

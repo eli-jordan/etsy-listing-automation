@@ -19,8 +19,6 @@ from etsy_listings.core import listing_templates as conversion
 from etsy_listings.core.application.listing_reads import PricedSize, pricing_summary
 from etsy_listings.core.application.refusals import (
     ListingMissingError,
-    ListingTemplateMissingError,
-    ListingTemplateSourceRefusedError,
     ReservedListingTemplateNameError,
     field_errors_of,
 )
@@ -30,6 +28,7 @@ from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.listing_validation import Issue, required_design_pixels
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.listing_templates import (
     AssetCopy,
     ListingTemplateDraft,
@@ -231,7 +230,7 @@ def delete_listing_template(workspace: Workspace, name: str) -> None:
 def _require(workspace: Workspace, name: str) -> Path:
     path = workspace.listing_template_file(name)
     if not path.is_file():
-        raise ListingTemplateMissingError(name)
+        raise MissingError(f"no listing template {name!r}")
     return path
 
 
@@ -260,7 +259,7 @@ def _draft(
 ) -> tuple[TemplateSource, ListingTemplateDraft]:
     listing, template = origin.listing, origin.template
     if (listing is None) == (template is None):
-        raise ListingTemplateSourceRefusedError("give exactly one of from_listing, from_template")
+        raise RefusedError("give exactly one of from_listing, from_template")
     try:
         if listing is not None:
             if not ListingDocuments(workspace).exists(listing):
@@ -272,7 +271,7 @@ def _draft(
             workspace, template
         )
     except (UnreadableAssetError, ConfigLoadError) as exc:
-        raise ListingTemplateSourceRefusedError(str(exc)) from exc
+        raise RefusedError(str(exc)) from exc
 
 
 def _edited(
@@ -282,9 +281,7 @@ def _edited(
     planned = {asset.ref for asset in draft.assets}
     unplanned = [ref for ref in conversion.owned_refs(template) if ref not in planned]
     if unplanned:
-        raise ListingTemplateSourceRefusedError(
-            f"{unplanned[0]} is not one of the files this listing template copies"
-        )
+        raise RefusedError(f"{unplanned[0]} is not one of the files this listing template copies")
     kept = set(conversion.owned_refs(template))
     return ListingTemplateDraft(
         template=template, assets=tuple(a for a in draft.assets if a.ref in kept)

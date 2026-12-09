@@ -87,6 +87,7 @@ export interface RunSummaryOverrides {
   created_at?: string;
   publish?: boolean;
   waiting_for_backup?: boolean;
+  finished?: boolean;
 }
 
 export function runSummary(overrides: RunSummaryOverrides = {}): RunSummary {
@@ -101,6 +102,7 @@ export function runSummary(overrides: RunSummaryOverrides = {}): RunSummary {
     created_at: "2026-09-21T10:00:00Z",
     publish: false,
     waiting_for_backup: false,
+    finished: false,
     ...overrides,
   } as RunSummary;
 }

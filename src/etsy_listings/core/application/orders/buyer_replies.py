@@ -166,16 +166,6 @@ def reading_of(conversation: Conversation, message_id: str) -> Reading | None:
     return Reading(read.value, None if by_seller else read.action or None, by_seller=by_seller)
 
 
-class NotABuyerMessageError(ConflictError):
-    def __init__(self, message: Message) -> None:
-        super().__init__(f"message {message.message_id} is the seller's, not the buyer's")
-
-
-class MessageMissingError(MissingError):
-    def __init__(self, receipt: int, message: str) -> None:
-        super().__init__(f"order {receipt} has no message {message!r}")
-
-
 _SHOWN: Final[dict[Classification, str]] = {
     "approval": "Approval",
     "changes": "Changes requested",
@@ -318,9 +308,9 @@ def _seller_read(  # noqa: PLR0913 -- the reading, its message, how it read and 
 def _buyer_message(conversation: Conversation, receipt: int, message_id: str) -> Message:
     found = conversation.message(message_id)
     if found is None:
-        raise MessageMissingError(receipt, message_id)
+        raise MissingError(f"order {receipt} has no message {message_id!r}")
     if found.sender != "buyer":
-        raise NotABuyerMessageError(found)
+        raise ConflictError(f"message {found.message_id} is the seller's, not the buyer's")
     return found
 
 

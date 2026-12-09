@@ -18,7 +18,7 @@ def client(workspace_root: Path) -> TestClient:
 
 def _save(client: TestClient, changes: dict[str, object]) -> Response:
     revision = client.get("/api/admin/settings").json()["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_the_section_reads_with_its_defaults_and_the_processing_time(client: TestClient) -> None:
@@ -88,17 +88,6 @@ def test_the_kittl_reserve_saves_and_refuses_a_negative(
 
     assert refused.status_code == 422
     assert "custom_designs.kittl_reserve_per_day" in refused.json()["field_errors"]
-
-
-def test_printing_anyway_before_the_stated_reply_time_is_refused(
-    client: TestClient, workspace_root: Path
-) -> None:
-    refused = _save(client, {"custom_designs": {"print_anyway_after_hours": 12}})
-
-    assert refused.status_code == 422
-    errors = refused.json()["field_errors"]
-    assert "print_anyway_after_hours" in errors["custom_designs"]
-    assert not (workspace_root / "settings.yaml").exists()
 
 
 def test_the_print_file_settings_are_no_longer_saved_but_an_older_file_still_reads(

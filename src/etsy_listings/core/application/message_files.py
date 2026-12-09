@@ -35,9 +35,6 @@ from etsy_listings.core.workspace.workspace import PathEscapesWorkspaceError, Wo
 PLACEHOLDER: Final = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
-class MessageFileError(RefusedError): ...
-
-
 class MessageFileMissingError(MissingError):
     def __init__(self, ref: str) -> None:
         super().__init__(f"{ref}: file not found")
@@ -154,13 +151,13 @@ def save_file[K: str](
     family doesn't fill, a shop default the family doesn't save, a file of no such ref or not
     of the family, or a revision another save replaced."""
     if family.shop_default_refusal is not None and family.default_kind(ref) is not None:
-        raise MessageFileError(family.shop_default_refusal.format(ref=ref))
+        raise RefusedError(family.shop_default_refusal.format(ref=ref))
     _refuse_unknown_placeholders(family, body)
 
     def change(source: bytes) -> bytes:
         text = _current_text(family, ref, source)
         if family.target not in parse_common_copy(ref, text).targets:
-            raise MessageFileError(f"{ref} is not a {family.name}")
+            raise RefusedError(f"{ref} is not a {family.name}")
         return with_body(text, body).encode("utf-8")
 
     return _replace(family, workspace, ref, expected_revision, change)
@@ -216,7 +213,7 @@ def _refuse_unknown_placeholders[K: str](family: MessageFamily[K], body: str) ->
     known = family.placeholders
     unknown = unknown_placeholders(body, known)
     if unknown:
-        raise MessageFileError(
+        raise RefusedError(
             family.unknown_placeholder.format(names=_braced(unknown), known=_braced(sorted(known)))
         )
 
@@ -253,15 +250,15 @@ def _replace[K: str](
     try:
         path = workspace.common_copy_file(ref)
     except PathEscapesWorkspaceError as exc:
-        raise MessageFileError(f"{ref!r} is not a file under common-copy/") from exc
+        raise RefusedError(f"{ref!r} is not a file under common-copy/") from exc
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         replace_if_unchanged(path, expected_revision, change, absent_ok=True)
     except RevisionConflictError as exc:
         raise MessageFileStaleError(ref) from exc
     except CommonCopyError as exc:
-        raise MessageFileError(str(exc)) from exc
+        raise RefusedError(str(exc)) from exc
     saved = read_file(family, workspace, ref)
     if saved is None:
-        raise MessageFileError(f"{ref} no longer reads as a {family.name}")
+        raise RefusedError(f"{ref} no longer reads as a {family.name}")
     return saved

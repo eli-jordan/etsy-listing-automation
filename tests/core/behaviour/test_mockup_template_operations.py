@@ -37,12 +37,9 @@ from etsy_listings.core.application.mockup_templates import (
 )
 from etsy_listings.core.application.refusals import (
     TemplateAlreadyCalibratedError,
-    TemplateKindRefusedError,
-    TemplateMissingError,
-    TemplatePhotoMissingError,
-    TemplatePreviewKindMismatchError,
 )
 from etsy_listings.core.config.slug import SlugCollisionError
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.render.config import (
     DisplaceConfig,
     MultipleTemplate,
@@ -200,14 +197,12 @@ class TestAssignKind:
 
     def test_a_scene_kind_refuses_a_set_of_photos(self, workspace: Workspace) -> None:
         _folder(workspace, "fresh", "a.png", "b.png")
-        with pytest.raises(
-            TemplateKindRefusedError, match="single kind expects one photo, found 2"
-        ):
+        with pytest.raises(RefusedError, match="single kind expects one photo, found 2"):
             assign_kind(workspace, "fresh", "single")
 
     def test_an_empty_folder_is_refused(self, workspace: Workspace) -> None:
         _folder(workspace, "empty")
-        with pytest.raises(TemplateKindRefusedError, match="no photos in 'empty'"):
+        with pytest.raises(RefusedError, match="no photos in 'empty'"):
             assign_kind(workspace, "empty", "single")
 
     def test_a_configured_template_keeps_its_kind(self, workspace: Workspace) -> None:
@@ -219,7 +214,7 @@ class TestAssignKind:
     def test_an_unknown_template_and_an_unusable_name_are_refused(
         self, workspace: Workspace
     ) -> None:
-        with pytest.raises(TemplateMissingError, match="no template 'nope'"):
+        with pytest.raises(MissingError, match="no template 'nope'"):
             assign_kind(workspace, "nope", "single")
         with pytest.raises(InvalidNameError):
             assign_kind(workspace, "bad:name", "single")
@@ -267,7 +262,7 @@ class TestConfig:
             read_config(workspace, "fresh")
 
     def test_saving_needs_a_template_to_save_into(self, workspace: Workspace) -> None:
-        with pytest.raises(TemplateMissingError):
+        with pytest.raises(MissingError, match="no template"):
             save_config(
                 workspace, "nope", SingleTemplate(renderer={"type": "photo-warp"}, bounding_box=BOX)
             )
@@ -277,9 +272,7 @@ class TestConfig:
 class TestPreviewScene:
     def test_unsaved_geometry_must_be_the_template_s_own_kind(self, workspace: Workspace) -> None:
         geometry = PreviewGeometry(kind="colour-matrix", colour="black", boxes=(BOX,))
-        with pytest.raises(
-            TemplatePreviewKindMismatchError, match="expected a multiple preview body"
-        ):
+        with pytest.raises(RefusedError, match="expected a multiple preview body"):
             unsaved_preview(workspace, "colour-chart-01", geometry, design=_design(workspace))
 
     def test_unsaved_geometry_becomes_one_layer_per_box(self, workspace: Workspace) -> None:
@@ -294,7 +287,7 @@ class TestPreviewScene:
         assert scene.photo.path == workspace.template_scene_image("colour-chart-01")
 
     def test_a_colour_with_no_photo_is_refused(self, workspace: Workspace) -> None:
-        with pytest.raises(TemplatePhotoMissingError, match="no mockup photo for colour 'nope'"):
+        with pytest.raises(MissingError, match="no mockup photo for colour 'nope'"):
             unsaved_preview(
                 workspace,
                 "flat-lay-01",
@@ -312,7 +305,7 @@ class TestPreviewScene:
             asked.append("design")
             raise LookupError("unknown test design")
 
-        with pytest.raises(TemplatePreviewKindMismatchError):
+        with pytest.raises(RefusedError, match="preview body"):
             unsaved_preview(
                 workspace,
                 "colour-chart-01",
@@ -421,12 +414,10 @@ class TestPhotosAndSwatch:
         assert template_photo(workspace, "colour-chart-01", None).name == "scene.png"
 
     def test_no_photo_is_refused_naming_what_was_asked_for(self, workspace: Workspace) -> None:
-        with pytest.raises(
-            TemplatePhotoMissingError, match="no photo for 'flat-lay-01' colour 'nope'"
-        ):
+        with pytest.raises(MissingError, match="no photo for 'flat-lay-01' colour 'nope'"):
             template_photo(workspace, "flat-lay-01", "nope")
         _folder(workspace, "empty")
-        with pytest.raises(TemplatePhotoMissingError, match=r"no photo for 'empty'$"):
+        with pytest.raises(MissingError, match=r"no photo for 'empty'$"):
             template_photo(workspace, "empty", None)
 
     def test_a_swatch_is_the_median_shade_inside_the_saved_box(self, workspace: Workspace) -> None:
@@ -442,11 +433,9 @@ class TestPhotosAndSwatch:
         assert [p.name for p in read] == ["black.png"]
 
     def test_only_a_colour_matrix_has_a_swatch(self, workspace: Workspace) -> None:
-        with pytest.raises(TemplatePhotoMissingError, match="is not a colour-matrix template"):
+        with pytest.raises(MissingError, match="is not a colour-matrix template"):
             template_swatch(workspace, "colour-chart-01", "black", photo=load_template_base)
-        with pytest.raises(
-            TemplatePhotoMissingError, match="no photo for 'flat-lay-01' colour 'nope'"
-        ):
+        with pytest.raises(MissingError, match="no photo for 'flat-lay-01' colour 'nope'"):
             template_swatch(workspace, "flat-lay-01", "nope", photo=load_template_base)
 
 
@@ -510,5 +499,5 @@ def test_positioned_listings_read_only_what_they_can_and_write_nothing(workspace
     assert positioned_listings(workspace, "colour-chart-01") == []
     after = {p: p.read_bytes() for p in (workspace.root / "listings").rglob("*") if p.is_file()}
     assert after == before
-    with pytest.raises(TemplateMissingError):
+    with pytest.raises(MissingError, match="no template"):
         positioned_listings(workspace, "no-such-template")

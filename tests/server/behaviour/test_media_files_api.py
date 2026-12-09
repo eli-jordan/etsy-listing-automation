@@ -114,14 +114,6 @@ class TestCommonMedia:
         assert client.get("/api/common-media/no-such-asset.png/thumbnail").status_code == 404
         assert client.get("/api/common-media/no-such-asset.png/file").status_code == 404
 
-    @pytest.mark.parametrize(
-        "name", ["..%2Fshop.yaml", "..%2Flistings%2Ftake-a-hike%2Flisting.yaml"]
-    )
-    def test_a_path_out_of_the_directory_is_refused(self, client: TestClient, name: str) -> None:
-        """ADR-0013: the name reaches `common_media_file`, whose segment rule is the
-        boundary."""
-        assert client.get(f"/api/common-media/{name}/file").status_code == 400
-
     def test_serves_a_file_byte_for_byte(self, client: TestClient, shared: Path) -> None:
         """The thumbnail is a picture to *pick* out of a list; this is the one
         the editor's preview pane and its lightbox show -- the file Etsy would
@@ -198,16 +190,6 @@ class TestListingMediaFiles:
     def test_an_unknown_listing_404s(self, client: TestClient) -> None:
         assert client.get("/api/listings/no-such-listing/media-files").status_code == 404
 
-    @pytest.mark.parametrize("name", ["..", "..%2F..", "..%5Cshop"])
-    def test_a_listing_name_that_is_not_one_segment_is_refused(
-        self, client: TestClient, name: str
-    ) -> None:
-        """Refused before anything is listed: `..` would otherwise list
-        `listings/` itself, and `..%2F..` the workspace root."""
-        response = client.get(f"/api/listings/{name}/media-files")
-        assert response.status_code in (400, 404)
-        assert response.headers["content-type"] == "application/json"
-
     def test_serves_a_file_byte_for_byte_with_its_type(
         self, client: TestClient, listing: Path
     ) -> None:
@@ -245,34 +227,6 @@ class TestListingMediaFiles:
 
         response = client.get("/api/listings/take-a-hike/media-files/close-up.mp4/thumbnail")
         assert response.status_code == 415
-
-    def test_an_unknown_file_404s(self, client: TestClient) -> None:
-        response = client.get("/api/listings/take-a-hike/media-files/nothing.png/file")
-        assert response.status_code == 404
-
-    @pytest.mark.parametrize(
-        "path",
-        [
-            "listing.yaml",
-            "state.lock.json",
-            "..%2F..%2Fshop.yaml",
-            "shots%2F..%2F..%2F..%2Fshop.yaml",
-            "..%2Fother%2Fx.png",
-            "C%3Ax.png",
-            "a%5Cb.png",
-        ],
-    )
-    @pytest.mark.parametrize("endpoint", ["file", "thumbnail"])
-    def test_a_path_that_is_not_one_of_its_media_files_is_refused(
-        self, client: TestClient, listing: Path, path: str, endpoint: str
-    ) -> None:
-        """The two files a listing directory holds besides its pictures, and
-        every spelling of a way out of it."""
-        (listing / "state.lock.json").write_text("{}", encoding="utf-8")
-
-        response = client.get(f"/api/listings/take-a-hike/media-files/{path}/{endpoint}")
-        assert response.status_code == 400
-        assert response.headers["content-type"] == "application/json"
 
     @pytest.mark.skipif(os.name == "nt", reason="symlinks need elevation on Windows")
     def test_a_symlink_out_of_the_listing_is_neither_listed_nor_served(

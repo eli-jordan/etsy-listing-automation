@@ -106,7 +106,7 @@ def _wait_until_terminal(
 
 def _events(client: TestClient, run_id: str) -> list[dict[str, Any]]:
     """The run's event log, read in-process: the API serves only the view folded from it."""
-    run = cast(Any, client.app).state.deployments.get(run_id)
+    run = cast(Any, client.app).state.services.deployments.get(run_id)
     return [event.model_dump(mode="json") for event in run.events]
 
 
@@ -494,7 +494,7 @@ def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> Non
         try:
             created = _plan(client)
             contexts.gate.wait_entered()
-            run = app.state.deployments.get(created["id"])
+            run = app.state.services.deployments.get(created["id"])
 
             class Leaving:
                 """Connected for the first poll, gone from the second."""

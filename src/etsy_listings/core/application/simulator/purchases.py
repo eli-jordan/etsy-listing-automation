@@ -50,10 +50,6 @@ ADDRESSES: Final[dict[Country, Address]] = {
 SHIP_WITHIN: Final = timedelta(days=5)
 
 
-class PurchaseRefusedError(RefusedError):
-    pass
-
-
 @dataclass(frozen=True)
 class Purchase:
     listing: str
@@ -153,13 +149,11 @@ def place(
 
 def _check_variant(listing: ShopListing, purchase: Purchase) -> None:
     if not purchase.buyer.strip():
-        raise PurchaseRefusedError("the buyer needs a name")
+        raise RefusedError("the buyer needs a name")
     if listing.variants and not any(
         v.colour == purchase.colour and v.size == purchase.size for v in listing.variants
     ):
-        raise PurchaseRefusedError(
-            f"{listing.name} has no {purchase.colour} in {purchase.size} on Etsy"
-        )
+        raise RefusedError(f"{listing.name} has no {purchase.colour} in {purchase.size} on Etsy")
     missing = [
         q.label
         for q in listing.questions
@@ -168,7 +162,7 @@ def _check_variant(listing: ShopListing, purchase: Purchase) -> None:
         and not (purchase.stand_in and q.type == "photo")
     ]
     if missing:
-        raise PurchaseRefusedError(f"required questions unanswered: {', '.join(missing)}")
+        raise RefusedError(f"required questions unanswered: {', '.join(missing)}")
 
 
 def _answers(
@@ -203,7 +197,7 @@ def _as_jpeg(image: bytes) -> bytes:
         with Image.open(io.BytesIO(image)) as opened:
             converted = opened.convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
-        raise PurchaseRefusedError("the photo is not an image") from exc
+        raise RefusedError("the photo is not an image") from exc
     out = io.BytesIO()
     converted.save(out, format="JPEG", quality=92)
     return out.getvalue()

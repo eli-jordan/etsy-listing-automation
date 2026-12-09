@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.application.refusals import TemplateMissingError
 from etsy_listings.core.application.scene_warming import Scene, SceneWarmer
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -79,7 +79,7 @@ def test_a_listing_that_does_not_load_warms_nothing(workspace: Workspace) -> Non
 def test_a_scene_that_cannot_compose_is_skipped(workspace: Workspace) -> None:
     def warm(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
         if template == "gone":
-            raise TemplateMissingError(template)
+            raise MissingError(f"no template {template!r}")
         recorder(workspace, name, template, colour)
 
     recorder = Recorder()

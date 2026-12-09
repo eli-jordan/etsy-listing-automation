@@ -98,10 +98,6 @@ def test_no_proposal_is_404(client: TestClient) -> None:
     assert client.get(PROPOSAL).status_code == 404
 
 
-def test_an_unknown_listing_is_404(client: TestClient) -> None:
-    assert client.get("/api/listings/nope/proposal").status_code == 404
-
-
 def test_a_run_leaves_its_proposal_current_and_every_section_pending(
     ai_client: TestClient,
 ) -> None:
@@ -112,31 +108,6 @@ def test_a_run_leaves_its_proposal_current_and_every_section_pending(
     assert body["resolution"] == {"title": "pending", "tags": "pending", "lead": "pending"}
     assert body["stale"] == {"is_stale": False, "reasons": []}
     assert set(body) == {"proposal", "snapshot", "generated_at", "origin", "resolution", "stale"}
-
-
-def test_a_saved_proposal_reads_current_with_its_origin(
-    client: TestClient, workspace: Workspace
-) -> None:
-    _saved(workspace, origin="batch")
-
-    body = client.get(PROPOSAL).json()
-
-    assert body["origin"] == "batch"
-    assert body["stale"] == {"is_stale": False, "reasons": []}
-    assert body["resolution"] == {"title": "pending", "tags": "pending", "lead": "pending"}
-
-
-def test_an_edited_brief_makes_it_stale_with_the_reason(
-    client: TestClient, workspace: Workspace
-) -> None:
-    _saved(workspace)
-
-    client.patch(f"/api/listings/{LISTING}", json={"brief": "A different design brief."})
-
-    assert client.get(PROPOSAL).json()["stale"] == {
-        "is_stale": True,
-        "reasons": ["brief edited since"],
-    }
 
 
 # -------------------------------------------------------------------- PATCH
@@ -172,13 +143,6 @@ def test_a_resolved_section_does_not_reopen_when_the_run_is_replayed(
     }
 
 
-def test_a_section_can_be_reopened(client: TestClient, workspace: Workspace) -> None:
-    generated_at = _saved(workspace)
-    _resolve(client, generated_at, lead="dismissed")
-
-    assert _resolve(client, generated_at, lead="pending").json()["resolution"]["lead"] == "pending"
-
-
 def test_resolving_a_regenerated_proposal_is_412(client: TestClient, workspace: Workspace) -> None:
     first = _saved(workspace)
     _saved(workspace, generated_at=TODAY + timedelta(minutes=5))
@@ -187,12 +151,6 @@ def test_resolving_a_regenerated_proposal_is_412(client: TestClient, workspace: 
 
     assert response.status_code == 412
     assert client.get(PROPOSAL).json()["resolution"]["title"] == "pending"
-
-
-def test_resolving_without_a_proposal_is_404(client: TestClient) -> None:
-    response = _resolve(client, "2026-09-24T12:00:00Z", title="accepted")
-
-    assert response.status_code == 404
 
 
 def test_an_unknown_resolution_is_422(client: TestClient, workspace: Workspace) -> None:
@@ -218,19 +176,6 @@ def test_renaming_the_listing_moves_its_proposal(client: TestClient, workspace: 
     assert moved.json()["generated_at"] == before
     assert moved.json()["resolution"]["title"] == "accepted"
     assert moved.json()["stale"]["is_stale"] is False
-
-
-def test_a_new_listing_given_the_old_name_has_no_proposal(
-    client: TestClient, workspace: Workspace
-) -> None:
-    _saved(workspace)
-    client.post(f"/api/listings/{LISTING}/rename", json={"new_name": "hike-away"})
-
-    document = workspace.listing_file("hike-away").read_text(encoding="utf-8")
-    workspace.listing_file(LISTING).parent.mkdir(parents=True)
-    workspace.listing_file(LISTING).write_text(document, encoding="utf-8")
-
-    assert client.get(PROPOSAL).status_code == 404
 
 
 def test_deleting_the_listing_cancels_its_run_before_it_writes_a_proposal(

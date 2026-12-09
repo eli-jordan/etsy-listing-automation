@@ -20,7 +20,7 @@ from etsy_listings.core.application.preparation.coordinator import (
     Preparations,
 )
 from etsy_listings.core.application.preparation.models import TERMINAL
-from etsy_listings.core.application.refusals import TemplateInUseError
+from etsy_listings.core.errors import ConflictError, StaleError
 from etsy_listings.core.preparation.artifacts import Artifacts
 from etsy_listings.core.preparation.runtime import Capability
 from etsy_listings.core.render import (
@@ -31,7 +31,6 @@ from etsy_listings.core.render import (
 )
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.calibration import (
-    CalibrationChangedError,
     CalibrationStore,
     MaskEdit,
     MaskPhotoMismatchError,
@@ -75,7 +74,7 @@ def test_starting_rolls_forward_what_a_crash_left_before_any_job_resumes(workspa
 
 def test_a_prepare_against_a_moved_revision_is_stale_and_queues_nothing(workspace):
     coordinator = Preparations(workspace, runtime=Runtime())
-    with pytest.raises(CalibrationChangedError):
+    with pytest.raises(StaleError):
         coordinator.submit("shirt", PreparationRequest(config_revision="old", request_id="one"))
     assert coordinator.list_jobs() == []
 
@@ -1261,7 +1260,7 @@ def test_a_queued_job_refuses_a_rename_before_the_move(workspace):
     )
     moved = []
 
-    with pytest.raises(TemplateInUseError):
+    with pytest.raises(ConflictError):
         coordinator.rename_template("shirt", "tee", lambda: moved.append(True))
 
     assert moved == []

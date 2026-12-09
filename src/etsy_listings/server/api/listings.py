@@ -20,7 +20,7 @@ from PIL import Image
 
 from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
-from etsy_listings.core.application.dependencies import ContextFactory, EtsyStates
+from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -55,7 +55,6 @@ from etsy_listings.core.application.scene_previews import (
     remembered_scene_was_wrong,
     saved_scene,
 )
-from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, EtsyRefreshBusyError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.artwork import representative
@@ -65,6 +64,7 @@ from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
+from etsy_listings.core.engine.status import deploy_change
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -93,6 +93,7 @@ from etsy_listings.server.api.schemas import (
     RenameListingRequest,
     SceneCheckResponse,
     WorkspaceSummary,
+    from_object,
 )
 from etsy_listings.server.api.thumbnails import thumbnail_response
 
@@ -102,19 +103,18 @@ support_router = APIRouter(tags=["listings-support"])
 
 
 def _ai_runs(request: Request) -> AiRunRegistry:
-    runs: AiRunRegistry = request.app.state.ai.registry
-    return runs
+    return app_state.services(request).ai.registry
 
 
 def _warm_scenes(request: Request, name: str) -> None:
-    warmer: SceneWarmer = request.app.state.scene_warmer
+    warmer = app_state.services(request).scene_warmer
     warmer.request(name)
 
 
 def _etsy_states(request: Request, *, stale_ok: bool = False) -> EtsyStates:
     """Etsy's listing states through the process's short memo (``etsystate.py``)."""
     workspace = app_state.workspace(request)
-    client_for = app_state.clients(request).etsy_listing
+    client_for = app_state.services(request).clients.etsy_listing
 
     def lookup(listing_ids: Sequence[int]) -> Mapping[int, str | None]:
         return etsy_states(workspace.root, listing_ids, client_for=client_for, stale_ok=stale_ok)
@@ -159,21 +159,20 @@ def _representative_name(listing: Listing) -> str | None:
 
 def _summary(row: ListingRow) -> ListingSummary:
     listing = row.listing
-    return ListingSummary(
-        name=row.name,
+    return from_object(
+        ListingSummary,
+        row,
         garment_profile=listing.garment_profile if listing is not None else "",
         design=_representative_name(listing) if listing is not None else None,
         colour_count=len(listing.colors) if listing is not None else 0,
-        status=row.status,
         issue_counts=IssueCounts(
             block=sum(1 for i in row.issues if i.severity == "block"),
             warn=sum(1 for i in row.issues if i.severity == "warn"),
         ),
-        etsy_listing_id=row.etsy_listing_id,
-        printify_product_id=row.printify_product_id,
         gestures=list(row.gestures),
         section=listing.etsy.section if listing is not None else None,
         kind=listing.kind if listing is not None else "stock",
+        deploy=deploy_change(row.status, row.etsy_listing_id),
     )
 
 
@@ -254,11 +253,13 @@ def patch_listing(
     queue any Marigold coverage inference they need after the response, since
     finding the installed worker can take seconds (ADR-0058)."""
     workspace, name = target.workspace, target.name
-    refused = edit_listing(workspace, name, body, batches=app_state.batch_store(request))
+    refused = edit_listing(workspace, name, body, batches=app_state.services(request).batch_store)
     if refused is None:
         _warm_scenes(request, name)
         if "template_positions" in body:
-            background.add_task(cover_listing_positions, request.app.state.preparations, name)
+            background.add_task(
+                cover_listing_positions, app_state.services(request).preparations, name
+            )
     return _detail(request, name, field_errors=refused.field_errors if refused else None)
 
 
@@ -282,7 +283,7 @@ def delete_listing(
     deletion = delete(
         workspace,
         name,
-        batches=app_state.batch_store(request),
+        batches=app_state.services(request).batch_store,
         ai_runs=_ai_runs(request),
         etsy_states=_etsy_states(request),
     )
@@ -324,7 +325,7 @@ def relink_deleted_listing(
     target: Annotated[Target, Depends(target)], body: RelinkRequest, request: Request
 ) -> ListingDetail:
     """A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**."""
-    etsy = app_state.clients(request).etsy_listing(target.workspace.root)
+    etsy = app_state.services(request).clients.etsy_listing(target.workspace.root)
     relink_deleted(target.workspace, target.name, etsy, body.choice)
     return _detail(request, target.name)
 
@@ -340,7 +341,7 @@ def rename_listing(
         target.workspace,
         target.name,
         body.new_name,
-        batches=app_state.batch_store(request),
+        batches=app_state.services(request).batch_store,
         ai_runs=_ai_runs(request),
     )
     return _detail(request, body.new_name)
@@ -360,7 +361,7 @@ def _preview_response(
         if not path.is_file():
             raise HTTPException(status_code=404, detail="no preview rendered yet for this scene")
         return _png(path)
-    factory: ContextFactory = request.app.state.context_factory
+    factory = app_state.services(request).context_factory
     found = lookup_preview(factory(target.workspace, None), target.name, template, colour)
     if found.miss == "blocked":
         raise HTTPException(status_code=404, detail="this listing has no render state yet")
@@ -520,15 +521,7 @@ def list_garment_profiles(request: Request) -> list[GarmentProfileSummary]:
         profile = facts.garment_profile(name)
         if profile is None:
             continue
-        result.append(
-            GarmentProfileSummary(
-                name=name,
-                sizes=profile.sizes,
-                materials=profile.materials,
-                colors=profile.colors,
-                preview_template=profile.preview_template,
-            )
-        )
+        result.append(from_object(GarmentProfileSummary, profile, name=name))
     return result
 
 
@@ -564,7 +557,7 @@ def list_etsy_sections(request: Request) -> EtsySectionsResponse:
     shop_id = workspace.defaults.etsy.shop_id
     if shop_id is None:
         return EtsySectionsResponse(available=False, sections=[])
-    client = app_state.clients(request).etsy_shop(workspace.root)
+    client = app_state.services(request).clients.etsy_shop(workspace.root)
     try:
         sections = client.shop_sections(shop_id)
     except (EtsyApiError, EtsyAuthError, EtsyRefreshBusyError, MissingCredentialError):
@@ -589,7 +582,7 @@ def create_etsy_section(request: Request, body: CreateEtsySectionRequest) -> Ets
         raise HTTPException(
             status_code=409, detail="Configure an Etsy shop before adding a section."
         )
-    client = app_state.clients(request).etsy_listing(workspace.root)
+    client = app_state.services(request).clients.etsy_listing(workspace.root)
     try:
         section = client.create_shop_section(shop_id, body.title)
     except EtsyRefreshBusyError as exc:
