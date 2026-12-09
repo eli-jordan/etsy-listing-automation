@@ -1,10 +1,9 @@
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { useRef, useState } from "react";
-import type { ProviderBalances } from "../../api/providerBalances";
-import type { T3ProjectStatus } from "../../api/t3Project";
+import type { ProviderBalances, T3ProjectStatus } from "../../types";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { timeAgo } from "../editor/timeAgo";
+import { timeAgo } from "../../components/ui/timeAgo";
 import {
   Card,
   Columns,

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { EditableName } from "../../../src/components/EditableName";
 import { EditorHead } from "../../../src/pages/ListingEditorPage";
 import { CustomSummary, DesignSource } from "../../../src/pages/editor/DesignSource";
-import { metaFor } from "../../../src/pages/editor/saveMeta";
+import { SaveMeta } from "../../../src/pages/editor/saveMeta";
 import { useIsPhone } from "../../../src/phone/usePhone";
 import type { ListingDetail } from "../../../src/types";
 import { BuyerMessagesTab } from "../../../src/pages/editor/buyerMessages/BuyerMessagesTab";
@@ -69,7 +69,7 @@ export function ListingPrototype({ tab: startTab = "messages" }: { tab?: Tab }) 
         onBack={() => {}}
         flush={async () => ({ written: true }) as never}
         title={<EditableName value={LISTING} onCommit={() => {}} />}
-        meta={metaFor({ kind: "saved", savedAt: SAVED_AT }, LISTING)}
+        meta={<SaveMeta save={{ kind: "saved", savedAt: SAVED_AT }} name={LISTING} />}
       />
       <DesignSource kind="custom" lockReason={null} onPick={() => {}}>
         <CustomSummary

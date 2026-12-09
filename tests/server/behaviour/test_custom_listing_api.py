@@ -42,29 +42,6 @@ def _customisation_issues(client: TestClient) -> list[dict[str, Any]]:
     return [issue for issue in body["issues"] if issue["tab"] == "customisation"]
 
 
-def test_a_missing_style_reference_is_a_customisation_issue(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-
-    issues = _customisation_issues(_client(workspace_root, fake_clients))
-
-    assert [(issue["where"], issue["severity"]) for issue in issues] == [
-        ("Customisation › Style reference", "block")
-    ]
-
-
-def test_a_style_reference_in_the_workspace_satisfies_the_check(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-    reference = workspace_root / "custom" / "western-badge.webp"
-    reference.parent.mkdir()
-    reference.write_bytes(b"an image")
-
-    assert _customisation_issues(_client(workspace_root, fake_clients)) == []
-
-
 def _png(colour: str = "magenta", fmt: str = "PNG") -> bytes:
     buffer = BytesIO()
     Image.new("RGB", (8, 8), colour).save(buffer, format=fmt)

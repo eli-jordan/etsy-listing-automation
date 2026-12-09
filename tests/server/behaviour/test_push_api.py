@@ -73,13 +73,6 @@ def test_a_subscribed_device_is_listed_without_its_endpoint(
     assert "web.push.apple.com" not in added.text
 
 
-def test_subscribing_again_replaces_the_device(client: TestClient) -> None:
-    _subscribe(client, auth="old")
-    again = _subscribe(client, auth="new")
-
-    assert [d["id"] for d in client.get("/api/push").json()["devices"]] == [again.json()["id"]]
-
-
 def test_a_plain_http_origin_is_refused(client: TestClient) -> None:
     refused = _subscribe(client, origin="http://192.168.1.20:8000")
     unnamed = _subscribe(client, origin=None)

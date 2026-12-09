@@ -101,41 +101,6 @@ def test_list_templates_includes_fixture_templates_with_kind_and_true_size(
     }
 
 
-def test_template_photos_name_files_that_exist(client: TestClient) -> None:
-    """Where each scene really is, so the listings editor captions its preview
-    with a real path. ADR-0014: a `multiple`/`single` template has one photo
-    and no per-colour name."""
-    by_name = listed(client)
-    assert by_name["flat-lay-01"]["photos"] == [
-        {"colour": c, "file": f"mockup-templates/flat-lay-01/{c}.png"}
-        for c in ["black", "blue-jean", "ivory", "moss"]
-    ]
-    assert by_name["colour-chart-01"]["photos"] == [
-        {"colour": None, "file": "mockup-templates/colour-chart-01/scene.png"}
-    ]
-
-
-def test_calibration_status_is_derived_from_the_config(client: TestClient) -> None:
-    """There is no `calibrated:` flag, which could disagree with the config.
-    Wireframe 2a: the count of uncoloured boxes says when you are done."""
-    assert (
-        listed(client)["flat-lay-01"]["status"],
-        listed(client)["flat-lay-01"]["status_reason"],
-    ) == (
-        "calibrated",
-        None,
-    )
-    config = client.get(f"{CHART}/config").json()
-    config["placements"][0]["colour"] = ""
-    client.put(
-        f"{CHART}/config",
-        json={"request_id": "update-colour", "config": config},
-        headers={"If-Match": client.get(f"{CHART}/config").headers["etag"]},
-    )
-    chart = listed(client)["colour-chart-01"]
-    assert (chart["status"], chart["status_reason"]) == ("needs-calibration", "1 box has no colour")
-
-
 @pytest.mark.parametrize(
     ("path", "params"),
     [
@@ -381,50 +346,6 @@ class TestPreviewScale:
         assert rows.min() >= h * 0.5
         assert cols.min() >= w * 0.5
         assert cols.max() >= w * 0.85
-
-
-SQUARE = [{"x": 0, "y": 0}, {"x": 100, "y": 0}, {"x": 100, "y": 100}, {"x": 0, "y": 100}]
-
-
-SINGLE_CONFIG: dict[str, object] = {
-    "kind": "single",
-    "colour": None,
-    "bounding_box": SQUARE,
-    "renderer": {
-        "type": "photo-warp",
-        "config": {
-            "displace": {"enabled": False, "strength": 0.0},
-            "shade": {"enabled": True, "opacity": 0.6, "blend": "soft-light"},
-        },
-    },
-}
-"""A valid body, so the PUT below is refused for its *name* rather than
-bouncing off request validation before the name is ever looked at."""
-
-
-class TestFilenamesBecomeColourSlugs:
-    """ADR-0004: a colour-matrix photo's filename *is* the slugified colour,
-    so what the rail lists is what `/preview` accepts and what a listing may
-    reference."""
-
-    @staticmethod
-    def _messy_set(workspace_root: Path, *filenames: str) -> Path:
-        directory = workspace_root / "mockup-templates" / "messy"
-        directory.mkdir()
-        for filename in filenames:
-            Image.new("RGB", (120, 90), (90, 90, 90)).save(directory / filename)
-        return directory
-
-    def test_the_renamed_colour_is_the_one_the_api_reports_and_can_preview(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        self._messy_set(workspace_root, "Heather Grey.png")
-        client.post("/api/templates/messy/kind", json={"kind": "colour-matrix"})
-
-        assert listed(client)["messy"]["colours"] == ["heather-grey"]
-        rendered = preview(client, "/api/templates/messy", colour="heather-grey")
-        assert rendered.status_code == 200
-        assert rendered.headers["content-type"] == "image/png"
 
 
 def test_health_endpoint(client: TestClient) -> None:

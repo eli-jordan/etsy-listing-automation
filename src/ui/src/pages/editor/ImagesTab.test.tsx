@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../../api/calibrator";
+import { fakeCalibrator } from "../../test/calibrator";
 import * as listingsApi from "../../api/listings";
 import * as templatesApi from "../../api/listingTemplates";
 import type { ListingDetail, MediaFileSummary, TemplateSummary } from "../../types";
@@ -44,7 +44,7 @@ type TabOptions = { templates?: TemplateSummary[] } & Partial<ComponentProps<typ
 /** The tab over `detail(over)`, with `templates` as the calibrated library. */
 function renderTab(over: Partial<ListingDetail> = {}, options: TabOptions = {}) {
   const { templates = [FLAT_LAY], ...props } = options;
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue(templates);
+  fakeCalibrator().listTemplates.mockResolvedValue(templates);
   const onUpdate = vi.fn();
   const view = render(<ImagesTab detail={detail(over)} onUpdate={onUpdate} {...props} />);
   return { onUpdate, ...view };
@@ -79,7 +79,7 @@ describe("ImagesTab", () => {
 
   it("lays out the stage's foot before there is anything to show, so the reel does not jump", async () => {
     renderTab({}, { templates: [] });
-    await waitFor(() => expect(calibrator.listTemplates).toHaveBeenCalled());
+    await waitFor(() => expect(fakeCalibrator().listTemplates).toHaveBeenCalled());
 
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();
     expect(document.querySelector(".preview-foot")).not.toBeNull();
@@ -729,7 +729,7 @@ describe("ImagesTab after a refresh", () => {
 
     renderTab({ name: "take-a-hike" }, { templates: [] });
 
-    await waitFor(() => expect(calibrator.listTemplates).toHaveBeenCalled());
+    await waitFor(() => expect(fakeCalibrator().listTemplates).toHaveBeenCalled());
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();
   });
 

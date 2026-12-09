@@ -1,16 +1,10 @@
-import { useState } from "react";
-import type {
-  ListingBuyerMessages,
-  MessageKind,
-  MessageKindInfo,
-} from "../../../api/listingMessages";
-import { useIsPhone } from "../../../phone/usePhone";
+import type { ListingBuyerMessages, MessageKindInfo } from "../../../api/listingMessages";
 import type { ListingDetail } from "../../../types";
 import { MessageDetail } from "./MessageDetail";
-import { MessageListItem } from "./MessageParts";
+import { MessageEditor } from "./MessageEditor";
 import { isEdited, WHEN } from "./model";
 import { type BuyerMessages, useBuyerMessages } from "./useBuyerMessages";
-import { LIST, MUTED, SPLIT } from "./ui";
+import { MUTED } from "./ui";
 
 /**
  * A custom listing's Buyer messages tab (interactions, *Buyer messages tab*): each message the
@@ -47,75 +41,39 @@ function Loaded({
   data: ListingBuyerMessages;
   messages: BuyerMessages;
 }) {
-  const isPhone = useIsPhone();
-  const [selected, setSelected] = useState<MessageKind>("proof");
-  const [phoneDetail, setPhoneDetail] = useState(false);
-
-  const choose = (kind: MessageKind) => {
-    setSelected(kind);
-    messages.clearSave();
-    setPhoneDetail(true);
-  };
-  const info = data.kinds.find((k) => k.kind === selected) ?? data.kinds[0];
-  if (info === undefined) return null;
-  const detailView = (
-    <MessageDetail
-      key={info.kind}
-      listing={listing}
-      info={info}
-      data={data}
-      messages={messages}
-      onBack={isPhone ? () => setPhoneDetail(false) : undefined}
-    />
-  );
-  const list = (
-    <MessageList
-      kinds={data.kinds}
-      messages={messages}
-      current={isPhone ? null : selected}
-      onChoose={choose}
-    />
-  );
-
-  if (isPhone) return <div>{phoneDetail ? detailView : list}</div>;
+  const byKind = new Map(data.kinds.map((info) => [info.kind, info]));
   return (
-    <div className={SPLIT}>
-      {list}
-      {detailView}
-    </div>
-  );
-}
-
-function MessageList({
-  kinds,
-  messages,
-  current,
-  onChoose,
-}: {
-  kinds: MessageKindInfo[];
-  messages: BuyerMessages;
-  current: MessageKind | null;
-  onChoose: (kind: MessageKind) => void;
-}) {
-  return (
-    <ol className={LIST} aria-label="Buyer messages">
-      {kinds.map((item, index) => {
-        const source = messages.source(item.kind);
+    <MessageEditor
+      label="Buyer messages"
+      initial="proof"
+      entries={data.kinds.map((info) => {
+        const source = messages.source(info.kind);
         const file = source.kind === "file" ? messages.files[source.ref] : undefined;
-        return (
-          <MessageListItem
-            key={item.kind}
-            step={index + 1}
-            title={item.title}
-            edited={isEdited(file, messages.textOf(item.kind))}
-            when={WHEN[item.kind]}
-            tag={<SourceTag info={item} messages={messages} />}
-            current={item.kind === current}
-            onChoose={() => onChoose(item.kind)}
-          />
-        );
+        return {
+          kind: info.kind,
+          title: info.title,
+          when: WHEN[info.kind],
+          edited: isEdited(file, messages.textOf(info.kind)),
+          tag: <SourceTag info={info} messages={messages} />,
+        };
       })}
-    </ol>
+      onChoose={messages.clearSave}
+      pane={(kind, onBack) => {
+        const info = byKind.get(kind);
+        return (
+          info && (
+            <MessageDetail
+              key={kind}
+              listing={listing}
+              info={info}
+              data={data}
+              messages={messages}
+              onBack={onBack}
+            />
+          )
+        );
+      }}
+    />
   );
 }
 

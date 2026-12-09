@@ -7,6 +7,10 @@ import {
   resultTone,
   type BatchStage,
 } from "./batchDeployView";
+import { PLANNING } from "../deploy/ui";
+
+/** A footer action, a size up from a plain button. */
+const BIG = "px-[20px] py-[11px] text-base";
 
 function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
@@ -41,7 +45,10 @@ export function ReviewSummary({
   requiredPreviews: number;
 }) {
   return (
-    <section className="batch-review-summary" aria-labelledby="batch-review-heading">
+    <section
+      className="flex [align-items:end] justify-between gap-4 rounded-sm border border-divider bg-neutral-100 p-4 [&_h2]:[margin:var(--space-1)_0_0] [&_h2]:text-xl [&_p]:m-0 [&_p]:text-md [&_p]:text-ink-soft phone:flex-col phone:items-start phone:p-3"
+      aria-labelledby="batch-review-heading"
+    >
       <div>
         <span className="eyebrow">Authoritative review</span>
         <h2 id="batch-review-heading">{affected} affected listings</h2>
@@ -49,7 +56,7 @@ export function ReviewSummary({
           {counts.add} to add · {counts.edit} to edit · {counts.remove} to remove
         </p>
       </div>
-      <span className="batch-review-summary__previews">
+      <span className="text-md whitespace-nowrap text-ink-soft tabular-nums phone:whitespace-normal">
         {requiredPreviews === 0
           ? "All required previews ready"
           : `${readyPreviews} of ${requiredPreviews} previews ready`}
@@ -80,14 +87,14 @@ export function FooterAction({
 }) {
   if (stage === "applying") {
     return (
-      <button type="button" className="btn btn-primary dv-big" disabled>
+      <button type="button" className={`btn btn-primary ${BIG}`} disabled>
         Applying…
       </button>
     );
   }
   if (planningFailed || planAgain || stage === "applied") {
     return (
-      <button type="button" className="btn btn-primary dv-big" onClick={onPlanAgain}>
+      <button type="button" className={`btn btn-primary ${BIG}`} onClick={onPlanAgain}>
         {planningFailed ? "Try again" : "Plan again"}
       </button>
     );
@@ -96,7 +103,7 @@ export function FooterAction({
   return (
     <button
       type="button"
-      className="btn btn-primary dv-big"
+      className={`btn btn-primary ${BIG}`}
       disabled={applyDisabled}
       onClick={onApply}
       aria-label={`Apply ${runnableCount} listing${plural}`}
@@ -121,7 +128,7 @@ export function PlanningNote({
   heldForBackup: boolean;
 }) {
   return (
-    <div className="dv-planning" role="status">
+    <div className={PLANNING} role="status">
       <span className="dv-spinner" aria-hidden="true" />
       {heldForBackup ? (
         <div>
@@ -164,7 +171,7 @@ export function ListingDeployActions({
   if (stage === "review") {
     return (
       planAgain && (
-        <button type="button" className="btn btn-ghost dv-big" onClick={onPlanAgain}>
+        <button type="button" className={`btn btn-ghost ${BIG}`} onClick={onPlanAgain}>
           Plan again
         </button>
       )
@@ -172,21 +179,24 @@ export function ListingDeployActions({
   }
   return (
     <>
-      <button type="button" className="btn btn-secondary dv-big" onClick={onBack}>
+      <button type="button" className={`btn btn-secondary ${BIG}`} onClick={onBack}>
         {back}
       </button>
       {stage === "applied" && etsyListingId !== null && (
         <a
-          className="btn btn-primary dv-big dv-open-etsy"
+          className={`btn btn-primary ${BIG} inline-flex items-center gap-[9px] no-underline`}
           href={etsyListingUrl(etsyListingId)}
           target="_blank"
           rel="noreferrer"
         >
-          <span className="row-menu__badge dv-open-etsy__badge" aria-hidden="true">
+          <span
+            className="row-menu__badge [background:var(--color-bg)] text-[#f1641e]"
+            aria-hidden="true"
+          >
             E
           </span>
           Open on Etsy
-          <ArrowSquareOutIcon className="dv-open-etsy__ext" weight="bold" aria-hidden="true" />
+          <ArrowSquareOutIcon className="h-[15px] w-[15px]" weight="bold" aria-hidden="true" />
         </a>
       )}
     </>

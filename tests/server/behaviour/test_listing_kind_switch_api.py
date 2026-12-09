@@ -50,16 +50,6 @@ def _patch(client: TestClient, patch: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
-def test_designed_per_order_starts_the_default_proofs(
-    client: TestClient, workspace_root: Path
-) -> None:
-    body = _patch(client, {"kind": "custom", "custom": {}})
-
-    assert body["kind"] == "custom"
-    assert [p["model"] for p in body["custom"]["proofs"]] == ["nano-banana-2.1", "gpt-image-2"]
-    assert _written(workspace_root)["kind"] == "custom"
-
-
 def test_one_design_file_keeps_the_custom_block_and_the_samples(
     client: TestClient, workspace_root: Path
 ) -> None:

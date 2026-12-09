@@ -123,13 +123,12 @@ def update_goldens(request: pytest.FixtureRequest) -> bool:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Leave the opt-in `capture` scenes out unless `-m` asks for them, then
+    """Leave the opt-in `capture` style snapshot out unless `-m` asks for it, then
     keep only this run's `--shard`, when one is given.
 
-    The capture scenes are browser tests by location, so a plain `-m browser`
-    would otherwise run them; but they only write review screenshots and
-    assert nothing a regression could break (T11). Naming the marker --
-    `-m capture` -- is the one way in.
+    The snapshot is a browser test by location, so a plain `-m browser` would
+    otherwise run it; but it only records computed styles and asserts nothing
+    a regression could break. Naming the marker -- `-m capture` -- is the one way in.
     """
     if "capture" not in (config.getoption("markexpr") or ""):
         _keep(config, items, lambda item: item.get_closest_marker("capture") is None)

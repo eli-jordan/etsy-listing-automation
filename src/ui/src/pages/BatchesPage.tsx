@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
+import type { BatchIndexEntry, BatchStatus } from "../api/batches";
+import { $api, apiQuery } from "../api/client";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
@@ -87,7 +88,7 @@ function RowAction({ entry }: { entry: BatchIndexEntry }) {
 function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
   const navigate = useNavigate();
   return (
-    <table className="listings bc-table bc-index">
+    <table className="listings bc-table [&_tbody_tr]:h-[61px]">
       <thead>
         <tr>
           <th>Batch</th>
@@ -102,7 +103,7 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
         {rows.map((entry) => (
           <tr
             key={`${entry.kind}-${entry.id}`}
-            className="bc-tr--link"
+            className="cursor-pointer [&:hover>td]:bg-ink-4"
             onClick={() => navigate(destination(entry))}
           >
             <td style={{ whiteSpace: "nowrap" }}>
@@ -116,7 +117,7 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
             </td>
             <td style={{ whiteSpace: "nowrap" }}>
               <BatchStatusTag status={entry.status} />
-              <Failures entry={entry} style={{ marginLeft: 8 }} />
+              <Failures entry={entry} className="ml-[8px]" />
             </td>
             <td className="text-ink-soft" style={{ whiteSpace: "nowrap" }}>
               {entry.listing_template}
@@ -227,8 +228,8 @@ function DesktopFilters({
 
 function EmptyState() {
   return (
-    <div className="bc-empty">
-      <p className="bc-empty__title">No batches yet</p>
+    <div className="flex flex-col items-start gap-2 py-6">
+      <p className="m-0 text-lg font-bold">No batches yet</p>
       <p className="text-ink-soft text-sm">
         Start one from a listing template, or upload designs to a new batch.
       </p>
@@ -240,7 +241,10 @@ function EmptyState() {
 }
 
 function useBatchIndex() {
-  const index = useData({ queryKey: ["batches"], queryFn: listBatches, meta: { refresh: "page" } });
+  const index = useData({
+    ...apiQuery($api.queryOptions("get", "/api/batches")),
+    meta: { refresh: "page" },
+  });
   return { entries: index.data ?? null, error: index.error ? "Batches could not be loaded." : "" };
 }
 
