@@ -20,10 +20,8 @@ from etsy_listings.core.application.backup_coordinator import (
 )
 from etsy_listings.core.application.backup_overview import RETRY_AFTER
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
 from etsy_listings.core.backup.repository import RepositoryLockedError
 from etsy_listings.core.backup.state import BackupState, BackupStateStore
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -42,10 +40,7 @@ class Clock:
         return self.now
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture

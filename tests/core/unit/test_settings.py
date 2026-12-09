@@ -26,11 +26,6 @@ SPEC_DEFAULTS = {
 }
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _write(workspace: Workspace, text: str) -> Path:
     path = workspace.root / "settings.yaml"
     path.write_text(text, encoding="utf-8")

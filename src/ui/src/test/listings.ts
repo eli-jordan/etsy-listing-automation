@@ -1,4 +1,4 @@
-import type { ListingDetail } from "../types";
+import type { ListingDetail, ListingSummary } from "../types";
 
 type EtsyBlock = ListingDetail["etsy"];
 
@@ -48,6 +48,22 @@ export function listingDetail(over: Partial<ListingDetail> = {}): ListingDetail 
     resolved_prices: [],
     gestures: [],
     description_composed: "",
+    ...over,
+  };
+}
+
+/** A stock `take-a-hike` draft in two colours of Comfort Colors 1717, as the listings list
+ * shows it, with no issues. */
+export function listingSummary(over: Partial<ListingSummary> = {}): ListingSummary {
+  return {
+    name: "take-a-hike",
+    garment_profile: "comfort-colors-1717",
+    design: "take-a-hike",
+    colour_count: 2,
+    kind: "stock",
+    status: "draft",
+    issue_counts: { block: 0, warn: 0 },
+    gestures: [],
     ...over,
   };
 }

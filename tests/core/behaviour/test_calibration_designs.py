@@ -9,7 +9,6 @@ and where it lands. The route's status codes and multipart decoding stay in
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -23,11 +22,6 @@ from etsy_listings.core.application.refusals import (
     DesignUploadRefusedError,
 )
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _png() -> bytes:

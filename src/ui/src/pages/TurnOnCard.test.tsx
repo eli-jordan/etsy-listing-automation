@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import * as pushApi from "../api/push";
 import { device, type FakePush, installPush } from "../test/push";
 import { TurnOnCard } from "./TurnOnCard";
+import { renderAt } from "../test/router";
 
 // The Dashboard's one-time card (interactions, *The one-time card*).
 
@@ -18,14 +19,10 @@ function Admin() {
 }
 
 function renderCard() {
-  return render(
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={<TurnOnCard />} />
-        <Route path="/admin" element={<Admin />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/", {
+    "/": <TurnOnCard />,
+    "/admin": <Admin />,
+  });
 }
 
 const TITLE = "Know when an order needs you";

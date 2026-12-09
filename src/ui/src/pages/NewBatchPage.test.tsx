@@ -5,6 +5,7 @@ import * as batchesApi from "../api/batches";
 import * as templatesApi from "../api/listingTemplates";
 import type { ListingTemplateSummary } from "../types";
 import { NewBatchPage } from "./NewBatchPage";
+import { renderAt } from "../test/router";
 
 function card(name: string, garment: string, minimum: number): ListingTemplateSummary {
   return {
@@ -19,14 +20,10 @@ function card(name: string, garment: string, minimum: number): ListingTemplateSu
 }
 
 function renderPage(url = "/batches/new") {
-  return render(
-    <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/batches/new" element={<NewBatchPage />} />
-        <Route path="/batches/staging/:id" element={<p>staging page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(url, {
+    "/batches/new": <NewBatchPage />,
+    "/batches/staging/:id": <p>staging page</p>,
+  });
 }
 
 const png = () => new File(["x"], "Night Hike.png", { type: "image/png" });
@@ -180,14 +177,10 @@ function aBatch(over: Partial<batchesApi.BatchDetail> = {}): batchesApi.BatchDet
 }
 
 function renderAdd() {
-  return render(
-    <MemoryRouter initialEntries={["/batches/b1/add"]}>
-      <Routes>
-        <Route path="/batches/:id/add" element={<NewBatchPage />} />
-        <Route path="/batches/staging/:id" element={<StagingId />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/batches/b1/add", {
+    "/batches/:id/add": <NewBatchPage />,
+    "/batches/staging/:id": <StagingId />,
+  });
 }
 
 function StagingId() {

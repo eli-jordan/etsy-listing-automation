@@ -8,6 +8,10 @@ import type {
 } from "../../api/workspaceSettings";
 import { TemplateLimitsDialog } from "./TemplateLimitsDialog";
 import { ROWS, toDraft, toLimits } from "./templateLimits";
+import { Panel } from "./Panel";
+import { Range, SLIDER, SLIDER_STRONG, SLIDER_VALUE } from "./Range";
+
+const FOOT_BUTTON = "phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center";
 
 type Confirmed = Promise<(SettingsOutcome & { revision?: string }) | null>;
 
@@ -51,48 +55,44 @@ export function TemplatePositions({
   };
 
   return (
-    <section className="b-panel" aria-labelledby="tl-title">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="tl-title" ref={title} tabIndex={-1}>
-            Template positions
-          </h2>
-          <p className="b-panel__lede">
-            How far a listing may move the design away from a mockup template's own box. Mockups
-            only: Printify always prints centred at full size, so keep these small enough that the
-            photo stays honest.
-          </p>
-        </div>
-        {shown && !changed && (
+    <Panel
+      id="tl-title"
+      title="Template positions"
+      titleRef={title}
+      lede="How far a listing may move the design away from a mockup template's own box. Mockups only: Printify always prints centred at full size, so keep these small enough that the photo stays honest."
+      aside={
+        shown &&
+        !changed && (
           <span className="adm-save adm-save--ok">
             <CheckCircleIcon size={14} /> Saved
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {ROWS.map((row) => (
-        <div className="tl-row" key={row.key}>
-          <div className="tl-row__label">
+        <div
+          className="grid grid-cols-[200px_minmax(0,1fr)] items-center gap-4 border-t border-t-divider py-2 phone:grid-cols-[minmax(0,1fr)] phone:gap-1 phone:py-3"
+          key={row.key}
+        >
+          <div className="grid gap-[2px] font-semibold phone:grid-cols-[auto_minmax(0,1fr)] phone:items-baseline phone:gap-x-2">
             <span>{row.label}</span>
-            <span className="tl-row__hint">{row.hint}</span>
+            <span className="text-[12px] font-normal text-neutral-600">{row.hint}</span>
           </div>
-          <div className="sp-slider">
-            <span className="sp-slider__value" aria-hidden="true">
-              <strong>
+          <div className={SLIDER}>
+            <span className={SLIDER_VALUE} aria-hidden="true">
+              <strong className={SLIDER_STRONG}>
                 {draft[row.key]}
                 {row.unit}
               </strong>
             </span>
-            <input
-              type="range"
+            <Range
               min={row.min}
               max={row.max}
               step={row.step}
               value={draft[row.key]}
               aria-label={row.label}
               aria-valuetext={`${draft[row.key]}${row.unit} ${row.hint}`}
-              style={{
-                ["--sp-fill" as string]: `${((draft[row.key] - row.min) / (row.max - row.min)) * 100}%`,
-              }}
+              fill={((draft[row.key] - row.min) / (row.max - row.min)) * 100}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, [row.key]: Number(event.target.value) }))
               }
@@ -101,20 +101,22 @@ export function TemplatePositions({
         </div>
       ))}
       <div
-        className={changed ? "adm-warn tl-cost tl-cost--live" : "tl-cost"}
+        className={
+          changed ? "adm-warn mt-3" : "mt-3 flex items-start gap-2 text-[13px] text-neutral-700"
+        }
         role={changed ? "alert" : undefined}
       >
-        <WarningIcon size={18} />
+        <WarningIcon size={18} className="mt-[2px] flex-none" />
         <span>
           <strong>Saving changes what every listing's position is checked against.</strong> Widening
           the limits may need Marigold preparation to run again; narrowing blocks any listing whose
           saved position falls outside.
         </span>
       </div>
-      <div className="tl-foot">
+      <div className="mt-4 flex justify-end gap-2">
         <button
           type="button"
-          className="btn btn-ghost"
+          className={`btn btn-ghost ${FOOT_BUTTON}`}
           disabled={!changed}
           onClick={() => setDraft(saved)}
         >
@@ -123,7 +125,7 @@ export function TemplatePositions({
         <button
           ref={reviewButton}
           type="button"
-          className="btn btn-primary"
+          className={`btn btn-primary ${FOOT_BUTTON}`}
           disabled={!changed}
           onClick={() => setReviewing(true)}
         >
@@ -133,6 +135,6 @@ export function TemplatePositions({
       {reviewing && (
         <TemplateLimitsDialog saved={saved} draft={draft} onCancel={cancel} onSave={save} />
       )}
-    </section>
+    </Panel>
   );
 }

@@ -7,6 +7,7 @@ import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { usePush } from "../../push/usePush";
+import { Panel } from "./Panel";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -26,22 +27,15 @@ export function NotificationsSection({
 }) {
   const push = usePush();
   return (
-    <section className="b-panel" aria-labelledby="pn-title">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="pn-title">
-            Notifications
-          </h2>
-          <p className="b-panel__lede">
-            A notification when an order or follow-up needs you, and the count on the Listings icon.
-            Each iPhone turns them on for itself.
-          </p>
-        </div>
-      </div>
+    <Panel
+      id="pn-title"
+      title="Notifications"
+      lede="A notification when an order or follow-up needs you, and the count on the Listings icon. Each iPhone turns them on for itself."
+    >
       <ThisDevice push={push} />
       <Kinds settings={settings} locked={locked} onSave={onSave} />
       <Devices push={push} />
-    </section>
+    </Panel>
   );
 }
 

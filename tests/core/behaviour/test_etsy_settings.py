@@ -10,8 +10,6 @@ from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import (
     Listing,
     ProductionPartner,
-    ReturnPolicy,
-    ShippingProfile,
     ShopSection,
 )
 from etsy_listings.core.clients.etsy.shopcatalog import ReturnPolicyTerms
@@ -29,13 +27,10 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_etsy_listing_defaults
+from tests.support.pipeline import RETURN_POLICY, SHIPPING_PROFILE, an_etsy_shop
 
 SHOP_ID = 12345678
 CONSEQUENCE = "this listing will not be set up on Etsy"
-SHIPPING = ShippingProfile(shipping_profile_id=1, title="NOK standard tee")
-POLICY = ReturnPolicy(
-    return_policy_id=99, accepts_returns=True, accepts_exchanges=True, return_deadline=30
-)
 PARTNER = ProductionPartner(production_partner_id=5785693, partner_name="Monster Digital")
 PRINTIFY = ProductionPartner(production_partner_id=4412001, partner_name="Printify")
 SECTION = ShopSection(shop_section_id=7, title="Hiking")
@@ -55,12 +50,7 @@ CUSTOM = {
 
 
 def _etsy() -> FakeEtsyListingClient:
-    return FakeEtsyListingClient(
-        shipping_profiles=[SHIPPING],
-        policies=[POLICY],
-        production_partners=[PARTNER, PRINTIFY],
-        sections=[SECTION],
-    )
+    return an_etsy_shop(production_partners=[PARTNER, PRINTIFY], sections=[SECTION])
 
 
 def _settings(etsy: FakeEtsyListingClient, configured: int | None = None) -> EtsySettings:
@@ -86,8 +76,8 @@ def _resolved(wanted: WantedSettings) -> ResolvedSettings:
 def test_each_setting_resolves_to_the_shops_resource() -> None:
     resolved = _resolved(replace(WANTED, section="Hiking"))
 
-    assert resolved.shipping_profile == SHIPPING
-    assert resolved.return_policy == POLICY
+    assert resolved.shipping_profile == SHIPPING_PROFILE
+    assert resolved.return_policy == RETURN_POLICY
     assert resolved.production_partner == PARTNER
     assert resolved.section == SECTION
 

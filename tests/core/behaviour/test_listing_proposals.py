@@ -40,11 +40,6 @@ from tests.support.builders import edit_listing
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def proposals(workspace: Workspace) -> ProposalStore:
     return ProposalStore(workspace)
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import stat
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -23,11 +22,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import has_proposal, seed_proposal, seed_snapshot
 from tests.support.builders import FIXTURE_LISTING as NAME
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _seed_caches(workspace: Workspace, name: str = NAME) -> None:

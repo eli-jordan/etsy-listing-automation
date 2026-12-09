@@ -52,6 +52,7 @@
 
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -66,11 +67,14 @@
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-pill: 999px;
-
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
 }
+
+/* Hover as the stylesheets write it, a plain :hover. Tailwind's own also wants
+   (hover: hover), which a phone lacks, so a tapped control would lose its hover look. */
+@custom-variant hover (&:hover);
+
+/* No shadow-* utilities: Tailwind's stack several shadows, so none computes like a
+   stylesheet's box-shadow. Write [box-shadow:var(--shadow-md)]. */
 
 /* Ink at a strength: text-ink-60 is the text colour at 60% over whatever is behind it. Mixed
    in sRGB like the stylesheets, where Tailwind's text-text/60 mixes in OKLab. */

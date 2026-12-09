@@ -3,39 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as pushApi from "../../api/push";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { CUSTOM_DESIGNS_FIELDS, NOTIFICATIONS } from "../../test/customDesigns";
+import { NOTIFICATIONS } from "../../test/customDesigns";
 import { device, type FakePush, installPush } from "../../test/push";
+import { serveSettings, workspaceSettings } from "../../test/settings";
 import { SettingsPanel } from "./SettingsPanel";
 
 // Admin → Notifications (interactions, *Admin → Notifications*): the state of this device at
 // the top, then the switches, the roll-up time and the devices, on every device.
 
-const settings = (over: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
-  revision: "s1",
-  template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  concurrency: 1,
-  providers: [],
-  weights: {
-    reviews: 30,
-    favourites_per_day: 30,
-    search_rank: 20,
-    views_per_day: 10,
-    shop_sales: 5,
-    shop_rating: 5,
-  },
-  default_weights: {
-    reviews: 30,
-    favourites_per_day: 30,
-    search_rank: 20,
-    views_per_day: 10,
-    shop_sales: 5,
-    shop_rating: 5,
-  },
-  step_limit_minutes: 5,
-  run_limit_minutes: 20,
-  ...CUSTOM_DESIGNS_FIELDS,
-  ...over,
-});
+const settings = (over: Partial<WorkspaceSettings> = {}) =>
+  workspaceSettings({ providers: [], ...over });
 
 let push: FakePush | null = null;
 const install = (options?: Parameters<typeof installPush>[0]) => {
@@ -44,8 +21,7 @@ const install = (options?: Parameters<typeof installPush>[0]) => {
 };
 
 beforeEach(() => {
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
-  vi.spyOn(api, "getSettings").mockResolvedValue(settings());
+  serveSettings(settings());
   vi.spyOn(api, "saveSettings").mockResolvedValue({ kind: "saved", settings: settings() });
   vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
   vi.spyOn(pushApi, "lookupDevice").mockResolvedValue(device());

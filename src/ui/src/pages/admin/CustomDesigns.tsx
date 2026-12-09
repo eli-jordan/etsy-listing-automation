@@ -7,7 +7,6 @@ import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
-import "./customDesigns.css";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -70,12 +69,15 @@ export function CustomDesignsSettings({
 
   const errors = Object.entries(fieldErrors).filter(([key]) => key.startsWith("custom_designs"));
   return (
-    <section className="cds" aria-labelledby="settings-custom-designs">
-      <div className="cds-head">
-        <h2 className="cds-head__title" id="settings-custom-designs">
+    <section className="max-w-[1240px] min-w-0" aria-labelledby="settings-custom-designs">
+      <div className="mb-4">
+        <h2
+          className="m-0 mb-[4px] text-[25px] text-balance phone:text-[22px]"
+          id="settings-custom-designs"
+        >
           Custom designs
         </h2>
-        <p className="cds-head__lede">
+        <p className="m-0 max-w-[62ch] text-[14px] text-ink-68">
           How custom orders run. A change applies from the next proof. Buyer messages are set on
           each custom listing.
         </p>
@@ -87,7 +89,7 @@ export function CustomDesignsSettings({
         <TabButton id="agent" tab={tab} onPick={setTab}>
           Design agent
           {agentTone && (
-            <span className="cds-tab__tone" aria-label={tabToneText(agentTone)} role="img">
+            <span className="inline-flex" aria-label={tabToneText(agentTone)} role="img">
               <ToneIcon tone={agentTone} size={15} />
             </span>
           )}

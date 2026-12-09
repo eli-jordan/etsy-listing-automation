@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ListingSummary, PlanDTO, StagePlanDTO } from "../../types";
 import { stagePlan as stage } from "../../test/helpers";
 import { buildComparison } from "../deploy/comparison";
+import { listingSummary } from "../../test/listings";
 import { listingDelta, phaseDelta, viewOf, type RunDeltaDraft } from "../../test/runViews";
 import { batchDeployState, type BatchListingState } from "./batchDeployState";
 import {
@@ -31,17 +32,14 @@ function plan(
 }
 
 function summary(overrides: Partial<ListingSummary> = {}): ListingSummary {
-  return {
+  return listingSummary({
     name: "listing",
     status: "deployed",
     design: "bundled-grid",
     garment_profile: "tee",
     colour_count: 1,
-    kind: "stock",
-    issue_counts: { block: 0, warn: 0 },
-    gestures: [],
     ...overrides,
-  };
+  });
 }
 
 function listingState(

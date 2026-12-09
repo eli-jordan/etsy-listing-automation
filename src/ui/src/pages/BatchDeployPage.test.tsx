@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import type { ReactElement } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as batchesApi from "../api/batches";
 import type { BatchDetail } from "../api/batches";
@@ -25,21 +25,19 @@ import {
   type RunDeltaDraft,
 } from "../test/runViews";
 import * as runStreamModule from "./deploy/runStream";
+import { listingSummary } from "../test/listings";
+import { renderAt } from "../test/router";
 import { BatchDeployPage } from "./BatchDeployPage";
 
 function summary(name: string): ListingSummary {
-  return {
+  return listingSummary({
     name,
-    garment_profile: "comfort-colors-1717",
     design: "bundled-grid",
     colour_count: 1,
-    kind: "stock",
     status: "dirty",
-    issue_counts: { block: 0, warn: 0 },
-    gestures: [],
     etsy_listing_id: 42,
     printify_product_id: "product",
-  };
+  });
 }
 
 function stage<Name extends StagePlanDTO["stage"]>(
@@ -123,16 +121,12 @@ function planCreated(overrides: RunSummaryOverrides = {}) {
   });
 }
 
-function renderPage(path = "/listings/deploy/batch-1", routes: ReactNode = null) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-        <Route path="/listings" element={<p>listings page</p>} />
-        {routes}
-      </Routes>
-    </MemoryRouter>,
-  );
+function renderPage(path = "/listings/deploy/batch-1", more: Record<string, ReactElement> = {}) {
+  return renderAt(path, {
+    "/listings/deploy/:runId": <BatchDeployPage />,
+    "/listings": <p>listings page</p>,
+    ...more,
+  });
 }
 
 function LocationProbe() {
@@ -263,22 +257,15 @@ describe("BatchDeployPage", () => {
     vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "created", run: apply });
     streamStub();
 
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/plan-1"]}>
-        <Routes>
-          <Route
-            path="/listings/deploy/:runId"
-            element={
-              <>
-                <BatchDeployPage />
-                <LocationProbe />
-              </>
-            }
-          />
-          <Route path="*" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderAt("/listings/deploy/plan-1", {
+      "/listings/deploy/:runId": (
+        <>
+          <BatchDeployPage />
+          <LocationProbe />
+        </>
+      ),
+      "*": <LocationProbe />,
+    });
 
     const applyButton = await screen.findByRole("button", { name: /Apply 2 listings/ });
     await userEvent.click(screen.getByRole("button", { name: "alpha: 1 stage" }));
@@ -316,10 +303,7 @@ describe("BatchDeployPage", () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
     const create = vi.spyOn(runsApi, "createRun").mockRejectedValue(new Error("refused"));
 
-    renderPage(
-      "/listings/deploy/plan-1",
-      <Route path="/batches/:id" element={<p>batch page</p>} />,
-    );
+    renderPage("/listings/deploy/plan-1", { "/batches/:id": <p>batch page</p> });
 
     expect(await screen.findByRole("heading", { name: "Review batch changes" })).toBeVisible();
     expect(await screen.findByText(/Autumn drop/)).toBeVisible();
@@ -512,13 +496,10 @@ describe("BatchDeployPage", () => {
         </button>
       );
     }
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/apply-1"]}>
-        <GoToNextRun />
-        <Routes>
-          <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-        </Routes>
-      </MemoryRouter>,
+    renderAt(
+      "/listings/deploy/apply-1",
+      { "/listings/deploy/:runId": <BatchDeployPage /> },
+      <GoToNextRun />,
     );
 
     await waitFor(() => expect(runsApi.getRun).toHaveBeenCalledWith("apply-1"));

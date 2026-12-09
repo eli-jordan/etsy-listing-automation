@@ -59,11 +59,6 @@ def _snapshot() -> SeoProposalSnapshot:
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def store(workspace: Workspace) -> ProposalStore:
     return ProposalStore(workspace)
 

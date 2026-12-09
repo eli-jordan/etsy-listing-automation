@@ -1,14 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
-import type { CustomOrderPage as Page, OrderStreamEvent } from "../api/orders";
-import type { EventStreamOptions } from "../api/sse";
 import { must } from "../test/helpers";
-import { nextCard, NOW, orderEvent, orderPage, timelineEntry } from "../test/orders";
+import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { nextCard, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
-import { OrderPage } from "./OrderPage";
 
 /**
  * The order page on a phone (interactions, *Phone*). Upright it is one column with the
@@ -16,23 +13,12 @@ import { OrderPage } from "./OrderPage";
  * it keeps the desktop's two columns.
  */
 
-function renderOrder(page: Page = orderPage()) {
-  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
-  return render(
-    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
-
 /** Whether `a` comes before `b` in the page. */
 function before(a: Element, b: Element): boolean {
   return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
-let stream: EventStreamOptions<OrderStreamEvent> | null = null;
+const stream = fakeOrderPage();
 
 const TIMELINE = [
   timelineEntry(
@@ -47,27 +33,11 @@ const TIMELINE = [
   ),
 ];
 
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
-    stream = options;
-    return { close: vi.fn() };
-  });
-  vi.spyOn(window, "open").mockReturnValue(null);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
-
 describe("upright", () => {
   beforeEach(() => onPhone());
 
   it("is one column: the Next card, the design, then the buyer", async () => {
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     const design = await screen.findByRole("region", { name: "Design" });
     const next = screen.getByRole("region", { name: "Next step" });
@@ -80,14 +50,14 @@ describe("upright", () => {
   });
 
   it("shows the stage chain without names, and which step the order is at under it", async () => {
-    renderOrder();
+    renderOrderPage();
 
     expect(await screen.findByText("Step 2 of 5")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
   });
 
   it("slides the timeline in from the right, and Escape or the backdrop puts it away", async () => {
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
     const drawer = screen.getByRole("dialog", { name: "Timeline" });
@@ -102,7 +72,7 @@ describe("upright", () => {
 
   it("opens the timeline at the newest entry", async () => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
     const scroller = screen.getByTestId("timeline-scroll");
@@ -114,7 +84,7 @@ describe("sending on a phone", () => {
   beforeEach(() => onPhone());
 
   it("sends from the computer, and says the extension sends it from Chrome", async () => {
-    renderOrder();
+    renderOrderPage();
 
     const card = await screen.findByRole("region", { name: "Next step" });
     expect(
@@ -137,7 +107,7 @@ describe("sending on a phone", () => {
   });
 
   it("drops the hand-over note when the order moves on to another send", async () => {
-    renderOrder();
+    renderOrderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Send from your computer" }));
     const sent = orderPage({ status: "proof_sent" });
     vi.mocked(ordersApi.getOrder).mockResolvedValue(
@@ -154,7 +124,7 @@ describe("sending on a phone", () => {
     );
 
     act(() => {
-      stream?.onEvent({
+      stream.current?.onEvent({
         ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
         seq: 1,
       });
@@ -173,7 +143,7 @@ describe("sending on a phone", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(platform);
     const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
     const page = orderPage({ status: "on_hold_in_printify" });
-    renderOrder(
+    renderOrderPage(
       orderPage(page.custom.order, {
         presentation: {
           ...page.custom.presentation,
@@ -200,7 +170,7 @@ describe("sending on a phone", () => {
   });
 
   it("links to the Etsy conversation from the timeline drawer", async () => {
-    renderOrder(orderPage({}, { conversation_id: 1489203317 }));
+    renderOrderPage(orderPage({}, { conversation_id: 1489203317 }));
 
     await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
     const drawer = screen.getByRole("dialog", { name: "Timeline" });
@@ -218,7 +188,7 @@ describe("the tools", () => {
     ["Edit design", "Design editor"],
     ["Edit mockup", "Mockup"],
   ])("%s opens the %s as a full-screen sheet that Done closes", async (pill, title) => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: pill }));
 
@@ -234,7 +204,7 @@ describe("on its side", () => {
   beforeEach(() => onPhone({ sideways: true }));
 
   it("keeps two columns: the design and the buyer, beside the Next card and the timeline", async () => {
-    renderOrder();
+    renderOrderPage();
 
     const design = await screen.findByRole("region", { name: "Design" });
     const side = screen.getByRole("complementary", { name: "Next step and timeline" });
@@ -246,7 +216,7 @@ describe("on its side", () => {
   });
 
   it("still sends from the computer", async () => {
-    renderOrder();
+    renderOrderPage();
 
     expect(
       await screen.findByRole("button", { name: "Send from your computer" }),
@@ -254,7 +224,7 @@ describe("on its side", () => {
   });
 
   it("opens a tool as a full-screen sheet", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
 
@@ -269,7 +239,7 @@ describe.each([
   beforeEach(() => onPhone({ sideways }));
 
   it("shows the placeholders in place of the design and the photo, with no Edit pills", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage(
         { status: "closed", buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
         { entries: TIMELINE },

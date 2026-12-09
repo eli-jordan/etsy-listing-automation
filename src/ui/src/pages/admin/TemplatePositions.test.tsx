@@ -4,34 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
-import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { serveSettings, workspaceSettings } from "../../test/settings";
 
 const LIMITS = { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 };
-const WEIGHTS = {
-  reviews: 30,
-  favourites_per_day: 30,
-  search_rank: 20,
-  views_per_day: 10,
-  shop_sales: 5,
-  shop_rating: 5,
-};
-const initial = (
-  template_positions: WorkspaceSettings["template_positions"] = LIMITS,
-): WorkspaceSettings => ({
-  revision: "s1",
-  template_positions,
-  concurrency: 1,
-  providers: [{ name: "codex", enabled: true }],
-  weights: WEIGHTS,
-  default_weights: WEIGHTS,
-  step_limit_minutes: 5,
-  run_limit_minutes: 20,
-  ...CUSTOM_DESIGNS_FIELDS,
-});
+const initial = (template_positions: WorkspaceSettings["template_positions"] = LIMITS) =>
+  workspaceSettings({ template_positions });
 
 beforeEach(() => {
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
-  vi.spyOn(api, "getSettings").mockResolvedValue(initial());
+  serveSettings(initial());
   // The server answers with what it wrote: the limits the page sent.
   vi.spyOn(api, "saveSettings").mockImplementation(async (_, changes) => ({
     kind: "saved",

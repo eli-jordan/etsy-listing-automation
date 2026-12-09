@@ -34,11 +34,6 @@ from tests.support.builders import FIXTURE_LISTING, edit_listing
 VIDEO = Path(__file__).parents[2] / "fixtures" / "video" / "valid-3s-512.mp4"
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _save(workspace: Workspace, name: str, *, listing: str = FIXTURE_LISTING) -> list[Any]:
     return save(
         workspace, name, from_listing(workspace, listing), facts=WorkspaceFacts.gather(workspace)

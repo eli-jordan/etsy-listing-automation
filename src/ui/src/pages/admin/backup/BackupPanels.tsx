@@ -28,35 +28,7 @@ import {
   rowResult,
   when,
 } from "./backupText";
-
-export function Panel({
-  id,
-  title,
-  lede,
-  aside,
-  children,
-}: {
-  id: string;
-  title: string;
-  lede?: ReactNode;
-  aside?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <section className="b-panel" aria-labelledby={id}>
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id={id}>
-            {title}
-          </h2>
-          {lede && <p className="b-panel__lede">{lede}</p>}
-        </div>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
+import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "../Panel";
 
 export function Pill({
   tone,
@@ -133,7 +105,7 @@ export function StatusPanel({
   children?: ReactNode;
 }) {
   return (
-    <section className={`b-panel bk-status bk-status--${tone}`} aria-labelledby="bk-status">
+    <section className={`${PANEL} bk-status bk-status--${tone}`} aria-labelledby="bk-status">
       <span className="bk-status__icon" aria-hidden="true">
         {tone === "ok" ? (
           <CheckCircleIcon size={26} weight="fill" />
@@ -142,10 +114,10 @@ export function StatusPanel({
         )}
       </span>
       <div className="bk-status__text">
-        <h2 className="b-panel__title" id="bk-status">
+        <h2 className={PANEL_TITLE} id="bk-status">
           {headline}
         </h2>
-        <p className="b-panel__lede">{detail}</p>
+        <p className={`${PANEL_LEDE} mt-[2px]`}>{detail}</p>
         {runningLine && (
           <p className="bk-status__running" role="status">
             <CircleNotchIcon size={14} className="adm-spin" /> {runningLine}

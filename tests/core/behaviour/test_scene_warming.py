@@ -21,11 +21,6 @@ DESIGN = "designs/take-a-hike.png"
 WAIT = 30.0
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _cached(workspace: Workspace) -> set[bytes]:
     root = workspace.scene_cache_dir()
     return {path.read_bytes() for path in root.rglob("*") if path.is_file()}

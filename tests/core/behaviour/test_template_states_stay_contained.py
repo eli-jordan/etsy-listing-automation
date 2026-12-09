@@ -30,11 +30,6 @@ DAMAGED = "flat-lay-01"
 HEALTHY = "colour-chart-01"
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _damage_transaction(workspace: Workspace, name: str) -> None:
     """What a save interrupted on a failing disk leaves: recovery data that
     cannot be trusted, so nothing may roll it forward."""

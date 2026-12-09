@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -56,11 +55,6 @@ from tests.support.listings import (
 )
 
 NAME = FIXTURE_LISTING
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _document(workspace: Workspace, name: str = NAME) -> dict[str, Any]:

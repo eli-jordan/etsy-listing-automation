@@ -1,16 +1,15 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, Stage } from "../api/orders";
 import { listingDetail } from "../test/listings";
+import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
-import { OrderPage } from "./OrderPage";
 
 /** The order page once follow-ups have the order: a regular order's own page, and a shipped
  * custom order whose follow-ups take the Next card's place. The server merges the timeline and
@@ -105,37 +104,11 @@ const CLOSED_ROW = {
 } satisfies Overrides;
 const CLOSED = followUp(CLOSED_ROW);
 
-function renderOrder(page: Page) {
-  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
-  return render(
-    <MemoryRouter initialEntries={[`/orders/${page.receipt}`]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
-
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockReturnValue({ close: vi.fn() });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-});
+const stream = fakeOrderPage();
 
 describe("a regular order", () => {
   it("loads again when its log streams a new fact, and follows on from it", async () => {
-    let options: Parameters<typeof ordersApi.openOrderEvents>[1] | undefined;
-    vi.mocked(ordersApi.openOrderEvents).mockImplementation((_receipt, given) => {
-      options = given;
-      return { close: vi.fn() };
-    });
-    renderOrder(followUp());
+    renderOrderPage(followUp());
     await screen.findByRole("region", { name: "Next step" });
     await waitFor(() =>
       expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(
@@ -158,10 +131,10 @@ describe("a regular order", () => {
       }),
     );
 
-    act(() => options?.onEvent({ ...delivered, seq: 3 }));
+    act(() => stream.current?.onEvent({ ...delivered, seq: 3 }));
 
     expect((await screen.findAllByText("Check-in on 8 Dec"))[0]).toHaveClass("co-state");
-    act(() => options?.onError?.(new Error("network")));
+    act(() => stream.current?.onError?.(new Error("network")));
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(ordersApi.openOrderEvents).toHaveBeenLastCalledWith(
       RECEIPT,
@@ -170,15 +143,10 @@ describe("a regular order", () => {
   });
 
   it("stops following a cancelled order once its stream ends", async () => {
-    let options: Parameters<typeof ordersApi.openOrderEvents>[1] | undefined;
-    vi.mocked(ordersApi.openOrderEvents).mockImplementation((_receipt, given) => {
-      options = given;
-      return { close: vi.fn() };
-    });
-    renderOrder(followUp({ standing: "cancelled", ended: true }));
+    renderOrderPage(followUp({ standing: "cancelled", ended: true }));
     await screen.findByRole("region", { name: "Next step" });
 
-    act(() => options?.onDone?.());
+    act(() => stream.current?.onDone?.());
     await act(() => vi.advanceTimersByTimeAsync(3000));
 
     expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(1);
@@ -186,7 +154,7 @@ describe("a regular order", () => {
 
   it("links to the held order from the Next card", async () => {
     const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
-    renderOrder(
+    renderOrderPage(
       followUp({
         shipped_at: null,
         standing: "printify_approval",
@@ -211,7 +179,7 @@ describe("a regular order", () => {
         media: ["./intro.mp4", { template: "cover", colour: "white" }, "./second.png"],
       }),
     );
-    renderOrder(
+    renderOrderPage(
       followUp({
         items: [{ title: "Shirt", variant: "White", quantity: 1, listing: "accountant-christmas" }],
       }),
@@ -241,7 +209,7 @@ describe("a regular order", () => {
     );
     const [base] = followUp().follow_up.items;
     if (!base) throw new Error("Expected an item in the order fixture");
-    renderOrder(
+    renderOrderPage(
       followUp({
         items: [
           { ...base, variant: "Blue Jean · S" },
@@ -262,7 +230,7 @@ describe("a regular order", () => {
   });
 
   it("links separately to the Etsy order and buyer conversation", async () => {
-    renderOrder(followUp({ conversation_id: 1489203317 }));
+    renderOrderPage(followUp({ conversation_id: 1489203317 }));
 
     expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
       "href",
@@ -277,7 +245,7 @@ describe("a regular order", () => {
   it("opens the tracking page from the tracking update", async () => {
     const title = "Sent tracking 9400 (USPS) to Etsy, which emailed the buyer.";
     const tracking = "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400";
-    renderOrder(
+    renderOrderPage(
       followUp({
         entries: [timelineEntry("app", { title, title_link: tracking }, "2026-12-02T14:00:00Z")],
       }),
@@ -287,7 +255,7 @@ describe("a regular order", () => {
   });
 
   it("keeps the server's message order across date headings", async () => {
-    renderOrder(
+    renderOrderPage(
       followUp({
         entries: [
           timelineEntry(
@@ -309,7 +277,7 @@ describe("a regular order", () => {
   });
 
   it("shows what was bought, the message due, the three messages and the timeline", async () => {
-    renderOrder(followUp());
+    renderOrderPage(followUp());
 
     expect(await screen.findByRole("heading", { name: `#${RECEIPT}` })).toBeInTheDocument();
     expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
@@ -343,7 +311,7 @@ describe("a regular order", () => {
   });
 
   it("stops a cancelled order's stages where they were", async () => {
-    renderOrder(
+    renderOrderPage(
       followUp({
         standing: "cancelled",
         group: "done",
@@ -364,7 +332,7 @@ describe("a regular order", () => {
 
   it("sends on Etsy through Studio assist and says what happens next", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    renderOrder(followUp());
+    renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Send on Etsy" }));
 
@@ -384,7 +352,7 @@ describe("a regular order", () => {
         followUp({ conversation_id, due: "review-request", message: "Would you leave a review?" }),
       );
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    renderOrder(
+    renderOrderPage(
       followUp({
         conversation_id,
         standing: "waiting_for_reply",
@@ -419,7 +387,7 @@ describe("a regular order", () => {
       }),
     );
     const skip = vi.spyOn(followUpsApi, "skipMessage");
-    renderOrder(followUp());
+    renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Mark as sent" }));
 
@@ -432,7 +400,7 @@ describe("a regular order", () => {
 
   it("says why an action was refused", async () => {
     vi.spyOn(followUpsApi, "skipMessage").mockRejectedValue(new Error("It wasn't skipped."));
-    renderOrder(followUp());
+    renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Skip this message" }));
 
@@ -441,7 +409,7 @@ describe("a regular order", () => {
 
   it("closes the order after a reply that isn't happy, and takes the seller's word over it", async () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
-    renderOrder(CLOSED);
+    renderOrderPage(CLOSED);
 
     expect(await screen.findByRole("heading", { name: "Closed" })).toBeInTheDocument();
     const next = screen.getByRole("region", { name: "Next step" });
@@ -454,7 +422,7 @@ describe("a regular order", () => {
 
   it("asks whether a reply the app couldn't read is happy", async () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
-    renderOrder(
+    renderOrderPage(
       followUp({
         ...CLOSED_ROW,
         standing: "reply_to_read",
@@ -474,7 +442,7 @@ describe("a regular order", () => {
 
   it("links the T3 Code thread a reply is being read in", async () => {
     const link = "http://localhost:3773/t/abc";
-    renderOrder(
+    renderOrderPage(
       followUp({
         standing: "reading",
         group: "waiting",
@@ -503,7 +471,7 @@ describe("a regular order", () => {
   });
 
   it("shows the messages and replies in the timeline, each reply with how it reads", async () => {
-    renderOrder(
+    renderOrderPage(
       followUp({
         entries: [
           ORDERED,
@@ -544,7 +512,7 @@ describe("a regular order", () => {
 
   it("shows where a finished order stands, its review and an undo for a skip", async () => {
     const unskip = vi.spyOn(followUpsApi, "unskipMessage").mockResolvedValue(followUp());
-    renderOrder(
+    renderOrderPage(
       followUp({
         standing: "reviewed",
         group: "done",
@@ -578,7 +546,7 @@ describe("a regular order", () => {
   });
 
   it("tracks a parcel on its way", async () => {
-    renderOrder(
+    renderOrderPage(
       followUp({
         standing: "on_the_way",
         group: "waiting",
@@ -601,7 +569,7 @@ describe("on a phone", () => {
   it("passes a regular order's Etsy receipt to the Printify shortcut on iPhone", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
     const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
-    renderOrder(
+    renderOrderPage(
       followUp({
         shipped_at: null,
         standing: "printify_approval",
@@ -622,7 +590,7 @@ describe("on a phone", () => {
   it("copies the message and opens the conversation in the Sell on Etsy app", async () => {
     const execCommand = vi.fn().mockReturnValue(true);
     Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
-    renderOrder(followUp({ conversation_id: 1489203317 }));
+    renderOrderPage(followUp({ conversation_id: 1489203317 }));
 
     const open = await screen.findByRole("link", { name: "Copy & open in Etsy" });
     expect(open).toHaveAttribute("href", "https://www.etsy.com/messages/1489203317");
@@ -635,7 +603,7 @@ describe("on a phone", () => {
   });
 
   it("opens All Messages when the conversation isn't known yet", async () => {
-    renderOrder(followUp());
+    renderOrderPage(followUp());
 
     expect(await screen.findByRole("link", { name: "Copy & open in Etsy" })).toHaveAttribute(
       "href",
@@ -646,7 +614,7 @@ describe("on a phone", () => {
 
 describe("a custom order", () => {
   it("keeps its own Next card until it ships", async () => {
-    renderOrder(orderPage({ receipt: RECEIPT }, { follow_up: followUp().follow_up }));
+    renderOrderPage(orderPage({ receipt: RECEIPT }, { follow_up: followUp().follow_up }));
 
     expect(
       await screen.findByRole("button", { name: "Send proof for approval" }),
@@ -667,7 +635,7 @@ describe("a custom order", () => {
       { who: "You", icon: "seller", title: "Shipped message sent", tag: "Shipped note" },
       "2026-12-02T13:30:00Z",
     );
-    renderOrder(
+    renderOrderPage(
       orderPage(
         { receipt: RECEIPT, status: "shipped" },
         { phase: "follow_ups", stages: carried, entries: [sent], follow_up: followUp().follow_up },
@@ -726,7 +694,7 @@ describe("a custom order", () => {
       "2026-12-05T10:00:00Z",
     );
     vi.spyOn(followUpsApi, "markSent").mockResolvedValue(shipped({ due: null }, [marked]));
-    renderOrder(shipped());
+    renderOrderPage(shipped());
 
     const timeline = await screen.findByTestId("timeline-scroll");
     expect(within(timeline).getAllByText("On its way")).toHaveLength(1);

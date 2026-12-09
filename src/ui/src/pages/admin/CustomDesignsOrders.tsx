@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { Row, UnitInput } from "./customDesignsParts";
+import { Card, Columns, Row, STRONG, UnitInput } from "./customDesignsParts";
 import { usd, wholeOf, wholeProblem } from "./customDesignsPolicy";
 
 // Custom designs → Orders: the order policy beside the order's timeline and the revisions,
@@ -104,9 +104,9 @@ export function OrdersTab({
   const priceText = priceTextOf(p);
   const freeCount = Math.min(f ?? 0, MOST_FREE_SHOWN);
   return (
-    <div className="cds-grid">
-      <section className="cds-card" aria-label="Order settings">
-        <div className="cds-rows">
+    <Columns>
+      <Card label="Order settings">
+        <div>
           <Row name="Reply within" hint="Stated in every proof." error={errors.reply}>
             <UnitInput
               label="Reply within, hours"
@@ -158,50 +158,68 @@ export function OrdersTab({
             />
           </Row>
           <Row name="Processing time" hint="The Etsy profile every custom listing deploys with.">
-            <span className="cds-readonly">
+            <span className={STRONG}>
               {processing.min_days} to {processing.max_days} business days
             </span>
           </Row>
         </div>
-      </section>
-      <section className="cds-card" aria-labelledby="cds-flow">
-        <div className="cds-card__head">
-          <h3 className="cds-card__title" id="cds-flow">
-            How an order goes
-          </h3>
-        </div>
-        <ol className="cds-flow">
-          <li>
-            <strong>Proof sent</strong>
-            <span>The buyer is asked to reply within {r ?? "…"} hours.</span>
-          </li>
-          <li>
-            <strong>After {r ?? "…"} hours, no reply</strong>
-            <span>A reminder is drafted for you to send.</span>
-          </li>
-          <li>
-            <strong>After {pa ?? "…"} hours, still no reply</strong>
-            <span>The latest proof prints, and a printing notice is drafted.</span>
-          </li>
+      </Card>
+      <Card title="How an order goes">
+        <ol className="mx-0 mt-2 mb-0 grid list-none gap-3 border-l-2 border-l-[color-mix(in_srgb,var(--color-accent)_40%,transparent)] py-0 pr-0 pl-4">
+          <FlowStep step="Proof sent">
+            The buyer is asked to reply within {r ?? "…"} hours.
+          </FlowStep>
+          <FlowStep step={<>After {r ?? "…"} hours, no reply</>}>
+            A reminder is drafted for you to send.
+          </FlowStep>
+          <FlowStep step={<>After {pa ?? "…"} hours, still no reply</>}>
+            The latest proof prints, and a printing notice is drafted.
+          </FlowStep>
         </ol>
-        <h4 className="cds-card__sub">Revisions</h4>
-        <div className="cds-rev" aria-label="Revisions and their price">
+        <h4 className="mx-0 mt-4 mb-2 text-[15px]">Revisions</h4>
+        <div
+          className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-[6px] phone:grid-cols-2"
+          aria-label="Revisions and their price"
+        >
           {Array.from({ length: freeCount }, (_, i) => (
-            <span key={i} className="cds-rev__step">
-              Revision {i + 1}
-              <small>Free</small>
-            </span>
+            <RevisionStep key={i} name={<>Revision {i + 1}</>} price="Free" />
           ))}
-          <span className="cds-rev__step">
-            Revision {freeCount + 1}
-            <small>Free, with a note that more cost extra</small>
-          </span>
-          <span className="cds-rev__step cds-rev__step--paid">
-            Then
-            <small>{priceText} each, by Etsy custom order</small>
-          </span>
+          <RevisionStep
+            name={<>Revision {freeCount + 1}</>}
+            price="Free, with a note that more cost extra"
+          />
+          <RevisionStep paid name="Then" price={<>{priceText} each, by Etsy custom order</>} />
         </div>
-      </section>
-    </div>
+      </Card>
+    </Columns>
+  );
+}
+
+/** A step of the order's timeline, on the line with its dot. */
+function FlowStep({ step, children }: { step: ReactNode; children: ReactNode }) {
+  return (
+    <li className="relative grid gap-[2px] text-[13.5px] before:absolute before:top-[4px] before:left-[calc(-1*var(--space-4)-6px)] before:size-[10px] before:rounded-[50%] before:bg-accent before:[box-shadow:0_0_0_3px_var(--color-surface)] before:content-['']">
+      <strong className="text-[14px]">{step}</strong>
+      <span className="text-ink-66">{children}</span>
+    </li>
+  );
+}
+
+function RevisionStep({
+  name,
+  price,
+  paid = false,
+}: {
+  name: ReactNode;
+  price: ReactNode;
+  paid?: boolean;
+}) {
+  return (
+    <span
+      className={`grid gap-[2px] [align-content:start] rounded-sm px-3 py-2 text-[13.5px] font-semibold ${paid ? "bg-accent-100 text-accent-900" : "bg-accent-2-100 text-accent-2-900"}`}
+    >
+      {name}
+      <small className="text-[12px] leading-[1.35] font-normal">{price}</small>
+    </span>
   );
 }

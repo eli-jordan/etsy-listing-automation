@@ -4,7 +4,6 @@ files serve it, the packaged shop defaults, revision-checked saves and numbered 
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from threading import Barrier
 from typing import Any
 
@@ -33,11 +32,6 @@ Family = MessageFamily[Any]
 def family(request: pytest.FixtureRequest) -> Family:
     chosen: Family = request.param
     return chosen
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _write(workspace: Workspace, ref: str, text: str) -> str:

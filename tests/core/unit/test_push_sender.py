@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -30,11 +29,6 @@ NOW = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
 PUSH = Push(
     title="Hannah has a question", body="About the Cardinal Tee", path="/orders/42", badge=3
 )
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

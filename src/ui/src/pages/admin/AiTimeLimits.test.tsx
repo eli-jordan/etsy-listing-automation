@@ -3,45 +3,22 @@ import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings, SettingsOutcome } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
-import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { serveSettings, THREE_PROVIDERS, workspaceSettings } from "../../test/settings";
 
 // ADR-0057 in the Admin page: the floor, the coupled saves and the notice.
 
-const WEIGHTS = {
-  reviews: 30,
-  favourites_per_day: 30,
-  search_rank: 20,
-  views_per_day: 10,
-  shop_sales: 5,
-  shop_rating: 5,
-};
-const settings = (changes: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
-  revision: "s1",
-  template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  concurrency: 1,
-  providers: [
-    { name: "codex", enabled: true },
-    { name: "claude", enabled: true },
-    { name: "grok", enabled: true },
-  ],
-  weights: WEIGHTS,
-  default_weights: WEIGHTS,
-  step_limit_minutes: 5,
-  run_limit_minutes: 20,
-  ...CUSTOM_DESIGNS_FIELDS,
-  ...changes,
-});
+const settings = (changes: Partial<WorkspaceSettings> = {}) =>
+  workspaceSettings({ providers: THREE_PROVIDERS, ...changes });
 const saved = (): SettingsOutcome => ({ kind: "saved", settings: settings({ revision: "s2" }) });
 
 let save: MockInstance<typeof api.saveSettings>;
 beforeEach(() => {
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
   save = vi.spyOn(api, "saveSettings").mockResolvedValue(saved());
 });
 afterEach(() => vi.restoreAllMocks());
 
 async function open(loaded = settings()) {
-  vi.spyOn(api, "getSettings").mockResolvedValue(loaded);
+  serveSettings(loaded);
   render(<SettingsPanel />);
   const section = await screen.findByRole("region", { name: "AI time limits" });
   return {

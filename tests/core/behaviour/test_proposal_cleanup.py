@@ -14,23 +14,19 @@ after the last runnable stage.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, ConfigDict
 from typer.testing import CliRunner
 
 from etsy_listings.cli import app as cli_app
-from etsy_listings.core.engine.change import Verdict
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.engine.events import EngineRunEvent, EngineStageApplying, RunHooks
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
-from etsy_listings.core.engine.stage import Stage, StageApplyResult
-from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -38,6 +34,7 @@ from tests.support.ai_runs import has_proposal, seed_proposal
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context
 from tests.support.pipeline import a_deployable_context, real_stages
+from tests.support.stages import ScriptedStage
 
 
 def test_a_full_apply_removes_the_listing_s_proposal(workspace_root: Path) -> None:
@@ -95,50 +92,15 @@ def test_ui_apply_removes_the_proposal_after_a_full_success(workspace_root: Path
     assert not has_proposal(workspace_root)
 
 
-class _Applied(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-
-@dataclass
-class _Stage(Stage[Any, _Applied, Any]):
-    """A stage that works, refuses, raises or idles on request: the subject is
-    which outcomes physically remove a proposal, not what any real stage does."""
-
-    name: str
-    local: bool = True
-    group: str | None = None
-    applied_model: type[_Applied] = _Applied
-    verdict: str = "work"
-    fails: bool = False
-
-    def desired(self, ctx: RunContext, listing: str, applied: _Applied | None) -> str:
-        return self.name
-
-    def read_live(self, ctx: RunContext, listing: str, lock: Lockfile, applied: object) -> None:
-        return None
-
-    def plan(self, desired: object, applied: object, live: object) -> Verdict:
-        if self.verdict == "refused":
-            return Verdict.refused(f"{self.name} cannot run")
-        if self.verdict == "idle":
-            return Verdict.no_work()
-        return Verdict.work(f"{self.name} has work")
-
-    def apply(
-        self, ctx: RunContext, desired: object, applied: object, live: object, lock: Lockfile
-    ) -> StageApplyResult:
-        if self.fails:
-            raise UserFacingError(f"{self.name} refused")
-        return StageApplyResult(applied={})
-
-
-def _apply_simple(root: Path, *stages: _Stage, **kwargs: Any) -> ListingOutcome:
+def _apply_simple(root: Path, *stages: ScriptedStage, **kwargs: Any) -> ListingOutcome:
     seed_proposal(root)
     return apply_listings(a_context(root), [LISTING], list(stages), **kwargs).outcomes[0]
 
 
 def test_a_simple_full_success_removes_the_proposal(workspace_root: Path) -> None:
-    outcome = _apply_simple(workspace_root, _Stage("render"), _Stage("etsy", verdict="idle"))
+    outcome = _apply_simple(
+        workspace_root, ScriptedStage("render"), ScriptedStage("etsy", verdict="idle")
+    )
 
     assert outcome.ok, outcome.error
     assert not has_proposal(workspace_root)
@@ -146,14 +108,18 @@ def test_a_simple_full_success_removes_the_proposal(workspace_root: Path) -> Non
 
 def test_an_ok_apply_with_a_blocked_stage_keeps_the_proposal(workspace_root: Path) -> None:
     """A blocked stage is not a failure: ``ok``, yet nothing reached it."""
-    outcome = _apply_simple(workspace_root, _Stage("render"), _Stage("etsy", verdict="refused"))
+    outcome = _apply_simple(
+        workspace_root, ScriptedStage("render"), ScriptedStage("etsy", verdict="refused")
+    )
 
     assert outcome.ok, outcome.error
     assert has_proposal(workspace_root)
 
 
 def test_a_failed_apply_keeps_the_proposal(workspace_root: Path) -> None:
-    outcome = _apply_simple(workspace_root, _Stage("render"), _Stage("etsy", fails=True))
+    outcome = _apply_simple(
+        workspace_root, ScriptedStage("render"), ScriptedStage("etsy", fails=True)
+    )
 
     assert not outcome.ok
     assert has_proposal(workspace_root)
@@ -165,7 +131,7 @@ def test_an_ok_apply_that_leaves_the_incomplete_marker_keeps_the_proposal(
     """A failed apply marks the lockfile incomplete. A retry that returns
     ``ok`` without walking every stage -- stopped at a stage boundary, as a
     server shutdown stops one -- leaves the marker set."""
-    stages = (_Stage("render"), _Stage("etsy", fails=True))
+    stages = (ScriptedStage("render"), ScriptedStage("etsy", fails=True))
     assert not _apply_simple(workspace_root, *stages).ok
     started: list[str] = []
 
@@ -175,8 +141,8 @@ def test_an_ok_apply_that_leaves_the_incomplete_marker_keeps_the_proposal(
 
     retried = _apply_simple(
         workspace_root,
-        _Stage("render"),
-        _Stage("etsy"),
+        ScriptedStage("render"),
+        ScriptedStage("etsy"),
         hooks=RunHooks(on_event=count, should_stop=lambda: bool(started)),
     )
 

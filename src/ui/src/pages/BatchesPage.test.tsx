@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import type { BatchIndexEntry } from "../api/batches";
 import { fakeApi } from "../test/api";
 import { onPhone } from "../test/touch";
 import { BatchesPage } from "./BatchesPage";
+import { renderAt } from "../test/router";
 
 const TODAY = new Date();
 const at = (daysAgo: number, hours = 11, minutes = 42) => {
@@ -75,22 +76,15 @@ function Where() {
 }
 
 function renderPage(url = "/batches") {
-  return render(
-    <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route
-          path="/batches"
-          element={
-            <>
-              <BatchesPage />
-              <Where />
-            </>
-          }
-        />
-        <Route path="*" element={<Where />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(url, {
+    "/batches": (
+      <>
+        <BatchesPage />
+        <Where />
+      </>
+    ),
+    "*": <Where />,
+  });
 }
 
 function shown(): string[] {

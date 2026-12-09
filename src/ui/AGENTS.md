@@ -9,6 +9,17 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - Put utilities on the element's existing `className`. The theme is the design system's variables in `index.css` (`bg-accent-100`, `p-3` for `--space-3`, `rounded-md`, `font-heading`), so use a named token, and an arbitrary value (`text-[13px]`) only for a value the tokens don't carry.
 - A utility string repeated across components becomes a component or an `@utility` in `src/tailwind.css`.
 - Keep a stylesheet only for what utilities express badly: complex selectors, `:has`, keyframes and third-party overrides.
+- Utilities that compute differently from the CSS they look like:
+  - `items-start`, `content-start` and `self-start` are `flex-start`, and `justify-self-end` is `flex-end`; write `[align-items:start]` or `[justify-self:end]`.
+  - `grid-cols-1` is `repeat(1, …)`; write `grid-cols-[minmax(0,1fr)]`.
+  - `rounded-full` is not `50%` or `999px`; use `rounded-[50%]` or `rounded-pill`.
+  - There are no `shadow-*` utilities: Tailwind's stack several shadows, so write `[box-shadow:…]`.
+  - Shorthands (`border: none`, `background: transparent`, `border-top: none`) also reset colours and positions, so write them as arbitrary properties (`[border:none]`).
+  - Tailwind emits arbitrary properties after every named utility, so `[font:inherit]` wipes out a `font-semibold` on the same element. Set the longhands instead (`font-[inherit] text-[length:inherit] leading-[inherit]`).
+  - The global `button` rule builds to `background: 0 0`, so a button whose old rule set `background: <colour>` needs `[background:var(--color-x)]`; `bg-x` leaves the position at `0px 0px`.
+  - `translate-x-*` sets `translate`, not `transform`; write `[transform:translateX(-50%)]`.
+  - Arbitrary media variants sort by their text, not their width: two that overlap (`[@media(max-width:950px)]:` and `[@media(max-width:580px)]:`) may apply in the wrong order, so make the wider one exclude the narrower (`[@media(max-width:950px)_and_(not_(max-width:580px))]:`).
+- Tailwind finds classes by scanning the source as text, so `py-2${x ? " a" : ""}` hides `py-2`: always leave a space before `${`.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout

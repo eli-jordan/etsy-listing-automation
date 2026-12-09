@@ -5,7 +5,6 @@ file policy (``message_files`` tests what both families share)."""
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -31,11 +30,6 @@ from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.workspace.workspace import Workspace
 
 ORDERED = datetime(2026, 11, 20, tzinfo=UTC)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _order(**fields: object) -> FollowUp:

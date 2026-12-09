@@ -1,11 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as runsApi from "../../api/runs";
 import type { RunSummary } from "../../types";
 import { runSummary, type RunSummaryOverrides } from "../../test/helpers";
 import { DeployControl } from "./DeployControl";
+import { renderAt } from "../../test/router";
 
 /**
  * The page-head control's four states (docs/features/deploy-20260917/spec.md decision 8).
@@ -24,17 +24,10 @@ function summary(over: RunSummaryOverrides = {}): RunSummary {
 function renderControl(flush = vi.fn().mockResolvedValue({ written: true })) {
   return {
     flush,
-    ...render(
-      <MemoryRouter initialEntries={["/listings/take-a-hike"]}>
-        <Routes>
-          <Route
-            path="/listings/:name"
-            element={<DeployControl name="take-a-hike" flush={flush} />}
-          />
-          <Route path="/listings/:name/deploy" element={<p>deploy view</p>} />
-        </Routes>
-      </MemoryRouter>,
-    ),
+    ...renderAt("/listings/take-a-hike", {
+      "/listings/:name": <DeployControl name="take-a-hike" flush={flush} />,
+      "/listings/:name/deploy": <p>deploy view</p>,
+    }),
   };
 }
 
