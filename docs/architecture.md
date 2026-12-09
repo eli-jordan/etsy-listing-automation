@@ -672,8 +672,9 @@ reasons, since the thread holds the first answer. The waiting `t3` runs under
 
 Each saved provider maps to its T3 entry: `codex` to provider `codex` (default model
 `gpt-6.2-sol`, effort as `reasoningEffort`), `claude` to `claudeAgent`
-(`claude-opus-5-5`, effort as `effort`) and `grok` to `cursor`, T3 Code's Grok Build
-(`grok-4.7`, `reasoningEffort`). A saved model is passed as it is.
+(`claude-opus-5-5`, effort as `effort`) and `grok` to `grok` (`grok-4.7`; T3 Code
+publishes no effort option for it, so a Grok effort is dropped). A saved model is passed
+as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
