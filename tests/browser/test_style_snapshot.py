@@ -186,9 +186,17 @@ def _screens() -> list[Screen]:
             {
                 "pricing": _editor_tab("Pricing"),
                 "images": _editor_tab("Images"),
+                "images-position": _then(
+                    _editor_tab("Images"), _click("switch", "Adjust position")
+                ),
                 "details": _editor_tab("Details"),
                 "customisation": _editor_tab("Customisation"),
                 "messages": _editor_tab("messages"),
+                "messages-edit": _then(_editor_tab("messages"), _click("radio", "Edit")),
+                "messages-picker": _then(
+                    _editor_tab("messages"),
+                    _press(".bm-picker .description-source-picker__trigger"),
+                ),
                 "more": _click("button", "More actions"),
                 "saved": _press(".save-chip__trigger"),
                 "delete": _delete,
@@ -200,7 +208,16 @@ def _screens() -> list[Screen]:
         Screen("listing-templates", "/listing-templates"),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
         Screen("listing-template-new", "/listing-templates/new"),
-        Screen("orders", "/orders", {"messages": _click("tab", "Messages", exact=False)}),
+        Screen(
+            "orders",
+            "/orders",
+            {
+                "messages": _click("tab", "Messages", exact=False),
+                "messages-edit": _then(
+                    _click("tab", "Messages", exact=False), _click("radio", "Edit")
+                ),
+            },
+        ),
         Screen("order-pick", f"/orders/{orders.PICK}"),
         Screen(
             "order-revision",

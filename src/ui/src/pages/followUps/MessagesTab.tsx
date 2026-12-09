@@ -21,7 +21,23 @@ import { MessageHead, MessageListItem } from "../editor/buyerMessages/MessagePar
 import { FilledBody } from "../editor/buyerMessages/MessagePreview";
 import { useFilled } from "../editor/buyerMessages/useFilled";
 import { insertAtCaret, pickerItems } from "../editor/buyerMessages/model";
-import "../editor/buyerMessages/buyerMessages.css";
+import {
+  PANE,
+  EDITOR,
+  EDITOR_FOOT,
+  EDITOR_SPLIT,
+  EDITOR_TEXT,
+  FILE_PLAIN,
+  LINK,
+  LIST,
+  MUTED,
+  PREVIEW,
+  PREVIEW_ERROR,
+  PREVIEW_HEAD,
+  SOURCE,
+  SOURCE_LABEL,
+  SPLIT,
+} from "../editor/buyerMessages/ui";
 
 type Settings = WorkspaceSettings["follow_ups"];
 type Key = "shipped" | "delivered" | "review_request";
@@ -209,7 +225,7 @@ function Messages({
     />
   );
   const list = (
-    <ol className="bm-list" aria-label="Follow-up messages">
+    <ol className={LIST} aria-label="Follow-up messages">
       {catalog.templates.map((t, index) => {
         const message = settings[KEY[t.kind]] ?? { send: true };
         return (
@@ -236,9 +252,9 @@ function Messages({
       })}
     </ol>
   );
-  if (isPhone) return <div className="bm">{phoneDetail ? detail : list}</div>;
+  if (isPhone) return <div>{phoneDetail ? detail : list}</div>;
   return (
-    <div className="bm bm--split">
+    <div className={SPLIT}>
       {list}
       {detail}
     </div>
@@ -297,17 +313,17 @@ function MessagePane({
   };
 
   const preview = (label: string) => (
-    <div className="bm-preview">
-      <div className="bm-preview__head">
+    <div className={PREVIEW}>
+      <div className={PREVIEW_HEAD}>
         <span>{label}</span>
-        <span className="bm-muted">A sample order</span>
+        <span className={MUTED}>A sample order</span>
       </div>
       <FilledBody shown={shown} />
     </div>
   );
 
   return (
-    <div className="bm-detail">
+    <div className={PANE}>
       <MessageHead
         title={title}
         edited={edited}
@@ -317,7 +333,7 @@ function MessagePane({
         onBack={onBack}
       />
 
-      <div className="bm-source fu-when">
+      <div className="fu-when grid-cols-[auto_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]">
         <label className="fu-switch">
           <input
             type="checkbox"
@@ -332,8 +348,8 @@ function MessagePane({
         {kind === "delivered" && <CheckInDelay settings={settings} onSave={onSave} />}
       </div>
 
-      <div className="bm-source">
-        <span className="bm-source__label">Text from</span>
+      <div className={SOURCE}>
+        <span className={SOURCE_LABEL}>Text from</span>
         <CommonCopyPicker
           value={source.ref}
           items={pickerItems(
@@ -352,7 +368,7 @@ function MessagePane({
         />
       </div>
       {!source.file && source.ref !== template.default_ref && (
-        <p className="bm-preview__error" role="alert">
+        <p className={PREVIEW_ERROR} role="alert">
           {`${source.ref} can't be read, so the default text is used: pick another file.`}
         </p>
       )}
@@ -360,8 +376,8 @@ function MessagePane({
       {mode === "preview" ? (
         preview("As the buyer would read it")
       ) : (
-        <div className="bm-split">
-          <div className="bm-editor">
+        <div className={EDITOR_SPLIT}>
+          <div className={EDITOR}>
             <PlaceholderChips
               order={catalog.placeholders.map((p) => ({ key: p.name, label: p.label }))}
               questions={[]}
@@ -374,7 +390,7 @@ function MessagePane({
             />
             <textarea
               ref={area}
-              className="input bm-editor__text"
+              className={EDITOR_TEXT}
               aria-label={`${title} text`}
               rows={15}
               value={text}
@@ -382,16 +398,16 @@ function MessagePane({
               onBlur={() => commit(text)}
             />
             {fileError && (
-              <p className="bm-preview__error" role="alert">
+              <p className={PREVIEW_ERROR} role="alert">
                 {fileError}
               </p>
             )}
-            <div className="bm-editor__foot">
-              <span className="bm-file bm-file--plain">Saved in {source.ref}</span>
+            <div className={EDITOR_FOOT}>
+              <span className={FILE_PLAIN}>Saved in {source.ref}</span>
               {source.ref !== template.default_ref ? (
                 <button
                   type="button"
-                  className="btn btn-ghost bm-link"
+                  className={`btn btn-ghost ${LINK}`}
                   onClick={() => pick(template.default_ref)}
                 >
                   <ArrowCounterClockwiseIcon size={14} /> Use the shop default
@@ -400,7 +416,7 @@ function MessagePane({
                 edited && (
                   <button
                     type="button"
-                    className="btn btn-ghost bm-link"
+                    className={`btn btn-ghost ${LINK}`}
                     onClick={() => {
                       setText(defaultText);
                       commit(defaultText);

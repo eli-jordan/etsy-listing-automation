@@ -4,6 +4,13 @@ import { PencilSimpleLineIcon } from "@phosphor-icons/react/dist/csr/PencilSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useIsPhone } from "../../phone/usePhone";
+import "./buyerMessages/buyerMessages.css";
+
+/** Tests find the detailed trigger's picker (a message's text source) by `bm-picker`;
+ * buyerMessages.css widens its trigger and lengthens its list. */
+const PICKER = "bm-picker relative";
+const OPT =
+  "[.bm-picker_&]:items-stretch [.bm-picker_&]:gap-[1px] [.bm-picker_&]:text-left aria-selected:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]";
 
 /** One `common-copy/*.md` file the picker offers. */
 export interface CopyItem {
@@ -89,7 +96,7 @@ export function CommonCopyPicker({
 
   const selected = items.find((item) => item.ref === value);
   return (
-    <div className={detailedTrigger ? "relative bm-picker" : "relative"} ref={root}>
+    <div className={detailedTrigger ? PICKER : "relative"} ref={root}>
       <button
         id={id}
         ref={trigger}
@@ -133,14 +140,14 @@ export function CommonCopyPicker({
                 type="button"
                 role="option"
                 aria-selected={value === null}
-                className="bm-opt"
+                className={OPT}
                 onClick={() => choose(null)}
               >
-                <span className="bm-opt__top">
+                <span className="flex items-center gap-[8px]">
                   {detailedTrigger ? <strong>{own.title}</strong> : own.title}
                   {detailedTrigger && value === null && <CheckIcon size={14} />}
                 </span>
-                {own.summary && <span className="bm-opt__summary">{own.summary}</span>}
+                {own.summary && <span className="text-[12.5px] text-ink-70">{own.summary}</span>}
               </button>
             )}
             {matches.map((item, index) => (
@@ -159,7 +166,7 @@ export function CommonCopyPicker({
           {create && (
             <button
               type="button"
-              className="bm-new"
+              className="mt-[6px] flex w-full cursor-pointer items-center justify-start gap-[6px] p-[9px] [background:transparent] [border-color:var(--color-divider)_currentColor_currentColor] [border-style:solid_none_none] [border-width:1px_0_0] text-left font-[inherit] text-[13.5px] leading-[inherit] font-semibold text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 create.onCreate();
                 close();
@@ -202,8 +209,8 @@ function TriggerLabel({
   return (
     <>
       {value === null ? <PencilSimpleLineIcon size={16} /> : <FileTextIcon size={16} />}
-      <span className="bm-picker__label">
-        <strong>{title}</strong> {meta && <span className="bm-picker__meta">{meta}</span>}
+      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap [&_strong]:font-semibold">
+        <strong>{title}</strong> {meta && <span className="text-[12px] text-ink-50">{meta}</span>}
       </span>
     </>
   );
@@ -227,22 +234,28 @@ function Option({
   const pathId = `copy-path-${item.ref.replace(/[^a-z0-9]+/gi, "-")}`;
   return (
     <>
-      {heading && <span className="bm-group">{item.group}</span>}
+      {heading && (
+        <span className="block px-[9px] pt-[8px] pb-[4px] text-[11.5px] font-bold text-ink-55">
+          {item.group}
+        </span>
+      )}
       <button
         type="button"
         role="option"
         aria-selected={selected}
         aria-label={item.title}
         aria-describedby={pathId}
-        className="bm-opt"
+        className={OPT}
         onClick={onChoose}
       >
-        <span className="bm-opt__top">
+        <span className="flex items-center gap-[8px]">
           <strong>{item.title}</strong>
           {item.tag && <span className="tag tag-neutral">{item.tag}</span>}
           {checked && <CheckIcon size={14} />}
         </span>
-        {showSummary && item.summary && <span className="bm-opt__summary">{item.summary}</span>}
+        {showSummary && item.summary && (
+          <span className="text-[12.5px] text-ink-70">{item.summary}</span>
+        )}
         <span id={pathId} className="description-source-picker__path">
           {item.ref}
         </span>
