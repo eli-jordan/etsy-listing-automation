@@ -18,7 +18,7 @@ import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -195,12 +195,20 @@ VIEWPORTS: dict[str, dict[str, Any]] = {
 }
 
 
+class _FrozenClock(datetime):
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> datetime:
+        return NOW.astimezone(tz)
+
+
 @pytest.fixture
 def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Custom and regular orders, a listing template, a batch and a staging session to show,
     with the same ids every run: a batch shows its id, and a longer one moves the layout."""
     ids = (uuid.UUID(int=(n << 96) | n) for n in itertools.count(1))
     monkeypatch.setattr(uuid, "uuid4", lambda: next(ids))
+    # The orders are seeded hours before "now", and the timeline groups them by day.
+    monkeypatch.setattr(orders, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
     orders.seed_custom_orders(workspace_root)
     workspace = Workspace.discover(root_override=workspace_root)
