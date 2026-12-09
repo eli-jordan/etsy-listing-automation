@@ -15,9 +15,9 @@ export const WEIGHTS = {
 
 /** Codex, Claude and Grok, all enabled. */
 export const THREE_PROVIDERS: WorkspaceSettings["providers"] = [
-  { name: "codex", enabled: true },
-  { name: "claude", enabled: true },
-  { name: "grok", enabled: true },
+  { name: "codex", enabled: true, model: "gpt-6.2-sol" },
+  { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" },
+  { name: "cursor", enabled: true, model: "grok-4.7" },
 ];
 
 /** settings.yaml as the settings API answers it at revision s1: every default, Codex the one
@@ -27,7 +27,7 @@ export function workspaceSettings(over: Partial<WorkspaceSettings> = {}): Worksp
     revision: "s1",
     template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
     concurrency: 1,
-    providers: [{ name: "codex", enabled: true }],
+    providers: [{ name: "codex", enabled: true, model: "gpt-6.2-sol" }],
     weights: WEIGHTS,
     default_weights: WEIGHTS,
     step_limit_minutes: 5,
@@ -37,12 +37,8 @@ export function workspaceSettings(over: Partial<WorkspaceSettings> = {}): Worksp
   };
 }
 
-/** The settings API answering `settings`, with empty model catalogs. Returns the
- * `getSettings` spy, for a test that answers differently later. */
+/** The settings API answering `settings`. Returns the `getSettings` spy, for a test that
+ * answers differently later. */
 export function serveSettings(settings: WorkspaceSettings = workspaceSettings()) {
-  vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({
-    cache_seconds: 1800,
-    providers: {},
-  });
   return vi.spyOn(settingsApi, "getSettings").mockResolvedValue(settings);
 }

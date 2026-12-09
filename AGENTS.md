@@ -22,7 +22,7 @@ src/etsy_listings/
     preparation/ explicit native runtime and pinned worker; safe prediction files, no model imports on CPU paths
     clients/ printify/ and etsy/ — transport, models, fakes
     garment_shape/ a custom listing's garment on Etsy: facts.py (pure data, which blanks have a shape), cells.py (listing cells), offerings.py (written and read back)
-    ai/ SEO/brief providers (Codex/Claude/Grok), prompts, proposals
+    ai/ SEO/brief tasks (run as T3 Code threads by application/ai/t3_provider.py), prompts, proposals
     market/ market-informed SEO research
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation

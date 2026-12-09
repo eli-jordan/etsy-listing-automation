@@ -19,11 +19,11 @@ from etsy_listings.core.ai.orchestrator import generate_brief
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.ai.t3_provider import (
     NO_PROJECT,
-    T3Entry,
     T3Provider,
     t3_providers,
 )
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.config.settings import AiProviderSettings
 from etsy_listings.core.workspace import Workspace
 
 from tests.support.cli_host import ManagedAnswer, ScriptedCliHost, completed, finished
@@ -45,7 +45,12 @@ def _providers(workspace: Workspace, host: ScriptedCliHost) -> list[T3Provider]:
     return [p for p in providers if isinstance(p, T3Provider)]
 
 
-def _provider(host: ScriptedCliHost, entry: T3Entry = T3Entry("codex", "m")) -> T3Provider:
+def _entry(name: str, model: str, options: dict[str, str] | None = None) -> AiProviderSettings:
+    return AiProviderSettings(name=name, model=model, options=options or {})
+
+
+def _provider(host: ScriptedCliHost, entry: AiProviderSettings | None = None) -> T3Provider:
+    entry = entry or _entry("codex", "m")
     return T3Provider(entry, "shop-workspace", T3Client(host), lambda: READY)
 
 
@@ -71,8 +76,8 @@ def test_each_cli_entry_becomes_its_t3_provider_model_and_options(workspace_root
     captured = _providers(workspace, _host(t3_waited()))
 
     assert [p.entry for p in captured] == [
-        T3Entry("cursor", "retired", {}),
-        T3Entry("claudeAgent", "claude-opus-5-5", {}),
+        _entry("cursor", "retired", {}),
+        _entry("claudeAgent", "claude-opus-5-5", {}),
     ]
     assert {p.project for p in captured} == {str(workspace.root)}
     workspace.settings_file().write_text(
@@ -81,7 +86,7 @@ def test_each_cli_entry_becomes_its_t3_provider_model_and_options(workspace_root
     )
     (codex,) = _providers(workspace, _host(t3_waited()))
     assert (codex.entry, codex.project) == (
-        T3Entry("codex", "gpt-6.2-sol", {"reasoningEffort": "low"}),
+        _entry("codex", "gpt-6.2-sol", {"reasoningEffort": "low"}),
         "shop-workspace",
     )
     assert captured[0].entry.model == "retired", "a captured chain keeps its entries"
@@ -89,7 +94,7 @@ def test_each_cli_entry_becomes_its_t3_provider_model_and_options(workspace_root
 
 def test_a_task_starts_a_titled_thread_that_is_shown_the_design(tmp_path: Path) -> None:
     host = _host(t3_waited({"brief": "A sunset."}))
-    entry = T3Entry("codex", "gpt-6.2-sol", {"reasoningEffort": "high"})
+    entry = _entry("codex", "gpt-6.2-sol", {"reasoningEffort": "high"})
 
     raw = _generate(_provider(host, entry), tmp_path)
 

@@ -90,9 +90,9 @@ it("enabling a provider raises the run limit in the same save", async () => {
   const { section, run } = await open(
     settings({
       providers: [
-        { name: "codex", enabled: true },
-        { name: "claude", enabled: true },
-        { name: "grok", enabled: false },
+        { name: "codex", enabled: true, model: "gpt-6.2-sol" },
+        { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" },
+        { name: "cursor", enabled: false, model: "grok-4.7" },
       ],
       step_limit_minutes: 10,
       run_limit_minutes: 20,

@@ -773,7 +773,7 @@ def test_limits_and_providers_are_captured_from_one_read_of_settings_yaml(
 
     def factory(workspace, settings):
         built = t3_providers(workspace, settings)
-        adapters.append([p.entry.provider for p in built if isinstance(p, T3Provider)])
+        adapters.append([p.entry.name for p in built if isinstance(p, T3Provider)])
         return [chain.provider]
 
     chain.runner.providers = factory

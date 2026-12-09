@@ -7,17 +7,16 @@ Marigold behind ``real.py``'s guards; a ``--fake`` run puts a test double behind
 Started by ``verify.py launch``, never by hand. It binds a free loopback port, writes
 ``ready.json`` (its own PID and the port) beside the state file, and serves until stopped.
 
-What stands in for what in a fake run (a real run keeps the AI provider, model lists and
-backup doubles):
+What stands in for what in a fake run (a real run keeps the AI provider and backup
+doubles):
 - Etsy, Printify and the Etsy market: ``tests.support.clients.FakeClients`` (in memory).
-- AI Mode's providers (Codex, Claude, Grok): ``tests.support.ai_runs.ChainProvider``.
+- AI Mode's T3 provider entries: ``tests.support.ai_runs.ChainProvider``.
 - T3 Code: ``tests.support.t3.DesignAgent`` behind a scripted ``t3``: one thread per order
   (or listing's samples); each turn the app sends is taken a few seconds later, saves a
   version (or sample proofs) and ends with ``design finish``. The seeded Generating order's
   turn never ends.
 - Deploy: a run context with no Printify or Etsy client, so only local renders run.
 - Marigold preparation: ``tests.support.marigold.PreparationRuntime`` (fake predictions).
-- Model lists: ``tests.support.ai_processes.ModelCli``'s canned answers.
 - Backup: ``tests.support.restic.InMemoryRestic`` under the run's own home folder.
 - The scheduler runs design runs and Etsy intake (fake receipts). Deadlines, print files and
   Printify order checks never run, so seeded statuses hold for the whole run.
@@ -43,9 +42,6 @@ from seed import RECEIPTS
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from etsy_listings.core.ai.discovery import (
-    ModelDiscovery,
-)
 from etsy_listings.core.application.backup_coordinator import BackupEnvironment
 from etsy_listings.core.application.custom_design_jobs import (
     RECEIPTS_JOB,
@@ -67,7 +63,6 @@ from etsy_listings.core.preparation.runtime import Runtime as MarigoldRuntime
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
-from tests.support.ai_processes import ModelCli
 from tests.support.ai_runs import (
     ChainProvider,
     seed_prompts,
@@ -120,7 +115,6 @@ def build_app(workspace: Workspace, state: RunState) -> Any:
         workspace,
         extension_dir=extension,
         seo_provider_factory=lambda _workspace, _settings: [ChainProvider()],
-        model_discovery=ModelDiscovery(host=ModelCli().host),
         backup=BackupEnvironment(home=Path(state.home), restic=InMemoryRestic(_now)),
         context_factory=_local_only_context,
         clients=fakes.factories(),

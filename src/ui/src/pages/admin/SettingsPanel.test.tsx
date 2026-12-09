@@ -283,19 +283,17 @@ it("keeps the YAML-source refusal actionable until its failed patch succeeds", a
   const provider: WorkspaceSettings["providers"][number] = {
     name: "codex",
     enabled: true,
-    model: "old",
+    model: "gpt-6.2-sol",
   };
   const providers: WorkspaceSettings["providers"] = [
     provider,
-    { name: "claude", enabled: false },
-    { name: "grok", enabled: false },
+    { name: "claudeAgent", enabled: false, model: "claude-opus-5-5" },
+    { name: "cursor", enabled: false, model: "grok-4.7" },
   ];
-  const changed = providers.map((row) => (row.name === "codex" ? { ...row, model: "new" } : row));
+  const changed = providers.map((row) =>
+    row.name === "codex" ? { ...row, model: "gpt-6.2-astra" } : row,
+  );
   vi.mocked(api.getSettings).mockResolvedValue({ ...initial(), providers });
-  vi.mocked(api.getModelCatalogs).mockResolvedValue({
-    cache_seconds: 1800,
-    providers: { codex: { models: [{ id: "new", label: "New", efforts: [] }], efforts: [] } },
-  });
   vi.mocked(api.saveSettings)
     .mockResolvedValueOnce({
       kind: "refused",
@@ -306,13 +304,12 @@ it("keeps the YAML-source refusal actionable until its failed patch succeeds", a
     .mockResolvedValueOnce(saved({ revision: "s3", concurrency: 3, providers: changed }));
   render(<SettingsPanel />);
   const model = await screen.findByRole("combobox", { name: "Codex model" });
-  await screen.findByRole("option", { name: "New" });
-  fireEvent.change(model, { target: { value: "new" } });
+  fireEvent.change(model, { target: { value: "gpt-6.2-astra" } });
   fireEvent.blur(model);
   await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
   await act(async () => {});
   expect(screen.getByText(reason)).toBeVisible();
-  expect(model).toHaveValue("new");
+  expect(model).toHaveValue("gpt-6.2-astra");
 
   const slider = screen.getByRole("slider", { name: "Listings drafted at once" });
   fireEvent.change(slider, { target: { value: "3" } });
@@ -346,9 +343,9 @@ it("serializes provider saves with other settings and keeps newer choices during
   await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(2));
   expect(vi.mocked(api.saveSettings).mock.calls[1]?.[0]).toBe("s2");
   expect(vi.mocked(api.saveSettings).mock.calls[1]?.[1].providers).toEqual([
-    { name: "codex", enabled: false },
-    { name: "claude", enabled: true },
-    { name: "grok", enabled: false },
+    { name: "codex", enabled: false, model: "gpt-6.2-sol" },
+    { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" },
+    { name: "cursor", enabled: false, model: "grok-4.7" },
   ]);
   expect(screen.getByRole("button", { name: "Grok is off. Turn it on" })).toBeInTheDocument();
 });
