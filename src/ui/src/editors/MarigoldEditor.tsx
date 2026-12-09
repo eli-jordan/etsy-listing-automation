@@ -387,7 +387,7 @@ export function MarigoldEditor({
         />
         {tab === "calibrate" && (
           <>
-            <div className="mg-stage mg-editor-stage">
+            <div className="mg-stage relative">
               {space ? (
                 calibrationCanvas(space)
               ) : (

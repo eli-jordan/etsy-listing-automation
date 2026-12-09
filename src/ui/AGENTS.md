@@ -30,6 +30,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - A screen that loads into an error snapshots the error, so check a new screen's snapshot names the classes you expect: staged sessions expire seven days after the fixture's frozen `NOW`, which is why the snapshot freezes the server's clock too.
 - A JS string (a `const` of classes) can't carry the `\_` escape: lint rejects it, and the scanner reads the source text. When a constant needs an ancestor variant, give the ancestor a hook without underscores (the template sheet's `tsheet`) and write `[.tsheet_&]:`.
 - On the Mockup Templates page `components/marigold.css`'s `.mg-frame .btn` and `.mg-frame .input` (two classes) still beat a plain utility on every button and input, so set their font size or width with `[.mg-frame_&]:text-[13px]`.
+- Check that a descendant rule ever matched before converting it: `.mg-frame .mg-app` named two classes of the same element, so it never applied and its utilities would change the page.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout

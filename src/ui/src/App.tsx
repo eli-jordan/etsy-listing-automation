@@ -8,6 +8,7 @@ import { KindPicker } from "./components/KindPicker";
 import { LabelsBar } from "./components/LabelsBar";
 import { PositionedListingsNote } from "./components/PositionedListingsNote";
 import { preparationLabel, marigoldMapsReady } from "./components/preparationLabel";
+import { STATUS_CHIP } from "./components/preparationPresentation";
 import { RendererPanel } from "./components/RendererPanel";
 import { TemplateRail } from "./components/TemplateRail";
 import { TemplateSheet, TemplateSwitcher } from "./components/TemplateSwitcher";
@@ -74,8 +75,8 @@ function runtimeLimits(runtime: Runtime | null) {
 }
 
 function marigoldStatusClass(preparing: boolean, preparation: Preparation | null): string {
-  if (!preparing && marigoldMapsReady(preparation?.maps)) return " mg-status--ready";
-  return preparation?.latest_job?.phase === "failed" ? " mg-status--failed" : "";
+  if (!preparing && marigoldMapsReady(preparation?.maps)) return STATUS_CHIP.ready;
+  return preparation?.latest_job?.phase === "failed" ? STATUS_CHIP.failed : STATUS_CHIP.working;
 }
 
 function crumbSummary(selected: TemplateSummary, config: TemplateConfigState | null): string {
@@ -103,7 +104,7 @@ function StatusChip({
   statusClass: string;
 }) {
   if (config?.renderer.type === "marigold") {
-    return <span className={"tag mg-status" + statusClass}>{preparationStatus}</span>;
+    return <span className={statusClass}>{preparationStatus}</span>;
   }
   if (!config) return null;
   return (
@@ -455,7 +456,9 @@ export function CalibratorPage() {
     selected?.width && selected.height ? [selected.width, selected.height] : null;
 
   return (
-    <div className={isMarigold ? "app mg-frame mg-app" : "app mg-frame"}>
+    <div
+      className={`app mg-frame min-h-[100vh] max-[600px]:flex-col ${isMarigold ? "mg-app" : ""}`}
+    >
       <CalibratorHeader
         phone={isPhone}
         selected={selected}

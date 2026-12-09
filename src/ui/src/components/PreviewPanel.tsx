@@ -281,8 +281,8 @@ export function PreviewPanel({
 
       {fullQuality && request !== null && (
         <>
-          <p className="hint m-0">{`Full-size renders. ${verb} an image to see it large.`}</p>
-          {reference && <p className="hint m-0">{reference}</p>}
+          <p className="hint m-0 [.mg-app_&]:mt-3">{`Full-size renders. ${verb} an image to see it large.`}</p>
+          {reference && <p className="hint m-0 [.mg-app_&]:mt-3">{reference}</p>}
         </>
       )}
 

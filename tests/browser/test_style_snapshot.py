@@ -136,6 +136,52 @@ def _backed_up(status: Callable[[datetime], backups.Json]) -> dict[str, Callable
     }
 
 
+# A preparation queued part-way through: the inspector's steps and the rail's queue.
+# Queued, since a running job's clock ticks every second and the screen never settles.
+PREPARING_JOB = {
+    "config_revision": "r1",
+    "elapsed": 42,
+    "engine_version": None,
+    "error": None,
+    "id": "job-1",
+    "kind": "prepare",
+    "last_event_sequence": 3,
+    "phase": "queued",
+    "placements_completed": 1,
+    "placements_total": 3,
+    "queue_position": None,
+    "step": "lighting",
+    "template": "photo-set-01",
+    "waiting_for_backup": False,
+}
+
+
+def _preparing(route: Route) -> None:
+    """The template's real preparation, with ``PREPARING_JOB`` running on it."""
+    response = route.fetch()
+    template = route.request.url.split("/api/templates/")[1].split("/")[0]
+    job = PREPARING_JOB | {"template": template}
+    route.fulfill(response=response, json=response.json() | {"active_job": job})
+
+
+PREPARING = {
+    "**/api/templates/*/preparation": _preparing,
+    "**/api/preparation/jobs": _answer(lambda now: [PREPARING_JOB]),
+}
+
+# The job's event stream stays open and silent. A stream that ends makes the page read
+# again, and an unanswered one is a request the snapshot waits on forever.
+QUIET_PREPARATION_STREAM = """
+const fetchBefore = window.fetch;
+window.fetch = (input, init) =>
+  String(input).includes("/api/preparation/jobs/") && String(input).endsWith("/events")
+    ? Promise.resolve(new Response(new ReadableStream(), {
+        headers: { "content-type": "text/event-stream" },
+      }))
+    : fetchBefore(input, init);
+"""
+
+
 def _then(*actions: Action) -> Action:
     """Each action in turn, each after the screen settles from the last."""
 
@@ -463,6 +509,18 @@ def _screens() -> list[Screen]:
                     _click("button", "Advanced settings", exact=False),
                 ),
             },
+        ),
+        Screen(
+            "calibrator-preparing",
+            "/templates",
+            {
+                "marigold": _then(
+                    _select("Renderer", "marigold"),
+                    lambda page: page.get_by_role("button", name="Cancel preparation").wait_for(),
+                )
+            },
+            init=QUIET_PREPARATION_STREAM,
+            routes=PREPARING,
         ),
         Screen("deploy", "/listings/take-a-hike/deploy"),
         Screen(
