@@ -17,7 +17,6 @@ from etsy_listings.cli.backup import app as backup_app
 from etsy_listings.cli.design import SERVER_ENV_VAR
 from etsy_listings.cli.design import app as design_app
 from etsy_listings.cli.marigold import app as marigold_app
-from etsy_listings.cli.migrate import app as migrate_app
 from etsy_listings.cli.new import run_new
 from etsy_listings.cli.options import RootOption, open_workspace
 from etsy_listings.cli.render import format_blocked, format_plan
@@ -79,7 +78,6 @@ app = typer.Typer(no_args_is_help=True, epilog=EPILOG)
 app.add_typer(marigold_app, name="marigold")
 app.add_typer(backup_app, name="backup")
 app.add_typer(design_app, name="design")
-app.add_typer(migrate_app, name="migrate")
 
 
 @app.callback(epilog=EPILOG)

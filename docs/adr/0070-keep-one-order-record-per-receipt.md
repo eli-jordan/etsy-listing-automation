@@ -4,6 +4,8 @@ Status: accepted. First recorded 2026-12-08. Amends ADR-0063 and ADR-0069. Amend
 2026-12-08: orders and conversations move under `.state/` in the same migration (see
 *Where the records live*).
 
+Its migration command was retired by [ADR-0073](0073-retire-the-one-off-workspace-migrations.md).
+
 ADR-0063 gave each custom order an `orders/<receipt>/` folder. Follow-ups came later, for
 every paid receipt, as `follow-ups/<receipt>.json`, because a regular order had no folder and
 a custom order had no follow-up before it shipped (ADR-0069, *Why a third record*). A shipped

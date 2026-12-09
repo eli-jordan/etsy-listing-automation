@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.application.conversation_migration import follow_ups_dir
+from etsy_listings.core.application.retired_layout import OLD_FOLLOW_UPS_DIR
 from etsy_listings.core.follow_ups.model import FollowUp, Item, SentOrSkipped
 from etsy_listings.core.orders import (
     CustomPart,
@@ -243,7 +243,7 @@ def test_a_regular_order_is_an_order_with_no_custom_part(
     assert written["schema"] == 2
     assert written["custom"] is None
     assert written["shipped_at"] is not None
-    assert not follow_ups_dir(workspace).exists()
+    assert not (workspace.root / OLD_FOLLOW_UPS_DIR).exists()
     assert store.load_custom(4269902218) is None
     assert [order.receipt for order in store.all_custom()] == [RECEIPT]
     assert [order.receipt for order in store.all()] == [4269902218, RECEIPT]
