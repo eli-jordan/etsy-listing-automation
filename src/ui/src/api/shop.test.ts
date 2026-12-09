@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./client";
 import { getShop, getShopConnections, getShopLookups, saveShop, ShopApiError } from "./shop";
-
-function answer(status: number, data?: unknown, error?: unknown) {
-  return { data, error, response: new Response(null, { status }) } as never;
-}
+import { answer } from "../test/api";
 
 afterEach(() => vi.restoreAllMocks());
 

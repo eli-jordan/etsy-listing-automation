@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import type { ColourReportRow } from "../types";
 import { KindPicker } from "./KindPicker";
+import { PHOTO_WARP } from "../test/marigold";
 
 const CLEAN: ColourReportRow[] = [
   { filename: "sand.png", colour: "sand", clean: true },
@@ -66,13 +67,7 @@ describe("the default kind follows the photo count", () => {
         { x: 1, y: 1 },
         { x: 0, y: 1 },
       ],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     renderPicker();
     await waitFor(() => expect(screen.getByRole("radio", { name: /Single/ })).toBeChecked());
@@ -155,13 +150,7 @@ describe("KindPicker", () => {
         { x: 1, y: 1 },
         { x: 0, y: 1 },
       ],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     const { onAssigned } = renderPicker();
 
@@ -176,13 +165,7 @@ describe("KindPicker", () => {
       labels: [],
       colour_coverage: "exact",
       placements: [],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     renderPicker();
     fireEvent.click(screen.getByRole("radio", { name: /Multiple/ }));

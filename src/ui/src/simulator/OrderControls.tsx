@@ -2,24 +2,17 @@
 // shipping and delivering the order, the buyer reviewing or cancelling it on Etsy, and the
 // follow-ups' waits skipped. The server says which apply now.
 import { useCallback, useState } from "react";
-import { act, getControls, type OrderAction, type OrderControls } from "./api";
+import { useResource } from "../hooks/useResource";
+import { act, getControls, type OrderAction } from "./api";
 import type { Say } from "./events";
-import { usePolling } from "./navigation";
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function OrderControlsCard({ receipt, say }: { receipt: number; say: Say }) {
-  const [controls, setControls] = useState<OrderControls | null>(null);
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setControls(await getControls(receipt));
-    } catch {
-      setControls(null);
-    }
-  }, [receipt]);
-  usePolling(load, 2000, [receipt]);
+  const read = useCallback(() => getControls(receipt).catch(() => null), [receipt]);
+  const { data: controls, reload: load } = useResource(read, { poll: 2000 });
 
   const run = async (action: OrderAction, review?: { rating: number; text: string }) => {
     setBusy(true);

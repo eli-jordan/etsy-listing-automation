@@ -3,9 +3,10 @@ import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { getWorkspace } from "../api/listings";
+import { useResource } from "../hooks/useResource";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
@@ -38,7 +39,7 @@ export function AppShell() {
 }
 
 function Shell() {
-  const [shopName, setShopName] = useState<string | null>(null);
+  const shopName = useResource(getWorkspace).data?.shop_name ?? null;
   const { pathname } = useLocation();
   const warning = useBackupStatus().view.banner;
   const isPhone = useIsPhone();
@@ -53,12 +54,6 @@ function Shell() {
   useEffect(() => {
     document.title = pageTitle(pathname);
   }, [pathname]);
-
-  useEffect(() => {
-    getWorkspace()
-      .then((workspace) => setShopName(workspace.shop_name))
-      .catch(() => setShopName(null));
-  }, []);
 
   return (
     <div className="shell">

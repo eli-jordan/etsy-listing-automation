@@ -7,6 +7,7 @@ import { AUTOSAVE_DEBOUNCE_MS } from "./hooks/writeLoop";
 import { controlledClock } from "./test/clock";
 import { deferred } from "./test/helpers";
 import type { ColourMatrixTemplate, MultipleTemplate, TemplateSummary } from "./types";
+import { PHOTO_WARP } from "./test/marigold";
 
 const COLOUR_MATRIX: PhotoWarpTemplate<ColourMatrixTemplate> = {
   kind: "colour-matrix",
@@ -17,13 +18,7 @@ const COLOUR_MATRIX: PhotoWarpTemplate<ColourMatrixTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const MULTIPLE: PhotoWarpTemplate<MultipleTemplate> = {
@@ -31,13 +26,7 @@ const MULTIPLE: PhotoWarpTemplate<MultipleTemplate> = {
   labels: [],
   colour_coverage: "exact",
   placements: [],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const MODIFIED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";

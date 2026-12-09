@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, dataOr } from "./client";
 import { escapedEachSegment } from "./listings";
 import type {
   MediaFileSummary,
@@ -10,6 +10,8 @@ import type {
 
 export class ListingTemplatesApiError extends Error {}
 
+const dataOf = dataOr(ListingTemplatesApiError);
+
 export class ListingTemplateNameRefused extends ListingTemplatesApiError {
   constructor(
     readonly name: string,
@@ -20,9 +22,7 @@ export class ListingTemplateNameRefused extends ListingTemplatesApiError {
 }
 
 export async function listListingTemplates(): Promise<ListingTemplateSummary[]> {
-  const { data, error } = await api.GET("/api/listing-templates");
-  if (error || !data) throw new ListingTemplatesApiError("could not load listing templates");
-  return data;
+  return dataOf(await api.GET("/api/listing-templates"), "could not load listing templates");
 }
 
 function sourceQuery(source: ListingTemplateSource) {
@@ -61,23 +61,25 @@ export async function createListingTemplate(
 }
 
 export async function getListingTemplate(name: string): Promise<ListingTemplateDetail> {
-  const { data, error } = await api.GET("/api/listing-templates/{name}", {
-    params: { path: { name } },
-  });
-  if (error || !data) throw new ListingTemplatesApiError(`failed to load listing template ${name}`);
-  return data;
+  return dataOf(
+    await api.GET("/api/listing-templates/{name}", {
+      params: { path: { name } },
+    }),
+    `failed to load listing template ${name}`,
+  );
 }
 
 export async function putListingTemplate(
   name: string,
   document: Record<string, unknown>,
 ): Promise<ListingTemplateSaveResult> {
-  const { data, error } = await api.PUT("/api/listing-templates/{name}", {
-    params: { path: { name } },
-    body: document,
-  });
-  if (error || !data) throw new ListingTemplatesApiError(`could not save ${name}`);
-  return data;
+  return dataOf(
+    await api.PUT("/api/listing-templates/{name}", {
+      params: { path: { name } },
+      body: document,
+    }),
+    `could not save ${name}`,
+  );
 }
 
 export async function renameListingTemplate(
@@ -103,11 +105,12 @@ export async function deleteListingTemplate(name: string): Promise<void> {
 }
 
 export async function listListingTemplateMediaFiles(name: string): Promise<MediaFileSummary[]> {
-  const { data, error } = await api.GET("/api/listing-templates/{template}/media-files", {
-    params: { path: { template: name } },
-  });
-  if (error || !data) throw new ListingTemplatesApiError(`could not load ${name}'s files`);
-  return data;
+  return dataOf(
+    await api.GET("/api/listing-templates/{template}/media-files", {
+      params: { path: { template: name } },
+    }),
+    `could not load ${name}'s files`,
+  );
 }
 
 export function listingTemplateMediaThumbnailUrl(template: string, path: string): string {

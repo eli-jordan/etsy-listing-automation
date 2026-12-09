@@ -5,6 +5,7 @@ import * as calibrator from "../api/calibrator";
 import { PREVIEW_DEBOUNCE_MS } from "../hooks/usePreview";
 import type { ColourMatrixTemplate } from "../types";
 import { ColourMatrixEditor } from "./ColourMatrixEditor";
+import { PHOTO_WARP } from "../test/marigold";
 
 const SPACE: [number, number] = [400, 200];
 
@@ -17,13 +18,7 @@ const CONFIG: PhotoWarpTemplate<ColourMatrixTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const COLOURS = ["black", "ivory", "moss"];

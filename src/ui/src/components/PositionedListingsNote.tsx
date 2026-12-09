@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { getPositionedListings, type PositionedListing } from "../api/calibrator";
+import { useCallback } from "react";
+import { getPositionedListings } from "../api/calibrator";
+import { useResource } from "../hooks/useResource";
 import { useIsPhone } from "../phone/usePhone";
 
 export function PositionedListingsNote({
@@ -10,27 +11,15 @@ export function PositionedListingsNote({
   savedAt: number | null;
 }) {
   const phone = useIsPhone();
-  const [held, setHeld] = useState<{ template: string; listings: PositionedListing[] } | null>(
-    null,
+  const load = useCallback(
+    () => getPositionedListings(templateName).catch(() => []),
+    [templateName],
   );
+  const listings = useResource(load, { key: templateName, version: savedAt }).data ?? [];
 
-  useEffect(() => {
-    let live = true;
-    getPositionedListings(templateName)
-      .then((listings) => {
-        if (live) setHeld({ template: templateName, listings });
-      })
-      .catch(() => {
-        if (live) setHeld(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [templateName, savedAt]);
-
-  if (!held || held.template !== templateName || held.listings.length === 0) return null;
-  const count = held.listings.length;
-  const names = held.listings
+  if (listings.length === 0) return null;
+  const count = listings.length;
+  const names = listings
     .map(({ listing, placements }) =>
       placements.length ? `${listing} (${placements.join(", ")})` : listing,
     )

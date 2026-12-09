@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { api, detailMessage, formBody, withTuples } from "./client";
+import { answer } from "../test/api";
+import { api, dataOr, detailMessage, formBody, withTuples } from "./client";
 import type { BoundingBox } from "../types";
 
 describe("formBody", () => {
@@ -40,5 +41,28 @@ describe("withTuples", () => {
       { x: 0, y: 1 },
     ];
     expect(withTuples<BoundingBox>(corners)).toBe(corners);
+  });
+});
+
+describe("dataOr", () => {
+  class Failed extends Error {}
+  const dataOf = dataOr(Failed);
+  const dataOrDetail = dataOr(Failed, { detail: true });
+
+  it("answers the data of a success", () => {
+    expect(dataOf(answer(200, { id: 1 }), "failed")).toEqual({ id: 1 });
+  });
+
+  it.each([
+    ["an error body", answer(409, undefined, { detail: "name taken" })],
+    ["no data", answer(204)],
+  ])("throws the module's failure with the message for %s", (_, failed) => {
+    expect(() => dataOf(failed, "could not save")).toThrow(new Failed("could not save"));
+  });
+
+  it("throws the server's detail when asked to and there is one", () => {
+    const taken = answer(409, undefined, { detail: "name taken" });
+    expect(() => dataOrDetail(taken, "could not save")).toThrow(new Failed("name taken"));
+    expect(() => dataOrDetail(answer(500), "could not save")).toThrow("could not save");
   });
 });

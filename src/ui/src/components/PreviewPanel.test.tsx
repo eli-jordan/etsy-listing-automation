@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import { deferred } from "../test/helpers";
 import { PreviewPanel, type PreviewJob } from "./PreviewPanel";
+import { PHOTO_WARP } from "../test/marigold";
 
 const BOX: PreviewJob["body"] = {
   bounding_box: [
@@ -11,13 +12,7 @@ const BOX: PreviewJob["body"] = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const COLOURS = ["black", "ivory", "moss"];
