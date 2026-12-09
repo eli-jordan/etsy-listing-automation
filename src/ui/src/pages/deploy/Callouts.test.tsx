@@ -2,40 +2,28 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Callouts } from "./Callouts";
 import { buildComparison } from "./comparison";
-import type { PlanDTO, StagePlanDTO } from "../../types";
-import { stagePlan, type StagePlanOverrides } from "../../test/helpers";
+import type { ComponentProps } from "react";
+import type { StagePlanDTO } from "../../types";
+import { plan, stage } from "../../test/plans";
 
-function stage<Name extends StagePlanDTO["stage"]>(
-  overrides: StagePlanOverrides<Name> & { stage: Name },
-): Extract<StagePlanDTO, { stage: Name }> {
-  const { stage: stageName, ...fields } = overrides;
-  return stagePlan(stageName, fields as StagePlanOverrides<Name>);
-}
-
-function plan(stagePlans: StagePlanDTO[]): PlanDTO {
-  return {
-    listing: "x",
-    is_live: true,
-    etsy_listing_id: 1,
-    publishable: false,
-    stage_plans: stagePlans,
-  };
+/** The callouts for a plan of `stages`, before apply unless `props` say. */
+function show(stages: StagePlanDTO[], props: Partial<ComponentProps<typeof Callouts>> = {}) {
+  const p = plan(stages);
+  render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} {...props} />);
 }
 
 describe("Callouts", () => {
   it("shows a green callout when nothing will run and nothing is blocked", () => {
-    const p = plan([stage({ stage: "render" }), stage({ stage: "publish" })]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
+    show([stage({ stage: "render" }), stage({ stage: "publish" })]);
 
     expect(screen.getByText("Nothing to deploy.")).toBeInTheDocument();
   });
 
   it("shows the positive headline when at least one stage will run, even if another is blocked", () => {
-    const p = plan([
+    show([
       stage({ stage: "render", will_run: true, reason: "referenced scenes changed" }),
       stage({ stage: "publish", blocked: "XXXL at 159 NOK is below cost.\nRaise the price." }),
     ]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
 
     expect(screen.getByText("Apply will change what buyers see")).toBeInTheDocument();
     expect(screen.getByText("XXXL at 159 NOK is below cost.")).toBeInTheDocument();
@@ -43,39 +31,33 @@ describe("Callouts", () => {
   });
 
   it("shows the negative headline only when nothing at all can run", () => {
-    const p = plan([stage({ stage: "publish", blocked: "no shop configured" })]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
+    show([stage({ stage: "publish", blocked: "no shop configured" })]);
 
     expect(screen.getByText("This deploy can’t go ahead yet")).toBeInTheDocument();
     expect(screen.queryByText("Apply will change what buyers see")).not.toBeInTheDocument();
   });
 
   it("warns once for all drift, linking each field and leaving its value to the row", () => {
-    const p = plan([
-      stage({
-        stage: "etsy_listing",
-        will_run: true,
-        reason: "the listing's copy or settings changed",
-        drift: [
-          { path: "description", last_applied: "A long description.", live: "An edited one." },
-          {
-            path: "shipping_profile_id",
-            last_applied: 19283,
-            live: 20011,
-            last_applied_label: "Norway standard",
-            live_label: "Printify default",
-          },
-        ],
-      }),
-    ]);
     const onRevealDrift = vi.fn();
-    render(
-      <Callouts
-        plan={p}
-        comparison={buildComparison(p)}
-        applied={false}
-        onRevealDrift={onRevealDrift}
-      />,
+    show(
+      [
+        stage({
+          stage: "etsy_listing",
+          will_run: true,
+          reason: "the listing's copy or settings changed",
+          drift: [
+            { path: "description", last_applied: "A long description.", live: "An edited one." },
+            {
+              path: "shipping_profile_id",
+              last_applied: 19283,
+              live: 20011,
+              last_applied_label: "Norway standard",
+              live_label: "Printify default",
+            },
+          ],
+        }),
+      ],
+      { onRevealDrift },
     );
 
     expect(screen.getByRole("status")).toHaveTextContent(
@@ -90,14 +72,13 @@ describe("Callouts", () => {
   });
 
   it("offers no field links while the comparison is off the page", () => {
-    const p = plan([
+    show([
       stage({
         stage: "etsy_listing",
         will_run: true,
         drift: [{ path: "title", last_applied: "Old", live: "New" }],
       }),
     ]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("1 field changed");
     expect(screen.queryByRole("button", { name: "Title" })).not.toBeInTheDocument();
@@ -111,31 +92,28 @@ describe("Callouts", () => {
       last_applied_label: null,
       live_label: null,
     };
-    const p = plan([
+    show([
       stage({ stage: "printify_product", will_run: true, drift: [sameTitleDrift] }),
       stage({ stage: "etsy_listing", will_run: true, drift: [sameTitleDrift] }),
     ]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("what’s on Etsy. 1 field changed");
   });
 
   it("attributes Printify-only drift to Printify rather than Etsy", () => {
-    const p = plan([
+    show([
       stage({
         stage: "printify_product",
         will_run: true,
         drift: [{ path: "visible", last_applied: false, live: true }],
       }),
     ]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied={false} />);
 
     expect(screen.getByRole("status")).toHaveTextContent("what’s in Printify.");
   });
 
   it("collapses to a single Deployed callout once applied", () => {
-    const p = plan([stage({ stage: "render", will_run: true, reason: "x" })]);
-    render(<Callouts plan={p} comparison={buildComparison(p)} applied />);
+    show([stage({ stage: "render", will_run: true, reason: "x" })], { applied: true });
 
     expect(screen.getByText("Deployed.")).toBeInTheDocument();
     expect(screen.queryByText("Apply will change what buyers see")).not.toBeInTheDocument();
@@ -143,37 +121,32 @@ describe("Callouts", () => {
 
   it("offers to pin Printify's placement for a pinned design moved there", () => {
     const live = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
-    const p = plan([
-      stage({
-        stage: "printify_product",
-        will_run: true,
-        reason: "the product differs from the listing",
-        changes: [
-          {
-            kind: "field",
-            path: "placement.default",
-            before: "x 0.500, y 0.420, scale 0.900",
-            after: "x 0.500, y 0.350, scale 0.800",
-          },
-        ],
-        drift: [
-          {
-            path: "placement.default",
-            last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
-            live,
-            live_label: "x 0.500, y 0.420, scale 0.900",
-          },
-        ],
-      }),
-    ]);
     const onUsePrintifyPlacement = vi.fn();
-    render(
-      <Callouts
-        plan={p}
-        comparison={buildComparison(p)}
-        applied={false}
-        onUsePrintifyPlacement={onUsePrintifyPlacement}
-      />,
+    show(
+      [
+        stage({
+          stage: "printify_product",
+          will_run: true,
+          reason: "the product differs from the listing",
+          changes: [
+            {
+              kind: "field",
+              path: "placement.default",
+              before: "x 0.500, y 0.420, scale 0.900",
+              after: "x 0.500, y 0.350, scale 0.800",
+            },
+          ],
+          drift: [
+            {
+              path: "placement.default",
+              last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+              live,
+              live_label: "x 0.500, y 0.420, scale 0.900",
+            },
+          ],
+        }),
+      ],
+      { onUsePrintifyPlacement },
     );
 
     expect(screen.getByText("The design was moved in Printify.")).toBeInTheDocument();
@@ -191,13 +164,10 @@ describe("a custom listing deleted on Etsy", () => {
     "This listing was deleted on Etsy.\nCreate it again (the next deploy makes a new draft) or unlink it (it stays here, undeployed, with its Etsy ids cleared). Nothing happens until you choose.";
 
   it("says so once and offers Create it again and Unlink", () => {
-    const p = plan([
-      stage({ stage: "render", blocked: message }),
-      stage({ stage: "publish", blocked: message }),
-    ]);
     const onRelink = vi.fn();
-    render(
-      <Callouts plan={p} comparison={buildComparison(p)} applied={false} onRelink={onRelink} />,
+    show(
+      [stage({ stage: "render", blocked: message }), stage({ stage: "publish", blocked: message })],
+      { onRelink },
     );
 
     expect(screen.getAllByText("This listing was deleted on Etsy.")).toHaveLength(1);
@@ -209,10 +179,7 @@ describe("a custom listing deleted on Etsy", () => {
   });
 
   it("offers no choice for any other block", () => {
-    const p = plan([stage({ stage: "publish", blocked: "no shop configured" })]);
-    render(
-      <Callouts plan={p} comparison={buildComparison(p)} applied={false} onRelink={vi.fn()} />,
-    );
+    show([stage({ stage: "publish", blocked: "no shop configured" })], { onRelink: vi.fn() });
 
     expect(screen.queryByRole("button", { name: "Unlink" })).not.toBeInTheDocument();
   });

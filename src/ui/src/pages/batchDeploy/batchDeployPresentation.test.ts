@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ListingSummary, PlanDTO, StagePlanDTO } from "../../types";
-import { stagePlan, type StagePlanOverrides } from "../../test/helpers";
+import { stagePlan as stage } from "../../test/helpers";
 import { buildComparison } from "../deploy/comparison";
 import { batchDeployState, type BatchListingState } from "./batchDeployState";
 import {
@@ -14,13 +14,6 @@ import {
   planGroup,
   type BatchPlanGroup,
 } from "./batchDeployPresentation";
-
-function stage<Name extends StagePlanDTO["stage"]>(
-  stageName: Name,
-  overrides: StagePlanOverrides<Name> = {},
-): Extract<StagePlanDTO, { stage: Name }> {
-  return stagePlan(stageName, overrides);
-}
 
 function plan(
   listing: string,
