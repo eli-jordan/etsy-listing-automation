@@ -14,6 +14,7 @@ from typing import Literal
 
 import yaml
 from PIL import Image
+from pydantic import with_config
 
 from etsy_listings.core.application.refusals import (
     TemplateAlreadyCalibratedError,
@@ -42,6 +43,7 @@ from etsy_listings.core.render.config import (
 from etsy_listings.core.render.pipeline import Layer, render_scene
 from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.template_state import (
@@ -207,6 +209,7 @@ def template_photo(workspace: Workspace, name: str, colour: str | None) -> Path:
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ColourAssignment:
     """``clean`` is false when assigning the kind will rename the photo
     (ADR-0004: the filename *is* the slugified colour)."""

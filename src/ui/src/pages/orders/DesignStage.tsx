@@ -5,12 +5,17 @@ import { useState, type ReactNode } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
-import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
+import {
+  orderImageUrl,
+  pickVersion,
+  type CustomOrderPage,
+  type OrderVersion,
+} from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
 import { workingStep } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
-type Order = OrderPage["order"];
+type Order = CustomOrderPage["custom"]["order"];
 
 function versionFile(order: Order, version: OrderVersion, size: "file" | "thumbnail" = "file") {
   return orderImageUrl(order.receipt, `versions/${version.id}.png`, size);
@@ -18,14 +23,14 @@ function versionFile(order: Order, version: OrderVersion, size: "file" | "thumbn
 
 /** The version on the order's proof mockup in the ordered colour, at full size; none until
  * the order or its listing has a mockup. */
-function mockupOf(page: OrderPage, version: OrderVersion): string | null {
-  const { order } = page;
-  const choice = order.mockup ?? page.listing_mockup;
+function mockupOf(page: CustomOrderPage, version: OrderVersion): string | null {
+  const { order } = page.custom;
+  const choice = order.mockup ?? page.custom.listing_mockup;
   return choice
     ? mockupPreviewUrl(
         orderDesign(order.receipt, `versions/${version.id}.png`),
         choice.template,
-        page.colour_slug,
+        page.custom.colour_slug,
         choice.position ?? null,
       )
     : null;
@@ -80,12 +85,12 @@ function VersionStrip({
   act,
   labels,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   act: OrderActions;
   labels: Record<string, string>;
 }) {
-  const { order } = page;
-  const canPick = page.presentation.tools.can_pick;
+  const { order } = page.custom;
+  const canPick = page.custom.presentation.tools.can_pick;
   return (
     <div className="ox-versions" role="radiogroup" aria-label="Versions">
       {order.versions.map((version) => {
@@ -178,21 +183,21 @@ export function DesignStage({
   onTool,
   compact = false,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   act: OrderActions;
   onTool?: OpenTool;
   compact?: boolean;
 }) {
-  const { order } = page;
+  const { order } = page.custom;
   const [open, setOpen] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
   const removed = removedNote(order);
   if (removed) return <Removed note={removed} />;
   const current = order.versions.find((version) => version.id === order.current_version);
   if (!current) return <NoDesign order={order} />;
-  const labels = page.presentation.version_labels;
+  const labels = page.custom.presentation.version_labels;
   const label = labels[current.id] ?? current.id;
-  const pills = onTool !== undefined && page.presentation.tools.edit_pills ? onTool : null;
+  const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
   const mockup = mockupOf(page, current);
   const items: LightboxItem[] = [

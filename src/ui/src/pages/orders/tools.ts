@@ -1,5 +1,5 @@
 import type { OpenTool } from "./useOrderPage";
-import type { OrderPage, OrderRun } from "../../api/orders";
+import type { CustomOrderPage, OrderRun } from "../../api/orders";
 
 /** The two order-page tools, as PR 12's `onTool` opens them. */
 export type Tool = Parameters<OpenTool>[0];
@@ -12,9 +12,10 @@ function lastOf<T>(items: readonly T[], matches: (item: T) => boolean): T | unde
 const WORKING: ReadonlySet<OrderRun["state"]> = new Set(["queued", "running"]);
 
 /** The design run working on the order now, by its latest step; `null` when none is. */
-export function workingStep(page: OrderPage): string | null {
-  const active = lastOf(page.runs, (r) => r.job !== "photo-check" && WORKING.has(r.state));
-  if (active === undefined) return page.order.status === "generating" ? "Waiting to start" : null;
+export function workingStep(page: CustomOrderPage): string | null {
+  const active = lastOf(page.custom.runs, (r) => r.job !== "photo-check" && WORKING.has(r.state));
+  if (active === undefined)
+    return page.custom.order.status === "generating" ? "Waiting to start" : null;
   if (active.state === "queued") return "Waiting to start";
   return active.log.at(-1)?.text ?? "Starting";
 }

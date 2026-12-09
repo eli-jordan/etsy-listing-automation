@@ -396,7 +396,7 @@ def _reply_and_classify(
 
 def _shown(client: TestClient) -> tuple[str, str]:
     page = client.get(f"/api/orders/{RECEIPT}").json()
-    return page["order"]["status"], page["presentation"]["label"]
+    return page["custom"]["order"]["status"], page["custom"]["presentation"]["label"]
 
 
 def _conversation(store: OrderStore) -> Conversation:
@@ -545,7 +545,7 @@ def test_make_it_anyway_edits_from_the_stored_change_notes(
 
     assert answer.json()["status"] == "extra_revision_requested"
     assert made.status_code == 201, made.text
-    assert made.json()["order"]["status"] == "generating"
+    assert made.json()["custom"]["order"]["status"] == "generating"
     run = order_runs(store.workspace, RECEIPT)[-1]
     assert (run.job, run.notes) == ("edit", CHANGE_NOTES)
 

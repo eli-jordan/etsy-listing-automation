@@ -34,7 +34,6 @@ from etsy_listings.server.api.schemas import (
     MaskHistoryStroke,
     PositionReadinessResponse,
     PreparationJobResponse,
-    PreparationPlacementResponse,
     PreparationResponse,
     PreparationResyncResponse,
 )
@@ -81,7 +80,7 @@ def status(request: Request, name: str, response: Response) -> PreparationRespon
         config_revision=view.config_revision,
         main_photo=view.main_photo,
         maps=MapReadinessResponse(**asdict(view.maps), can_render=view.maps.can_render),
-        placements=[PreparationPlacementResponse(**asdict(item)) for item in view.placements],
+        placements=view.placements,
         active_job=job_response(preparations, view.active_job) if view.active_job else None,
         latest_job=job_response(preparations, view.latest_job) if view.latest_job else None,
         renderer_settings=view.renderer_settings,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
@@ -6,7 +6,7 @@ import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/b
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
-import { onRefresh } from "../shell/refresh";
+import { useResource } from "../hooks/useResource";
 
 type Filter = "all" | BatchStatus;
 
@@ -240,21 +240,10 @@ function EmptyState() {
 }
 
 function useBatchIndex() {
-  const [entries, setEntries] = useState<BatchIndexEntry[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let current = true;
-    const load = () =>
-      listBatches()
-        .then((loaded) => current && setEntries(loaded))
-        .catch(() => current && setError("Batches could not be loaded."));
-    void load();
-    const stopRefreshing = onRefresh(load);
-    return () => {
-      current = false;
-      stopRefreshing();
-    };
-  }, []);
+  const { data: entries = null, error } = useResource(listBatches, {
+    refresh: { page: true },
+    failed: "Batches could not be loaded.",
+  });
   return { entries, error };
 }
 

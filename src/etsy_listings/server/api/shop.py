@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
-
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
@@ -13,15 +11,7 @@ from etsy_listings.core.config.currencies import OFFERED_CURRENCIES
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.schemas import (
-    ConnectionRowBody,
     CurrencyOption,
-    EtsyLookupsBody,
-    PrintifyLookupsBody,
-    ReturnPolicyChoiceBody,
-    ReturnPolicyTermsBody,
-    ShopConnectionsResponse,
-    ShopListingDefaults,
-    ShopLookupsResponse,
     ShopPatchRequest,
     ShopSaveRefusal,
     ShopSettingsResponse,
@@ -38,23 +28,13 @@ _CHANGE_KEYS = {
 
 def _response(view: shop_settings.ShopView) -> ShopSettingsResponse:
     etsy = view.defaults.etsy
-    defaults = etsy.listing_defaults
-    policy = defaults.return_policy
     return ShopSettingsResponse(
         revision=view.revision,
         currency=etsy.currency,
         supported_currencies=[
             CurrencyOption(code=code, name=name) for code, name in OFFERED_CURRENCIES.items()
         ],
-        listing_defaults=ShopListingDefaults(
-            who_made=defaults.who_made,
-            when_made=defaults.when_made,
-            is_supply=defaults.is_supply,
-            production_partner=defaults.production_partner,
-            shipping_profile=defaults.shipping_profile,
-            return_policy=ReturnPolicyTermsBody(**policy.model_dump()) if policy else None,
-            renewal=defaults.renewal,
-        ),
+        listing_defaults=etsy.listing_defaults,
         preferred_print_provider=view.defaults.printify.preferred_print_provider,
     )
 
@@ -94,47 +74,25 @@ def _refusal(status: int, refusal: ShopSaveRefusal) -> JSONResponse:
     return JSONResponse(status_code=status, content=refusal.model_dump())
 
 
-@router.get("/connections", response_model=ShopConnectionsResponse)
-def read_connections(request: Request) -> ShopConnectionsResponse:
+@router.get("/connections", response_model=shop_settings.ShopConnections)
+def read_connections(request: Request) -> shop_settings.ShopConnections:
     workspace = app_state.workspace(request)
     clients = app_state.clients(request)
-    rows = shop_settings.shop_connections(
+    return shop_settings.shop_connections(
         workspace,
         etsy=clients.etsy_shop(workspace.root),
         printify=clients.printify(workspace),
     )
-    return ShopConnectionsResponse(
-        etsy=ConnectionRowBody(**asdict(rows.etsy)),
-        printify=ConnectionRowBody(**asdict(rows.printify)),
-    )
 
 
-@router.get("/lookups", response_model=ShopLookupsResponse)
-def read_lookups(request: Request) -> ShopLookupsResponse:
+@router.get("/lookups", response_model=shop_settings.ShopLookups)
+def read_lookups(request: Request) -> shop_settings.ShopLookups:
     """Fresh on every call: the page asks again when its window regains
     focus or the seller retries (ADR-0033 forbids a disk cache for Etsy's)."""
     workspace = app_state.workspace(request)
     clients = app_state.clients(request)
-    lookups = shop_settings.shop_lookups(
+    return shop_settings.shop_lookups(
         workspace,
         etsy=clients.etsy_listing(workspace.root),
         catalog=clients.catalog(workspace),
-    )
-    etsy = lookups.etsy
-    return ShopLookupsResponse(
-        etsy=EtsyLookupsBody(
-            available=etsy.available,
-            problem=etsy.problem,
-            production_partners=list(etsy.production_partners),
-            shipping_profiles=list(etsy.shipping_profiles),
-            return_policies=[
-                ReturnPolicyChoiceBody(terms=ReturnPolicyTermsBody(**p.terms), label=p.label)
-                for p in etsy.return_policies
-            ],
-        ),
-        printify=PrintifyLookupsBody(
-            available=lookups.printify.available,
-            problem=lookups.printify.problem,
-            print_providers=list(lookups.printify.print_providers),
-        ),
     )

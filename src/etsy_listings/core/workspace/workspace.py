@@ -460,7 +460,6 @@ class Workspace:
     follow_ups_sync_file = _at(layout.STATE_DIR, layout.FOLLOW_UPS_SYNC_FILE)
     schedule_file = _at(layout.STATE_DIR, layout.SCHEDULE_FILE)
     receipts_file = _at(layout.STATE_DIR, layout.RECEIPTS_FILE)
-    old_receipts_file = _at(layout.STATE_DIR, layout.OLD_RECEIPTS_FILE)
     intake_health_file = _at(layout.STATE_DIR, layout.INTAKE_HEALTH_FILE)
     extension_health_file = _at(layout.STATE_DIR, layout.EXTENSION_HEALTH_FILE)
     backup_rewrites_file = _at(layout.STATE_DIR, layout.BACKUP_REWRITES_FILE)

@@ -55,41 +55,47 @@ async function bodyOf(request: Request): Promise<unknown> {
 }
 
 /**
- * The server behind the generated client, for the length of one test. Each
- * request is recorded in `taken` and answered by the newest matching `on`
- * route, else by `otherwise`: a `Response` as it is, anything else as its
- * JSON. A request nothing answers gets a 500, so a test never reaches a real
- * server.
+ * The server behind the generated client and `fetch`, for the length of one
+ * test. Each request is recorded in `taken` as it is sent and answered by the
+ * newest matching `on` route, else by `otherwise`: a `Response` as it is,
+ * anything else as its JSON. A reply that throws fails the request the way a
+ * network error does. A request nothing answers gets a 500, so a test never
+ * reaches a real server.
  */
 export function fakeApi() {
   const routes: Route[] = [];
   let fallback: Reply | null = null;
   const taken: Taken[] = [];
-  const middleware: Middleware = {
-    async onRequest({ request }) {
-      const url = new URL(request.url);
-      const path = decodeURIComponent(url.pathname);
-      const entry: Taken = {
-        method: request.method,
-        path: url.pathname,
-        query: url.searchParams,
-        headers: request.headers,
-        cache: request.cache,
-        body: await bodyOf(request.clone()),
-      };
-      taken.push(entry);
-      for (const route of routes) {
-        const match = route.method === request.method ? route.pattern.exec(path) : null;
-        if (!match) continue;
-        const params = Object.fromEntries(route.names.map((name, i) => [name, match[i + 1] ?? ""]));
-        return asResponse(await route.reply({ ...entry, params }));
-      }
-      if (fallback) return asResponse(await fallback({ ...entry, params: {} }));
-      return Response.json({ detail: `unexpected ${request.method} ${path}` }, { status: 500 });
-    },
-  };
+  async function serve(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const path = decodeURIComponent(url.pathname);
+    const entry: Taken = {
+      method: request.method,
+      path: url.pathname,
+      query: url.searchParams,
+      headers: request.headers,
+      cache: request.cache,
+      body: undefined,
+    };
+    taken.push(entry);
+    entry.body = await bodyOf(request.clone());
+    for (const route of routes) {
+      const match = route.method === request.method ? route.pattern.exec(path) : null;
+      if (!match) continue;
+      const params = Object.fromEntries(route.names.map((name, i) => [name, match[i + 1] ?? ""]));
+      return asResponse(await route.reply({ ...entry, params }));
+    }
+    if (fallback) return asResponse(await fallback({ ...entry, params: {} }));
+    return Response.json({ detail: `unexpected ${request.method} ${path}` }, { status: 500 });
+  }
+  const middleware: Middleware = { onRequest: ({ request }) => serve(request) };
   api.use(middleware);
-  onTestFinished(() => api.eject(middleware));
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => serve(new Request(input, init));
+  onTestFinished(() => {
+    api.eject(middleware);
+    globalThis.fetch = realFetch;
+  });
   const server = {
     taken,
     on(method: Method, path: keyof paths, reply: Reply) {

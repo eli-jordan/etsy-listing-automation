@@ -25,6 +25,7 @@ from etsy_listings.core.conversations import (
 from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
 from etsy_listings.core.orders import (
     CustomPart,
+    Order,
     OrderStore,
     ReceiptFields,
     Variant,
@@ -429,3 +430,61 @@ def seed_panel_order(
     elif status == "proof_sent":
         seed.proof(receipt, "v1", 1)
     return workspace
+
+
+def take_in_custom_order(
+    store: OrderStore, receipt: int, *, at: datetime, buyer: str | None = "Lena"
+) -> None:
+    """A custom order on the fixture listing, taken in at ``at``, its photo check asked for."""
+    order = CustomPart(
+        receipt=receipt, listing=FIXTURE_LISTING, variant=Variant(colour="Ivory", size="M")
+    )
+    fields = ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name=buyer)
+    transitions.intake(store, order, at=at, fields=fields)
+    transitions.run_requested(store, receipt, job="photo-check", at=at)
+
+
+def custom_order_to_review(
+    store: OrderStore,
+    receipt: int,
+    *,
+    at: datetime,
+    model: str,
+    versions: int = 1,
+    buyer: str | None = "Lena",
+) -> None:
+    """A custom order whose photo passed and whose run made ``versions`` versions, the last
+    current, waiting on the seller's review."""
+    take_in_custom_order(store, receipt, at=at, buyer=buyer)
+    transitions.photo_checked(store, receipt, problem=None, at=at)
+    made = [Version(id=f"v{n}", model=model, made_at=at) for n in range(1, versions + 1)]
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": made}))
+    transitions.run_finished(store, receipt, at=at, current=made[-1].id)
+
+
+def send_proof(store: OrderStore, receipt: int, *, at: datetime) -> None:
+    settings = store.workspace.capture_settings().custom_designs
+    transitions.proof_sent(store, receipt, at=at, settings=settings)
+
+
+def ship_custom_order(store: OrderStore, receipt: int, *, at: datetime) -> None:
+    """A custom order waiting on the buyer approved, made on Printify and shipped at ``at``."""
+    settings = store.workspace.capture_settings().custom_designs
+    transitions.reply_classified(
+        store, receipt, classification="approval", at=at, settings=settings
+    )
+    transitions.print_file_ready(store, receipt, at=at)
+    transitions.printify_status(store, receipt, status="on_hold", printify_order_id="p1", at=at)
+    transitions.shipment(store, receipt, parcel=Parcel(carrier="USPS", number="9400"), at=at)
+
+
+def delivered_regular_order(store: OrderStore, receipt: int, *, at: datetime) -> None:
+    """A regular order for Sam, ordered eight days before ``at`` and delivered the day before."""
+    fields = ReceiptFields(
+        receipt=receipt,
+        ordered_at=at - timedelta(days=8),
+        buyer_first_name="Sam",
+        shipped_at=at - timedelta(days=5),
+        delivered_at=at - timedelta(days=1),
+    )
+    store.save(Order(**dict(fields)))

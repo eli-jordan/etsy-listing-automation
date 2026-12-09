@@ -30,8 +30,6 @@ from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
     Parcel,
-    ReceiptFields,
-    Variant,
     Version,
     transitions,
 )
@@ -39,8 +37,9 @@ from etsy_listings.core.orders.events import Drafted
 from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.builders import edit_listing
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import custom_order_to_review, send_proof, take_in_custom_order
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -65,12 +64,7 @@ def _settings(workspace: Workspace):
 
 def _taken_in(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    order = CustomPart(
-        receipt=RECEIPT, listing=FIXTURE_LISTING, variant=Variant(colour="Ivory", size="M")
-    )
-    fields = ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name="Lena")
-    transitions.intake(store, order, at=ORDERED, fields=fields)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
+    take_in_custom_order(store, RECEIPT, at=ORDERED)
     return store
 
 
@@ -80,17 +74,14 @@ def _photo_refused(workspace: Workspace) -> None:
 
 
 def _proof_ready(workspace: Workspace) -> OrderStore:
-    store = _taken_in(workspace)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
-    version = Version(id="v1", model=MODEL, made_at=ORDERED)
-    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
-    transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
+    store = OrderStore(workspace)
+    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL)
     return store
 
 
 def _proof_sent(workspace: Workspace) -> OrderStore:
     store = _proof_ready(workspace)
-    transitions.proof_sent(store, RECEIPT, at=ORDERED, settings=_settings(workspace))
+    send_proof(store, RECEIPT, at=ORDERED)
     return store
 
 

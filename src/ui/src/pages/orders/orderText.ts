@@ -1,7 +1,7 @@
-import type { OrderPage } from "../../api/orders";
+import type { CustomOrderPage } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
-type Order = OrderPage["order"];
+type Order = CustomOrderPage["custom"]["order"];
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

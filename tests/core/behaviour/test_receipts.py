@@ -35,19 +35,15 @@ from etsy_listings.core.follow_ups import (
     progress,
 )
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    Parcel,
-    ReceiptFields,
-    Variant,
-    Version,
     transitions,
 )
 from etsy_listings.core.orders.presentation import STAGES
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.builders import edit_listing
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import custom_order_to_review, send_proof, ship_custom_order
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -66,41 +62,14 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     """A custom order with its proof sent, waiting on the buyer's reply."""
     store = OrderStore(workspace)
     ordered = NOW - timedelta(days=6)
-    order = CustomPart(
-        receipt=RECEIPT,
-        listing=FIXTURE_LISTING,
-        variant=Variant(colour="Ivory", size="M"),
-    )
-    transitions.intake(
-        store,
-        order,
-        at=ordered,
-        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
-    )
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
-    store.update_custom(
-        RECEIPT,
-        lambda o: o.model_copy(
-            update={"versions": [Version(id="v1", model=MODEL, made_at=ordered)]}
-        ),
-    )
-    transitions.run_finished(store, RECEIPT, at=ordered, current="v1")
-    settings = workspace.capture_settings().custom_designs
-    transitions.proof_sent(store, RECEIPT, at=ordered, settings=settings)
+    custom_order_to_review(store, RECEIPT, at=ordered, model=MODEL)
+    send_proof(store, RECEIPT, at=ordered)
     return store
 
 
 def _shipped(workspace: Workspace) -> OrderStore:
     store = _proof_sent(workspace)
-    settings = workspace.capture_settings().custom_designs
-    at = NOW - timedelta(days=4)
-    transitions.reply_classified(
-        store, RECEIPT, classification="approval", at=at, settings=settings
-    )
-    transitions.print_file_ready(store, RECEIPT, at=at)
-    transitions.printify_status(store, RECEIPT, status="on_hold", printify_order_id="p1", at=at)
-    transitions.shipment(store, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=at)
+    ship_custom_order(store, RECEIPT, at=NOW - timedelta(days=4))
     return store
 
 

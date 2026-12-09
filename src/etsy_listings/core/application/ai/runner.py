@@ -52,7 +52,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 logger = logging.getLogger(__name__)
 
 KEPT_BRIEF = "You wrote the brief, so it was kept"
-KEPT_OWN_BRIEF = "You wrote the brief meanwhile, so yours was kept"
 NO_COMPARABLES = "No comparable listings found, even with filters relaxed"
 NOT_STARTED = "Not started"
 CANCELLED = "Cancelled"

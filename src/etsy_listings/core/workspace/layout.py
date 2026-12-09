@@ -99,9 +99,6 @@ SCHEDULE_FILE = "schedule.json"
 RECEIPTS_FILE = "receipts-sync.json"
 """Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
 asks Etsy only for what changed since."""
-OLD_RECEIPTS_FILE = "etsy-receipts.json"
-"""Inside :data:`STATE_DIR`: the custom intake's watermark before the one intake (ADR-0070),
-read once for the first run's starting point and then removed."""
 INTAKE_HEALTH_FILE = "intake-health.json"
 """Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
 last one did."""
@@ -136,8 +133,8 @@ PUSH_DIR = "push"
 """Inside :data:`STATE_DIR` (ADR-0072): the server's VAPID key, the devices that receive push
 notifications, and what was last pushed."""
 MIGRATIONS_DIR = "migrations"
-"""Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
-rewrote, one folder per run, so the run can be undone by hand."""
+"""Inside :data:`STATE_DIR`: a copy of every file a retired one-off migration rewrote, one folder
+per run (ADR-0073); retention still clears a buyer's files from them."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"

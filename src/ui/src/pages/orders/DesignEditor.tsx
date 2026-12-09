@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ZoomImage } from "../../components/ZoomImage";
 import {
   orderImageUrl,
-  type OrderPage,
+  type CustomOrderPage,
   type StartRun,
   startDesignRun,
   styleReferenceUrl,
@@ -19,19 +19,21 @@ type Job = StartRun["job"];
 
 /** The run's starting models: an edit keeps the current version's model when the listing
  * still allows it; Generate new may use them all. */
-function startingModels(page: OrderPage, job: Job): string[] {
-  const listed = page.editor.models.map((m) => m.id);
-  const current = page.order.versions.find((v) => v.id === page.order.current_version);
+function startingModels(page: CustomOrderPage, job: Job): string[] {
+  const listed = page.custom.editor.models.map((m) => m.id);
+  const current = page.custom.order.versions.find(
+    (v) => v.id === page.custom.order.current_version,
+  );
   return job === "edit" && current && listed.includes(current.model) ? [current.model] : listed;
 }
 
-function startingGenerations(page: OrderPage, job: Job): number {
-  return Math.min(job === "edit" ? 2 : 4, page.editor.max_generations);
+function startingGenerations(page: CustomOrderPage, job: Job): number {
+  return Math.min(job === "edit" ? 2 : 4, page.custom.editor.max_generations);
 }
 
 /** The most a run can cost: every generation on the dearest model ticked. */
-function mostSpend(page: OrderPage, models: string[], generations: number): string {
-  const costs = page.editor.models
+function mostSpend(page: CustomOrderPage, models: string[], generations: number): string {
+  const costs = page.custom.editor.models
     .filter((m) => models.includes(m.id))
     .map((m) => Number(m.cost ?? 0));
   return (Math.max(0, ...costs) * generations).toFixed(2);
@@ -40,21 +42,21 @@ function mostSpend(page: OrderPage, models: string[], generations: number): stri
 /** interactions, *Design editor*: tells the design agent what to do. The job, the seller's
  * notes, the listing's models and a budget go to a headless run, or open the same skill in
  * T3 Code to work on it interactively. Either way new versions land in the strip. */
-export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions }) {
-  const { order } = page;
+export function DesignEditor({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
+  const { order } = page.custom;
   const hasCurrent = order.current_version !== null;
   const [job, setJob] = useState<Job>(hasCurrent ? "edit" : "generate");
-  const [notes, setNotes] = useState(page.change_request);
+  const [notes, setNotes] = useState(page.custom.change_request);
   const [models, setModels] = useState(() => startingModels(page, job));
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));
   const [refusal, setRefusal] = useState("");
   const [sending, setSending] = useState(false);
-  const { tools, version_labels: labels } = page.presentation;
+  const { tools, version_labels: labels } = page.custom.presentation;
   const locked = tools.design_lock;
   const step = workingStep(page);
   const blocked = locked !== null || !(job === "edit" ? tools.can_edit : tools.can_generate);
   const spend = mostSpend(page, models, generations);
-  const thread = page.thread;
+  const thread = page.custom.thread;
 
   function choose(next: Job) {
     setJob(next);
@@ -135,7 +137,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
         <div className="oxd-run-opts">
           <fieldset className="ox-models">
             <legend>Models · from the listing</legend>
-            {page.editor.models.map((m) => (
+            {page.custom.editor.models.map((m) => (
               <label key={m.id} className="ox-model">
                 <input
                   type="checkbox"
@@ -167,11 +169,14 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
                 type="number"
                 aria-label="Generations"
                 min={1}
-                max={page.editor.max_generations}
+                max={page.custom.editor.max_generations}
                 value={generations}
                 onChange={(e) =>
                   setGenerations(
-                    Math.min(page.editor.max_generations, Math.max(1, Number(e.target.value) || 1)),
+                    Math.min(
+                      page.custom.editor.max_generations,
+                      Math.max(1, Number(e.target.value) || 1),
+                    ),
                   )
                 }
               />
@@ -237,11 +242,11 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
 
 /** What the agent works from: the buyer's photo, the listing's style reference and what the
  * buyer said after ordering, with their text answers. */
-function Context({ page }: { page: OrderPage }) {
-  const { order } = page;
+function Context({ page }: { page: CustomOrderPage }) {
+  const { order } = page.custom;
   const photo = buyerPhoto(order);
   const said = page.entries.filter((e) => e.kind === "buyer_message" && !e.at_checkout);
-  const texts = page.questions.filter((q) => q.type === "text");
+  const texts = page.custom.questions.filter((q) => q.type === "text");
   return (
     <div className="ox-refs">
       <figure>
@@ -255,7 +260,7 @@ function Context({ page }: { page: OrderPage }) {
         <figcaption>Buyer photo</figcaption>
       </figure>
       <figure>
-        {page.editor.style_reference ? (
+        {page.custom.editor.style_reference ? (
           <ZoomImage full={styleReferenceUrl(order.receipt)} label="the listing's style reference">
             <img
               src={styleReferenceUrl(order.receipt)}

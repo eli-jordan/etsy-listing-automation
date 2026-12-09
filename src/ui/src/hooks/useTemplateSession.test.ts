@@ -1,17 +1,14 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import type { Middleware } from "openapi-fetch";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../api/client";
-import type { MaskEdit, MaskOperation, Preparation, PreparationJob } from "../api/preparation";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MaskEdit, MaskOperation } from "../api/preparation";
+import { calibratorServer, MODIFIED_AT, preparationJob } from "../test/calibratorServer";
 import { controlledClock } from "../test/clock";
-import { deferred, must } from "../test/helpers";
-import { MARIGOLD, PHOTO_WARP as PHOTO_WARP_RENDERER, READY, SINGLE } from "../test/marigold";
+import { deferred } from "../test/helpers";
+import { MARIGOLD, PHOTO_WARP as PHOTO_WARP_RENDERER, SINGLE } from "../test/marigold";
 import type { TemplateConfigState } from "../types";
 import { AUTOSAVE_DEBOUNCE_MS } from "./writeLoop";
 import { useTemplateRename } from "./useTemplateRename";
 import { useTemplateSession } from "./useTemplateSession";
-
-const MODIFIED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
 
 const PHOTO_WARP: TemplateConfigState = {
   ...SINGLE,
@@ -28,102 +25,12 @@ function stroke(x: number): MaskOperation {
   return { type: "stroke", mode: "mask", diameter_px: 12, points: [[x, x]] };
 }
 
-function job(over: Partial<PreparationJob> = {}): PreparationJob {
-  return {
-    id: "job-1",
-    template: "tee",
-    kind: "prepare",
-    phase: "queued",
-    step: "queued",
-    elapsed: 0,
-    placements_completed: 0,
-    config_revision: "r1",
-    placements_total: 1,
-    error: null,
-    last_event_sequence: 0,
-    queue_position: 1,
-    engine_version: null,
-    waiting_for_backup: false,
-    ...over,
-  };
-}
-
-/** The template endpoints as the server keeps them: a template.yaml per
- * name with a revision that every accepted PUT advances, and `If-Match`
- * checked against it. Requests reach it through the generated client's own
- * middleware, so the session runs its real HTTP functions against real
- * `Response`s. */
-class FakeServer {
-  disk = new Map<string, { config: TemplateConfigState; revision: string }>();
-  preparation: Omit<Preparation, "template"> = { ...READY, config_revision: "r1" };
-  /** What each PUT carried, in arrival order. */
-  puts: { name: string; ifMatch: string | null; body: Record<string, unknown> }[] = [];
-  log: string[] = [];
-  jobs: Record<string, unknown>[] = [];
-  /** Answers a PUT instead of the default; return undefined to fall through. */
-  onPut: ((name: string) => Promise<Response | undefined> | Response | undefined) | null = null;
-  private writes = 0;
-
-  middleware: Middleware = {
-    onRequest: async ({ request }) => {
-      const path = decodeURIComponent(new URL(request.url).pathname);
-      const config = /^\/api\/templates\/(.+)\/config$/.exec(path);
-      const preparation = /^\/api\/templates\/(.+)\/preparation$/.exec(path);
-      const rename = /^\/api\/templates\/(.+)\/rename$/.exec(path);
-      this.log.push(`${request.method} ${path}`);
-      if (config && request.method === "GET") return this.read(must(config[1]));
-      if (config && request.method === "PUT") return this.write(must(config[1]), request);
-      if (rename && request.method === "POST")
-        return Response.json({ name: "renamed-tee", updated: [], unresolved: [] });
-      if (preparation)
-        return Response.json({ ...this.preparation, template: must(preparation[1]) });
-      if (request.method === "DELETE" && path === "/api/preparation/jobs/job-1")
-        return Response.json(job({ phase: "cancelled" }));
-      if (path === "/api/preparation/jobs") {
-        const body = (await request.json()) as Record<string, unknown>;
-        this.jobs.push(body);
-        return Response.json(job({ config_revision: String(body.config_revision) }), {
-          status: 202,
-        });
-      }
-      return Response.json({ detail: "unexpected " + path }, { status: 500 });
-    },
-  };
-
-  private read(name: string): Response {
-    const stored = this.disk.get(name);
-    if (!stored) return Response.json({ detail: "no template.yaml" }, { status: 404 });
-    return Response.json(stored.config, {
-      headers: { ETag: `"${stored.revision}"`, "Last-Modified": MODIFIED_AT },
-    });
-  }
-
-  private async write(name: string, request: Request): Promise<Response> {
-    const ifMatch = request.headers.get("If-Match");
-    const body = (await request.json()) as { config: TemplateConfigState };
-    this.puts.push({ name, ifMatch, body });
-    const override = await this.onPut?.(name);
-    if (override) return override;
-    const stored = this.disk.get(name);
-    if (!stored || ifMatch?.replace(/"/g, "") !== stored.revision)
-      return Response.json({ detail: "stale" }, { status: 412 });
-    const revision = `${name}-w${++this.writes}`;
-    this.disk.set(name, { config: body.config, revision });
-    return Response.json(body.config, { headers: { ETag: `"${revision}"` } });
-  }
-}
-
-let server: FakeServer;
+let server: ReturnType<typeof calibratorServer>;
 
 beforeEach(() => {
-  server = new FakeServer();
+  server = calibratorServer();
   server.disk.set("tee", { config: PHOTO_WARP, revision: "r1" });
   server.disk.set("shirt", { config: PHOTO_WARP, revision: "s1" });
-  api.use(server.middleware);
-});
-
-afterEach(() => {
-  api.eject(server.middleware);
 });
 
 function open(name: string | null = "tee", onCatalogChanged = vi.fn()) {
@@ -162,9 +69,9 @@ describe("useTemplateSession", () => {
   });
 
   it("reports a document that cannot be read as an error", async () => {
-    server.middleware.onRequest = () => {
+    server.on("GET", "/api/templates/{name}/config", () => {
       throw new TypeError("network");
-    };
+    });
     const { result } = open();
 
     await waitFor(() => expect(result.current.load).toBe("error"));
@@ -303,12 +210,12 @@ describe("useTemplateSession", () => {
     act(() => void result.current.flush());
     await waitFor(() => expect(server.puts).toHaveLength(1));
 
-    server.log.length = 0;
+    const sent = server.taken.length;
     act(() => result.current.reload());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve));
     });
-    expect(server.log).toEqual([]);
+    expect(server.taken.slice(sent)).toEqual([]);
 
     landed.resolve(undefined);
     await waitFor(() => expect(result.current.load).toBe("ready"));
@@ -327,8 +234,8 @@ describe("useTemplateSession", () => {
     await waitFor(() => expect(result.current.load).toBe("ready"));
     expect(server.disk.get("tee")?.config).toEqual(edited(PHOTO_WARP, 3));
     expect(server.puts[0]?.ifMatch).toBe('"r1"');
-    expect(server.log.indexOf("PUT /api/templates/tee/config")).toBeLessThan(
-      server.log.lastIndexOf("GET /api/templates/shirt/config"),
+    expect(server.log().indexOf("PUT /api/templates/tee/config")).toBeLessThan(
+      server.log().lastIndexOf("GET /api/templates/shirt/config"),
     );
     expect(result.current.calibrationRevision).toBe("s1");
     expect(result.current.dirty).toBe(false);
@@ -531,7 +438,7 @@ describe("useTemplateSession", () => {
       server.disk.set("tee", { config: SINGLE, revision: "r1" });
       const { result } = await opened();
       await waitFor(() => expect(result.current.preparation).not.toBeNull());
-      const reads = () => server.log.filter((line) => line.endsWith("/preparation")).length;
+      const reads = () => server.log().filter((line) => line.endsWith("/preparation")).length;
       const before = reads();
 
       act(() => result.current.setPreviewPending(true));
@@ -579,7 +486,7 @@ describe("useTemplateSession", () => {
       const clock = controlledClock();
       const { result } = await opened();
       await waitFor(() => expect(result.current.preparation).not.toBeNull());
-      const reads = () => server.log.filter((line) => line.endsWith("/preparation")).length;
+      const reads = () => server.log().filter((line) => line.endsWith("/preparation")).length;
       const before = reads();
 
       act(() => result.current.update(labelled(["cosy"])));
@@ -666,8 +573,8 @@ describe("useTemplateSession", () => {
       await act(() => result.current.prepare());
 
       expect(server.puts).toHaveLength(1);
-      expect(server.log.indexOf("PUT /api/templates/tee/config")).toBeLessThan(
-        server.log.indexOf("POST /api/preparation/jobs"),
+      expect(server.log().indexOf("PUT /api/templates/tee/config")).toBeLessThan(
+        server.log().indexOf("POST /api/preparation/jobs"),
       );
       expect(server.jobs).toEqual([
         expect.objectContaining({ template: "tee", action: "prepare", config_revision: "r1" }),
@@ -722,7 +629,7 @@ describe("useTemplateSession", () => {
     it("names the previous job when retrying", async () => {
       server.preparation = {
         ...server.preparation,
-        latest_job: job({ id: "failed", phase: "failed" }),
+        latest_job: preparationJob({ id: "failed", phase: "failed" }),
       };
       const { result } = await opened();
 
@@ -732,13 +639,16 @@ describe("useTemplateSession", () => {
     });
 
     it("cancels the active job", async () => {
-      server.preparation = { ...server.preparation, active_job: job({ phase: "running" }) };
+      server.preparation = {
+        ...server.preparation,
+        active_job: preparationJob({ phase: "running" }),
+      };
       const { result } = await opened();
       await waitFor(() => expect(result.current.preparation?.active_job).not.toBeNull());
 
       await act(() => result.current.cancelPreparation());
 
-      expect(server.log).toContain("DELETE /api/preparation/jobs/job-1");
+      expect(server.log()).toContain("DELETE /api/preparation/jobs/job-1");
       expect(result.current.preparationError).toBe("");
     });
   });
@@ -753,7 +663,7 @@ describe("useTemplateSession", () => {
       server.preparation = {
         ...server.preparation,
         config_revision: "prepared",
-        latest_job: job({ phase: "completed", config_revision: "prepared" }),
+        latest_job: preparationJob({ phase: "completed", config_revision: "prepared" }),
       };
       act(() => hook.result.current.reloadPreparation());
       await waitFor(() =>
@@ -793,7 +703,11 @@ describe("useTemplateSession", () => {
       server.preparation = {
         ...server.preparation,
         config_revision: "prepared",
-        latest_job: job({ id: "other-tab", phase: "completed", config_revision: "prepared" }),
+        latest_job: preparationJob({
+          id: "other-tab",
+          phase: "completed",
+          config_revision: "prepared",
+        }),
       };
       act(() => result.current.reloadPreparation());
       await waitFor(() => expect(result.current.preparation?.config_revision).toBe("prepared"));
@@ -825,7 +739,7 @@ describe("useTemplateRename", () => {
 
     await act(() => result.current.rename.commit("renamed-tee"));
 
-    expect(server.log).not.toContain("POST /api/templates/tee/rename");
+    expect(server.log()).not.toContain("POST /api/templates/tee/rename");
     expect(onRenamed).not.toHaveBeenCalled();
     expect(result.current.rename.refusal).toEqual({
       name: "renamed-tee",

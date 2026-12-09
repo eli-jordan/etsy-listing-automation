@@ -23,6 +23,7 @@ from etsy_listings.core.application.ai.events import (
     TerminalPhase,
     WorkflowStep,
 )
+from etsy_listings.core.application.event_log import EventLog
 from etsy_listings.core.application.job_gate import Ticket
 
 StopReason = Literal["cancelled", "timeout", "shutdown", "deploy"]
@@ -41,10 +42,7 @@ def _now() -> datetime:
 
 
 @dataclass(eq=False)
-class AiRun:
-    """``condition`` is the lock the run's thread appends under and the SSE
-    route waits on."""
-
+class AiRun(EventLog[AnyAiRunEvent]):
     id: str
     listing: str
     draft_brief: bool
@@ -52,10 +50,8 @@ class AiRun:
     created_at: datetime = field(default_factory=_now)
     started_at: datetime | None = None
     finished_at: datetime | None = None
-    events: list[AnyAiRunEvent] = field(default_factory=list)
     cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
     stop_reason: StopReason | None = None
-    condition: threading.Condition = field(default_factory=threading.Condition, repr=False)
     on_finish: tuple[FinishListener, ...] = field(default=(), repr=False)
     """Called outside ``condition``: a listener takes the batch store's lock,
     and a request holding that may be reading this run."""
@@ -102,13 +98,11 @@ class AiRun:
 
     def emit(self, make_event: Callable[[int], AnyAiRunEvent]) -> None:
         with self.condition:
-            event = make_event(len(self.events) + 1)
-            self.events.append(event)
+            event = self._append_locked(make_event)
             if isinstance(event, AiStepEvent):
                 self._steps[event.id] = WorkflowStep(
                     id=event.id, state=event.state, detail=event.detail
                 )
-            self.condition.notify_all()
 
     def step(self, step: StepId, state: StepState, detail: str | None = None) -> None:
         self.emit(lambda seq: AiStepEvent(seq=seq, id=step, state=state, detail=detail))
@@ -147,16 +141,6 @@ class AiRun:
         if held:
             self.finish("cancelled")
         return True
-
-    def wait_for_events(
-        self, after_seq: int, *, timeout: float
-    ) -> tuple[list[AnyAiRunEvent], bool]:
-        with self.condition:
-            pending = self.events[after_seq:]
-            if not pending and not self.finished:
-                self.condition.wait(timeout=timeout)
-                pending = self.events[after_seq:]
-            return pending, not pending and self.finished
 
 
 @dataclass(frozen=True)

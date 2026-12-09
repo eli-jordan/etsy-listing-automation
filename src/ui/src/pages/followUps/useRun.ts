@@ -1,20 +1,20 @@
 import { useState } from "react";
-import type { FollowUpRow } from "../../api/followUps";
+import type { OrderPage } from "../../api/orders";
 import { announceOrdersChanged } from "../orders/useOrderList";
 
-export type Run = (action: () => Promise<FollowUpRow>) => void;
+export type Run = (action: () => Promise<OrderPage>) => void;
 
-/** Runs a follow-up action, then hands the order the server answers with to `onChange` and
+/** Runs a follow-up action, then hands the order page the server answers with to `onChange` and
  * tells the Orders list it changed. */
-export function useRun(onChange?: (row: FollowUpRow) => void) {
+export function useRun(onChange?: (page: OrderPage) => void) {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState("");
   const run: Run = (action) => {
     setBusy(true);
     setRefusal("");
     action()
-      .then((row) => {
-        onChange?.(row);
+      .then((page) => {
+        onChange?.(page);
         announceOrdersChanged();
       })
       .catch((failure: unknown) =>

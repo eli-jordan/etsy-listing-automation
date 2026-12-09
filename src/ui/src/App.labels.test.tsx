@@ -1,40 +1,24 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalibratorPage } from "./App";
-import * as calibrator from "./api/calibrator";
-import * as prep from "./api/preparation";
 import { AUTOSAVE_DEBOUNCE_MS } from "./hooks/writeLoop";
 import { PREVIEW_DEBOUNCE_MS } from "./hooks/usePreview";
+import { calibratorServer, summary } from "./test/calibratorServer";
 import { controlledClock } from "./test/clock";
-import { deferred } from "./test/helpers";
+import { deferred, must } from "./test/helpers";
 import { READY, SINGLE } from "./test/marigold";
 import type { TemplateConfigState, TemplateSummary } from "./types";
 
 const READ = "sha256:read";
-const SAVED = "sha256:saved";
 
-function summary(over: Partial<TemplateSummary> = {}): TemplateSummary {
-  return {
-    name: "tee",
-    kind: "single",
-    colours: [],
-    photos: [],
-    has_config: true,
-    labels: [],
-    status: "calibrated",
-    status_reason: null,
-    width: 400,
-    height: 200,
-    ...over,
-  };
+function tee(over: Partial<TemplateSummary> = {}): TemplateSummary {
+  return summary({ name: "tee", kind: "single", colours: [], width: 400, height: 200, ...over });
 }
 
+let server: ReturnType<typeof calibratorServer>;
+
 function opening(config: TemplateConfigState) {
-  vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-    config,
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: READ,
-  });
+  server.disk.set("tee", { config, revision: READ });
 }
 
 function bar() {
@@ -53,53 +37,35 @@ async function addLabel(text: string) {
   fireEvent.keyDown(field, { key: "Enter" });
 }
 
-function previews(scale: "editor" | "full") {
-  return vi.mocked(calibrator.renderPreview).mock.calls.filter((call) => call[3] === scale);
+/** How many requests went to paths ending `suffix`. */
+function sent(suffix: string) {
+  return server.log().filter((line) => line.endsWith(suffix)).length;
+}
+
+/** Previews answer once `frame` settles. */
+function holdingPreviews() {
+  const frame = deferred<undefined>();
+  server.on("POST", "/api/templates/{name}/preview", async () => {
+    await frame.promise;
+    return new Response(new Blob(["png"]));
+  });
+  return frame;
 }
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary()]);
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
-  vi.spyOn(calibrator, "getPositionedListings").mockResolvedValue([]);
-  vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-  vi.spyOn(calibrator, "getTemplateConfig");
+  server = calibratorServer([tee()]);
   opening(SINGLE);
-  vi.spyOn(calibrator, "saveTemplateConfig").mockImplementation(async (_name, config) => ({
-    config,
-    revision: SAVED,
-  }));
-  vi.spyOn(prep, "getPreparation").mockResolvedValue({ ...READY, config_revision: READ });
-  vi.spyOn(prep, "getRuntime").mockResolvedValue({
-    available: true,
-    problem: null,
-    engine_version: "engine",
-    required_engine: "engine",
-    installation_id: "installed",
-    max_num_inference_steps: 50,
-    max_ensemble_size: 10,
-    max_image_dimension: 4096,
-    update_available: false,
-  });
-  vi.spyOn(prep, "listPreparationJobs").mockResolvedValue([]);
-  vi.spyOn(prep, "getMaskHistory").mockResolvedValue({
-    checksum: "mask",
-    undo_count: 0,
-    strokes: [],
-  });
+  server.preparation = { ...READY, config_revision: READ };
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
 describe("the Labels bar", () => {
   it("stays hidden until the template has a kind", async () => {
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([
-      summary({ kind: null, has_config: false, status: "needs-calibration" }),
-    ]);
-    vi.mocked(calibrator.getTemplateConfig).mockResolvedValue(null);
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue([]);
+    server.templates = [tee({ kind: null, has_config: false, status: "needs-calibration" })];
+    server.disk.clear();
 
     render(<CalibratorPage />);
 
@@ -108,8 +74,8 @@ describe("the Labels bar", () => {
   });
 
   it("says why a template cannot be read, rather than offering a kind", async () => {
-    vi.mocked(calibrator.getTemplateConfig).mockRejectedValue(
-      new calibrator.CalibratorApiError("needs repair: the last save did not finish"),
+    server.on("GET", "/api/templates/{name}/config", () =>
+      Response.json({ detail: "needs repair: the last save did not finish" }, { status: 409 }),
     );
 
     render(<CalibratorPage />);
@@ -131,10 +97,7 @@ describe("the Labels bar", () => {
   });
 
   it("suggests labels from the catalog", async () => {
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([
-      summary(),
-      summary({ name: "other", labels: ["theme:christmas"] }),
-    ]);
+    server.templates = [tee(), tee({ name: "other", labels: ["theme:christmas"] })];
     render(<CalibratorPage />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Add label" }));
@@ -146,7 +109,7 @@ describe("the Labels bar", () => {
     const clock = controlledClock();
     render(<CalibratorPage />);
     await addLabel("cosy");
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([summary({ labels: ["cosy"] })]);
+    server.templates = [tee({ labels: ["cosy"] })];
 
     expect(bar().queryByText("cosy")).not.toBeInTheDocument();
     expect(header().getByRole("status")).toHaveTextContent("Saving…");
@@ -154,13 +117,13 @@ describe("the Labels bar", () => {
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
     await waitFor(() => expect(bar().getByText("cosy")).toBeInTheDocument());
-    expect(calibrator.saveTemplateConfig).toHaveBeenCalledTimes(1);
-    expect(calibrator.saveTemplateConfig).toHaveBeenCalledWith(
-      "tee",
-      { ...SINGLE, labels: ["cosy"] },
-      [],
-      READ,
-    );
+    expect(server.puts).toEqual([
+      {
+        name: "tee",
+        ifMatch: `"${READ}"`,
+        body: expect.objectContaining({ config: { ...SINGLE, labels: ["cosy"] }, mask_edits: [] }),
+      },
+    ]);
     await waitFor(() =>
       expect(within(screen.getByRole("navigation")).getByText("cosy")).toBeInTheDocument(),
     );
@@ -179,9 +142,7 @@ describe("the Labels bar", () => {
   });
 
   it("leaves chips as they were on a failed save, with the error beside the bar", async () => {
-    const write = vi
-      .mocked(calibrator.saveTemplateConfig)
-      .mockRejectedValue(new calibrator.CalibratorApiError("could not save template.yaml"));
+    server.onPut = () => Response.json({ detail: "boom" }, { status: 500 });
     const clock = controlledClock();
     render(<CalibratorPage />);
     await addLabel("cosy");
@@ -193,7 +154,7 @@ describe("the Labels bar", () => {
     );
     expect(bar().queryByText("cosy")).not.toBeInTheDocument();
 
-    write.mockImplementation(async (_name, config) => ({ config, revision: SAVED }));
+    server.onPut = null;
     await addLabel("warm");
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
@@ -203,9 +164,7 @@ describe("the Labels bar", () => {
   });
 
   it("offers today's Reload template for a conflict, which discards the draft", async () => {
-    vi.mocked(calibrator.saveTemplateConfig).mockRejectedValue(
-      new calibrator.TemplateConflictError(),
-    );
+    server.onPut = () => Response.json({ detail: "stale" }, { status: 412 });
     const clock = controlledClock();
     render(<CalibratorPage />);
     await addLabel("cosy");
@@ -216,15 +175,13 @@ describe("the Labels bar", () => {
       expect(bar().getByRole("alert")).toHaveTextContent("Template changed elsewhere."),
     );
     fireEvent.click(screen.getByRole("button", { name: "Reload template" }));
-    await waitFor(() => expect(calibrator.getTemplateConfig).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(sent("/tee/config")).toBe(3)); // read, refused PUT, read
     await screen.findByRole("group", { name: "Labels" });
     expect(bar().queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("says nothing beside the bar when a save of something else fails", async () => {
-    vi.mocked(calibrator.saveTemplateConfig).mockRejectedValue(
-      new calibrator.CalibratorApiError("could not save template.yaml"),
-    );
+    server.onPut = () => Response.json({ detail: "boom" }, { status: 500 });
     const clock = controlledClock();
     render(<CalibratorPage />);
     const texture = await screen.findByLabelText("Fabric texture");
@@ -246,9 +203,9 @@ describe("a label save and the calibrator's preview", () => {
     opening({ ...SINGLE, labels: ["cosy"] });
     render(<CalibratorPage />);
 
-    await waitFor(() => expect(previews("editor")).toHaveLength(1));
+    await waitFor(() => expect(server.previews("editor")).toHaveLength(1));
 
-    expect(previews("editor")[0]?.[1]).toMatchObject({
+    expect(server.previews("editor")[0]).toMatchObject({
       calibration_revision: READ,
       labels: ["cosy"],
     });
@@ -260,9 +217,9 @@ describe("a label save and the calibrator's preview", () => {
     await screen.findByRole("group", { name: "Labels" });
     await clock.advance(PREVIEW_DEBOUNCE_MS);
     fireEvent.click(screen.getByRole("tab", { name: "Preview" }));
-    await waitFor(() => expect(previews("full")).toHaveLength(1));
-    expect(previews("editor")).toHaveLength(1);
-    const reads = vi.mocked(prep.getPreparation).mock.calls.length;
+    await waitFor(() => expect(server.previews("full")).toHaveLength(1));
+    expect(server.previews("editor")).toHaveLength(1);
+    const reads = sent("/preparation");
 
     await addLabel("cosy");
     await clock.advance(PREVIEW_DEBOUNCE_MS);
@@ -271,44 +228,44 @@ describe("a label save and the calibrator's preview", () => {
     await clock.advance(PREVIEW_DEBOUNCE_MS);
 
     expect(screen.queryByText(/Waiting for current calibration status/)).not.toBeInTheDocument();
-    expect(prep.getPreparation).toHaveBeenCalledTimes(reads);
+    expect(sent("/preparation")).toBe(reads);
 
     // Any later read reports the revision the label save moved the file to.
-    vi.mocked(prep.getPreparation).mockResolvedValue({ ...READY, config_revision: SAVED });
+    server.preparation = { ...READY, config_revision: must(server.disk.get("tee")).revision };
     await act(async () => window.dispatchEvent(new Event("focus")));
-    await waitFor(() => expect(prep.getPreparation).toHaveBeenCalledTimes(reads + 1));
+    await waitFor(() => expect(sent("/preparation")).toBe(reads + 1));
     await clock.advance(PREVIEW_DEBOUNCE_MS);
 
     expect(screen.queryByText(/Waiting for current calibration status/)).not.toBeInTheDocument();
-    expect(previews("editor")).toHaveLength(1);
-    expect(previews("full")).toHaveLength(1);
+    expect(server.previews("editor")).toHaveLength(1);
+    expect(server.previews("full")).toHaveLength(1);
   });
 
   it("keeps the frame already on the way when the save lands first", async () => {
-    const frame = deferred<string>();
-    vi.mocked(calibrator.renderPreview).mockReturnValue(frame.promise);
+    const frame = holdingPreviews();
+    vi.mocked(URL.createObjectURL).mockReturnValueOnce("blob:frame");
     const clock = controlledClock();
     render(<CalibratorPage />);
     await screen.findByRole("group", { name: "Labels" });
     await clock.advance(PREVIEW_DEBOUNCE_MS);
-    expect(previews("editor")).toHaveLength(1);
+    expect(server.previews("editor")).toHaveLength(1);
 
     await addLabel("cosy");
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    expect(calibrator.saveTemplateConfig).not.toHaveBeenCalled();
+    expect(server.puts).toEqual([]);
 
-    await act(async () => frame.resolve("blob:frame"));
+    frame.resolve(undefined);
+    await waitFor(() => expect(URL.createObjectURL).toHaveReturnedWith("blob:frame"));
     await clock.advance(0);
     await waitFor(() => expect(bar().getByText("cosy")).toBeInTheDocument());
     await clock.advance(PREVIEW_DEBOUNCE_MS);
 
-    expect(previews("editor")).toHaveLength(1);
+    expect(server.previews("editor")).toHaveLength(1);
     expect(screen.getByAltText("Rendered preview")).toHaveAttribute("src", "blob:frame");
   });
 
   it("keeps the status on show while a pending preview holds the save", async () => {
-    const frame = deferred<string>();
-    vi.mocked(calibrator.renderPreview).mockReturnValue(frame.promise);
+    const frame = holdingPreviews();
     const clock = controlledClock();
     render(<CalibratorPage />);
     await screen.findByRole("group", { name: "Labels" });
@@ -317,11 +274,12 @@ describe("a label save and the calibrator's preview", () => {
     await addLabel("cosy");
     await clock.advance(AUTOSAVE_DEBOUNCE_MS * 3);
 
-    expect(calibrator.saveTemplateConfig).not.toHaveBeenCalled();
+    expect(server.puts).toEqual([]);
     expect(header().getByRole("status")).toHaveTextContent("Saving…");
     expect(bar().queryByText("cosy")).not.toBeInTheDocument();
 
-    await act(async () => frame.resolve("blob:frame"));
+    frame.resolve(undefined);
+    await waitFor(() => expect(server.puts).toHaveLength(1));
     await clock.advance(0);
     await waitFor(() => expect(bar().getByText("cosy")).toBeInTheDocument());
     expect(header().getByRole("status")).toHaveTextContent(/^Saved/);

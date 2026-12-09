@@ -29,7 +29,7 @@ from etsy_listings.core.config.template_positions import BoxPosition, PlacementP
 from etsy_listings.core.orders.events import EventBody, EventKind, read_body
 
 SCHEMA = 2
-"""Schema 1 was a custom order alone; ``etsy-listings migrate orders`` rewrites it (ADR-0070)."""
+"""Schema 1 was a custom order alone, rewritten by a retired migration (ADR-0070, ADR-0073)."""
 
 Status = Literal[
     "paid",

@@ -5,6 +5,9 @@ import { type EventStreamHandle, type EventStreamOptions, openEventStream } from
 export type OrderList = components["schemas"]["OrderList"];
 export type OrderRow = components["schemas"]["OrderRow"];
 export type OrderPage = components["schemas"]["OrderPage"];
+/** A custom order's page: one whose custom part is there. */
+export type CustomOrderPage = OrderPage & { custom: NonNullable<OrderPage["custom"]> };
+export const isCustomOrder = (page: OrderPage): page is CustomOrderPage => page.custom !== null;
 export type OrderEvent = components["schemas"]["OrderEvent"];
 export type OrderRun = components["schemas"]["OrderRun"];
 export type OrderMockup = components["schemas"]["OrderMockup"];

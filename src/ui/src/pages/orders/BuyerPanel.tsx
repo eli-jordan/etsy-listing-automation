@@ -1,19 +1,19 @@
 import { Link } from "react-router-dom";
-import { orderImageUrl, type OrderPage } from "../../api/orders";
+import { orderImageUrl, type CustomOrderPage } from "../../api/orders";
 import { ZoomImage } from "../../components/ZoomImage";
 import { useNow } from "../../hooks/useNow";
 import { buyerName, buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
 
 /** What the buyer gave: their photo and each answer under the listing's question. */
-export function BuyerPanel({ page }: { page: OrderPage }) {
-  const { order } = page;
+export function BuyerPanel({ page }: { page: CustomOrderPage }) {
+  const { order } = page.custom;
   const now = useNow();
   const photo = buyerPhoto(order);
   const removed = removedNote(order);
-  const asked = new Set(page.questions.map((question) => question.id));
+  const asked = new Set(page.custom.questions.map((question) => question.id));
   const unknown = Object.keys(order.answers).filter((id) => !asked.has(id));
   const texts = [
-    ...page.questions.filter((question) => question.type !== "photo"),
+    ...page.custom.questions.filter((question) => question.type !== "photo"),
     ...unknown
       .filter((id) => !isPhotoAnswer(order.answers[id] ?? ""))
       .map((id) => ({ id, label: id })),
