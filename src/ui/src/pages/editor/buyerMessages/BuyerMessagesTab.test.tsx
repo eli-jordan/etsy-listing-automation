@@ -3,6 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing } from "../../../api/customListings";
 import * as api from "../../../api/listingMessages";
+import * as files from "../../../api/messageFiles";
 import type { ListingBuyerMessages, MessageFile, MessageKind } from "../../../api/listingMessages";
 import { must } from "../../../test/helpers";
 import { listingDetail } from "../../../test/listings";
@@ -278,7 +279,7 @@ describe("Buyer messages tab", () => {
       title: "Proof 2",
       body: OWN_PROOF,
     });
-    const create = vi.spyOn(api, "createMessageFile").mockResolvedValue(created);
+    const create = vi.spyOn(files, "createMessageFile").mockResolvedValue(created);
     const { last } = await openTab();
     openSource();
     fireEvent.click(screen.getByRole("button", { name: "New common-copy file from this text" }));
@@ -288,15 +289,24 @@ describe("Buyer messages tab", () => {
         name: /buyer_messages\/proof-2\.md/,
       }),
     ).toBeInTheDocument();
-    expect(create).toHaveBeenCalledWith("western-pet-portrait", "proof", OWN_PROOF);
+    expect(create).toHaveBeenCalledWith(
+      "buyer-messages",
+      "proof",
+      OWN_PROOF,
+      "western-pet-portrait",
+    );
     expect(last().messages?.proof).toEqual({ ref: "common-copy/buyer_messages/proof-2.md" });
     expect(screen.getByRole("radio", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
   });
 
   it("saves an edited file when the text is left", async () => {
     const save = vi
-      .spyOn(api, "saveMessageFile")
-      .mockImplementation(async (_l, f, body) => ({ ...f, body, revision: "r2" }));
+      .spyOn(files, "saveMessageFile")
+      .mockImplementation(async (_family, f, body) => ({
+        ...(f as MessageFile),
+        body,
+        revision: "r2",
+      }));
     await openTab();
     edit(/Reminder/);
 
@@ -306,14 +316,15 @@ describe("Buyer messages tab", () => {
     fireEvent.blur(text);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved"));
     expect(save).toHaveBeenCalledWith(
-      "western-pet-portrait",
+      "buyer-messages",
       expect.objectContaining({ ref: "common-copy/buyer_messages/reminder-friendly.md" }),
       "Any thoughts, {buyer_first_name}?",
+      "western-pet-portrait",
     );
   });
 
   it("keeps a shop default read-only and offers to write the text for this listing", async () => {
-    const save = vi.spyOn(api, "saveMessageFile");
+    const save = vi.spyOn(files, "saveMessageFile");
     const { last } = await openTab();
     edit(/Printing notice/);
 
@@ -334,8 +345,8 @@ describe("Buyer messages tab", () => {
   });
 
   it("says a stale file write overwrote nothing, and reloads", async () => {
-    vi.spyOn(api, "saveMessageFile").mockRejectedValue(
-      new api.MessageFileError("reminder-friendly.md changed on disk, nothing overwritten", true),
+    vi.spyOn(files, "saveMessageFile").mockRejectedValue(
+      new files.MessageFileError("reminder-friendly.md changed on disk, nothing overwritten", true),
     );
     await openTab();
     edit(/Reminder/);

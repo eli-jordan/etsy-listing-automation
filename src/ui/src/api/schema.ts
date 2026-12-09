@@ -1246,31 +1246,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/follow-ups/files": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Save Follow Up File
-     * @description A follow-up file's text, its front matter kept.
-     */
-    put: operations["save_follow_up_file_api_follow_ups_files_put"];
-    /**
-     * Create Follow Up File
-     * @description A new common-copy file for the message, holding ``text``; choosing it is a settings
-     *     change.
-     */
-    post: operations["create_follow_up_file_api_follow_ups_files_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/follow-ups/messages": {
     parameters: {
       query?: never;
@@ -1856,47 +1831,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listings/{name}/buyer-messages/files": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Create Message File
-     * @description A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
-     *     points the message at it.
-     */
-    post: operations["create_message_file_api_listings__name__buyer_messages_files_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listings/{name}/buyer-messages/files/save": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Save Message File
-     * @description The file's text, its front matter kept. Every listing using the file gets the new text.
-     */
-    post: operations["save_message_file_api_listings__name__buyer_messages_files_save_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listings/{name}/buyer-messages/preview": {
     parameters: {
       query?: never;
@@ -2257,6 +2191,31 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/api/message-files/{family}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Message File
+     * @description A new ``<kind>-<n>.md`` in the family's folder holding ``body``; pointing a message at
+     *     it is the page's next save.
+     */
+    post: operations["create_message_file_api_message_files__family__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Save Message File
+     * @description The file's text. ``listing``: the buyer messages as that listing edits them.
+     */
+    patch: operations["save_message_file_api_message_files__family__patch"];
     trace?: never;
   };
   "/api/mockup-preview": {
@@ -6703,7 +6662,7 @@ export interface components {
      */
     FollowUpMessages: {
       /** Files */
-      files: components["schemas"]["FollowUpTemplateFile"][];
+      files: components["schemas"]["MessageFileBody"][];
       /** Placeholders */
       placeholders: components["schemas"]["FollowUpPlaceholder"][];
       /** Templates */
@@ -6879,24 +6838,6 @@ export interface components {
        * @enum {string}
        */
       kind: "shipped" | "delivered" | "review-request";
-      /** Title */
-      title: string;
-    };
-    /**
-     * FollowUpTemplateFile
-     * @description A common-copy file a follow-up can take its text from.
-     */
-    FollowUpTemplateFile: {
-      /** Kinds */
-      kinds: ("shipped" | "delivered" | "review-request")[];
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
-      /** Summary */
-      summary: string | null;
-      /** Text */
-      text: string;
       /** Title */
       title: string;
     };
@@ -7891,13 +7832,16 @@ export interface components {
       edited: boolean;
       /** Kinds */
       kinds: (
-        | "proof"
-        | "revised-proof"
-        | "extra-revised-proof"
-        | "extra-revision-price"
-        | "photo-request"
-        | "reminder"
-        | "printing-notice"
+        | ("shipped" | "delivered" | "review-request")
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
       )[];
       /** Ref */
       ref: string;
@@ -7911,6 +7855,30 @@ export interface components {
       title: string;
       /** Used By Others */
       used_by_others: number;
+    };
+    /** MessageFileCreate */
+    MessageFileCreate: {
+      /** Body */
+      body: string;
+      /** Kind */
+      kind:
+        | ("shipped" | "delivered" | "review-request")
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          );
+    };
+    /** MessageFileSave */
+    MessageFileSave: {
+      /** Body */
+      body: string;
+      /** Ref */
+      ref: string;
     };
     /**
      * MessageKind
@@ -11437,51 +11405,6 @@ export interface components {
        */
       storage_id: string;
     };
-    /** FileCreate */
-    etsy_listings__server__api__follow_ups__FileCreate: {
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "shipped" | "delivered" | "review-request";
-      /** Text */
-      text: string;
-    };
-    /** FileSave */
-    etsy_listings__server__api__follow_ups__FileSave: {
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
-      /** Text */
-      text: string;
-    };
-    /** FileCreate */
-    etsy_listings__server__api__listing_messages__FileCreate: {
-      /** Body */
-      body: string;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind:
-        | "proof"
-        | "revised-proof"
-        | "extra-revised-proof"
-        | "extra-revision-price"
-        | "photo-request"
-        | "reminder"
-        | "printing-notice";
-    };
-    /** FileSave */
-    etsy_listings__server__api__listing_messages__FileSave: {
-      /** Body */
-      body: string;
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
-    };
   };
   responses: never;
   parameters: never;
@@ -13931,90 +13854,6 @@ export interface operations {
       };
     };
   };
-  save_follow_up_file_api_follow_ups_files_put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["etsy_listings__server__api__follow_ups__FileSave"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpTemplateFile"];
-        };
-      };
-      /** @description No such file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Changed on disk since it was read */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Refused, with the reason */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  create_follow_up_file_api_follow_ups_files_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["etsy_listings__server__api__follow_ups__FileCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpTemplateFile"];
-        };
-      };
-      /** @description Refused, with the reason */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
   follow_up_messages_api_follow_ups_messages_get: {
     parameters: {
       query?: never;
@@ -15196,112 +15035,6 @@ export interface operations {
       };
     };
   };
-  create_message_file_api_listings__name__buyer_messages_files_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["etsy_listings__server__api__listing_messages__FileCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  save_message_file_api_listings__name__buyer_messages_files_save_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["etsy_listings__server__api__listing_messages__FileSave"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
   preview_listing_message_api_listings__name__buyer_messages_preview_post: {
     parameters: {
       query?: never;
@@ -16087,6 +15820,118 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MarigoldRuntimeResponse"];
+        };
+      };
+    };
+  };
+  create_message_file_api_message_files__family__post: {
+    parameters: {
+      query?: {
+        listing?: string | null;
+      };
+      header?: never;
+      path: {
+        family: "follow-ups" | "buyer-messages";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageFileCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since the `If-Match` revision; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder the messages don't have, or a file or kind the family doesn't hold */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  save_message_file_api_message_files__family__patch: {
+    parameters: {
+      query?: {
+        listing?: string | null;
+      };
+      header: {
+        "if-match": string;
+      };
+      path: {
+        family: "follow-ups" | "buyer-messages";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageFileSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since the `If-Match` revision; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder the messages don't have, or a file or kind the family doesn't hold */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

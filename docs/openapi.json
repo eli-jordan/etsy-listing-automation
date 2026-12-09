@@ -6562,7 +6562,7 @@
         "properties": {
           "files": {
             "items": {
-              "$ref": "#/components/schemas/FollowUpTemplateFile"
+              "$ref": "#/components/schemas/MessageFileBody"
             },
             "title": "Files",
             "type": "array"
@@ -7127,60 +7127,6 @@
           "default_text"
         ],
         "title": "FollowUpTemplate",
-        "type": "object"
-      },
-      "FollowUpTemplateFile": {
-        "description": "A common-copy file a follow-up can take its text from.",
-        "properties": {
-          "kinds": {
-            "items": {
-              "enum": [
-                "shipped",
-                "delivered",
-                "review-request"
-              ],
-              "type": "string"
-            },
-            "title": "Kinds",
-            "type": "array"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "title",
-          "summary",
-          "kinds",
-          "text",
-          "revision"
-        ],
-        "title": "FollowUpTemplateFile",
         "type": "object"
       },
       "FollowUpsSettings": {
@@ -9448,16 +9394,28 @@
           },
           "kinds": {
             "items": {
-              "enum": [
-                "proof",
-                "revised-proof",
-                "extra-revised-proof",
-                "extra-revision-price",
-                "photo-request",
-                "reminder",
-                "printing-notice"
-              ],
-              "type": "string"
+              "anyOf": [
+                {
+                  "enum": [
+                    "shipped",
+                    "delivered",
+                    "review-request"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "proof",
+                    "revised-proof",
+                    "extra-revised-proof",
+                    "extra-revision-price",
+                    "photo-request",
+                    "reminder",
+                    "printing-notice"
+                  ],
+                  "type": "string"
+                }
+              ]
             },
             "title": "Kinds",
             "type": "array"
@@ -9510,6 +9468,63 @@
           "used_by_others"
         ],
         "title": "MessageFileBody",
+        "type": "object"
+      },
+      "MessageFileCreate": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind",
+          "body"
+        ],
+        "title": "MessageFileCreate",
+        "type": "object"
+      },
+      "MessageFileSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "body"
+        ],
+        "title": "MessageFileSave",
         "type": "object"
       },
       "MessageKind": {
@@ -17635,102 +17650,6 @@
         ],
         "title": "WorkspaceSummary",
         "type": "object"
-      },
-      "etsy_listings__server__api__follow_ups__FileCreate": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "shipped",
-              "delivered",
-              "review-request"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "text"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "etsy_listings__server__api__follow_ups__FileSave": {
-        "properties": {
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "text",
-          "revision"
-        ],
-        "title": "FileSave",
-        "type": "object"
-      },
-      "etsy_listings__server__api__listing_messages__FileCreate": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "body"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "etsy_listings__server__api__listing_messages__FileSave": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision",
-          "body"
-        ],
-        "title": "FileSave",
-        "type": "object"
       }
     }
   },
@@ -20972,108 +20891,6 @@
         ]
       }
     },
-    "/api/follow-ups/files": {
-      "post": {
-        "description": "A new common-copy file for the message, holding ``text``; choosing it is a settings\nchange.",
-        "operationId": "create_follow_up_file_api_follow_ups_files_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpTemplateFile"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Create Follow Up File",
-        "tags": [
-          "follow-ups"
-        ]
-      },
-      "put": {
-        "description": "A follow-up file's text, its front matter kept.",
-        "operationId": "save_follow_up_file_api_follow_ups_files_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileSave"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpTemplateFile"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Changed on disk since it was read"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Save Follow Up File",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
     "/api/follow-ups/messages": {
       "get": {
         "operationId": "follow_up_messages_api_follow_ups_messages_get",
@@ -22699,152 +22516,6 @@
         ]
       }
     },
-    "/api/listings/{name}/buyer-messages/files": {
-      "post": {
-        "description": "A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
-        "operationId": "create_message_file_api_listings__name__buyer_messages_files_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Create Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/save": {
-      "post": {
-        "description": "The file's text, its front matter kept. Every listing using the file gets the new text.",
-        "operationId": "save_message_file_api_listings__name__buyer_messages_files_save_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileSave"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Save Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
     "/api/listings/{name}/buyer-messages/preview": {
       "post": {
         "description": "``text`` filled as one of the listing's samples would read it, by the rule drafts use:\na line whose placeholder is empty is left out.",
@@ -24095,6 +23766,199 @@
         "summary": "Runtime Status",
         "tags": [
           "preparation"
+        ]
+      }
+    },
+    "/api/message-files/{family}": {
+      "patch": {
+        "description": "The file's text. ``listing``: the buyer messages as that listing edits them.",
+        "operationId": "save_message_file_api_message_files__family__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "enum": [
+                "follow-ups",
+                "buyer-messages"
+              ],
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageFileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since the `If-Match` revision; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder the messages don't have, or a file or kind the family doesn't hold"
+          }
+        },
+        "summary": "Save Message File",
+        "tags": [
+          "message-files"
+        ]
+      },
+      "post": {
+        "description": "A new ``<kind>-<n>.md`` in the family's folder holding ``body``; pointing a message at\nit is the page's next save.",
+        "operationId": "create_message_file_api_message_files__family__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "enum": [
+                "follow-ups",
+                "buyer-messages"
+              ],
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageFileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since the `If-Match` revision; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder the messages don't have, or a file or kind the family doesn't hold"
+          }
+        },
+        "summary": "Create Message File",
+        "tags": [
+          "message-files"
         ]
       }
     },

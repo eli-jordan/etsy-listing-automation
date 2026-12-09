@@ -1593,44 +1593,8 @@ table.listings td.listings__actions {
   white-space: nowrap;
 }
 
-table.listings td.listings__actions .btn,
-table.listings td.listings__actions .listings__quiet {
+table.listings td.listings__actions .btn {
   margin-left: var(--space-1);
-}
-
-table.listings td.listings__actions .listings__quiet,
-.listings__undo {
-  font-family: var(--font-body);
-  font-weight: 500;
-  font-size: var(--text-sm);
-  line-height: 1.2;
-  padding: 3px 8px;
-  color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--color-divider);
-}
-
-table.listings td.listings__actions .listings__quiet:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-bg));
-  color: var(--color-danger-700);
-  border-color: color-mix(in srgb, var(--color-danger) 28%, transparent);
-}
-
-.listings__undo:hover:not(:disabled) {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-  border-color: color-mix(in srgb, var(--color-text) 45%, transparent);
-}
-
-.listings__undo {
-  flex: none;
-  padding-inline: 6px;
-}
-
-.listings__undo svg {
-  display: block;
-  height: 1.2em;
-  width: auto;
 }
 
 table.listings thead th {
@@ -1666,17 +1630,7 @@ table.listings tbody tr:last-child td {
   color: var(--color-accent-700);
 }
 
-/* — a row's artwork, and the card it reveals on hover —
-   CSS-only: the card shows what the row already has, so there is nothing to
-   fetch and no state worth re-rendering a whole table for. */
-.listing-hover {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-
+/* — a row's artwork thumbnail, shared by the listing and batch tables — */
 .listing-thumb {
   width: 30px;
   height: 30px;
@@ -1687,175 +1641,7 @@ table.listings tbody tr:last-child td {
   box-shadow: var(--shadow-sm);
 }
 
-/* No single design stands for this listing (on-light/on-dark), so the tile
-   stays an empty well rather than showing one of the two inks. */
-.listing-thumb--empty {
-  display: block;
-  background: linear-gradient(135deg, var(--color-neutral-200), var(--color-neutral-300));
-}
-
-.listing-hover:hover .listing-row__link {
-  color: var(--color-accent-700);
-}
-
-.listing-popup {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  width: 220px;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-100);
-  border: 1px solid var(--color-divider);
-  box-shadow: var(--shadow-md);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-4px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-  pointer-events: none;
-  cursor: default;
-}
-
-.listing-hover:hover .listing-popup,
-.listing-hover:focus-within .listing-popup {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-/* Keyboard users reach the row by tabbing to its link, so the card has to
-   answer to focus as well as hover -- otherwise it is mouse-only. */
-
-/* What a status badge means, shown on hover rather than as a native title
-   — titles take a second to appear and look like the browser, not the app. */
-.status-tag {
-  position: relative;
-  display: inline-flex;
-}
-
-.status-tag__hint {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 21;
-  width: max-content;
-  max-width: 240px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-100);
-  border: 1px solid var(--color-divider);
-  box-shadow: var(--shadow-md);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.35;
-  color: var(--color-text);
-  white-space: normal;
-  text-transform: none;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-3px);
-  transition:
-    opacity 0.12s ease,
-    transform 0.12s ease;
-  pointer-events: none;
-}
-
-.status-tag:hover .status-tag__hint,
-.status-tag:focus-within .status-tag__hint {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-
-/* — the open-on-Etsy/Printify menu, on a listing row and the editor's page
-   head alike — */
-.row-menu {
-  position: relative;
-  display: inline-block;
-}
-
-.row-menu--inline {
-  align-self: center;
-}
-
-.row-menu__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: var(--text-md);
-  color: var(--color-text);
-  background: var(--color-neutral-100);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  padding: 6px 13px;
-  cursor: pointer;
-}
-
-.row-menu__trigger:hover {
-  border-color: var(--color-accent);
-}
-
-.row-menu__trigger--caret {
-  padding: 4px 9px;
-}
-
-.row-menu__caret {
-  font-size: var(--text-2xs);
-  color: var(--ink-soft);
-}
-
-.row-menu__panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 25;
-  min-width: 175px;
-  padding: 5px;
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-100);
-  border: 1px solid var(--color-divider);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.row-menu--inline .row-menu__panel {
-  right: auto;
-  left: 0;
-}
-
-.row-menu__item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 7px 8px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  border: none;
-  font-family: var(--font-body);
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--color-text);
-  cursor: pointer;
-  text-align: left;
-  text-decoration: none;
-}
-
-.row-menu__item:hover {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
+/* — the round badge on the batch deploy panel's Open on Etsy — */
 .row-menu__badge {
   display: inline-flex;
   align-items: center;
@@ -1868,14 +1654,6 @@ table.listings tbody tr:last-child td {
   color: #fff;
   flex: none;
   font-family: var(--font-body);
-}
-
-.row-menu__badge--etsy {
-  background: #f1641e;
-}
-
-.row-menu__badge--printify {
-  background: #1a1a1a;
 }
 
 /* — dashboard stat cards (reserved for a future pass; kept for parity with
