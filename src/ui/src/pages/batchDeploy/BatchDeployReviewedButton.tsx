@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { latestRun, startRun } from "../../api/runs";
-import type { RunSummary } from "../../types";
+import { useData } from "../../shell/query";
 import { reviewRunAction, runReviewUrl } from "./reviewRunAction";
 
 export function BatchDeployReviewedButton({
@@ -14,20 +14,12 @@ export function BatchDeployReviewedButton({
   onError: (message: string) => void;
 }) {
   const navigate = useNavigate();
-  const [current, setCurrent] = useState<RunSummary | null>(null);
+  const { data: current = null } = useData({
+    queryKey: ["batch-latest-run", batchId],
+    queryFn: () => latestRun({ scope: "batch", batch: batchId }),
+    gcTime: 0,
+  });
   const [starting, setStarting] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    latestRun({ scope: "batch", batch: batchId })
-      .then((run) => {
-        if (live) setCurrent(run);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [batchId]);
 
   async function start() {
     setStarting(true);
