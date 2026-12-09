@@ -1,15 +1,15 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import {
   listGarmentProfiles,
   listingDesignThumbnailUrl,
-  listListingDesigns,
   uploadListingDesign,
 } from "../../api/listings";
+import { useResource } from "../../hooks/useResource";
 import { refName } from "../../media";
-import type { DesignMap, ListingDesignSummary } from "../../types";
+import type { DesignMap } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
 import {
   cap,
@@ -27,6 +27,7 @@ import {
   type Tone,
 } from "./artwork";
 import { ChooseBaseDialog } from "./ChooseBaseDialog";
+import { loadLibrary, NO_DESIGNS } from "./designLibrary";
 import { ShirtThumb } from "./ShirtThumb";
 
 interface Props {
@@ -87,6 +88,8 @@ function finderHint(target: SlotTarget, users: ReturnType<typeof slotUsers>): st
     : "No colour you sell uses it right now.";
 }
 
+const NO_TONES: Record<string, Tone> = {};
+
 export function ArtworkStrip({
   design,
   colours,
@@ -96,8 +99,15 @@ export function ArtworkStrip({
   onChange,
   onPreview,
 }: Props) {
-  const [library, setLibrary] = useState<ListingDesignSummary[]>([]);
-  const [tones, setTones] = useState<Record<string, Tone>>({});
+  const { data: library = NO_DESIGNS, setData: setLibrary } = useResource(loadLibrary);
+  const loadTones = useCallback(
+    () =>
+      listGarmentProfiles().then(
+        (profiles) => profiles.find((p) => p.name === garmentProfile)?.colors ?? {},
+      ),
+    [garmentProfile],
+  );
+  const tones = useResource(loadTones).data ?? NO_TONES;
   const [finding, setFinding] = useState<SlotTarget | null>(null);
   const [choosing, setChoosing] = useState<{ light: string; dark: string } | null>(null);
   const [holding, setHolding] = useState(false);
@@ -108,24 +118,6 @@ export function ArtworkStrip({
   useEffect(() => {
     latest.current = design;
   }, [design]);
-
-  useEffect(() => {
-    listListingDesigns()
-      .then(setLibrary)
-      .catch(() => setLibrary([]));
-  }, []);
-
-  useEffect(() => {
-    let current = true;
-    listGarmentProfiles()
-      .then((profiles) => {
-        if (current) setTones(profiles.find((p) => p.name === garmentProfile)?.colors ?? {});
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [garmentProfile]);
 
   const split = !isLinked(design);
   const users = slotUsers(design, colours, tones);
@@ -142,7 +134,7 @@ export function ArtworkStrip({
     setUploading({ target, name: file.name });
     try {
       const added = await uploadListingDesign(file);
-      setLibrary((designs) => [added, ...designs.filter((d) => d.file !== added.file)]);
+      setLibrary((designs = []) => [added, ...designs.filter((d) => d.file !== added.file)]);
       onChange(pickFor(latest.current, target, added.file));
     } catch (error) {
       const reason = error instanceof Error ? error.message : "the upload failed";

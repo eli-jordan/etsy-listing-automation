@@ -6,6 +6,7 @@ behaviour one.
 
 from __future__ import annotations
 
+from etsy_listings.core.application.deploy.events import StageCheckingEvent
 from etsy_listings.core.application.deploy.registry import (
     BatchApply,
     BatchPlan,
@@ -310,8 +311,6 @@ def test_cancel_an_already_finished_run_is_refused() -> None:
 
 
 def test_append_assigns_increasing_ids_after_the_initial_phase_event() -> None:
-    from etsy_listings.core.application.deploy.events import StageCheckingEvent
-
     run = Run(id="r1", command=ListingPlan(("take-a-hike",)))
 
     first = run.append(lambda i: StageCheckingEvent(id=i, listing="take-a-hike", stage="render"))
@@ -321,8 +320,6 @@ def test_append_assigns_increasing_ids_after_the_initial_phase_event() -> None:
 
 
 def test_wait_for_events_returns_immediately_when_events_are_already_pending() -> None:
-    from etsy_listings.core.application.deploy.events import StageCheckingEvent
-
     run = Run(id="r1", command=ListingPlan(("take-a-hike",)))
     run.append(lambda i: StageCheckingEvent(id=i, listing="take-a-hike", stage="render"))
 

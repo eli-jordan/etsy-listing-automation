@@ -1,6 +1,6 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useState } from "react";
+import { useResource } from "../../../hooks/useResource";
 import {
   type CustomListing,
   listProofModels,
@@ -100,18 +100,9 @@ export function ProofsPerOrder({
   );
 }
 
+const NO_MODELS: ProofModel[] = [];
+
 function useProofModels(): { models: ProofModel[]; failed: string | null } {
-  const [models, setModels] = useState<ProofModel[]>([]);
-  const [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    listProofModels().then(
-      (loaded) => current && setModels(loaded),
-      (e: unknown) => current && setFailed(e instanceof Error ? e.message : String(e)),
-    );
-    return () => {
-      current = false;
-    };
-  }, []);
-  return { models, failed };
+  const { data: models = NO_MODELS, error } = useResource(listProofModels);
+  return { models, failed: error || null };
 }

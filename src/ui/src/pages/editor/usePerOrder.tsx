@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
+import { useResource } from "../../hooks/useResource";
 import { styleReferenceUrl } from "../../api/customListings";
 import { listSamples, type Sample } from "../../api/samples";
 import type { ListingDetail } from "../../types";
@@ -24,21 +25,18 @@ export interface PerOrder {
 /** The listing's samples while it designs per order, fetched again whenever `tab` changes,
  * since the Customisation tab adds and generates them; `null` until they load. */
 function useListingSamples(name: string, custom: boolean, tab: string): Sample[] | null {
-  const [loaded, setLoaded] = useState<{ name: string; samples: Sample[] } | null>(null);
-  useEffect(() => {
-    if (!custom || name === "") return;
-    let live = true;
-    listSamples(name).then(
-      (page) => live && setLoaded({ name, samples: page.samples }),
-      () => live && setLoaded({ name, samples: [] }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [name, custom, tab]);
+  const load = useCallback(
+    () =>
+      listSamples(name).then(
+        (page) => page.samples,
+        (): Sample[] => [],
+      ),
+    [name],
+  );
+  const samples = useResource(custom && name !== "" ? load : null, { key: name, version: tab });
   if (!custom) return null;
   if (name === "") return [];
-  return loaded?.name === name ? loaded.samples : null;
+  return samples.data ?? null;
 }
 
 /**

@@ -1,17 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { getListingBatch, type ListingBatch } from "../../api/batches";
+import { useResource } from "../../hooks/useResource";
 
 export function useListingBatch(listing: string) {
-  const [member, setMember] = useState<ListingBatch | null>(null);
-  useEffect(() => {
-    if (listing === "") return;
-    let current = true;
-    getListingBatch(listing)
-      .then((found) => current && setMember(found))
-      .catch(() => current && setMember(null));
-    return () => {
-      current = false;
-    };
-  }, [listing]);
-  return [member, setMember] as const;
+  const load = useCallback(() => getListingBatch(listing).catch(() => null), [listing]);
+  const { data = null, setData } = useResource(listing === "" ? null : load);
+  const setMember = useCallback((member: ListingBatch) => setData(() => member), [setData]);
+  return [data, setMember] as const;
 }
