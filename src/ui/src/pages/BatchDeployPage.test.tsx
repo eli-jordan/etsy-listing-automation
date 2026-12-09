@@ -468,16 +468,6 @@ describe("BatchDeployPage", () => {
     );
   }
 
-  it("shows a stale result and keeps Plan again available", async () => {
-    staleApply("alpha");
-
-    renderPage("/listings/deploy/apply-1");
-
-    expect(await screen.findByText("Some listings became stale.")).toBeInTheDocument();
-    expect(screen.getByText(/1 listing stale/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
-  });
-
   it("offers Try again when the workspace plan fails before review", async () => {
     serve([
       run(
@@ -526,6 +516,8 @@ describe("BatchDeployPage", () => {
 
     renderPage("/listings/deploy/apply-1");
     await screen.findByText("Some listings became stale.");
+    expect(screen.getByText(/1 listing stale/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
     await clock.user.click(screen.getByRole("button", { name: "← Back to listings" }));
     await screen.findByText("listings page");
     await clock.advance(MARK_SEEN_GRACE_MS);
@@ -787,70 +779,60 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     );
   });
 
+  const LIVE = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
+  /** A review of `take-a-hike` whose Printify placement moved to `LIVE`. */
+  const drifted = () =>
+    listingReview(
+      plan({
+        stage_plans: [
+          stage("printify_product", {
+            will_run: true,
+            drift: [
+              {
+                path: "placement.default",
+                last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+                live: LIVE,
+                live_label: "x 0.500, y 0.420, scale 0.900",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+  const pickPrintifyPlacement = async () =>
+    userEvent.click(
+      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
+    );
+
   it("pins Printify's placement, then plans again", async () => {
-    const live = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
-    const moved = plan({
-      stage_plans: [
-        stage("printify_product", {
-          will_run: true,
-          drift: [
-            {
-              path: "placement.default",
-              last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
-              live,
-              live_label: "x 0.500, y 0.420, scale 0.900",
-            },
-          ],
-        }),
-      ],
-    });
-    serve([listingReview(moved)], ["take-a-hike"]);
+    serve([drifted()], ["take-a-hike"]);
     const patch = fakeListings().patchListing.mockResolvedValue({} as ListingDetail);
     planCreated({ id: "plan-2", scope: "listings" });
     streamStub();
 
     renderListing();
-    await userEvent.click(
-      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
-    );
+    await pickPrintifyPlacement();
 
     expect(patch).toHaveBeenCalledWith("take-a-hike", {
-      printify_placement: { default: live },
+      printify_placement: { default: LIVE },
     });
     await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
   });
 
   it("says so when Printify's placement cannot be saved", async () => {
-    const moved = plan({
-      stage_plans: [
-        stage("printify_product", {
-          will_run: true,
-          drift: [
-            {
-              path: "placement.default",
-              last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
-              live: { x: 0.5, y: 0.42, scale: 0.9, angle: 0 },
-            },
-          ],
-        }),
-      ],
-    });
-    serve([listingReview(moved)], ["take-a-hike"]);
+    serve([drifted()], ["take-a-hike"]);
     fakeListings().patchListing.mockResolvedValue(refusal(422, "no"));
-    const create = runs.create;
     streamStub();
 
     renderListing();
-    await userEvent.click(
-      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
-    );
+    await pickPrintifyPlacement();
 
     expect(
       await within(drawer()).findByText(
         "Could not save Printify's placement to this listing. Try again.",
       ),
     ).toBeInTheDocument();
-    expect(create).not.toHaveBeenCalled();
+    expect(runs.create).not.toHaveBeenCalled();
   });
 
   const DELETED = "This listing was deleted on Etsy.\nCreate it again or unlink it.";
