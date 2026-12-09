@@ -173,7 +173,7 @@ export function MarketWeights({
         ))}
       </ul>
       <div className="mt-3 flex items-center justify-between text-[12.5px] [@media(max-width:950px)]:flex-wrap [@media(max-width:950px)]:gap-3">
-        <span className="s-muted">
+        <span className="text-ink-62">
           A signal at 0% is not counted. Drag its divider out to bring it back.
         </span>
         <button

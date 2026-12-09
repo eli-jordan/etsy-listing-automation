@@ -114,46 +114,8 @@
 
   /* — info cards: under their button, across the content width (Info's
      placement), closed by their own ✕; the 22px (i) gets a 44px hit area — */
-  .s-info-btn {
-    position: relative;
-  }
-
-  .s-info-btn::after {
-    content: "";
-    position: absolute;
-    inset: -11px;
-  }
-
-  .sp-info .s-info--popover {
-    top: calc(100% + 10px);
-    z-index: 25;
-    max-width: none;
-    padding-right: 48px;
-  }
 
   /* Title, explanation, effect and source each on a line of their own. */
-  .sp-info .s-info--popover > span {
-    display: block;
-  }
-
-  .sp-info .s-info--popover::before {
-    left: var(--s-info-arrow, 18px);
-  }
-
-  .s-info__close {
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  }
 
   /* — a field's save: a toast above the tab bar (AdminPage's
      PhoneSaveToast), since the page head scrolls away under the chips — */

@@ -10,7 +10,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - A utility string repeated across components becomes a component or an `@utility` in `src/tailwind.css`.
 - Keep a stylesheet only for what utilities express badly: complex selectors, `:has`, keyframes and third-party overrides.
 - Utilities that compute differently from the CSS they look like:
-  - `items-start` and `content-start` are `flex-start`; write `[align-items:start]` for `start`.
+  - `items-start`, `content-start` and `self-start` are `flex-start`, and `justify-self-end` is `flex-end`; write `[align-items:start]` or `[justify-self:end]`.
   - `grid-cols-1` is `repeat(1, …)`; write `grid-cols-[minmax(0,1fr)]`.
   - `rounded-full` is not `50%` or `999px`; use `rounded-[50%]` or `rounded-pill`.
   - There are no `shadow-*` utilities: Tailwind's stack several shadows, so write `[box-shadow:…]`.

@@ -23,7 +23,7 @@ import {
 import type { useShopLookups } from "./useShopLookups";
 import type { FieldErrors } from "./useShopSettings";
 import type { RefusedValue } from "./useSaveQueue";
-import { DISCOVERY, Panel } from "./Panel";
+import { DISCOVERY, Panel, SELECT } from "./Panel";
 
 type Lookups = ReturnType<typeof useShopLookups>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
@@ -31,6 +31,10 @@ type Answer = "saved" | "unchanged" | "refused" | "unconfirmed";
 type CommitOptions = { unchanged?: boolean };
 type Commit = (changes: ShopChanges, options?: CommitOptions) => Promise<Answer>;
 type Refusal = (value: string) => number | null;
+
+const LABEL_NAME = "inline-flex items-center gap-[2px] text-[13px] font-semibold";
+const TIER =
+  "flex cursor-pointer items-center gap-[8px] rounded-sm border px-[14px] py-[8px] font-[inherit] text-[14px] leading-[inherit] font-semibold";
 
 export function ListingDefaults({
   shop: saved,
@@ -90,10 +94,10 @@ export function ListingDefaults({
       title="Listing defaults"
       lede="What every listing is set up with on Etsy, unless its own file says otherwise."
     >
-      <span className="sd-label__name sp-tier-label">
+      <span className={LABEL_NAME}>
         How your items are made <Info field="tier" info={info} />
       </span>
-      <div className="sa-tiers" role="radiogroup" aria-label="How your items are made">
+      <div className="mt-2 mb-3 flex gap-2" role="radiogroup" aria-label="How your items are made">
         {(
           [
             ["pod", "Print on demand", choosePod],
@@ -106,18 +110,27 @@ export function ListingDefaults({
             role="radio"
             aria-checked={tier === id}
             disabled={locked}
-            className={tier === id ? "sa-tier is-on" : "sa-tier"}
+            className={`${TIER} ${tier === id ? "border-accent-500 text-accent-800 [background:var(--color-accent-100)]" : "border-divider text-inherit [background:var(--color-bg)]"}`}
             onClick={() => tier !== id && choose()}
           >
-            <span className={tier === id ? "sa-radio is-on" : "sa-radio"} />
+            <span
+              className={`inline-grid h-[14px] w-[14px] flex-none place-items-center rounded-[50%] [border:1.5px_solid_currentColor] ${tier === id ? "after:h-[6px] after:w-[6px] after:rounded-[50%] after:bg-current" : ""}`}
+            />
             {label}
-            {id === "pod" && <span className="sa-reco">Recommended</span>}
+            {id === "pod" && (
+              <span className="rounded-pill bg-accent-2 px-[6px] py-[1px] text-[10.5px] font-bold tracking-[0.04em] text-bg uppercase">
+                Recommended
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {tier === "pod" ? (
-        <dl className="sd-set" aria-label="What Print on demand sets">
+        <dl
+          className="m-0 rounded-sm border border-divider bg-bg"
+          aria-label="What Print on demand sets"
+        >
           {(
             [
               ["who_made", "Who made it", labelOf(WHO_MADE, defaults.who_made)],
@@ -125,18 +138,21 @@ export function ListingDefaults({
               ["is_supply", "What it is", labelOf(IS_SUPPLY, String(defaults.is_supply))],
             ] as const
           ).map(([field, label, value]) => (
-            <div key={field} className="sd-set__row">
+            <div
+              key={field}
+              className="grid grid-cols-[220px_minmax(0,1fr)] items-center px-4 py-[6px] not-first:border-t not-first:border-t-divider phone:grid-cols-[minmax(0,1fr)]"
+            >
               <dt>
-                <span className="sd-label__name">
+                <span className="inline-flex items-center gap-[2px] text-[13px] font-medium text-ink-70">
                   {label} <Info field={field} info={info} />
                 </span>
               </dt>
-              <dd>{value}</dd>
+              <dd className="m-0 text-[14px] font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
       ) : (
-        <div className="sa-fields sd-custom sd-custom--3">
+        <div className="grid grid-cols-3 gap-x-6 gap-y-3 rounded-sm border border-divider bg-bg px-4 pt-3 pb-4 phone:grid-cols-[minmax(0,1fr)]">
           <Field label="Who made it" field="who_made" info={info} error={fieldErrors.who_made}>
             <BlurSelect
               label="Who made it"
@@ -178,7 +194,7 @@ export function ListingDefaults({
         </div>
       )}
 
-      <h3 className="sa-subhead">Fulfilment and policies</h3>
+      <h3 className="mt-6 mb-2 text-[15px]">Fulfilment and policies</h3>
       <div className={DISCOVERY}>
         <span role="status">{lookupStatus(lookups)}</span>
         <button
@@ -197,10 +213,12 @@ export function ListingDefaults({
             Your defaults have not changed. Retry to load available choices. You can still edit
             renewal and how your items are made.
             {lookups.problems.length > 0 && (
-              <details className="sp-problems">
-                <summary>Details</summary>
+              <details className="mt-1 block text-[12px]">
+                <summary className="cursor-pointer font-semibold">Details</summary>
                 {lookups.problems.map((problem) => (
-                  <p key={problem}>{problem}</p>
+                  <p key={problem} className="m-0 mt-1 [overflow-wrap:anywhere]">
+                    {problem}
+                  </p>
                 ))}
               </details>
             )}
@@ -208,7 +226,7 @@ export function ListingDefaults({
         </div>
       )}
 
-      <div className="sa-fields">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 phone:grid-cols-[minmax(0,1fr)]">
         <ListField
           label="Production partner"
           field="production_partner"
@@ -273,7 +291,7 @@ export function ListingDefaults({
           />
         </Field>
       </div>
-      <p className="sd-refresh">
+      <p className="m-0 mt-3 text-[12.5px] text-ink-60">
         Made something new on Etsy? The lists refresh when you come back to this tab.
       </p>
     </Panel>
@@ -338,14 +356,14 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="sa-field">
-      <span className="sd-label">
-        <span className="sd-label__name">
+    <div className="relative">
+      <span className="mb-[4px] flex items-center justify-between gap-2 phone:flex-wrap">
+        <span className={LABEL_NAME}>
           {label} <Info field={field} info={info} />
         </span>
         {create && (
           <a
-            className="sd-create"
+            className="inline-flex items-center gap-[4px] text-[12.5px] font-semibold whitespace-nowrap text-accent-700 no-underline hover:underline"
             href={CREATE_LINKS[create].href}
             target="_blank"
             rel="noopener noreferrer"
@@ -355,7 +373,7 @@ function Field({
         )}
       </span>
       {children}
-      {error && <p className="adm-error-text">{error}</p>}
+      {error && <p className="text-[12.5px] text-danger">{error}</p>}
     </div>
   );
 }
@@ -409,17 +427,17 @@ function ListField({
     <Field label={label} field={field} info={info} error={fieldErrors[field]} create={field}>
       <DraftSelect label={label} options={options} disabled={locked || !available} draft={draft} />
       {available && missing && (
-        <span className="sp-missing">
+        <span className="flex items-center gap-[4px] text-[12px] text-danger-700">
           <WarningIcon size={12} weight="bold" /> {savedLabel} is not in the list {where} returned.
           It stays saved until you choose another.
         </span>
       )}
       {available && found && found.value !== saved && (
-        <span className="sd-found">
+        <span className="mt-[5px] inline-flex items-center gap-[5px] text-[12.5px] font-semibold text-accent-2-700">
           <SparkleIcon size={13} weight="fill" /> New from {where}: {found.label}
           <button
             type="button"
-            className="sp-use"
+            className="ml-[6px] cursor-pointer rounded-pill px-[8px] py-0 font-[inherit] text-[12px] leading-[inherit] [font-weight:inherit] text-inherit [background:none] [border:1px_solid_currentColor]"
             disabled={locked}
             onClick={() => draft.chooseAndSend(found.value, found.label)}
           >
@@ -517,7 +535,7 @@ function DraftSelect({
   const visible = draft.label === null ? options : withSaved(options, draft.shown, draft.label);
   return (
     <select
-      className="adm-select"
+      className={SELECT}
       aria-label={label}
       disabled={disabled}
       value={draft.shown}

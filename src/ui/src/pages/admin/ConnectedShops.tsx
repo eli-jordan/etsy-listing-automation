@@ -37,12 +37,12 @@ export function ConnectedShops({
       lede="Listings are created in Printify and published to Etsy. Both shops come from the accounts you signed in with, so they can't be changed here."
     >
       {connectionsError !== null && (
-        <p className="adm-error-text" role="alert">
+        <p className="text-[12.5px] text-danger" role="alert">
           {connectionsError}
         </p>
       )}
       {connections && <SignInWarning etsy={connections.etsy} />}
-      <div className="sa-table">
+      <div className="rounded-md border border-divider bg-bg">
         <Row
           testId="connection-etsy"
           icon={<StorefrontIcon size={18} />}
@@ -73,19 +73,19 @@ export function ConnectedShops({
         />
       </div>
 
-      <div className="sp-danger-zone">
-        <h3 className="sa-danger__title">
+      <div className="mt-6">
+        <h3 className="m-0 mb-2 flex items-center gap-2 text-[17px] text-danger-700">
           <WarningOctagonIcon size={18} weight="bold" /> Danger zone
         </h3>
-        <div className="sa-danger">
-          <div className="sa-danger__row">
+        <div className="rounded-md border border-[color-mix(in_srgb,var(--color-danger)_55%,transparent)] bg-bg">
+          <div className="grid grid-cols-[minmax(0,1fr)_190px] items-center gap-4 px-4 py-[13px] phone:grid-cols-[minmax(0,1fr)] phone:gap-3">
             <div>
-              <p className="sa-danger__name sp-danger-name">
+              <p className="m-0 mb-[2px] flex items-center gap-[6px] text-[14px] font-bold">
                 <CurrencyCircleDollarIcon size={16} /> Currency:{" "}
                 {currencyLabel(shop?.currency, currencyName)}
                 <Info field="currency" info={info} />
               </p>
-              <p className="sa-danger__desc">
+              <p className="m-0 text-[13px] leading-[1.45] text-ink-66">
                 Every price in this workspace is written in this currency. Changing it converts
                 nothing: saved prices keep their currency, and listings already on Etsy keep theirs.
               </p>
@@ -93,7 +93,7 @@ export function ConnectedShops({
             <button
               ref={currencyButton}
               type="button"
-              className="btn btn-danger-outline"
+              className="btn w-full [justify-self:end] text-danger-700 [background:var(--color-bg)] [border:1px_solid_color-mix(in_srgb,var(--color-danger)_50%,transparent)] enabled:hover:text-bg enabled:hover:[background:var(--color-danger)]"
               disabled={!shop || locked}
               onClick={onChangeCurrency}
             >
@@ -154,15 +154,18 @@ function Row({
   missing: string;
 }) {
   return (
-    <div className="sa-row" data-testid={testId}>
+    <div
+      className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-[14px] not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-1 phone:px-3"
+      data-testid={testId}
+    >
       {icon}
-      <span className="sa-row__label">
+      <span className="flex items-center gap-[4px] font-semibold">
         {label} <Info field={field} info={info} />
       </span>
-      <span className="sa-row__value">
+      <span className="phone:col-[2/-1] phone:row-2 phone:min-w-0 phone:[overflow-wrap:anywhere]">
         <RowValue row={row} connected={connected} missing={missing} />
       </span>
-      <span className="sd-readonly">
+      <span className="inline-flex items-center gap-[4px] rounded-pill bg-surface px-[8px] py-[2px] text-[12px] font-semibold text-ink-62">
         <LockSimpleIcon size={12} /> Read-only
       </span>
     </div>
@@ -188,29 +191,33 @@ function RowValue({
   connected: (row: ConnectionRow) => ReactNode;
   missing: string;
 }) {
-  if (row === null) return <span className="s-muted">Checking…</span>;
+  if (row === null) return <span className="text-ink-62">Checking…</span>;
   if (row.state === "not_connected")
     return (
       <>
-        <strong>Not connected</strong>
-        <span className="sd-sub sp-connect-command">
+        <strong className="font-semibold">Not connected</strong>
+        <span className="mt-[2px] block items-center gap-[4px] text-[12.5px] leading-[1.7] text-ink-60">
           {notConnectedHint(row.commands, missing)}
           {row.commands.map((command) => (
-            <code key={command}>{command}</code>
+            <code key={command} className="block text-[11px] whitespace-nowrap">
+              {command}
+            </code>
           ))}
         </span>
       </>
     );
   return (
     <>
-      <strong>{row.shop_name ?? "Unnamed shop"}</strong>{" "}
-      {row.shop_id !== null && <span className="s-muted s-mono">#{row.shop_id}</span>}
+      <strong className="font-semibold">{row.shop_name ?? "Unnamed shop"}</strong>{" "}
+      {row.shop_id !== null && <span className="s-mono text-ink-62">#{row.shop_id}</span>}
       {row.state === "lookup_failed" ? (
-        <span className="sd-sub sp-lookup-problem">
+        <span className="mt-[2px] flex items-center gap-[4px] text-[12px] text-danger-700">
           <WarningIcon size={12} weight="bold" /> {row.problem}
         </span>
       ) : (
-        <span className="sd-sub">{connected(row)}</span>
+        <span className="mt-[2px] flex items-center gap-[4px] text-[12.5px] text-ink-60">
+          {connected(row)}
+        </span>
       )}
     </>
   );
