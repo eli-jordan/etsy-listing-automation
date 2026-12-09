@@ -1,7 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ListingDesignSummary } from "../types";
 import { listDesigns, listTemplates } from "./calibrator";
-import { getWorkspace, listGarmentProfiles, listListingDesigns, listListings } from "./listings";
+import {
+  getWorkspace,
+  listEtsySections,
+  listGarmentProfiles,
+  listListingDesigns,
+  listListings,
+} from "./listings";
 import { listOrders } from "./orders";
 
 /* The queries more than one component reads, so they share one key and one load. Each calls
@@ -39,6 +45,11 @@ export const listingsQuery = queryOptions({
 export const workspaceQuery = queryOptions({
   queryKey: ["workspace"],
   queryFn: () => getWorkspace(),
+});
+
+export const etsySectionsQuery = queryOptions({
+  queryKey: ["etsy-sections"],
+  queryFn: () => listEtsySections(),
 });
 
 export const ordersQuery = queryOptions({ queryKey: ["orders"], queryFn: () => listOrders() });

@@ -90,6 +90,12 @@ export function useData<T, Shown = T, K extends QueryKey = QueryKey>(
   return useQuery(options, queryClient);
 }
 
+/** Why a query has nothing to show: its load failed before any answered. A later failure
+ * keeps the last answer on show and says nothing. */
+export function loadFailure(read: { data: unknown; error: Error | null }): string {
+  return read.error && read.data === undefined ? read.error.message : "";
+}
+
 /**
  * `placeholderData` that keeps the last answer on show while the query's key still starts
  * with `prefix`, so a change in what comes after it (a save, a tab) loads again with the data

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import { listPricingPlans } from "../../api/listings";
 import { useIsPhone } from "../../phone/usePhone";
+import { useData } from "../../shell/query";
 import type { ListingDetail, PricingPlanSummary } from "../../types";
 
 /** A `PriceField`'s `"<amount> <CURRENCY>"`, split into an editable amount and
@@ -16,15 +16,15 @@ interface Props {
   onFlush: () => void;
 }
 
-export function PricingTab({ detail, onUpdate, onFlush }: Props) {
-  const [plans, setPlans] = useState<PricingPlanSummary[]>([]);
-  const phone = useIsPhone();
+const NO_PLANS: PricingPlanSummary[] = [];
 
-  useEffect(() => {
-    listPricingPlans(detail.garment_profile)
-      .then(setPlans)
-      .catch(() => setPlans([]));
-  }, [detail.garment_profile]);
+export function PricingTab({ detail, onUpdate, onFlush }: Props) {
+  const plans =
+    useData({
+      queryKey: ["pricing-plans", detail.garment_profile],
+      queryFn: () => listPricingPlans(detail.garment_profile).catch(() => NO_PLANS),
+    }).data ?? NO_PLANS;
+  const phone = useIsPhone();
 
   return (
     <div className="pricing-tab">
