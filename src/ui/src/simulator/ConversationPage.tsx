@@ -13,9 +13,10 @@ import {
   type Overview,
   type Sender,
 } from "./api";
+import { useResource } from "../hooks/useResource";
 import type { Say } from "./events";
 import { dayLabel, shortDate, statusLabel, statusTone, timeLabel } from "./format";
-import { onLink, usePolling } from "./navigation";
+import { onLink } from "./navigation";
 import { OrderControlsCard } from "./OrderControls";
 
 interface Props {
@@ -46,23 +47,14 @@ function saveMode(mode: Sender) {
 }
 
 export function ConversationPage({ receipt, overview, refresh, say }: Props) {
-  const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
   const [mode, setMode] = useState<Sender>(savedMode);
   const pick = (next: Sender) => {
     saveMode(next);
     setMode(next);
   };
 
-  const load = useCallback(async () => {
-    try {
-      setConversation(await getConversation(receipt));
-      setMissing(null);
-    } catch (error) {
-      setMissing(errorText(error));
-    }
-  }, [receipt]);
-  usePolling(load, 1500, [receipt]);
+  const read = useCallback(() => getConversation(receipt), [receipt]);
+  const { data: conversation, error: missing, reload: load } = useResource(read, { poll: 1500 });
 
   // Opening a conversation reads it, as on Etsy; the hourly check puts the mark back.
   useEffect(() => {

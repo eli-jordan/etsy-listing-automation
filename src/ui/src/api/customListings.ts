@@ -1,4 +1,4 @@
-import { api, detailMessage, formBody } from "./client";
+import { api, dataOr, detailMessage, formBody } from "./client";
 import type { components } from "./schema";
 
 /** A custom listing's `custom:` block. The Customisation tab saves it whole through the
@@ -18,6 +18,8 @@ export interface ProofModel {
 
 export class CustomListingsApiError extends Error {}
 
+const dataOf = dataOr(CustomListingsApiError);
+
 const MODELS: Record<string, { label: string; why: string }> = {
   "nano-banana-2.1": { label: "Nano Banana 2.1", why: "Follows the style reference closely" },
   "gpt-image-2": { label: "GPT Image 2", why: "Keeps the subject's likeness best" },
@@ -29,8 +31,7 @@ export function modelInfo(id: string): { label: string; why: string } {
 
 /** Every model a proof may name, in the app's order. */
 export async function listProofModels(): Promise<ProofModel[]> {
-  const { data, error } = await api.GET("/api/proof-models");
-  if (error || !data) throw new CustomListingsApiError("Could not load the proof models");
+  const data = dataOf(await api.GET("/api/proof-models"), "Could not load the proof models");
   return data.map((m) => ({
     id: m.id,
     ...modelInfo(m.id),

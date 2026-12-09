@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoundingBox, TemplateConfigState } from "../types";
-import { MARIGOLD_DEFAULTS } from "./marigoldDefaults";
+import { MARIGOLD_DEFAULTS } from "./rendererDefaults";
 import {
   editorPlacements,
   editorPreviewRequest,

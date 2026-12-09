@@ -73,6 +73,15 @@ def test_listings_are_a_tappable_list(phone_page) -> None:
         page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
     ).to_have_attribute("aria-checked", "true")
     assert_mobile_page_fits(page)
+    # The status chips are 44px tall to a finger, though the pill is drawn smaller.
+    box = (
+        page.get_by_role("radiogroup", name="Status")
+        .get_by_role("radio", name=re.compile("^All"))
+        .bounding_box()
+    )
+    reach = (44 - box["height"]) / 2
+    for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
+        assert _hit(page, box["x"] + box["width"] / 2, y).startswith("All"), y
 
     # Search narrows the list; the whole row opens the listing.
     page.get_by_placeholder("Search listings…").fill("nothing-like-this")
@@ -156,12 +165,19 @@ def test_a_sheet_is_modal_and_keeps_the_page_still(phone_page) -> None:
     assert page.evaluate("window.scrollY") == 120
 
 
-def test_a_sheet_drags_away_by_its_title(phone_page) -> None:
+def test_a_sheet_of_full_width_rows_drags_away_by_its_title(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
+    radii = page.locator(".m-row__main").evaluate_all(
+        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
+    )
     page.get_by_role("button", name="More actions for take-a-hike").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
     sheet.wait_for(state="visible")
+    radii += page.locator(".m-sheet__actions .m-sheet__action").evaluate_all(
+        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
+    )
+    assert set(radii) == {"0px"}, radii
     page.wait_for_function("() => document.getAnimations().length === 0")
     title = page.locator(".phone-sheet__title").bounding_box()
     x, y = title["x"] + 20, title["y"] + title["height"] / 2
@@ -257,33 +273,6 @@ def test_new_listing_steps_aside_while_the_list_scrolls_down(phone_page) -> None
     centre = (more["x"] + more["width"] / 2, more["y"] + more["height"] / 2)
     assert _hit(page, *centre) == "More actions for take-a-hike"
     assert more["y"] + more["height"] <= fab.bounding_box()["y"]
-
-
-def test_status_chips_have_finger_sized_hit_areas(phone_page) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/listings")
-    box = (
-        page.get_by_role("radiogroup", name="Status")
-        .get_by_role("radio", name=re.compile("^All"))
-        .bounding_box()
-    )
-    # 44px tall to a finger, though the pill is drawn smaller.
-    reach = (44 - box["height"]) / 2
-    for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
-        assert _hit(page, box["x"] + box["width"] / 2, y).startswith("All"), y
-
-
-def test_a_sheets_actions_are_full_width_rows(phone_page) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/listings")
-    radii = page.locator(".m-row__main").evaluate_all(
-        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
-    )
-    page.get_by_role("button", name="More actions for take-a-hike").tap()
-    radii += page.locator(".m-sheet__actions .m-sheet__action").evaluate_all(
-        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
-    )
-    assert set(radii) == {"0px"}, radii
 
 
 def test_candidate_changes_open_from_their_counts_without_a_plan(phone_page) -> None:

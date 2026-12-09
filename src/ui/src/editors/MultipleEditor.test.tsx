@@ -5,6 +5,7 @@ import * as calibrator from "../api/calibrator";
 import { must } from "../test/helpers";
 import type { MultipleTemplate } from "../types";
 import { MultipleEditor } from "./MultipleEditor";
+import { PHOTO_WARP } from "../test/marigold";
 
 const SPACE: [number, number] = [400, 200];
 
@@ -24,13 +25,7 @@ const CONFIG: PhotoWarpTemplate<MultipleTemplate> = {
       ],
     },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 afterEach(() => vi.restoreAllMocks());

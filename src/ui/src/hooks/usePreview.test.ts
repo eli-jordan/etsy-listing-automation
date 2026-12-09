@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import { type Deferred, deferred, must } from "../test/helpers";
 import { PREVIEW_DEBOUNCE_MS, usePreview } from "./usePreview";
+import { PHOTO_WARP } from "../test/marigold";
 
 /** Non-nullable, because one test spreads it: the hook's parameter includes
  * `null` (meaning "hold off"), and spreading that widens the whole thing to
@@ -16,13 +17,7 @@ const BODY: Body = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 beforeEach(() => {

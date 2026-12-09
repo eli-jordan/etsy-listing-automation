@@ -151,22 +151,10 @@ def tokens_document(root: Path) -> dict[str, Any]:
 def test_a_first_run_stores_every_credential_it_was_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etsy: FakeEtsy, printify: FakePrintifyClient
 ) -> None:
-    scripted.install(monkeypatch, ANSWERS)
-
-    run_auth(tmp_path, backends=backends(etsy, printify))
-
-    assert env_values(tmp_path) == {
-        PRINTIFY_TOKEN_VAR: "printify-token-abc",
-        ETSY_KEYSTRING_VAR: "keystring-123",
-        ETSY_SHARED_SECRET_VAR: "shared-secret-456",
-    }
-
-
-def test_the_gitignore_is_written_before_any_secret(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etsy: FakeEtsy, printify: FakePrintifyClient
-) -> None:
     """`auth` runs before `setup`, so it may be the first thing written into a
-    directory some repository is already tracking."""
+    directory some repository is already tracking: the `.gitignore` lands
+    before any secret. A keystring typo surfaces at the ping, before it is
+    stored, rather than as an Etsy error page in the middle of consent."""
     written: list[str] = []
     real_write = Path.write_text
     real_replace = Path.replace
@@ -186,46 +174,22 @@ def test_the_gitignore_is_written_before_any_secret(
 
     run_auth(tmp_path, backends=backends(etsy, printify))
 
+    assert env_values(tmp_path) == {
+        PRINTIFY_TOKEN_VAR: "printify-token-abc",
+        ETSY_KEYSTRING_VAR: "keystring-123",
+        ETSY_SHARED_SECRET_VAR: "shared-secret-456",
+    }
     assert written.index(".gitignore") < written.index(layout.ENV_FILE)
     ignored = (tmp_path / ".gitignore").read_text(encoding="utf-8")
     assert layout.ENV_FILE in ignored
     assert layout.AUTH_DIR in ignored
-
-
-def test_the_etsy_key_pair_is_pinged_before_it_is_stored(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etsy: FakeEtsy, printify: FakePrintifyClient
-) -> None:
-    """A keystring typo surfaces here rather than as an Etsy error page in the
-    middle of the consent screen."""
-    scripted.install(monkeypatch, ANSWERS)
-
-    run_auth(tmp_path, backends=backends(etsy, printify))
-
     assert etsy.pinged_with == ["keystring-123:shared-secret-456"]
-
-
-def test_the_browser_is_sent_the_authorize_url_and_the_code_is_exchanged(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etsy: FakeEtsy, printify: FakePrintifyClient
-) -> None:
-    scripted.install(monkeypatch, ANSWERS)
-
-    run_auth(tmp_path, backends=backends(etsy, printify))
-
     query = parse_qs(urlsplit(etsy.browsed[0]).query)
     assert query["client_id"] == ["keystring-123"]
     assert query["code_challenge_method"] == ["S256"]
     assert etsy.exchanged == [{"code": "c0de", "verifier": etsy.exchanged[0]["verifier"]}]
     # The verifier sent is the pre-image of the challenge shown to the browser.
     assert len(etsy.exchanged[0]["verifier"]) >= 43
-
-
-def test_the_tokens_land_in_the_auth_directory(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, etsy: FakeEtsy, printify: FakePrintifyClient
-) -> None:
-    scripted.install(monkeypatch, ANSWERS)
-
-    run_auth(tmp_path, backends=backends(etsy, printify))
-
     document = tokens_document(tmp_path)
     assert document["access_token"] == "12345678.access"
     assert document["refresh_token"] == "12345678.refresh"

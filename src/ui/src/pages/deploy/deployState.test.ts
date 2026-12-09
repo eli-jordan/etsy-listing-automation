@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stage as stagePlan } from "../../test/plans";
 import { controlPhase, deployState, initialDeployState } from "./deployState";
 import {
   stageBlocked,
@@ -8,7 +9,6 @@ import {
   type RunPhase,
   type StagePlanDTO,
 } from "../../types";
-import { stagePlan as makeStagePlan, type StagePlanOverrides } from "../../test/helpers";
 
 /**
  * `RunEvent[] -> phase, per-stage runtime, plan, previews` (docs/features/deploy-20260917/spec.md,
@@ -28,13 +28,6 @@ function reset() {
 }
 function id(): number {
   return nextId++;
-}
-
-function stagePlan<Name extends StagePlanDTO["stage"]>(
-  overrides: StagePlanOverrides<Name> & { stage: Name },
-): Extract<StagePlanDTO, { stage: Name }> {
-  const { stage: stageName, ...fields } = overrides;
-  return makeStagePlan(stageName, fields as StagePlanOverrides<Name>);
 }
 
 function plan(stagePlans: StagePlanDTO[], overrides: Partial<PlanDTO> = {}): PlanDTO {

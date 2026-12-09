@@ -1,16 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PlanDTO, StagePlanDTO } from "../../types";
-import { stagePlan, type StagePlanOverrides } from "../../test/helpers";
+import type { PlanDTO } from "../../types";
+import { stagePlan as stage } from "../../test/helpers";
 import { BatchListingGroups } from "./BatchListingGroups";
 import type { BatchListingState } from "./batchDeployState";
-
-function stage<Name extends StagePlanDTO["stage"]>(
-  stageName: Name,
-  overrides: StagePlanOverrides<Name> = {},
-): Extract<StagePlanDTO, { stage: Name }> {
-  return stagePlan(stageName, overrides);
-}
 
 function listingState(
   listing: string,

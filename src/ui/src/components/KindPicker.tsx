@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { assignKind, getColourReport } from "../api/calibrator";
-import type { ColourReportRow, TemplateKind } from "../types";
+import { useResource } from "../hooks/useResource";
+import type { TemplateKind } from "../types";
 
 function effectiveKind(chosen: TemplateKind | null, colourMatrixDisabled: boolean): TemplateKind {
   if (colourMatrixDisabled) return chosen && chosen !== "colour-matrix" ? chosen : "single";
@@ -20,14 +21,12 @@ interface Props {
 
 export function KindPicker({ templateName, onAssigned }: Props) {
   const [chosen, setChosen] = useState<TemplateKind | null>(null);
-  const [report, setReport] = useState<ColourReportRow[]>([]);
   const [status, setStatus] = useState("");
-
-  useEffect(() => {
-    getColourReport(templateName)
-      .then(setReport)
-      .catch(() => setReport([]));
-  }, [templateName]);
+  const loadReport = useCallback(
+    () => getColourReport(templateName).catch(() => []),
+    [templateName],
+  );
+  const report = useResource(loadReport).data ?? [];
 
   const photos = report.length;
   const colourMatrixDisabled = photos === 1;

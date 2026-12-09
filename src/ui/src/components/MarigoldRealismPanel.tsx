@@ -1,4 +1,4 @@
-import { MARIGOLD_DEFAULTS } from "../editors/marigoldDefaults";
+import { MARIGOLD_DEFAULTS } from "../editors/rendererDefaults";
 import { useState } from "react";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import type { Renderer } from "../types";

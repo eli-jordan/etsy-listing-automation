@@ -18,10 +18,7 @@ import {
   stagingThumbnailUrl,
 } from "./batches";
 import { api } from "./client";
-
-function answer(status: number, data?: unknown, error?: unknown) {
-  return { data, error, response: new Response(null, { status }) } as never;
-}
+import { answer } from "../test/api";
 
 afterEach(() => vi.restoreAllMocks());
 

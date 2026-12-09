@@ -1,5 +1,5 @@
 import type { MaskEdit } from "./preparation";
-import { api, detailMessage, formBody, withTuples } from "./client";
+import { api, dataOr, detailMessage, formBody, withTuples } from "./client";
 import type { components } from "./schema";
 import type {
   BoundingBox,
@@ -13,6 +13,8 @@ import type {
 } from "../types";
 
 export class CalibratorApiError extends Error {}
+
+const dataOf = dataOr(CalibratorApiError);
 
 export async function listTemplates(): Promise<TemplateSummary[]> {
   const { data, error } = await api.GET("/api/templates");
@@ -96,11 +98,12 @@ export async function renameTemplate(name: string, newName: string): Promise<Tem
 }
 
 export async function getColourReport(name: string): Promise<ColourReportRow[]> {
-  const { data, error } = await api.GET("/api/templates/{name}/colour-report", {
-    params: { path: { name } },
-  });
-  if (error || !data) throw new CalibratorApiError(`could not read the colour report for ${name}`);
-  return data;
+  return dataOf(
+    await api.GET("/api/templates/{name}/colour-report", {
+      params: { path: { name } },
+    }),
+    `could not read the colour report for ${name}`,
+  );
 }
 
 export async function assignKind(name: string, kind: TemplateKind): Promise<TemplateConfigState> {
@@ -113,9 +116,7 @@ export async function assignKind(name: string, kind: TemplateKind): Promise<Temp
 }
 
 export async function listDesigns(): Promise<DesignSummary[]> {
-  const { data, error } = await api.GET("/api/designs");
-  if (error || !data) throw new CalibratorApiError("failed to list test designs");
-  return data;
+  return dataOf(await api.GET("/api/designs"), "failed to list test designs");
 }
 
 export async function uploadDesign(file: File): Promise<DesignSummary> {
@@ -156,21 +157,24 @@ export function templateDesignPreviewUrl(
 }
 
 export async function getTemplateSwatch(name: string, colour: string): Promise<string> {
-  const { data, error } = await api.GET("/api/templates/{name}/swatch", {
-    params: { path: { name }, query: { colour } },
-  });
-  if (error || !data) throw new CalibratorApiError(`no swatch for ${name} colour ${colour}`);
+  const data = dataOf(
+    await api.GET("/api/templates/{name}/swatch", {
+      params: { path: { name }, query: { colour } },
+    }),
+    `no swatch for ${name} colour ${colour}`,
+  );
   return data.hex;
 }
 
 export type PositionedListing = components["schemas"]["PositionedListingResponse"];
 
 export async function getPositionedListings(name: string): Promise<PositionedListing[]> {
-  const { data, error } = await api.GET("/api/templates/{name}/positioned-listings", {
-    params: { path: { name } },
-  });
-  if (error || !data) throw new CalibratorApiError(`could not read listings positioned on ${name}`);
-  return data;
+  return dataOf(
+    await api.GET("/api/templates/{name}/positioned-listings", {
+      params: { path: { name } },
+    }),
+    `could not read listings positioned on ${name}`,
+  );
 }
 
 type PreviewBody = {

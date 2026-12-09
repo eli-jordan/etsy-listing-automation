@@ -11,13 +11,10 @@ import {
   startDesignRun,
   syncOrders,
 } from "./orders";
+import { answer } from "../test/api";
 
 /* The orders API goes through the typed client's `api` seam. An order-page action answers
    the updated page, or a refusal the page shows (409 and 422); anything else throws. */
-
-function answer(status: number, data?: unknown, error?: unknown) {
-  return { data, error, response: new Response(null, { status }) } as never;
-}
 
 const PAGE = { order: { receipt: 1, status: "proof_ready" }, timeline: [], runs: [] };
 

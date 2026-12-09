@@ -11,7 +11,7 @@ import { onPhone } from "../../../test/touch";
 import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../../../phone/usePhone";
 import { ImagesTab } from "../ImagesTab";
 import { type LiveRenderer, createLiveRenderer } from "./liveRenderer";
-import { type Quad, compose, decompose } from "./pose";
+import { type Pose, type Quad, compose, decompose } from "./pose";
 
 // jsdom has no WebGL. The shader itself runs in the browser layer.
 vi.mock("./liveRenderer", () => ({ createLiveRenderer: vi.fn() }));
@@ -25,24 +25,18 @@ vi.mock("./liveRenderer", () => ({ createLiveRenderer: vi.fn() }));
 
 const W = 480;
 const H = 576;
-const FOLDED_BOX = [
-  { x: 100, y: 100 },
-  { x: 300, y: 100 },
-  { x: 300, y: 400 },
-  { x: 100, y: 400 },
-] as unknown as Quad;
-const LEFT = [
-  { x: 40, y: 100 },
-  { x: 180, y: 100 },
-  { x: 180, y: 300 },
-  { x: 40, y: 300 },
-] as unknown as Quad;
-const RIGHT = [
-  { x: 280, y: 100 },
-  { x: 420, y: 100 },
-  { x: 420, y: 300 },
-  { x: 280, y: 300 },
-] as unknown as Quad;
+/** An upright box from its top-left to its bottom-right corner. */
+function rect(left: number, top: number, right: number, bottom: number): Quad {
+  return [
+    { x: left, y: top },
+    { x: right, y: top },
+    { x: right, y: bottom },
+    { x: left, y: bottom },
+  ] as unknown as Quad;
+}
+const FOLDED_BOX = rect(100, 100, 300, 400);
+const LEFT = rect(40, 100, 180, 300);
+const RIGHT = rect(280, 100, 420, 300);
 
 const photoWarp = {
   type: "photo-warp",
@@ -88,6 +82,13 @@ function summary(name: string, over: Partial<TemplateSummary> = {}): TemplateSum
 
 const LIMITS = { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 };
 
+const SIZE_CHART = {
+  name: "size-chart.png",
+  file: "common-media/size-chart.png",
+  ref: "common-media/size-chart.png",
+  kind: "image",
+} as const;
+
 function detail(over: Partial<ListingDetail> = {}): ListingDetail {
   return listingDetail({
     colors: ["black", "white"],
@@ -101,6 +102,12 @@ function detail(over: Partial<ListingDetail> = {}): ListingDetail {
     ],
     ...over,
   });
+}
+
+/** The listing with folded's design moved by `pose`; the rest of the pose is the template's. */
+function folded(pose: Partial<Pose>): ListingDetail {
+  const box = compose(FOLDED_BOX, { scale: 1, offsetX: 0, offsetY: 0, rotation: 0, ...pose });
+  return detail({ template_positions: { folded: { bounding_box: box } } });
 }
 
 beforeEach(() => {
@@ -177,6 +184,25 @@ async function adjust(label: string) {
   return screen.findByRole("button", { name: /position — drag to move/ });
 }
 
+/** A pointer pressed on `target` at `from`, then moved through `moves`. */
+function drag(target: Element, from: [number, number], ...moves: [number, number][]) {
+  fireEvent.pointerDown(target, { clientX: from[0], clientY: from[1], pointerId: 1, button: 0 });
+  for (const [x, y] of moves) {
+    fireEvent.pointerMove(target, { clientX: x, clientY: y, pointerId: 1 });
+  }
+}
+
+function release(target: Element, [x, y]: [number, number]) {
+  fireEvent.pointerUp(target, { clientX: x, clientY: y, pointerId: 1 });
+}
+
+/** One arrow-key nudge, run past its debounce on fake timers. */
+function nudge(box: HTMLElement, key: string) {
+  vi.useFakeTimers();
+  fireEvent.keyDown(box, { key });
+  act(() => vi.advanceTimersByTime(400));
+}
+
 /** The pose the last save wrote for `template` (or a placement of it). */
 function savedPose(onUpdate: Mounted["onUpdate"], box: Quad, path: string[]) {
   const positions = onUpdate.mock.lastCall?.[0].template_positions as Record<string, unknown>;
@@ -199,14 +225,7 @@ describe("the Adjust position switch", () => {
   });
 
   it("is absent for a file ref", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([
-      {
-        name: "size-chart.png",
-        file: "common-media/size-chart.png",
-        ref: "common-media/size-chart.png",
-        kind: "image",
-      },
-    ]);
+    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([SIZE_CHART]);
     mount();
     await selectTile("folded · black");
     await adjustSwitch();
@@ -350,12 +369,10 @@ describe("adjusting a position", () => {
   it("saves a move once, on pointer release", async () => {
     const { onUpdate, onFlush } = mount();
     const box = await adjust("folded · black");
-    fireEvent.pointerDown(box, { clientX: 200, clientY: 250, pointerId: 1, button: 0 });
-    fireEvent.pointerMove(box, { clientX: 210, clientY: 250, pointerId: 1 });
-    fireEvent.pointerMove(box, { clientX: 220, clientY: 235, pointerId: 1 });
+    drag(box, [200, 250], [210, 250], [220, 235]);
     expect(onUpdate).not.toHaveBeenCalled();
     expect(document.querySelector(".tp-overlay")).not.toBeNull();
-    fireEvent.pointerUp(box, { clientX: 220, clientY: 235, pointerId: 1 });
+    release(box, [220, 235]);
 
     expect(onUpdate).toHaveBeenCalledTimes(1);
     expect(onFlush).toHaveBeenCalledTimes(1);
@@ -368,9 +385,8 @@ describe("adjusting a position", () => {
     const { onUpdate } = mount();
     await adjust("folded · black");
     const corner = must(screen.getAllByLabelText("Drag to resize")[2]);
-    fireEvent.pointerDown(corner, { clientX: 300, clientY: 400, pointerId: 1, button: 0 });
-    fireEvent.pointerMove(corner, { clientX: 400, clientY: 550, pointerId: 1 });
-    fireEvent.pointerUp(corner, { clientX: 400, clientY: 550, pointerId: 1 });
+    drag(corner, [300, 400], [400, 550]);
+    release(corner, [400, 550]);
     expect(savedPose(onUpdate, FOLDED_BOX, ["folded"]).scale).toBeCloseTo(1.1, 6);
   });
 
@@ -378,10 +394,9 @@ describe("adjusting a position", () => {
     const { onUpdate } = mount();
     await adjust("folded · black");
     const handle = screen.getByLabelText("Drag to tilt");
-    fireEvent.pointerDown(handle, { clientX: 200, clientY: 80, pointerId: 1, button: 0 });
     // 20 px right of the centre and 150 px above it: 7.59 degrees, rounded to 8.
-    fireEvent.pointerMove(handle, { clientX: 220, clientY: 100, pointerId: 1 });
-    fireEvent.pointerUp(handle, { clientX: 220, clientY: 100, pointerId: 1 });
+    drag(handle, [200, 80], [220, 100]);
+    release(handle, [220, 100]);
     expect(savedPose(onUpdate, FOLDED_BOX, ["folded"]).rotation).toBeCloseTo(8, 6);
   });
 
@@ -413,14 +428,8 @@ describe("adjusting a position", () => {
   });
 
   it("writes the template's own box as no entry", async () => {
-    const shifted = compose(FOLDED_BOX, { scale: 1, offsetX: 0.01, offsetY: 0, rotation: 0 });
-    const { onUpdate } = mount(
-      detail({ template_positions: { folded: { bounding_box: shifted } } }),
-    );
-    const box = await adjust("folded · black");
-    vi.useFakeTimers();
-    fireEvent.keyDown(box, { key: "ArrowLeft" });
-    act(() => vi.advanceTimersByTime(400));
+    const { onUpdate } = mount(folded({ offsetX: 0.01 }));
+    nudge(await adjust("folded · black"), "ArrowLeft");
     expect(onUpdate).toHaveBeenCalledWith({ template_positions: null });
   });
 
@@ -480,8 +489,7 @@ describe("the live scene", () => {
   it("without a GPU, draws the bare photo and the layer's artwork, not the old print", async () => {
     mount();
     const box = await adjust("folded · black");
-    fireEvent.pointerDown(box, { clientX: 200, clientY: 250, pointerId: 1, button: 0 });
-    move(box, 210);
+    drag(box, [200, 250], [210, 250]);
 
     expect(stageImages().some((href) => href.includes("/templates/folded/photo"))).toBe(true);
     const artwork = document.querySelector(".tp-overlay img")?.getAttribute("src");
@@ -493,7 +501,7 @@ describe("the live scene", () => {
     const drawn = gpu();
     mount();
     const box = await adjustLive(drawn, "folded · black");
-    fireEvent.pointerDown(box, { clientX: 200, clientY: 250, pointerId: 1, button: 0 });
+    drag(box, [200, 250]);
     expect(liveShown()).toBe(false);
 
     move(box, 210);
@@ -510,9 +518,8 @@ describe("the live scene", () => {
     const drawn = gpu();
     const { onUpdate, rerender } = mount();
     const box = await adjustLive(drawn, "folded · black");
-    fireEvent.pointerDown(box, { clientX: 200, clientY: 250, pointerId: 1, button: 0 });
-    move(box, 215);
-    fireEvent.pointerUp(box, { clientX: 215, clientY: 250, pointerId: 1 });
+    drag(box, [200, 250], [215, 250]);
+    release(box, [215, 250]);
     const saved = onUpdate.mock.lastCall?.[0] as Pick<ListingDetail, "template_positions">;
 
     // The optimistic document, then the response landing.
@@ -529,8 +536,7 @@ describe("the live scene", () => {
     const drawn = gpu();
     mount();
     const box = await adjustLive(drawn, "folded · black");
-    fireEvent.pointerDown(box, { clientX: 200, clientY: 250, pointerId: 1, button: 0 });
-    move(box, 210);
+    drag(box, [200, 250], [210, 250]);
 
     expect(vi.mocked(drawn.draw).mock.lastCall?.[1]).toEqual({
       kind: "photo-warp",
@@ -556,8 +562,7 @@ describe("the live scene", () => {
     const drawn = gpu();
     mount();
     const box = await adjustLive(drawn, "pair");
-    fireEvent.pointerDown(box, { clientX: 100, clientY: 200, pointerId: 1, button: 0 });
-    fireEvent.pointerMove(box, { clientX: 105, clientY: 200, pointerId: 1 });
+    drag(box, [100, 200], [105, 200]);
 
     expect(vi.mocked(drawn.setLayer).mock.calls.map(([id]) => id)).toEqual([
       "left-shirt",
@@ -582,10 +587,7 @@ describe("a multiple template", () => {
     });
     expect(screen.getByText("left-shirt")).toBeInTheDocument();
 
-    const box = screen.getByRole("button", { name: /position — drag to move/ });
-    vi.useFakeTimers();
-    fireEvent.keyDown(box, { key: "ArrowUp" });
-    act(() => vi.advanceTimersByTime(400));
+    nudge(screen.getByRole("button", { name: /position — drag to move/ }), "ArrowUp");
     expect(savedPose(onUpdate, RIGHT, ["pair", "placements", "right-shirt"]).offsetY).toBeCloseTo(
       -0.01,
       6,
@@ -616,10 +618,10 @@ describe("a multiple template", () => {
 });
 
 describe("a stored position outside the limits", () => {
-  const stale = compose(FOLDED_BOX, { scale: 1.2, offsetX: -0.11, offsetY: 0, rotation: 0 });
+  const STALE = { scale: 1.2, offsetX: -0.11 };
 
   it("opens in Position mode with a red box, a note and Fit within limits", async () => {
-    const { onUpdate } = mount(detail({ template_positions: { folded: { bounding_box: stale } } }));
+    const { onUpdate } = mount(folded(STALE));
     await selectTile("folded · black");
     expect(await adjustSwitch()).toHaveAttribute("aria-checked", "true");
     expect(document.querySelector(".tp-box--invalid")).not.toBeNull();
@@ -635,9 +637,7 @@ describe("a stored position outside the limits", () => {
   });
 
   it("stays in Position mode once a nudge brings it within limits", async () => {
-    const { onUpdate, rerender } = mount(
-      detail({ template_positions: { folded: { bounding_box: stale } } }),
-    );
+    const { onUpdate, rerender } = mount(folded(STALE));
     await selectTile("folded · black");
     const box = await screen.findByRole("button", { name: /position — drag to move/ });
     vi.useFakeTimers();
@@ -672,8 +672,7 @@ describe("a stored position outside the limits", () => {
 
 describe("the gallery", () => {
   it("badges every tile of a template this listing positions", async () => {
-    const moved = compose(FOLDED_BOX, { scale: 0.9, offsetX: 0, offsetY: 0, rotation: 0 });
-    mount(detail({ template_positions: { folded: { bounding_box: moved } } }));
+    mount(folded({ scale: 0.9 }));
     await screen.findAllByRole("img", { name: "folded · black" });
     expect(screen.getAllByTitle("This listing positions the design on this template")).toHaveLength(
       2,
@@ -687,6 +686,14 @@ describe("on a phone held upright", () => {
 
   const bar = () => must(document.querySelector<HTMLElement>(".reel-moves"));
 
+  /** The full-screen preview, opened from the selected tile's Adjust. */
+  async function openSheet(listing?: ListingDetail) {
+    const { onUpdate } = mount(listing);
+    await selectTile("folded · black");
+    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
+    return { sheet: await screen.findByRole("dialog", { name: "folded · black" }), onUpdate };
+  }
+
   it("shows the gallery alone, with no preview pane under it", async () => {
     mount();
     await selectTile("folded · black");
@@ -695,11 +702,7 @@ describe("on a phone held upright", () => {
   });
 
   it("opens the preview full screen from Adjust, already adjusting", async () => {
-    mount();
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-
-    const sheet = await screen.findByRole("dialog", { name: "folded · black" });
+    const { sheet } = await openSheet();
     expect(within(sheet).getByRole("switch", { name: "Adjust position" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -717,20 +720,13 @@ describe("on a phone held upright", () => {
   });
 
   it("keeps the tab swipe off the stage, whose drags move the design", async () => {
-    mount();
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-
-    const sheet = await screen.findByRole("dialog", { name: "folded · black" });
+    const { sheet } = await openSheet();
     await within(sheet).findByRole("button", { name: /position — drag to move/ });
     expect(must(sheet.querySelector(".tp-stage"))).toHaveAttribute("data-swipe-ignore");
   });
 
   it("closes on Escape too, keeping the tile selected", async () => {
-    mount();
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-    await screen.findByRole("dialog", { name: "folded · black" });
+    await openSheet();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -738,10 +734,7 @@ describe("on a phone held upright", () => {
   });
 
   it("keeps the same foot with the switch off: the note, and Reset, but no Remove", async () => {
-    mount();
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-    const sheet = await screen.findByRole("dialog", { name: "folded · black" });
+    const { sheet } = await openSheet();
     const foot = () => must(sheet.querySelector<HTMLElement>(".preview-foot"));
     const note = "Applies to all 2 folded colours in this listing";
 
@@ -760,11 +753,7 @@ describe("on a phone held upright", () => {
   });
 
   it("resets a moved design from the switch off too", async () => {
-    const moved = compose(FOLDED_BOX, { scale: 0.9, offsetX: 0.05, offsetY: 0, rotation: 4 });
-    const { onUpdate } = mount(detail({ template_positions: { folded: { bounding_box: moved } } }));
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-    const sheet = await screen.findByRole("dialog", { name: "folded · black" });
+    const { sheet, onUpdate } = await openSheet(folded({ scale: 0.9, offsetX: 0.05, rotation: 4 }));
     fireEvent.click(within(sheet).getByRole("switch", { name: "Adjust position" }));
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Reset to template" }));
@@ -772,10 +761,7 @@ describe("on a phone held upright", () => {
   });
 
   it("closes when the tile is let go, and opens again only on Adjust", async () => {
-    mount();
-    await selectTile("folded · black");
-    fireEvent.click(await within(bar()).findByRole("button", { name: "Adjust" }));
-    await screen.findByRole("dialog", { name: "folded · black" });
+    await openSheet();
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -784,14 +770,7 @@ describe("on a phone held upright", () => {
   });
 
   it("offers no Adjust for a file, which has no design to position", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([
-      {
-        name: "size-chart.png",
-        file: "common-media/size-chart.png",
-        ref: "common-media/size-chart.png",
-        kind: "image",
-      },
-    ]);
+    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([SIZE_CHART]);
     mount();
     await selectTile("size-chart");
     await within(bar()).findByRole("button", { name: "View" });
