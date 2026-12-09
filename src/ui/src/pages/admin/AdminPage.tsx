@@ -4,7 +4,14 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getShopConnections } from "../../api/shop";
+import {
+  getShop,
+  getShopConnections,
+  saveShop,
+  type ShopChanges,
+  type ShopSettings,
+} from "../../api/shop";
+import { type SettingsFile, useSettingsFile } from "../../hooks/useSettingsFile";
 import { errorMessage } from "../../errors";
 import { useBackupStatus } from "../../shell/backupStatus";
 import { useData } from "../../shell/query";
@@ -28,8 +35,20 @@ import { usePager } from "../../phone/usePager";
 import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
-import { useShopSettings } from "./useShopSettings";
 import "./admin.css";
+
+const SHOP_FILE = {
+  key: ["admin-shop"],
+  // Resolved at call time, so a reload reads whatever `getShop` is then.
+  load: () => getShop(),
+  send: (revision: string, changes: ShopChanges) =>
+    saveShop(revision, changes).then((outcome) =>
+      outcome.kind === "saved" ? { kind: "saved" as const, file: outcome.shop } : outcome,
+    ),
+  readFailed: "could not read shop.yaml",
+  saveFailed: "could not save shop.yaml",
+  adoptSaved: true,
+} satisfies SettingsFile<ShopSettings, ShopChanges>;
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
@@ -46,7 +65,7 @@ export function AdminPage() {
     ? errorMessage(shops.error, "could not read the shops")
     : null;
   const currencyButton = useRef<HTMLButtonElement>(null);
-  const settings = useShopSettings();
+  const settings = useSettingsFile(SHOP_FILE);
   const lookups = useShopLookups();
   const isPhone = useIsPhone();
   const content = useRef<HTMLDivElement>(null);
@@ -84,7 +103,7 @@ export function AdminPage() {
     currencyWasOpen.current = currencyOpen;
   }, [currencyOpen]);
 
-  const { shop, save } = settings;
+  const { file: shop, save } = settings;
   const changeCurrency = async (code: string) => {
     const outcome = await save({ currency: code }, { retain: false });
     if (outcome?.kind === "refused") return outcome.fieldErrors.currency ?? outcome.message;

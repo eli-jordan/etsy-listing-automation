@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import {
   type BackupSetUp,
   type ConnectRepository,
@@ -8,47 +8,33 @@ import {
   type SetUpOutcome,
   setUpBackup,
 } from "../../api/backup";
-import {
-  getSettings,
-  saveSettings,
-  type SettingsChanges,
-  type WorkspaceSettings,
-} from "../../api/workspaceSettings";
-import { useQueuedFile } from "./useQueuedFile";
-import { useSaveQueue } from "./useSaveQueue";
+import { getSettings, saveSettings, type SettingsChanges } from "../../api/workspaceSettings";
+import { type SettingsFile, useSettingsFile } from "../../hooks/useSettingsFile";
 
-// Resolved at call time, so a reload reads whatever `getSettings` is then.
-const loadSettings = () => getSettings();
-const send = (revision: string, changes: SettingsChanges) =>
-  saveSettings(revision, changes).then((outcome) =>
-    outcome.kind === "saved" ? { ...outcome, revision: outcome.settings.revision } : outcome,
-  );
+const SETTINGS_FILE = {
+  key: ["admin-settings"],
+  // Resolved at call time, so a reload reads whatever `getSettings` is then.
+  load: () => getSettings(),
+  send: (revision: string, changes: SettingsChanges) =>
+    saveSettings(revision, changes).then((outcome) =>
+      outcome.kind === "saved" ? { kind: "saved" as const, file: outcome.settings } : outcome,
+    ),
+  readFailed: "Could not read settings.yaml",
+  saveFailed: "Could not save settings.yaml",
+} satisfies SettingsFile<Awaited<ReturnType<typeof getSettings>>, SettingsChanges>;
 
 export type RepositoryAction =
   | { kind: "create"; body: Omit<NewRepository, "revision"> }
   | { kind: "connect"; body: Omit<ConnectRepository, "revision"> };
 
 export function useWorkspaceSettings() {
-  const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
-  const queue = useSaveQueue({
-    send,
-    fallbackMessage: "Could not save settings.yaml",
-  });
-  const { save: enqueue, writeOutside } = queue;
-  const clear = useCallback(() => setSettings(null), []);
-  const { loadedVersion, loadError, reload } = useQueuedFile({
-    load: loadSettings,
-    queue,
-    onLoaded: setSettings,
-    onRefused: clear,
-    fallback: "Could not read settings.yaml",
-  });
+  const file = useSettingsFile(SETTINGS_FILE);
+  const { save, writeOutside, reload } = file;
 
   const confirmSave = useCallback(
-    (changes: SettingsChanges) => enqueue(changes, { retain: false }),
-    [enqueue],
+    (changes: SettingsChanges) => save(changes, { retain: false }),
+    [save],
   );
-
   const outsideQueue = useCallback(
     (send: (revision: string) => Promise<SetUpOutcome>) =>
       writeOutside(async (revision) => {
@@ -74,17 +60,12 @@ export function useWorkspaceSettings() {
   );
 
   return {
-    settings,
+    ...file,
+    settings: file.file,
+    fieldErrors: file.fieldErrors as Record<string, string>,
+    save: file.queueSave,
     setUp,
     replaceRepository,
-    loadedVersion,
-    status: queue.status,
-    fieldErrors: queue.fieldErrors as Record<string, string>,
-    loadError,
-    reload,
-    save: queue.queueSave,
     confirmSave,
-    retry: queue.queueRetry,
-    locked: queue.locked,
   };
 }

@@ -1,12 +1,15 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { type SaveOutcome, useSaveQueue } from "./useSaveQueue";
+import { type FileSave, useSettingsFile } from "./useSettingsFile";
 
-/* The save queue Shop and Settings share, through its own interface: the
-   endpoint is a script the test answers one request at a time, so ordering,
-   revisions and every failure kind are observable without a page. */
+/* The saves of a settings file, through the hook's own interface: the endpoint is a script the
+   test answers one request at a time, so ordering, revisions and every failure kind are
+   observable without a page. */
 
 type Changes = Record<string, unknown>;
+type Doc = { revision: string; name?: string };
+type SaveOutcome = FileSave<Doc>;
 type Request = {
   revision: string;
   changes: Changes;
@@ -14,7 +17,7 @@ type Request = {
   fail: (message: string) => Promise<void>;
 };
 
-const SAVED = (revision: string): SaveOutcome => ({ kind: "saved", revision });
+const SAVED = (revision: string): SaveOutcome => ({ kind: "saved", file: { revision } });
 
 function nth(requests: Request[], index: number): Request {
   const request = requests[index];
@@ -22,7 +25,7 @@ function nth(requests: Request[], index: number): Request {
   return request;
 }
 
-function mount() {
+async function mount({ adoptSaved = false } = {}) {
   const requests: Request[] = [];
   const send = vi.fn(
     (revision: string, changes: Changes) =>
@@ -35,16 +38,26 @@ function mount() {
         });
       }),
   );
-  const onSaved = vi.fn();
-  const hook = renderHook(() => useSaveQueue({ send, fallbackMessage: "could not save", onSaved }));
-  act(() => hook.result.current.reset("r1"));
+  const load = vi.fn<() => Promise<Doc>>().mockResolvedValue({ revision: "r1" });
+  const file = {
+    key: ["settings-file-test"],
+    load,
+    send,
+    readFailed: "could not read",
+    saveFailed: "could not save",
+    adoptSaved,
+  };
+  const hook = renderHook(() => useSettingsFile(file), { wrapper: StrictMode });
+  await waitFor(() => expect(hook.result.current.loadedVersion).toBe(1));
+  // StrictMode mounts twice; the two share one read.
+  expect(load).toHaveBeenCalledTimes(1);
 
   const queue = () => hook.result.current;
   return {
     queue,
     requests,
     send,
-    onSaved,
+    load,
     /** Saves as a control would; a failed request's rejection is the caller's to ignore. */
     save(changes: Changes, options?: { retain?: boolean }) {
       let saved!: Promise<SaveOutcome | null>;
@@ -55,20 +68,16 @@ function mount() {
       return saved;
     },
     retry() {
-      let retried!: Promise<SaveOutcome | null>;
-      act(() => {
-        retried = queue().retry();
-      });
-      return retried;
+      act(() => queue().retry());
     },
     /** Waits until the queue has sent `count` requests in all. */
     sent: (count: number) => waitFor(() => expect(requests).toHaveLength(count)),
   };
 }
 
-describe("useSaveQueue", () => {
+describe("useSettingsFile saves", () => {
   it("sends one save at a time, each naming the revision the previous answer carried", async () => {
-    const { save, requests, sent, queue, onSaved } = mount();
+    const { save, requests, sent, queue } = await mount({ adoptSaved: true });
     save({ renewal: "auto" });
     save({ who_made: "collective" });
     await sent(1);
@@ -84,11 +93,12 @@ describe("useSaveQueue", () => {
 
     await nth(requests, 1).answer(SAVED("r3"));
     expect(queue().status).toEqual({ kind: "saved" });
-    expect(onSaved.mock.calls.map(([outcome]) => outcome.revision)).toEqual(["r2", "r3"]);
+    // The file each save answered with is the one on show.
+    expect(queue().file).toEqual({ revision: "r3" });
   });
 
   it("holds a key's newest unanswered value as pending until that save is answered", async () => {
-    const { save, requests, sent, queue } = mount();
+    const { save, requests, sent, queue } = await mount();
     save({ renewal: "auto" });
     save({ renewal: "manual" });
     expect(queue().pending).toEqual({ renewal: "manual" });
@@ -103,7 +113,7 @@ describe("useSaveQueue", () => {
   });
 
   it("keeps a failed key failed through a sibling's success and retries exactly that key", async () => {
-    const { save, retry, requests, sent, queue } = mount();
+    const { save, retry, requests, sent, queue } = await mount();
     save({ renewal: "auto" });
     await sent(1);
     await nth(requests, 0).fail("network down");
@@ -123,7 +133,7 @@ describe("useSaveQueue", () => {
   });
 
   it("tracks a section leaf by leaf: a refused leaf survives a sibling's success", async () => {
-    const { save, retry, requests, sent, queue } = mount();
+    const { save, retry, requests, sent, queue } = await mount();
     save({ follow_ups: { signature: "Eli", delivered: { after_days: 0 } } });
     await sent(1);
     await nth(requests, 0).answer({
@@ -133,7 +143,7 @@ describe("useSaveQueue", () => {
     });
     // Only the refused leaf is held as refused; the signature was just not written.
     expect(queue().refusal("follow_ups")).toEqual({
-      value: { delivered: { after_days: 0 } },
+      patch: { follow_ups: { delivered: { after_days: 0 } } },
       attempt: 1,
     });
 
@@ -150,7 +160,7 @@ describe("useSaveQueue", () => {
   });
 
   it("lets a newer save of a failed key supersede its failure", async () => {
-    const { save, retry, requests, sent, queue, send } = mount();
+    const { save, retry, requests, sent, queue, send } = await mount();
     save({ renewal: "auto" });
     await sent(1);
     await nth(requests, 0).fail("network down");
@@ -159,12 +169,12 @@ describe("useSaveQueue", () => {
     await sent(2);
     await nth(requests, 1).answer(SAVED("r2"));
     expect(queue().status).toEqual({ kind: "saved" });
-    await expect(retry()).resolves.toBeNull();
+    retry();
     expect(send).toHaveBeenCalledTimes(2);
   });
 
   it("discards only a key's failure and never cancels a queued write", async () => {
-    const { save, retry, requests, sent, queue } = mount();
+    const { save, retry, requests, sent, queue } = await mount();
     save({ renewal: "auto" });
     await sent(1);
     await nth(requests, 0).fail("network down");
@@ -176,12 +186,12 @@ describe("useSaveQueue", () => {
     await sent(2);
     await nth(requests, 1).answer(SAVED("r2"));
     expect(queue().status).toEqual({ kind: "saved" });
-    await expect(retry()).resolves.toBeNull();
+    retry();
     expect(requests).toHaveLength(2);
   });
 
   it("keeps a refused value and its field error until a later save of that key", async () => {
-    const { save, requests, sent, queue } = mount();
+    const { save, requests, sent, queue } = await mount();
     const refused = save({ renewal: "yearly" });
     await sent(1);
     await nth(requests, 0).answer({
@@ -192,7 +202,7 @@ describe("useSaveQueue", () => {
     await expect(refused).resolves.toMatchObject({ kind: "refused" });
     expect(queue().status).toEqual({ kind: "error", message: "Not saved" });
     expect(queue().fieldErrors).toEqual({ renewal: "Input should be 'manual' or 'auto'" });
-    expect(queue().refusal("renewal")).toEqual({ value: "yearly", attempt: 1 });
+    expect(queue().refusal("renewal")).toEqual({ patch: { renewal: "yearly" }, attempt: 1 });
 
     save({ renewal: "auto" });
     await sent(2);
@@ -203,7 +213,7 @@ describe("useSaveQueue", () => {
   });
 
   it("reports a document-level refusal as the status, since no control owns it", async () => {
-    const { save, requests, sent, queue } = mount();
+    const { save, requests, sent, queue } = await mount();
     save({ providers: ["codex"] });
     await sent(1);
     await nth(requests, 0).answer({
@@ -220,7 +230,7 @@ describe("useSaveQueue", () => {
   });
 
   it("shows nothing for a refusal of a value a newer save has replaced", async () => {
-    const { save, requests, sent, queue } = mount();
+    const { save, requests, sent, queue } = await mount();
     save({ renewal: "yearly" });
     save({ renewal: "manual" });
     await sent(1);
@@ -237,8 +247,8 @@ describe("useSaveQueue", () => {
     expect(queue().status).toEqual({ kind: "saved" });
   });
 
-  it("stops the queue at a conflict until reset adopts a reloaded file", async () => {
-    const { save, requests, sent, queue } = mount();
+  it("stops the queue at a conflict until a reload adopts the file again", async () => {
+    const { save, requests, sent, queue, load } = await mount();
     save({ renewal: "auto" });
     const queued = save({ who_made: "collective" });
     await sent(1);
@@ -250,7 +260,9 @@ describe("useSaveQueue", () => {
     expect(queue().locked).toBe(true);
     expect(queue().status).toEqual({ kind: "conflict", message: "shop.yaml changed on disk" });
 
-    act(() => queue().reset("r9"));
+    load.mockResolvedValue({ revision: "r9" });
+    await act(() => queue().reload());
+    expect(queue().loadedVersion).toBe(2);
     expect(queue().locked).toBe(false);
     expect(queue().status).toEqual({ kind: "idle" });
     save({ renewal: "manual" });
@@ -258,14 +270,27 @@ describe("useSaveQueue", () => {
     expect(requests[1]).toMatchObject({ revision: "r9", changes: { renewal: "manual" } });
   });
 
+  it("reports a queued sibling's Saved past a failure its caller retains itself", async () => {
+    const { save, requests, sent, queue } = await mount();
+    save({ renewal: "auto" });
+    const currency = save({ currency: "EUR" }, { retain: false });
+    await sent(1);
+    await nth(requests, 0).answer(SAVED("r2"));
+    await sent(2);
+    await nth(requests, 1).fail("network down");
+    await expect(currency).rejects.toThrow("network down");
+    expect(queue().status).toEqual({ kind: "saved" });
+  });
+
   it("neither retries nor reports a failure its caller retains itself", async () => {
-    const { save, retry, requests, sent, queue } = mount();
+    const { save, retry, requests, sent, queue } = await mount();
     const currency = save({ currency: "EUR" }, { retain: false });
     await sent(1);
     await nth(requests, 0).fail("network down");
     await expect(currency).rejects.toThrow("network down");
     expect(queue().status).toEqual({ kind: "idle" });
-    await expect(retry()).resolves.toBeNull();
+    retry();
+    expect(requests).toHaveLength(1);
 
     save({ renewal: "auto" });
     await sent(2);
@@ -273,15 +298,63 @@ describe("useSaveQueue", () => {
     expect(queue().status).toEqual({ kind: "saved" });
   });
 
-  it("runs afterSaves once every save queued before it is answered", async () => {
-    const { save, requests, sent, queue } = mount();
+  it("writes outside the queue once every save queued before it is answered, at their revision", async () => {
+    const { save, requests, sent, queue } = await mount();
     save({ renewal: "auto" });
-    const after = vi.fn(() => Promise.resolve("reloaded"));
-    const done = queue().afterSaves(after);
+    const write = vi.fn((revision: string) => Promise.resolve(`wrote over ${revision}`));
+    const done = queue().writeOutside(write);
     await sent(1);
-    expect(after).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
 
     await nth(requests, 0).answer(SAVED("r2"));
-    await expect(done).resolves.toBe("reloaded");
+    await expect(done).resolves.toBe("wrote over r2");
+  });
+});
+
+describe("useSettingsFile reads", () => {
+  it("reloads only after every queued save is answered, starting the form again", async () => {
+    const { save, requests, sent, queue, load } = await mount();
+    save({ renewal: "auto" });
+    await sent(1);
+    load.mockResolvedValue({ revision: "r5", name: "edited elsewhere" });
+    let reloaded!: Promise<unknown>;
+    act(() => {
+      reloaded = queue().reload();
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await nth(requests, 0).answer(SAVED("r2"));
+    await act(() => reloaded);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(queue().file).toEqual({ revision: "r5", name: "edited elsewhere" });
+    expect(queue().loadedVersion).toBe(2);
+    save({ renewal: "manual" });
+    await sent(2);
+    expect(requests[1]?.revision).toBe("r5");
+  });
+
+  it("keeps the file it read on show when a save answers, unless it adopts saved files", async () => {
+    const { save, requests, sent, queue } = await mount();
+    save({ renewal: "auto" });
+    await sent(1);
+    await nth(requests, 0).answer({ kind: "saved", file: { revision: "r2", name: "saved" } });
+    expect(queue().file).toEqual({ revision: "r1" });
+    expect(queue().loadedVersion).toBe(1);
+  });
+
+  it("says why the file could not be read, and clears it once a reload reads it", async () => {
+    const { queue, load } = await mount();
+    load.mockRejectedValue(new Error("settings.yaml: bad key"));
+    await act(() => queue().reload());
+    expect(queue().loadError).toBe("settings.yaml: bad key");
+
+    load.mockRejectedValue("not an error");
+    await act(() => queue().reload());
+    expect(queue().loadError).toBe("could not read");
+
+    load.mockResolvedValue({ revision: "r2" });
+    await act(() => queue().reload());
+    expect(queue().loadError).toBeNull();
+    expect(queue().loadedVersion).toBe(2);
   });
 });
