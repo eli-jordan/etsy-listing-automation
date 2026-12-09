@@ -23,22 +23,16 @@ from etsy_listings.core.application.receipts.shown import waiting_on_seller
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.orders import (
-    CustomPart,
-    Order,
     OrderStore,
-    ReceiptFields,
-    Variant,
-    Version,
-    transitions,
 )
 from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReplyTurn
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_follow_up_message
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import custom_order_to_review, delivered_regular_order
 
 RECEIPT = 4269902218
 ORDERED = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -75,27 +69,13 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _proof_ready(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Ivory", size="M"))
-    fields = ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name="Lena")
-    transitions.intake(store, order, at=ORDERED, fields=fields)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
-    version = Version(id="v1", model=MODEL, made_at=ORDERED)
-    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
-    transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
+    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL)
     return store
 
 
 def _delivered(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    fields = ReceiptFields(
-        receipt=RECEIPT,
-        ordered_at=ORDERED - timedelta(days=8),
-        buyer_first_name="Sam",
-        shipped_at=ORDERED - timedelta(days=5),
-        delivered_at=ORDERED - timedelta(days=1),
-    )
-    store.save(Order(**dict(fields)))
+    delivered_regular_order(store, RECEIPT, at=ORDERED)
     return store
 
 

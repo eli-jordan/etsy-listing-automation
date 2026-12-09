@@ -403,10 +403,6 @@ class _Intake:
             events.append(new_event(Warned(title=title, items=extra), self.at))
         return events
 
-    def _photo_count(self, receipt: int) -> int:
-        photo_dir = self.store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
-        return len(list(photo_dir.glob(f"*{PHOTO_SUFFIX}"))) if photo_dir.is_dir() else 0
-
     def _download_answers(
         self, receipt: int, transaction: Transaction, listing: CustomListing
     ) -> _Answers:
