@@ -19,6 +19,7 @@ from etsy_listings.core.application.ai.registry import (
 )
 from etsy_listings.core.application.ai.runner import AiRunner
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.batches import RETRYABLE, AiState, AiStep, Batch, BatchRow, BatchStore
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.workspace.workspace import Workspace
@@ -59,7 +60,7 @@ def _round_robin(lanes: list[list[Slot]]) -> list[Slot]:
     return order
 
 
-class BatchQueue:
+class BatchQueue(Worker):
     def __init__(
         self,
         *,
@@ -69,18 +70,14 @@ class BatchQueue:
         runner: AiRunner,
         gate: JobGate | None = None,
     ) -> None:
+        super().__init__("batch-queue")
         self._workspace = workspace
         self._gate = gate if gate is not None else JobGate()
         self._gate.on_resume(self.wake)
         self._batches = batches
         self._registry = registry
         self._runner = runner
-        self._wake = threading.Condition()
         self._woken = False
-        self._stopping = False
-        self._idle = threading.Event()
-        self._idle.set()
-        self._thread: threading.Thread | None = None
         self._state = threading.Lock()
         self._runs: dict[str, Slot] = {}
         """Batch runs this queue started, by run id, until they finish."""
@@ -89,34 +86,23 @@ class BatchQueue:
 
     def start(self) -> None:
         self._requeue_interrupted_rows()
-        self._thread = threading.Thread(target=self._loop, name="batch-queue", daemon=True)
-        self._thread.start()
+        self._start_thread()
         self.wake()
 
     def _requeue_interrupted_rows(self) -> None:
         for batch in self._batches.all():
             self._update(batch.id, lambda row: row.ai == "running", ai="queued")
 
-    def stop(self, *, timeout: float = 10.0) -> None:
-        with self._wake:
-            self._stopping = True
-            self._wake.notify_all()
-        if self._thread is not None:
-            self._thread.join(timeout=timeout)
-
     def wake(self) -> None:
-        with self._wake:
+        with self._condition:
             self._woken = True
             self._idle.clear()
-            self._wake.notify_all()
-
-    def wait_idle(self, *, timeout: float) -> bool:
-        return self._idle.wait(timeout)
+            self._condition.notify_all()
 
     def _loop(self) -> None:
         while True:
-            with self._wake:
-                self._wake.wait_for(lambda: self._woken or self._stopping)
+            with self._condition:
+                self._condition.wait_for(lambda: self._woken or self._stopping)
                 if self._stopping:
                     self._idle.set()
                     return
@@ -125,7 +111,7 @@ class BatchQueue:
                 self.dispatch()
             except Exception:
                 logger.exception("the batch queue's dispatch failed")
-            with self._wake:
+            with self._condition:
                 if not self._woken:
                     self._idle.set()
 
