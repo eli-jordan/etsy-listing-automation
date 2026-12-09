@@ -15,9 +15,10 @@ import {
   queriesEvent,
   stepEvent,
 } from "../../test/aiRuns";
+import { mockSeoReadiness, runDelivers, seoNotReady, seoReadiness } from "../../test/editor";
 import { deferred } from "../../test/helpers";
 import { MARKET_QUERIES, marketSnapshot } from "../../test/market";
-import type { ListingDetail, ListingProposal, SeoReadinessResponse } from "../../types";
+import type { ListingDetail, SeoReadinessResponse } from "../../types";
 import { DetailsTab as DetailsTabView } from "./DetailsTab";
 import { useAiSeoMode } from "./aiSeo/useAiSeoMode";
 import { listingDetail, listingEtsy } from "../../test/listings";
@@ -33,21 +34,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** What the AI run behind the button sends once it has written the
- * suggestions: the proposal, then the end of the run. */
-async function runDelivers(body: ListingProposal) {
-  await waitFor(() => expect(runs.streams).toHaveLength(1));
-  runs.emit(proposalEvent(body), phaseEvent("done"));
-}
-
-/** The tab with AI Mode attached, exactly as `ListingEditorShell` mounts it.
- *
- * `useAiSeoMode` moved out of `DetailsTab` and up to the shell: a
- * run has to survive a tab switch, and the chain that starts one begins
- * at the design strip above the tabs. Every test below is still about what
- * the tab *does* with AI Mode, so the harness supplies the same wiring the
- * real caller does rather than a stub -- a hand-built `AiSeoMode` object
- * would test this file's idea of the hook instead of the hook. */
+/** The tab with AI Mode attached, exactly as `ListingEditorShell` mounts it: the harness
+ * supplies the real hook rather than a stub, so the tests exercise what the tab does with it. */
 function DetailsTab(props: {
   detail: ListingDetail;
   onUpdate: (patch: Record<string, unknown>) => void;
@@ -65,6 +53,8 @@ function DetailsTab(props: {
   );
 }
 
+type Etsy = ListingDetail["etsy"];
+
 function detail(over: Partial<ListingDetail> = {}): ListingDetail {
   return listingDetail({
     design: {},
@@ -75,20 +65,50 @@ function detail(over: Partial<ListingDetail> = {}): ListingDetail {
   });
 }
 
+function etsy(over: Partial<Etsy>): Partial<ListingDetail> {
+  return { etsy: listingEtsy({ tags: ["Botanical", "Gift"], ...over }) };
+}
+
+function described(lead: string, text: string | null, ref: string | null = null) {
+  return etsy({ description: { lead, text, ref } });
+}
+
+function renderTab(over: Partial<ListingDetail> = {}) {
+  const onUpdate = vi.fn();
+  const onFlush = vi.fn();
+  const view = render(<DetailsTab detail={detail(over)} onUpdate={onUpdate} onFlush={onFlush} />);
+  return { ...view, onUpdate, onFlush };
+}
+
+function mockSections(available: boolean, sections: { id: number; title: string }[] = []) {
+  vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available, sections });
+}
+
+const TEES_AND_HOODIES = [
+  { id: 1, title: "Tees" },
+  { id: 2, title: "Hoodies" },
+];
+
 describe("DetailsTab for a listing template", () => {
-  /* UI doc §3: Brief, Title, Tags, Description lead and AI Mode are written
-     for each listing in a batch, so a listing template has none of them. */
-  it("has none of the design-specific fields, and says where the lead goes", () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available: false, sections: [] });
+  function renderTemplate(over: Partial<ListingDetail> = {}) {
+    mockSections(false);
     vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([]);
+    const onUpdate = vi.fn();
     render(
       <DetailsTabView
         kind="listing-template"
-        detail={detail({ etsy: { ...detail().etsy, section: "Hiking tees" } })}
-        onUpdate={vi.fn()}
+        detail={detail(over)}
+        onUpdate={onUpdate}
         onFlush={vi.fn()}
       />,
     );
+    return onUpdate;
+  }
+
+  /* UI doc §3: Brief, Title, Tags, Description lead and AI Mode are written
+     for each listing in a batch, so a listing template has none of them. */
+  it("has none of the design-specific fields, and says where the lead goes", () => {
+    renderTemplate(etsy({ section: "Hiking tees" }));
 
     for (const label of ["Brief", "Title", "Description Lead"]) {
       expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
@@ -103,17 +123,7 @@ describe("DetailsTab for a listing template", () => {
   });
 
   it("still edits the description body", () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available: false, sections: [] });
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([]);
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTabView
-        kind="listing-template"
-        detail={detail()}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
-    );
+    const onUpdate = renderTemplate();
 
     fireEvent.change(screen.getByLabelText("Description body"), { target: { value: "Cotton." } });
 
@@ -125,15 +135,7 @@ describe("DetailsTab for a listing template", () => {
 
 describe("DetailsTab", () => {
   it("shows and edits the brief through normal autosave", () => {
-    const onUpdate = vi.fn();
-    const onFlush = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({ brief: "A hiking shirt." })}
-        onUpdate={onUpdate}
-        onFlush={onFlush}
-      />,
-    );
+    const { onUpdate, onFlush } = renderTab({ brief: "A hiking shirt." });
 
     const brief = screen.getByRole("textbox", { name: "Brief" });
     expect(brief).toHaveValue("A hiking shirt.");
@@ -147,34 +149,26 @@ describe("DetailsTab", () => {
     expect(onFlush).toHaveBeenCalled();
   });
 
-  it("renders the current title, description lead and tags", () => {
-    render(
-      <DetailsTab
-        detail={detail({ etsy: { ...detail().etsy, title: "Take A Hike Tee" } })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+  it("renders the title, description lead and tags, counted against Etsy's limits", () => {
+    /* The limits are Etsy's and the server refuses past them, so the counters are what stop
+       a long title being typed blind and rejected on save. */
+    renderTab(etsy({ title: "Take A Hike Tee" }));
+
     expect(screen.getByLabelText("Title")).toHaveValue("Take A Hike Tee");
     expect(screen.getByLabelText("Description Lead")).toHaveValue("");
     expect(screen.getByText("Botanical")).toBeInTheDocument();
     expect(screen.getByText("Gift")).toBeInTheDocument();
+    expect(screen.getByText("15 / 140")).toBeInTheDocument();
+    expect(screen.getByText("2 / 13")).toBeInTheDocument();
+  });
+
+  it("counts an empty title as zero, not as a sentinel to hide", () => {
+    renderTab();
+    expect(screen.getByText("0 / 140")).toBeInTheDocument();
   });
 
   it("typing in the description lead patches the structured value, preserving the body", () => {
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "", text: "Printed to order.", ref: null },
-          },
-        })}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
-    );
+    const { onUpdate } = renderTab(described("", "Printed to order."));
     fireEvent.change(screen.getByLabelText("Description Lead"), {
       target: { value: "A relaxed tee." },
     });
@@ -184,40 +178,18 @@ describe("DetailsTab", () => {
   });
 
   it("defaults the body source to inline and shows the stored text", () => {
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "", text: "Printed to order.", ref: null },
-          },
-        })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab(described("", "Printed to order."));
     expect(screen.getByLabelText("Description Body")).toHaveTextContent("Write inline body");
     expect(screen.getByLabelText("Description body")).toHaveValue("Printed to order.");
   });
 
   it("typing the inline body patches the structured value, preserving the lead", () => {
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: { ...detail().etsy, description: { lead: "A relaxed tee.", text: "", ref: null } },
-        })}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
-    );
+    const { onUpdate } = renderTab(described("A relaxed tee.", ""));
     fireEvent.change(screen.getByLabelText("Description body"), {
       target: { value: "Printed to order." },
     });
     expect(onUpdate).toHaveBeenCalledWith({
-      etsy: {
-        description: { lead: "A relaxed tee.", text: "Printed to order.", ref: null },
-      },
+      etsy: { description: { lead: "A relaxed tee.", text: "Printed to order.", ref: null } },
     });
   });
 
@@ -226,7 +198,7 @@ describe("DetailsTab", () => {
       { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit" },
       { ref: "common-copy/generic-care.md", title: "Generic care" },
     ]);
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab();
     await userEvent.click(screen.getByLabelText("Description Body"));
     expect(
       await screen.findByRole("option", { name: "Comfort Colors care and fit" }),
@@ -241,7 +213,7 @@ describe("DetailsTab", () => {
       { ref: "common-copy/comfort.md", title: "Comfort Colors", summary: "Care and fit" },
       { ref: "common-copy/shipping.md", title: "Shipping", summary: "Delivery notes" },
     ]);
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab();
 
     await userEvent.click(screen.getByLabelText("Description Body"));
     const search = screen.getByRole("searchbox", { name: "Search description body sources" });
@@ -257,19 +229,7 @@ describe("DetailsTab", () => {
     vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
       { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit" },
     ]);
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "A relaxed tee.", text: "Printed to order.", ref: null },
-          },
-        })}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
-    );
+    const { onUpdate } = renderTab(described("A relaxed tee.", "Printed to order."));
     await userEvent.click(screen.getByLabelText("Description Body"));
     await userEvent.click(
       await screen.findByRole("option", { name: "Comfort Colors care and fit" }),
@@ -277,32 +237,14 @@ describe("DetailsTab", () => {
 
     expect(onUpdate).toHaveBeenCalledWith({
       etsy: {
-        description: {
-          lead: "A relaxed tee.",
-          text: null,
-          ref: "common-copy/comfort-colors.md",
-        },
+        description: { lead: "A relaxed tee.", text: null, ref: "common-copy/comfort-colors.md" },
       },
     });
   });
 
   it("switching back to inline body clears any stored ref", async () => {
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: {
-              lead: "A relaxed tee.",
-              text: null,
-              ref: "common-copy/comfort-colors.md",
-            },
-          },
-        })}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
+    const { onUpdate } = renderTab(
+      described("A relaxed tee.", null, "common-copy/comfort-colors.md"),
     );
 
     await userEvent.click(screen.getByLabelText("Description Body"));
@@ -314,97 +256,41 @@ describe("DetailsTab", () => {
   });
 
   it("hides the inline body when a common-copy file is selected", async () => {
+    const summary = "Care and fit notes shared across every Comfort Colors listing.";
     vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
-      {
-        ref: "common-copy/comfort-colors.md",
-        title: "Comfort Colors care and fit",
-        summary: "Care and fit notes shared across every Comfort Colors listing.",
-      },
+      { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit", summary },
     ]);
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "", text: null, ref: "common-copy/comfort-colors.md" },
-          },
-        })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab(described("", null, "common-copy/comfort-colors.md"));
     expect(await screen.findByLabelText("Description Body")).toHaveTextContent(
       "Comfort Colors care and fit",
     );
     expect(screen.queryByLabelText("Description body")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("Care and fit notes shared across every Comfort Colors listing."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(summary)).not.toBeInTheDocument();
     expect(screen.queryByText("common-copy/comfort-colors.md")).not.toBeInTheDocument();
   });
 
-  it("shows a block issue for a description reference that will not resolve", () => {
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "A relaxed tee.", text: null, ref: "common-copy/missing.md" },
-          },
-          issues: [
-            {
-              severity: "block",
-              tab: "details",
-              where: "Listing Details › Description",
-              message: "'common-copy/missing.md': file not found",
-            },
-          ],
-        })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("'common-copy/missing.md': file not found")).toBeInTheDocument();
-  });
-
-  it("shows the lead-required issue that blocks deployment while the lead is empty", () => {
-    render(
-      <DetailsTab
-        detail={detail({
-          issues: [
-            {
-              severity: "block",
-              tab: "details",
-              where: "Listing Details › Description",
-              message:
-                "etsy.description.lead is empty. The lead is the opening paragraph a shopper reads, and deployment is blocked until it is set.",
-            },
-          ],
-        })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
-    expect(screen.getByText(/deployment is blocked until it is set/)).toBeInTheDocument();
+  it.each([
+    ["a description reference that will not resolve", "'common-copy/missing.md': file not found"],
+    [
+      "the empty lead, which blocks deployment",
+      "etsy.description.lead is empty. The lead is the opening paragraph a shopper reads, and deployment is blocked until it is set.",
+    ],
+  ])("shows the description issue for %s", (_, message) => {
+    renderTab({
+      issues: [
+        { severity: "block", tab: "details", where: "Listing Details › Description", message },
+      ],
+    });
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 
   it("renders the server-composed description without re-joining lead and body itself", () => {
-    render(
-      <DetailsTab
-        detail={detail({
-          etsy: {
-            ...detail().etsy,
-            description: { lead: "A relaxed tee.", text: "Printed to order.", ref: null },
-          },
-          // Deliberately not what a naive `${lead}\n\n${text}` join would
-          // produce -- this proves the preview renders the server's own
-          // value rather than recomputing it.
-          description_composed: "A relaxed tee. Printed to order. (composed server-side)",
-        })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab({
+      ...described("A relaxed tee.", "Printed to order."),
+      // Deliberately not what a naive `${lead}\n\n${text}` join would produce -- this proves
+      // the preview renders the server's own value rather than recomputing it.
+      description_composed: "A relaxed tee. Printed to order. (composed server-side)",
+    });
     const previewLink = screen.getByRole("button", { name: "Description preview" });
     expect(screen.queryByRole("region", { name: "Description preview" })).not.toBeInTheDocument();
     fireEvent.click(previewLink);
@@ -416,41 +302,27 @@ describe("DetailsTab", () => {
     expect(previewLink).toHaveFocus();
   });
 
-  it("typing in the title updates etsy.title", () => {
-    const onUpdate = vi.fn();
-    render(<DetailsTab detail={detail()} onUpdate={onUpdate} onFlush={vi.fn()} />);
+  it("typing in the title updates etsy.title, and blur flushes so a tab switch keeps it", () => {
+    const { onUpdate, onFlush } = renderTab();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Take A Hike Tee" } });
     expect(onUpdate).toHaveBeenCalledWith({ etsy: { title: "Take A Hike Tee" } });
-  });
-
-  it("flushes on blur so a tab switch never loses the last keystroke", () => {
-    const onFlush = vi.fn();
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={onFlush} />);
     fireEvent.blur(screen.getByLabelText("Title"));
     expect(onFlush).toHaveBeenCalled();
   });
 
   it("shows a field error inline under the title", () => {
-    render(
-      <DetailsTab
-        detail={detail({ field_errors: { "etsy.title": "title is too long" } })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab({ field_errors: { "etsy.title": "title is too long" } });
     expect(screen.getByText("title is too long")).toBeInTheDocument();
   });
 
   it("removes a tag when its × is clicked", () => {
-    const onUpdate = vi.fn();
-    render(<DetailsTab detail={detail()} onUpdate={onUpdate} onFlush={vi.fn()} />);
+    const { onUpdate } = renderTab();
     fireEvent.click(screen.getByText("Botanical").querySelector(".chip__x") as Element);
     expect(onUpdate).toHaveBeenCalledWith({ etsy: { tags: ["Gift"] } });
   });
 
   it("adds tags typed comma-separated on Enter", () => {
-    const onUpdate = vi.fn();
-    render(<DetailsTab detail={detail()} onUpdate={onUpdate} onFlush={vi.fn()} />);
+    const { onUpdate } = renderTab();
     const draft = screen.getByPlaceholderText(/Type or paste tags/);
     fireEvent.change(draft, { target: { value: "hiking, outdoors" } });
     fireEvent.keyDown(draft, { key: "Enter" });
@@ -460,67 +332,19 @@ describe("DetailsTab", () => {
   });
 
   it("shows no tags placeholder when the list is empty", () => {
-    render(
-      <DetailsTab
-        detail={detail({ etsy: { ...detail().etsy, tags: [] } })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab(etsy({ tags: [] }));
     expect(screen.getByText("No tags yet")).toBeInTheDocument();
   });
 
-  it("counts the title against Etsy's own 140-character limit", () => {
-    /* The limit is Etsy's and the server refuses past it, so the counter is
-       what stops a long title being typed blind and rejected on save. */
-    render(
-      <DetailsTab
-        detail={detail({ etsy: { ...detail().etsy, title: "Take A Hike Tee" } })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("15 / 140")).toBeInTheDocument();
-  });
-
-  it("counts the tags against Etsy's 13-tag limit", () => {
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    expect(screen.getByText("2 / 13")).toBeInTheDocument();
-  });
-
-  it("counts an empty title as zero, not as a sentinel to hide", () => {
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    expect(screen.getByText("0 / 140")).toBeInTheDocument();
-  });
-
   it("does not show garment materials in listing details", () => {
-    render(
-      <DetailsTab
-        detail={detail({ garment_materials: ["cotton", "水性インク"] })}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-      />,
-    );
+    renderTab({ garment_materials: ["cotton", "水性インク"] });
     expect(screen.queryByLabelText("Materials")).not.toBeInTheDocument();
     expect(screen.queryByText("cotton")).not.toBeInTheDocument();
   });
 
   it("shows a section dropdown once the shop's sections are known", async () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
-      available: true,
-      sections: [
-        { id: 1, title: "Tees" },
-        { id: 2, title: "Hoodies" },
-      ],
-    });
-    const onUpdate = vi.fn();
-    render(
-      <DetailsTab
-        detail={detail({ etsy: { ...detail().etsy, section: "Tees" } })}
-        onUpdate={onUpdate}
-        onFlush={vi.fn()}
-      />,
-    );
+    mockSections(true, TEES_AND_HOODIES);
+    const { onUpdate } = renderTab(etsy({ section: "Tees" }));
     await screen.findByText("Hoodies");
     expect(screen.getByLabelText("Section")).toHaveValue("1");
     fireEvent.change(screen.getByLabelText("Section"), { target: { value: "2" } });
@@ -528,26 +352,12 @@ describe("DetailsTab", () => {
   });
 
   it("creates and selects a new shop section from the dropdown", async () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
-      available: true,
-      sections: [
-        { id: 1, title: "Tees" },
-        { id: 2, title: "Hoodies" },
-      ],
-    });
+    mockSections(true, TEES_AND_HOODIES);
     const create = vi
       .spyOn(listingsApi, "createEtsySection")
       .mockResolvedValue({ id: 3, title: "Trail Gear" });
-    const onUpdate = vi.fn();
-    const onFlush = vi.fn();
     const user = userEvent.setup();
-    render(
-      <DetailsTab
-        detail={detail({ etsy: { ...detail().etsy, section: "Tees" } })}
-        onUpdate={onUpdate}
-        onFlush={onFlush}
-      />,
-    );
+    const { onUpdate, onFlush } = renderTab(etsy({ section: "Tees" }));
 
     await screen.findByRole("option", { name: "Hoodies" });
     await user.selectOptions(screen.getByLabelText("Section"), "create");
@@ -561,21 +371,15 @@ describe("DetailsTab", () => {
   });
 
   it("falls back to a text field when no shop sections are available", async () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
-      available: false,
-      sections: [],
-    });
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    mockSections(false);
+    renderTab();
     const field = await screen.findByLabelText("Section");
     expect(field.tagName).toBe("INPUT");
   });
 
   it("can create the first section in an available empty shop", async () => {
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
-      available: true,
-      sections: [],
-    });
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    mockSections(true);
+    renderTab();
 
     await waitFor(() => expect(screen.getByLabelText("Section").tagName).toBe("SELECT"));
     expect(screen.getByRole("option", { name: "Create new section…" })).toBeInTheDocument();
@@ -583,206 +387,118 @@ describe("DetailsTab", () => {
 });
 
 describe("DetailsTab AI Mode", () => {
-  function readyDetail(over: Partial<ListingDetail> = {}): ListingDetail {
-    return detail({
-      design: { default: "designs/take-a-hike.png" },
-      brief: "A relaxed hiking tee.",
-      garment_product_type: "tee",
-      garment_brand: "Comfort Colors",
-      garment_model: "1717",
-      ...over,
-    });
+  const READY: Partial<ListingDetail> = {
+    design: { default: "designs/take-a-hike.png" },
+    brief: "A relaxed hiking tee.",
+    garment_product_type: "tee",
+    garment_brand: "Comfort Colors",
+    garment_model: "1717",
+  };
+
+  const aiModeButton = () => screen.getByRole("button", { name: /AI Mode/i });
+  const region = (name: string) => screen.getByRole("region", { name });
+
+  /** A ready listing whose AI Mode run has delivered its drawers. */
+  async function withDrawers() {
+    mockSeoReadiness();
+    const view = renderTab(READY);
+    await userEvent.click(await screen.findByRole("button", { name: /AI Mode/i }));
+    await runDelivers(runs, listingProposal());
+    await screen.findByRole("region", { name: "title AI suggestions" });
+    return view;
   }
 
-  const proposal = () => listingProposal();
-
   it("shows disabled AI Mode without a design and brief", () => {
-    render(<DetailsTab detail={detail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /AI Mode/i })).toBeDisabled();
+    renderTab();
+    expect(aiModeButton()).toBeDisabled();
   });
 
   it("asks readiness with an empty brief, and again after the listing changes", async () => {
     const readiness = vi
       .spyOn(seoApi, "getSeoReadiness")
-      .mockResolvedValueOnce({
-        ready: false,
-        reason: "prompts/brief.md is missing",
-        has_design: true,
-        batch_pending: false,
-        deploying: false,
-      })
-      .mockResolvedValueOnce({
-        ready: true,
-        has_design: true,
-        batch_pending: false,
-        deploying: false,
-      });
-    const { rerender } = render(
-      <DetailsTab detail={readyDetail({ brief: "" })} onUpdate={vi.fn()} onFlush={vi.fn()} />,
-    );
+      .mockResolvedValueOnce(seoNotReady("prompts/brief.md is missing"))
+      .mockResolvedValueOnce(seoReadiness());
+    const { rerender } = renderTab({ ...READY, brief: "" });
 
     await waitFor(() => expect(readiness).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: /AI Mode/i })).toBeDisabled();
+    expect(aiModeButton()).toBeDisabled();
 
     rerender(
       <DetailsTab
-        detail={readyDetail({ modified_at: "2026-09-17T10:00:01Z" })}
+        detail={detail({ ...READY, modified_at: "2026-09-17T10:00:01Z" })}
         onUpdate={vi.fn()}
         onFlush={vi.fn()}
       />,
     );
-    await waitFor(() => expect(screen.getByRole("button", { name: /AI Mode/i })).toBeEnabled());
+    await waitFor(() => expect(aiModeButton()).toBeEnabled());
     expect(readiness).toHaveBeenCalledTimes(2);
   });
 
   it("rechecks readiness after save even when modified_at is unchanged", async () => {
     const readiness = vi
       .spyOn(seoApi, "getSeoReadiness")
-      .mockResolvedValueOnce({
-        ready: false,
-        reason: "the listing brief is empty",
-        has_design: true,
-        batch_pending: false,
-        deploying: false,
-      })
-      .mockResolvedValueOnce({
-        ready: true,
-        has_design: true,
-        batch_pending: false,
-        deploying: false,
-      });
-    const current = readyDetail();
-    const { rerender } = render(
-      <DetailsTab
-        detail={current}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-        save={{ kind: "saved", savedAt: 1 }}
-      />,
+      .mockResolvedValueOnce(seoNotReady("the listing brief is empty"))
+      .mockResolvedValueOnce(seoReadiness());
+    const current = detail(READY);
+    const tab = (save: SaveState) => (
+      <DetailsTab detail={current} onUpdate={vi.fn()} onFlush={vi.fn()} save={save} />
     );
+    const { rerender } = render(tab({ kind: "saved", savedAt: 1 }));
     await waitFor(() => expect(readiness).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: /AI Mode/i })).toBeDisabled();
+    expect(aiModeButton()).toBeDisabled();
 
-    rerender(
-      <DetailsTab
-        detail={current}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-        save={{ kind: "saving" }}
-      />,
-    );
-    rerender(
-      <DetailsTab
-        detail={current}
-        onUpdate={vi.fn()}
-        onFlush={vi.fn()}
-        save={{ kind: "saved", savedAt: 2 }}
-      />,
-    );
-    await waitFor(() => expect(screen.getByRole("button", { name: /AI Mode/i })).toBeEnabled());
+    rerender(tab({ kind: "saving" }));
+    rerender(tab({ kind: "saved", savedAt: 2 }));
+    await waitFor(() => expect(aiModeButton()).toBeEnabled());
     expect(readiness).toHaveBeenCalledTimes(2);
   });
 
   it("keeps AI Mode disabled when the readiness endpoint says no", async () => {
     const answer = deferred<SeoReadinessResponse>();
     vi.spyOn(seoApi, "getSeoReadiness").mockReturnValue(answer.promise);
-    render(<DetailsTab detail={readyDetail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab(READY);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Checking AI setup...");
 
     // Disabled while checking proves nothing; the refusal must have landed.
     await act(async () => {
-      answer.resolve({
-        ready: false,
-        reason: "No AI provider is ready.",
-        has_design: true,
-        batch_pending: false,
-        deploying: false,
-      });
+      answer.resolve(seoNotReady("No AI provider is ready."));
       await answer.promise;
     });
 
     await waitFor(() =>
       expect(screen.getByRole("tooltip")).toHaveTextContent("No AI provider is ready."),
     );
-    expect(screen.getByRole("button", { name: /AI Mode/i })).toBeDisabled();
+    expect(aiModeButton()).toBeDisabled();
   });
 
   it("renders AI Mode once the readiness endpoint says ready", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
-
-    render(<DetailsTab detail={readyDetail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-
+    mockSeoReadiness();
+    renderTab(READY);
     expect(await screen.findByRole("button", { name: /AI Mode/i })).toBeEnabled();
   });
 
   it("reveals all three drawers after a successful request and focuses the first title option", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
-    const body = proposal();
+    await withDrawers();
 
-    render(<DetailsTab detail={readyDetail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    const aiModeButton = await screen.findByRole("button", { name: /AI Mode/i });
-    await userEvent.click(aiModeButton);
-    await runDelivers(body);
-
-    expect(await screen.findByRole("region", { name: "title AI suggestions" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "tag AI suggestions" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "description lead AI suggestions" }),
-    ).toBeInTheDocument();
-
+    expect(region("tag AI suggestions")).toBeInTheDocument();
+    expect(region("description lead AI suggestions")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("button", { name: /Title A/ })).toHaveFocus());
   });
 
   it("returns focus to the AI Mode button once the last drawer resolves", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
-    const body = proposal();
-
-    render(<DetailsTab detail={readyDetail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    const aiModeButton = await screen.findByRole("button", { name: /AI Mode/i });
-    await userEvent.click(aiModeButton);
-    await runDelivers(body);
-    await screen.findByRole("region", { name: "title AI suggestions" });
+    await withDrawers();
 
     await userEvent.click(screen.getByRole("button", { name: /Title A/ }));
     await userEvent.click(
-      within(screen.getByRole("region", { name: "tag AI suggestions" })).getByRole("button", {
-        name: /close/i,
-      }),
+      within(region("tag AI suggestions")).getByRole("button", { name: /close/i }),
     );
     await userEvent.click(screen.getByRole("button", { name: /Lead A/ }));
 
-    await waitFor(() => expect(aiModeButton).toHaveFocus());
+    await waitFor(() => expect(aiModeButton()).toHaveFocus());
   });
 
   it("applies the chosen title through the normal autosave path", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
-    const onUpdate = vi.fn();
-    const onFlush = vi.fn();
-
-    render(<DetailsTab detail={readyDetail()} onUpdate={onUpdate} onFlush={onFlush} />);
-    await userEvent.click(await screen.findByRole("button", { name: /AI Mode/i }));
-    await runDelivers(proposal());
-    await screen.findByRole("region", { name: "title AI suggestions" });
+    const { onUpdate, onFlush } = await withDrawers();
 
     await userEvent.click(screen.getByRole("button", { name: /Title B/ }));
 
@@ -791,18 +507,11 @@ describe("DetailsTab AI Mode", () => {
   });
 
   it("keeps an out-of-date proposal's choices usable and names what changed", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
+    mockSeoReadiness();
     runs.cached.proposal = listingProposal({
       stale: { is_stale: true, reasons: ["brief edited since"] },
     });
-    const onUpdate = vi.fn();
-
-    render(<DetailsTab detail={readyDetail()} onUpdate={onUpdate} onFlush={vi.fn()} />);
+    const { onUpdate } = renderTab(READY);
     const drawer = await screen.findByRole("region", { name: "title AI suggestions" });
 
     expect(
@@ -814,17 +523,12 @@ describe("DetailsTab AI Mode", () => {
   });
 
   it("opens only the sections of the cached proposal the seller has not resolved", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
+    mockSeoReadiness();
     runs.cached.proposal = listingProposal({
       resolution: { title: "accepted", tags: "dismissed", lead: "pending" },
     });
 
-    render(<DetailsTab detail={readyDetail()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab(READY);
 
     expect(
       await screen.findByRole("region", { name: "description lead AI suggestions" }),
@@ -834,15 +538,8 @@ describe("DetailsTab AI Mode", () => {
   });
 
   it("shows a Try again failure state without changing any listing field", async () => {
-    vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
-      ready: true,
-      has_design: true,
-      batch_pending: false,
-      deploying: false,
-    });
-    const onUpdate = vi.fn();
-
-    render(<DetailsTab detail={readyDetail()} onUpdate={onUpdate} onFlush={vi.fn()} />);
+    mockSeoReadiness();
+    const { onUpdate } = renderTab(READY);
     await userEvent.click(await screen.findByRole("button", { name: /AI Mode/i }));
     await waitFor(() => expect(runs.streams).toHaveLength(1));
     runs.emit(phaseEvent("failed"));
@@ -853,15 +550,20 @@ describe("DetailsTab AI Mode", () => {
 });
 
 describe("DetailsTab top listings panel", () => {
-  const withDesign = () =>
-    detail({ design: { default: "designs/take-a-hike.png" }, brief: "A relaxed hiking tee." });
+  const WITH_DESIGN = { design: { default: "designs/take-a-hike.png" }, brief: "A relaxed tee." };
 
-  function fieldset() {
-    return screen.getByRole("group", { name: "Listing details" });
+  const fieldset = () => screen.getByRole("group", { name: "Listing details" });
+  const panel = () => screen.getByRole("complementary", { name: "Similar Etsy Listings" });
+
+  /** The tab following a run that is under way. */
+  async function followingARun() {
+    runs.find.mockResolvedValue(aiRunSummary());
+    renderTab(WITH_DESIGN);
+    await waitFor(() => expect(runs.streams).toHaveLength(1));
   }
 
   it("shows no panel when there is no search to show", async () => {
-    render(<DetailsTab detail={withDesign()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab(WITH_DESIGN);
 
     await waitFor(() => expect(runs.market).toHaveBeenCalledWith("take-a-hike"));
     expect(screen.queryByRole("complementary", { name: "Similar Etsy Listings" })).toBeNull();
@@ -871,51 +573,46 @@ describe("DetailsTab top listings panel", () => {
   it("shows the last search alongside the fields, not in place of them", async () => {
     runs.market.mockResolvedValue(marketSnapshot());
 
-    render(<DetailsTab detail={withDesign()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
+    renderTab(WITH_DESIGN);
 
-    const panel = await screen.findByRole("complementary", { name: "Similar Etsy Listings" });
-    expect(panel).toBeVisible();
+    const shown = await screen.findByRole("complementary", { name: "Similar Etsy Listings" });
+    expect(shown).toBeVisible();
     expect(fieldset()).toBeVisible();
-    expect(fieldset()).not.toContainElement(panel);
+    expect(fieldset()).not.toContainElement(shown);
   });
 
   it("keeps the seller's place in the fields when the panel appears", async () => {
-    runs.find.mockResolvedValue(aiRunSummary());
-    render(<DetailsTab detail={withDesign()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    await waitFor(() => expect(runs.streams).toHaveLength(1));
+    await followingARun();
     const title = screen.getByLabelText("Title");
     title.focus();
 
     runs.emit(stepEvent("market", "active"));
 
-    expect(screen.getByRole("complementary", { name: "Similar Etsy Listings" })).toBeVisible();
+    expect(panel()).toBeVisible();
     expect(screen.getByLabelText("Title")).toBe(title);
     expect(title).toHaveFocus();
   });
 
   it("shows research as the run does it, and what it found", async () => {
-    runs.find.mockResolvedValue(aiRunSummary());
-    render(<DetailsTab detail={withDesign()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    await waitFor(() => expect(runs.streams).toHaveLength(1));
+    await followingARun();
 
     runs.emit(stepEvent("market", "active"), queriesEvent(MARKET_QUERIES));
 
-    const panel = screen.getByRole("complementary", { name: "Similar Etsy Listings" });
-    expect(panel).toHaveTextContent("Searching Etsy for “retro sunset hiking shirt”");
+    expect(panel()).toHaveTextContent("Searching Etsy for “retro sunset hiking shirt”");
 
     runs.emit(marketEvent(marketSnapshot({ found: 31 })), stepEvent("market", "done"));
 
-    expect(panel).toHaveTextContent("12 scored from 31 found");
+    expect(panel()).toHaveTextContent("12 scored from 31 found");
   });
 
   it("ticks the phrases the pending suggestions use", async () => {
     runs.market.mockResolvedValue(marketSnapshot());
     runs.find.mockResolvedValue(aiRunSummary());
     const user = userEvent.setup();
-    render(<DetailsTab detail={withDesign()} onUpdate={vi.fn()} onFlush={vi.fn()} />);
-    const panel = await screen.findByRole("complementary", { name: "Similar Etsy Listings" });
-    await user.click(within(panel).getByRole("tab", { name: "Phrases" }));
-    expect(within(panel).queryByLabelText("In your suggestions")).toBeNull();
+    renderTab(WITH_DESIGN);
+    const shown = await screen.findByRole("complementary", { name: "Similar Etsy Listings" });
+    await user.click(within(shown).getByRole("tab", { name: "Phrases" }));
+    expect(within(shown).queryByLabelText("In your suggestions")).toBeNull();
 
     await waitFor(() => expect(runs.streams).toHaveLength(1));
     const suggested = listingProposal();
@@ -927,10 +624,10 @@ describe("DetailsTab top listings panel", () => {
     );
 
     await waitFor(() =>
-      expect(within(panel).getAllByLabelText("In your suggestions")).toHaveLength(1),
+      expect(within(shown).getAllByLabelText("In your suggestions")).toHaveLength(1),
     );
-    const [ticked] = within(panel).getAllByRole("listitem");
+    const [ticked] = within(shown).getAllByRole("listitem");
     expect(ticked).toHaveTextContent("retro hiking shirt");
-    expect(ticked).toContainElement(within(panel).getByLabelText("In your suggestions"));
+    expect(ticked).toContainElement(within(shown).getByLabelText("In your suggestions"));
   });
 });
