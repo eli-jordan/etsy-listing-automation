@@ -20,3 +20,20 @@ export const FOCUS_RING =
   "focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:[outline-offset:1px]";
 
 export const MONO = "font-[ui-monospace,'Cascadia_Mono',Menlo,monospace]";
+
+/** A strip of stage cells: StepStrip's and the batch review's. Add the columns. */
+export const STEPS =
+  "dv-steps grid overflow-hidden rounded-sm border border-divider bg-neutral-100";
+/** A stage cell; its `dv-step--<state>` or tint goes beside it. */
+export const STEP =
+  "dv-step grid [align-content:start] gap-[5px] px-[12px] pt-[11px] pb-[12px] [border-left:1px_solid_var(--color-divider)] first:[border-left:0]";
+export const STEP_TOP = "flex items-center gap-[7px]";
+/** A stage's name; dimmed when it won't run. */
+export const stepName = (dim: boolean) => `text-md font-bold${dim ? " text-ink-soft" : ""}`;
+/** The line under a stage's name; red when it stopped. */
+export const stepWhy = (danger: boolean) =>
+  `text-sm ${danger ? "text-danger-700" : "text-ink-soft"}`;
+
+/** A planning or rendering note, beside its spinner. */
+export const PLANNING =
+  "flex items-center gap-[12px] rounded-sm border border-accent-300 bg-accent-100 px-[14px] py-[12px] [&_h2]:m-0 [&_h2]:text-lg [&_p]:m-0 [&_p]:text-md [&_p]:text-ink-soft";

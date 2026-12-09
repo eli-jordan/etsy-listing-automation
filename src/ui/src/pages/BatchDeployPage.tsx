@@ -35,6 +35,7 @@ import { useIsPhone } from "../phone/usePhone";
 import type { DriftedField } from "./deploy/comparison";
 import type { Relink } from "./deploy/Callouts";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
+import { PLANNING } from "./deploy/ui";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
@@ -172,7 +173,7 @@ function BatchDeployBack({
   }
   return (
     <>
-      <button type="button" className="btn btn-secondary dv-back" onClick={onBack}>
+      <button type="button" className="btn btn-secondary dv-back mr-1" onClick={onBack}>
         {back}
       </button>
       <span className="page-head__sep">/</span>
@@ -209,7 +210,13 @@ function ReviewFoot({
         </p>
       )}
       {publish && <PublishDraftsToggle {...publish} />}
-      <div className={inDrawer ? "dv-foot" : "dv-foot batch-deploy-footer"}>
+      <div
+        className={
+          inDrawer
+            ? "dv-foot"
+            : "dv-foot mt-2 phone:mt-0 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-55"
+        }
+      >
         <p>{message}</p>
         {listingActions && <ListingDeployActions {...listingActions} />}
         <FooterAction {...action} />
@@ -483,7 +490,7 @@ export function BatchDeployPage() {
   );
 
   return (
-    <div className="editor batch-deploy-page">
+    <div className="editor batch-deploy-page grid gap-4">
       <div className="page-head">
         <BatchDeployBack
           phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
@@ -499,7 +506,7 @@ export function BatchDeployPage() {
       {planningNote}
 
       {phase === "previewing" && (
-        <div className="dv-planning" role="status">
+        <div className={PLANNING} role="status">
           <span className="dv-spinner" aria-hidden="true" />
           <div>
             <h2>Rendering previews…</h2>
@@ -530,7 +537,10 @@ export function BatchDeployPage() {
       {facts.terminalApply && <BatchResultCallout result={facts.result} />}
 
       {nothingToDo ? (
-        <div className="dv-callout dv-callout--ok batch-deploy-empty" role="status">
+        <div
+          className="dv-callout dv-callout--ok justify-between gap-3 [&_p]:[margin:var(--space-1)_0_0]"
+          role="status"
+        >
           <div>
             <strong>Everything is up to date.</strong>
             <p>The {copy.plan} found no changes to apply.</p>
