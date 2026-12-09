@@ -224,7 +224,7 @@ backup:
 
 def _save(client: TestClient, **changes: object) -> Any:
     revision = _ok(client.get("/api/admin/settings"))["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_a_setup_save_keeps_the_comments_and_creates_an_added_destination(
@@ -269,7 +269,7 @@ def test_a_setup_save_refuses_a_destination_whose_drive_is_missing(
         repository_edit = _save(client, backup_repository=str(tmp_path / "elsewhere"))
 
     assert refused.status_code == 422, refused.text
-    assert "does not exist" in refused.json()["field_errors"]["backup.destinations"]
+    assert "does not exist" in refused.json()["field_errors"]["backup_destinations"]
     assert repository_edit.status_code == 422
     assert (workspace_root / "settings.yaml").read_bytes() == before
 

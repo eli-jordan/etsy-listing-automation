@@ -20,13 +20,11 @@ const send = (revision: string, changes: ShopChanges) =>
   saveShop(revision, changes).then((outcome) =>
     outcome.kind === "saved" ? { ...outcome, revision: outcome.shop.revision } : outcome,
   );
-const answersError = (field: string, changes: ShopChanges) => field in changes;
 
 export function useShopSettings() {
   const [shop, setShop] = useState<ShopSettings | null>(null);
   const queue = useSaveQueue({
     send,
-    answersError,
     fallbackMessage: "could not save shop.yaml",
     onSaved: (outcome) => setShop(outcome.shop),
   });

@@ -20,8 +20,8 @@ export interface paths {
     head?: never;
     /**
      * Edit Settings
-     * @description Save ``changes`` against ``revision``. Coverage jobs the save queues
-     *     run after the response.
+     * @description Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``
+     *     while there is no file). Coverage jobs the save queues run after the response.
      */
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
@@ -144,7 +144,10 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Edit Shop */
+    /**
+     * Edit Shop
+     * @description Merge the fields sent into shop.yaml against the ``If-Match`` revision.
+     */
     patch: operations["edit_shop_api_admin_shop_patch"];
     trace?: never;
   };
@@ -10366,12 +10369,6 @@ export interface components {
       etsy: components["schemas"]["EtsyLookups"];
       printify: components["schemas"]["PrintifyLookups"];
     };
-    /** ShopPatchRequest */
-    ShopPatchRequest: {
-      changes: components["schemas"]["ShopChanges"];
-      /** Revision */
-      revision: string;
-    };
     /** ShopSettingsResponse */
     ShopSettingsResponse: {
       /** Currency */
@@ -11232,12 +11229,6 @@ export interface components {
         [key: string]: number;
       } | null;
     };
-    /** WorkspaceSettingsPatch */
-    WorkspaceSettingsPatch: {
-      changes: components["schemas"]["WorkspaceSettingsChanges"];
-      /** Revision */
-      revision: string;
-    };
     /** WorkspaceSettingsResponse */
     WorkspaceSettingsResponse: {
       /** @description The ``backup:`` block; ``None`` while backups are off. */
@@ -11377,13 +11368,15 @@ export interface operations {
   edit_settings_api_admin_settings_patch: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        "if-match": string;
+      };
       path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["WorkspaceSettingsPatch"];
+        "application/json": components["schemas"]["WorkspaceSettingsChanges"];
       };
     };
     responses: {
@@ -11396,7 +11389,7 @@ export interface operations {
           "application/json": components["schemas"]["WorkspaceSettingsResponse"];
         };
       };
-      /** @description The file changed since `revision` */
+      /** @description The file changed since the `If-Match` revision */
       412: {
         headers: {
           [name: string]: unknown;
@@ -11563,13 +11556,15 @@ export interface operations {
   edit_shop_api_admin_shop_patch: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        "if-match": string;
+      };
       path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ShopPatchRequest"];
+        "application/json": components["schemas"]["ShopChanges"];
       };
     };
     responses: {
@@ -11582,7 +11577,7 @@ export interface operations {
           "application/json": components["schemas"]["ShopSettingsResponse"];
         };
       };
-      /** @description The file changed since `revision` */
+      /** @description The file changed since the `If-Match` revision */
       412: {
         headers: {
           [name: string]: unknown;

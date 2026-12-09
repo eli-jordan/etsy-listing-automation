@@ -536,15 +536,13 @@ def test_the_send_switches_and_the_delay_are_saved_through_settings(client: Test
     saved = client.patch(
         "/api/admin/settings",
         json={
-            "revision": revision,
-            "changes": {
-                "follow_ups": {
-                    "signature": "Eli",
-                    "delivered": {"after_days": 2},
-                    "shipped": {"ref": "common-copy/follow_up_messages/shipped-2.md"},
-                }
-            },
+            "follow_ups": {
+                "signature": "Eli",
+                "delivered": {"after_days": 2},
+                "shipped": {"ref": "common-copy/follow_up_messages/shipped-2.md"},
+            }
         },
+        headers={"If-Match": revision},
     )
 
     assert saved.status_code == 200, saved.text

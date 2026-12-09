@@ -29,7 +29,8 @@ export async function saveSettings(
   changes: SettingsChanges,
 ): Promise<SettingsOutcome> {
   const { data, error } = await api.PATCH("/api/admin/settings", {
-    body: { revision, changes },
+    params: { header: { "if-match": revision } },
+    body: changes,
   });
   if (data) return { kind: "saved", settings: data };
   const refusal = refusalOf(error);

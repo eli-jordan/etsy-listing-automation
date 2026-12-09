@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from etsy_listings.core.application import shop_settings
@@ -18,17 +20,20 @@ from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import SAVE_REFUSALS, save_refused
 from etsy_listings.server.api.schemas import (
     CurrencyOption,
-    ShopPatchRequest,
+    ShopChanges,
     ShopSettingsResponse,
 )
 
 router = APIRouter(prefix="/api/admin/shop", tags=["admin"])
 
-_CHANGE_KEYS = {
-    "currency": "etsy.currency",
-    "preferred_print_provider": "printify.preferred_print_provider",
+_PATHS = {
+    field: {
+        "currency": "etsy.currency",
+        "preferred_print_provider": "printify.preferred_print_provider",
+    }.get(field, f"etsy.listing_defaults.{field}")
+    for field in ShopChanges.model_fields
 }
-"""Request field to shop.yaml key; every other field is a listing default."""
+"""Each patch field to the shop.yaml key it writes."""
 
 
 def _response(view: DocumentView[Defaults]) -> ShopSettingsResponse:
@@ -53,18 +58,17 @@ def read_shop(request: Request) -> ShopSettingsResponse:
 
 
 @router.patch("", response_model=ShopSettingsResponse, responses=SAVE_REFUSALS)
-def edit_shop(request: Request, body: ShopPatchRequest) -> ShopSettingsResponse | JSONResponse:
-    sent = body.changes.model_dump(exclude_unset=True)
-    changes = {
-        _CHANGE_KEYS.get(field, f"etsy.listing_defaults.{field}"): value
-        for field, value in sent.items()
-    }
+def edit_shop(
+    request: Request, body: ShopChanges, if_match: Annotated[str, Header()]
+) -> ShopSettingsResponse | JSONResponse:
+    """Merge the fields sent into shop.yaml against the ``If-Match`` revision."""
+    changes = {_PATHS[field]: value for field, value in body.model_dump(exclude_unset=True).items()}
     try:
         view = shop_settings.edit_shop(
-            app_state.workspace(request), expected_revision=body.revision, changes=changes
+            app_state.workspace(request), expected_revision=if_match, changes=changes
         )
     except (DocumentRevisionConflictError, InvalidDocumentEditError) as exc:
-        return save_refused(exc)
+        return save_refused(exc, _PATHS)
     return _response(view)
 
 

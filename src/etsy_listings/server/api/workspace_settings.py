@@ -1,4 +1,6 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from etsy_listings.core.ai.discovery import ModelCatalogs, ModelDiscovery
@@ -32,7 +34,7 @@ from etsy_listings.server.api.schemas import (
     T3ProjectStatus,
     TemplatePositionImpactRequest,
     TemplatePositionImpactResponse,
-    WorkspaceSettingsPatch,
+    WorkspaceSettingsChanges,
     WorkspaceSettingsResponse,
 )
 
@@ -79,29 +81,33 @@ def read_settings(request: Request) -> WorkspaceSettingsResponse:
         raise HTTPException(422, detail=str(exc)) from exc
 
 
+_PATHS = {
+    "concurrency": workspace_settings.CONCURRENCY,
+    "weights": workspace_settings.WEIGHTS,
+    "providers": workspace_settings.PROVIDERS,
+    "step_limit_minutes": workspace_settings.STEP_LIMIT,
+    "run_limit_minutes": workspace_settings.RUN_LIMIT,
+    "template_positions": workspace_settings.TEMPLATE_POSITIONS,
+    "backup_destinations": workspace_settings.BACKUP_DESTINATIONS,
+    "backup_interval_hours": workspace_settings.BACKUP_INTERVAL,
+    "backup_retention": workspace_settings.BACKUP_RETENTION,
+    "custom_designs": workspace_settings.CUSTOM_DESIGNS,
+    "follow_ups": workspace_settings.FOLLOW_UPS,
+    "notifications": workspace_settings.NOTIFICATIONS,
+}
+"""Each patch field to the settings.yaml key it writes."""
+
+
 @router.patch("", response_model=WorkspaceSettingsResponse, responses=SAVE_REFUSALS)
 def edit_settings(
-    request: Request, body: WorkspaceSettingsPatch, background: BackgroundTasks
+    request: Request,
+    body: WorkspaceSettingsChanges,
+    if_match: Annotated[str, Header()],
+    background: BackgroundTasks,
 ) -> WorkspaceSettingsResponse | JSONResponse:
-    """Save ``changes`` against ``revision``. Coverage jobs the save queues
-    run after the response."""
-    keys = {
-        "concurrency": workspace_settings.CONCURRENCY,
-        "weights": workspace_settings.WEIGHTS,
-        "providers": workspace_settings.PROVIDERS,
-        "step_limit_minutes": workspace_settings.STEP_LIMIT,
-        "run_limit_minutes": workspace_settings.RUN_LIMIT,
-        "template_positions": workspace_settings.TEMPLATE_POSITIONS,
-        "backup_destinations": workspace_settings.BACKUP_DESTINATIONS,
-        "backup_interval_hours": workspace_settings.BACKUP_INTERVAL,
-        "backup_retention": workspace_settings.BACKUP_RETENTION,
-        "custom_designs": workspace_settings.CUSTOM_DESIGNS,
-        "follow_ups": workspace_settings.FOLLOW_UPS,
-        "notifications": workspace_settings.NOTIFICATIONS,
-    }
-    changes = {
-        keys[key]: value for key, value in body.changes.model_dump(exclude_unset=True).items()
-    }
+    """Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``
+    while there is no file). Coverage jobs the save queues run after the response."""
+    changes = {_PATHS[key]: value for key, value in body.model_dump(exclude_unset=True).items()}
     coordinators = settings_save.SettingsCoordinators(
         ai_queue=request.app.state.ai.queue,
         backups=app_state.backups(request),
@@ -110,12 +116,12 @@ def edit_settings(
     try:
         view = settings_save.save_settings(
             request.app.state.workspace,
-            expected_revision=body.revision,
+            expected_revision=if_match,
             changes=changes,
             coordinators=coordinators,
         )
     except (DocumentRevisionConflictError, InvalidDocumentEditError) as exc:
-        return save_refused(exc)
+        return save_refused(exc, _PATHS)
     return _response(view)
 
 
@@ -133,7 +139,7 @@ def template_positions_impact(
     try:
         limits = template_position_impact.candidate_limits(body.limits)
     except InvalidDocumentEditError as exc:
-        return save_refused(exc)
+        return save_refused(exc, {})
     impact = template_position_impact.template_position_impact(request.app.state.workspace, limits)
     if isinstance(impact, SettingsProblem):
         return JSONResponse(
