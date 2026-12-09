@@ -622,40 +622,41 @@ class TestNothingChosenYet:
 class TestLifecycleVerb:
     """lifecycle intent: wrong verb is Blocked, never rewritten as the right one."""
 
-    def test_deleted_on_a_published_listing_blocks_and_says_to_retire(self) -> None:
-        issues = check_lifecycle_verb("deleted", published=True)
-        assert len(issues) == 1
-        first, *rest = issues[0].message.splitlines()
-        assert first == (
-            "this listing has been published; retracting it would discard its history."
-        )
-        assert any("retire" in line.lower() for line in rest)
-        assert issues[0].severity == "block"
-
-    def test_retired_on_a_never_live_listing_blocks_and_says_there_is_nothing_to_pause(
-        self,
+    @pytest.mark.parametrize(
+        ("verb", "published", "first_line", "remedy"),
+        [
+            (
+                "deleted",
+                True,
+                "this listing has been published; retracting it would discard its history.",
+                "retire",
+            ),
+            (
+                "retired",
+                False,
+                "this listing has never been for sale; there is nothing to pause.",
+                "delete",
+            ),
+        ],
+    )
+    def test_the_wrong_verb_blocks_and_names_the_right_one(
+        self, verb: str, *, published: bool, first_line: str, remedy: str
     ) -> None:
-        issues = check_lifecycle_verb("retired", published=False)
-        assert len(issues) == 1
-        first, *_rest = issues[0].message.splitlines()
-        assert "never been for sale" in first
-        assert "nothing to pause" in first
-        assert issues[0].severity == "block"
+        [issue] = check_lifecycle_verb(verb, published=published)
+        first, *rest = issue.message.splitlines()
+        assert (issue.severity, first) == ("block", first_line)
+        assert any(remedy in line.lower() for line in rest)
 
-    def test_deleted_on_a_never_live_listing_is_the_right_verb(self) -> None:
-        assert check_lifecycle_verb("deleted", published=False) == []
-
-    def test_retired_on_a_published_listing_is_the_right_verb(self) -> None:
-        assert check_lifecycle_verb("retired", published=True) == []
-
-    def test_omitted_lifecycle_is_never_the_wrong_verb(self) -> None:
-        assert check_lifecycle_verb(None, published=True) == []
-        assert check_lifecycle_verb(None, published=False) == []
+    @pytest.mark.parametrize(
+        ("verb", "published"),
+        [("deleted", False), ("retired", True), (None, True), (None, False)],
+    )
+    def test_the_right_or_no_verb_is_silent(self, verb: str | None, *, published: bool) -> None:
+        assert check_lifecycle_verb(verb, published=published) == []
 
     def test_check_listing_surfaces_the_wrong_verb_when_it_knows_published(self) -> None:
         issues = _check(_listing(lifecycle="deleted"), published=True)
-        blocking = [i for i in issues if i.severity == "block" and i.where == "lifecycle"]
-        assert blocking
+        assert [i for i in issues if i.severity == "block" and i.where == "lifecycle"]
 
 
 class TestPrintifyVariantLimit:
@@ -693,16 +694,12 @@ class TestPrintifyVariantLimit:
         assert not [issue for issue in issues if "Printify allows at most" in issue.message]
 
 
-class TestMissingListingYaml:
-    def test_a_missing_file_is_not_consent(self) -> None:
-        issues = check_listing_yaml_present(present=False)
-        assert len(issues) == 1
-        assert "listing.yaml" in issues[0].message
-        assert "not consent" in issues[0].message
-        assert issues[0].severity == "block"
-
-    def test_a_present_file_is_silent(self) -> None:
-        assert check_listing_yaml_present(present=True) == []
+def test_a_missing_listing_yaml_is_not_consent_and_a_present_one_is_silent() -> None:
+    [issue] = check_listing_yaml_present(present=False)
+    assert issue.severity == "block"
+    assert "listing.yaml" in issue.message
+    assert "not consent" in issue.message
+    assert check_listing_yaml_present(present=True) == []
 
 
 GOOD_VIDEO = VideoFacts(
@@ -723,62 +720,46 @@ class TestVideos:
     """Etsy's help page is the gate: the API itself took a 20 s
     clip, so nothing past this point would catch one."""
 
-    def test_a_clip_inside_every_limit_has_no_issue(self) -> None:
-        assert _video_issues(GOOD_VIDEO) == []
+    @pytest.mark.parametrize(
+        "facts",
+        [
+            GOOD_VIDEO,
+            VideoFacts(
+                size_bytes=100_000_000, duration_seconds=3.0, width=500, height=900, has_audio=False
+            ),
+            # No aspect rule applies.
+            replace(GOOD_VIDEO, width=2000, height=500),
+        ],
+        ids=["inside-every-limit", "at-every-edge", "any-aspect"],
+    )
+    def test_a_clip_inside_the_limits_has_no_issue(self, facts: VideoFacts) -> None:
+        assert _video_issues(facts) == []
 
-    def test_a_clip_at_the_edges_of_every_limit_has_no_issue(self) -> None:
-        edge = VideoFacts(
-            size_bytes=100_000_000, duration_seconds=3.0, width=500, height=900, has_audio=False
-        )
-        assert _video_issues(edge) == []
-
-    def test_over_100_mb_blocks_naming_the_file_and_the_limit(self) -> None:
-        [issue] = _video_issues(replace(GOOD_VIDEO, size_bytes=100_000_001))
-        assert issue.severity == "block"
-        assert CLIP in issue.message
-        assert "100 MB" in issue.message
-
-    def test_under_3_seconds_blocks_naming_the_file_and_the_limit(self) -> None:
-        [issue] = _video_issues(replace(GOOD_VIDEO, duration_seconds=2.0))
-        assert issue.severity == "block"
-        assert CLIP in issue.message
-        assert "2.0 s" in issue.message
-        assert "3–15" in issue.message
-
-    def test_over_15_seconds_blocks_naming_the_file_and_the_limit(self) -> None:
-        [issue] = _video_issues(replace(GOOD_VIDEO, duration_seconds=20.0))
-        assert CLIP in issue.message
-        assert "20.0 s" in issue.message
-        assert "3–15" in issue.message
-
-    def test_a_short_side_under_500_px_blocks_naming_the_file_and_the_limit(self) -> None:
-        """The shorter side, whichever it is: a 1920x400 banner is refused as
-        surely as a 400x400 square."""
-        [issue] = _video_issues(replace(GOOD_VIDEO, width=1920, height=400))
-        assert issue.severity == "block"
-        assert CLIP in issue.message
-        assert "1920x400" in issue.message
-        assert "500" in issue.message
-
-    def test_no_aspect_rule_applies(self) -> None:
-        assert _video_issues(replace(GOOD_VIDEO, width=2000, height=500)) == []
+    @pytest.mark.parametrize(
+        ("facts", "severity", "said"),
+        [
+            (replace(GOOD_VIDEO, size_bytes=100_000_001), "block", ["100 MB"]),
+            (replace(GOOD_VIDEO, duration_seconds=2.0), "block", ["2.0 s", "3–15"]),
+            (replace(GOOD_VIDEO, duration_seconds=20.0), "block", ["20.0 s", "3–15"]),
+            # The shorter side, whichever it is: a banner is refused as surely as a square.
+            (replace(GOOD_VIDEO, width=1920, height=400), "block", ["1920x400", "500"]),
+            (ProbeFailure("has no video stream"), "block", [f"{CLIP} has no video stream"]),
+            (replace(GOOD_VIDEO, has_audio=True), "info", ["sound"]),
+        ],
+        ids=["over-100-mb", "under-3-s", "over-15-s", "short-side", "unreadable", "audio"],
+    )
+    def test_a_clip_outside_a_limit_names_the_file_and_the_limit(
+        self, facts: VideoFacts | ProbeFailure, severity: str, said: list[str]
+    ) -> None:
+        [issue] = _video_issues(facts)
+        assert issue.severity == severity
+        assert all(text in issue.message for text in [CLIP, *said])
 
     def test_every_broken_limit_is_its_own_block(self) -> None:
         bad = VideoFacts(
             size_bytes=200_000_000, duration_seconds=1.0, width=320, height=240, has_audio=False
         )
         assert len(_blocks(_video_issues(bad))) == 3
-
-    def test_an_unreadable_file_blocks_with_the_probe_s_reason(self) -> None:
-        [issue] = _video_issues(ProbeFailure("has no video stream"))
-        assert issue.severity == "block"
-        assert f"{CLIP} has no video stream" in issue.message
-
-    def test_audio_is_an_info_note_not_a_block(self) -> None:
-        [issue] = _video_issues(replace(GOOD_VIDEO, has_audio=True))
-        assert issue.severity == "info"
-        assert CLIP in issue.message
-        assert "sound" in issue.message
 
     def test_issues_point_at_the_images_tab_and_the_file(self) -> None:
         [issue] = _video_issues(ProbeFailure("was not found"), ref="./close-up.mov")
