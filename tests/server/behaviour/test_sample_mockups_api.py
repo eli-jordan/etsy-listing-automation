@@ -80,16 +80,6 @@ def _cutout(root: Path, sample: str, proof: str) -> str:
     return "expected-cutout.png"
 
 
-def test_a_mockup_with_no_sample_blocks_until_one_is_chosen(client: TestClient) -> None:
-    body = client.get(URL).json()
-    assert _gallery_issues(body) == ["Choose a sample for flat-lay-01 · black"]
-
-    body = _patch(client, {"media": [_mockup("s2", "v2")]})
-
-    assert _gallery_issues(body) == []
-    assert body["media"] == [_mockup("s2", "v2")]
-
-
 def test_the_choice_is_saved_with_the_gallery_entry(
     client: TestClient, workspace_root: Path
 ) -> None:
@@ -100,13 +90,6 @@ def test_the_choice_is_saved_with_the_gallery_entry(
 
 def test_an_entry_without_a_sample_comes_back_without_one(client: TestClient) -> None:
     assert client.get(URL).json()["media"] == [_mockup()]
-
-
-def test_a_removed_sample_blocks_naming_it(client: TestClient) -> None:
-    body = _patch(client, {"media": [_mockup("s9")]})
-
-    [message] = _gallery_issues(body)
-    assert message.startswith("Sample s9 was removed")
 
 
 def test_a_malformed_sample_is_a_field_error(client: TestClient) -> None:

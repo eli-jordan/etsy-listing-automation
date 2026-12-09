@@ -14,7 +14,7 @@ import type { ListingDetail, ListingTemplateDetail, ListingTemplateSource } from
 import { EditorHead, ListingEditorShell } from "./ListingEditorPage";
 import { HeadAlert } from "./editor/HeadAlert";
 import { listingTemplateTransport, templateAsListing } from "./editor/listingTemplateDocument";
-import { metaFor } from "./editor/saveMeta";
+import { SaveMeta } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { errorMessage } from "../errors";
 import { queryClient, useEditorDoc } from "../shell/query";
@@ -166,7 +166,7 @@ function ListingTemplateEditor({
                 label="Template name"
               />
             }
-            meta={metaFor(save, detail.name || name, "listing-template")}
+            meta={<SaveMeta save={save} name={detail.name || name} subject="listing-template" />}
             actions={
               savedName && (
                 <>

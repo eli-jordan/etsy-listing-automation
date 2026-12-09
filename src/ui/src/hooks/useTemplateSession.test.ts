@@ -330,7 +330,7 @@ describe("useTemplateSession", () => {
       await result.current.flush();
     });
     expect(result.current.save).toEqual({
-      kind: "failed",
+      kind: "error",
       message: "boom",
     });
     expect(result.current.dirty).toBe(true);
@@ -540,13 +540,13 @@ describe("useTemplateSession", () => {
 
       act(() => result.current.update(labelled(["cosy"])));
       await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-      await waitFor(() => expect(result.current.save.kind).toBe("failed"));
+      await waitFor(() => expect(result.current.save.kind).toBe("error"));
       expect(result.current.saved?.labels).toEqual([]);
       expect(result.current.config?.labels).toEqual(["cosy"]);
 
       server.onPut = null;
       act(() => result.current.update(labelled(["cosy", "warm"])));
-      expect(result.current.save.kind).toBe("failed");
+      expect(result.current.save.kind).toBe("error");
       await clock.advance(AUTOSAVE_DEBOUNCE_MS);
       await waitFor(() => expect(result.current.saved?.labels).toEqual(["cosy", "warm"]));
     });

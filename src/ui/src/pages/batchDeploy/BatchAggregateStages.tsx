@@ -1,22 +1,22 @@
 import { STAGE_LABELS, type StageOverview } from "../../types";
+import { STEP, STEP_TOP, STEPS, stepName, stepWhy } from "../deploy/ui";
+
+const ICON =
+  "inline-flex h-4 w-4 items-center justify-center rounded-[50%] border-2 text-sm leading-[1] font-bold";
+/** Each stage state's ring, and its cell's tint. */
+const TONE: Record<StageOverview["state"], { icon: string; cell: string }> = {
+  done: { icon: "border-accent-2 text-accent-2-800", cell: "bg-accent-2-100" },
+  failed: { icon: "border-danger text-danger-700", cell: "bg-[var(--dv-danger-bg)]" },
+  running: { icon: "", cell: "bg-accent-100" },
+  queued: { icon: "border-accent text-accent-800", cell: "" },
+};
+const MARKS: Partial<Record<StageOverview["state"], string>> = { done: "✓", failed: "!" };
 
 function StageIcon({ state }: { state: StageOverview["state"] }) {
   if (state === "running") return <span className="dv-spinner" aria-hidden="true" />;
-  if (state === "done")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        ✓
-      </span>
-    );
-  if (state === "failed")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        !
-      </span>
-    );
   return (
-    <span className="batch-stage__icon" aria-hidden="true">
-      ›
+    <span className={`${ICON} ${TONE[state].icon}`} aria-hidden="true">
+      {MARKS[state] ?? "›"}
     </span>
   );
 }
@@ -36,9 +36,15 @@ function StageFocus({
 }) {
   const running = stage.running_listing;
   const focus = running ?? stage.attention_listing;
-  if (focus === null) return <div className="dv-step__why">{stageWhy(stage)}</div>;
+  if (focus === null) {
+    return <div className={`${stepWhy(false)} phone:col-span-full`}>{stageWhy(stage)}</div>;
+  }
   return (
-    <button type="button" className="batch-stage__current" onClick={() => onOpenListing(focus)}>
+    <button
+      type="button"
+      className="justify-start p-0 [border:0] [background:transparent] text-left text-accent-800 [font:700_11.5px/1.3_var(--font-body)] hover:text-accent-600 phone:col-span-full"
+      onClick={() => onOpenListing(focus)}
+    >
       {`${running === null ? "Attention" : "Running"} · `}
       {focus} →
     </button>
@@ -53,12 +59,14 @@ function AggregateStage({
   onOpenListing: (listing: string) => void;
 }) {
   return (
-    <div className={`dv-step batch-stage batch-stage--${stage.state}`}>
-      <div className="dv-step__top">
+    <div
+      className={`${STEP} min-w-0 ${TONE[stage.state].cell} phone:grid-cols-[minmax(0,1fr)_auto] phone:items-center phone:gap-x-2 phone:p-[10px]`}
+    >
+      <div className={`${STEP_TOP} phone:min-w-0`}>
         <StageIcon state={stage.state} />
-        <span className="dv-step__name">{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
+        <span className={stepName(false)}>{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
       </div>
-      <div className="batch-stage__count tabular-nums">
+      <div className="mt-1 text-lg leading-[1] font-bold tabular-nums phone:text-base">
         {stage.completed}/{stage.total}
       </div>
       <StageFocus stage={stage} onOpenListing={onOpenListing} />
@@ -79,9 +87,9 @@ export function BatchAggregateStages({
         Overall run stages
       </span>
       {stages.length === 0 ? (
-        <p className="batch-aggregate__empty">No stages were returned by the plan.</p>
+        <p className="m-0 text-md text-ink-soft">No stages were returned by the plan.</p>
       ) : (
-        <div className="dv-steps batch-aggregate__steps">
+        <div className={`${STEPS} batch-aggregate__steps`}>
           {stages.map((stage) => (
             <AggregateStage key={stage.stage} stage={stage} onOpenListing={onOpenListing} />
           ))}

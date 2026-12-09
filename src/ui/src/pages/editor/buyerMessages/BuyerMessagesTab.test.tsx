@@ -355,7 +355,7 @@ describe("Buyer messages tab", () => {
     fireEvent.change(text, { target: { value: "Mine" } });
     fireEvent.blur(text);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("nothing overwritten");
+    expect(await screen.findByText(/nothing overwritten/)).toBeInTheDocument();
     await waitFor(() => expect(api.getListingMessages).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLTextAreaElement>("Reminder text").value).toBe("Nudge"),

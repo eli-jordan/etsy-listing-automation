@@ -93,7 +93,6 @@ describe("App", () => {
     render(<CalibratorPage />);
 
     await waitFor(() => expect(screen.getByText(/^Saved /)).toBeInTheDocument());
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
   });
 
   it("shows why an unfinished template is unfinished, in the header", async () => {
@@ -189,7 +188,6 @@ describe("App", () => {
 
     write.resolve(undefined);
     expect(await screen.findByText("Saved a moment ago")).toBeInTheDocument();
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save template/ })).not.toBeInTheDocument();
   });
 

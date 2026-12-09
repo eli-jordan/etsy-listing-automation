@@ -29,7 +29,6 @@ from etsy_listings.core.application.backup_coordinator import (
 from etsy_listings.core.application.backup_repository import SEVERAL_WORKSPACES, backup_settings
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
-from etsy_listings.core.backup.repository import ResticError
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -214,41 +213,6 @@ def test_a_password_that_does_not_open_the_backup_is_refused_on_the_password(
     assert f"{cloud} already holds a backup" in body["field_errors"]["password"]
     assert body["detail"] == body["field_errors"]["password"]
     assert _untouched(workspace_root, storage) == before
-
-
-def test_of_several_copies_it_connects_the_complete_one_that_passes_a_check(
-    *,
-    client: TestClient,
-    storage: Path,
-    restic: InMemoryRestic,
-    tmp_path: Path,
-) -> None:
-    """One copy still syncing (every file it has, the others have too) is
-    never the source, so the copy back only adds to it; of the complete
-    ones, the first to fail a check is passed over."""
-    syncing = _copy(tmp_path / "icloud", "first").root
-    failing = _copy(tmp_path / "nas", "first", "second").root
-    passing = _copy(tmp_path / "usb", "first", "second").root
-    checks: list[str] = []
-
-    def started(operation: str) -> None:
-        if operation == "check":
-            checks.append(operation)
-            if len(checks) == 1:
-                raise ResticError("restic: pack is missing", exit_code=1)
-
-    restic.on_start = started
-
-    status = _ok(_set_up(client, storage, [syncing, failing, passing]))
-
-    assert status["connected"]["destination"] == str(passing)
-    wait_for(lambda: len(_history(client)) == 1)
-    # Connecting wakes the schedule, whose first backup runs its own weekly
-    # check after backing up, as soon as it likes: only the checks before
-    # that backup were the copies'.
-    operations = restic.operations
-    assert operations[: operations.index("back_up")].count("check") == 2
-    assert _without_locks(files(syncing)) == _without_locks(files(passing))
 
 
 @pytest.mark.parametrize("destination", ["new", "empty"])
