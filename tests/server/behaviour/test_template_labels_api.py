@@ -128,7 +128,7 @@ def test_a_preview_takes_a_labelled_config_as_the_client_spreads_it(client: Test
 
 
 def jobs(app: FastAPI) -> list[tuple[str, str, str]]:
-    return [(job.id, job.kind, job.phase) for job in app.state.preparations.list_jobs()]
+    return [(job.id, job.kind, job.phase) for job in app.state.services.preparations.list_jobs()]
 
 
 def queued_kinds(app: FastAPI) -> list[str]:

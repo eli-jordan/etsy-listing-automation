@@ -202,7 +202,7 @@ def test_model_discovery_reads_and_refreshes_without_changing_settings(client: T
             return ModelCatalogs()
 
     discovery = Discovery()
-    client.app.state.model_discovery = discovery
+    client.app.state.services.model_discovery = discovery
     before = client.get("/api/admin/settings").json()
     assert client.get("/api/admin/settings/models").status_code == 200
     assert client.get("/api/admin/settings/models?refresh=true").status_code == 200
