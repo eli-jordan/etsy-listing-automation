@@ -1,11 +1,4 @@
-/* Additions only: the shipped app stylesheet supplies the editor and shell. */
-.mg-frame {
-  min-height: 100vh;
-}
-.mg-frame .mg-app {
-  padding: 0;
-  max-width: none;
-}
+/* The Mockup Templates page (App.tsx's `.mg-frame`): rules for every control on it. */
 .mg-frame button:not(:disabled),
 .mg-frame select {
   cursor: pointer;
@@ -36,95 +29,6 @@
   height: 14px;
   flex: none;
 }
-.mg-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-  background: var(--color-accent-100);
-  color: var(--color-accent-800);
-}
-.mg-status svg {
-  width: 12px;
-  height: 12px;
-}
-.mg-status--ready {
-  background: var(--color-accent-2-200);
-  color: var(--color-accent-2-800);
-}
-.mg-status--failed {
-  background: var(--color-accent-200);
-  color: var(--color-accent-900);
-}
-.mg-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-.mg-stage {
-  position: relative;
-}
-.mg-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  border-block: 1px solid var(--color-divider);
-  padding-block: var(--space-2);
-}
-.mg-progress.mg-rebuild {
-  flex-direction: row;
-  align-items: center;
-  font-size: var(--text-sm);
-}
-.mg-progress .mg-row {
-  font-size: var(--text-xs);
-}
-.mg-progress .mg-row span {
-  font-variant-numeric: tabular-nums;
-}
-.mg-steps {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mg-steps li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-2xs);
-  color: var(--color-neutral-700);
-}
-.mg-steps li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 14px;
-  left: 6px;
-  height: 7px;
-  border-left: 1px solid var(--color-divider);
-}
-.mg-steps svg {
-  width: 13px;
-  height: 13px;
-}
-.mg-step--done {
-  color: var(--color-accent-2-800) !important;
-}
-.mg-step--active {
-  color: var(--color-accent-800) !important;
-  font-weight: 700;
-}
-.mg-error {
-  font-size: var(--text-sm);
-  margin: 0;
-  color: var(--color-accent-900);
-}
 @media (max-width: 1100px) {
   .mg-frame .app__workbench {
     grid-template-columns: 175px minmax(0, 1fr);
@@ -142,27 +46,19 @@
   }
 }
 @media (max-width: 600px) {
-  .mg-frame {
-    flex-direction: column;
-  }
   .mg-frame .app__workbench {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.mg-mask-dock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 12px var(--font-body);
-  background: var(--color-bg);
-}
+/* The brush dock's buttons (MaskToolbar.tsx) are classless, so the app's
+   `button:not([class])` hover and press still reach them. */
 .mg-mask-dock button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 9px;
+  padding: 7px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -177,25 +73,6 @@
   width: 16px;
   height: 16px;
 }
-.mg-mask-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-neutral-700);
-  font-size: var(--text-2xs);
-}
-/* Its own line at the top of the dock, so the controls and Done share one row. */
-.mg-mask-dock .mg-mask-legend {
-  flex-basis: 100%;
-  justify-content: center;
-}
-.mg-mask-legend i {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: rgba(237, 55, 55, 0.38);
-  border: 1px solid #df5050;
-}
 .mg-mask-dock button.mg-mask-done {
   background: var(--color-neutral-900, #38352f);
   color: var(--color-bg);
@@ -207,72 +84,16 @@
 .mg-stage:has(.mg-mask-dock) {
   overflow: visible;
 }
-.mg-mask-dock {
-  position: relative;
-  width: fit-content;
-  max-width: calc(100% - 12px);
-  margin: 8px auto;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  z-index: 8;
-  padding: 7px;
-  border: 1px solid var(--color-divider);
-  border-radius: 10px;
-  box-shadow: 0 4px 16px #30282020;
-}
-.mg-mask-dock button {
-  padding: 7px;
-}
 .mg-mask-dock button[aria-pressed="true"] {
   background: var(--color-accent-100);
   color: var(--color-accent-800);
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
-.mg-mask-divider {
-  flex-shrink: 0;
-  width: 1px;
-  height: 22px;
-  background: var(--color-divider);
-  margin: 0 2px;
-}
-.mg-mask-size {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-}
-.mg-mask-size i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-neutral-700);
-}
-.mg-mask-size input {
-  width: 55px;
-  accent-color: var(--color-accent);
-}
 @media (max-width: 600px) {
-  .mg-mask-dock {
-    gap: 2px;
-    padding: 5px;
-  }
   .mg-mask-dock button {
     padding: 7px 6px;
   }
-  .mg-mask-size input {
-    width: 40px;
-  }
 }
-
 .mg-mask-dock button:disabled {
   opacity: 0.35;
-}
-
-.mg-progress .mg-row {
-  margin: 0;
-}
-.mg-app .preview-grid > .hint {
-  margin-top: var(--space-3);
 }

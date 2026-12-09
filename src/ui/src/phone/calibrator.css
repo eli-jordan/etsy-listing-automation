@@ -66,28 +66,8 @@
   }
 
   /* — the Marigold mask dock — */
-  .mg-mask-dock {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
   .mg-mask-dock button {
     min-height: 44px;
-  }
-
-  .mg-mask-size {
-    flex: 1 1 100%;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .mg-mask-size input[type="range"] {
-    flex: 1;
-  }
-
-  .mg-mask-divider {
-    display: none;
   }
 
   /* — the panels under the photo — */
@@ -105,10 +85,6 @@
 
   /* A range thumb is ~16px by default: too small to find with a thumb, and
      a near miss scrolled the page instead. */
-  .mg-mask-size input[type="range"] {
-    height: 36px;
-  }
-
   .realism input[type="range"]::-webkit-slider-thumb {
     width: 26px;
     height: 26px;
