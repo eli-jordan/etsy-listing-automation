@@ -18,12 +18,14 @@ import { scrollToDriftRow } from "../deploy/driftRowAnchor";
 import { PriceTable } from "../deploy/PriceTable";
 import { StepStrip } from "../deploy/StepStrip";
 import type { DrawerBounds } from "./drawerSheet";
-import { planGroup, type BatchPlanGroup } from "./batchDeployPresentation";
+import { GROUP_LABELS } from "./batchDeployView";
 import type { BatchListingState } from "./batchDeployState";
 import { useDrawerSwipe } from "./useDrawerSwipe";
 import { useIsPhone } from "../../phone/usePhone";
 
 export type BatchDrawerMode = "review" | "applying" | "applied";
+
+const NO_PREVIEWS: ReadonlySet<string> = new Set();
 
 function dialogIsOpen(dialog: HTMLDialogElement): boolean {
   return dialog.open || dialog.hasAttribute("open");
@@ -74,19 +76,6 @@ function focusableElements(dialog: HTMLDialogElement): HTMLElement[] {
   );
 }
 
-function groupLabel(group: BatchPlanGroup): string {
-  switch (group) {
-    case "add":
-      return "Add to Etsy";
-    case "change":
-      return "Change on Etsy";
-    case "remove":
-      return "Remove from Etsy";
-    case "attention":
-      return "Needs attention";
-  }
-}
-
 function drawerSummary(
   listing: BatchListingState | null,
   comparison: ReturnType<typeof buildComparison> | null,
@@ -100,15 +89,6 @@ function drawerSummary(
   const blockedStage = listing?.plan?.stage_plans.find((stage) => stageBlocked(stage) !== null);
   const blocked = blockedStage === undefined ? null : stageBlocked(blockedStage);
   return blocked ?? (comparison?.impacts.join(" · ") || "No changes planned");
-}
-
-function comparisonPreviews(listing: string, previewsRendered: ReadonlySet<string>): Set<string> {
-  const prefix = `${listing}|`;
-  return new Set(
-    [...previewsRendered]
-      .filter((key) => key.startsWith(prefix))
-      .map((key) => key.slice(prefix.length)),
-  );
 }
 
 const STEP_HEADINGS: Record<BatchDrawerMode, string> = {
@@ -135,7 +115,6 @@ function DrawerPlan({
   plan,
   comparison,
   mode,
-  previewsRendered,
   renderSnapshot,
   collapsed,
   imageUrlForRef,
@@ -146,7 +125,6 @@ function DrawerPlan({
   plan: PlanDTO;
   comparison: Comparison;
   mode: BatchDrawerMode;
-  previewsRendered: ReadonlySet<string>;
   renderSnapshot: RenderSnapshot | null;
   collapsed: boolean;
   imageUrlForRef: ((ref: string) => string | null) | undefined;
@@ -180,7 +158,7 @@ function DrawerPlan({
           scene: sceneSource(name, ""),
         }}
         renderSnapshot={renderSnapshot}
-        previewsRendered={comparisonPreviews(name, previewsRendered)}
+        previewsWaiting={listing?.previewsWaiting ?? NO_PREVIEWS}
         collapsed={collapsed}
         etsyListingId={plan.etsy_listing_id}
         openDrift={openDrift}
@@ -197,7 +175,6 @@ export function BatchListingDrawer({
   name: shownName = null,
   listing,
   mode = "review",
-  previewsRendered = new Set(),
   renderSnapshot = null,
   collapsed = false,
   imageUrlForRef,
@@ -211,7 +188,6 @@ export function BatchListingDrawer({
   name?: string | null;
   listing: BatchListingState | null;
   mode?: BatchDrawerMode;
-  previewsRendered?: ReadonlySet<string>;
   renderSnapshot?: RenderSnapshot | null;
   collapsed?: boolean;
   imageUrlForRef?: (ref: string) => string | null;
@@ -235,7 +211,7 @@ export function BatchListingDrawer({
   const plan = listing?.plan ?? listing?.reviewedPlan ?? null;
   const titleId = `batch-drawer-title-${name.replace(/[^a-z0-9]+/gi, "-")}`;
   const comparison = useMemo(() => (plan === null ? null : buildComparison(plan)), [plan]);
-  const category = groupLabel(planGroup(plan, listing?.planFailure ?? null));
+  const category = GROUP_LABELS[listing?.group ?? "attention"];
   const summaryText = drawerSummary(listing, comparison);
   const isPhone = useIsPhone();
   const resetSideways = useEffectEvent((dialog: HTMLDialogElement) => {
@@ -427,7 +403,6 @@ export function BatchListingDrawer({
               plan={plan}
               comparison={comparison}
               mode={mode}
-              previewsRendered={previewsRendered}
               renderSnapshot={renderSnapshot}
               collapsed={collapsed}
               imageUrlForRef={imageUrlForRef}

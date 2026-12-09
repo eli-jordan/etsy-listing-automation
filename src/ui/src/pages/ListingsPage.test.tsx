@@ -133,6 +133,7 @@ describe("ListingsPage", () => {
       created_at: "2026-09-21T10:00:00Z",
       publish: false,
       waiting_for_backup: false,
+      finished: true,
     });
     renderPage();
 

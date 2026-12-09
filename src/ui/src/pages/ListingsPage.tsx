@@ -13,7 +13,6 @@ import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import type { ListingStatus, ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
 import { candidateNames } from "./batchDeploy/batchDeployPresentation";
-import { TERMINAL_PHASES } from "./deploy/runPhases";
 import {
   deleteDetails,
   deleteLabel,
@@ -235,8 +234,7 @@ type WorkspaceRun = Awaited<ReturnType<typeof currentWorkspaceRun>>;
 const loadWorkspaceRun = () => currentWorkspaceRun().catch(() => null);
 
 /** While a plan of every listing runs, the rows show its progress. */
-const pollWhileRunning = (run: WorkspaceRun | undefined) =>
-  run && !TERMINAL_PHASES.has(run.phase) ? 500 : false;
+const pollWhileRunning = (run: WorkspaceRun | undefined) => (run && !run.finished ? 500 : false);
 
 export function ListingsPage() {
   const [failure, setFailure] = useState({ text: "", at: 0 });

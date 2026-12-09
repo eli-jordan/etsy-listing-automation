@@ -759,6 +759,8 @@ class _RunSummary(ApiModel):
     waiting_for_backup: bool = False
     """Held by a backup's pause: accepted and queued, starting once the backup
     step ends. Never stored."""
+    finished: bool = False
+    """The run is in a terminal phase and will send no more events."""
 
 
 class PlanRunSummary(_RunSummary):

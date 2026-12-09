@@ -314,7 +314,12 @@ def test_the_merged_deltas_are_the_view() -> None:
     progress = run.deltas[-1]
     assert set(progress.run) <= {"version", "current_listing", "current_stage"}
     assert set(progress.listings) == {"alpha"}
-    assert set(progress.listings["alpha"]) == {"stage_runtime"}
+    assert set(progress.listings["alpha"]) == {
+        "stage_runtime",
+        "group",
+        "status",
+        "previews_waiting",
+    }
 
 
 def test_an_event_that_changes_nothing_sends_only_its_version() -> None:
