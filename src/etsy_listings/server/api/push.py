@@ -16,7 +16,7 @@ from etsy_listings.core.push.sender import deliver
 from etsy_listings.core.push.wording import turned_on
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.schemas import ApiModel
+from etsy_listings.server.api.schemas import ApiModel, from_object
 
 router = APIRouter(prefix="/api/push", tags=["push"])
 
@@ -60,16 +60,11 @@ class PushDelivery(ApiModel):
 
 
 def _shown(device: Device) -> PushDevice:
-    return PushDevice(
-        id=device.id,
-        name=device.name,
-        created_at=device.created_at,
-        last_reached_at=device.last_reached_at,
-    )
+    return from_object(PushDevice, device)
 
 
 def _found(request: Request, device_id: str) -> Device:
-    device = app_state.push_devices(request).find(device_id)
+    device = app_state.services(request).push_devices.find(device_id)
     if device is None:
         raise HTTPException(status_code=404, detail=_NO_DEVICE)
     return device
@@ -90,7 +85,7 @@ def push_overview(request: Request) -> PushOverview:
     """The VAPID public key, made on first use, and the devices with notifications on."""
     return PushOverview(
         public_key=vapid_keys(app_state.workspace(request)).public_key,
-        devices=[_shown(d) for d in app_state.push_devices(request).all()],
+        devices=[_shown(d) for d in app_state.services(request).push_devices.all()],
     )
 
 
@@ -104,7 +99,7 @@ def add_device(request: Request, body: NewDevice) -> PushDevice:
     origin = _https_origin(request)
     if urlsplit(body.subscription.endpoint).scheme != "https":
         raise HTTPException(status_code=400, detail="A push endpoint is an https: address")
-    device = app_state.push_devices(request).add(
+    device = app_state.services(request).push_devices.add(
         body.subscription, name=body.name, origin=origin, now=datetime.now(UTC)
     )
     return _shown(device)
@@ -113,7 +108,7 @@ def add_device(request: Request, body: NewDevice) -> PushDevice:
 @router.post("/devices/lookup", responses=refusals({404: _NO_DEVICE}))
 def lookup_device(request: Request, body: DeviceLookup) -> PushDevice:
     """Whether this browser's subscription is still registered, asked at start."""
-    device = app_state.push_devices(request).by_endpoint(body.endpoint)
+    device = app_state.services(request).push_devices.by_endpoint(body.endpoint)
     if device is None:
         raise HTTPException(status_code=404, detail=_NO_DEVICE)
     return _shown(device)
@@ -121,7 +116,7 @@ def lookup_device(request: Request, body: DeviceLookup) -> PushDevice:
 
 @router.delete("/devices/{device_id}", status_code=204, responses=refusals({404: _NO_DEVICE}))
 def remove_device(request: Request, device_id: str) -> Response:
-    if not app_state.push_devices(request).remove(device_id):
+    if not app_state.services(request).push_devices.remove(device_id):
         raise HTTPException(status_code=404, detail=_NO_DEVICE)
     return Response(status_code=204)
 
@@ -134,12 +129,10 @@ def send_test(request: Request, device_id: str) -> PushDelivery:
     now = datetime.now(UTC)
     needs_you = len(receipts.waiting_on_seller(app_state.workspace(request), now=now))
     delivery = deliver(
-        app_state.push_devices(request),
-        app_state.push_sender(request),
+        app_state.services(request).push_devices,
+        app_state.services(request).push_sender,
         device,
         turned_on(needs_you),
         now=now,
     )
-    return PushDelivery(
-        ok=delivery.ok, status=delivery.status, gone=delivery.gone, reason=delivery.reason
-    )
+    return from_object(PushDelivery, delivery)

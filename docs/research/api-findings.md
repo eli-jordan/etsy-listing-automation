@@ -9,8 +9,11 @@ Everything below was produced by running
 and a throwaway probe script against the real API on **2026-09-08**, using the
 project's own Printify account: one shop, `28819281 "My new store"`,
 `sales_channel: disconnected`. Blueprint 706 (Comfort Colors® 1717), print
-provider 29 (Monster Digital). Every claim here is a test in that file unless
-it says otherwise; the ones that are not testable yet say why.
+provider 29 (Monster Digital). That file has since been cut to the four live
+drift checks the product stage depends on (the variant matrix, merge by id, the
+whole-product print area, writable `visible`); the rest is now proved offline by
+`tests/core/contract/test_printify_products_http.py`'s recordings or stands as
+recorded here.
 
 **No Etsy shop exists yet**, which bounds this document. Everything about
 product *creation* is settled. Everything about *publishing* — the sync flags,

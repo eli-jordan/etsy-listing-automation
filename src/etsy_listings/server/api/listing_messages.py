@@ -29,6 +29,7 @@ from etsy_listings.core.errors import UserFacingError
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import from_object
 
 router = APIRouter(tags=["listing-messages"])
 
@@ -121,7 +122,7 @@ class FileCreate(BaseModel):
 
 def _settings(target: Target) -> CustomDesignsSettings:
     try:
-        return workspace_settings.read_settings(target.workspace).settings.custom_designs
+        return workspace_settings.read_settings(target.workspace).model.custom_designs
     except ConfigLoadError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
 
@@ -135,15 +136,14 @@ def _custom(target: Target) -> CustomListing | None:
 
 def _file_body(file: MessageFile[BuyerMessageKind], used_by_others: int) -> MessageFileBody:
     document = file.document
-    return MessageFileBody(
-        ref=file.ref,
+    return from_object(
+        MessageFileBody,
+        file,
         title=document.title,
         summary=document.summary,
         targets=list(document.targets),
         kinds=list(file.kinds),
         body=document.body,
-        revision=file.revision,
-        default_body=file.default_body,
         edited=file.default_body is not None and document.body != file.default_body,
         used_by_others=used_by_others,
     )

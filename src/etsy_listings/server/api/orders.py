@@ -21,6 +21,7 @@ from etsy_listings.core.application.orders import (
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.conversations.store import ConversationStore
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
     Event,
@@ -31,7 +32,6 @@ from etsy_listings.core.orders import (
 )
 from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.orders.runs import (
-    RunMissingError,
     receipt_of,
 )
 from etsy_listings.core.workspace import layout
@@ -322,7 +322,7 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
     """Finish a run that stopped to ask and carried on in its T3 thread, on what it saved."""
     workspace = app_state.workspace(request)
     if receipt_of(run) != receipt:
-        raise RunMissingError(run)
+        raise MissingError(f"no design run {run!r}")
     design_runs.finish_resumed(workspace, run, at=_now())
     return order_page(workspace, receipt)
 

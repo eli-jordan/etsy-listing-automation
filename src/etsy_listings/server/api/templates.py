@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 
 from etsy_listings.core.application import mockup_templates as calibration
-from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.mockup_templates import (
     CalibrationSave,
     PreviewGeometry,
@@ -63,6 +62,7 @@ from etsy_listings.server.api.schemas import (
     TemplatePhoto,
     TemplateRenameResponse,
     TemplateSummary,
+    from_object,
 )
 from etsy_listings.server.api.thumbnails import thumbnail_response
 
@@ -90,17 +90,11 @@ def _bad_request(exc: Exception) -> HTTPException:
 
 
 def _summary(overview: TemplateOverview) -> TemplateSummary:
-    return TemplateSummary(
-        name=overview.name,
-        kind=overview.kind,
-        colours=overview.colours,
+    return from_object(
+        TemplateSummary,
+        overview,
         photos=[TemplatePhoto(colour=p.colour, file=p.file) for p in overview.photos],
-        has_config=overview.has_config,
         status="calibrated" if overview.calibrated else "needs-calibration",
-        status_reason=overview.status_reason,
-        width=overview.width,
-        height=overview.height,
-        labels=overview.labels,
     )
 
 
@@ -134,14 +128,16 @@ def rename_template(
     template: Annotated[Target, Depends(target)], body: RenameListingRequest, request: Request
 ) -> TemplateRenameResponse:
     """Move a template, and everything naming it, to a new name."""
-    deployments: Deployments = request.app.state.deployments
+    deployments = app_state.services(request).deployments
     done = rename(
         template.workspace,
         template.name,
         body.new_name,
         RenameHosts(
-            preparations=request.app.state.preparations,
-            records=BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+            preparations=app_state.services(request).preparations,
+            records=BatchRecords(
+                app_state.services(request).staging_store, app_state.services(request).batch_store
+            ),
             deploying=deployments.busy,
         ),
     )

@@ -17,10 +17,9 @@ from typing import NamedTuple
 
 from etsy_listings.core.application import credentials, settings_save, workspace_settings
 from etsy_listings.core.application.backup_repository import (
-    BackupOffError,
     ConfiguredBackup,
-    PasswordTooShortError,
     WorkspaceId,
+    backup_off,
     configured_backup,
     create_repository,
     has_repository,
@@ -80,9 +79,6 @@ class ConnectPasswordError(ConnectRefusedError):
     def __init__(self, message: str, source: Path) -> None:
         super().__init__(message)
         self.source = source
-
-
-class ExistingCopiesError(RefusedError): ...
 
 
 @dataclass(frozen=True)
@@ -251,7 +247,7 @@ def _plan(
     restic: OpenRepository | None,
 ) -> _Plan:
     current = workspace_settings.read_settings(workspace)
-    saved, new_block = current.settings.backup, asked.new_block
+    saved, new_block = current.model.backup, asked.new_block
     if new_block is not None and saved is not None:
         raise BackupsSetUpError
     if saved is not None:
@@ -259,7 +255,7 @@ def _plan(
     elif new_block is not None:
         folders = BackupSettings(repository=asked.storage, destinations=new_block.destinations)
     else:
-        raise BackupOffError(workspace.settings_file())
+        raise backup_off(workspace.settings_file())
     backup = configured_backup(workspace, folders, binaries=binaries, restic=restic)
     _refuse_storage(asked.storage)
     _refuse_source(asked.source, asked.storage, backup.destinations)
@@ -313,7 +309,7 @@ def _password(workspace: Workspace, source: Source, supply: PasswordSource) -> _
         _refuse_override(chosen)
     if isinstance(source, NewRepository):
         if not chosen:
-            raise PasswordTooShortError("Enter a password for the new backup repository.")
+            raise RefusedError("Enter a password for the new backup repository.")
         refuse_short_password(chosen)
     elif not chosen:
         raise ConnectPasswordError(
@@ -458,7 +454,7 @@ def existing_copies(destinations: Sequence[Path]) -> tuple[Path, ...]:
         config, listings[path] = found
         first = configs.setdefault(config, path)
         if len(configs) > 1:
-            raise ExistingCopiesError(
+            raise RefusedError(
                 f"{first} and {path} hold two different backup repositories. Keep only "
                 "the destination whose backups you want, then set up again. Nothing was saved."
             )
@@ -473,7 +469,7 @@ def _complete(listings: Mapping[Path, Mapping[str, int]]) -> tuple[Path, ...]:
     )
     if listings and not complete:
         first, second = list(listings)[:2]
-        raise ExistingCopiesError(
+        raise RefusedError(
             f"{first} and {second} hold copies of the same backup repository, but each has "
             "files the other lacks. Keep only the destination to connect, then set up "
             "again. Nothing was saved."
@@ -485,7 +481,7 @@ def _read_copy(path: Path) -> tuple[bytes, dict[str, int]] | None:
     if not path.is_absolute() or not path.is_dir() or not holds_repository(path):
         return None
     if not has_repository(path):
-        raise ExistingCopiesError(
+        raise RefusedError(
             f"{path} holds part of a backup repository but no config file, as when a "
             "sync client is still downloading it. Wait until it has finished, or remove "
             "that destination. Nothing was saved."
@@ -493,4 +489,4 @@ def _read_copy(path: Path) -> tuple[bytes, dict[str, int]] | None:
     try:
         return (path / "config").read_bytes(), list_repository(path)
     except OSError as exc:
-        raise ExistingCopiesError(f"{path} could not be read: {exc}") from exc
+        raise RefusedError(f"{path} could not be read: {exc}") from exc

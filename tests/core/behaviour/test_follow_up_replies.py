@@ -10,7 +10,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from etsy_listings.core.application.follow_ups import actions
-from etsy_listings.core.application.follow_ups.actions import FollowUpRefusedError
 from etsy_listings.core.application.orders.buyer_replies import Captured, CapturedMessage
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.application.receipts.readings import (
@@ -22,6 +21,7 @@ from etsy_listings.core.application.receipts.readings import (
 from etsy_listings.core.application.receipts.vocabularies import NoReplyError
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups import FollowUp, Reply, SentOrSkipped, replies
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import AgentThread, order_thread, save_thread
@@ -223,7 +223,7 @@ def test_a_skip_can_be_undone_but_a_sent_message_cant_be_skipped(
     actions.unskip(workspace, RECEIPT, "review-request")
     assert store.require(RECEIPT).message("review-request") == SentOrSkipped()
 
-    with pytest.raises(FollowUpRefusedError, match="already sent"):
+    with pytest.raises(RefusedError, match="already sent"):
         actions.skip(workspace, RECEIPT, "delivered")
 
 

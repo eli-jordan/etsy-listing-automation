@@ -14,22 +14,20 @@ from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import (
     AgentReading,
     CapturedMessage,
-    MessageMissingError,
-    NotABuyerMessageError,
     Reading,
     SellerReading,
 )
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead
+from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import (
     OrderStore,
     Status,
 )
-from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
-from tests.support.orders import custom_order_to_review, send_proof
+from tests.support.orders import custom_order_to_review, order_run, send_proof
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -160,7 +158,7 @@ def test_a_reply_stays_unread_while_a_classify_run_left_from_before_is_in_hand(
 ) -> None:
     assert not buyer_replies.unread(workspace, RECEIPT)
 
-    new_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
+    order_run(workspace, RECEIPT, job="classify", notes="Hi", at=NOW, messages=["m1"])
 
     assert buyer_replies.unread(workspace, RECEIPT)
 
@@ -211,11 +209,11 @@ def test_not_right_names_a_buyer_message_on_the_order(
     seller = CapturedMessage(id="s1", sender="seller", text="An answer.")
     reports.record_captured(workspace, RECEIPT, [seller], at=NOW)
 
-    with pytest.raises(MessageMissingError):
+    with pytest.raises(MissingError, match="has no message"):
         buyer_replies.apply_reading(
             workspace, RECEIPT, SellerReading("nope", "approval"), RecordedRuns(), at=NOW
         )
-    with pytest.raises(NotABuyerMessageError):
+    with pytest.raises(ConflictError, match="is the seller's, not the buyer's"):
         buyer_replies.apply_reading(
             workspace, RECEIPT, SellerReading("s1", "approval"), RecordedRuns(), at=NOW
         )

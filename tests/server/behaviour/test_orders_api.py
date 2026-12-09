@@ -25,6 +25,7 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import (
     CustomPart,
@@ -39,7 +40,6 @@ from etsy_listings.core.orders.runs import (
     RunRecord,
     RunState,
     load_run,
-    new_run,
     order_runs,
     run_dir,
     save_run,
@@ -53,6 +53,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import order_run
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
@@ -189,7 +190,7 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
     if job != "photo-check":
         save_run(store.workspace, run.model_copy(update={"state": "finished", "ended_at": NOW}))
         transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-        run = new_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
+        run = order_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
     stopped = run.model_copy(
         update={
             "state": "asking",
@@ -652,8 +653,7 @@ def test_the_order_page_links_the_order_s_thread_once_it_has_one(
 
     run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     save_run(workspace, run.model_copy(update={"thread_id": THREAD, "link": LINK}))
-    adopted = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"]
-    assert (adopted["thread_id"], adopted["link"]) == (THREAD, LINK)
+    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"] is None
 
     save_thread(workspace, run.id, AgentThread(thread_id="mcp:new", link="https://t3/new"))
     saved = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"]
@@ -983,7 +983,7 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
     assert "approved design (v1)" in brief
     assert "semi-transparent" in brief
     save_run(workspace, load_run(workspace, run["id"]).model_copy(update={"state": "running"}))
-    with pytest.raises(agent_api.NotADesignRunError):
+    with pytest.raises(ConflictError, match="it makes no designs"):
         agent_api.add_version(workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""))
 
     agent_api.print_file(workspace, run["id"], _print_png())

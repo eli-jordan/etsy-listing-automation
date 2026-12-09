@@ -26,8 +26,6 @@ from tests.support.marigold import (
     listing_with_prepared_marigold,
 )
 
-COLON = "Use one colon with text on both sides, like theme:christmas"
-
 
 def config_url(template: str) -> str:
     return f"/api/templates/{template}/config"
@@ -81,14 +79,6 @@ def test_a_saved_label_comes_back_tidied_on_every_read(client: TestClient) -> No
     assert summary(client, "flat-lay-01")["labels"] == ["theme:christmas"]
 
 
-def test_a_label_breaking_a_rule_is_a_422_naming_it(client: TestClient) -> None:
-    refused = put_config(client, "flat-lay-01", labels=["theme:"])
-
-    assert refused.status_code == 422
-    assert refused.json() == {"detail": COLON}
-    assert client.get(config_url("flat-lay-01")).json()["labels"] == []
-
-
 def test_a_stale_label_save_is_a_412(client: TestClient) -> None:
     loaded = client.get(config_url("flat-lay-01"))
     assert put_config(client, "flat-lay-01", "first", labels=["cosy"]).status_code == 200
@@ -128,7 +118,7 @@ def test_a_preview_takes_a_labelled_config_as_the_client_spreads_it(client: Test
 
 
 def jobs(app: FastAPI) -> list[tuple[str, str, str]]:
-    return [(job.id, job.kind, job.phase) for job in app.state.preparations.list_jobs()]
+    return [(job.id, job.kind, job.phase) for job in app.state.services.preparations.list_jobs()]
 
 
 def queued_kinds(app: FastAPI) -> list[str]:

@@ -10,11 +10,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.refusals import (
-    BatchMissingError,
-    CalibrationDesignMissingError,
     ProposalReplacedError,
     ReservedListingTemplateNameError,
-    TemplateKindRefusedError,
 )
 from etsy_listings.core.batches import ConfirmRefusedError
 from etsy_listings.core.errors import (
@@ -23,10 +20,6 @@ from etsy_listings.core.errors import (
     RefusedError,
     StaleError,
     UserFacingError,
-)
-from etsy_listings.core.workspace.calibration import (
-    CalibrationChangedError,
-    CalibrationRequestReusedError,
 )
 from etsy_listings.core.workspace.workspace import InvalidNameError
 from etsy_listings.server.api.app import register_refusals
@@ -40,18 +33,11 @@ CATEGORIES = [
     (RefusedError("not an image"), 422),
 ]
 
-# One real refusal per category, including the ones whose status the routes
-# once decided differently: a missing test design was a 400, and the two
-# calibration conflicts were told apart by their message text.
+# The refusals that are their own class answer as the first category among their bases.
 REFUSALS = [
     (ReservedListingTemplateNameError("draft"), 400),
-    (CalibrationDesignMissingError("old-upload"), 404),
-    (BatchMissingError("b1"), 404),
     (ConfirmRefusedError("name every row first"), 409),
-    (CalibrationRequestReusedError("Save request ID was reused with different content"), 409),
-    (CalibrationChangedError("Calibration changed; reload before saving"), 412),
     (ProposalReplacedError("example"), 412),
-    (TemplateKindRefusedError("no photos in 'empty'"), 422),
 ]
 
 
