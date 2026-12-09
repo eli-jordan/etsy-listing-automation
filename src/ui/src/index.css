@@ -622,25 +622,6 @@ button:not([class]):active:not(:disabled) {
 
 /* A filter pill is a button wearing `.tag`, so it needs the interactive states
    `.tag` does not carry. */
-.template-rail__pill {
-  cursor: pointer;
-  border: 1px solid var(--color-divider);
-  background: transparent;
-  padding: 3px 9px;
-  font-size: var(--text-xs);
-  font-family: var(--font-body);
-}
-
-.template-rail__pill:hover {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.template-rail__pill--on {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-bg);
-}
-
 .template-rail__group {
   display: flex;
   flex-direction: column;
@@ -708,34 +689,6 @@ button:not([class]):active:not(:disabled) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.label-bar__chip {
-  gap: var(--space-1);
-  padding-right: 4px;
-  border: 1px solid var(--color-divider);
-  font-size: var(--text-sm);
-}
-
-.label-bar__remove {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  padding: 3px;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.label-bar__remove:hover {
-  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-}
-
-.label-bar__remove svg {
-  width: 100%;
-  height: 100%;
 }
 
 .label-bar__add {
@@ -1638,21 +1591,6 @@ fieldset label {
 .toolbar__filter select {
   width: auto;
   min-width: 160px;
-}
-
-.pill {
-  cursor: pointer;
-  border: 1px solid var(--color-divider);
-  background: transparent;
-  padding: 5px 13px;
-  font-size: var(--text-sm);
-  font-family: var(--font-body);
-  border-radius: var(--radius-sm);
-  color: var(--color-text);
-}
-
-.pill:hover {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
 table.listings {
@@ -2638,28 +2576,61 @@ table.listings tbody tr:last-child td {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 6px;
 }
 
+/* The one chip (components/ui/Chip.tsx). A phone gives it a finger's room
+   (phone/base.css). */
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: var(--text-xs);
-  padding: 4px 11px;
+  padding: 3px 10px;
+  border: 1px solid var(--color-divider);
   border-radius: 999px;
-  background: var(--color-neutral-200);
-  color: var(--color-neutral-800);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
 }
-
-.chip__x {
-  margin-left: 5px;
+button.chip {
   cursor: pointer;
-  color: var(--ink-faint);
 }
-
+button.chip:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+button.chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.chip--on,
+button.chip--on:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+.chip:has(.chip__x) {
+  padding-right: 4px;
+}
+.chip__x {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.chip__x svg {
+  width: 11px;
+  height: 11px;
+}
 .chip__x:hover {
   color: var(--color-accent-700);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
 }
 
 /* — Listing Details AI Mode (design/scenes/listing-seo-v3, adapted to this
@@ -3777,44 +3748,6 @@ table.listings tbody tr:last-child td {
   color: var(--color-accent-700);
 }
 
-.cchips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.cchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-divider);
-  background: var(--color-bg);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  font-family: var(--font-body);
-  color: var(--color-text);
-}
-
-.cchip:hover {
-  border-color: var(--color-accent);
-}
-
-.cchip--in {
-  background: var(--color-accent-2-100);
-  border-color: var(--color-accent-2-400);
-  font-weight: 700;
-}
-
-.cchip__tick {
-  width: 10px;
-  height: 10px;
-  stroke: var(--color-accent-2-700);
-  fill: none;
-  flex: none;
-}
-
 /* — the locator's Images mode: common-media/'s shared assets, the bare-path
    half of `media:` — */
 .loc-images {
@@ -4553,22 +4486,6 @@ table.listings tbody tr:last-child td {
   justify-content: flex-end;
   gap: 6px;
 }
-.dv-drift-link {
-  padding: 3px 10px;
-  border: 1px solid var(--color-accent-300);
-  border-radius: 999px;
-  background: var(--color-neutral-100);
-  color: var(--color-accent-800);
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.dv-drift-link:hover {
-  background: var(--color-accent-200);
-}
-
 .dv-compare {
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-sm);
@@ -4662,7 +4579,8 @@ table.listings tbody tr:last-child td {
   outline: 2px solid var(--color-accent);
   outline-offset: -2px;
 }
-.dv-drift-link:focus-visible,
+button.chip:focus-visible,
+.chip__x:focus-visible,
 .dv-textbtn:focus-visible,
 .dv-fold:focus-visible {
   outline: 2px solid var(--color-accent);
@@ -4788,24 +4706,16 @@ table.listings tbody tr:last-child td {
   color: var(--color-danger-700);
 }
 
-.dv-chip {
-  font-size: var(--text-sm);
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--color-neutral-100);
-  border: 1px solid var(--color-divider);
-  white-space: nowrap;
-}
-.dv-chip--add {
+.chip.dv-chip--add {
   background: var(--dv-ins);
   border-color: color-mix(in srgb, var(--color-accent-2) 55%, transparent);
   color: var(--color-accent-2-800);
   font-weight: 600;
 }
-.dv-chip--add::before {
+.chip.dv-chip--add::before {
   content: "+ ";
 }
-.dv-chip--rm {
+.chip.dv-chip--rm {
   background: var(--dv-del);
   border-color: color-mix(in srgb, var(--color-danger) 30%, transparent);
   color: var(--color-danger-700);
@@ -5068,13 +4978,6 @@ table.listings tbody tr:last-child td {
   margin: var(--space-1) 0 0;
   padding: 0;
   list-style: none;
-}
-.dv-publish__list li {
-  padding: 1px 8px;
-  border: 1px solid var(--color-divider);
-  border-radius: 999px;
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
 }
 .dv-open-etsy {
   display: inline-flex;
@@ -6072,35 +5975,6 @@ button.seo-ai-mode.seo-ai-mode--busy:disabled {
   width: 28px;
   height: 28px;
 }
-.bc-quiet {
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: var(--text-sm);
-  line-height: 1.2;
-  padding: 4px 9px;
-  color: var(--ink-muted);
-  background: transparent;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  white-space: nowrap;
-}
-.bc-quiet:hover:not(:disabled) {
-  color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
-  border-color: color-mix(in srgb, var(--color-text) 40%, transparent);
-}
-.bc-quiet--on {
-  color: var(--color-accent-2-800);
-  background: var(--color-accent-2-100);
-  border-color: var(--color-accent-2-300);
-}
-.bc-quiet--on:hover:not(:disabled) {
-  color: var(--color-accent-2-900);
-  background: var(--color-accent-2-200);
-  border-color: var(--color-accent-2-400);
-}
-
 table.bc-table tr.bc-tr--muted td {
   background: color-mix(in srgb, var(--color-text) 3%, transparent);
 }

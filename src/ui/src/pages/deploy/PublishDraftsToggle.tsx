@@ -1,3 +1,5 @@
+import { Chip } from "../../components/ui/Chip";
+
 export function PublishDraftsToggle({
   checked,
   disabled,
@@ -25,7 +27,9 @@ export function PublishDraftsToggle({
         {checked && !single && (
           <ul className="dv-publish__list" aria-label="Listings that go live">
             {goingLive.map((listing) => (
-              <li key={listing}>{listing}</li>
+              <li key={listing}>
+                <Chip className="whitespace-normal [overflow-wrap:anywhere]">{listing}</Chip>
+              </li>
             ))}
           </ul>
         )}

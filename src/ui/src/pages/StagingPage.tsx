@@ -482,7 +482,7 @@ export function StagingPage() {
                     <td className="bc-end">
                       <button
                         type="button"
-                        className="bc-quiet"
+                        className="btn-icon"
                         aria-label={`Remove ${row.sources[0]}`}
                         title="Remove from batch"
                         onClick={() => edit({ remove: [row.id] })}

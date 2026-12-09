@@ -28,6 +28,7 @@ import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Switch } from "../components/ui/Switch";
+import { Chip } from "../components/ui/Chip";
 
 export const POLL_MS = 2000;
 
@@ -115,26 +116,15 @@ const DELETE_DETAILS =
 
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
-  if (row.reviewed) {
-    return (
-      <button
-        type="button"
-        className="bc-quiet bc-quiet--on"
-        title="Mark needs review"
-        onClick={() => onReview(false)}
-      >
-        <CheckIcon
-          className="bc-icon"
-          style={{ width: 12, height: 12, verticalAlign: -2, marginRight: 4 }}
-        />
-        Reviewed
-      </button>
-    );
-  }
   return (
-    <button type="button" className="bc-quiet" onClick={() => onReview(true)}>
-      Mark reviewed
-    </button>
+    <Chip
+      on={row.reviewed}
+      title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
+      onClick={() => onReview(!row.reviewed)}
+    >
+      {row.reviewed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
+      {row.reviewed ? "Reviewed" : "Mark reviewed"}
+    </Chip>
   );
 }
 
@@ -588,11 +578,12 @@ export function BatchSummaryPage() {
             <span className="text-sm text-ink-soft">
               Deleting the batch record keeps every listing, design and brief it created.
             </span>
-            <button type="button" className="bc-quiet" onClick={() => setDeleting(true)}>
-              <TrashIcon
-                className="bc-icon"
-                style={{ width: 12, height: 12, verticalAlign: -2, marginRight: 4 }}
-              />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => setDeleting(true)}
+            >
+              <TrashIcon size={13} aria-hidden="true" />
               Delete batch record
             </button>
           </div>

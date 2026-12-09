@@ -1,5 +1,6 @@
 import type { DisplaceConfig, ShadeBlend, ShadeConfig } from "../types";
 import { Switch } from "./ui/Switch";
+import { Chip } from "./ui/Chip";
 
 /**
  * The two tunable passes, named for what they do to a photograph. The raw pass
@@ -126,17 +127,13 @@ export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeCh
       >
         <div className="realism__presets">
           {SHADE_PRESETS.map(({ label, blend }) => (
-            <button
+            <Chip
               key={blend}
-              type="button"
-              className={`tag template-rail__pill${
-                shade.blend === blend ? " template-rail__pill--on" : ""
-              }`}
-              aria-pressed={shade.blend === blend}
+              on={shade.blend === blend}
               onClick={() => onShadeChange({ ...shade, blend })}
             >
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
         <p className="realism__scale">shading style</p>

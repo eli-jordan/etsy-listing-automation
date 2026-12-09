@@ -11,6 +11,7 @@ import { PreviewPane } from "./PreviewPane";
 import { TemplateLocator, TemplateRow } from "./TemplateLocator";
 import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
 import { useTemplates } from "./useProofColour";
+import { Chip } from "../components/ui/Chip";
 
 export type { MockupChoice };
 
@@ -264,30 +265,24 @@ function ColourChips({
   onPreview: (colour: string) => void;
 }) {
   return (
-    <div className="cchips">
+    <div className="chips">
       {colours.map((c) => {
         const photo = hasPhoto(template, c);
         return (
-          <button
+          <Chip
             key={c}
-            type="button"
-            className={chipClass(photo, c === shown)}
+            on={c === shown}
             disabled={!photo}
-            aria-pressed={c === shown}
+            className={photo ? "" : "line-through"}
             title={photo ? `Preview on ${c}` : `No ${c} photo`}
             onClick={() => onPreview(c)}
           >
             {c}
-          </button>
+          </Chip>
         );
       })}
     </div>
   );
-}
-
-function chipClass(photo: boolean, on: boolean): string {
-  if (!photo) return "cchip cursor-not-allowed line-through opacity-[0.45]";
-  return on ? "cchip cchip--in" : "cchip";
 }
 
 function UseButton({ mode, onUse }: { mode: Props["mode"]; onUse: () => void }) {

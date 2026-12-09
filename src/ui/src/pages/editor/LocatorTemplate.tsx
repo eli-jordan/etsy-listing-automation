@@ -3,6 +3,7 @@ import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
 import { Switch } from "../../components/ui/Switch";
+import { Chip } from "../../components/ui/Chip";
 
 interface TemplateActions {
   onToggleTemplate: (template: string, colour: string | null) => void;
@@ -27,27 +28,13 @@ function ColourChip({
   inListing: boolean;
 } & Pick<TemplateActions, "onToggleTemplate" | "onFocus">) {
   return (
-    <button
-      type="button"
-      className={inListing ? "cchip cchip--in" : "cchip"}
-      aria-pressed={inListing}
+    <Chip
+      on={inListing}
       onClick={() => onToggleTemplate(template, colour)}
       onMouseEnter={() => onFocus({ kind: "template", template, colour })}
     >
       {colour}
-      {inListing && (
-        <svg
-          className="cchip__tick"
-          viewBox="0 0 24 24"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M5 13l4 4L19 7" />
-        </svg>
-      )}
-    </button>
+    </Chip>
   );
 }
 
@@ -122,7 +109,7 @@ function ColourMatrixBody({
   const missing = missingColours(detail.media, detail.colors, template);
   return (
     <>
-      <div className="cchips">
+      <div className="chips">
         {/* The listing's own colours, not `t.colours`: a template whose photos
             share a filename prefix reports each whole stem (`{template}-{colour}`)
             as its colour, while `media[]` stores the listing's bare slug. */}

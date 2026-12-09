@@ -1,8 +1,8 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { LABEL_CAP_MESSAGE, MAX_LABELS, labelRefusal, tidiedLabel } from "./labelRules";
 import { ErrorText } from "./ui/ErrorText";
+import { Chip } from "./ui/Chip";
 
 const MAX_SUGGESTIONS = 6;
 
@@ -124,17 +124,13 @@ export function LabelsBar({
     >
       <span className="text-md font-semibold">Labels</span>
       {saved.map((label) => (
-        <span key={label} className="tag tag-neutral label-bar__chip">
+        <Chip
+          key={label}
+          onRemove={() => onChange(draft.filter((held) => held !== label))}
+          removeLabel={`Remove ${label}`}
+        >
           {label}
-          <button
-            type="button"
-            className="label-bar__remove"
-            aria-label={`Remove ${label}`}
-            onClick={() => onChange(draft.filter((held) => held !== label))}
-          >
-            <XIcon weight="bold" />
-          </button>
-        </span>
+        </Chip>
       ))}
       {adding ? (
         <AddLabel

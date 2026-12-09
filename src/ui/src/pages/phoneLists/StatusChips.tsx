@@ -1,3 +1,5 @@
+import { Chip } from "../../components/ui/Chip";
+
 /** A phone list's Status filter: All, then one chip with its count per status
  * some item has (and the chosen one), in the order `labels` lists them. */
 export function StatusChips<S extends string>({
@@ -28,17 +30,15 @@ export function StatusChips<S extends string>({
   return (
     <div className="m-chips" role="radiogroup" aria-label="Status">
       {chips.map((chip) => (
-        <button
+        <Chip
           key={chip.key}
-          type="button"
           role="radio"
-          aria-checked={chip.key === value}
-          className={chip.key === value ? "m-chip m-chip--on" : "m-chip"}
+          on={chip.key === value}
           onClick={() => onChange(chip.key)}
         >
           {chip.label}
-          <span className="m-chip__count">{chip.count}</span>
-        </button>
+          <span className="font-normal opacity-70">{chip.count}</span>
+        </Chip>
       ))}
     </div>
   );

@@ -1,6 +1,7 @@
 import { Alert } from "../../components/ui/Alert";
 import type { Comparison, DriftedField } from "./comparison";
 import { stageBlocked, stageWillRun, type PlanDTO } from "../../types";
+import { Chip } from "../../components/ui/Chip";
 
 function DriftWarning({
   drifted,
@@ -28,14 +29,9 @@ function DriftWarning({
       {onReveal && (
         <div className="dv-drift-strip__links">
           {drifted.map((field) => (
-            <button
-              key={field.key}
-              type="button"
-              className="dv-drift-link"
-              onClick={() => onReveal(field)}
-            >
+            <Chip key={field.key} onClick={() => onReveal(field)}>
               {field.label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}

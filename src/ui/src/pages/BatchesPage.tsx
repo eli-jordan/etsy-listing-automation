@@ -7,6 +7,7 @@ import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
 import { useData } from "../shell/query";
+import { Chip } from "../components/ui/Chip";
 
 type Filter = "all" | BatchStatus;
 
@@ -169,15 +170,10 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
 function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
   return (
     <div className="m-chips">
-      <button
-        type="button"
-        className="m-chip m-chip--on"
-        aria-label={`Clear template ${template}`}
-        onClick={onClear}
-      >
+      <Chip on ariaLabel={`Clear template ${template}`} onClick={onClear}>
         {template}
         <span aria-hidden="true">×</span>
-      </button>
+      </Chip>
     </div>
   );
 }

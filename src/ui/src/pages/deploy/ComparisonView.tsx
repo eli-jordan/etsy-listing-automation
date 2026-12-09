@@ -19,6 +19,7 @@ import { DriftTextRow, DriftValueRow } from "./DriftRows";
 import { previewKey } from "./deployState";
 import { wordDiff } from "./wordDiff";
 import { Spinner } from "../../components/ui/Spinner";
+import { Chip } from "../../components/ui/Chip";
 
 export interface ListingMediaContext {
   name: string;
@@ -225,12 +226,9 @@ function StringList({
           const added = isAfter && block.added.includes(value);
           const removed = !isAfter && block.removed.includes(value);
           return (
-            <span
-              key={value}
-              className={`dv-chip${added ? " dv-chip--add" : ""}${removed ? " dv-chip--rm" : ""}`}
-            >
+            <Chip key={value} className={diffMark(added, removed)}>
               {value}
-            </span>
+            </Chip>
           );
         })}
       </div>
@@ -479,4 +477,9 @@ export function ComparisonView({
       )}
     </div>
   );
+}
+
+function diffMark(added: boolean, removed: boolean): string {
+  if (added) return "dv-chip--add";
+  return removed ? "dv-chip--rm" : "";
 }

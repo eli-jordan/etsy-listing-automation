@@ -12,6 +12,7 @@ import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { Chip } from "../../components/ui/Chip";
 
 const INLINE_BODY = { title: "Write inline body" };
 
@@ -213,12 +214,9 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-tag-draft">Tags</label>
               <div className="chips">
                 {tags.map((tag) => (
-                  <span key={tag} className="chip">
+                  <Chip key={tag} onRemove={() => removeTag(tag)} removeLabel={`Remove ${tag}`}>
                     {tag}
-                    <span className="chip__x" onClick={() => removeTag(tag)}>
-                      ×
-                    </span>
-                  </span>
+                  </Chip>
                 ))}
                 {tags.length === 0 && (
                   <span className="text-xs italic text-ink-faint">No tags yet</span>

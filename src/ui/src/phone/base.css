@@ -31,6 +31,37 @@
     min-height: 44px;
   }
 
+  /* A chip reads at body size, with a 44px hit area past its edges. */
+  .chip {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: var(--text-md);
+  }
+
+  .chip:has(.chip__x) {
+    padding-right: 4px;
+  }
+
+  button.chip::after {
+    content: "";
+    position: absolute;
+    inset: -5px -1px;
+  }
+
+  .chip__x {
+    position: relative;
+    justify-content: center;
+    align-items: center;
+    min-width: 26px;
+    min-height: 26px;
+  }
+
+  .chip__x::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+
   /* A bigger switch, with a tap area past its edges. */
   .switch::after {
     content: "";

@@ -5,6 +5,7 @@ import { templateThumbnailUrl } from "../api/calibrator";
 import { LabelSearch } from "./LabelSearch";
 import { holdsLabels } from "./labelRules";
 import type { TemplateKind, TemplateSummary } from "../types";
+import { Chip } from "./ui/Chip";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -282,29 +283,21 @@ export function TemplateRail({
             ["done", `${marigold ? "Ready" : "Done"} ${doneCount}`],
           ] as const
         ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={`tag template-rail__pill${status === value ? " template-rail__pill--on" : ""}`}
-            aria-pressed={status === value}
-            onClick={() => setStatus(value)}
-          >
+          <Chip key={value} on={status === value} onClick={() => setStatus(value)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 
       <div className="template-rail__filters">
         {(Object.keys(KIND_LABELS) as TemplateKind[]).map((value) => (
-          <button
+          <Chip
             key={value}
-            type="button"
-            className={`tag template-rail__pill${kind === value ? " template-rail__pill--on" : ""}`}
-            aria-pressed={kind === value}
+            on={kind === value}
             onClick={() => setKind((current) => (current === value ? null : value))}
           >
             {KIND_LABELS[value]}
-          </button>
+          </Chip>
         ))}
       </div>
 

@@ -551,12 +551,6 @@
     min-height: 40px;
   }
 
-  .cchip {
-    min-height: 36px;
-    padding-inline: 12px;
-    font-size: var(--text-md);
-  }
-
   .add-media-sheet .loc-tmpl .btn {
     min-height: 40px;
   }
@@ -602,29 +596,6 @@
     right: 0;
     margin-top: 0;
     font-size: var(--text-sm);
-  }
-
-  .chip {
-    font-size: var(--text-md);
-    padding: 6px 4px 6px 12px;
-  }
-
-  .chip__x {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 26px;
-    min-height: 26px;
-    margin: -6px 0 -6px 0;
-    font-size: var(--text-base);
-  }
-
-  /* A 44px hit area round the 26px ×. */
-  .chip__x::after {
-    content: "";
-    position: absolute;
-    inset: -9px;
   }
 
   .add-media-sheet .locator__modes .seg-opt {

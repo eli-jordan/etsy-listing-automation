@@ -145,7 +145,7 @@ function TemplateCard({
         </Link>
         <span className="bc-spacer" />
         <Link
-          className="bc-quiet"
+          className="btn-icon inline-grid place-items-center"
           title="Clone listing template"
           aria-label={`Clone ${template.name}`}
           to={`/listing-templates/new?from_template=${encoded}`}
@@ -154,7 +154,7 @@ function TemplateCard({
         </Link>
         <button
           type="button"
-          className="bc-quiet"
+          className="btn-icon"
           title="Delete listing template"
           aria-label={`Delete ${template.name}`}
           onClick={onDelete}
