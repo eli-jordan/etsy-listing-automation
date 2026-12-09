@@ -21,6 +21,18 @@ import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
 import { type Run, useRun } from "./useRun";
+import {
+  FOLLOW_UP_NEXT,
+  LINK,
+  NEXT_ACTIONS,
+  NEXT_BODY,
+  NEXT_EYEBROW,
+  NEXT_TITLE,
+  QUIET,
+  QUOTE,
+  QUOTE_TEXT,
+  REFUSED,
+} from "../orders/ui";
 
 function hint({
   phone,
@@ -114,13 +126,10 @@ export function FollowUpNext({
   else if (row.reply_action && row.reply) body = <ReplyNeeds page={page} />;
   else body = <Standing page={page} />;
   return (
-    <section
-      className={row.group === "needs_you" ? "ox-next fu-next fu-next--needs" : "ox-next fu-next"}
-      aria-label="Next step"
-    >
+    <section className={FOLLOW_UP_NEXT} aria-label="Next step">
       <Running.Provider value={{ busy, run }}>{body}</Running.Provider>
       {refusal && (
-        <p className="ox-refused" role="alert">
+        <p className={REFUSED} role="alert">
           {refusal}
         </p>
       )}
@@ -142,11 +151,11 @@ function PrintifyApproval({
   return (
     <>
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">Approve the order in Printify</h2>
+        <span className={NEXT_EYEBROW}>Next</span>
+        <h2 className={NEXT_TITLE}>Approve the order in Printify</h2>
       </div>
-      <p className="ox-next__body">{next}</p>
-      <div className="ox-next__actions">
+      <p className={NEXT_BODY}>{next}</p>
+      <div className={`items-center ${NEXT_ACTIONS}`}>
         <PrintifyApprovalLink url={url} receipt={receipt} phone={phone} />
       </div>
     </>
@@ -172,11 +181,13 @@ function DueMessage({
   return (
     <>
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">{dueTitle(kind, name)}</h2>
+        <span className={NEXT_EYEBROW}>Next</span>
+        <h2 className={NEXT_TITLE}>{dueTitle(kind, name)}</h2>
       </div>
-      <p className="fu-message">{message}</p>
-      <div className="ox-next__actions">
+      <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-[14px] leading-[1.5] [overflow-wrap:anywhere]">
+        {message}
+      </p>
+      <div className={`items-center ${NEXT_ACTIONS}`}>
         {phone ? (
           <>
             <a
@@ -211,10 +222,13 @@ function DueMessage({
           </>
         )}
       </div>
-      <p className="fu-hint" role={opened || copied ? "status" : undefined}>
+      <p
+        className="m-0 text-[13px] leading-[1.45] text-ink-66"
+        role={opened || copied ? "status" : undefined}
+      >
         {hint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
       </p>
-      <div className="fu-quiet">
+      <div className={QUIET}>
         <Act
           look="quiet"
           icon={CheckIcon}
@@ -240,21 +254,21 @@ function ReplyNeeds({ page }: { page: OrderPage }) {
   return (
     <>
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">Is {name} happy?</h2>
+        <span className={NEXT_EYEBROW}>Next</span>
+        <h2 className={NEXT_TITLE}>Is {name} happy?</h2>
       </div>
-      <figure className="fu-quote">
-        <blockquote>“{reply.text}”</blockquote>
-        <figcaption className="co-small co-muted">
+      <figure className={QUOTE}>
+        <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
+        <figcaption className="text-[12.5px] text-ink-60">
           {reply.read_error
             ? `Couldn't read it automatically: ${reply.read_error}`
             : "Not read yet"}
         </figcaption>
       </figure>
-      <p className="ox-next__body">
+      <p className={NEXT_BODY}>
         A happy buyer gets the review request; otherwise the order closes.
       </p>
-      <div className="ox-next__actions">
+      <div className={`items-center ${NEXT_ACTIONS}`}>
         <Act look="primary" icon={SmileyIcon} action={() => readAs(page.receipt, "happy")}>
           They're happy
         </Act>
@@ -274,20 +288,20 @@ function ClosedReply({ page }: { page: OrderPage }) {
   if (row.standing !== "closed" || !reply?.reading) return null;
   return (
     <>
-      <figure className="fu-quote">
-        <blockquote>“{reply.text}”</blockquote>
-        <figcaption className="co-small">
-          <span className="co-muted">
+      <figure className={QUOTE}>
+        <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
+        <figcaption className="text-[12.5px]">
+          <span className="text-ink-60">
             {reply.read_by === "seller" ? "You read it as " : "Reads as "}
           </span>
           <strong>{READING_LABEL[reply.reading]}</strong>
           {reply.note && reply.read_by === "ai" && (
-            <span className="co-muted"> · {reply.note}</span>
+            <span className="text-ink-60"> · {reply.note}</span>
           )}
         </figcaption>
       </figure>
-      <div className="fu-quiet">
-        <span className="co-muted co-small">Read it wrong?</span>
+      <div className={QUIET}>
+        <span className="text-ink-60 text-[12.5px]">Read it wrong?</span>
         <Act look="quiet" icon={SmileyIcon} action={() => readAs(page.receipt, "happy")}>
           They're happy after all
         </Act>
@@ -304,12 +318,12 @@ function Standing({ page }: { page: OrderPage }) {
   return (
     <>
       <div>
-        <span className="ox-next__eyebrow">Follow-ups</span>
-        <h2 className="ox-next__title">{row.label}</h2>
-        <p className="ox-next__body">
+        <span className={NEXT_EYEBROW}>Follow-ups</span>
+        <h2 className={NEXT_TITLE}>{row.label}</h2>
+        <p className={NEXT_BODY}>
           {row.next}
           {row.review && (
-            <span className="fu-stars" aria-label={`${row.review.rating} stars`}>
+            <span className="tracking-[1px] text-accent" aria-label={`${row.review.rating} stars`}>
               {" "}
               {"★".repeat(row.review.rating)}
             </span>
@@ -318,17 +332,17 @@ function Standing({ page }: { page: OrderPage }) {
       </div>
       <ClosedReply page={page} />
       {row.review?.text && (
-        <figure className="fu-quote">
-          <blockquote>“{row.review.text}”</blockquote>
+        <figure className={QUOTE}>
+          <blockquote className={QUOTE_TEXT}>“{row.review.text}”</blockquote>
         </figure>
       )}
       {row.standing === "reading" && row.thread_link && (
-        <a className="ox-link" href={row.thread_link} target="_blank" rel="noreferrer">
+        <a className={LINK} href={row.thread_link} target="_blank" rel="noreferrer">
           <ArrowSquareOutIcon aria-hidden="true" /> Open the order's thread in T3 Code
         </a>
       )}
       {(tracking || skipped || row.can_prepare_review_request) && (
-        <div className="ox-next__actions">
+        <div className={`items-center ${NEXT_ACTIONS}`}>
           {row.can_prepare_review_request && (
             <Act look="secondary" action={() => prepareReviewRequest(page.receipt)}>
               Prepare review request

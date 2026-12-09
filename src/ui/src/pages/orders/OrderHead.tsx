@@ -7,6 +7,7 @@ import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
+import { LINK } from "./ui";
 
 /** `status` overrides the order's own once follow-ups have it. */
 export function OrderHead({
@@ -47,17 +48,19 @@ export function OrderHeadRow({
   facts: string[];
 }) {
   return (
-    <div className="ox-headrow">
-      <Link to="/orders" className="back-crumb">
+    <div className="flex flex-wrap items-center gap-3 phone:flex-col phone:items-start phone:gap-[4px] phone-landscape:flex-row phone-landscape:items-baseline phone-landscape:[gap:4px_12px]">
+      <Link to="/orders" className="back-crumb m-0 no-underline">
         <ArrowLeftIcon aria-hidden="true" />
         Orders
       </Link>
-      <div className="page-head ox-head">
-        <h1 className="page-head__title co-num">#{receipt}</h1>
+      <div className="page-head m-0 flex-wrap gap-y-[4px] p-0 [border:0] phone:mb-3 phone:gap-2">
+        <h1 className="page-head__title text-[24px] [font-variant-numeric:tabular-nums] phone:text-[22px] phone-landscape:text-[19px]">
+          #{receipt}
+        </h1>
         <OrderStatusTag tone={tone} label={label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
         <div className="page-head__actions">
-          <a className="ox-link" href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
+          <a className={LINK} href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
             <ArrowSquareOutIcon aria-hidden="true" /> Open order on Etsy
           </a>
         </div>
@@ -82,7 +85,9 @@ export function OrderStages({
   return (
     <>
       <StageChain stages={stages} waiting={waiting} size="page" />
-      {phone && <div className="ox-stage-caption">{`Step ${at + 1} of ${stages.length}`}</div>}
+      {phone && (
+        <div className="text-[12.5px] text-ink-70">{`Step ${at + 1} of ${stages.length}`}</div>
+      )}
     </>
   );
 }

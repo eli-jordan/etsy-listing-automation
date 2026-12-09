@@ -8,6 +8,7 @@ import { mediaKind, pictureFor } from "../../media";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
+import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
 
 function useListingGallery(listing: string | null) {
   const [resolved, setResolved] = useState<{ listing: string; detail: ListingDetail } | null>(null);
@@ -85,7 +86,10 @@ export function ItemPicture({
       onError={() => setFailed((previous) => [...previous, source])}
     />
   ) : (
-    <span className={`${className} fu-picture--none`} aria-hidden="true">
+    <span
+      className={`${className} fu-picture--none inline-flex items-center justify-center bg-neutral-100 text-ink-45 [&_svg]:h-[55%] [&_svg]:w-[55%]`}
+      aria-hidden="true"
+    >
       <TShirtIcon />
     </span>
   );
@@ -100,27 +104,27 @@ export function ItemStage({ row }: { row: FollowUpRow }) {
   if (row.items.length === 0) return null;
   return (
     <section aria-label="What they bought">
-      <ul className="fu-items__list">
+      <ul className="m-0 grid max-w-[56rem] list-none grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 p-0">
         {row.items.map((item, index) => {
           const variant = variantLine(item);
           return (
-            <li key={`${item.title}-${index}`} className="fu-item">
-              <figure className="ox-stage__fig">
+            <li key={`${item.title}-${index}`} className="min-w-0 max-w-[440px]">
+              <figure className={FIGURE}>
                 <ItemPicture
                   listing={item.listing}
                   variant={item.variant}
                   imageUrl={item.listing_image_url}
-                  className="fu-item__picture"
+                  className="aspect-square w-full rounded-sm border border-divider bg-neutral-100 object-contain"
                 />
-                <figcaption>
+                <figcaption className={CAPTION}>
                   {item.listing ? (
-                    <Link className="ox-link" to={`/listings/${encodeURIComponent(item.listing)}`}>
+                    <Link className={LINK} to={`/listings/${encodeURIComponent(item.listing)}`}>
                       <strong>{item.title}</strong>
                     </Link>
                   ) : (
                     <strong>{item.title}</strong>
                   )}
-                  {variant && <span className="fu-item__variant">{variant}</span>}
+                  {variant && <span className="block">{variant}</span>}
                 </figcaption>
               </figure>
             </li>
@@ -136,12 +140,13 @@ export function OrderFacts({ page }: { page: OrderPage }) {
   const row = page.follow_up;
   const parcel = row.parcels.at(-1);
   return (
-    <div className="ox-buyer-wrap">
-      <section className="ox-buyer" aria-label="The order">
-        <dl className="ox-facts">
+    <div className={BUYER_WRAP}>
+      <section className={BUYER} aria-label="The order">
+        <dl className={FACTS}>
           <dt>Buyer</dt>
           <dd>
-            {who(page)} <span className="co-muted">{`· placed ${monthDay(row.ordered_at)}`}</span>
+            {who(page)}{" "}
+            <span className="text-ink-60">{`· placed ${monthDay(row.ordered_at)}`}</span>
           </dd>
           {row.ship_by && row.shipped_at === null && (
             <>
@@ -156,13 +161,13 @@ export function OrderFacts({ page }: { page: OrderPage }) {
                 {monthDay(row.shipped_at)}
                 {parcel && ` · ${parcel.carrier || "Tracking"} `}
                 {parcel?.url && (
-                  <a className="ox-link" href={parcel.url} target="_blank" rel="noreferrer">
+                  <a className={LINK} href={parcel.url} target="_blank" rel="noreferrer">
                     {parcel.number}
                   </a>
                 )}
               </>
             ) : (
-              <span className="co-muted">Not yet</span>
+              <span className="text-ink-60">Not yet</span>
             )}
           </dd>
           <dt>Delivered</dt>
@@ -170,7 +175,7 @@ export function OrderFacts({ page }: { page: OrderPage }) {
             {row.delivered_at ? (
               monthDay(row.delivered_at)
             ) : (
-              <span className="co-muted">Not yet</span>
+              <span className="text-ink-60">Not yet</span>
             )}
           </dd>
         </dl>

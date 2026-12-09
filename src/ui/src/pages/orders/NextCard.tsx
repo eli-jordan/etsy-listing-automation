@@ -20,6 +20,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
+import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_EYEBROW, NEXT_TITLE, REFUSED } from "./ui";
 
 type Does = NextAction["does"];
 
@@ -129,14 +130,14 @@ export function NextCard({
 
   const note = opened?.on === title && OPENED[opened.does];
   return (
-    <section className="ox-next" aria-label="Next step">
+    <section className={`ox-next ${NEXT}`} aria-label="Next step">
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">{title}</h2>
-        <p className="ox-next__body">{body}</p>
+        <span className={NEXT_EYEBROW}>Next</span>
+        <h2 className={NEXT_TITLE}>{title}</h2>
+        <p className={NEXT_BODY}>{body}</p>
       </div>
       {(primary || secondary.length > 0 || makeAnyway) && (
-        <div className="ox-next__actions">
+        <div className={NEXT_ACTIONS}>
           {primary && (
             <PrimaryAction
               action={primary}
@@ -165,18 +166,18 @@ export function NextCard({
         </div>
       )}
       {fromComputer && !handedOver && (
-        <p className="ox-next__phone-note">
+        <p className="m-0 text-[12.5px] text-ink-65">
           Sending goes through the Etsy extension in Chrome, so it happens on your computer.
         </p>
       )}
       {fromComputer && handedOver && (
-        <p className="ox-done">
+        <p className={DONE}>
           <CheckIcon weight="bold" aria-hidden="true" />{" "}
           {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
         </p>
       )}
       {note && (
-        <p className="ox-done">
+        <p className={DONE}>
           <CheckIcon weight="bold" aria-hidden="true" /> {note}
         </p>
       )}
@@ -190,7 +191,7 @@ export function NextCard({
         />
       )}
       {refusal && (
-        <p className="ox-refused" role="alert">
+        <p className={REFUSED} role="alert">
           {refusal}
         </p>
       )}
@@ -204,7 +205,7 @@ function AgentSession({ page }: { page: CustomOrderPage }) {
   const link = page.custom.thread?.link;
   if (!link) return null;
   return (
-    <div className="ox-next__actions" aria-label="Design agent">
+    <div className={NEXT_ACTIONS} aria-label="Design agent">
       <a
         className="btn btn-secondary"
         href={link}
@@ -230,8 +231,8 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
     void act(() => finishDesignRun(page.receipt, run)).finally(() => setFinishing(null));
   };
   return resumed.map((run) => (
-    <div key={run.id} className="ox-next__actions">
-      <p className="ox-next__body">
+    <div key={run.id} className={NEXT_ACTIONS}>
+      <p className={NEXT_BODY}>
         The design agent asked a question in its T3 thread and carried on after your answer. Finish
         the run to use what it saved.
       </p>
@@ -274,7 +275,7 @@ function PrintFileFixes({
     (r) => r.job === "print-file" && ["queued", "running", "asking"].includes(r.state),
   );
   return (
-    <div className="ox-next__actions" aria-label="Fix the print file">
+    <div className={NEXT_ACTIONS} aria-label="Fix the print file">
       <input
         ref={picker}
         type="file"

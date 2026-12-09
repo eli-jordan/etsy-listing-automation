@@ -219,7 +219,19 @@ def _screens() -> list[Screen]:
         Screen("listing-templates", "/listing-templates"),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
         Screen("listing-template-new", "/listing-templates/new"),
-        Screen("orders", "/orders", {"messages": _click("tab", "Messages", exact=False)}),
+        Screen(
+            "orders",
+            "/orders",
+            {
+                "messages": _click("tab", "Messages", exact=False),
+                "messages-check-in": _then(
+                    _click("tab", "Messages", exact=False),
+                    _click("button", "Delivered check-in", exact=False),
+                ),
+                "hover-row": _hover(".co-row"),
+                "stage-tip": _hover(".stage-chain__node"),
+            },
+        ),
         Screen("order-pick", f"/orders/{orders.PICK}"),
         Screen(
             "order-revision",
@@ -227,6 +239,11 @@ def _screens() -> list[Screen]:
             {
                 "mockup-tool": _click("button", "Edit mockup"),
                 "design-tool": _click("button", "Edit design"),
+                "stage-tip": _hover(".stage-chain__node"),
+                "not-right": _click("button", "Not right?"),
+                # A phone keeps the timeline in a sheet.
+                "timeline": _press(".ox-tl-open"),
+                "timeline-not-right": _then(_press(".ox-tl-open"), _click("button", "Not right?")),
             },
         ),
         Screen("order-blocked", f"/orders/{orders.BLOCKED}"),

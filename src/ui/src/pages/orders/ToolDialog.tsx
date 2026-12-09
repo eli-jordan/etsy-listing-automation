@@ -7,6 +7,7 @@ import { PhoneScreen } from "../../phone/PhoneScreen";
 import { DesignEditor } from "./DesignEditor";
 import type { Tool } from "./tools";
 import type { OrderActions } from "./useOrderPage";
+import { LOCKED, REFUSED } from "./ui";
 
 const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" };
 
@@ -28,14 +29,14 @@ export function ToolDialog({
 }) {
   const body =
     tool === "design" ? (
-      <DesignEditor page={page} act={act} />
+      <DesignEditor page={page} act={act} sheet={phone} />
     ) : (
       <MockupTool page={page} act={act} />
     );
   if (phone)
     return (
       <PhoneScreen title={TITLE[tool]} onClose={onClose} className="ox-sheet">
-        <p className="ox-sheet__meta co-muted co-small">{facts(page.custom)}</p>
+        <p className="mx-0 mt-0 mb-3 text-[12.5px] text-ink-60">{facts(page.custom)}</p>
         {body}
       </PhoneScreen>
     );
@@ -85,13 +86,11 @@ function MockupTool({ page, act }: { page: CustomOrderPage; act: OrderActions })
     else save(wanted);
   };
   if (order.current_version === null)
-    return (
-      <p className="ox-tool__locked">No design yet. The mockup opens once there is a design.</p>
-    );
+    return <p className={LOCKED}>No design yet. The mockup opens once there is a design.</p>;
   return (
     <>
       {refusal && (
-        <p className="ox-refused" role="alert">
+        <p className={REFUSED} role="alert">
           {refusal}
         </p>
       )}
