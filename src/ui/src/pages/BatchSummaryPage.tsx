@@ -4,16 +4,15 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  batchPath,
+  batchQuery,
   batchRowThumbnailUrl,
   controlBatch,
-  deleteBatch,
-  getBatch,
-  renameBatch,
-  retryBatchRow,
-  setReviewed,
+  rowPath,
   type BatchDetail,
   type BatchRow,
 } from "../api/batches";
+import { client, dataOf } from "../api/client";
 import { listingDesignThumbnailUrl, listListings, patchListing } from "../api/listings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
@@ -287,15 +286,14 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
 export function BatchSummaryPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const queryKey = ["batch", id];
+  const query = batchQuery(id);
   // While a listing drafts, its row follows along.
-  const read = useData<BatchDetail>({
-    queryKey,
-    queryFn: () => getBatch(id),
-    refetchInterval: (query) => drafting(query.state.data) && POLL_MS,
+  const read = useData({
+    ...query,
+    refetchInterval: (polled) => drafting(polled.state.data) && POLL_MS,
   });
   const batch = read.data ?? null;
-  const setBatch = (next: BatchDetail) => showAnswer(queryKey, next);
+  const setBatch = (next: BatchDetail) => showAnswer(query.queryKey, next);
   const [actionError, setError] = useState("");
   const error = actionError || loadFailure(read);
   const [deleting, setDeleting] = useState(false);
@@ -320,6 +318,17 @@ export function BatchSummaryPage() {
       })
       .catch((exc: Error) => setError(exc.message));
   }
+  const review = (row: string, reviewed: boolean) =>
+    act(
+      dataOf(
+        client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
+          ...rowPath(id, row),
+          body: { reviewed },
+        }),
+      ),
+    );
+  const retry = (row: string) =>
+    act(dataOf(client.POST("/api/batches/{batch_id}/rows/{row}/retry", rowPath(id, row))));
 
   function changeSection(name: string, section: string | null) {
     patchListing(name, { etsy: { section } })
@@ -334,7 +343,8 @@ export function BatchSummaryPage() {
 
   function deleteRecord() {
     setDeleting(false);
-    deleteBatch(id)
+    client
+      .DELETE("/api/batches/{batch_id}", batchPath(id))
       .then(() => navigate("/batches"))
       .catch((exc: Error) => setError(exc.message));
   }
@@ -368,7 +378,15 @@ export function BatchSummaryPage() {
             <EditableName
               value={batch.label}
               onCommit={(label) => {
-                if (label.trim() && label !== batch.label) act(renameBatch(id, label));
+                if (label.trim() && label !== batch.label)
+                  act(
+                    dataOf(
+                      client.PATCH("/api/batches/{batch_id}", {
+                        ...batchPath(id),
+                        body: { label },
+                      }),
+                    ),
+                  );
               }}
               label="Batch label"
               placeholder="Name this batch…"
@@ -498,8 +516,8 @@ export function BatchSummaryPage() {
                   sections={sections}
                   onSection={(section) => changeSection(row.name, section)}
                   retryable={isRetryable(kinds[index])}
-                  onReview={(next) => act(setReviewed(id, row.id, next))}
-                  onRetry={() => act(retryBatchRow(id, row.id))}
+                  onReview={(next) => review(row.id, next)}
+                  onRetry={() => retry(row.id)}
                 />
               ))}
             </ul>
@@ -569,17 +587,14 @@ export function BatchSummaryPage() {
                         />
                       </td>
                       <td>
-                        <ReviewedCell
-                          row={row}
-                          onReview={(next) => act(setReviewed(id, row.id, next))}
-                        />
+                        <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
                       </td>
                       <td className="bc-end">
                         {retryable && (
                           <button
                             type="button"
                             className="btn btn-ghost"
-                            onClick={() => act(retryBatchRow(id, row.id))}
+                            onClick={() => retry(row.id)}
                           >
                             Retry
                           </button>

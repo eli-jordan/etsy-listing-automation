@@ -12,6 +12,7 @@ import {
   queriesEvent,
   stepEvent,
 } from "../../../test/aiRuns";
+import { refusal } from "../../../test/api";
 import type { ListingDetail, MarketSnapshot } from "../../../types";
 import { type AiRunHandlers, useAiRun } from "./useAiRun";
 import { listingDetail } from "../../../test/listings";
@@ -108,13 +109,12 @@ describe("useAiRun starting and following a run", () => {
   });
 
   it("dates Generating for… from the run's own start time", async () => {
-    runs.start.mockResolvedValue({
-      kind: "started",
-      run: aiRunSummary({
+    runs.start.mockResolvedValue(
+      aiRunSummary({
         created_at: "2026-09-25T10:00:00Z",
         started_at: "2026-09-25T10:03:00Z",
       }),
-    });
+    );
     const view = setup();
 
     await started(view);
@@ -191,7 +191,7 @@ describe("useAiRun starting and following a run", () => {
   });
 
   it("reports a refusal as a failure that names the rule", async () => {
-    runs.start.mockResolvedValue({ kind: "refused", reason: "the listing brief is empty" });
+    runs.start.mockResolvedValue(refusal(409, "the listing brief is empty"));
     const view = setup();
 
     await started(view, false, "failed");
@@ -206,11 +206,16 @@ describe("useAiRun starting and following a run", () => {
 
     await started(view, false, "failed");
 
-    expect(view.result.current.message).toMatch(/could not start/i);
+    expect(view.result.current.message).toBe("The server could not be reached.");
   });
 
   it("follows the run already active for the listing instead of starting another", async () => {
-    runs.start.mockResolvedValue({ kind: "active", runId: "run-0" });
+    runs.start.mockResolvedValue(
+      Response.json(
+        { detail: "An AI run is already running.", active_run: "run-0" },
+        { status: 409 },
+      ),
+    );
     const view = setup();
     await waitFor(() => expect(runs.find).toHaveBeenCalledTimes(1));
     runs.find.mockResolvedValue(aiRunSummary({ id: "run-0" }));
@@ -244,9 +249,8 @@ describe("useAiRun starting and following a run", () => {
 
 describe("useAiRun while a backup holds the run", () => {
   function queued() {
-    runs.start.mockResolvedValue({
-      kind: "started",
-      run: aiRunSummary({
+    runs.start.mockResolvedValue(
+      aiRunSummary({
         phase: "queued",
         started_at: null,
         waiting_for_backup: true,
@@ -256,7 +260,7 @@ describe("useAiRun while a backup holds the run", () => {
           { id: "seo", state: "pending", detail: null },
         ],
       }),
-    });
+    );
   }
 
   it("is busy and queued until the run's first step, then running", async () => {
@@ -291,7 +295,7 @@ describe("useAiRun while a backup holds the run", () => {
 
     act(() => view.result.current.cancel());
 
-    expect(runs.cancel).toHaveBeenCalledWith("run-1");
+    await waitFor(() => expect(runs.cancel).toHaveBeenCalledWith("run-1"));
   });
 });
 
@@ -385,7 +389,7 @@ describe("useAiRun cancelling", () => {
 
     act(() => view.result.current.cancel());
 
-    expect(runs.cancel).toHaveBeenCalledWith("run-1");
+    await waitFor(() => expect(runs.cancel).toHaveBeenCalledWith("run-1"));
     expect(view.result.current.busy).toBe(true);
     runs.emit(stepEvent("market", "pending", "Cancelled"), phaseEvent("cancelled"));
     expect(view.result.current.phase).toBe("cancelled");
@@ -533,7 +537,7 @@ describe("useAiRun auto chain", () => {
   });
 
   it("never fires again after a failure without a new pick, and a new pick re-arms it", async () => {
-    runs.start.mockResolvedValue({ kind: "refused", reason: "no AI provider is ready" });
+    runs.start.mockResolvedValue(refusal(409, "no AI provider is ready"));
     const view = picked();
     view.show(saved(2));
     await waitFor(() => expect(view.result.current.phase).toBe("failed"));

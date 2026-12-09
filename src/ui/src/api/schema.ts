@@ -3855,18 +3855,6 @@ export interface components {
        */
       waiting_for_backup: boolean;
     };
-    /**
-     * AiRunRefusal
-     * @description A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.
-     *     ``active_run`` names the run to reattach to; ``reason`` says which
-     *     readiness rule failed.
-     */
-    AiRunRefusal: {
-      /** Active Run */
-      active_run?: string | null;
-      /** Reason */
-      reason?: string | null;
-    };
     /** AiRunSummary */
     AiRunSummary: {
       /**
@@ -9750,12 +9738,14 @@ export interface components {
     };
     /**
      * RunConflict
-     * @description The run already holding one of the listings: reattach to it with
-     *     ``GET /api/runs/{active_run}`` rather than retrying.
+     * @description A ``409`` from starting a run: ``active_run`` already holds what it
+     *     asked for, so the client reattaches to it rather than retrying.
      */
     RunConflict: {
       /** Active Run */
       active_run: string;
+      /** Detail */
+      detail: string;
     };
     /**
      * RunContext
@@ -10736,11 +10726,12 @@ export interface components {
     };
     /**
      * StagingRefusal
-     * @description A ``422``'s ``detail`` for an upload refused before staging.
+     * @description A ``422`` for an upload refused before staging: ``detail`` says what was
+     *     wrong, ``remedy`` what to do about it.
      */
     StagingRefusal: {
-      /** Message */
-      message: string;
+      /** Detail */
+      detail: string;
       /** Remedy */
       remedy: string;
     };
@@ -11783,7 +11774,8 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["AiRunRefusal"];
+          "application/json":
+            components["schemas"]["RunConflict"] | components["schemas"]["Refusal"];
         };
       };
       /** @description Validation Error */
