@@ -41,51 +41,51 @@ class TestParseCommonCopy:
         )
         assert doc.body == "Line one.\nLine two."
 
-    def test_missing_leading_front_matter_delimiter_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="front matter"):
-            parse_common_copy(REF, "title: Comfort Colors\ntargets: [description]\n---\nBody.")
-
-    def test_an_unclosed_front_matter_block_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="closed"):
-            parse_common_copy(REF, "---\ntitle: Comfort Colors\ntargets: [description]\nBody.")
-
-    def test_front_matter_that_is_not_valid_yaml_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="YAML"):
-            parse_common_copy(REF, _doc("title: [unterminated"))
-
-    def test_front_matter_that_is_not_a_mapping_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="mapping"):
-            parse_common_copy(REF, _doc("- just\n- a\n- list"))
-
-    def test_a_missing_title_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="title"):
-            parse_common_copy(REF, _doc("targets: [description]"))
-
-    def test_a_blank_title_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="title"):
-            parse_common_copy(REF, _doc('title: ""\ntargets: [description]'))
-
-    def test_missing_targets_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="targets"):
-            parse_common_copy(REF, _doc("title: Comfort Colors"))
-
-    def test_empty_targets_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="targets"):
-            parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: []"))
-
-    def test_targets_missing_description_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="description"):
-            parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: [tags]"))
-
-    def test_a_non_string_summary_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="summary"):
-            parse_common_copy(
-                REF, _doc("title: Comfort Colors\ntargets: [description]\nsummary: [1, 2]")
-            )
-
-    def test_the_error_names_the_ref(self) -> None:
-        with pytest.raises(CommonCopyError, match=REF):
-            parse_common_copy(REF, _doc("targets: [description]"))
+    @pytest.mark.parametrize(
+        ("text", "match"),
+        [
+            pytest.param(
+                "title: Comfort Colors\ntargets: [description]\n---\nBody.",
+                "front matter",
+                id="missing-leading-delimiter",
+            ),
+            pytest.param(
+                "---\ntitle: Comfort Colors\ntargets: [description]\nBody.",
+                "closed",
+                id="unclosed-front-matter",
+            ),
+            pytest.param(_doc("title: [unterminated"), "YAML", id="not-valid-yaml"),
+            pytest.param(_doc("- just\n- a\n- list"), "mapping", id="not-a-mapping"),
+            pytest.param(_doc("targets: [description]"), "title", id="missing-title"),
+            pytest.param(_doc('title: ""\ntargets: [description]'), "title", id="blank-title"),
+            pytest.param(_doc("title: Comfort Colors"), "targets", id="missing-targets"),
+            pytest.param(_doc("title: Comfort Colors\ntargets: []"), "targets", id="empty-targets"),
+            pytest.param(
+                _doc("title: Comfort Colors\ntargets: [tags]"),
+                "description",
+                id="targets-missing-description",
+            ),
+            pytest.param(
+                _doc("title: Comfort Colors\ntargets: [description]\nsummary: [1, 2]"),
+                "summary",
+                id="non-string-summary",
+            ),
+            pytest.param(_doc("targets: [description]"), REF, id="the-error-names-the-ref"),
+            pytest.param(
+                _doc("title: Proof\ntargets: [buyer-message]"),
+                "names the messages it serves",
+                id="a-buyer-message-must-name-its-kind",
+            ),
+            pytest.param(
+                _doc("title: Comfort Colors\ntargets: [description, proof]"),
+                "buyer-message",
+                id="a-message-kind-without-the-buyer-message-target",
+            ),
+        ],
+    )
+    def test_malformed_front_matter_is_an_error(self, text: str, match: str) -> None:
+        with pytest.raises(CommonCopyError, match=match):
+            parse_common_copy(REF, text)
 
 
 class TestBuyerMessageTarget:
@@ -110,11 +110,3 @@ class TestBuyerMessageTarget:
     def test_a_description_has_no_message_kind(self) -> None:
         doc = parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: [description]"))
         assert doc.kinds == ()
-
-    def test_a_buyer_message_must_name_its_kind(self) -> None:
-        with pytest.raises(CommonCopyError, match="names the messages it serves"):
-            parse_common_copy(REF, _doc("title: Proof\ntargets: [buyer-message]"))
-
-    def test_a_message_kind_without_the_buyer_message_target_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="buyer-message"):
-            parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: [description, proof]"))

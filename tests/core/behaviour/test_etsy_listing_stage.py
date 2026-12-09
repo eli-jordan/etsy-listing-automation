@@ -16,7 +16,6 @@ import pytest
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import (
     ProductionPartner,
-    ReturnPolicy,
     ShippingProfile,
     ShopSection,
 )
@@ -37,31 +36,26 @@ from tests.support.builders import (
     set_etsy_listing_defaults,
     set_etsy_shop_id,
 )
-
-SHOP_ID = 12345678
+from tests.support.pipeline import (
+    ETSY_SHOP_ID,
+    RETURN_POLICY,
+    SHIPPING_PROFILE,
+    an_etsy_shop,
+    etsy_ready,
+)
 
 ETSY_LISTING_ID = 4572550919
 STAGE = EtsyListingStage()
 
-SHIPPING_PROFILE = ShippingProfile(shipping_profile_id=1, title="NOK standard tee")
-RETURN_POLICY = ReturnPolicy(
-    return_policy_id=99, accepts_returns=True, accepts_exchanges=True, return_deadline=30
-)
-
 
 @pytest.fixture
 def etsy() -> FakeEtsyListingClient:
-    client = FakeEtsyListingClient(shipping_profiles=[SHIPPING_PROFILE], policies=[RETURN_POLICY])
-    client.seed_listing(ETSY_LISTING_ID, shop_id=12345678)
-    return client
+    return an_etsy_shop(listed=True)
 
 
 @pytest.fixture
 def root(workspace_root: Path) -> Path:
-    set_etsy_shop_id(workspace_root, SHOP_ID)
-    set_copy(workspace_root, title="Take A Hike Tee", description="A retro sunset.")
-    set_etsy_listing_defaults(workspace_root, shipping_profile="NOK standard tee")
-    return workspace_root
+    return etsy_ready(workspace_root)
 
 
 def _ctx(root: Path, etsy: FakeEtsyListingClient) -> RunContext:
@@ -164,7 +158,7 @@ def test_a_missing_common_copy_ref_blocks_the_stage(root: Path, etsy, ctx: RunCo
 
 
 def test_no_shipping_profile_configured_blocks(workspace_root: Path, etsy) -> None:
-    set_etsy_shop_id(workspace_root, SHOP_ID)
+    set_etsy_shop_id(workspace_root, ETSY_SHOP_ID)
     set_copy(workspace_root, title="Take A Hike Tee", description="A retro sunset.")
 
     stage_plan = _stage_plan(_ctx(workspace_root, etsy), a_lock())
@@ -192,14 +186,12 @@ def test_who_made_someone_else_with_no_partner_in_the_shop_blocks(root: Path, et
 
 
 def test_who_made_someone_else_with_a_partner_resolves(root: Path) -> None:
-    etsy = FakeEtsyListingClient(
-        shipping_profiles=[SHIPPING_PROFILE],
-        policies=[RETURN_POLICY],
+    etsy = an_etsy_shop(
+        listed=True,
         production_partners=[
             ProductionPartner(production_partner_id=5785693, partner_name="The Print Provider")
         ],
     )
-    etsy.seed_listing(ETSY_LISTING_ID, shop_id=12345678)
     set_etsy_listing_defaults(root, who_made="someone_else")
 
     stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
@@ -302,12 +294,10 @@ def test_the_drift_names_a_live_section_when_the_catalog_knows_it(root: Path) ->
         },
     )
     other_section = ShopSection(shop_section_id=99, title="Seasonal")
-    etsy = FakeEtsyListingClient(
-        shipping_profiles=[SHIPPING_PROFILE],
-        policies=[RETURN_POLICY],
+    etsy = an_etsy_shop(
+        listed=True,
         sections=[ShopSection(shop_section_id=44, title="Retro Tees"), other_section],
     )
-    etsy.seed_listing(ETSY_LISTING_ID, shop_id=12345678)
     ctx = _ctx(root, etsy)
     lock = _apply(ctx, _lock_with_listing_id())
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shop_section_id": 99})
@@ -336,7 +326,7 @@ def test_the_drift_names_the_live_profile_when_the_catalog_knows_it(root: Path) 
     etsy = FakeEtsyListingClient(
         shipping_profiles=[SHIPPING_PROFILE, other_profile], policies=[RETURN_POLICY]
     )
-    etsy.seed_listing(ETSY_LISTING_ID, shop_id=12345678)
+    etsy.seed_listing(ETSY_LISTING_ID, shop_id=ETSY_SHOP_ID)
     ctx = _ctx(root, etsy)
     lock = _apply(ctx, _lock_with_listing_id())
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shipping_profile_id": 999})
@@ -369,14 +359,12 @@ def test_no_catalog_degrades_to_no_live_label_or_live_names(
 
 
 def test_an_empty_live_partner_list_is_not_drift(root: Path) -> None:
-    etsy = FakeEtsyListingClient(
-        shipping_profiles=[SHIPPING_PROFILE],
-        policies=[RETURN_POLICY],
+    etsy = an_etsy_shop(
+        listed=True,
         production_partners=[
             ProductionPartner(production_partner_id=5785693, partner_name="The Print Provider")
         ],
     )
-    etsy.seed_listing(ETSY_LISTING_ID, shop_id=12345678)
     set_etsy_listing_defaults(root, who_made="someone_else")
     ctx = _ctx(root, etsy)
     lock = _apply(ctx, _lock_with_listing_id())
