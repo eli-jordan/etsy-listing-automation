@@ -33,6 +33,7 @@ from etsy_listings.core.application.batch_workflow import confirm_batch
 from etsy_listings.core.batches import BatchRecords, BatchStore, StagingStore
 from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support import backup_responses as backups
 from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
@@ -58,6 +59,8 @@ class Screen:
     """A script run before the page's own, in a page of its own."""
     ready: str = ""
     """A selector to wait for first, for a part that shows up after the screen goes quiet."""
+    routes: dict[str, Callable[[Route], None]] = field(default_factory=dict)
+    """API answers to fake, by URL glob, in a page of its own."""
 
 
 # The Home Screen app, where the Dashboard offers notifications and Admin can turn them on.
@@ -80,6 +83,25 @@ def _hover(selector: str) -> Action:
 
 def _select(label: str, value: str) -> Action:
     return lambda page: page.get_by_label(label, exact=True).first.select_option(value)
+
+
+def _answer(body: Callable[[datetime], backups.Json]) -> Callable[[Route], None]:
+    return lambda route: route.fulfill(json=body(NOW))
+
+
+def _with_backup_settings(route: Route) -> None:
+    """The real settings, with a ``backup:`` block the page's Setup reads."""
+    response = route.fetch()
+    route.fulfill(response=response, json=response.json() | {"backup": backups.settings_block()})
+
+
+def _backed_up(status: Callable[[datetime], backups.Json]) -> dict[str, Callable[[Route], None]]:
+    return {
+        "**/api/backup": _answer(status),
+        "**/api/backup/history": _answer(backups.history),
+        "**/api/backup/snapshots": _answer(backups.snapshots),
+        "**/api/admin/settings": _with_backup_settings,
+    }
 
 
 def _then(*actions: Action) -> Action:
@@ -202,6 +224,45 @@ def _screens() -> list[Screen]:
         *(
             Screen(f"admin-{section}", f"/admin?section={section}")
             for section in ("defaults", "notifications", "ai", "rendering", "backup")
+        ),
+        Screen(
+            "admin-backup-create",
+            "/admin?section=backup",
+            {"form": _click("button", "Set up backups")},
+        ),
+        Screen(
+            "admin-backup-on",
+            "/admin?section=backup",
+            {
+                "hover-run": _hover(".bk-run"),
+                "restore": _click("button", "Restore…"),
+                "restored": _click("button", "Show"),
+                "repair": _click("button", "Repair the iCloud Drive copy…"),
+            },
+            routes=_backed_up(backups.status_needing_attention),
+        ),
+        Screen(
+            "admin-backup-running",
+            "/admin?section=backup",
+            {"restoring": _click("button", "Show")},
+            routes=_backed_up(backups.status_running),
+        ),
+        Screen(
+            "admin-backup-missing",
+            "/admin?section=backup",
+            {
+                "create": _click("button", "Create a new repository"),
+                "connect": _click("button", "Connect an existing repository"),
+            },
+            routes=_backed_up(backups.status_repository_missing),
+        ),
+        Screen(
+            "admin-backup-setup",
+            "/admin?section=backup&page=setup",
+            routes=_backed_up(backups.status_needing_attention),
+        ),
+        Screen(
+            "dashboard-backup-warning", "/", routes=_backed_up(backups.status_needing_attention)
         ),
         Screen(
             "admin-custom",
@@ -361,7 +422,9 @@ def test_capture_style_snapshot_every_screen(
         context.route(re.compile(r"^https://fonts\.(googleapis|gstatic)\.com/"), _offline)
         page = _page(context)
         for screen in screens:
-            on = _page(context, screen.init) if screen.init else page
+            on = (
+                _page(context, screen.init, screen.routes) if screen.init or screen.routes else page
+            )
             url = f"{calibrator_server}{screen.path}"
             _snapshot_screen(on, url, screen, destination, f"{viewport}--{screen.name}")
             if on is not page:
@@ -392,8 +455,14 @@ def _offline(route: Route) -> None:
     route.abort()
 
 
-def _page(context: BrowserContext, init: str = "") -> Page:
+def _page(
+    context: BrowserContext,
+    init: str = "",
+    routes: dict[str, Callable[[Route], None]] | None = None,
+) -> Page:
     page = context.new_page()
+    for url, answer in (routes or {}).items():
+        page.route(url, answer)
     page.add_init_script(SCRIPT + "; countRequests();")
     if init:
         page.add_init_script(init)

@@ -8,7 +8,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useEffect, useState } from "react";
 import type { BackupStatus, IntervalHours, RetentionSettings } from "../../../api/backup";
-import { Panel } from "../Panel";
+import { Panel, MONO } from "../Panel";
 import {
   type BackupAnswers,
   connectingLine,
@@ -21,6 +21,17 @@ import {
   passwordProblem,
   type SubmitFailure,
 } from "./backupText";
+import {
+  ERROR,
+  FIELD_CONTROL,
+  FIELD_LABEL,
+  FOOT,
+  FOOT_NOTE,
+  READONLY,
+  READONLY_ICON,
+  RUNNING,
+  SUB,
+} from "./ui";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -92,11 +103,11 @@ export function BackupForm({
       lede="Saved to the backup block in settings.yaml. The password goes in the workspace's .env file, never in settings.yaml."
     >
       {savedNote && (
-        <div className="bk-saved adm-save adm-save--ok" role="status">
+        <div className="adm-save adm-save--ok mb-3" role="status">
           {savedNote}
         </div>
       )}
-      <div className="bk-form">
+      <div className="grid gap-4">
         <Field
           label="Backup storage folder"
           hint="On this computer, outside any synced folder. Every backup is stored here first."
@@ -120,8 +131,8 @@ export function BackupForm({
           {create ? (
             <PasswordFields value={password} minLength={minLength} onChange={setPassword} />
           ) : (
-            <span className="bk-readonly">
-              <LockKeyIcon size={16} /> Set, in .env
+            <span className={READONLY}>
+              <LockKeyIcon size={16} className={READONLY_ICON} /> Set, in .env
             </span>
           )}
         </Field>
@@ -142,18 +153,18 @@ export function BackupForm({
           />
         </Field>
         {busy && create && (
-          <p className="bk-status__running" role="status">
+          <p className={RUNNING} role="status">
             <CircleNotchIcon size={14} className="adm-spin" /> {settingUpLine(status)}
           </p>
         )}
         {error && (
-          <p className="adm-error-text" role="alert">
+          <p className={ERROR} role="alert">
             {error}
           </p>
         )}
-        <div className="bk-foot">
+        <div className={FOOT}>
           {create && (
-            <span className="bk-foot__note">
+            <span className={FOOT_NOTE}>
               The first backup copies the whole workspace and can take 20 minutes or more. Jobs you
               start meanwhile wait until it finishes. If a destination already holds a backup, it is
               connected instead.
@@ -197,12 +208,12 @@ function createReady(answers: BackupAnswers, password: Password, minLength: numb
 
 function Field({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
   return (
-    <div className="bk-field">
-      <span className="bk-field__label">
+    <div className="grid grid-cols-[200px_minmax(0,1fr)] gap-4 border-t border-t-divider pt-4 first:pt-0 first:[border-top:0] phone:grid-cols-[minmax(0,1fr)] phone:gap-2">
+      <span className={FIELD_LABEL}>
         {label}
-        <span className="bk-sub">{hint}</span>
+        <span className={`${SUB} font-normal`}>{hint}</span>
       </span>
-      <div className="bk-field__control">{children}</div>
+      <div className={FIELD_CONTROL}>{children}</div>
     </div>
   );
 }
@@ -219,10 +230,13 @@ function StorageFolder({
   if (!create)
     return (
       <>
-        <span className="bk-readonly">
-          <HardDrivesIcon size={16} /> <span className="s-mono">{value}</span>
+        <span className={READONLY}>
+          <HardDrivesIcon size={16} className={READONLY_ICON} />{" "}
+          <span className="font-mono text-[13px] phone:min-w-0 phone:[overflow-wrap:anywhere]">
+            {value}
+          </span>
         </span>
-        <span className="bk-sub">
+        <span className={SUB}>
           Moving it starts a new backup history, so it can&apos;t be changed here.
         </span>
       </>
@@ -230,13 +244,13 @@ function StorageFolder({
   return (
     <>
       <input
-        className="input s-mono"
+        className={`input ${MONO}`}
         aria-label="Backup storage folder"
         placeholder="C:\Users\you\shop-backups"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <span className="bk-sub">An empty or new folder.</span>
+      <span className={SUB}>An empty or new folder.</span>
     </>
   );
 }
@@ -264,7 +278,7 @@ function Interval({
           </button>
         ))}
       </div>
-      <span className="bk-sub">{intervalHint(value)}</span>
+      <span className={SUB}>{intervalHint(value)}</span>
     </>
   );
 }
@@ -283,9 +297,9 @@ export function PasswordFields({
   const type = show ? "text" : "password";
   return (
     <>
-      <div className="bk-inline bk-pw">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 phone:grid-cols-[minmax(0,1fr)]">
         <input
-          className="input"
+          className="input w-full min-w-0 flex-[1_1_0]"
           type={type}
           aria-label="Password"
           placeholder="Password"
@@ -293,7 +307,7 @@ export function PasswordFields({
           onChange={(e) => onChange({ ...value, typed: e.target.value })}
         />
         <input
-          className="input"
+          className="input w-full min-w-0 flex-[1_1_0]"
           type={type}
           aria-label="Repeat password"
           placeholder="Repeat password"
@@ -302,16 +316,17 @@ export function PasswordFields({
         />
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-secondary whitespace-nowrap phone:[justify-self:start]"
           aria-pressed={show}
           onClick={() => setShow(!show)}
         >
           {show ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />} {show ? "Hide" : "Show"}
         </button>
       </div>
-      {value.typed !== "" && problem && <span className="adm-error-text">{problem}</span>}
-      <label className="bk-check">
+      {value.typed !== "" && problem && <span className={ERROR}>{problem}</span>}
+      <label className="m-0 flex cursor-pointer items-start gap-2 text-[13px]">
         <input
+          className="mt-[3px] accent-accent"
           type="checkbox"
           checked={value.savedInManager}
           onChange={(e) => onChange({ ...value, savedInManager: e.target.checked })}
@@ -338,13 +353,16 @@ function Destinations({
   return (
     <>
       {value.length > 0 && (
-        <div className="sa-table">
+        <div className="rounded-md border border-divider bg-bg">
           {value.map((d, index) => (
-            <div className="sa-row bk-dest bk-dest--edit" key={d.id}>
+            <div
+              className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-[14px] not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-2 phone:px-3"
+              key={d.id}
+            >
               <CloudArrowUpIcon size={18} />
-              <span className="sa-row__label">{nameOf(d.path)}</span>
+              <span className="flex items-center gap-[4px] font-semibold">{nameOf(d.path)}</span>
               <input
-                className="input s-mono"
+                className="input min-h-[32px] overflow-hidden font-mono text-[13px] text-ellipsis whitespace-nowrap phone:col-[1/-1] phone:row-2 phone:w-full"
                 aria-label={`Destination ${index + 1} folder`}
                 value={d.path}
                 onChange={(e) =>
@@ -364,14 +382,14 @@ function Destinations({
         </div>
       )}
       {value.length === 0 && (
-        <span className="bk-sub">
+        <span className={SUB}>
           No destinations. Backups stay on this computer only, so a failed disk loses them too.
         </span>
       )}
       <div>
         <button
           type="button"
-          className="btn btn-secondary bk-add"
+          className="btn btn-secondary"
           onClick={() => onChange([...value, ...rows([""])])}
         >
           <PlusIcon size={16} /> Add destination
@@ -390,7 +408,7 @@ function Keep({
 }) {
   const set = (key: keyof RetentionSettings) => (n: number) => onChange({ ...value, [key]: n });
   return (
-    <div className="bk-keep">
+    <div className="flex flex-wrap gap-2 text-[14px]">
       <PositiveCountInput
         label="days of every backup"
         value={value.keep_within_days}
@@ -420,9 +438,9 @@ function PositiveCountInput({
   onChange: (v: number) => void;
 }) {
   return (
-    <label>
+    <label className="m-0 inline-flex items-center gap-[6px] rounded-sm border border-divider bg-bg py-[4px] pr-[10px] pl-[4px] phone:flex-[1_1_100%]">
       <input
-        className="input"
+        className="input min-h-[32px] w-[64px] px-[8px] py-[4px] text-right"
         inputMode="numeric"
         aria-label={label}
         value={value}
