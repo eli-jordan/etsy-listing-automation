@@ -3,7 +3,8 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctagon";
 import { type ReactNode, useRef, useState } from "react";
-import type { SaveOutcome, ShopChanges, ShopField, ShopSettings } from "../../api/shop";
+import type { ShopChanges, ShopField, ShopSettings } from "../../api/shop";
+import type { FieldErrors, FileSave, Refused } from "../../hooks/useSettingsFile";
 import { Info, type InfoState } from "./Info";
 import {
   CREATE_LINKS,
@@ -21,16 +22,66 @@ import {
   WHO_MADE,
 } from "./shopFields";
 import type { useShopLookups } from "./useShopLookups";
-import type { FieldErrors } from "./useShopSettings";
-import type { RefusedValue } from "./useSaveQueue";
 import { DISCOVERY, Panel, SELECT } from "./Panel";
 
 type Lookups = ReturnType<typeof useShopLookups>;
+type SaveOutcome = FileSave<ShopSettings>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
 type Answer = "saved" | "unchanged" | "refused" | "unconfirmed";
 type CommitOptions = { unchanged?: boolean };
 type Commit = (changes: ShopChanges, options?: CommitOptions) => Promise<Answer>;
 type Refusal = (value: string) => number | null;
+
+/** A select over one shop.yaml field. `shown`: the select's value for a file's (or patch's)
+ * values, the field as text by default; `toChange`: the change a chosen value makes, the value
+ * itself by default. */
+interface FieldSpec<F extends ShopField = ShopField> {
+  field: F;
+  label: string;
+  shown?: (values: ShopChanges) => string;
+  toChange?: (value: string) => ShopChanges;
+}
+
+/** A select over a list Etsy or Printify returns; an empty choice saves no value. */
+interface ListSpec extends FieldSpec<Creatable> {
+  empty: string;
+  source: "etsy" | "printify";
+  savedLabel?: (values: ShopChanges) => string;
+}
+
+const MADE: (FieldSpec & { options: Option[] })[] = [
+  { field: "who_made", label: "Who made it", options: WHO_MADE },
+  { field: "when_made", label: "When it was made", options: WHEN_MADE },
+  {
+    field: "is_supply",
+    label: "What it is",
+    options: IS_SUPPLY,
+    toChange: (value) => ({ is_supply: value === "true" }),
+  },
+];
+
+const LISTS: ListSpec[] = [
+  { field: "production_partner", label: "Production partner", empty: "Not set", source: "etsy" },
+  {
+    field: "preferred_print_provider",
+    label: "Preferred print provider",
+    empty: "No preference",
+    source: "printify",
+  },
+  { field: "shipping_profile", label: "Shipping profile", empty: "Not set", source: "etsy" },
+  {
+    field: "return_policy",
+    label: "Return policy",
+    empty: "Not set",
+    source: "etsy",
+    shown: (values) => policyKey(values.return_policy),
+    savedLabel: (values) => (values.return_policy ? describeTerms(values.return_policy) : ""),
+    toChange: (value) => ({ return_policy: policyTerms(value) }),
+  },
+];
+
+const shownOf = ({ field, shown }: FieldSpec) =>
+  shown ?? ((values: ShopChanges) => String(values[field] ?? ""));
 
 const LABEL_NAME = "inline-flex items-center gap-[2px] text-md font-semibold";
 const TIER =
@@ -51,7 +102,7 @@ export function ListingDefaults({
   pending: ShopChanges;
   save: Save;
   discard: (changes: ShopChanges) => void;
-  refusal: <K extends ShopField>(field: K) => RefusedValue<ShopChanges[K]> | null;
+  refusal: (field: ShopField) => Refused<ShopChanges> | null;
   fieldErrors: FieldErrors;
   locked: boolean;
   lookups: Lookups;
@@ -59,6 +110,10 @@ export function ListingDefaults({
 }) {
   const shop = held(saved, pending);
   const defaults = shop.listing_defaults;
+  const values: ShopChanges = {
+    ...defaults,
+    preferred_print_provider: shop.preferred_print_provider,
+  };
   const [customChosen, setCustomChosen] = useState(false);
   const tier = customChosen || !isPrintOnDemand(defaults) ? "custom" : "pod";
   const commit: Commit = (changes, { unchanged = false } = {}) => {
@@ -78,15 +133,28 @@ export function ListingDefaults({
     return commit(changes, options);
   };
 
-  function refusalFor<K extends ShopField>(
-    field: K,
-    display: (value: ShopChanges[K]) => string = (value) => String(value ?? ""),
-  ): Refusal {
-    return (value) => {
-      const held = refusal(field);
-      return held && display(held.value) === value ? held.attempt : null;
+  const refusalFor =
+    (spec: FieldSpec): Refusal =>
+    (value) => {
+      const held = refusal(spec.field);
+      return held && shownOf(spec)(held.patch) === value ? held.attempt : null;
     };
-  }
+  const choice = (spec: FieldSpec, options: Option[], onCommit: Commit) => {
+    const { field, toChange = (value) => ({ [field]: value }) } = spec;
+    return (
+      <ChoiceField
+        key={field}
+        spec={spec}
+        saved={shownOf(spec)(values)}
+        options={options}
+        pending={field in pending}
+        refusal={refusalFor(spec)}
+        disabled={locked}
+        onCommit={(value, options) => onCommit(toChange(value), options)}
+        {...{ info, fieldErrors }}
+      />
+    );
+  };
 
   return (
     <Panel
@@ -153,44 +221,7 @@ export function ListingDefaults({
         </dl>
       ) : (
         <div className="grid grid-cols-3 gap-x-6 gap-y-3 rounded-sm border border-divider bg-bg px-4 pt-3 pb-4 phone:grid-cols-[minmax(0,1fr)]">
-          <Field label="Who made it" field="who_made" info={info} error={fieldErrors.who_made}>
-            <BlurSelect
-              label="Who made it"
-              saved={defaults.who_made}
-              pending={"who_made" in pending}
-              refusal={refusalFor("who_made")}
-              options={withSaved(WHO_MADE, defaults.who_made)}
-              disabled={locked}
-              onCommit={(value, options) => customCommit({ who_made: value }, options)}
-            />
-          </Field>
-          <Field
-            label="When it was made"
-            field="when_made"
-            info={info}
-            error={fieldErrors.when_made}
-          >
-            <BlurSelect
-              label="When it was made"
-              saved={defaults.when_made}
-              pending={"when_made" in pending}
-              refusal={refusalFor("when_made")}
-              options={withSaved(WHEN_MADE, defaults.when_made)}
-              disabled={locked}
-              onCommit={(value, options) => customCommit({ when_made: value }, options)}
-            />
-          </Field>
-          <Field label="What it is" field="is_supply" info={info} error={fieldErrors.is_supply}>
-            <BlurSelect
-              label="What it is"
-              saved={String(defaults.is_supply)}
-              pending={"is_supply" in pending}
-              refusal={refusalFor("is_supply")}
-              options={IS_SUPPLY}
-              disabled={locked}
-              onCommit={(value, options) => customCommit({ is_supply: value === "true" }, options)}
-            />
-          </Field>
+          {MADE.map((spec) => choice(spec, spec.options, customCommit))}
         </div>
       )}
 
@@ -227,69 +258,20 @@ export function ListingDefaults({
       )}
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 phone:grid-cols-[minmax(0,1fr)]">
-        <ListField
-          label="Production partner"
-          field="production_partner"
-          pending={"production_partner" in pending}
-          refusal={refusalFor("production_partner")}
-          saved={defaults.production_partner ?? ""}
-          savedLabel={defaults.production_partner ?? ""}
-          empty="Not set"
-          lookups={lookups}
-          available={lookups.etsyAvailable}
-          {...{ info, locked, fieldErrors, save: commit }}
-          toChange={(value) => ({ production_partner: value || null })}
-        />
-        <ListField
-          label="Preferred print provider"
-          field="preferred_print_provider"
-          pending={"preferred_print_provider" in pending}
-          refusal={refusalFor("preferred_print_provider")}
-          saved={shop.preferred_print_provider ?? ""}
-          savedLabel={shop.preferred_print_provider ?? ""}
-          empty="No preference"
-          lookups={lookups}
-          available={lookups.printifyAvailable}
-          {...{ info, locked, fieldErrors, save: commit }}
-          toChange={(value) => ({ preferred_print_provider: value || null })}
-        />
-        <ListField
-          label="Shipping profile"
-          field="shipping_profile"
-          pending={"shipping_profile" in pending}
-          refusal={refusalFor("shipping_profile")}
-          saved={defaults.shipping_profile ?? ""}
-          savedLabel={defaults.shipping_profile ?? ""}
-          empty="Not set"
-          lookups={lookups}
-          available={lookups.etsyAvailable}
-          {...{ info, locked, fieldErrors, save: commit }}
-          toChange={(value) => ({ shipping_profile: value || null })}
-        />
-        <ListField
-          label="Return policy"
-          field="return_policy"
-          pending={"return_policy" in pending}
-          refusal={refusalFor("return_policy", (value) => policyKey(value ?? null))}
-          saved={policyKey(defaults.return_policy)}
-          savedLabel={defaults.return_policy ? describeTerms(defaults.return_policy) : ""}
-          empty="Not set"
-          lookups={lookups}
-          available={lookups.etsyAvailable}
-          {...{ info, locked, fieldErrors, save: commit }}
-          toChange={(value) => ({ return_policy: policyTerms(value) })}
-        />
-        <Field label="Renewal" field="renewal" info={info} error={fieldErrors.renewal}>
-          <BlurSelect
-            label="Renewal"
-            saved={defaults.renewal}
-            pending={"renewal" in pending}
-            refusal={refusalFor("renewal")}
-            options={withSaved(RENEWAL, defaults.renewal)}
-            disabled={locked}
-            onCommit={(value, options) => commit({ renewal: value }, options)}
+        {LISTS.map((spec) => (
+          <ListField
+            key={spec.field}
+            spec={spec}
+            pending={spec.field in pending}
+            refusal={refusalFor(spec)}
+            saved={shownOf(spec)(values)}
+            savedLabel={(spec.savedLabel ?? shownOf(spec))(values)}
+            lookups={lookups}
+            available={spec.source === "etsy" ? lookups.etsyAvailable : lookups.printifyAvailable}
+            {...{ info, locked, fieldErrors, save: commit }}
           />
-        </Field>
+        ))}
+        {choice({ field: "renewal", label: "Renewal" }, RENEWAL, commit)}
       </div>
       <p className="m-0 mt-3 text-sm text-ink-soft">
         Made something new on Etsy? The lists refresh when you come back to this tab.
@@ -379,35 +361,29 @@ function Field({
 }
 
 function ListField({
-  label,
-  field,
+  spec: { field, label, empty, toChange = (value) => ({ [field]: value || null }) },
   saved,
   pending,
   refusal,
   savedLabel,
-  empty,
   lookups,
   available,
   info,
   locked,
   fieldErrors,
   save,
-  toChange,
 }: {
-  label: string;
-  field: Creatable;
+  spec: ListSpec;
   saved: string;
   pending: boolean;
   refusal: Refusal;
   savedLabel: string;
-  empty: string;
   lookups: Lookups;
   available: boolean;
   info: InfoState;
   locked: boolean;
   fieldErrors: FieldErrors;
   save: Commit;
-  toChange: (value: string) => ShopChanges;
 }) {
   const found = lookups.found[field];
   const choices = available ? lookups.choices(field) : [];
@@ -500,25 +476,38 @@ function useDraft(
   };
 }
 
-function BlurSelect({
-  label,
+function ChoiceField({
+  spec: { field, label },
   saved,
+  options,
   pending,
   refusal,
-  options,
   disabled,
+  info,
+  fieldErrors,
   onCommit,
 }: {
-  label: string;
+  spec: FieldSpec;
   saved: string;
+  options: Option[];
   pending: boolean;
   refusal: Refusal;
-  options: Option[];
   disabled: boolean;
+  info: InfoState;
+  fieldErrors: FieldErrors;
   onCommit: (value: string, options?: CommitOptions) => Promise<Answer>;
 }) {
   const draft = useDraft(saved, pending, refusal, onCommit);
-  return <DraftSelect label={label} options={options} disabled={disabled} draft={draft} />;
+  return (
+    <Field label={label} field={field} info={info} error={fieldErrors[field]}>
+      <DraftSelect
+        label={label}
+        options={withSaved(options, saved)}
+        disabled={disabled}
+        draft={draft}
+      />
+    </Field>
+  );
 }
 
 function DraftSelect({

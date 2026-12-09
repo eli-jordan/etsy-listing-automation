@@ -9,6 +9,7 @@ import {
   type Preparation,
 } from "../api/preparation";
 import { usePreview } from "../hooks/usePreview";
+import { useData } from "../shell/query";
 import { templatePhotoUrl } from "../api/calibrator";
 import { PreviewPanel, type PreviewJob } from "../components/PreviewPanel";
 import { MarigoldRealismPanel } from "../components/MarigoldRealismPanel";
@@ -151,6 +152,11 @@ function PlacementOverlays({
 
 const NO_LABELS: string[] = [];
 
+const NO_HISTORIES: { revision: string; values: Record<string, MaskHistory> } = {
+  revision: "",
+  values: {},
+};
+
 export function MarigoldEditor({
   templateName,
   config,
@@ -171,10 +177,6 @@ export function MarigoldEditor({
   onPrepare,
   onPreviewPending,
 }: Props) {
-  const [histories, setHistories] = useState<{
-    revision: string;
-    values: Record<string, MaskHistory>;
-  }>({ revision: "", values: {} });
   const [tab, setTab] = useState<View>("calibrate");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedColour, setSelectedColour] = useState<string | null>(null);
@@ -342,23 +344,22 @@ export function MarigoldEditor({
   const placementKey = JSON.stringify(
     preparation?.placements.filter((p) => p.mask_available).map((p) => p.placement_id) ?? [],
   );
-  useEffect(() => {
-    let active = true;
-    const ids: (string | null)[] = JSON.parse(placementKey) as (string | null)[];
-    void Promise.all(
-      ids.map(
-        async (id) =>
-          [id ?? IMPLICIT_PLACEMENT_ID, await getMaskHistory(templateName, id)] as const,
-      ),
-    )
-      .then((rows) => {
-        if (active) setHistories({ revision, values: Object.fromEntries(rows) });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [templateName, revision, placementKey]);
+  const { data: histories = NO_HISTORIES } = useData({
+    queryKey: ["mask-histories", templateName, revision, placementKey],
+    queryFn: async () => {
+      const ids: (string | null)[] = JSON.parse(placementKey) as (string | null)[];
+      const rows = await Promise.all(
+        ids.map(
+          async (id) =>
+            [id ?? IMPLICIT_PLACEMENT_ID, await getMaskHistory(templateName, id)] as const,
+        ),
+      );
+      return { revision, values: Object.fromEntries(rows) };
+    },
+    // An older revision's histories stay on show until these load; `undoBases` ignores them.
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
   const unsavedMaps =
     marigoldMapInputs(config) !== marigoldMapInputs(savedConfig) || maskEdits.length > 0;
   const awaitingSavedRevision =
