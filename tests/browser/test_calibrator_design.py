@@ -8,19 +8,9 @@ component state.
 
 Colour assertions carry the hex they came from, because a bare `rgb(245, 234,
 216)` in a diff tells the next reader nothing about which token moved.
-
-The five `capture` scenes write screenshots to `_screenshots/` (gitignored,
-or `CALIBRATOR_SCREENSHOT_DIR`) for human review against the 2a wireframe.
-They assert nothing about looks -- a browser screenshot is far more
-platform-fragile than the render goldens -- so they are opt-in artifacts, not
-regression tests: `uv run pytest -m capture` produces them, and `-m browser`
-leaves them out.
 """
 
 from __future__ import annotations
-
-import os
-from pathlib import Path
 
 import pytest
 
@@ -41,15 +31,6 @@ def _rgb(hex_colour: str) -> str:
     h = hex_colour.lstrip("#")
     r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
     return f"rgb({r}, {g}, {b})"
-
-
-@pytest.fixture
-def screenshot_dir() -> Path:
-    directory = Path(
-        os.environ.get("CALIBRATOR_SCREENSHOT_DIR", Path(__file__).parent / "_screenshots")
-    )
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory
 
 
 def _token(page, name: str) -> str:
@@ -133,87 +114,3 @@ def test_the_page_wears_the_organic_design_system(page) -> None:
     active = page.get_by_role("tab", name="Calibrate")
     active.wait_for()
     assert active.evaluate("el => getComputedStyle(el).backgroundColor") == _rgb(ORGANIC_ACCENT)
-
-
-@pytest.mark.capture
-def test_capture_full_page_screenshot(page, screenshot_dir: Path) -> None:
-    """Not an assertion about looks -- it produces the artifact a human (or
-    Claude) reviews against the wireframe. Fails only if the page won't paint."""
-    page.wait_for_selector(PREVIEW_IMAGE)
-    page.wait_for_timeout(400)  # let the first preview render land
-    target = screenshot_dir / "phase1-colour-matrix.png"
-    page.screenshot(path=str(target), full_page=True)
-    assert target.stat().st_size > 0
-
-
-@pytest.mark.capture
-def test_capture_preview_all_screenshot(page, screenshot_dir: Path) -> None:
-    """The Preview tab with every colour rendered -- the state you approve
-    from, and the only place the grid exists.
-
-    Opening the tab is what asks for it; there is no separate button for a
-    first look, only a Re-render for afterwards."""
-    row = page.locator(".template-rail__item[data-template='flat-lay-01']")
-    row.wait_for()
-    row.click()
-    page.wait_for_selector(PREVIEW_IMAGE)
-    page.get_by_role("tab", name="Preview").click()
-    page.wait_for_function(
-        "() => document.querySelectorAll('.preview-grid__tile img').length === 4"
-    )
-    target = screenshot_dir / "phase6-preview-all.png"
-    page.screenshot(path=str(target), full_page=True)
-    assert target.stat().st_size > 0
-
-
-@pytest.mark.capture
-def test_capture_lightbox_screenshot(page, screenshot_dir: Path) -> None:
-    """A rendered preview opened large -- where a calibration is actually
-    judged, and the reason the Preview tab renders at full size at all."""
-    row = page.locator(".template-rail__item[data-template='flat-lay-01']")
-    row.wait_for()
-    row.click()
-    page.wait_for_selector(PREVIEW_IMAGE)
-    page.get_by_role("tab", name="Preview").click()
-    page.wait_for_function(
-        "() => document.querySelectorAll('.preview-grid__tile img').length === 4"
-    )
-    page.locator(".preview-grid__open").first.click()
-    page.wait_for_function("() => document.querySelector('.lightbox__image')?.naturalWidth > 0")
-    target = screenshot_dir / "phase7-lightbox.png"
-    page.screenshot(path=str(target))
-    assert target.stat().st_size > 0
-
-
-@pytest.mark.capture
-def test_capture_multiple_editor_screenshot(page, screenshot_dir: Path) -> None:
-    """The chart editor with a box selected -- the colour captions, the extent
-    readout and the Add box affordance are the parts that only exist here."""
-    row = page.locator(".template-rail__item[data-template='colour-chart-01']")
-    row.wait_for()
-    row.click()
-    page.wait_for_selector(".quad-editor__label")
-    page.wait_for_timeout(600)
-    target = screenshot_dir / "phase5-multiple-editor.png"
-    page.screenshot(path=str(target), full_page=True)
-    assert target.stat().st_size > 0
-
-
-@pytest.mark.capture
-def test_capture_workbench_screenshot(page, screenshot_dir: Path, workspace_root: Path) -> None:
-    """The three-column workbench with an uncalibrated template present -- the
-    state wireframe 2a is drawn in. The fixture workspace is otherwise fully
-    calibrated, so the rail's banner and its whole top group would be missing
-    and the screenshot would not show what it is meant to show."""
-    (workspace_root / "mockup-templates" / "boxy-tee").mkdir(exist_ok=True)
-    page.reload()
-    # Open a calibrated template, or the canvas and inspector columns are
-    # empty and the shot shows only one of the three.
-    row = page.locator(".template-rail__item[data-template='flat-lay-01']")
-    row.wait_for()
-    row.click()
-    page.wait_for_selector(PREVIEW_IMAGE)
-    page.wait_for_timeout(600)
-    target = screenshot_dir / "phase2-workbench.png"
-    page.screenshot(path=str(target), full_page=True)
-    assert target.stat().st_size > 0

@@ -574,13 +574,6 @@ class StagingDetail(ApiModel):
     """That batch's current label."""
 
 
-class StagingRefusal(ApiModel):
-    """A ``422``'s ``detail`` for an upload refused before staging."""
-
-    message: str
-    remedy: str
-
-
 class StagingPatch(ApiModel):
     """Every staging edit, applied in order: label, names, removals."""
 
@@ -792,13 +785,6 @@ class ApplyRunDetail(ApplyRunSummary):
 RunDetail = Annotated[PlanRunDetail | ApplyRunDetail, Field(discriminator="kind")]
 
 
-class RunConflict(ApiModel):
-    """The run already holding one of the listings: reattach to it with
-    ``GET /api/runs/{active_run}`` rather than retrying."""
-
-    active_run: str
-
-
 class SeoReadinessResponse(ApiModel):
     """Whether AI Mode can be enabled for one saved listing right now. The
     frontend leaves the control visible and disabled when ``ready`` is false;
@@ -835,15 +821,6 @@ class CreateAiRunRequest(ApiModel):
     draft_brief: bool = False
     """Draft the brief first. Only honoured while the saved brief is empty;
     a run whose listing already has one skips the Brief node."""
-
-
-class AiRunRefusal(ApiModel):
-    """A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.
-    ``active_run`` names the run to reattach to; ``reason`` says which
-    readiness rule failed."""
-
-    active_run: str | None = None
-    reason: str | None = None
 
 
 class AiRunSummary(ApiModel):

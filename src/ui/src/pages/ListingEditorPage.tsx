@@ -39,7 +39,7 @@ import { BackToBatch, ListingActions, ReviewButton } from "./editor/ListingActio
 import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { HeadMore } from "./editor/HeadMore";
 import { ImagesTab } from "./editor/ImagesTab";
-import { metaFor } from "./editor/saveMeta";
+import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
@@ -225,7 +225,7 @@ function ListingEditorPageContent({
               busy={save.kind === "saving"}
             />
           }
-          meta={metaFor(save, name, "listing", phone)}
+          meta={<SaveMeta save={save} name={name} phone={phone} />}
         />
       }
     />
@@ -287,7 +287,7 @@ export function EditorHead({
           {activity}
 
           {listing && detail.name !== "" && (
-            <div className="page-head__actions dv-head-actions">
+            <div className="page-head__actions self-center">
               {phoneReview}
               <DeployControl name={detail.name} flush={flush} />
             </div>

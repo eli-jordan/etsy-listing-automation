@@ -1,13 +1,9 @@
-import { api } from "./client";
+import { client, dataOrNull } from "./client";
 import type { MarketSnapshot } from "../types";
 
-export class MarketApiError extends Error {}
-
-export async function getMarketSnapshot(listing: string): Promise<MarketSnapshot | null> {
-  const { data, error, response } = await api.GET("/api/listings/{name}/market", {
-    params: { path: { name: listing } },
-  });
-  if (response.status === 404) return null;
-  if (error || !data) throw new MarketApiError(`could not read the market snapshot for ${listing}`);
-  return data;
+/** The listing's market snapshot, or `null` when it has none yet. */
+export function getMarketSnapshot(listing: string): Promise<MarketSnapshot | null> {
+  return dataOrNull(
+    client.GET("/api/listings/{name}/market", { params: { path: { name: listing } } }),
+  );
 }

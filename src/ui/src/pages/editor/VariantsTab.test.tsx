@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../../api/calibrator";
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
+import { fakeCalibrator } from "../../test/calibrator";
+import { delivered } from "../../test/api";
 import * as listingsApi from "../../api/listings";
 import type { GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { listingDetail } from "../../test/listings";
@@ -62,7 +63,7 @@ function renderTab(over: Partial<ListingDetail> = {}, options: TabOptions = {}) 
   if (profiles !== undefined) {
     vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue(profiles);
   }
-  if (templates !== undefined) vi.spyOn(calibrator, "listTemplates").mockResolvedValue(templates);
+  if (templates !== undefined) fakeCalibrator().listTemplates.mockResolvedValue(templates);
   const onUpdate = vi.fn();
   const view = render(<VariantsTab detail={detail(over)} onUpdate={onUpdate} {...props} />);
   return { ...view, onUpdate };
@@ -74,7 +75,7 @@ const previewColour = async (colour: string) =>
   fireEvent.click(await screen.findByRole("button", { name: `Preview ${colour}` }));
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -108,7 +109,7 @@ describe("VariantsTab's preview", () => {
     /* A new listing has no media:, and GET /api/templates can lag (it
        measures every photo). Preview is the garment profile's field; the
        list is only consulted to refuse a non-colour-matrix name. */
-    vi.spyOn(calibrator, "listTemplates").mockReturnValue(new Promise(() => undefined));
+    fakeCalibrator().listTemplates.mockReturnValue(new Promise(() => undefined));
     renderTab({ colors: ["black", "ivory"], media: [] }, { profiles: PROFILES });
     expect(await stage()).toHaveAttribute("src", photo());
   });
@@ -132,18 +133,19 @@ describe("VariantsTab's preview", () => {
     /* Each colour is a full-size render the first time; fetching them all
        into the browser's cache while the seller looks at the first means
        the next click is a local decode. */
-    const fetch = vi.fn<(url: string) => Promise<Response>>(() =>
-      Promise.resolve(new Response("png")),
-    );
-    vi.stubGlobal("fetch", fetch);
+    const server = globalThis.fetch;
+    const preloaded: string[] = [];
+    // The client's own requests (a `Request`) still go to the fake server.
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof input !== "string") return server(input, init);
+      preloaded.push(input);
+      return Promise.resolve(new Response("png"));
+    });
+    onTestFinished(() => void vi.unstubAllGlobals());
     renderWithFlatLay({ ...SAVED, design_content_hash: "abc" });
 
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      scene("black", "abc"),
-      scene("ivory", "abc"),
-    ]);
-    vi.unstubAllGlobals();
+    await waitFor(() => expect(preloaded).toHaveLength(2));
+    expect(preloaded).toEqual([scene("black", "abc"), scene("ivory", "abc")]);
   });
 
   it("asks for each colour's scene, so a light/dark pair is never a bare photo", async () => {
@@ -167,7 +169,7 @@ describe("VariantsTab's preview", () => {
   });
 
   it("shows a swatch dot sampled off the preview template", async () => {
-    vi.spyOn(calibrator, "getTemplateSwatch").mockResolvedValue("#112233");
+    fakeCalibrator().getTemplateSwatch.mockResolvedValue("#112233");
     const { container } = renderWithFlatLay();
     await stage();
     const dot = await waitFor(() => {
@@ -227,10 +229,10 @@ describe("VariantsTab's preview", () => {
         templates: [template({ name: "colour-chart-01", kind: "multiple", colours: [] })],
       },
     );
+    await waitFor(() => expect(fakeCalibrator().listTemplates).toHaveBeenCalled());
+    await delivered();
 
-    expect(
-      await screen.findByText(/Set preview_template on the garment profile/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Set preview_template on the garment profile/)).toBeInTheDocument();
   });
 });
 
@@ -511,7 +513,7 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
 
   function renderDesigns(over: Partial<ListingDetail> = {}) {
     vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(LIBRARY);
-    vi.spyOn(calibrator, "getTemplateSwatch").mockImplementation(async (_t, colour) =>
+    fakeCalibrator().getTemplateSwatch.mockImplementation(async (_t, colour) =>
       colour === "moss" ? "#5b6b3a" : "#101010",
     );
     const view = renderTab(

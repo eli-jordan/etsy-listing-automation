@@ -6,7 +6,6 @@ replaced in browser tests, and its CLI contracts have unit tests.
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -62,13 +61,6 @@ def expect(browser_type):
     return playwright_expect
 
 
-def capture(page, theme: str, state: str) -> None:
-    if directory := os.environ.get("ADMIN_PROVIDERS_SCREENSHOT_DIR"):
-        target = Path(directory)
-        target.mkdir(parents=True, exist_ok=True)
-        page.screenshot(path=str(target / f"app-{state}-{theme}.png"))
-
-
 def serve_models(page, first: dict, refreshed: dict) -> list[str]:
     requests: list[str] = []
 
@@ -80,9 +72,8 @@ def serve_models(page, first: dict, refreshed: dict) -> list[str]:
     return requests
 
 
-def open_settings(page, base: str, theme: str) -> None:
+def open_settings(page, base: str) -> None:
     page.set_viewport_size({"width": 1280, "height": 800})
-    page.emulate_media(color_scheme=theme)
     page.goto(f"{base}/admin")
     page.get_by_role("link", name="Settings settings.yaml").click()
 
@@ -96,15 +87,13 @@ def test_keyboard_reorder_and_toggles_save_the_ordered_list_and_keep_stale_choic
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
     path.write_text(SOURCE, encoding="utf-8")
     serve_models(page, LOADED, LOADED)
-    open_settings(page, calibrator_server, theme)
+    open_settings(page, calibrator_server)
     expect(page.get_by_text("Model lists loaded. Cached for 30 minutes.")).to_be_visible()
     expect(page.get_by_text("grok-4.4 is no longer offered by the Grok CLI.")).to_be_visible()
-    capture(page, theme, "providers")
 
     with page.expect_response(is_save):
         page.get_by_role("button", name="Move Codex. Use the up and down arrow keys.").press(
@@ -136,24 +125,21 @@ def test_discovery_failure_keeps_saved_choices_until_refresh_reads_the_lists(
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
     path.write_text(SOURCE, encoding="utf-8")
     requests = serve_models(page, FAILED, LOADED)
-    open_settings(page, calibrator_server, theme)
+    open_settings(page, calibrator_server)
     expect(page.get_by_role("alert")).to_contain_text("Could not read the model lists.")
     expect(page.get_by_role("combobox", name="Claude model")).to_have_value("claude-opus-5-5")
     expect(page.get_by_role("combobox", name="Claude reasoning")).to_have_value("high")
     expect(page.get_by_text("not offered")).to_have_count(0)
-    capture(page, theme, "discovery")
 
     page.get_by_role("button", name="Refresh lists").click()
     expect(page.get_by_text("Model lists loaded. Cached for 30 minutes.")).to_be_visible()
     expect(page.get_by_role("alert")).to_have_count(0)
     assert ["refresh=true" in url for url in requests] == [False, True]
     assert path.read_text(encoding="utf-8") == SOURCE
-    capture(page, theme, "refreshed")
 
 
 def test_yaml_source_refusal_keeps_the_attempt_and_explains_the_correction(
@@ -161,7 +147,6 @@ def test_yaml_source_refusal_keeps_the_attempt_and_explains_the_correction(
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
     source = (
@@ -170,7 +155,7 @@ def test_yaml_source_refusal_keeps_the_attempt_and_explains_the_correction(
     )
     path.write_bytes(source)
     serve_models(page, LOADED, LOADED)
-    open_settings(page, calibrator_server, theme)
+    open_settings(page, calibrator_server)
     model = page.get_by_role("combobox", name="Codex model")
     expect(model.locator('option[value="gpt-6.1-sol"]')).to_have_count(1)
     with page.expect_response(is_save) as refused:
@@ -185,7 +170,6 @@ def test_yaml_source_refusal_keeps_the_attempt_and_explains_the_correction(
     for width in (1280, 1024):
         page.set_viewport_size({"width": width, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-        capture(page, theme, f"yaml-source-refusal-{width}")
 
 
 def test_startup_discovery_status_keeps_saved_preferences_and_allows_refresh(
@@ -193,7 +177,6 @@ def test_startup_discovery_status_keeps_saved_preferences_and_allows_refresh(
     expect,
     calibrator_server: str,
     workspace_root: Path,
-    theme: str,
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
     path.write_text(SOURCE, encoding="utf-8")
@@ -208,13 +191,12 @@ def test_startup_discovery_status_keeps_saved_preferences_and_allows_refresh(
         },
     }
     serve_models(page, pending, LOADED)
-    open_settings(page, calibrator_server, theme)
+    open_settings(page, calibrator_server)
     expect(
         page.get_by_text("Model discovery is in progress. Refresh to check again.")
     ).to_be_visible()
     expect(page.get_by_role("combobox", name="Codex model")).to_have_value("gpt-6.1-sol")
     expect(page.get_by_role("combobox", name="Codex reasoning")).to_have_value("")
-    capture(page, theme, "discovery-pending")
     page.get_by_role("button", name="Refresh lists").click()
     expect(page.get_by_text("Model lists loaded. Cached for 30 minutes.")).to_be_visible()
     assert path.read_text(encoding="utf-8") == SOURCE

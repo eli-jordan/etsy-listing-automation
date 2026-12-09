@@ -19,15 +19,14 @@ function DriftWarning({
   const count = drifted.length;
 
   return (
-    <Alert tone="info" className="dv-drift-strip">
-      {" "}
-      <div className="dv-drift-strip__text">
+    <Alert tone="info" className="items-center [@media(max-width:820px)]:flex-wrap">
+      <div className="min-w-0 flex-1 [@media(max-width:820px)]:basis-[calc(100%-30px)]">
         <strong>This listing has drifted from what&rsquo;s {where}.</strong> {count}{" "}
         {count === 1 ? "field" : "fields"} changed there since your last apply. Apply will set{" "}
         {count === 1 ? "it" : "them"} back.
       </div>
       {onReveal && (
-        <div className="dv-drift-strip__links">
+        <div className="flex flex-wrap justify-end gap-[6px] [@media(max-width:820px)]:basis-full [@media(max-width:820px)]:justify-start">
           {drifted.map((field) => (
             <Chip key={field.key} onClick={() => onReveal(field)}>
               {field.label}
@@ -132,7 +131,7 @@ export function Callouts({
   }
 
   return (
-    <div className="dv-stack">
+    <div className="grid gap-[14px]">
       {hasWork ? (
         <div className="flex flex-wrap gap-y-[10px] gap-x-[20px] items-center [&_h2]:text-lg [&_h2]:m-0">
           <h2>Apply will change what buyers see</h2>

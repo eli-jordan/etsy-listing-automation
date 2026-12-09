@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getPositionReadiness, queueCoverage } from "../../../api/preparation";
+import { templatePath } from "../../../api/calibrator";
+import { client, dataOf } from "../../../api/client";
 
 export const READINESS_POLL_MS = 3000;
 
@@ -26,7 +27,12 @@ const IDLE: State = { template: null, waiting: false, running: false, note: null
 
 async function readStatus(template: string): Promise<{ waiting: boolean; running: boolean }> {
   try {
-    const status = await getPositionReadiness(template);
+    const status = await dataOf(
+      client.GET("/api/templates/{name}/coverage", {
+        cache: "no-store",
+        ...templatePath(template),
+      }),
+    );
     return { waiting: !status.ready, running: status.preparing };
   } catch {
     return { waiting: false, running: false };
@@ -79,7 +85,7 @@ export function usePositionReadiness(template: string | null): PositionReadiness
     if (template === null) return;
     setState((previous) => ({ ...previous, note: PREPARING }));
     if (current.running) return;
-    queueCoverage(template)
+    dataOf(client.POST("/api/templates/{name}/coverage", templatePath(template)))
       .then((job) => {
         if (job === null) setState((previous) => ({ ...previous, note: UNAVAILABLE }));
         return read();

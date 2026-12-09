@@ -1,41 +1,27 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { api } from "./client";
-import { MarketApiError, getMarketSnapshot } from "./market";
+import { expect, it } from "vitest";
+import { fakeApi, refusal } from "../test/api";
+import { ApiError } from "./client";
+import { getMarketSnapshot } from "./market";
 import { marketSnapshot } from "../test/market";
 
-/** `GET /api/listings/{name}/market`, stubbed at the typed client's `api`
- * seam as `aiRuns.test.ts` does. */
-
-function answer(status: number, data: unknown) {
-  return {
-    data: status < 400 ? data : undefined,
-    error: status < 400 ? undefined : { detail: "no" },
-    response: new Response(null, { status }),
-  } as never;
-}
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+/** `GET /api/listings/{name}/market`: a missing snapshot is null, not an error. */
 
 it("returns the listing's latest snapshot", async () => {
   const snapshot = marketSnapshot();
-  const get = vi.spyOn(api, "GET").mockResolvedValue(answer(200, snapshot));
+  const server = fakeApi().on("GET", "/api/listings/{name}/market", () => snapshot);
 
-  await expect(getMarketSnapshot("take-a-hike")).resolves.toEqual(snapshot);
-  expect(get).toHaveBeenCalledWith("/api/listings/{name}/market", {
-    params: { path: { name: "take-a-hike" } },
-  });
+  await expect(getMarketSnapshot("take a hike")).resolves.toEqual(snapshot);
+  expect(server.taken.map((t) => t.path)).toEqual(["/api/listings/take%20a%20hike/market"]);
 });
 
 it("returns null before the first search", async () => {
-  vi.spyOn(api, "GET").mockResolvedValue(answer(404, null));
+  fakeApi().on("GET", "/api/listings/{name}/market", () => refusal(404, "no snapshot"));
 
   await expect(getMarketSnapshot("take-a-hike")).resolves.toBeNull();
 });
 
-it("throws on any other failure", async () => {
-  vi.spyOn(api, "GET").mockResolvedValue(answer(500, null));
+it("throws the server's sentence on any other failure", async () => {
+  fakeApi().on("GET", "/api/listings/{name}/market", () => refusal(500, "boom"));
 
-  await expect(getMarketSnapshot("take-a-hike")).rejects.toBeInstanceOf(MarketApiError);
+  await expect(getMarketSnapshot("take-a-hike")).rejects.toThrow(new ApiError(500, "boom"));
 });

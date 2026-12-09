@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRun, currentBatchRun, runIdOf } from "../../api/runs";
+import { latestRun, startRun } from "../../api/runs";
 import type { RunSummary } from "../../types";
 import { reviewRunAction, runReviewUrl } from "./reviewRunAction";
 
@@ -19,7 +19,7 @@ export function BatchDeployReviewedButton({
 
   useEffect(() => {
     let live = true;
-    currentBatchRun(batchId)
+    latestRun({ scope: "batch", batch: batchId })
       .then((run) => {
         if (live) setCurrent(run);
       })
@@ -33,13 +33,13 @@ export function BatchDeployReviewedButton({
     setStarting(true);
     onError("");
     try {
-      const result = await createRun({
+      const id = await startRun({
         kind: "plan",
         scope: "batch",
         batch_id: batchId,
         publish: false,
       });
-      navigate(runReviewUrl(runIdOf(result)));
+      navigate(runReviewUrl(id));
     } catch {
       onError("Could not start a deploy of this batch's reviewed listings.");
     } finally {
