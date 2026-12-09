@@ -68,6 +68,17 @@ def _ctx(root: Path, etsy: FakeEtsyListingClient) -> RunContext:
     return a_context(root, etsy=etsy)
 
 
+@pytest.fixture
+def ctx(root: Path, etsy: FakeEtsyListingClient) -> RunContext:
+    return _ctx(root, etsy)
+
+
+@pytest.fixture
+def lock(ctx: RunContext) -> Lockfile:
+    """The lockfile after a first apply has patched the listing."""
+    return _apply(ctx, _lock_with_listing_id())
+
+
 def _plan(ctx: RunContext, lock: Lockfile) -> PlannedRun:
     return build_plan(ctx, LISTING, lock, [STAGE])
 
@@ -98,16 +109,18 @@ def test_no_etsy_shop_id_blocks(workspace_root: Path, etsy) -> None:
     assert "setup" in stage_plan.blocked
 
 
-def test_empty_copy_blocks(root: Path, etsy) -> None:
+def test_empty_copy_blocks(root: Path, etsy, ctx: RunContext) -> None:
     edit_listing(root, etsy={"title": "", "description": {"lead": ""}})
 
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.blocked is not None
     assert "empty" in stage_plan.blocked
 
 
-def test_a_common_copy_ref_composes_into_the_patched_description(root: Path, etsy) -> None:
+def test_a_common_copy_ref_composes_into_the_patched_description(
+    root: Path, etsy, ctx: RunContext
+) -> None:
     """The one shared composition path (AI SEO implementation plan, PR2):
     ``workspace.compose_description`` loads the ref and joins it with the
     lead, and this stage sends exactly that string, never the raw struct."""
@@ -126,7 +139,7 @@ def test_a_common_copy_ref_composes_into_the_patched_description(root: Path, ets
         },
     )
 
-    result = _apply(_ctx(root, etsy), _lock_with_listing_id())
+    result = _apply(ctx, _lock_with_listing_id())
 
     patch = etsy.updated[-1]
     assert patch["description"] == ("A retro sunset.\n\nPrinted to order on a heavyweight shirt.")
@@ -135,7 +148,7 @@ def test_a_common_copy_ref_composes_into_the_patched_description(root: Path, ets
     )
 
 
-def test_a_missing_common_copy_ref_blocks_the_stage(root: Path, etsy) -> None:
+def test_a_missing_common_copy_ref_blocks_the_stage(root: Path, etsy, ctx: RunContext) -> None:
     edit_listing(
         root,
         etsy={
@@ -144,7 +157,7 @@ def test_a_missing_common_copy_ref_blocks_the_stage(root: Path, etsy) -> None:
         },
     )
 
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.blocked is not None
     assert "common-copy/missing.md" in stage_plan.blocked
@@ -194,7 +207,7 @@ def test_who_made_someone_else_with_a_partner_resolves(root: Path) -> None:
     assert stage_plan.blocked is None
 
 
-def test_an_unresolvable_section_blocks(root: Path, etsy) -> None:
+def test_an_unresolvable_section_blocks(root: Path, etsy, ctx: RunContext) -> None:
     edit_listing(
         root,
         etsy={
@@ -204,7 +217,7 @@ def test_an_unresolvable_section_blocks(root: Path, etsy) -> None:
         },
     )
 
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.blocked is not None
     assert "Retro Tees" in stage_plan.blocked
@@ -213,16 +226,14 @@ def test_an_unresolvable_section_blocks(root: Path, etsy) -> None:
 # ----------------------------------------------------------------- first patch
 
 
-def test_the_first_plan_says_it_will_patch(root: Path, etsy) -> None:
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+def test_the_first_plan_says_it_will_patch(ctx: RunContext) -> None:
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.will_run
     assert "never been patched" in (stage_plan.reason or "")
 
 
-def test_apply_patches_the_listing(root: Path, etsy) -> None:
-    ctx = _ctx(root, etsy)
-
+def test_apply_patches_the_listing(etsy, ctx: RunContext) -> None:
     result = _apply(ctx, _lock_with_listing_id())
 
     assert etsy.updated
@@ -233,9 +244,7 @@ def test_apply_patches_the_listing(root: Path, etsy) -> None:
     assert result.applied["etsy_listing"]["title"] == "Take A Hike Tee"
 
 
-def test_apply_without_a_listing_id_fails_loudly(root: Path, etsy) -> None:
-    ctx = _ctx(root, etsy)
-
+def test_apply_without_a_listing_id_fails_loudly(ctx: RunContext) -> None:
     with pytest.raises(EtsyListingNotMintedError):
         _apply(ctx, a_lock())
 
@@ -243,9 +252,9 @@ def test_apply_without_a_listing_id_fails_loudly(root: Path, etsy) -> None:
 # --------------------------------------------------------------------- no-op
 
 
-def test_a_second_apply_with_nothing_changed_is_a_no_op(root: Path, etsy) -> None:
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
+def test_a_second_apply_with_nothing_changed_is_a_no_op(
+    etsy, ctx: RunContext, lock: Lockfile
+) -> None:
     updates_so_far = len(etsy.updated)
 
     stage_plan = _stage_plan(ctx, lock)
@@ -258,11 +267,8 @@ def test_a_second_apply_with_nothing_changed_is_a_no_op(root: Path, etsy) -> Non
 
 
 def test_printify_reattaching_its_shipping_profile_is_drift_and_gets_reasserted(
-    root: Path, etsy
+    etsy, ctx: RunContext, lock: Lockfile
 ) -> None:
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
-
     # Printify republishes and attaches its own US-origin profile (risk 13) --
     # simulated by patching the listing directly, bypassing this stage.
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shipping_profile_id": 999})
@@ -313,11 +319,9 @@ def test_the_drift_names_a_live_section_when_the_catalog_knows_it(root: Path) ->
     assert section_drift.live_label == "Seasonal"
 
 
-def test_the_drift_names_the_last_applied_profile(root: Path, etsy) -> None:
+def test_the_drift_names_the_last_applied_profile(etsy, ctx: RunContext, lock: Lockfile) -> None:
     """ADR-0038: the last-applied side always has a name -- this stage stores it
     beside the id it resolved -- with no catalog lookup needed for it."""
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shipping_profile_id": 999})
 
     stage_plan = _stage_plan(ctx, lock)
@@ -342,13 +346,13 @@ def test_the_drift_names_the_live_profile_when_the_catalog_knows_it(root: Path) 
     assert stage_plan.drift[0].live_label == "US origin"
 
 
-def test_no_catalog_degrades_to_no_live_label_or_live_names(root: Path, etsy) -> None:
+def test_no_catalog_degrades_to_no_live_label_or_live_names(
+    etsy, ctx: RunContext, lock: Lockfile
+) -> None:
     """``catalog`` is only ``None`` for a hand-built ``EtsyListingDesired``
     outside ``desired()`` -- real usage always supplies one. Exercised here
     directly through the stage's own methods, to prove the degradation is a
     missing label, never a crash."""
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shipping_profile_id": 999})
     applied = lock.parse_applied_for("etsy_listing", STAGE.applied_model)
     live = STAGE.read_live(ctx, LISTING, lock, applied)
@@ -388,11 +392,9 @@ def test_an_empty_live_partner_list_is_not_drift(root: Path) -> None:
     assert all(d.path != "production_partner_ids" for d in verdict.drift)
 
 
-def test_an_unknown_live_profile_id_has_no_label(root: Path, etsy) -> None:
+def test_an_unknown_live_profile_id_has_no_label(etsy, ctx: RunContext, lock: Lockfile) -> None:
     """Never guessed at: a live id the catalog does not recognise is left
     unlabelled rather than shown as ``None``'s stringified nonsense."""
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
     etsy.update_listing(12345678, ETSY_LISTING_ID, {"shipping_profile_id": 999})
 
     stage_plan = _stage_plan(ctx, lock)
@@ -403,8 +405,8 @@ def test_an_unknown_live_profile_id_has_no_label(root: Path, etsy) -> None:
 # ------------------------------------------------------------------ snapshot
 
 
-def test_the_snapshot_names_the_desired_side(root: Path, etsy) -> None:
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+def test_the_snapshot_names_the_desired_side(ctx: RunContext) -> None:
+    stage_plan = _stage_plan(ctx, a_lock())
 
     snapshot = stage_plan.snapshot
     assert snapshot is not None
@@ -415,20 +417,19 @@ def test_the_snapshot_names_the_desired_side(root: Path, etsy) -> None:
     assert snapshot.live is None, "no Etsy id at all yet -- not on Etsy"
 
 
-def test_materials_come_from_the_garment_profile(root: Path, etsy) -> None:
+def test_materials_come_from_the_garment_profile(root: Path, ctx: RunContext) -> None:
     edit_garment_profile(root, "comfort-colors-1717", materials=["cotton", "polyester"])
 
-    stage_plan = _stage_plan(_ctx(root, etsy), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     snapshot = stage_plan.snapshot
     assert snapshot is not None
     assert snapshot.desired.materials == ("cotton", "polyester")
 
 
-def test_the_snapshot_names_the_live_side_once_a_listing_exists(root: Path, etsy) -> None:
-    ctx = _ctx(root, etsy)
-    lock = _apply(ctx, _lock_with_listing_id())
-
+def test_the_snapshot_names_the_live_side_once_a_listing_exists(
+    ctx: RunContext, lock: Lockfile
+) -> None:
     stage_plan = _stage_plan(ctx, lock)
 
     snapshot = stage_plan.snapshot
