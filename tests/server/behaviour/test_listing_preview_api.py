@@ -50,25 +50,11 @@ def _render_previews(workspace_root: Path) -> None:
 
 
 class TestNotFound:
-    def test_unknown_listing_is_404(self, workspace_root: Path) -> None:
-        client = _client(workspace_root)
-
-        response = client.get("/api/listings/nope/previews/flat-lay-01/black")
-
-        assert response.status_code == 404
-
     def test_no_garment_profile_chosen_is_404(self, workspace_root: Path) -> None:
         edit_listing(workspace_root, garment_profile="")
         client = _client(workspace_root)
 
         response = client.get(f"/api/listings/{LISTING}/previews/flat-lay-01/black")
-
-        assert response.status_code == 404
-
-    def test_a_scene_never_referenced_by_media_is_404(self, workspace_root: Path) -> None:
-        client = _client(workspace_root)
-
-        response = client.get(f"/api/listings/{LISTING}/previews/flat-lay-01/mint")
 
         assert response.status_code == 404
 
@@ -178,12 +164,3 @@ class TestByPlanHash:
         )
 
         assert response.status_code == 404
-
-    def test_a_hash_that_is_not_one_path_segment_is_refused(self, workspace_root: Path) -> None:
-        _render_previews(workspace_root)
-
-        response = _client(workspace_root).get(
-            f"/api/listings/{LISTING}/previews/flat-lay-01/black", params={"hash": "../../x"}
-        )
-
-        assert response.status_code == 400

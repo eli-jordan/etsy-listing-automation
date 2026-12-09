@@ -1,3 +1,5 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { etsyListingUrl } from "../../components/openOn";
 import type { BatchResult } from "./batchDeployPresentation";
 import {
   resultHeadline,
@@ -59,7 +61,7 @@ export function ReviewSummary({
 export function FooterAction({
   stage,
   planningFailed,
-  nothingToDo,
+  planAgain,
   applyDisabled,
   runnableCount,
   previewsReady,
@@ -68,7 +70,8 @@ export function FooterAction({
 }: {
   stage: BatchStage;
   planningFailed: boolean;
-  nothingToDo: boolean;
+  /** Nothing to apply, or the plan was cancelled: only planning again moves on. */
+  planAgain: boolean;
   applyDisabled: boolean;
   runnableCount: number;
   previewsReady: boolean;
@@ -82,7 +85,7 @@ export function FooterAction({
       </button>
     );
   }
-  if (planningFailed || nothingToDo || stage === "applied") {
+  if (planningFailed || planAgain || stage === "applied") {
     return (
       <button type="button" className="btn btn-primary dv-big" onClick={onPlanAgain}>
         {planningFailed ? "Try again" : "Plan again"}
@@ -105,5 +108,87 @@ export function FooterAction({
     >
       Apply {runnableCount} listing{plural}
     </button>
+  );
+}
+
+export function PlanningNote({
+  title,
+  across,
+  heldForBackup,
+}: {
+  title: string;
+  across: string;
+  heldForBackup: boolean;
+}) {
+  return (
+    <div className="dv-planning" role="status">
+      <span className="dv-spinner" aria-hidden="true" />
+      {heldForBackup ? (
+        <div>
+          <h2>Waiting for backup</h2>
+          <p>
+            A workspace backup is running. This plan starts as soon as it finishes. Nothing is
+            written yet.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <h2>{title}</h2>
+          <p>
+            Reading Printify and Etsy to work out what apply would change {across}. Nothing is
+            written yet.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A listing deploy's own actions beside Apply, since its drawer covers the page's Back:
+ * plan again while reviewing; otherwise Back, and once applied the listing on Etsy. */
+export function ListingDeployActions({
+  stage,
+  planAgain,
+  back,
+  etsyListingId,
+  onPlanAgain,
+  onBack,
+}: {
+  stage: BatchStage;
+  planAgain: boolean;
+  back: string;
+  etsyListingId: number | null;
+  onPlanAgain: () => void;
+  onBack: () => void;
+}) {
+  if (stage === "review") {
+    return (
+      planAgain && (
+        <button type="button" className="btn btn-ghost dv-big" onClick={onPlanAgain}>
+          Plan again
+        </button>
+      )
+    );
+  }
+  return (
+    <>
+      <button type="button" className="btn btn-secondary dv-big" onClick={onBack}>
+        {back}
+      </button>
+      {stage === "applied" && etsyListingId !== null && (
+        <a
+          className="btn btn-primary dv-big dv-open-etsy"
+          href={etsyListingUrl(etsyListingId)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="row-menu__badge dv-open-etsy__badge" aria-hidden="true">
+            E
+          </span>
+          Open on Etsy
+          <ArrowSquareOutIcon className="dv-open-etsy__ext" weight="bold" aria-hidden="true" />
+        </a>
+      )}
+    </>
   );
 }

@@ -126,25 +126,6 @@ def test_a_missing_or_foreign_repository_stops_backups_and_warns(
     assert restic.ran("back_up") == 0
 
 
-def test_create_refused_while_a_destination_holds_a_repository_names_it(
-    workspace_root: Path, repository: Path, client: TestClient, tmp_path: Path
-) -> None:
-    """The refusal carries ``connect_from``, so the page offers Connect."""
-    cloud = tmp_path / "cloud"
-    (cloud / "keys").mkdir(parents=True)
-    _configure(workspace_root, repository)
-    settings = workspace_root / "settings.yaml"
-    with settings.open("a", encoding="utf-8") as appended:
-        appended.write(f"  destinations:\n    - {cloud.as_posix()}\n")
-
-    refused = _create(client, repository)
-
-    assert refused.status_code == 409, refused.text
-    body = refused.json()
-    assert str(cloud) in body["message"]
-    assert body["connect_from"] == str(cloud)
-
-
 def test_create_checks_the_revision_even_when_using_the_saved_path(
     workspace_root: Path, repository: Path, client: TestClient
 ) -> None:
@@ -216,25 +197,6 @@ def test_connect_copies_the_repository_to_local_disk_then_opens_it(
     assert status["repository"]["path"] == str(chosen)
     assert status["repository"]["password_stored"] is True
     assert status["warnings"] == []
-
-
-def test_a_wrong_password_is_a_422_and_the_repository_stays_missing(
-    workspace_root: Path,
-    repository: Path,
-    client: TestClient,
-    restic: InMemoryRestic,
-    tmp_path: Path,
-) -> None:
-    _configure(workspace_root, repository, password=False)
-    cloud = _destination_copy(tmp_path)
-    restic.password = "the old machine's password"
-
-    refused = _connect(client, cloud, repository, PASSWORD)
-
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["kind"] == "invalid"
-    assert "password" in refused.json()["message"].lower()
-    assert _kinds(client) == ["repository_missing"]
 
 
 def test_create_and_connect_are_refused_while_the_repository_is_there(

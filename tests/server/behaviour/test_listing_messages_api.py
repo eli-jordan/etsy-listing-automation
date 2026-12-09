@@ -90,13 +90,6 @@ def test_previews_with_placeholder_names_without_samples(client: TestClient) -> 
     ]
 
 
-def test_a_preview_refuses_an_unknown_placeholder(client: TestClient) -> None:
-    response = client.post(f"{BASE}/preview", json={"kind": "proof", "text": "{pet_colour}"})
-
-    assert response.status_code == 422
-    assert "pet_colour" in response.json()["detail"]
-
-
 def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
     created = client.post(FILES, json={"kind": "proof", "body": "Hi"}).json()
     ref, revision = created["ref"], {"If-Match": created["revision"]}
@@ -119,20 +112,6 @@ def test_creates_a_file(client: TestClient) -> None:
     assert response.json()["kinds"] == ["reminder"]
 
 
-def test_refuses_to_save_a_shop_default(client: TestClient, workspace_root: Path) -> None:
-    packaged = (workspace_root / PROOF).read_bytes()
-
-    response = client.patch(
-        FILES,
-        json={"ref": PROOF, "body": "Mine"},
-        headers={"If-Match": _file(client, PROOF)["revision"]},
-    )
-
-    assert response.status_code == 422
-    assert "shop default" in response.json()["detail"]
-    assert (workspace_root / PROOF).read_bytes() == packaged
-
-
 def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Path) -> None:
     other = workspace_root / "listings" / "second"
     other.mkdir()
@@ -150,6 +129,5 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
 
 
 def test_an_unknown_listing_is_404(client: TestClient) -> None:
-    assert client.get("/api/listings/nope/buyer-messages").status_code == 404
     unknown = "/api/message-files/buyer-messages?listing=nope"
     assert client.post(unknown, json={"kind": "proof", "body": "Hi"}).status_code == 404

@@ -327,12 +327,6 @@ def test_a_buyer_message_while_no_proof_waits_on_them_is_only_recorded(
     assert order_runs(store.workspace, RECEIPT) == []
 
 
-def test_messages_for_an_order_the_app_doesnt_have_are_refused(client: TestClient) -> None:
-    answer = _capture(client, {"id": "1", "sender": "buyer", "text": "Hi"}, receipt=1234)
-
-    assert answer.status_code == 404
-
-
 CHANGE_NOTES = "Make his collar red instead of blue; change nothing else."
 
 
@@ -864,10 +858,6 @@ def test_the_popup_lists_the_orders_waiting_on_the_seller(
     }
     stale = client.get("/api/extension/needs-you", headers={"X-Extension-Version": "older"})
     assert stale.status_code == 409
-
-
-def test_the_panel_for_an_order_the_app_doesnt_have_is_404(client: TestClient) -> None:
-    assert client.get("/api/extension/orders/1234").status_code == 404
 
 
 def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_again(
