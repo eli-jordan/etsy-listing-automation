@@ -187,5 +187,5 @@ def test_the_default_providers_are_codex_then_claude_then_grok(workspace: Worksp
     assert [p.entry for p in providers if isinstance(p, T3Provider)] == [
         T3Entry("codex", "gpt-6.2-sol"),
         T3Entry("claudeAgent", "claude-opus-5-5"),
-        T3Entry("cursor", "grok-4.7"),
+        T3Entry("grok", "grok-4.7"),
     ]

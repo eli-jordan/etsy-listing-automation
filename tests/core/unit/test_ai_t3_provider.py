@@ -71,7 +71,7 @@ def test_each_cli_entry_becomes_its_t3_provider_model_and_options(workspace_root
     captured = _providers(workspace, _host(t3_waited()))
 
     assert [p.entry for p in captured] == [
-        T3Entry("cursor", "retired", {"reasoningEffort": "high"}),
+        T3Entry("grok", "retired", {}),
         T3Entry("claudeAgent", "claude-opus-5-5", {}),
     ]
     assert {p.project for p in captured} == {str(workspace.root)}
