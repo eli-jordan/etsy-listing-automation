@@ -121,7 +121,7 @@ export function CustomDesignsSettings({
         />
       </div>
       {errors.map(([key, message]) => (
-        <p className="adm-error-text" role="alert" key={key}>
+        <p className="text-[12.5px] text-danger" role="alert" key={key}>
           {message}
         </p>
       ))}

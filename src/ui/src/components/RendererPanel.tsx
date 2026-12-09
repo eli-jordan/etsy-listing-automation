@@ -66,7 +66,7 @@ export function RendererPanel({
             <div className="mg-progress">
               <PreparationProgress job={job} />
               <button
-                className="btn btn-secondary mg-wide"
+                className="btn btn-secondary w-full"
                 disabled={pending || job.phase === "cancelling"}
                 onClick={onCancel}
               >
@@ -78,7 +78,7 @@ export function RendererPanel({
             <button
               type="button"
               className={
-                "btn mg-wide " +
+                "btn w-full " +
                 (action === "prepare_again" && !recovery ? "btn-secondary" : "btn-primary")
               }
               disabled={pending || !preparation || !runtime?.available}

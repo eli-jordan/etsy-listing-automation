@@ -17,15 +17,15 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
     <span className="listing-popup">
       {listing.design !== null && (
         <img
-          className="listing-popup__thumb"
+          className="w-full h-[100px] object-contain rounded-sm mb-2 bg-neutral-200"
           src={listingDesignThumbnailUrl(listing.design)}
           alt=""
           loading="lazy"
         />
       )}
-      <span className="listing-popup__name">{listing.name}</span>
-      <span className="listing-popup__garment">{listing.garment_profile}</span>
-      <span className="listing-popup__meta">
+      <span className="font-bold text-[13.5px] mb-[2px]">{listing.name}</span>
+      <span className="text-[11.5px] text-ink-60 mb-[8px]">{listing.garment_profile}</span>
+      <span className="flex items-center justify-between text-[11px] text-ink-55">
         <StatusTag status={listing.status} />
         <span>
           {listing.colour_count} {listing.colour_count === 1 ? "colour" : "colours"}

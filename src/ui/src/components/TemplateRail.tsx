@@ -89,11 +89,13 @@ function Row({ template, selected, onSelect, preparationStatus }: RowProps) {
       onClick={() => onSelect(template.name)}
     >
       <Thumb name={template.name} />
-      <span className="template-rail__text">
-        <span className="template-rail__name">{template.name}</span>
+      <span className="flex flex-col min-w-0 phone:[.tsheet\_\_dialog_&]:flex-1">
+        <span className="[.mg-frame_&]:text-[12px] text-[12px] font-semibold overflow-hidden text-ellipsis whitespace-nowrap phone:[.tsheet\_\_dialog_&]:text-[14px] phone:[.tsheet\_\_dialog_&]:whitespace-normal phone:[.tsheet\_\_dialog_&]:wrap-anywhere">
+          {template.name}
+        </span>
         <span className="template-rail__meta">{describe(template)}</span>
         <span
-          className={`template-rail__labels${template.labels.length === 0 ? " template-rail__labels--none" : ""}`}
+          className={`template-rail__labels${template.labels.length === 0 ? " text-ink-45 italic" : ""}`}
         >
           {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
         </span>
@@ -249,7 +251,7 @@ export function TemplateRail({
     <nav className="template-rail" aria-label="Templates">
       {nextToCalibrate && (
         <div className="template-rail__banner">
-          <p className="template-rail__banner-text">
+          <p className="m-0 text-[12px] font-semibold text-accent-700">
             {`${countLabel(outstanding.length, "template")} need${
               outstanding.length === 1 ? "s" : ""
             } calibration`}

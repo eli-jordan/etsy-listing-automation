@@ -65,7 +65,11 @@ function Shell() {
             <GearIcon size={18} />
             Admin
             {warning && (
-              <span className="bk-nav-dot" role="img" aria-label="Backups need attention" />
+              <span
+                className="bk-nav-dot ml-auto h-[8px] w-[8px] rounded-[50%] bg-warning [box-shadow:0_0_0_2px_var(--color-surface)]"
+                role="img"
+                aria-label="Backups need attention"
+              />
             )}
           </NavLink>
         }
@@ -143,12 +147,15 @@ function Shell() {
         <PullToRefresh enabled={refreshable} onRefresh={refreshNow} />
         <SimulatorBanner />
         {warning && !pathname.startsWith("/admin") && (
-          <div className="adm-warn bk-global" role="alert">
+          <div className="adm-warn mb-4" role="alert">
             <WarningIcon size={18} weight="fill" />
             <span>
               <strong>Backups need attention.</strong> {warning.message}
             </span>
-            <Link to="/admin?section=backup" className="btn btn-secondary bk-banner__btn">
+            <Link
+              to="/admin?section=backup"
+              className="btn btn-secondary ml-auto flex-none phone:ml-0"
+            >
               Open Backup
             </Link>
           </div>

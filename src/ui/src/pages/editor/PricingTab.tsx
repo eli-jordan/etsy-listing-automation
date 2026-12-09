@@ -58,15 +58,18 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
         </div>
 
         {detail.resolved_prices.length > 0 ? (
-          <div className="price-table">
+          <div className="grid grid-cols-[repeat(auto-fit,_minmax(76px,_1fr))] gap-[5px]">
             {detail.resolved_prices.map((price) => {
               const override = detail.prices[price.size];
               const { amount, currency } = splitAmount(override ?? price.amount);
               return (
-                <div key={price.size} className="price-table__cell">
-                  <span className="price-table__size">{price.size}</span>
+                <div
+                  key={price.size}
+                  className="text-center py-[6px] px-[2px] rounded-sm bg-neutral-100"
+                >
+                  <span className="block text-[10px] font-bold text-ink-55">{price.size}</span>
                   <input
-                    className="input price-table__input"
+                    className="input w-full mt-[2px] py-[3px] px-[4px] text-center text-[12px] font-semibold phone:min-h-[44px]"
                     type="number"
                     {...(phone ? { inputMode: "decimal" as const } : {})}
                     step="0.01"
@@ -82,7 +85,7 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
                     }
                     onBlur={onFlush}
                   />
-                  <span className="price-table__currency">{currency}</span>
+                  <span className="block text-[9.5px] text-ink-55 mt-[2px]">{currency}</span>
                 </div>
               );
             })}

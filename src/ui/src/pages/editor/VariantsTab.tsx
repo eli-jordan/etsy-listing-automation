@@ -176,9 +176,12 @@ export function VariantsTab({
         {profile && (
           <div className="field">
             <label>Sizes</label>
-            <div className="garment-card__sizes">
+            <div className="flex flex-wrap gap-[5px]">
               {profile.sizes.map((size) => (
-                <span key={size} className="size-pill">
+                <span
+                  key={size}
+                  className="text-[10.5px] py-[2px] px-[9px] rounded-pill border border-divider text-ink-65"
+                >
                   {size}
                 </span>
               ))}
@@ -187,9 +190,9 @@ export function VariantsTab({
         )}
 
         <div className="field">
-          <div className="colors-panel__head">
+          <div className="flex items-baseline justify-between mb-[4px]">
             <label style={{ margin: 0 }}>Colours</label>
-            <span className="colors-panel__count">
+            <span className="text-[11px] text-ink-55">
               {detail.colors.length} of {colourNames.length} included
             </span>
           </div>
@@ -202,7 +205,7 @@ export function VariantsTab({
               <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("light")}>
                 Light
               </button>
-              <span className="shade-picker__hint">only these shades</span>
+              <span className="text-[11px] text-ink-50">only these shades</span>
             </div>
           )}
 
@@ -222,7 +225,7 @@ export function VariantsTab({
               <div key={colour} className={rowClass}>
                 <button
                   type="button"
-                  className="color-row__text"
+                  className="flex-1 min-w-0 flex items-center justify-start gap-[6px] p-0 [border:none] bg-transparent [font:inherit] text-inherit text-left cursor-pointer phone:self-stretch"
                   aria-label={`Preview ${colour}`}
                   onClick={() => onPreview(colour)}
                 >

@@ -88,9 +88,9 @@ function ProgressCount({
   colours: number;
   done: number;
 }) {
-  if (asked !== null) return <span className="preview-grid__count">{`${done} / ${asked}`}</span>;
+  if (asked !== null) return <span className="font-semibold">{`${done} / ${asked}`}</span>;
   return (
-    <span className="preview-grid__status">
+    <span className="text-accent-700">
       {colours === 1 ? "not rendered yet" : `${colours} colours, not rendered yet`}
     </span>
   );
@@ -129,7 +129,7 @@ function PreviewTile({
   onOpen: () => void;
 }) {
   return (
-    <figure className="gallery__item preview-grid__tile">
+    <figure className="m-0 w-[140px] text-center [&_img]:w-full [&_img]:rounded-md [&_img]:block [.preview-grid--single_&]:w-auto phone:[.preview-grid\_\_tiles_&]:w-auto preview-grid__tile">
       {url ? (
         <button
           type="button"
@@ -229,9 +229,9 @@ export function PreviewPanel({
       <div className="preview-grid__head">
         <ProgressCount asked={request?.jobs.length ?? null} colours={jobs.length} done={done} />
         {request !== null && !complete && !stale && !blocked && (
-          <span className="preview-grid__status">rendering at full size…</span>
+          <span className="text-accent-700">rendering at full size…</span>
         )}
-        {fullQuality && complete && <span className="preview-grid__status">Full quality</span>}
+        {fullQuality && complete && <span className="text-accent-700">Full quality</span>}
         {failed > 0 && (
           <span className="preview-grid__failed">
             {`${failed} ${failed === 1 ? "preview" : "previews"} failed to render`}
@@ -259,7 +259,7 @@ export function PreviewPanel({
       </div>
 
       {request === null ? (
-        <p className="preview-grid__empty">
+        <p className="m-0 max-w-[60ch] text-[12px] leading-[1.5] text-ink-60">
           Full-size renders, through the same pipeline <code>apply</code>
           {` uses — a few seconds each, which is why they are asked for rather than assumed. ${verb} one to see it large.`}
         </p>

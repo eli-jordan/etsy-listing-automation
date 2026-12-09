@@ -478,7 +478,9 @@ export function ComparisonView({
         ),
       )}
       {extraDrift.map(driftRow)}
-      {!comparison.hasEtsyListing && <p className="dv-note">Not on Etsy yet.</p>}
+      {!comparison.hasEtsyListing && (
+        <p className="m-0 text-[12px] italic text-ink-55">Not on Etsy yet.</p>
+      )}
     </div>
   );
 }

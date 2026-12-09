@@ -15,6 +15,7 @@ import itertools
 import json
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -33,6 +34,7 @@ from etsy_listings.core.application.batch_workflow import confirm_batch
 from etsy_listings.core.batches import BatchRecords, BatchStore, StagingStore
 from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support import backup_responses as backups
 from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
@@ -41,6 +43,7 @@ from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
 
 pytestmark = pytest.mark.capture
 
+REGULAR = "trail-mix"
 NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 SCRIPT = (Path(__file__).parent / "style_snapshot.js").read_text(encoding="utf-8")
 
@@ -58,6 +61,8 @@ class Screen:
     """A script run before the page's own, in a page of its own."""
     ready: str = ""
     """A selector to wait for first, for a part that shows up after the screen goes quiet."""
+    routes: dict[str, Callable[[Route], None]] = field(default_factory=dict)
+    """API answers to fake, by URL glob, in a page of its own."""
 
 
 # The Home Screen app, where the Dashboard offers notifications and Admin can turn them on.
@@ -82,6 +87,25 @@ def _select(label: str, value: str) -> Action:
     return lambda page: page.get_by_label(label, exact=True).first.select_option(value)
 
 
+def _answer(body: Callable[[datetime], backups.Json]) -> Callable[[Route], None]:
+    return lambda route: route.fulfill(json=body(NOW))
+
+
+def _with_backup_settings(route: Route) -> None:
+    """The real settings, with a ``backup:`` block the page's Setup reads."""
+    response = route.fetch()
+    route.fulfill(response=response, json=response.json() | {"backup": backups.settings_block()})
+
+
+def _backed_up(status: Callable[[datetime], backups.Json]) -> dict[str, Callable[[Route], None]]:
+    return {
+        "**/api/backup": _answer(status),
+        "**/api/backup/history": _answer(backups.history),
+        "**/api/backup/snapshots": _answer(backups.snapshots),
+        "**/api/admin/settings": _with_backup_settings,
+    }
+
+
 def _then(*actions: Action) -> Action:
     """Each action in turn, each after the screen settles from the last."""
 
@@ -92,6 +116,15 @@ def _then(*actions: Action) -> Action:
             action(page)
 
     return act
+
+
+def _delete(page: Page) -> None:
+    """The delete confirm, from the More actions sheet where a phone keeps Delete."""
+    more = page.get_by_role("button", name="More actions")
+    if more.count() and more.first.is_visible():
+        more.first.click()
+        _settle(page)
+    page.get_by_role("button", name="Delete", exact=False).first.click()
 
 
 def _focus_by_tab(presses: int) -> Action:
@@ -158,8 +191,11 @@ def _screens() -> list[Screen]:
                 "messages": _editor_tab("messages"),
                 "more": _click("button", "More actions"),
                 "saved": _press(".save-chip__trigger"),
+                "delete": _delete,
             },
         ),
+        # A regular listing: the fixture's own is custom here, and the two editors differ.
+        Screen("editor-regular", f"/listings/{REGULAR}"),
         Screen("editor-new", "/listings/new"),
         Screen("listing-templates", "/listing-templates"),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
@@ -220,6 +256,45 @@ def _screens() -> list[Screen]:
             for section in ("defaults", "notifications", "ai", "rendering", "backup")
         ),
         Screen(
+            "admin-backup-create",
+            "/admin?section=backup",
+            {"form": _click("button", "Set up backups")},
+        ),
+        Screen(
+            "admin-backup-on",
+            "/admin?section=backup",
+            {
+                "hover-run": _hover(".bk-run"),
+                "restore": _click("button", "Restore…"),
+                "restored": _click("button", "Show"),
+                "repair": _click("button", "Repair the iCloud Drive copy…"),
+            },
+            routes=_backed_up(backups.status_needing_attention),
+        ),
+        Screen(
+            "admin-backup-running",
+            "/admin?section=backup",
+            {"restoring": _click("button", "Show")},
+            routes=_backed_up(backups.status_running),
+        ),
+        Screen(
+            "admin-backup-missing",
+            "/admin?section=backup",
+            {
+                "create": _click("button", "Create a new repository"),
+                "connect": _click("button", "Connect an existing repository"),
+            },
+            routes=_backed_up(backups.status_repository_missing),
+        ),
+        Screen(
+            "admin-backup-setup",
+            "/admin?section=backup&page=setup",
+            routes=_backed_up(backups.status_needing_attention),
+        ),
+        Screen(
+            "dashboard-backup-warning", "/", routes=_backed_up(backups.status_needing_attention)
+        ),
+        Screen(
             "admin-custom",
             "/admin?section=custom",
             {"agent": _click("tab", "Design agent", exact=False)},
@@ -232,6 +307,16 @@ def _screens() -> list[Screen]:
                 "preview": _click("tab", "Preview"),
                 "labels": _click("button", "Add label"),
                 "label-menu": _click("combobox", "Search templates by title or label"),
+                "label-create": _then(
+                    _click("button", "Add label"), lambda page: page.keyboard.type("zz")
+                ),
+                "preview-large": _then(_click("tab", "Preview"), _press(".preview-grid__open")),
+                "kind-picker": _click("button", "photo-set-01", exact=False),
+                # A phone picks templates from a sheet.
+                "kind-picker-sheet": _then(
+                    _click("button", "Choose another", exact=False),
+                    _click("button", "photo-set-01", exact=False),
+                ),
                 "label-pill": _then(
                     _click("combobox", "Search templates by title or label"),
                     lambda page: page.get_by_role("option").first.click(),
@@ -277,6 +362,9 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     # The orders are seeded hours before "now", and the timeline groups them by day.
     monkeypatch.setattr(orders, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
+    shutil.copytree(
+        workspace_root / "listings" / "take-a-hike", workspace_root / "listings" / REGULAR
+    )
     orders.seed_custom_orders(workspace_root)
     workspace = Workspace.discover(root_override=workspace_root)
     orders.seed_regular_order(workspace, at=NOW)
@@ -285,6 +373,12 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     chart = workspace_root / "mockup-templates" / "colour-chart-01" / "template.yaml"
     with chart.open("a", encoding="utf-8") as file:
         file.write("labels: [theme:christmas, cosy]\n")
+    # A folder of photos with no template.yaml yet, which opens on the kind picker.
+    photos = workspace_root / "mockup-templates" / "photo-set-01"
+    photos.mkdir()
+    black = (workspace_root / "mockup-templates" / "flat-lay-01" / "black.png").read_bytes()
+    for name in ("black.png", "ivory.png", "studio-shot.png"):
+        (photos / name).write_bytes(black)
     records = BatchRecords(StagingStore(workspace), BatchStore(workspace))
     market = seeded_market()
     queue = AiCoordinator(
@@ -361,7 +455,9 @@ def test_capture_style_snapshot_every_screen(
         context.route(re.compile(r"^https://fonts\.(googleapis|gstatic)\.com/"), _offline)
         page = _page(context)
         for screen in screens:
-            on = _page(context, screen.init) if screen.init else page
+            on = (
+                _page(context, screen.init, screen.routes) if screen.init or screen.routes else page
+            )
             url = f"{calibrator_server}{screen.path}"
             _snapshot_screen(on, url, screen, destination, f"{viewport}--{screen.name}")
             if on is not page:
@@ -392,8 +488,14 @@ def _offline(route: Route) -> None:
     route.abort()
 
 
-def _page(context: BrowserContext, init: str = "") -> Page:
+def _page(
+    context: BrowserContext,
+    init: str = "",
+    routes: dict[str, Callable[[Route], None]] | None = None,
+) -> Page:
     page = context.new_page()
+    for url, answer in (routes or {}).items():
+        page.route(url, answer)
     page.add_init_script(SCRIPT + "; countRequests();")
     if init:
         page.add_init_script(init)

@@ -150,7 +150,9 @@ export function DetailsTab(props: Props) {
   const fields = (
     <div className="details-tab">
       <fieldset className="seo-details-fieldset">
-        <legend className="seo-details-legend">Listing details</legend>
+        <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
+          Listing details
+        </legend>
 
         {aiSeo !== null && (
           <>
@@ -215,13 +217,15 @@ export function DetailsTab(props: Props) {
                     </span>
                   </span>
                 ))}
-                {tags.length === 0 && <span className="chips__empty">No tags yet</span>}
+                {tags.length === 0 && (
+                  <span className="text-[11.5px] italic text-ink-45">No tags yet</span>
+                )}
               </div>
               <div className="field__line">
                 <div className="field__stack">
                   <input
                     id="details-tag-draft"
-                    className="input tag-paste"
+                    className="input mt-[6px] [.field\_\_line_&]:mt-0"
                     type="text"
                     placeholder={
                       phone
@@ -329,7 +333,7 @@ export function DetailsTab(props: Props) {
           )}
         </div>
 
-        <div className="description-preview-control" ref={previewRef}>
+        <div className="relative my-3 mx-0" ref={previewRef}>
           <button
             ref={previewButtonRef}
             type="button"

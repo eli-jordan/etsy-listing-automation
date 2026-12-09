@@ -84,9 +84,6 @@
   color: var(--color-neutral-700);
   margin: 0;
 }
-.mg-wide {
-  width: 100%;
-}
 .mg-frame .realism__pass {
   gap: var(--space-1);
 }
@@ -114,9 +111,6 @@
   width: 48px;
   height: 58px;
   object-fit: cover;
-}
-.mg-frame .template-rail__name {
-  font-size: 12px;
 }
 .mg-frame .template-rail__pill {
   font-size: 10px;

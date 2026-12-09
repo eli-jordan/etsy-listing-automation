@@ -8,6 +8,24 @@ import type { BackupWarning } from "../../../api/backup";
 import type { RepositoryAction } from "../useWorkspaceSettings";
 import { PasswordFields } from "./BackupForm";
 import { type Password, passwordProblem } from "./backupText";
+import {
+  BANNER,
+  BANNER_TEXT,
+  DIALOG_BUTTON,
+  DIALOG_FOOT,
+  DIALOG_LEDE,
+  DIALOG_TITLE,
+  ERROR,
+  FIELD_CONTROL,
+  FIELD_LABEL,
+  NOTE,
+  NOTE_ICON,
+  READONLY,
+  READONLY_ICON,
+  RUNNING,
+  SUB,
+} from "./ui";
+import { MONO } from "../Panel";
 
 export type RepositoryMode = RepositoryAction["kind"];
 
@@ -22,14 +40,14 @@ export function MissingRepositoryBanner({
   onAction: (mode: RepositoryMode) => void;
 }) {
   return (
-    <div className="adm-warn bk-banner" role="alert">
+    <div className={BANNER} role="alert">
       <WarningIcon size={18} />
-      <span>
+      <span className={BANNER_TEXT}>
         <strong>{warning.message}</strong> Create a new, empty repository, or connect one you
         already have, such as a copy in iCloud Drive.
       </span>
       {/* Stacked, so two actions fit beside a long path at 1280 px. */}
-      <div className="bk-banner__actions">
+      <div className="ml-auto flex flex-none flex-col gap-2 phone:ml-0 phone:flex-row phone:flex-wrap">
         <button type="button" className="btn btn-secondary" onClick={() => onAction("create")}>
           Create a new repository
         </button>
@@ -118,16 +136,16 @@ export function RepositoryDialog({
   return (
     <BackupDialog labelledBy="bk-repo-title" onDismiss={working ? null : onCancel}>
       <div>
-        <h2 className="bk-dialog__title" id="bk-repo-title">
+        <h2 className={DIALOG_TITLE} id="bk-repo-title">
           {text.title}
         </h2>
-        <p className="bk-dialog__lede">{text.lede}</p>
+        <p className={DIALOG_LEDE}>{text.lede}</p>
       </div>
       {mode === "connect" && (
-        <div className="bk-field__control">
-          <span className="bk-field__label">Copy from</span>
+        <div className={FIELD_CONTROL}>
+          <span className={FIELD_LABEL}>Copy from</span>
           <input
-            className="input s-mono"
+            className={`input ${MONO}`}
             aria-label="Copy from"
             placeholder="The folder that holds config, data, index, keys and snapshots"
             value={source}
@@ -135,23 +153,23 @@ export function RepositoryDialog({
           />
         </div>
       )}
-      <div className="bk-field__control">
-        <span className="bk-field__label">{text.folder}</span>
+      <div className={FIELD_CONTROL}>
+        <span className={FIELD_LABEL}>{text.folder}</span>
         <input
-          className="input s-mono"
+          className={`input ${MONO}`}
           aria-label={text.folder}
           value={folder}
           onChange={(e) => edit(setFolder)(e.target.value)}
         />
-        <span className="bk-sub">
+        <span className={SUB}>
           On this computer. A new folder, or an empty one; saved as the backup storage folder.
         </span>
       </div>
-      <div className="bk-field__control">
-        <span className="bk-field__label">Password</span>
+      <div className={FIELD_CONTROL}>
+        <span className={FIELD_LABEL}>Password</span>
         {passwordStored && (
-          <span className="bk-readonly">
-            <LockKeyIcon size={16} /> Set, in .env
+          <span className={READONLY}>
+            <LockKeyIcon size={16} className={READONLY_ICON} /> Set, in .env
           </span>
         )}
         {!passwordStored && mode === "create" && (
@@ -173,18 +191,18 @@ export function RepositoryDialog({
         )}
       </div>
       {mode === "connect" && (
-        <p className="bk-note">
-          <InfoIcon size={16} />
+        <p className={NOTE}>
+          <InfoIcon size={16} className={NOTE_ICON} />
           <span>Nothing is saved until the password opens the copy. Then it is saved in .env.</span>
         </p>
       )}
       {working && (
-        <p className="bk-status__running" role="status">
+        <p className={RUNNING} role="status">
           <CircleNotchIcon size={14} className="adm-spin" /> {text.working}
         </p>
       )}
       {error && (
-        <p className="adm-error-text" role="alert">
+        <p className={ERROR} role="alert">
           {error.message}
         </p>
       )}
@@ -201,13 +219,18 @@ export function RepositoryDialog({
           Connect this copy instead
         </button>
       )}
-      <div className="bk-dialog__foot">
-        <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={working}>
+      <div className={DIALOG_FOOT}>
+        <button
+          type="button"
+          className={`btn btn-ghost ${DIALOG_BUTTON}`}
+          onClick={onCancel}
+          disabled={working}
+        >
           Cancel
         </button>
         <button
           type="button"
-          className="btn btn-primary"
+          className={`btn btn-primary ${DIALOG_BUTTON}`}
           onClick={() => void submit()}
           disabled={!ready || working}
         >

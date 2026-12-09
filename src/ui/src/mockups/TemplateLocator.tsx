@@ -69,19 +69,17 @@ export function TemplateRow({
   return (
     <div className={classes.filter(Boolean).join(" ")}>
       <div className="loc-tmpl__head" onClick={onToggleOpen} onMouseEnter={onHover}>
-        <span className="loc-tmpl__mini">
+        <span className="size-[30px] flex-none rounded-sm bg-neutral-200 overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_img]:block [.loc-tmpl--dimmed_&]:[&_img]:opacity-[0.45]">
           <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" />
         </span>
-        <span className="loc-tmpl__text">
+        <span className="flex-1 min-w-0">
           <span className="loc-tmpl__name">{template.name}</span>
-          <span
-            className={`loc-tmpl__labels${template.labels.length === 0 ? " loc-tmpl__labels--none" : ""}`}
-          >
+          <span className={`loc-tmpl__labels${template.labels.length === 0 ? " text-ink-50" : ""}`}>
             {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
           </span>
         </span>
         {badge !== null && <span className="loc-tmpl__count">{badge}</span>}
-        <span className="loc-tmpl__caret" aria-hidden="true">
+        <span className="text-[9px] text-ink-45" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
       </div>

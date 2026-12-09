@@ -24,5 +24,10 @@ export function ActionLink({
 }
 
 export function ActionDivider() {
-  return <span className="action-row__divider" aria-hidden="true" />;
+  return (
+    <span
+      className="w-[1px] h-[14px] bg-divider phone:[.head-more\_\_list_&]:hidden"
+      aria-hidden="true"
+    />
+  );
 }

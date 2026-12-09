@@ -71,9 +71,9 @@ export function IssuesBanner({
 
   return (
     <div className="issues">
-      <div className="issues__head">
-        <span className="issues__summary issues__summary--warn">{summarise(visible, subject)}</span>
-        <span className="issues__when">{when}</span>
+      <div className="flex items-baseline gap-2 flex-wrap mb-[3px] phone:items-center phone:flex-nowrap phone:mb-0">
+        <span className="issues__summary text-accent-2-700">{summarise(visible, subject)}</span>
+        <span className="ml-auto text-[10.5px] text-ink-45 phone:hidden">{when}</span>
         {phone && (
           <button
             type="button"
@@ -87,15 +87,20 @@ export function IssuesBanner({
       </div>
       {(folded ? [] : visible).map((issue, index) => (
         <div key={`${issue.tab}-${issue.where}-${index}`} className="issue issue--warn">
-          <span className="issue__icon" aria-hidden="true">
+          <span
+            className="flex-none size-[15px] mt-[1px] [&_svg]:size-[15px] [.issue--warn_&]:text-accent-2-700"
+            aria-hidden="true"
+          >
             <WarnIcon />
           </span>
-          <span className="issue__body">
-            <span className="issue__text">{issue.message}</span>
-            <span className="issue__where">
+          <span className="flex-1 min-w-0">
+            <span className="block text-[12.5px]">{issue.message}</span>
+            <span className="block text-[10.5px] text-ink-50">
               {issue.where}
               {issue.severity === "block" && subject === "listing" && (
-                <span className="issue__deploy">Prevents deploying</span>
+                <span className="ml-[8px] py-[1px] px-[6px] rounded-pill [background:color-mix(in_srgb,_var(--color-warning)_30%,_transparent)] text-warning-ink font-semibold">
+                  Prevents deploying
+                </span>
               )}
             </span>
           </span>
@@ -135,7 +140,10 @@ function RowAction({
       </button>
     );
   }
-  if (issue.tab === activeTab) return <span className="issue__fix issue__fix--here">Below</span>;
+  if (issue.tab === activeTab)
+    return (
+      <span className="issue__fix text-ink-45 cursor-default [&:hover]:no-underline">Below</span>
+    );
   return (
     <button
       type="button"
