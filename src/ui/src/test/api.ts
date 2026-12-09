@@ -48,7 +48,8 @@ function compile(path: string): Pick<Route, "pattern" | "names"> {
   const names: string[] = [];
   const source = path.replace(/\{(\w+)\}/g, (_, name: string) => {
     names.push(name);
-    return "(.+?)";
+    // One path segment: the client encodes a `/` inside a parameter.
+    return "([^/]+)";
   });
   return { pattern: new RegExp(`^${source}$`), names };
 }

@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
-import * as listingsApi from "../api/listings";
 import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import type { ListingDetail, ListingSummary } from "../types";
 import { runSummary } from "../test/helpers";
-import { listingSummary } from "../test/listings";
+import { listingSummary, fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
 import { orderRow, serveOrders } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { renderAt } from "../test/router";
@@ -55,7 +55,7 @@ beforeEach(() => {
 
 describe("ListingsPage", () => {
   it("mounts the batch candidate control and navigates to a fresh workspace plan", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "new-shirt", status: "draft", etsy_listing_id: null, deploy: "add" }),
       listingSummary({ name: "dirty-shirt", status: "dirty", deploy: "edit" }),
     ]);
@@ -83,9 +83,7 @@ describe("ListingsPage", () => {
   });
 
   it("opens the workspace run named by a conflict instead of retrying", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "new-shirt" }),
-    ]);
+    fakeListings().listListings.mockResolvedValue([listingSummary({ name: "new-shirt" })]);
     runs.create.mockResolvedValue(conflict("batch-2"));
     renderPage();
 
@@ -98,9 +96,7 @@ describe("ListingsPage", () => {
     ["planning", "Planning… · View batch progress →"],
     ["applying", "Deploying… · View batch progress →"],
   ] as const)("offers to reattach to a workspace run in %s", async (phase, label) => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "new-shirt" }),
-    ]);
+    fakeListings().listListings.mockResolvedValue([listingSummary({ name: "new-shirt" })]);
     runs.latest.mockResolvedValue(
       runSummary({
         id: "batch-3",
@@ -121,9 +117,7 @@ describe("ListingsPage", () => {
     ["failed", "Deploy failed · View batch result →"],
     ["stale", "Deploy failed · View batch result →"],
   ] as const)("surfaces an unseen workspace %s result", async (phase, label) => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "new-shirt" }),
-    ]);
+    fakeListings().listListings.mockResolvedValue([listingSummary({ name: "new-shirt" })]);
     runs.latest.mockResolvedValue({
       id: "batch-4",
       kind: "apply",
@@ -143,7 +137,7 @@ describe("ListingsPage", () => {
   });
 
   it("lists every listing with its garment and status", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "take-a-hike", status: "draft" }),
       listingSummary({ name: "wildflower-crew", status: "live" }),
     ]);
@@ -156,7 +150,7 @@ describe("ListingsPage", () => {
   });
 
   it("shows the listing's own artwork on its row", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "take-a-hike", design: "mountain-sunset" }),
     ]);
     renderPage();
@@ -171,7 +165,7 @@ describe("ListingsPage", () => {
   });
 
   it("falls back to a placeholder when no single design stands for the listing", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "two-inks", design: null }),
     ]);
     renderPage();
@@ -185,7 +179,7 @@ describe("ListingsPage", () => {
        is that the card's *content* is on the row -- the artwork, the garment
        and the colour count the table has no column for. That it appears on
        hover is a CSS rule, checked in the browser layer. */
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "take-a-hike", colour_count: 4, status: "live" }),
     ]);
     renderPage();
@@ -199,7 +193,7 @@ describe("ListingsPage", () => {
   });
 
   it("says «1 colour» rather than «1 colours» on a single-colour listing", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "mono", colour_count: 1 }),
     ]);
     renderPage();
@@ -210,7 +204,7 @@ describe("ListingsPage", () => {
   });
 
   it("links a row's open-on menu at the listing and product themselves", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({
         name: "live-one",
         status: "live",
@@ -235,7 +229,7 @@ describe("ListingsPage", () => {
   });
 
   it("closes the open-on menu when clicking away", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "live-one", status: "live", etsy_listing_id: 555 }),
     ]);
     renderPage();
@@ -253,7 +247,7 @@ describe("ListingsPage", () => {
   });
 
   it("offers no open menu on a row with nothing to open", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", status: "draft" }),
     ]);
     renderPage();
@@ -265,7 +259,7 @@ describe("ListingsPage", () => {
   });
 
   it("shows a block-issue badge on a row that has one", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "broken-listing", issue_counts: { block: 2, warn: 0 } }),
     ]);
     renderPage();
@@ -274,7 +268,7 @@ describe("ListingsPage", () => {
   });
 
   it("filters by the status dropdown", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", status: "draft" }),
       listingSummary({ name: "deployed-one", status: "deployed" }),
       listingSummary({ name: "live-one", status: "live" }),
@@ -294,7 +288,7 @@ describe("ListingsPage", () => {
   });
 
   it("filters by the search box", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "take-a-hike" }),
       listingSummary({ name: "wildflower-crew" }),
     ]);
@@ -310,9 +304,7 @@ describe("ListingsPage", () => {
   });
 
   it("navigates to the editor when a listing row is clicked", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "take-a-hike" }),
-    ]);
+    fakeListings().listListings.mockResolvedValue([listingSummary({ name: "take-a-hike" })]);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "take-a-hike" }));
 
@@ -321,7 +313,7 @@ describe("ListingsPage", () => {
 
   it("says nothing about an empty table until the list has loaded", async () => {
     let answer: (listings: ListingSummary[]) => void = () => {};
-    vi.spyOn(listingsApi, "listListings").mockReturnValue(
+    fakeListings().listListings.mockReturnValue(
       new Promise((resolve) => {
         answer = resolve;
       }),
@@ -337,14 +329,12 @@ describe("ListingsPage", () => {
   });
 
   it("draws the last loaded list at once on returning, then refreshes it", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      listingSummary({ name: "take-a-hike" }),
-    ]);
+    fakeListings().listListings.mockResolvedValue([listingSummary({ name: "take-a-hike" })]);
     const first = renderPage();
     await findRowLink("take-a-hike");
     first.unmount();
 
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "take-a-hike" }),
       listingSummary({ name: "wildflower-crew" }),
     ]);
@@ -355,13 +345,13 @@ describe("ListingsPage", () => {
   });
 
   it("reports a status message when the list fails to load", async () => {
-    vi.spyOn(listingsApi, "listListings").mockRejectedValue(new Error("network"));
+    fakeListings().listListings.mockResolvedValue(refusal(422, "network"));
     renderPage();
     await waitFor(() => expect(screen.getByText("failed to load listings")).toBeInTheDocument());
   });
 
   it("puts lifecycle buttons in the rightmost column", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", gestures: ["delete"] }),
       listingSummary({ name: "live-one", status: "live", gestures: ["retire"] }),
     ]);
@@ -376,10 +366,10 @@ describe("ListingsPage", () => {
   });
 
   it("confirms before deleting and skips when cancelled", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", gestures: ["delete"] }),
     ]);
-    const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
+    const del = fakeListings().deleteListing.mockResolvedValue(null);
     renderPage();
     fireEvent.click(
       within(await findRowLink("draft-one").then(() => rowFor("draft-one"))).getByRole("button", {
@@ -394,10 +384,12 @@ describe("ListingsPage", () => {
   });
 
   it("deletes after confirm", async () => {
-    vi.spyOn(listingsApi, "listListings")
-      .mockResolvedValueOnce([listingSummary({ name: "draft-one", gestures: ["delete"] })])
+    fakeListings()
+      .listListings.mockResolvedValueOnce([
+        listingSummary({ name: "draft-one", gestures: ["delete"] }),
+      ])
       .mockResolvedValueOnce([]);
-    const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
+    const del = fakeListings().deleteListing.mockResolvedValue(null);
     renderPage();
     fireEvent.click(
       within(await findRowLink("draft-one").then(() => rowFor("draft-one"))).getByRole("button", {
@@ -409,7 +401,7 @@ describe("ListingsPage", () => {
   });
 
   it("labels a remote draft Mark for deletion, with collapsed details", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({
         name: "deployed-one",
         status: "deployed",
@@ -437,7 +429,7 @@ describe("ListingsPage", () => {
   });
 
   it("explains a never-pushed wipe behind collapsed details", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", gestures: ["delete"] }),
     ]);
     renderPage();
@@ -456,8 +448,8 @@ describe("ListingsPage", () => {
   });
 
   it("marks for deletion after confirm", async () => {
-    vi.spyOn(listingsApi, "listListings")
-      .mockResolvedValueOnce([
+    fakeListings()
+      .listListings.mockResolvedValueOnce([
         listingSummary({
           name: "deployed-one",
           status: "deployed",
@@ -468,11 +460,9 @@ describe("ListingsPage", () => {
       .mockResolvedValueOnce([
         listingSummary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
       ]);
-    const del = vi
-      .spyOn(listingsApi, "deleteListing")
-      .mockResolvedValue(
-        listingSummary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
-      );
+    const del = fakeListings().deleteListing.mockResolvedValue(
+      listingSummary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
+    );
     renderPage();
     fireEvent.click(
       within(await findRowLink("deployed-one").then(() => rowFor("deployed-one"))).getByRole(
@@ -487,7 +477,7 @@ describe("ListingsPage", () => {
   });
 
   it("puts an undo control next to pending-delete instead of a Cancel button", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({
         name: "deployed-one",
         status: "pending-delete",
@@ -496,7 +486,7 @@ describe("ListingsPage", () => {
         printify_product_id: "abc",
       }),
     ]);
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as ListingDetail);
+    const patch = fakeListings().patchListing.mockResolvedValue({} as ListingDetail);
     renderPage();
     await findRowLink("deployed-one");
 
@@ -512,7 +502,7 @@ describe("ListingsPage", () => {
   });
 
   it("explains the status badge in a hover hint", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", status: "draft" }),
     ]);
     renderPage();
@@ -525,10 +515,10 @@ describe("ListingsPage", () => {
   });
 
   it("retires without a confirm dialog", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "live-one", status: "live", gestures: ["retire"] }),
     ]);
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as ListingDetail);
+    const patch = fakeListings().patchListing.mockResolvedValue({} as ListingDetail);
     renderPage();
     fireEvent.click(
       within(await findRowLink("live-one").then(() => rowFor("live-one"))).getByRole("button", {
@@ -539,7 +529,7 @@ describe("ListingsPage", () => {
   });
 
   it("offers retire and renew when Etsy paused us", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "paused", status: "inactive", gestures: ["retire", "renew"] }),
     ]);
     renderPage();
@@ -549,7 +539,7 @@ describe("ListingsPage", () => {
   });
 
   it("+ New listing opens the new-listing page straight away, with no menu", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    fakeListings().listListings.mockResolvedValue([]);
     renderPage();
     const button = await screen.findByRole("button", { name: "+ New listing" });
     expect(button).not.toHaveAttribute("aria-haspopup");
@@ -568,7 +558,7 @@ describe("custom listings on the Listings page", () => {
   ];
 
   beforeEach(() => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue(ROWS);
+    fakeListings().listListings.mockResolvedValue(ROWS);
     serveOrders({
       needs_you: 2,
       orders: [

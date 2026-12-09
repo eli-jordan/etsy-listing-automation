@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../api/calibrator";
 import { fakeCalibrator } from "../../test/calibrator";
-import * as listingsApi from "../../api/listings";
+import { fakeListings } from "../../test/listings";
 import { DesignSelect } from "./DesignSelect";
 
 const DESIGNS = [
@@ -14,7 +14,7 @@ const DESIGNS = [
 ];
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(DESIGNS);
+  fakeListings().listListingDesigns.mockResolvedValue(DESIGNS);
 });
 
 afterEach(() => vi.restoreAllMocks());

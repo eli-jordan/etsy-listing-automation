@@ -9,7 +9,8 @@ import {
 } from "react-router-dom";
 import { fakeBackup } from "../test/backup";
 import type { BackupStatus } from "../api/backup";
-import * as listingsApi from "../api/listings";
+import { fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { type FakePush, installPush } from "../test/push";
@@ -34,7 +35,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+  fakeListings().getWorkspace.mockResolvedValue({
     shop_name: null,
     storage_id: "workspace-1",
   });
@@ -51,7 +52,7 @@ describe("AppShell", () => {
   it("names the shop this workspace is for", async () => {
     /* One workspace is one shop, and the difference between the test shop and
        the real one is worth seeing before an edit, not after an apply. */
-    vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+    fakeListings().getWorkspace.mockResolvedValue({
       shop_name: "TakeAHikeTees",
       storage_id: "workspace-1",
     });
@@ -67,7 +68,7 @@ describe("AppShell", () => {
   });
 
   it("says nothing, and shows no error, when the shop's name cannot be read", async () => {
-    vi.spyOn(listingsApi, "getWorkspace").mockRejectedValue(new Error("offline"));
+    fakeListings().getWorkspace.mockResolvedValue(refusal(422, "offline"));
     renderAt("/");
     await waitFor(() => expect(screen.getByText("dashboard content")).toBeInTheDocument());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

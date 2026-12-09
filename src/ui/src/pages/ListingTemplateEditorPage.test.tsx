@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { fakeCalibrator } from "../test/calibrator";
-import * as listingsApi from "../api/listings";
+import { fakeListings } from "../test/listings";
 import * as templatesApi from "../api/listingTemplates";
 import { refusal } from "../test/api";
 import { fakeListingTemplates } from "../test/listingTemplates";
@@ -88,12 +88,12 @@ beforeEach(() => {
   fakeCalibrator().listDesigns.mockResolvedValue([
     { id: "bundled-grid", label: "Grid / ruler target", source: "bundled" },
   ]);
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue([
+  fakeListings().listGarmentProfiles.mockResolvedValue([]);
+  fakeListings().listListingDesigns.mockResolvedValue([
     { name: "night-hike-club", file: "designs/night-hike-club.png" },
   ]);
-  vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available: false, sections: [] });
-  vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([]);
+  fakeListings().listEtsySections.mockResolvedValue({ available: false, sections: [] });
+  fakeListings().listCommonCopy.mockResolvedValue([]);
 });
 
 afterEach(() => vi.restoreAllMocks());

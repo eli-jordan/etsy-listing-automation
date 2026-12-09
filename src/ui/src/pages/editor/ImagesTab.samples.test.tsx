@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
-import * as listingsApi from "../../api/listings";
 import type { Sample } from "../../api/samples";
-import { listingDetail } from "../../test/listings";
+import { listingDetail, fakeListings } from "../../test/listings";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 
@@ -42,8 +41,8 @@ const TEMPLATE: TemplateSummary = {
 };
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([]);
+  fakeListings().listCommonMedia.mockResolvedValue([]);
+  fakeListings().listListingMediaFiles.mockResolvedValue([]);
   fakeCalibrator().listTemplates.mockResolvedValue([TEMPLATE]);
 });
 
