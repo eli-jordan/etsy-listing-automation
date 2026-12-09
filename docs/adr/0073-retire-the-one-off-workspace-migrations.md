@@ -31,6 +31,12 @@ either side of the 2026-12-08 move, because the live workspace holds those copie
 snapshots. A design-run owner from before 2026-12-04 still adopts its newest run's thread,
 because that is read on demand from the run records rather than migrated.
 
+**Amended 2026-12-09.** The start-up refusal and the thread adoption are gone too, along with
+the fallbacks for runs saved before their caps moved into `run.json`. The live workspace was
+migrated and every run since 2026-12-04 carries caps and a saved thread, so these only cost
+code. A restored pre-2026-12-08 snapshot now needs the final release's migrations run by hand
+before the app opens it.
+
 **Considered.** Keeping the migrations for a restore of a snapshot taken before 2026-12-08.
 Restoring goes to a new folder, so the refusal names the command that makes it usable; the
 release that has the migrations is one `uvx` away, and nothing else in the app needs them.

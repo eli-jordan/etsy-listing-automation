@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import logging
-import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence, Set
 from contextlib import contextmanager
 
@@ -30,12 +29,10 @@ from etsy_listings.core.orders.facts import facts
 from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order, ReceiptFields
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 
 _log = logging.getLogger(__name__)
-
-_GUARD = threading.Lock()
-_LOCKS: dict[str, threading.RLock] = {}
 
 
 class OrderNotFoundError(MissingError):
@@ -71,10 +68,7 @@ class OrderStore:
     @contextmanager
     def lock(self, receipt: int) -> Iterator[None]:
         """The order's lock. Re-entrant, so a transition holding it can append its event."""
-        key = str(self._workspace.order_dir(receipt).absolute()).casefold()
-        with _GUARD:
-            lock = _LOCKS.setdefault(key, threading.RLock())
-        with lock:
+        with keyed_lock(str(self._workspace.order_dir(receipt).absolute()).casefold()):
             yield
 
     def receipts(self) -> list[int]:

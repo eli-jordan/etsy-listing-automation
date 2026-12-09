@@ -31,13 +31,14 @@ from etsy_listings.server.api.schemas import (
     ListingTemplateSummary,
     PixelSize,
     RenameListingRequest,
+    from_object,
 )
 
 router = APIRouter(prefix="/api/listing-templates", tags=["listing-templates"])
 
 
 def _wire(issues: list[ValidationIssue]) -> list[Issue]:
-    return [Issue(severity=i.severity, tab=i.tab, where=i.where, message=i.message) for i in issues]
+    return [from_object(Issue, i) for i in issues]
 
 
 def _detail(workspace: Workspace, view: ListingTemplateView) -> ListingTemplateDetail:
@@ -85,21 +86,17 @@ def list_listing_templates(request: Request) -> list[ListingTemplateSummary]:
     """Every listing template, as its card on the Listing templates page shows
     it (UI doc §2)."""
     return [
-        ListingTemplateSummary(
-            name=card.name,
-            garment=card.garment,
+        from_object(
+            ListingTemplateSummary,
+            card,
             colour_count=len(card.template.colors),
-            pricing_plan_name=card.pricing_plan_name,
             media=card.template.media,
-            batch_count=card.batch_count,
-            design_minimum=(
-                PixelSize(width=card.design_minimum[0], height=card.design_minimum[1])
-                if card.design_minimum is not None
-                else None
-            ),
+            design_minimum=PixelSize(width=card.design_minimum[0], height=card.design_minimum[1])
+            if card.design_minimum is not None
+            else None,
         )
         for card in library.list_listing_templates(
-            app_state.workspace(request), batches=app_state.batch_store(request)
+            app_state.workspace(request), batches=app_state.services(request).batch_store
         )
     ]
 
@@ -172,7 +169,9 @@ def rename_listing_template(
         workspace,
         name,
         body.new_name,
-        records=BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+        records=BatchRecords(
+            app_state.services(request).staging_store, app_state.services(request).batch_store
+        ),
     )
     view = library.read_listing_template(workspace, body.new_name)
     return _detail(workspace, view)

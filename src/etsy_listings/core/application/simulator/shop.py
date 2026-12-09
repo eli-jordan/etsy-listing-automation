@@ -45,11 +45,6 @@ class ShopListing:
     """A custom listing, designed per order; else a stock design Printify makes as listed."""
 
 
-class NoSuchListingError(MissingError):
-    def __init__(self, name: str) -> None:
-        super().__init__(f"{name!r} is not a deployed listing in the simulator's workspace")
-
-
 def shop_listings(workspace: Workspace) -> list[ShopListing]:
     """Every listing with an Etsy listing id, by name: custom and stock alike."""
     found = (_shop_listing(workspace, name) for name in workspace.listing_names())
@@ -64,7 +59,7 @@ def custom_listings(workspace: Workspace) -> list[ShopListing]:
 def shop_listing(workspace: Workspace, name: str) -> ShopListing:
     listing = next((found for found in shop_listings(workspace) if found.name == name), None)
     if listing is None:
-        raise NoSuchListingError(name)
+        raise MissingError(f"{name!r} is not a deployed listing in the simulator's workspace")
     return listing
 
 

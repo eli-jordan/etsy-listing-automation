@@ -31,9 +31,8 @@ class EmptyMessageError(RefusedError):
         super().__init__("a message needs words or a file")
 
 
-class NoDeadlineError(RefusedError):
-    def __init__(self, receipt: int) -> None:
-        super().__init__(f"order {receipt} has no reply deadline running")
+def no_deadline(receipt: int) -> RefusedError:
+    return RefusedError(f"order {receipt} has no reply deadline running")
 
 
 @dataclass(frozen=True)
@@ -116,7 +115,7 @@ def skip_to_next_deadline(workspace: Workspace, receipt: int, *, now: datetime) 
     order = store.require_custom(receipt)
     clock = order.deadlines
     if clock is None:
-        raise NoDeadlineError(receipt)
+        raise no_deadline(receipt)
     past = now - timedelta(seconds=1)
     if clock.reminder > now and transitions.allows(order, "deadline_passed reminder"):
         due: Deadline = "reminder"
@@ -127,7 +126,7 @@ def skip_to_next_deadline(workspace: Workspace, receipt: int, *, now: datetime) 
             update={"print_anyway": past, "reminder": min(clock.reminder, past)}
         )
     else:
-        raise NoDeadlineError(receipt)
+        raise no_deadline(receipt)
     store.update_custom(receipt, lambda o: o.model_copy(update={"deadlines": moved}))
     return due
 

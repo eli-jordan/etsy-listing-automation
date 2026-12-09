@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -14,6 +13,7 @@ from typing import Any
 
 from etsy_listings.core.clients.etsy.oauth import OAuthError, TokenResponse
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.workspace.locks import keyed_lock
 
 REFRESH_MARGIN = timedelta(minutes=5)
 """How much of an access token's hour is treated as already spent. Long enough
@@ -113,16 +113,6 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-_rotation_locks: dict[str, threading.Lock] = {}
-_rotation_locks_guard = threading.Lock()
-
-
-def _rotation_lock(path: Path) -> threading.Lock:
-    key = os.path.normcase(str(path.resolve()))
-    with _rotation_locks_guard:
-        return _rotation_locks.setdefault(key, threading.Lock())
-
-
 class TokenStore:
     def __init__(
         self,
@@ -166,7 +156,7 @@ class TokenStore:
         return tokens
 
     def access_token(self) -> str:
-        lock = _rotation_lock(self._path)
+        lock = keyed_lock(os.path.normcase(str(self._path.resolve())))
         if not lock.acquire(timeout=ROTATION_WAIT_SECONDS):
             raise EtsyRefreshBusyError(
                 f"Another request is still refreshing the Etsy sign-in in {self._path.name} "

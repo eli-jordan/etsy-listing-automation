@@ -18,7 +18,7 @@ import pytest
 import yaml
 from PIL import Image
 
-from etsy_listings.core.application.deleted_on_etsy import NotDeletedOnEtsyError, relink_deleted
+from etsy_listings.core.application.deleted_on_etsy import relink_deleted
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import DraftListing
 from etsy_listings.core.clients.etsy.models import Listing, ProductionPartner
@@ -29,6 +29,7 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -560,7 +561,7 @@ def test_a_listing_etsy_still_has_cannot_be_recreated_or_unlinked(workspace_root
     ctx = _custom_context(workspace_root)
     _deployed(ctx)
 
-    with pytest.raises(NotDeletedOnEtsyError):
+    with pytest.raises(ConflictError, match="has no Etsy listing that was deleted on"):
         relink_deleted(ctx.workspace, LISTING, _fake(ctx), "recreate")
 
     assert etsy_listing_id(_lock(workspace_root)) is not None

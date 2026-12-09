@@ -21,13 +21,13 @@ from etsy_listings.core.orders import (
     OrderStore,
     transitions,
 )
-from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
 from tests.support.orders import (
     assert_regular_order_untouched,
     custom_order_to_review,
+    order_run,
     seed_regular_order,
     send_proof,
 )
@@ -186,7 +186,7 @@ def test_a_classify_run_left_from_before_holds_the_print_anyway(
 ) -> None:
     """Until the reading job takes such a run over, its reply counts as still being read."""
     _send_proof(store)
-    new_run(
+    order_run(
         store.workspace,
         RECEIPT,
         job="classify",

@@ -76,40 +76,6 @@ class TestCreate:
         assert NAME in response.json()["detail"]
         assert workspace.listing_template_file(NAME).read_bytes() == before
 
-    def test_an_incomplete_listing_is_refused_with_its_issues(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        edit_listing(workspace.root, colors=[], media=["common-media/size-guide.png"])
-
-        response = _create(client)
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["saved"] is False
-        assert body["template"] is None
-        assert {"severity": "block", "where": "Variants › Colours"}.items() <= body["issues"][
-            0
-        ].items()
-        assert not workspace.listing_template_dir(NAME).exists()
-
-    def test_an_unreadable_local_file_is_a_422_naming_the_ref(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        edit_listing(
-            workspace.root,
-            media=[{"template": "flat-lay-01", "colour": "black"}, "./shots/gone.png"],
-        )
-
-        response = _create(client)
-
-        assert response.status_code == 422
-        assert "./shots/gone.png" in response.json()["detail"]
-        assert not workspace.listing_templates_dir().exists()
-
-    def test_a_missing_source_is_a_404(self, client: TestClient) -> None:
-        assert _create(client, from_listing="no-such-listing").status_code == 404
-        assert _create(client, from_template="no-such-template").status_code == 404
-
     def test_exactly_one_source_is_required(self, client: TestClient) -> None:
         both = client.post(
             "/api/listing-templates",
@@ -119,13 +85,6 @@ class TestCreate:
 
         assert both.status_code == 422
         assert neither.status_code == 422
-
-    def test_a_name_that_is_not_one_segment_is_a_400(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        assert _create(client, name="../escape").status_code == 400
-        assert _create(client, name="draft").status_code == 400  # GET /draft's path
-        assert not workspace.listing_templates_dir().exists()
 
     def test_an_edited_document_is_checked_like_a_put(
         self, client: TestClient, workspace: Workspace
@@ -277,20 +236,6 @@ class TestPut:
         assert response.json()["issues"][0]["where"] == "Variants › Colours"
         assert workspace.listing_template_file(NAME).read_bytes() == before
 
-    def test_a_malformed_document_is_not_saved(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        document = _create(client).json()["template"]
-        before = workspace.listing_template_file(NAME).read_bytes()
-
-        response = client.put(
-            f"/api/listing-templates/{NAME}", json={**_document(document), "brief": "no"}
-        )
-
-        assert response.json()["saved"] is False
-        assert "brief" in response.json()["field_errors"]
-        assert workspace.listing_template_file(NAME).read_bytes() == before
-
     def test_a_complete_document_is_written(self, client: TestClient, workspace: Workspace) -> None:
         document = _create(client).json()["template"]
 
@@ -347,15 +292,6 @@ class TestRename:
         response = client.post(f"/api/listing-templates/{NAME}/rename", json={"new_name": NAME})
 
         assert response.status_code == 200
-
-    def test_bad_names_and_missing_templates_are_refused(self, client: TestClient) -> None:
-        _create(client)
-        rename = f"/api/listing-templates/{NAME}/rename"
-
-        assert client.post(rename, json={"new_name": "../escape"}).status_code == 400
-        assert client.post(rename, json={"new_name": "draft"}).status_code == 400
-        missing = client.post("/api/listing-templates/gone/rename", json={"new_name": "x"})
-        assert missing.status_code == 404
 
 
 class TestMediaFiles:

@@ -22,6 +22,7 @@ from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import from_object
 from etsy_listings.server.api.simulator import Mode, simulator_controls
 
 router = APIRouter(prefix="/api/simulator/orders", tags=["simulator"])
@@ -78,12 +79,11 @@ def order_controls_for(request: Request, receipt: int) -> SimOrderControls:
     c = simulator_controls(request)
     now = datetime.now(UTC)
     shown = order_controls.controls(c, receipt, now=now)
-    return SimOrderControls(
-        custom=shown.custom,
-        printify=shown.printify,
-        etsy=shown.etsy,
+    return from_object(
+        SimOrderControls,
+        shown,
         follow_up=follow_up_status(request, receipt, now),
-        actions=[SimAction(action=a.action, label=a.label, hint=a.hint) for a in shown.actions],
+        actions=shown.actions,
     )
 
 
@@ -134,5 +134,5 @@ def _do(c: Controls, receipt: int, action: Action, body: ActionBody, now: dateti
 
 
 def _run(request: Request, job: str) -> bool:
-    scheduler = app_state.scheduler(request)
+    scheduler = app_state.services(request).scheduler
     return job in scheduler.job_names and scheduler.run_now(job)

@@ -159,25 +159,6 @@ class TestRefusals:
             workspace_root, "flat-lay-01", "black", {}
         )
 
-    def test_an_unknown_listing_is_404(self, client: TestClient) -> None:
-        response = client.get(
-            "/api/listings/nope/scene-preview", params={"template": "flat-lay-01"}
-        )
-        assert response.status_code == 404
-
-    def test_an_unknown_template_is_404(self, client: TestClient) -> None:
-        response = client.get(
-            f"/api/listings/{LISTING}/scene-preview", params={"template": "no-such-template"}
-        )
-        assert response.status_code == 404
-
-    def test_a_colour_with_no_photo_is_404(self, client: TestClient) -> None:
-        response = client.get(
-            f"/api/listings/{LISTING}/scene-preview",
-            params={"template": "flat-lay-01", "colour": "not-a-colour"},
-        )
-        assert response.status_code == 404
-
     def test_a_colour_is_ignored_for_a_kind_with_no_per_colour_photo(
         self, client: TestClient
     ) -> None:

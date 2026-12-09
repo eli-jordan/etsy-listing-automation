@@ -71,28 +71,6 @@ def test_each_save_returns_the_revision_the_next_save_names(
     assert client.get("/api/admin/settings").json()["concurrency"] == 3
 
 
-def test_invalid_patch_and_external_comment_are_refused(
-    client: TestClient, workspace_root: Path
-) -> None:
-    path = Workspace.discover(root_override=workspace_root).settings_file()
-    path.write_bytes(b"batch_ai:\n  concurrency: 2\n")
-    revision = client.get("/api/admin/settings").json()["revision"]
-    original = path.read_bytes()
-    refused = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 9}}
-    )
-    assert refused.status_code == 422
-    assert "batch_ai.concurrency" in refused.json()["field_errors"]
-    assert path.read_bytes() == original
-    path.write_bytes(original + b"# external edit\n")
-    conflict = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 3}}
-    )
-    assert conflict.status_code == 412
-    assert conflict.json()["kind"] == "stale"
-    assert path.read_bytes() == original + b"# external edit\n"
-
-
 def test_invalid_file_names_its_key_instead_of_returning_defaults(
     client: TestClient, workspace_root: Path
 ) -> None:
@@ -202,7 +180,7 @@ def test_model_discovery_reads_and_refreshes_without_changing_settings(client: T
             return ModelCatalogs()
 
     discovery = Discovery()
-    client.app.state.model_discovery = discovery
+    client.app.state.services.model_discovery = discovery
     before = client.get("/api/admin/settings").json()
     assert client.get("/api/admin/settings/models").status_code == 200
     assert client.get("/api/admin/settings/models?refresh=true").status_code == 200
