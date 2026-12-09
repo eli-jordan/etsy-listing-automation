@@ -12,6 +12,13 @@ from tests.support.batches import Staging
 
 
 @pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    """The fixture workspace's copy, discovered. A test module that needs more
+    in it overrides this fixture."""
+    return Workspace.discover(root_override=workspace_root)
+
+
+@pytest.fixture
 def ws(workspace_root: Path) -> Workspace:
     """The fixture workspace's copy, discovered."""
     return Workspace.discover(root_override=workspace_root)

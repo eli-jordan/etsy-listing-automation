@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -55,11 +54,6 @@ class ScriptedThreads:
         self.sent.append((thread_id, message))
         self.outcomes.pop(0)
         return ThreadRun("started", thread_id)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

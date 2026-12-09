@@ -8,7 +8,6 @@ The route's status codes stay in ``tests/server/behaviour/test_listings_api.py``
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -16,11 +15,6 @@ from PIL import Image
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.refusals import ListingDesignUploadRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _image(colour: tuple[int, int, int, int], image_format: str = "PNG") -> bytes:

@@ -44,11 +44,6 @@ def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def repository(tmp_path: Path, workspace: Workspace) -> Path:
     """A ``backup:`` block naming a repository under ``tmp_path``, run with a
     restic named in the setting, so nothing is downloaded."""
