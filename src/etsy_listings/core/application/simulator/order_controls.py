@@ -31,13 +31,8 @@ CARRIER: Final = "USPS"
 _JUST_PAST: Final = timedelta(minutes=1)
 
 
-class NoReceiptError(MissingError):
-    def __init__(self, receipt: int) -> None:
-        super().__init__(f"the simulator has no Etsy receipt {receipt}")
-
-
-class ControlRefusedError(RefusedError):
-    pass
+def no_receipt(receipt: int) -> MissingError:
+    return MissingError(f"the simulator has no Etsy receipt {receipt}")
 
 
 @dataclass(frozen=True)
@@ -69,14 +64,14 @@ class Controls:
     def printify_shop(self) -> int:
         shop_id = self.workspace.defaults.printify.shop_id
         if shop_id is None:
-            raise ControlRefusedError("no Printify shop is set in the workspace")
+            raise RefusedError("no Printify shop is set in the workspace")
         return shop_id
 
     @property
     def etsy_shop(self) -> int:
         shop_id = self.workspace.defaults.etsy.shop_id
         if shop_id is None:
-            raise ControlRefusedError("no Etsy shop is set in the workspace")
+            raise RefusedError("no Etsy shop is set in the workspace")
         return shop_id
 
     def receipt(self, receipt: int) -> Receipt:
@@ -84,7 +79,7 @@ class Controls:
             (r for r in self.state.read().receipts if r.get("receipt_id") == receipt), None
         )
         if found is None:
-            raise NoReceiptError(receipt)
+            raise no_receipt(receipt)
         return Receipt.model_validate(found)
 
     def printify_order(self, receipt: int) -> PrintifyOrder | None:
@@ -187,7 +182,7 @@ def ship(c: Controls, receipt: int) -> str:
 def deliver(c: Controls, receipt: int, *, now: datetime) -> str:
     order = c.printify_order(receipt)
     if order is None or not order.shipments or order.delivered_at is not None:
-        raise ControlRefusedError(f"order {receipt} has no parcel on its way")
+        raise RefusedError(f"order {receipt} has no parcel on its way")
     c.orders.deliver(c.printify_shop, order.id, at=_printify_time(now))
     return "The carrier reported the parcel delivered."
 
@@ -195,7 +190,7 @@ def deliver(c: Controls, receipt: int, *, now: datetime) -> str:
 def _require_order(c: Controls, receipt: int, status: str, refusal: str) -> PrintifyOrder:
     order = c.printify_order(receipt)
     if order is None or order.status != status:
-        raise ControlRefusedError(f"order {receipt} {refusal}")
+        raise RefusedError(f"order {receipt} {refusal}")
     return order
 
 
@@ -210,9 +205,9 @@ def _printify_time(at: datetime) -> str:
 def review(c: Controls, receipt: int, *, rating: int, text: str, now: datetime) -> str:
     on_etsy = c.receipt(receipt)
     if not on_etsy.is_shipped or on_etsy.is_cancelled:
-        raise ControlRefusedError(f"order {receipt} can't be reviewed before it ships")
+        raise RefusedError(f"order {receipt} can't be reviewed before it ships")
     if not 1 <= rating <= 5:  # noqa: PLR2004 -- Etsy's stars
-        raise ControlRefusedError("a review is 1 to 5 stars")
+        raise RefusedError("a review is 1 to 5 stars")
     first = on_etsy.transactions[0]
     shop_review = ShopReview(
         transaction_id=first.transaction_id,
@@ -224,7 +219,7 @@ def review(c: Controls, receipt: int, *, rating: int, text: str, now: datetime) 
 
     def add(records: SimRecords) -> None:
         if _reviewed(records, on_etsy):
-            raise ControlRefusedError(f"order {receipt} is already reviewed")
+            raise RefusedError(f"order {receipt} is already reviewed")
         records.reviews.append(shop_review.model_dump(mode="json"))
 
     c.state.apply(add)
@@ -240,9 +235,9 @@ def cancel(c: Controls, receipt: int, *, now: datetime) -> str:
     def change(records: SimRecords) -> None:
         found = next((r for r in records.receipts if r.get("receipt_id") == receipt), None)
         if found is None:
-            raise NoReceiptError(receipt)
+            raise no_receipt(receipt)
         if Receipt.model_validate(found).is_shipped:
-            raise ControlRefusedError(f"order {receipt} has shipped; Etsy won't cancel it")
+            raise RefusedError(f"order {receipt} has shipped; Etsy won't cancel it")
         found.update(status="Canceled", updated_timestamp=stamp)
 
     c.state.apply(change)
@@ -333,6 +328,6 @@ def skip_wait(workspace: Workspace, receipt: int, *, now: datetime) -> str:
     found = FollowUp.of(order) if order is not None else None
     wait = _wait(found, settings, now) if found else None
     if wait is None:
-        raise ControlRefusedError(f"order {receipt} has no follow-up wait running")
+        raise RefusedError(f"order {receipt} has no follow-up wait running")
     store.update(receipt, on_follow_up(lambda f: _earlier(f, wait.by)))
     return f"{wait.label}: done."

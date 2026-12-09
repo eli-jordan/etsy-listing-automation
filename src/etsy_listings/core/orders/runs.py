@@ -140,13 +140,8 @@ class RunRecord(BaseModel):
     @property
     def order_receipt(self) -> int:
         if self.receipt is None:
-            raise RunMissingError(self.id)
+            raise MissingError(f"no design run {self.id!r}")
         return self.receipt
-
-
-class RunMissingError(MissingError):
-    def __init__(self, run: str) -> None:
-        super().__init__(f"no design run {run!r}")
 
 
 def is_samples_run(run_id: str) -> bool:
@@ -156,14 +151,14 @@ def is_samples_run(run_id: str) -> bool:
 def receipt_of(run_id: str) -> int:
     receipt, _, number = run_id.partition("-")
     if not (receipt.isdigit() and number.isdigit()):
-        raise RunMissingError(run_id)
+        raise MissingError(f"no design run {run_id!r}")
     return int(receipt)
 
 
 def listing_of(run_id: str) -> str:
     listing, _, number = run_id.removeprefix(SAMPLES_PREFIX).rpartition("-")
     if not (is_samples_run(run_id) and listing and number.isdigit()):
-        raise RunMissingError(run_id)
+        raise MissingError(f"no design run {run_id!r}")
     return listing
 
 
@@ -196,7 +191,7 @@ def load_run(workspace: Workspace, run_id: str) -> RunRecord:
             read_bytes_retrying(run_dir(workspace, run_id) / RUN_FILE)
         )
     except (OSError, ValidationError) as exc:
-        raise RunMissingError(run_id) from exc
+        raise MissingError(f"no design run {run_id!r}") from exc
 
 
 def update_run(

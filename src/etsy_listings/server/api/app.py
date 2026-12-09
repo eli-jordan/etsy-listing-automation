@@ -37,6 +37,7 @@ from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
+from etsy_listings.server.api.app_state import Services
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
 from etsy_listings.server.api.custom_listings import router as custom_listings_router
@@ -150,8 +151,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             await run_in_threadpool(preparations.close)
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
-    _keep_on_state(
-        app,
+    app.state.services = Services(
         preparations=preparations,
         workspace=workspace,
         model_discovery=discovery,
@@ -237,12 +237,6 @@ API_ROUTERS = (
     simulator_orders_router,
     app_config_router,
 )
-
-
-def _keep_on_state(app: FastAPI, **services: object) -> None:
-    """``app_state`` reads each back by its keyword, typed."""
-    for name, service in services.items():
-        setattr(app.state, name, service)
 
 
 def register_refusals(app: FastAPI) -> None:

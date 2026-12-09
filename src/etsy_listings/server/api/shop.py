@@ -77,7 +77,7 @@ def _refusal(status: int, refusal: ShopSaveRefusal) -> JSONResponse:
 @router.get("/connections", response_model=shop_settings.ShopConnections)
 def read_connections(request: Request) -> shop_settings.ShopConnections:
     workspace = app_state.workspace(request)
-    clients = app_state.clients(request)
+    clients = app_state.services(request).clients
     return shop_settings.shop_connections(
         workspace,
         etsy=clients.etsy_shop(workspace.root),
@@ -90,7 +90,7 @@ def read_lookups(request: Request) -> shop_settings.ShopLookups:
     """Fresh on every call: the page asks again when its window regains
     focus or the seller retries (ADR-0033 forbids a disk cache for Etsy's)."""
     workspace = app_state.workspace(request)
-    clients = app_state.clients(request)
+    clients = app_state.services(request).clients
     return shop_settings.shop_lookups(
         workspace,
         etsy=clients.etsy_listing(workspace.root),

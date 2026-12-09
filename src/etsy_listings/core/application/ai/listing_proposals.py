@@ -14,9 +14,9 @@ from etsy_listings.core.ai.proposals import (
 )
 from etsy_listings.core.application.refusals import (
     ListingMissingError,
-    ProposalMissingError,
     ProposalReplacedError,
 )
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -25,7 +25,7 @@ def read_proposal(workspace: Workspace, proposals: ProposalStore, name: str) -> 
     _require(workspace, name)
     record = proposals.load(name)
     if record is None:
-        raise ProposalMissingError(name)
+        raise MissingError(f"no proposal for {name!r}")
     return ListingAiInputs.read(workspace, name).judge(record)
 
 
@@ -62,7 +62,7 @@ def resolve_proposal(
         except CachedProposalReplacedError as exc:
             raise ProposalReplacedError(name) from exc
     if record is None:
-        raise ProposalMissingError(name)
+        raise MissingError(f"no proposal for {name!r}")
     return ListingAiInputs.read(workspace, name).judge(record)
 
 

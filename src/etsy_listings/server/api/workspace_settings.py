@@ -1,7 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from etsy_listings.core.ai.discovery import ModelCatalogs, ModelDiscovery
+from etsy_listings.core.ai.discovery import ModelCatalogs
 from etsy_listings.core.application import (
     settings_save,
     template_position_impact,
@@ -28,6 +28,7 @@ from etsy_listings.server.api.schemas import (
     TemplatePositionImpactResponse,
     WorkspaceSettingsPatch,
     WorkspaceSettingsResponse,
+    from_object,
 )
 
 router = APIRouter(prefix="/api/admin/settings", tags=["admin"])
@@ -35,7 +36,7 @@ router = APIRouter(prefix="/api/admin/settings", tags=["admin"])
 
 @router.get("/models")
 def model_catalogs(request: Request, *, refresh: bool = False) -> ModelCatalogs:
-    discovery: ModelDiscovery = request.app.state.model_discovery
+    discovery = app_state.services(request).model_discovery
     return discovery.read(refresh=refresh)
 
 
@@ -68,7 +69,7 @@ def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsRespons
 @router.get("")
 def read_settings(request: Request) -> WorkspaceSettingsResponse:
     try:
-        return _response(workspace_settings.read_settings(request.app.state.workspace))
+        return _response(workspace_settings.read_settings(app_state.services(request).workspace))
     except ConfigLoadError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
 
@@ -107,13 +108,13 @@ def edit_settings(
         keys[key]: value for key, value in body.changes.model_dump(exclude_unset=True).items()
     }
     coordinators = settings_save.SettingsCoordinators(
-        ai_queue=request.app.state.ai.queue,
-        backups=app_state.backups(request),
+        ai_queue=app_state.services(request).ai.queue,
+        backups=app_state.services(request).backups,
         coverage=app_state.after_response(request, background),
     )
     try:
         view = settings_save.save_settings(
-            request.app.state.workspace,
+            app_state.services(request).workspace,
             expected_revision=body.revision,
             changes=changes,
             coordinators=coordinators,
@@ -143,7 +144,9 @@ def template_positions_impact(
         limits = template_position_impact.candidate_limits(body.limits)
     except InvalidSettingsEditError as exc:
         return _invalid(exc)
-    impact = template_position_impact.template_position_impact(request.app.state.workspace, limits)
+    impact = template_position_impact.template_position_impact(
+        app_state.services(request).workspace, limits
+    )
     if isinstance(impact, SettingsProblem):
         return JSONResponse(
             status_code=422,
@@ -166,7 +169,7 @@ def _status(request: Request, *, write: bool) -> T3ProjectStatus:
     except ConfigLoadError:
         project = None
     host = t3_project.agent_host(
-        app_state.clients(request).cli_host,
+        app_state.services(request).clients.cli_host,
         project=project,
         title=workspace.defaults.etsy.shop_name or root.name,
     )
@@ -176,7 +179,7 @@ def _status(request: Request, *, write: bool) -> T3ProjectStatus:
         project=project,
         title=workspace.defaults.etsy.shop_name or root.name,
         ready=state.ready,
-        gaps=[T3ProjectGap(key=g.key, message=g.message, fixable=g.fixable) for g in state.gaps],
+        gaps=[from_object(T3ProjectGap, g) for g in state.gaps],
     )
 
 

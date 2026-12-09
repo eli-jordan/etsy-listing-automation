@@ -40,7 +40,7 @@ def test_a_position_its_evidence_misses_queues_coverage_inference(workspace_root
     response = TestClient(app).patch(URL, json={"template_positions": _position(workspace, "tee")})
 
     assert response.status_code == 200, response.text
-    jobs = app.state.preparations.list_jobs(template="tee")
+    jobs = app.state.services.preparations.list_jobs(template="tee")
     assert [job.kind for job in jobs if job.phase == "queued"] == ["coverage"]
 
 
@@ -50,10 +50,10 @@ def test_a_covered_position_is_fitted_in_the_background(workspace_root: Path):
     with TestClient(app) as client:
         response = client.patch(URL, json={"template_positions": _position(workspace, "shirt")})
         assert response.status_code == 200, response.text
-        assert app.state.scene_warmer.wait_idle(timeout=30)
+        assert app.state.services.scene_warmer.wait_idle(timeout=30)
 
     assert len(workspace.position_fits()) == 1
-    assert [job.kind for job in app.state.preparations.list_jobs()] == ["prepare"]
+    assert [job.kind for job in app.state.services.preparations.list_jobs()] == ["prepare"]
 
 
 def test_the_server_prunes_fits_at_startup_and_after_warming(workspace_root: Path):
@@ -63,11 +63,11 @@ def test_the_server_prunes_fits_at_startup_and_after_warming(workspace_root: Pat
     workspace.position_fit("0" * 64).mkdir(parents=True)
     app = create_app(workspace, preparation_runtime=PreparationRuntime())
     with TestClient(app) as client:
-        assert app.state.scene_warmer.wait_idle(timeout=30)
+        assert app.state.services.scene_warmer.wait_idle(timeout=30)
         assert workspace.position_fits() == []
 
         client.patch(URL, json={"template_positions": _position(workspace, "shirt")})
-        assert app.state.scene_warmer.wait_idle(timeout=30)
+        assert app.state.services.scene_warmer.wait_idle(timeout=30)
         (first,) = workspace.position_fits()
         moved = compose(
             template_state(workspace, "shirt").require().bounding_box, Pose(scale=0.9, rotation=-7)
@@ -80,7 +80,7 @@ def test_the_server_prunes_fits_at_startup_and_after_warming(workspace_root: Pat
                 }
             },
         )
-        assert app.state.scene_warmer.wait_idle(timeout=30)
+        assert app.state.services.scene_warmer.wait_idle(timeout=30)
 
     (second,) = workspace.position_fits()
     assert second != first
