@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useState, type Ref } from "react";
+import { type ReactNode, useState, type Ref } from "react";
+import { useNow } from "../../../hooks/useNow";
 import { createPortal } from "react-dom";
 import { useIsPhone } from "../../../phone/usePhone";
 import type { AiSeoMode } from "./useAiSeoMode";
@@ -125,12 +126,7 @@ function failureMessage(failure: string | null): string {
 }
 
 function useElapsed(startedAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (startedAt === null) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [startedAt]);
+  const now = useNow(250, startedAt !== null);
   if (startedAt === null) return 0;
   return Math.max(0, Math.floor((now - startedAt) / 1000));
 }

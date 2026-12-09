@@ -1,9 +1,8 @@
-import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { currentRun } from "../../api/runs";
 import type { RunSummary } from "../../types";
 import type { Settled } from "../../hooks/writeLoop";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../shell/query";
 import { useIsPhone } from "../../phone/usePhone";
 
 type PageHeadState = "deploy" | "progress" | "deployed" | "failed";
@@ -17,8 +16,9 @@ function pageHeadState(run: RunSummary | null): PageHeadState {
 
 export function DeployControl({ name, flush }: { name: string; flush: () => Promise<Settled> }) {
   const navigate = useNavigate();
-  const load = useCallback(() => currentRun(name).catch(() => null), [name]);
-  const run = useResource(load).data ?? null;
+  const run =
+    useData({ queryKey: ["current-run", name], queryFn: () => currentRun(name).catch(() => null) })
+      .data ?? null;
   const phone = useIsPhone();
 
   const deployUrl = `/listings/${encodeURIComponent(name)}/deploy`;

@@ -7,8 +7,9 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getShopConnections } from "../../api/shop";
-import { useResource } from "../../hooks/useResource";
+import { errorMessage } from "../../errors";
 import { useBackupStatus } from "../../shell/backupStatus";
+import { useData } from "../../shell/query";
 import type { BackupPage } from "./backup/BackupSection";
 import { ConnectedShops } from "./ConnectedShops";
 import { CurrencyDialog } from "./CurrencyDialog";
@@ -40,11 +41,11 @@ export function AdminPage() {
     setParams(new URLSearchParams(address(next, page)));
   const [openInfo, setOpenInfo] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const shops = useResource(getShopConnections, {
-    failed: (error) => (error instanceof Error ? error.message : "could not read the shops"),
-  });
+  const shops = useData({ queryKey: ["shop-connections"], queryFn: getShopConnections });
   const connections = shops.data ?? null;
-  const connectionsError = shops.error || null;
+  const connectionsError = shops.error
+    ? errorMessage(shops.error, "could not read the shops")
+    : null;
   const currencyButton = useRef<HTMLButtonElement>(null);
   const settings = useShopSettings();
   const lookups = useShopLookups();

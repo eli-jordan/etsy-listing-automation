@@ -8,7 +8,6 @@ import {
   stageDesigns,
   stageIntoBatch,
   StagingRefused,
-  type BatchDetail,
   type StagingDetail,
   type StagingRefusal,
 } from "../api/batches";
@@ -16,7 +15,8 @@ import { listListingTemplates } from "../api/listingTemplates";
 import { dayMonth } from "../dates";
 import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
-import type { ListingTemplateSummary } from "../types";
+import { loadFailure, useData } from "../shell/query";
+import { errorMessage } from "../errors";
 
 export interface Refused extends StagingRefusal {
   fileNames: string[];
@@ -52,11 +52,11 @@ function useStaging(handed: Refused | null) {
         setBusy(false);
         if (exc instanceof StagingRefused) {
           setRefused({ ...exc.refusal, fileNames: files.map((file) => file.name) });
-        } else setError(exc instanceof Error ? exc.message : "The designs could not be staged.");
+        } else setError(errorMessage(exc, "The designs could not be staged."));
       });
   }
 
-  return { refused, error, setError, busy, stage };
+  return { refused, error, busy, stage };
 }
 
 function PageError({ error }: { error: string }) {
@@ -179,23 +179,13 @@ export function NewBatchPage() {
 function NewBatch() {
   const [params] = useSearchParams();
   const handed = (useLocation().state as { refused?: Refused } | null)?.refused ?? null;
-  const [templates, setTemplates] = useState<ListingTemplateSummary[] | null>(null);
-  const [chosen, setChosen] = useState(params.get("template") ?? "");
-  const { refused, error, setError, busy, stage } = useStaging(handed);
-
-  useEffect(() => {
-    let current = true;
-    listListingTemplates()
-      .then((loaded) => {
-        if (!current) return;
-        setTemplates(loaded);
-        setChosen((name) => (loaded.some((t) => t.name === name) ? name : (loaded[0]?.name ?? "")));
-      })
-      .catch(() => current && setError("Could not load listing templates"));
-    return () => {
-      current = false;
-    };
-  }, [setError]);
+  const read = useData({ queryKey: ["listing-templates"], queryFn: () => listListingTemplates() });
+  const templates = read.data ?? null;
+  const [picked, setChosen] = useState(params.get("template") ?? "");
+  // The first template when the one picked (or named in the address) isn't there.
+  const chosen =
+    !templates || templates.some((t) => t.name === picked) ? picked : (templates[0]?.name ?? "");
+  const { refused, error, busy, stage } = useStaging(handed);
 
   const template = templates?.find((t) => t.name === chosen);
   const minimum = template?.design_minimum;
@@ -210,7 +200,7 @@ function NewBatch() {
         <h1 className="page-head__title">New batch</h1>
       </div>
 
-      <PageError error={error} />
+      <PageError error={error || (read.error ? "Could not load listing templates" : "")} />
 
       <div className="grid gap-6 max-w-[980px]">
         <section className="bc-step">
@@ -283,23 +273,14 @@ function NewBatch() {
 /** The batch's own frozen template decides the product, so there is nothing to pick. */
 function AddDesigns({ batchId }: { batchId: string }) {
   const navigate = useNavigate();
-  const [batch, setBatch] = useState<BatchDetail | null>(null);
-  const { refused, error, setError, busy, stage } = useStaging(null);
-
+  const read = useData({ queryKey: ["batch", batchId], queryFn: () => getBatch(batchId) });
+  const { refused, error, busy, stage } = useStaging(null);
+  // An add already staging goes on where it was.
+  const pending = read.data?.pending_add;
+  const batch = pending ? null : (read.data ?? null);
   useEffect(() => {
-    let current = true;
-    getBatch(batchId)
-      .then((loaded) => {
-        if (!current) return;
-        if (loaded.pending_add) {
-          navigate(`/batches/staging/${encodeURIComponent(loaded.pending_add)}`, { replace: true });
-        } else setBatch(loaded);
-      })
-      .catch((exc: Error) => current && setError(exc.message));
-    return () => {
-      current = false;
-    };
-  }, [batchId, navigate, setError]);
+    if (pending) navigate(`/batches/staging/${encodeURIComponent(pending)}`, { replace: true });
+  }, [pending, navigate]);
 
   return (
     <>
@@ -319,7 +300,7 @@ function AddDesigns({ batchId }: { batchId: string }) {
         <h1 className="page-head__title">Add designs</h1>
       </div>
 
-      <PageError error={error} />
+      <PageError error={error || loadFailure(read)} />
 
       {batch && (
         <div className="grid gap-6 max-w-[980px]">

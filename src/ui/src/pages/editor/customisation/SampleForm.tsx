@@ -3,6 +3,7 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
+import { errorMessage } from "../../../errors";
 
 /**
  * **Add sample** and **Edit inputs** (interactions, *Samples*): one field per current buyer
@@ -45,7 +46,7 @@ export function SampleForm({
     try {
       await onSave({ ...draft, answers });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
       setSaving(false);
     }
   };

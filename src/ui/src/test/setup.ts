@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
+import { queryClient } from "../shell/query";
 
 // Unmounts every rendered tree after each test -- without this, a component
 // left mounted from a previous test keeps its debounced effects (preview
@@ -11,7 +12,12 @@ afterEach(() => {
   // The editors remember their view here, and most fixtures share a listing
   // name: one test's tab must not be where the next one opens.
   sessionStorage.clear();
+  queryClient.clear();
 });
+
+// Each test starts with nothing loaded, even when a component the last test unmounted asked for
+// a load again on its way out.
+beforeEach(() => queryClient.clear());
 
 // jsdom doesn't implement object URLs; the calibrator creates one per
 // preview PNG and revokes the previous one on every render.

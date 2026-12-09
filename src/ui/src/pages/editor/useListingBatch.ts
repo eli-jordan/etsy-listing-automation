@@ -1,10 +1,17 @@
 import { useCallback } from "react";
 import { getListingBatch, type ListingBatch } from "../../api/batches";
-import { useResource } from "../../hooks/useResource";
+import { showAnswer, useData } from "../../shell/query";
 
 export function useListingBatch(listing: string) {
-  const load = useCallback(() => getListingBatch(listing).catch(() => null), [listing]);
-  const { data = null, setData } = useResource(listing === "" ? null : load);
-  const setMember = useCallback((member: ListingBatch) => setData(() => member), [setData]);
+  const queryKey = ["listing-batch", listing];
+  const { data = null } = useData({
+    queryKey,
+    queryFn: () => getListingBatch(listing).catch(() => null),
+    enabled: listing !== "",
+  });
+  const setMember = useCallback(
+    (member: ListingBatch) => showAnswer(["listing-batch", listing], member),
+    [listing],
+  );
   return [data, setMember] as const;
 }

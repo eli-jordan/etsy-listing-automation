@@ -1,19 +1,18 @@
 import { Link, useNavigate } from "react-router-dom";
-import { listListings } from "../api/listings";
+import { listingsQuery } from "../api/queries";
 import { STATUS_LABELS } from "../components/StatusTag";
 import { TurnOnCard } from "./TurnOnCard";
 import { IntakeAlert } from "./orders/SyncOrders";
 import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
-import { useResource } from "../hooks/useResource";
+import { useData } from "../shell/query";
 import type { ListingStatus } from "../types";
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const { data: listings = null, error: status } = useResource(listListings, {
-    refresh: { page: true },
-    failed: "failed to load listings",
-  });
+  const read = useData({ ...listingsQuery, meta: { refresh: "page" } });
+  const listings = read.data ?? null;
+  const status = read.error ? "failed to load listings" : "";
   const isPhone = useIsPhone();
   const orders = useOrderList();
 
