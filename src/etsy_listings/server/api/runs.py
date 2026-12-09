@@ -24,6 +24,7 @@ from etsy_listings.core.application.deploy.registry import (
     WorkspaceApply,
     WorkspacePlan,
 )
+from etsy_listings.core.application.deploy.run_view import RunDelta
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import Refusal, refusals
@@ -105,8 +106,8 @@ def _summary(run: Run, deployments: Deployments) -> RunSummary:
 def _detail(run: Run, deployments: Deployments) -> RunDetail:
     summary = _summary(run, deployments)
     if isinstance(summary, PlanRunSummary):
-        return PlanRunDetail(**summary.model_dump(), events=list(run.events))
-    return ApplyRunDetail(**summary.model_dump(), events=list(run.events))
+        return PlanRunDetail(**summary.model_dump(), view=run.view)
+    return ApplyRunDetail(**summary.model_dump(), view=run.view)
 
 
 @router.post(
@@ -205,7 +206,15 @@ def mark_seen(target: Annotated[Target, Depends(target)]) -> RunSummary:
 def stream_events(
     target: Annotated[Target, Depends(target)], request: Request
 ) -> StreamingResponse:
-    """``text/event-stream`` over this run's own event buffer -- every event
-    already recorded past ``Last-Event-ID``, then whatever the worker thread
-    appends next, until the run reaches a terminal phase."""
-    return event_stream(request, target.run, lambda event: event.id)
+    """``text/event-stream`` of what each event past ``Last-Event-ID`` changed in the
+    run's view, then each one the worker appends next, until the run reaches a terminal
+    phase."""
+    return event_stream(request, _Deltas(target.run), lambda delta: delta.id)
+
+
+@dataclass(frozen=True)
+class _Deltas:
+    run: Run
+
+    def wait_for_events(self, after: int, /, *, timeout: float) -> tuple[list[RunDelta], bool]:
+        return self.run.wait_for_deltas(after, timeout=timeout)

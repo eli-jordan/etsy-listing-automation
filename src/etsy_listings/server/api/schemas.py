@@ -25,9 +25,9 @@ from etsy_listings.core.application.backup_overview import BackupOverview, Histo
 from etsy_listings.core.application.deploy.events import (
     ApplyRunPhase,
     PlanRunPhase,
-    RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.deploy.run_view import RunView
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.application.preparation_views import PlacementState
@@ -765,13 +765,13 @@ RunSummary = Annotated[PlanRunSummary | ApplyRunSummary, Field(discriminator="ki
 
 
 class PlanRunDetail(PlanRunSummary):
-    events: list[RunEvent]
-    """Every event this run has produced so far, in order: what a client
-    reattaching to the run replays."""
+    view: RunView
+    """What the deploy page shows of this run so far; its event stream sends what each
+    later event changes, from ``view.version`` on."""
 
 
 class ApplyRunDetail(ApplyRunSummary):
-    events: list[RunEvent]
+    view: RunView
 
 
 RunDetail = Annotated[PlanRunDetail | ApplyRunDetail, Field(discriminator="kind")]

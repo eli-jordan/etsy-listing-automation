@@ -8,12 +8,15 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from etsy_listings.core.application import mockup_templates
+from etsy_listings.core.application.listing_reads import scene_artwork
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     SceneLayers,
     saved_scene,
 )
 from etsy_listings.core.engine import build_plan, execute
+from etsy_listings.core.engine.stages import render
 from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.preparation import scenes
 from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS, SceneCache
@@ -140,9 +143,6 @@ def test_an_identity_that_is_not_a_digest_names_no_file(workspace_root) -> None:
 def warps(monkeypatch) -> list[int]:
     """Counts every photo-warp composition, preview's and the render stage's,
     still composing for real."""
-    from etsy_listings.core.application import mockup_templates
-    from etsy_listings.core.engine.stages import render
-
     calls: list[int] = []
     real = render.render_scene
 
@@ -156,8 +156,6 @@ def warps(monkeypatch) -> list[int]:
 
 
 def _warp_preview(workspace, colour: str = "black"):
-    from etsy_listings.core.application.listing_reads import scene_artwork
-
     return saved_scene(
         workspace,
         "flat-lay-01",

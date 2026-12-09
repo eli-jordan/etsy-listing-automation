@@ -18,6 +18,14 @@ from etsy_listings.core.application.deploy.events import (
     RunPhase,
     RunScope,
 )
+from etsy_listings.core.application.deploy.run_view import (
+    ListingRunView,
+    PlanMode,
+    RunDelta,
+    RunView,
+    delta,
+    fold,
+)
 from etsy_listings.core.application.event_log import EventLog
 
 CancelOutcome = Literal["cancelled", "refused", "missing"]
@@ -91,6 +99,12 @@ class Run(EventLog[AnyRunEvent]):
     command: RunCommand
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     seen: bool = False
+    seed: RunView | None = field(default=None, repr=False)
+    """What the page already showed when this run started: a reviewed apply's review, or
+    the plan a listing apply repeats, which stays on screen until the apply re-plans."""
+    view: RunView = field(init=False, repr=False)
+    deltas: list[RunDelta] = field(init=False, repr=False)
+    """``deltas[i]`` is what ``events[i]`` changed in :attr:`view`."""
     _state: PlanRunState | ApplyRunState = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -102,7 +116,34 @@ class Run(EventLog[AnyRunEvent]):
             if isinstance(self.command, ListingPlan | WorkspacePlan | BatchPlan)
             else ApplyRunState()
         )
+        self.view = (self.seed or RunView()).model_copy(
+            update={"apply_started": self.kind == "apply"}
+        )
         self.events.append(PhaseEvent(id=1, phase="queued"))
+        queued = fold(self.view, self.events[0], self.plan_mode)
+        self.deltas = [delta(None, queued)]
+        self.view = queued
+
+    @property
+    def plan_mode(self) -> PlanMode:
+        if self.scope == "listings":
+            return "replace"
+        return "review" if self.kind == "plan" else "keep-reviewed"
+
+    def _append_locked(self, make_event: Callable[[int], AnyRunEvent]) -> AnyRunEvent:
+        event = super()._append_locked(make_event)
+        self._fold(event)
+        return event
+
+    def _fold(self, event: AnyRunEvent) -> None:
+        folded = fold(self.view, event, self.plan_mode)
+        self.deltas.append(delta(self.view, folded))
+        self.view = folded
+
+    def wait_for_deltas(self, after: int, /, *, timeout: float) -> tuple[list[RunDelta], bool]:
+        """:meth:`wait_for_events`, as the view changes each event made."""
+        events, done = self.wait_for_events(after, timeout=timeout)
+        return [self.deltas[event.id - 1] for event in events], done
 
     @property
     def kind(self) -> RunKind:
@@ -219,7 +260,7 @@ class RunRegistry:
             blocking = self._blocking_run(command)
             if blocking is not None:
                 return Conflict(active_run=blocking.id)
-            run = Run(id=self._id_source(), command=command)
+            run = Run(id=self._id_source(), command=command, seed=self._seed(command))
             self._runs[run.id] = run
             if run.scope == "workspace":
                 self._workspace_holder = run.id
@@ -230,6 +271,23 @@ class RunRegistry:
                     self._holder[name] = run.id
             self._queue.put(run.id)
             return run
+
+    def _seed(self, command: RunCommand) -> RunView | None:
+        if isinstance(command, WorkspaceApply | BatchApply):
+            reviewed = self._runs.get(command.reviewed_run_id)
+            return reviewed.view if reviewed is not None else None
+        if isinstance(command, ListingApply):
+            shown = {name: self._shown_plan(name) for name in command.listings}
+            return RunView(listings={name: view for name, view in shown.items() if view})
+        return None
+
+    def _shown_plan(self, name: str) -> ListingRunView | None:
+        """The plan and fingerprint of ``name``'s current run, the ones its page shows."""
+        shown = self._runs.get(self._holder.get(name, ""))
+        planned = shown.view.listings.get(name) if shown is not None else None
+        if planned is None:
+            return None
+        return ListingRunView(plan=planned.plan, fingerprint=planned.fingerprint)
 
     def _blocking_run(self, command: RunCommand) -> Run | None:
         blocking = self._active(self._workspace_holder or "")

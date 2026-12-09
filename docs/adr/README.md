@@ -92,3 +92,4 @@ so the trade-off remains visible.
 | 0072 | [Push to the iPhone from a minute job over Declarative Web Push](0072-push-to-the-iphone-from-a-minute-job.md) | 2026-12-08 |
 | 0073 | [Retire the one-off workspace migrations](0073-retire-the-one-off-workspace-migrations.md) | 2026-12-09 |
 | 0074 | [One order page payload for every receipt](0074-one-order-page-payload.md) | 2026-12-09 |
+| 0075 | [Keep each deploy run's view on the server](0075-keep-each-deploy-runs-view-on-the-server.md) | 2026-12-09 |

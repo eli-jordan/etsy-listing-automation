@@ -1,25 +1,46 @@
 from __future__ import annotations
 
+import json
+import sys
 import threading
 import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 
+import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
+import etsy_listings.core.preparation.artifacts as policy
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import (
     PreparationRefusedError,
     PreparationRequest,
     Preparations,
 )
+from etsy_listings.core.application.preparation.models import TERMINAL
 from etsy_listings.core.application.refusals import TemplateInUseError
+from etsy_listings.core.preparation.artifacts import Artifacts
 from etsy_listings.core.preparation.runtime import Capability
-from etsy_listings.core.render import load_template_config
+from etsy_listings.core.render import (
+    MarigoldAppearance,
+    MaterialLayer,
+    load_template_config,
+    render_marigold_scene,
+)
 from etsy_listings.core.workspace import Workspace
-from etsy_listings.core.workspace.calibration import CalibrationChangedError, CalibrationStore
+from etsy_listings.core.workspace.calibration import (
+    CalibrationChangedError,
+    CalibrationStore,
+    MaskEdit,
+    MaskPhotoMismatchError,
+    MaskUnavailableError,
+    Stroke,
+)
 from etsy_listings.core.workspace.template_state import template_state
 
-from tests.support.marigold import interrupted_save
+from tests.support.marigold import PreparationRuntime, PreparationWorker, interrupted_save
 
 
 class Runtime:
@@ -44,8 +65,7 @@ def template(workspace_root, name="shirt"):
     return workspace
 
 
-def test_starting_rolls_forward_what_a_crash_left_before_any_job_resumes(workspace_root):
-    workspace = template(workspace_root)
+def test_starting_rolls_forward_what_a_crash_left_before_any_job_resumes(workspace):
     transaction = interrupted_save(workspace)
 
     Preparations(workspace, runtime=Runtime()).recover()
@@ -53,16 +73,14 @@ def test_starting_rolls_forward_what_a_crash_left_before_any_job_resumes(workspa
     assert not transaction.exists()
 
 
-def test_a_prepare_against_a_moved_revision_is_stale_and_queues_nothing(workspace_root):
-    workspace = template(workspace_root)
+def test_a_prepare_against_a_moved_revision_is_stale_and_queues_nothing(workspace):
     coordinator = Preparations(workspace, runtime=Runtime())
     with pytest.raises(CalibrationChangedError):
         coordinator.submit("shirt", PreparationRequest(config_revision="old", request_id="one"))
     assert coordinator.list_jobs() == []
 
 
-def test_submission_deduplicates_and_cancelled_jobs_stay_cancelled_on_restart(workspace_root):
-    workspace = template(workspace_root)
+def test_submission_deduplicates_and_cancelled_jobs_stay_cancelled_on_restart(workspace):
     coordinator = Preparations(workspace, runtime=Runtime())
     revision = CalibrationStore(workspace).read("shirt").revision
     job = coordinator.submit(
@@ -95,9 +113,31 @@ def test_submission_deduplicates_and_cancelled_jobs_stay_cancelled_on_restart(wo
     assert events[-1].phase == "cancelled"
 
 
-def wait_terminal(coordinator, identity):
-    import time
+@pytest.fixture
+def workspace(workspace_root):
+    return template(workspace_root)
 
+
+@pytest.fixture
+def runtime():
+    return PreparationRuntime()
+
+
+def _request(workspace, request_id, template="shirt", **fields):
+    """A request against ``template``'s current calibration revision."""
+    revision = CalibrationStore(workspace).read(template).revision
+    return PreparationRequest(config_revision=revision, request_id=request_id, **fields)
+
+
+def _completed(coordinator, job):
+    """Wait for ``job`` to finish, close the coordinator, and require success."""
+    result = wait_terminal(coordinator, job.id)
+    coordinator.close()
+    assert result.phase == "completed", result.error
+    return result
+
+
+def wait_terminal(coordinator, identity):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         job = coordinator.status(identity)
@@ -109,10 +149,6 @@ def wait_terminal(coordinator, identity):
 
 def wait_checkpoint(coordinator, identity, reached):
     """Await a crash boundary under the same budget as ordinary job completion."""
-    import sys
-    import time
-    import traceback
-
     deadline = time.monotonic() + 30
     while not reached.is_set():
         job = coordinator.status(identity)
@@ -131,12 +167,8 @@ def wait_checkpoint(coordinator, identity, reached):
 
 
 @pytest.mark.parametrize("kind", ["single", "colour-matrix", "multiple"])
-def test_explicit_preparation_publishes_every_required_placement(workspace_root, kind):
-    from etsy_listings.core.preparation.artifacts import Artifacts
+def test_explicit_preparation_publishes_every_required_placement(workspace, runtime, kind):
 
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
     config = template_state(workspace, "shirt").require().model_dump(mode="json")
     config["kind"] = kind
     if kind == "colour-matrix":
@@ -151,18 +183,13 @@ def test_explicit_preparation_publishes_every_required_placement(workspace_root,
             {"id": key, "colour": "Navy", "bounding_box": box} for key in ["left", "right"]
         ]
     CalibrationStore(workspace).write_config("shirt", load_template_config(config))
-    runtime = PreparationRuntime()
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="prepare"
-        ),
+        _request(workspace, "prepare"),
     )
     coordinator.start()
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     store = Artifacts(workspace)
     inputs = store.saved_inputs("shirt")
     assert store.readiness("shirt", inputs).state == "ready"
@@ -172,16 +199,12 @@ def test_explicit_preparation_publishes_every_required_placement(workspace_root,
 
 
 def prepare_template(workspace_root):
-    from tests.support.marigold import PreparationRuntime
-
     workspace = template(workspace_root)
     runtime = PreparationRuntime()
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="prepare"
-        ),
+        _request(workspace, "prepare"),
     )
     coordinator.start()
     result = wait_terminal(coordinator, job.id)
@@ -213,15 +236,12 @@ def test_save_reconciliation_rebuilds_covered_inputs_without_worker_or_installat
     job = coordinator.reconcile_saved("shirt")
     assert job.kind == "rebuild"
     assert job.config_revision == saved.revision
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    result = _completed(coordinator, job)
     assert len(runtime.workers[0].calls) == calls
     assert result.result.generation_id != first.result.generation_id
 
 
-def test_save_without_covered_evidence_waits_for_explicit_prepare(workspace_root):
-    workspace = template(workspace_root)
+def test_save_without_covered_evidence_waits_for_explicit_prepare(workspace):
     runtime = Runtime()
     coordinator = Preparations(workspace, runtime=runtime)
     move_box(workspace, 1)
@@ -244,21 +264,13 @@ def test_startup_closes_gap_between_calibration_commit_and_cpu_job(workspace_roo
     assert len(runtime.workers) == 1
 
 
-def test_status_and_cancel_remain_available_during_another_runtime_probe(workspace_root):
-    import threading
-    from concurrent.futures import ThreadPoolExecutor
+def test_status_and_cancel_remain_available_during_another_runtime_probe(workspace, runtime):
 
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    template(workspace_root, "second")
-    runtime = PreparationRuntime()
+    template(workspace.root, "second")
     coordinator = Preparations(workspace, runtime=runtime)
     first = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     entered = threading.Event()
     release = threading.Event()
@@ -273,10 +285,7 @@ def test_status_and_cancel_remain_available_during_another_runtime_probe(workspa
         pending = executor.submit(
             coordinator.submit,
             "second",
-            PreparationRequest(
-                config_revision=CalibrationStore(workspace).read("second").revision,
-                request_id="second",
-            ),
+            _request(workspace, "second", template="second"),
         )
         assert entered.wait(5)
         try:
@@ -291,20 +300,14 @@ def test_status_and_cancel_remain_available_during_another_runtime_probe(workspa
     coordinator.close()
 
 
-def test_active_cancel_saves_current_role_and_retry_reuses_it_with_warm_worker(workspace_root):
-    from tests.support.marigold import PreparationRuntime, PreparationWorker
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
+def test_active_cancel_saves_current_role_and_retry_reuses_it_with_warm_worker(workspace, runtime):
     worker = PreparationWorker(workspace.cache("preparation"))
     worker.release.clear()
     runtime.factory = lambda root: worker
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     try:
@@ -318,12 +321,7 @@ def test_active_cancel_saves_current_role_and_retry_reuses_it_with_warm_worker(w
         assert not worker.closed
         retry = coordinator.submit(
             "shirt",
-            PreparationRequest(
-                config_revision=CalibrationStore(workspace).read("shirt").revision,
-                request_id="retry",
-                action="retry",
-                previous_job=job.id,
-            ),
+            _request(workspace, "retry", action="retry", previous_job=job.id),
         )
         assert wait_terminal(coordinator, retry.id).phase == "completed"
     finally:
@@ -332,20 +330,14 @@ def test_active_cancel_saves_current_role_and_retry_reuses_it_with_warm_worker(w
     assert [call[0] for call in worker.calls] == ["normals", "lighting", "depth"]
 
 
-def test_cancel_during_worker_startup_prevents_undispatched_model_call(workspace_root):
-    from tests.support.marigold import PreparationRuntime, PreparationWorker
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
+def test_cancel_during_worker_startup_prevents_undispatched_model_call(workspace, runtime):
     worker = PreparationWorker(workspace.cache("preparation"))
     worker.dispatch_release.clear()
     runtime.factory = lambda root: worker
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     try:
@@ -381,15 +373,10 @@ class ProcessExit(BaseException):
         "pointer",
     ],
 )
-def test_restart_at_cpu_mask_and_publication_checkpoints_finishes_coherently(workspace_root, step):
-    import threading
+def test_restart_at_cpu_mask_and_publication_checkpoints_finishes_coherently(
+    workspace, runtime, step
+):
 
-    from etsy_listings.core.preparation.artifacts import Artifacts
-
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
     exited = threading.Event()
 
     def crash(identity, checkpoint):
@@ -400,9 +387,7 @@ def test_restart_at_cpu_mask_and_publication_checkpoints_finishes_coherently(wor
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=crash)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     # The whole run up to the step, inference and the CPU mask passes, so it
@@ -436,16 +421,10 @@ def multiple_template(workspace_root):
 
 
 def test_multiple_first_mask_crash_never_exposes_partial_maps_and_preserves_new_manual_edit(
-    workspace_root,
+    runtime, workspace_root
 ):
-    import threading
-
-    from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
-
-    from tests.support.marigold import PreparationRuntime
 
     workspace = multiple_template(workspace_root)
-    runtime = PreparationRuntime()
     exited = threading.Event()
 
     def crash(identity, step):
@@ -456,9 +435,7 @@ def test_multiple_first_mask_crash_never_exposes_partial_maps_and_preserves_new_
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=crash)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     wait_checkpoint(coordinator, job.id, exited)
@@ -495,14 +472,11 @@ def test_multiple_first_mask_crash_never_exposes_partial_maps_and_preserves_new_
     assert len(runtime.workers[0].calls) == 3
 
 
-def test_cpu_preparation_overlaps_next_template_gpu_work_with_serial_model_calls(workspace_root):
-    import threading
+def test_cpu_preparation_overlaps_next_template_gpu_work_with_serial_model_calls(
+    workspace, runtime
+):
 
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    template(workspace_root, "second")
-    runtime = PreparationRuntime()
+    template(workspace.root, "second")
     entered = threading.Event()
     release = threading.Event()
 
@@ -514,17 +488,13 @@ def test_cpu_preparation_overlaps_next_template_gpu_work_with_serial_model_calls
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=checkpoint)
     first = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     assert entered.wait(10)
     second = coordinator.submit(
         "second",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("second").revision, request_id="second"
-        ),
+        _request(workspace, "second", template="second"),
     )
     try:
         import time
@@ -547,9 +517,6 @@ def test_cpu_preparation_overlaps_next_template_gpu_work_with_serial_model_calls
 
 
 def test_cleanup_preserves_last_complete_predictions_failed_retry_and_active_render(workspace_root):
-    import json
-
-    from etsy_listings.core.preparation.artifacts import Artifacts
 
     workspace, runtime, coordinator, first = prepare_template(workspace_root)
     first_pointer = json.loads(workspace.preparation_prediction_current("shirt").read_bytes())
@@ -557,11 +524,7 @@ def test_cleanup_preserves_last_complete_predictions_failed_retry_and_active_ren
     worker.failure = RuntimeError("Worker exited unexpectedly; retry preparation")
     refresh = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="refresh",
-            action="prepare_again",
-        ),
+        _request(workspace, "refresh", action="prepare_again"),
     )
     assert wait_terminal(coordinator, refresh.id).phase == "failed"
     coordinator.cleanup("shirt")
@@ -577,12 +540,7 @@ def test_cleanup_preserves_last_complete_predictions_failed_retry_and_active_ren
     with artifacts.acquire("shirt", artifacts.saved_inputs("shirt")) as leased:
         retry = coordinator.submit(
             "shirt",
-            PreparationRequest(
-                config_revision=CalibrationStore(workspace).read("shirt").revision,
-                request_id="retry",
-                action="retry",
-                previous_job=refresh.id,
-            ),
+            _request(workspace, "retry", action="retry", previous_job=refresh.id),
         )
         result = wait_terminal(coordinator, retry.id)
         # The phase is recorded before the job's turn ends with a cleanup of
@@ -600,25 +558,16 @@ def test_cleanup_preserves_last_complete_predictions_failed_retry_and_active_ren
 
 
 def test_edits_during_model_work_stop_remaining_calls_without_new_inference_authorization(
-    workspace_root, monkeypatch
+    workspace, runtime, monkeypatch
 ):
-    import threading
 
-    from etsy_listings.core.application.preparation.models import TERMINAL
-
-    from tests.support.marigold import PreparationRuntime, PreparationWorker
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
     worker = PreparationWorker(workspace.cache("preparation"))
     worker.release.clear()
     runtime.factory = lambda root: worker
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     # The lane retires a superseded job's evidence in `cleanup` right after
     # recording the phase, so hold that until the stopped job has been read;
@@ -664,8 +613,6 @@ def test_queued_cpu_rebuilds_coalesce_to_latest_saved_geometry(workspace_root):
 
 
 def test_new_photo_refuses_old_masks_without_reinterpreting_corrections(workspace_root):
-    from etsy_listings.core.workspace.calibration import MaskUnavailableError
-
     workspace, runtime, coordinator, _first = prepare_template(workspace_root)
     before = workspace.template_mask_file("shirt").read_bytes()
     Image.new("RGB", (64, 64), "red").save(workspace.template_scene_image("shirt"))
@@ -699,13 +646,7 @@ def test_inference_setting_change_requires_prepare_and_missing_runtime_is_action
     coordinator.close()
 
 
-def test_model_lighting_component_order_preserves_estimated_shading_gradient(workspace_root):
-    import numpy as np
-
-    from etsy_listings.core.preparation.artifacts import Artifacts
-    from etsy_listings.core.render import MarigoldAppearance, MaterialLayer, render_marigold_scene
-
-    from tests.support.marigold import PreparationRuntime, PreparationWorker
+def test_model_lighting_component_order_preserves_estimated_shading_gradient(workspace, runtime):
 
     class DistinctLighting(PreparationWorker):
         def infer(self, call, **options):
@@ -723,21 +664,14 @@ def test_model_lighting_component_order_preserves_estimated_shading_gradient(wor
                 result = result.model_copy(update={"checksum": checksum})
             return result
 
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
     runtime.factory = DistinctLighting
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="distinct",
-        ),
+        _request(workspace, "distinct"),
     )
     coordinator.start()
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     artifacts = Artifacts(workspace)
     with artifacts.acquire("shirt", artifacts.saved_inputs("shirt")) as acquired:
         maps = acquired.maps[None]
@@ -751,10 +685,6 @@ def test_model_lighting_component_order_preserves_estimated_shading_gradient(wor
 
 
 def test_other_jobs_remain_responsive_while_save_verifies_maps(workspace_root):
-    import threading
-    from concurrent.futures import ThreadPoolExecutor
-
-    from etsy_listings.core.preparation.artifacts import Artifacts
 
     workspace, runtime, initial, _first = prepare_template(workspace_root)
     initial.close()
@@ -772,9 +702,7 @@ def test_other_jobs_remain_responsive_while_save_verifies_maps(workspace_root):
     coordinator = Preparations(workspace, runtime=runtime, artifacts=HeldArtifacts(workspace))
     other = coordinator.submit(
         "second",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("second").revision, request_id="other"
-        ),
+        _request(workspace, "other", template="second"),
     )
     with ThreadPoolExecutor(max_workers=2) as executor:
         pending = executor.submit(coordinator.reconcile_saved, "shirt")
@@ -791,9 +719,6 @@ def test_other_jobs_remain_responsive_while_save_verifies_maps(workspace_root):
 
 
 def test_cleanup_cannot_remove_an_active_prediction_replacement(workspace_root):
-    import json
-    import threading
-
     workspace, runtime, coordinator, _first = prepare_template(workspace_root)
     coordinator.close()
     before = json.loads(workspace.preparation_prediction_current("shirt").read_bytes())["id"]
@@ -808,11 +733,7 @@ def test_cleanup_cannot_remove_an_active_prediction_replacement(workspace_root):
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=checkpoint)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="refresh",
-            action="prepare_again",
-        ),
+        _request(workspace, "refresh", action="prepare_again"),
     )
     coordinator.start()
     assert staged.wait(10)
@@ -832,8 +753,6 @@ def test_cleanup_cannot_remove_an_active_prediction_replacement(workspace_root):
 def test_later_complete_replacement_retires_historical_cancelled_and_failed_predictions(
     workspace_root,
 ):
-    import json
-
     workspace, runtime, coordinator, _first = prepare_template(workspace_root)
     worker = runtime.workers[0]
     previous = json.loads(workspace.preparation_prediction_current("shirt").read_bytes())["id"]
@@ -841,11 +760,7 @@ def test_later_complete_replacement_retires_historical_cancelled_and_failed_pred
     worker.release.clear()
     cancelled = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="cancel",
-            action="prepare_again",
-        ),
+        _request(workspace, "cancel", action="prepare_again"),
     )
     assert worker.entered.wait(5)
     coordinator.cancel(cancelled.id)
@@ -855,22 +770,14 @@ def test_later_complete_replacement_retires_historical_cancelled_and_failed_pred
     worker.failure = RuntimeError("worker failed")
     failed = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="fail",
-            action="prepare_again",
-        ),
+        _request(workspace, "fail", action="prepare_again"),
     )
     assert wait_terminal(coordinator, failed.id).phase == "failed"
     assert workspace.preparation_prediction_set("shirt", previous).exists()
     worker.failure = None
     replacement = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="replace",
-            action="prepare_again",
-        ),
+        _request(workspace, "replace", action="prepare_again"),
     )
     assert wait_terminal(coordinator, replacement.id).phase == "completed"
     coordinator.close()
@@ -882,14 +789,9 @@ def test_later_complete_replacement_retires_historical_cancelled_and_failed_pred
     assert len(workspace.preparation_prediction_sets("shirt")) == 1
 
 
-def test_queue_order_and_worker_installation_are_pinned_across_restart_update(workspace_root):
-    from dataclasses import replace
+def test_queue_order_and_worker_installation_are_pinned_across_restart_update(workspace, runtime):
 
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    template(workspace_root, "second")
-    runtime = PreparationRuntime()
+    template(workspace.root, "second")
     selections = []
     original_worker = runtime.worker
 
@@ -901,15 +803,11 @@ def test_queue_order_and_worker_installation_are_pinned_across_restart_update(wo
     coordinator = Preparations(workspace, runtime=runtime)
     first = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     second = coordinator.submit(
         "second",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("second").revision, request_id="second"
-        ),
+        _request(workspace, "second", template="second"),
     )
     coordinator.close()
     runtime.capability = replace(runtime.capability, engine_version="2.0.0", installation_id="new")
@@ -926,14 +824,9 @@ def test_queue_order_and_worker_installation_are_pinned_across_restart_update(wo
 
 
 def test_restart_revalidates_corrupted_partial_prediction_and_only_restarts_that_call(
-    workspace_root,
+    workspace, runtime
 ):
-    import threading
 
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
     entered = threading.Event()
 
     def crash(identity, step):
@@ -944,9 +837,7 @@ def test_restart_revalidates_corrupted_partial_prediction_and_only_restarts_that
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=crash)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     assert entered.wait(10)
@@ -968,8 +859,6 @@ def test_restart_revalidates_corrupted_partial_prediction_and_only_restarts_that
 
 
 def test_geometry_save_during_cpu_phase_refuses_old_publication_and_rebuilds_latest(workspace_root):
-    import threading
-
     workspace, runtime, initial, _first = prepare_template(workspace_root)
     initial.close()
     entered = threading.Event()
@@ -1000,8 +889,6 @@ def test_geometry_save_during_cpu_phase_refuses_old_publication_and_rebuilds_lat
 
 
 def test_cpu_cancel_stops_at_phase_boundary_and_is_persisted(workspace_root):
-    import threading
-
     workspace, runtime, initial, _first = prepare_template(workspace_root)
     initial.close()
     entered = threading.Event()
@@ -1031,8 +918,7 @@ def test_cpu_cancel_stops_at_phase_boundary_and_is_persisted(workspace_root):
     restarted.close()
 
 
-def test_request_receipts_do_not_emit_duplicate_step_events(workspace_root):
-    workspace = template(workspace_root)
+def test_request_receipts_do_not_emit_duplicate_step_events(workspace):
     coordinator = Preparations(workspace, runtime=Runtime())
     revision = CalibrationStore(workspace).read("shirt").revision
     first = coordinator.submit(
@@ -1053,8 +939,6 @@ def test_request_receipts_do_not_emit_duplicate_step_events(workspace_root):
 
 
 def test_prepare_again_refreshes_models_even_with_matching_active_cpu_rebuild(workspace_root):
-    import threading
-
     workspace, runtime, initial, _first = prepare_template(workspace_root)
     initial.close()
     entered = threading.Event()
@@ -1093,9 +977,6 @@ def test_prepare_again_refreshes_models_even_with_matching_active_cpu_rebuild(wo
 
 
 def test_invalid_current_map_pointer_does_not_prevent_explicit_preparation_repair(workspace_root):
-    import json
-
-    from etsy_listings.core.preparation.artifacts import Artifacts
 
     workspace, runtime, initial, _first = prepare_template(workspace_root)
     initial.close()
@@ -1105,14 +986,10 @@ def test_invalid_current_map_pointer_does_not_prevent_explicit_preparation_repai
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="repair"
-        ),
+        _request(workspace, "repair"),
     )
     coordinator.start()
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     assert (
         Artifacts(workspace)
         .readiness("shirt", Artifacts(workspace).saved_inputs("shirt"))
@@ -1125,9 +1002,6 @@ def test_invalid_current_map_pointer_does_not_prevent_explicit_preparation_repai
 def test_explicit_photo_reset_is_durable_and_cancellation_preserves_old_masks(
     workspace_root, cancel
 ):
-    from etsy_listings.core.preparation.artifacts import Artifacts
-    from etsy_listings.core.workspace.calibration import MaskPhotoMismatchError
-
     workspace, runtime, coordinator, _first = prepare_template(workspace_root)
     coordinator.close()
     before = workspace.template_mask_file("shirt").read_bytes()
@@ -1178,31 +1052,22 @@ def test_explicit_photo_reset_is_durable_and_cancellation_preserves_old_masks(
         )
         assert job.reset_masks_for_photo
     coordinator.start()
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     assert CalibrationStore(workspace).mask("shirt").edited != before
     artifacts = Artifacts(workspace)
     assert artifacts.readiness("shirt", artifacts.saved_inputs("shirt")).state == "ready"
 
 
 @pytest.mark.parametrize("change", ["none", "edit", "photo"])
-def test_photo_reset_partial_multiple_install_recovers_only_exact_inputs(workspace_root, change):
-    import threading
-
-    from etsy_listings.core.preparation.artifacts import Artifacts
-    from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
-
-    from tests.support.marigold import PreparationRuntime
+def test_photo_reset_partial_multiple_install_recovers_only_exact_inputs(
+    runtime, workspace_root, change
+):
 
     workspace = multiple_template(workspace_root)
-    runtime = PreparationRuntime()
     coordinator = Preparations(workspace, runtime=runtime)
     first = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="first"
-        ),
+        _request(workspace, "first"),
     )
     coordinator.start()
     assert wait_terminal(coordinator, first.id).phase == "completed"
@@ -1219,12 +1084,7 @@ def test_photo_reset_partial_multiple_install_recovers_only_exact_inputs(workspa
     coordinator = Preparations(workspace, runtime=runtime, checkpoint=crash)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision,
-            request_id="reset",
-            action="prepare_again",
-            reset_masks_for_photo=True,
-        ),
+        _request(workspace, "reset", action="prepare_again", reset_masks_for_photo=True),
     )
     coordinator.start()
     wait_checkpoint(coordinator, job.id, exited)
@@ -1265,8 +1125,6 @@ def test_photo_reset_partial_multiple_install_recovers_only_exact_inputs(workspa
 
 
 def test_photo_reset_intent_preserves_same_photo_manual_mask(workspace_root):
-    from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
-
     workspace, _runtime, coordinator, _first = prepare_template(workspace_root)
     store = CalibrationStore(workspace)
     current = store.read("shirt")
@@ -1292,19 +1150,11 @@ def test_photo_reset_intent_preserves_same_photo_manual_mask(workspace_root):
         ),
     )
     assert job.snapshot.placements[0].mask == checksum
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     assert store.mask("shirt").checksum == checksum
 
 
-def test_checkpoint_wait_reports_terminal_model_failure(workspace_root):
-    import threading
-
-    from tests.support.marigold import PreparationRuntime, PreparationWorker
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
+def test_checkpoint_wait_reports_terminal_model_failure(workspace, runtime):
 
     def failed_worker(root):
         worker = PreparationWorker(root)
@@ -1315,9 +1165,7 @@ def test_checkpoint_wait_reports_terminal_model_failure(workspace_root):
     coordinator = Preparations(workspace, runtime=runtime)
     job = coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="failure"
-        ),
+        _request(workspace, "failure"),
     )
     coordinator.start()
     try:
@@ -1329,14 +1177,10 @@ def test_checkpoint_wait_reports_terminal_model_failure(workspace_root):
 
 @pytest.mark.parametrize("operation", ["submit", "recover"])
 def test_budget_preflight_refuses_before_runtime_or_prediction_allocation(
-    workspace_root, monkeypatch, operation
+    runtime, workspace_root, monkeypatch, operation
 ):
-    import etsy_listings.core.preparation.artifacts as policy
-
-    from tests.support.marigold import PreparationRuntime
 
     workspace = multiple_template(workspace_root)
-    runtime = PreparationRuntime()
     coordinator = Preparations(workspace, runtime=runtime)
     revision = CalibrationStore(workspace).read("shirt").revision
     if operation == "recover":
@@ -1365,8 +1209,6 @@ def test_budget_preflight_refuses_before_runtime_or_prediction_allocation(
 
 
 def test_saved_reconcile_preflights_before_loading_retained_maps(workspace_root, monkeypatch):
-    import etsy_listings.core.preparation.artifacts as policy
-
     workspace, runtime, coordinator, _first = prepare_template(workspace_root)
     move_box(workspace, 1)
     monkeypatch.setattr(policy, "MAX_ARCHIVE_BYTES", 1)
@@ -1382,11 +1224,7 @@ def test_prepare_again_refits_fresh_predictions_even_when_geometry_matches(works
     try:
         refresh = coordinator.submit(
             "shirt",
-            PreparationRequest(
-                config_revision=CalibrationStore(workspace).read("shirt").revision,
-                request_id="fresh-fit",
-                action="prepare_again",
-            ),
+            _request(workspace, "fresh-fit", action="prepare_again"),
         )
         assert wait_terminal(coordinator, refresh.id).phase == "completed"
         assert any(event.step == "flattening" for event in coordinator.events(refresh.id))
@@ -1411,22 +1249,15 @@ def test_a_rename_keeps_predictions_so_a_rebuild_still_needs_no_worker(workspace
     job = coordinator.reconcile_saved("tee")
     assert job is not None
     assert job.kind == "rebuild"
-    result = wait_terminal(coordinator, job.id)
-    coordinator.close()
-    assert result.phase == "completed", result.error
+    _completed(coordinator, job)
     assert len(runtime.workers[0].calls) == calls
 
 
-def test_a_queued_job_refuses_a_rename_before_the_move(workspace_root):
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
+def test_a_queued_job_refuses_a_rename_before_the_move(workspace):
     coordinator = Preparations(workspace, runtime=PreparationRuntime())
     coordinator.submit(
         "shirt",
-        PreparationRequest(
-            config_revision=CalibrationStore(workspace).read("shirt").revision, request_id="queued"
-        ),
+        _request(workspace, "queued"),
     )
     moved = []
 
@@ -1445,13 +1276,9 @@ def _submitted(coordinator, workspace, name):
     return coordinator.submit(name, PreparationRequest(config_revision=revision, request_id=name))
 
 
-def test_while_paused_no_job_starts_and_resume_runs_them_in_submission_order(workspace_root):
+def test_while_paused_no_job_starts_and_resume_runs_them_in_submission_order(workspace, runtime):
     """Workspace-backup spec, *Backup run* steps 2 and 4."""
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    template(workspace_root, "second")
-    runtime = PreparationRuntime()
+    template(workspace.root, "second")
     started = []
 
     def checkpoint(identity, _step):
@@ -1481,10 +1308,7 @@ def test_while_paused_no_job_starts_and_resume_runs_them_in_submission_order(wor
     assert not coordinator.waiting_for_backup(coordinator.status(first.id))
 
 
-def test_a_backup_waits_for_the_prepare_job_in_flight_and_names_it(workspace_root):
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
+def test_a_backup_waits_for_the_prepare_job_in_flight_and_names_it(workspace):
     fitting = threading.Event()
     release = threading.Event()
 
@@ -1522,12 +1346,8 @@ def test_a_backup_waits_for_the_prepare_job_in_flight_and_names_it(workspace_roo
         coordinator.close()
 
 
-def test_shutdown_during_a_pause_keeps_the_held_job_queued_for_the_next_start(workspace_root):
+def test_shutdown_during_a_pause_keeps_the_held_job_queued_for_the_next_start(workspace, runtime):
     """As shutdown leaves queued jobs today: the record stays, resumable."""
-    from tests.support.marigold import PreparationRuntime
-
-    workspace = template(workspace_root)
-    runtime = PreparationRuntime()
     gate = JobGate()
     gate.pause()
     coordinator = Preparations(workspace, runtime=runtime, gate=gate)

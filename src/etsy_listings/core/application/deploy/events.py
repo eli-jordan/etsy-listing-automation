@@ -541,8 +541,3 @@ AnyRunEvent = (
 )
 """The plain union, for internal storage (``registry.Run.events``) where no
 discriminator annotation is needed to construct or inspect one."""
-
-RunEvent = Annotated[AnyRunEvent, Field(discriminator="type")]
-"""The typed union :class:`~etsy_listings.server.api.schemas.RunDetail` exposes,
-so ``openapi.json`` -- and ``gen:api`` after it -- carries every event shape a
-frontend needs to switch on by ``type``."""

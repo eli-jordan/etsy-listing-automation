@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   cancelRun,
@@ -10,7 +10,7 @@ import {
 } from "../api/runs";
 import { getListing, patchListing, relinkDeletedListing, tryGetListing } from "../api/listings";
 import { sceneSource } from "../media";
-import { stageWillRun, type ListingDetail } from "../types";
+import { stageWillRun, type ListingDetail, type RunDetail, type RunView } from "../types";
 import { buildComparison, type DriftedField } from "./deploy/comparison";
 import { ComparisonView } from "./deploy/ComparisonView";
 import { scrollToDriftRow } from "./deploy/driftRowAnchor";
@@ -21,11 +21,11 @@ import { ApplyFooter } from "./deploy/ApplyFooter";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
 import { DeployHead } from "./deploy/DeployHead";
 import {
-  applyRunEvent,
   applyStarted,
   controlPhase,
   deployState,
-  initialDeployState,
+  initialRunView,
+  mergeDelta,
   type DeployState,
 } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
@@ -55,7 +55,8 @@ export function DeployPage() {
   const [detail, setDetail] = useState<ListingDetail | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [waitingForBackup, setWaitingForBackup] = useState(false);
-  const [state, setState] = useState<DeployState>(initialDeployState);
+  const [view, setView] = useState<RunView>(initialRunView);
+  const state = useMemo(() => deployState(view, name), [view, name]);
   const [applyRequested, setApplyRequested] = useState(false);
   const [publish, setPublish] = useState(false);
   const [deletedAfterApply, setDeletedAfterApply] = useState(false);
@@ -73,7 +74,7 @@ export function DeployPage() {
     activeRunRef.current = id;
     streamRef.current = openRunStream(id, {
       ...(lastEventId === undefined ? {} : { lastEventId }),
-      onEvent: (event) => setState((s) => applyRunEvent(s, event)),
+      onEvent: (delta) => setView((current) => mergeDelta(current, delta)),
       onError: () => {
         if (activeRunRef.current !== id) return;
         setStatus("Connection lost. Reconnecting…");
@@ -82,18 +83,21 @@ export function DeployPage() {
     });
   }, []);
 
+  const show = useCallback((detail: RunDetail) => {
+    setRunId(detail.id);
+    setPublish(detail.publish);
+    setWaitingForBackup(detail.waiting_for_backup);
+    setView(detail.view);
+  }, []);
+
   const reattachRun = useCallback(
     async (id: string) => {
       const detail = await getRun(id);
-      setRunId(detail.id);
-      setPublish(detail.publish);
-      setWaitingForBackup(detail.waiting_for_backup);
-      setState(deployState(detail.events));
-      const last = detail.events.at(-1);
+      show(detail);
       if (TERMINAL_PHASES.has(detail.phase)) streamRef.current?.close();
-      else openStream(detail.id, last?.id);
+      else openStream(detail.id, detail.view.version);
     },
-    [openStream],
+    [openStream, show],
   );
 
   useEffect(() => {
@@ -128,7 +132,7 @@ export function DeployPage() {
         await reattachRun(result.activeRun);
         return;
       }
-      setState(initialDeployState);
+      setView(initialRunView);
       setRunId(result.run.id);
       setWaitingForBackup(result.run.waiting_for_backup);
       openStream(result.run.id);
@@ -151,20 +155,14 @@ export function DeployPage() {
         if (run !== null && !TERMINAL_PHASES.has(run.phase)) {
           const detail = await getRun(run.id);
           if (!current) return;
-          setRunId(detail.id);
-          setPublish(detail.publish);
-          setWaitingForBackup(detail.waiting_for_backup);
-          setState(deployState(detail.events));
-          const last = detail.events.at(-1);
-          openStream(detail.id, last?.id);
+          show(detail);
+          openStream(detail.id, detail.view.version);
           return;
         }
         if (run !== null && !run.seen) {
           const detail = await getRun(run.id);
           if (!current) return;
-          setRunId(detail.id);
-          setPublish(detail.publish);
-          setState(deployState(detail.events));
+          show(detail);
           return;
         }
         await startFreshPlan();
@@ -254,7 +252,7 @@ export function DeployPage() {
         await reattachRun(result.activeRun);
         return;
       }
-      setState(applyStarted);
+      setView((current) => applyStarted(current, name));
       setRunId(result.run.id);
       openStream(result.run.id);
     } catch {

@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.ai import claude, codex, grok
+from etsy_listings.core.ai.brief import BriefRequest
 from etsy_listings.core.ai.models import Deadline, ProviderTask, RepairContext
+from etsy_listings.core.ai.orchestrator import generate_brief
 from etsy_listings.core.application.ai.readiness import current_providers, default_ai_providers
 from etsy_listings.core.workspace import Workspace
 
@@ -68,9 +70,6 @@ def test_preferences_reach_every_task_and_repair_argv(adapter, flags, *, tmp_pat
 def test_a_rejected_saved_model_falls_through_without_rewriting_preferences(
     workspace_root: Path,
 ) -> None:
-    from etsy_listings.core.ai.brief import BriefRequest
-    from etsy_listings.core.ai.orchestrator import generate_brief
-
     workspace = Workspace.discover(root_override=workspace_root)
     source = "ai:\n  providers: [{name: codex, model: retired}, {name: claude, model: pinned}]\n"
     workspace.settings_file().write_text(source)

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ListingSummary, PlanDTO, StagePlanDTO } from "../../types";
 import { stagePlan as stage } from "../../test/helpers";
 import { buildComparison } from "../deploy/comparison";
+import { listingDelta, phaseDelta, viewOf, type RunDeltaDraft } from "../../test/runViews";
 import { batchDeployState, type BatchListingState } from "./batchDeployState";
 import {
   aggregateStageOrder,
@@ -177,46 +178,42 @@ describe("stage projections", () => {
   });
 });
 
+/** `p` planned in a review, as the plan its apply must repeat. */
+function reviewed(p: PlanDTO): RunDeltaDraft {
+  return listingDelta(p.listing, { plan: p, reviewed_plan: p, fingerprint: p.listing });
+}
+
+/** The apply of a review of `order` has started. */
+function applying(order: string[]): RunDeltaDraft {
+  return {
+    run: { phase: "applying", apply_started: true, reviewed_listing_order: order },
+    listings: {},
+  };
+}
+
 describe("batch result projection", () => {
   it("retains successes while classifying mixed failure and stale outcomes", () => {
-    const review = [
-      {
-        type: "listing_planned",
-        id: 1,
-        listing: "success",
-        plan: plan("success", [stage("render", { will_run: true })]),
-        fingerprint: "s",
-      },
-      {
-        type: "listing_planned",
-        id: 2,
-        listing: "failed",
-        plan: plan("failed", [stage("render", { will_run: true })]),
-        fingerprint: "f",
-      },
-      {
-        type: "listing_planned",
-        id: 3,
-        listing: "stale",
-        plan: plan("stale", [stage("render", { will_run: true })]),
-        fingerprint: "t",
-      },
-    ] as const;
+    const at = "2026-09-21T10:01:00.000Z";
     const result = batchResult(
-      batchDeployState(review, [
-        { type: "phase", id: 4, phase: "applying" },
-        { type: "stage_applying", id: 5, listing: "success", stage: "render" },
-        { type: "stage_applied", id: 6, listing: "success", stage: "render" },
-        { type: "listing_failed", id: 7, listing: "failed", message: "nope" },
-        {
-          type: "listing_failed",
-          id: 8,
-          listing: "stale",
-          message: "changed",
-          stale_plan: plan("stale", [stage("render", { will_run: false })]),
-        },
-        { type: "phase", id: 9, phase: "failed" },
-      ]),
+      batchDeployState(
+        viewOf([
+          reviewed(plan("success", [stage("render", { will_run: true })])),
+          reviewed(plan("failed", [stage("render", { will_run: true })])),
+          reviewed(plan("stale", [stage("render", { will_run: true })])),
+          applying(["success", "failed", "stale"]),
+          listingDelta("success", {
+            stage_runtime: { render: { kind: "applied", started_at: at, finished_at: at } },
+          }),
+          listingDelta("failed", { failure_message: "nope" }),
+          listingDelta("stale", {
+            failure_message: "changed",
+            plan: plan("stale", [stage("render", { will_run: false })]),
+            stale: true,
+            fingerprint: null,
+          }),
+          phaseDelta("failed"),
+        ]),
+      ),
     );
 
     expect(result).toMatchObject({
@@ -233,13 +230,13 @@ describe("batch result projection", () => {
     const blocked = plan("blocked", [stage("publish", { blocked: "bad price" })]);
     const pending = plan("pending", [stage("render", { will_run: true })]);
     const state = batchDeployState(
-      [
-        { type: "listing_planned", id: 1, listing: "clean", plan: clean, fingerprint: "c" },
-        { type: "listing_planned", id: 2, listing: "blocked", plan: blocked, fingerprint: "b" },
-        { type: "listing_planned", id: 3, listing: "pending", plan: pending, fingerprint: "p" },
-        { type: "listing_failed", id: 4, listing: "attention", message: "invalid" },
-      ],
-      [{ type: "phase", id: 5, phase: "applying" }],
+      viewOf([
+        reviewed(clean),
+        reviewed(blocked),
+        reviewed(pending),
+        listingDelta("attention", { plan_failure: "invalid", failure_message: "invalid" }),
+        applying(["clean", "blocked", "pending"]),
+      ]),
     );
 
     expect(batchResult(state)).toEqual({

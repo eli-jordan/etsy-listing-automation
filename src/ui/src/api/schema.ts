@@ -3025,9 +3025,9 @@ export interface paths {
     };
     /**
      * Stream Events
-     * @description ``text/event-stream`` over this run's own event buffer -- every event
-     *     already recorded past ``Last-Event-ID``, then whatever the worker thread
-     *     appends next, until the run reaches a terminal phase.
+     * @description ``text/event-stream`` of what each event past ``Last-Event-ID`` changed in the
+     *     run's view, then each one the worker appends next, until the run reaches a terminal
+     *     phase.
      */
     get: operations["stream_events_api_runs__run_id__events_get"];
     put?: never;
@@ -4015,6 +4015,24 @@ export interface components {
       /** Simulator */
       simulator: boolean;
     };
+    /** Applied */
+    Applied: {
+      /**
+       * Finished At
+       * Format: date-time
+       */
+      finished_at: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "applied";
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+    };
     /** ApplyRunDetail */
     ApplyRunDetail: {
       /**
@@ -4027,19 +4045,6 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
-      /** Events */
-      events: (
-        | components["schemas"]["PhaseEvent"]
-        | components["schemas"]["StageCheckingEvent"]
-        | components["schemas"]["StagePlannedEvent"]
-        | components["schemas"]["ListingPlannedEvent"]
-        | components["schemas"]["PreviewRenderedEvent"]
-        | components["schemas"]["StageApplyingEvent"]
-        | components["schemas"]["ProgressEvent"]
-        | components["schemas"]["StageAppliedEvent"]
-        | components["schemas"]["StageFailedEvent"]
-        | components["schemas"]["ListingFailedEvent"]
-      )[];
       /** Id */
       id: string;
       /**
@@ -4069,6 +4074,7 @@ export interface components {
       scope: "listings" | "workspace" | "batch";
       /** Seen */
       seen: boolean;
+      view: components["schemas"]["RunView"];
       /**
        * Waiting For Backup
        * @description Held by a backup's pause: accepted and queued, starting once the backup
@@ -4125,6 +4131,21 @@ export interface components {
        * @default false
        */
       waiting_for_backup: boolean;
+    };
+    /** Applying */
+    Applying: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "applying";
+      /** Log */
+      log: string | null;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
     };
     /**
      * AskingCard
@@ -6619,6 +6640,26 @@ export interface components {
        */
       version: string | null;
     };
+    /** Failed */
+    Failed: {
+      /**
+       * Finished At
+       * Format: date-time
+       */
+      finished_at: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      kind: "failed";
+      /** Message */
+      message: string;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+    };
     /** FieldChangeDTO */
     FieldChangeDTO: {
       /** After */
@@ -7243,28 +7284,6 @@ export interface components {
           components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"];
       } | null;
     };
-    /**
-     * ListingFailedEvent
-     * @description The engine's ``EngineListingFailed`` wire twin. ``message`` is the
-     *     :class:`~etsy_listings.core.errors.UserFacingError`'s own text, word for
-     *     word, or the generic internal-error text for a defect, which also fails
-     *     the run. ``stale_plan`` is set only when the error was a
-     *     :class:`~etsy_listings.core.engine.run.StalePlanError`.
-     */
-    ListingFailedEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Message */
-      message: string;
-      stale_plan?: components["schemas"]["PlanDTO"] | null;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "listing_failed";
-    };
     /** ListingMessage */
     ListingMessage: {
       /**
@@ -7323,21 +7342,6 @@ export interface components {
        */
       scope: "listings";
     };
-    /** ListingPlannedEvent */
-    ListingPlannedEvent: {
-      /** Fingerprint */
-      fingerprint: string;
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      plan: components["schemas"]["PlanDTO"];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "listing_planned";
-    };
     /**
      * ListingProposal
      * @description A listing's kept proposal, with ``stale`` computed on every read.
@@ -7357,6 +7361,40 @@ export interface components {
       resolution: components["schemas"]["ProposalResolution"];
       snapshot: components["schemas"]["SeoProposalSnapshot"];
       stale: components["schemas"]["ProposalStaleness"];
+    };
+    /** ListingRunView */
+    ListingRunView: {
+      /** Checking Stage */
+      checking_stage: string | null;
+      /** Failure Message */
+      failure_message: string | null;
+      /** Fingerprint */
+      fingerprint: string | null;
+      plan: components["schemas"]["PlanDTO"] | null;
+      /**
+       * Plan Failure
+       * @description Why the listing could not be planned, kept only while it has no plan to show.
+       */
+      plan_failure: string | null;
+      /**
+       * Previews Rendered
+       * @description ``template|colour`` of each scene a ``preview_rendered`` event named.
+       * @default []
+       */
+      previews_rendered: string[];
+      reviewed_plan: components["schemas"]["PlanDTO"] | null;
+      /** Stage Runtime */
+      stage_runtime: {
+        [key: string]:
+          | components["schemas"]["Applying"]
+          | components["schemas"]["Applied"]
+          | components["schemas"]["Failed"];
+      };
+      /**
+       * Stale
+       * @default false
+       */
+      stale: boolean;
     };
     /** ListingSummary */
     ListingSummary: {
@@ -8580,30 +8618,6 @@ export interface components {
       /** Url */
       url?: string | null;
     };
-    /**
-     * PhaseEvent
-     * @description The run (or one of the two run kinds) moved to a new phase. Always the
-     *     first event of a run and always its last, whichever phase that turns out
-     *     to be.
-     */
-    PhaseEvent: {
-      /** Id */
-      id: number;
-      /**
-       * Occurred At
-       * Format: date-time
-       */
-      occurred_at?: string;
-      /** Phase */
-      phase:
-        | ("queued" | "planning" | "planned" | "previewing" | "ready" | "failed" | "cancelled")
-        | ("queued" | "applying" | "applied" | "failed" | "stale");
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "phase";
-    };
     /** PhotoCheckSaved */
     PhotoCheckSaved: {
       /** Crop */
@@ -8767,23 +8781,6 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
-      /**
-       * Events
-       * @description Every event this run has produced so far, in order: what a client
-       *     reattaching to the run replays.
-       */
-      events: (
-        | components["schemas"]["PhaseEvent"]
-        | components["schemas"]["StageCheckingEvent"]
-        | components["schemas"]["StagePlannedEvent"]
-        | components["schemas"]["ListingPlannedEvent"]
-        | components["schemas"]["PreviewRenderedEvent"]
-        | components["schemas"]["StageApplyingEvent"]
-        | components["schemas"]["ProgressEvent"]
-        | components["schemas"]["StageAppliedEvent"]
-        | components["schemas"]["StageFailedEvent"]
-        | components["schemas"]["ListingFailedEvent"]
-      )[];
       /** Id */
       id: string;
       /**
@@ -8813,6 +8810,11 @@ export interface components {
       scope: "listings" | "workspace" | "batch";
       /** Seen */
       seen: boolean;
+      /**
+       * @description What the deploy page shows of this run so far; its event stream sends what each
+       *     later event changes, from ``view.version`` on.
+       */
+      view: components["schemas"]["RunView"];
       /**
        * Waiting For Backup
        * @description Held by a backup's pause: accepted and queued, starting once the backup
@@ -9028,22 +9030,6 @@ export interface components {
       /** Text */
       text: string;
     };
-    /** PreviewRenderedEvent */
-    PreviewRenderedEvent: {
-      /** Colour */
-      colour: string | null;
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Template */
-      template: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "preview_rendered";
-    };
     /** PriceChangeDTO */
     PriceChangeDTO: {
       /** After */
@@ -9186,30 +9172,6 @@ export interface components {
       price: string;
       /** Size */
       size: string;
-    };
-    /**
-     * ProgressEvent
-     * @description Stage progress after the engine has attached its run identity.
-     */
-    ProgressEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Message */
-      message: string;
-      /** Stage */
-      stage: string;
-      /**
-       * Swatches
-       * @default []
-       */
-      swatches: [number, number, number][];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "progress";
     };
     /**
      * ProofMockup
@@ -9879,6 +9841,50 @@ export interface components {
        * @default []
        */
       warnings: string[];
+    };
+    /** RunView */
+    RunView: {
+      /**
+       * Apply Started
+       * @default false
+       */
+      apply_started: boolean;
+      /** Current Listing */
+      current_listing: string | null;
+      /** Current Stage */
+      current_stage: string | null;
+      /** Generated At */
+      generated_at: string | null;
+      /** Listings */
+      listings: {
+        [key: string]: components["schemas"]["ListingRunView"];
+      };
+      /**
+       * Phase
+       * @default queued
+       */
+      phase:
+        | ("queued" | "planning" | "planned" | "previewing" | "ready" | "failed" | "cancelled")
+        | ("queued" | "applying" | "applied" | "failed" | "stale");
+      /** Phase Times */
+      phase_times: {
+        [key: string]: string;
+      };
+      /** Result At */
+      result_at: string | null;
+      /**
+       * Reviewed Listing Order
+       * @description The order listings were first reviewed in, which a JSON object's keys do not keep
+       *     in JavaScript for integer-like names.
+       * @default []
+       */
+      reviewed_listing_order: string[];
+      /**
+       * Version
+       * @description The id of the last event folded in: the ``Last-Event-ID`` to stream on from.
+       * @default 0
+       */
+      version: number;
     };
     /** RunningBackup */
     RunningBackup: {
@@ -10583,105 +10589,6 @@ export interface components {
        * @enum {string}
        */
       state: "done" | "now" | "warn" | "todo" | "skipped";
-    };
-    /** StageAppliedEvent */
-    StageAppliedEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /**
-       * Occurred At
-       * Format: date-time
-       */
-      occurred_at?: string;
-      /** Stage */
-      stage: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "stage_applied";
-    };
-    /** StageApplyingEvent */
-    StageApplyingEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /**
-       * Occurred At
-       * Format: date-time
-       */
-      occurred_at?: string;
-      /** Stage */
-      stage: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "stage_applying";
-    };
-    /** StageCheckingEvent */
-    StageCheckingEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Stage */
-      stage: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "stage_checking";
-    };
-    /** StageFailedEvent */
-    StageFailedEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Message */
-      message: string;
-      /**
-       * Occurred At
-       * Format: date-time
-       */
-      occurred_at?: string;
-      /** Stage */
-      stage: string;
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "stage_failed";
-    };
-    /** StagePlannedEvent */
-    StagePlannedEvent: {
-      /** Id */
-      id: number;
-      /** Listing */
-      listing: string;
-      /** Stage Plan */
-      stage_plan:
-        | components["schemas"]["RenderStagePlanDTO"]
-        | components["schemas"]["ProductStagePlanDTO"]
-        | components["schemas"]["PublishStagePlanDTO"]
-        | components["schemas"]["EtsyListingStagePlanDTO"]
-        | components["schemas"]["EtsyMediaStagePlanDTO"]
-        | components["schemas"]["EtsyVideosStagePlanDTO"]
-        | components["schemas"]["RetractStagePlanDTO"]
-        | components["schemas"]["EtsyActivateStagePlanDTO"]
-        | components["schemas"]["EtsyDraftStagePlanDTO"]
-        | components["schemas"]["EtsyInventoryStagePlanDTO"]
-        | components["schemas"]["EtsyPropertiesStagePlanDTO"]
-        | components["schemas"]["EtsyPersonalizationStagePlanDTO"];
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
-      type: "stage_planned";
     };
     /** StagingDetail */
     StagingDetail: {
