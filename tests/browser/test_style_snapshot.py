@@ -15,6 +15,7 @@ import itertools
 import json
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -41,6 +42,7 @@ from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
 
 pytestmark = pytest.mark.capture
 
+REGULAR = "trail-mix"
 NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 SCRIPT = (Path(__file__).parent / "style_snapshot.js").read_text(encoding="utf-8")
 
@@ -92,6 +94,15 @@ def _then(*actions: Action) -> Action:
             action(page)
 
     return act
+
+
+def _delete(page: Page) -> None:
+    """The delete confirm, from the More actions sheet where a phone keeps Delete."""
+    more = page.get_by_role("button", name="More actions")
+    if more.count() and more.first.is_visible():
+        more.first.click()
+        _settle(page)
+    page.get_by_role("button", name="Delete", exact=False).first.click()
 
 
 def _focus_by_tab(presses: int) -> Action:
@@ -158,9 +169,11 @@ def _screens() -> list[Screen]:
                 "messages": _editor_tab("messages"),
                 "more": _click("button", "More actions"),
                 "saved": _press(".save-chip__trigger"),
-                "delete": _click("button", "Delete", exact=False),
+                "delete": _delete,
             },
         ),
+        # A regular listing: the fixture's own is custom here, and the two editors differ.
+        Screen("editor-regular", f"/listings/{REGULAR}"),
         Screen("editor-new", "/listings/new"),
         Screen("listing-templates", "/listing-templates"),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
@@ -271,6 +284,9 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     # The orders are seeded hours before "now", and the timeline groups them by day.
     monkeypatch.setattr(orders, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
+    shutil.copytree(
+        workspace_root / "listings" / "take-a-hike", workspace_root / "listings" / REGULAR
+    )
     orders.seed_custom_orders(workspace_root)
     workspace = Workspace.discover(root_override=workspace_root)
     orders.seed_regular_order(workspace, at=NOW)

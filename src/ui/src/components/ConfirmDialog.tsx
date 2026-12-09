@@ -45,7 +45,7 @@ export function ConfirmDialog({
       <div className="modal-backdrop" onClick={onCancel} aria-hidden="true" />
       <div
         ref={sheet}
-        className={["modal-dialog w-[380px] gap-4", className].filter(Boolean).join(" ")}
+        className={["modal-dialog confirm-dialog gap-4", className].filter(Boolean).join(" ")}
       >
         <SheetGrabber sheetRef={sheet} onDismiss={onCancel} head={head} />
         <h2
