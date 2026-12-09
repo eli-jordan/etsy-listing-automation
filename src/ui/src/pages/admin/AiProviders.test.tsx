@@ -4,7 +4,7 @@ import { AiProviders } from "./AiProviders";
 
 const CODEX = { name: "codex", enabled: true, model: "gpt-6.2-sol" };
 const CLAUDE = { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" };
-const GROK = { name: "grok", enabled: false, model: "grok-4.7" };
+const GROK = { name: "cursor", enabled: false, model: "grok-4.7" };
 
 it("numbers enabled rows, guards the last toggle, and reorders by keyboard", () => {
   const save = vi.fn();
@@ -24,7 +24,7 @@ it("numbers enabled rows, guards the last toggle, and reorders by keyboard", () 
   expect(save.mock.lastCall?.[0].map((p: { name: string }) => p.name)).toEqual([
     "codex",
     "claudeAgent",
-    "grok",
+    "cursor",
   ]);
   expect(screen.getByRole("button", { name: "Codex is step 1. Turn it off" })).toBeInTheDocument();
 });

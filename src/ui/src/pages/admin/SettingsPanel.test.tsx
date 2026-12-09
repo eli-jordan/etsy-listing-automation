@@ -288,7 +288,7 @@ it("keeps the YAML-source refusal actionable until its failed patch succeeds", a
   const providers: WorkspaceSettings["providers"] = [
     provider,
     { name: "claudeAgent", enabled: false, model: "claude-opus-5-5" },
-    { name: "grok", enabled: false, model: "grok-4.7" },
+    { name: "cursor", enabled: false, model: "grok-4.7" },
   ];
   const changed = providers.map((row) =>
     row.name === "codex" ? { ...row, model: "gpt-6.2-astra" } : row,
@@ -345,7 +345,7 @@ it("serializes provider saves with other settings and keeps newer choices during
   expect(vi.mocked(api.saveSettings).mock.calls[1]?.[1].providers).toEqual([
     { name: "codex", enabled: false, model: "gpt-6.2-sol" },
     { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" },
-    { name: "grok", enabled: false, model: "grok-4.7" },
+    { name: "cursor", enabled: false, model: "grok-4.7" },
   ]);
   expect(screen.getByRole("button", { name: "Grok is off. Turn it on" })).toBeInTheDocument();
 });

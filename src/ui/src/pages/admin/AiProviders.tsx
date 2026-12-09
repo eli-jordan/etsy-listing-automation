@@ -32,7 +32,7 @@ const CATALOG: Record<string, Catalog> = {
     models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"],
     efforts: EFFORTS,
   },
-  grok: {
+  cursor: {
     label: "Grok",
     effortOption: null,
     models: ["grok-4.7", "grok-4.6", "grok-build"],
@@ -160,7 +160,8 @@ function ProvidersLede() {
   return (
     <>
       Each task runs as a thread in T3 Code, so T3 Code must be running. A run starts at the top and
-      falls through when a provider&apos;s turn fails. {how} Changes start with the next run.
+      falls through when a provider&apos;s turn fails, including a provider turned off in T3 Code,
+      whose run shows T3 Code&apos;s reason. {how} Changes start with the next run.
     </>
   );
 }

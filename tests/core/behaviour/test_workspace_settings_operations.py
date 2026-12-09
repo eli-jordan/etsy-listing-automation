@@ -331,7 +331,7 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
     written(workspace, SETTINGS_YAML)
     view = workspace_settings.read_settings(workspace)
     providers = [
-        {"name": "grok", "model": "retired"},
+        {"name": "cursor", "model": "retired", "options": {"reasoningEffort": "high"}},
         {"name": "codex", "model": "gpt-6.2-sol", "enabled": False},
     ]
     saved = workspace_settings.edit_settings(
@@ -343,7 +343,7 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
         .startswith(SETTINGS_YAML.replace("\n", "\r\n").encode())
     )
     assert [(p.name, p.enabled) for p in saved.model.ai.providers] == [
-        ("grok", True),
+        ("cursor", True),
         ("codex", False),
     ]
     before = settings_path(workspace).read_bytes()
@@ -351,7 +351,7 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
         workspace_settings.edit_settings(
             workspace,
             expected_revision=saved.revision,
-            changes={"ai.providers": [{"name": "grok", "model": "m", "enabled": False}]},
+            changes={"ai.providers": [{"name": "cursor", "model": "m", "enabled": False}]},
         )
     assert settings_path(workspace).read_bytes() == before
     noop = workspace_settings.edit_settings(
@@ -417,13 +417,13 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
 ) -> None:
     header = "# Keep preferences\nbatch_ai: {concurrency: 2} # untouched\nai:\n  providers:\n"
     codex = "  - name: codex # default options\n    model: c\n"
-    grok = '  - name: grok\n    model: "old" # saved choice'
+    grok = '  - name: cursor\n    model: "old" # saved choice'
     source = (header + codex + grok + ending).replace("\n", newline).encode()
     path = settings_path(workspace)
     path.write_bytes(source)
     view = workspace_settings.read_settings(workspace)
     rows = [
-        {"name": "grok", "model": "old"},
+        {"name": "cursor", "model": "old"},
         {"name": "claudeAgent", "model": "o"},
         {"name": "codex", "model": "c"},
     ]

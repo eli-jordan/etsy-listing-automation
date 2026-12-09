@@ -76,7 +76,7 @@ def test_each_cli_entry_becomes_its_t3_provider_model_and_options(workspace_root
     captured = _providers(workspace, _host(t3_waited()))
 
     assert [p.entry for p in captured] == [
-        _entry("grok", "retired", {}),
+        _entry("cursor", "retired", {}),
         _entry("claudeAgent", "claude-opus-5-5", {}),
     ]
     assert {p.project for p in captured} == {str(workspace.root)}
@@ -170,10 +170,15 @@ def test_a_turn_that_did_not_answer_says_why(
         _generate(_provider(_host(answer)), tmp_path)
 
 
+DISABLED = 'Provider instance "codex" is disabled for project 041b22c4.\n'
+"""What `t3 thread start` printed for a turned-off provider instance on 2026-12-09."""
+
+
 def test_the_fallback_order_runs_each_entry_until_one_answers(workspace_root: Path) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
     workspace.settings_file().write_text("ai:\n  providers: [{name: codex}, {name: claude}]\n")
-    answers = iter([t3_waited(returncode=1, error="quota"), t3_waited({"brief": "A sunset."})])
+    disabled = finished(stderr=DISABLED, returncode=1)
+    answers = iter([disabled, t3_waited({"brief": "A sunset."})])
     host = _host(lambda argv, **kwargs: next(answers))
     request = BriefRequest(design_image=workspace_root / "design.png", listing="sunset-tee")
 
@@ -184,8 +189,8 @@ def test_the_fallback_order_runs_each_entry_until_one_answers(workspace_root: Pa
     assert models == ["gpt-6.2-sol", "claude-opus-5-5"]
     titles = {call.argv[call.argv.index("--title") + 1] for call in host.managed_calls}
     assert titles == {"AI SEO: sunset-tee · brief"}
-    failing = _providers(workspace, _host(t3_waited(returncode=1, error="quota")))
-    with pytest.raises(SeoAllProvidersUnavailableError, match="quota"):
+    failing = _providers(workspace, _host(disabled))
+    with pytest.raises(SeoAllProvidersUnavailableError, match='"codex" is disabled'):
         generate_brief(request, "Read artwork", failing)
 
 

@@ -72,11 +72,12 @@ class ProviderCli:
 PROVIDER_CLIS: Final[dict[str, ProviderCli]] = {
     "codex": ProviderCli("codex", "gpt-6.2-sol", "reasoningEffort"),
     "claude": ProviderCli("claudeAgent", "claude-opus-5-5", "effort"),
-    "grok": ProviderCli("grok", "grok-4.7", None),
+    "grok": ProviderCli("cursor", "grok-4.7", None),
 }
 """``codex``, ``claude`` and ``grok`` entries, with an optional ``model`` and ``effort``,
-load as T3 entries (T3 Code publishes no effort option for Grok); the Admin page writes
-the new shape on its next save. docs/architecture.md, *AI tasks in T3 Code*, has the mapping."""
+load as T3 entries (T3 Code runs Grok Build as ``cursor`` and publishes no effort option
+for it); the Admin page writes the new shape on its next save. docs/architecture.md,
+*AI tasks in T3 Code*, has the mapping."""
 
 
 def from_provider_cli(row: object) -> object:

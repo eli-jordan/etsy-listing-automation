@@ -70,7 +70,7 @@ def test_keyboard_reorder_and_toggles_save_the_ordered_list_and_keep_unlisted_ch
     assert [(p.name, p.model) for p in providers] == [
         ("codex", "gpt-6.1-sol"),
         ("claudeAgent", "claude-opus-5-5"),
-        ("grok", "grok-4.4"),
+        ("cursor", "grok-4.4"),
     ]
     assert providers[1].options == {"effort": "high"}
     assert "options:" in path.read_text(encoding="utf-8")

@@ -17,7 +17,7 @@ export const WEIGHTS = {
 export const THREE_PROVIDERS: WorkspaceSettings["providers"] = [
   { name: "codex", enabled: true, model: "gpt-6.2-sol" },
   { name: "claudeAgent", enabled: true, model: "claude-opus-5-5" },
-  { name: "grok", enabled: true, model: "grok-4.7" },
+  { name: "cursor", enabled: true, model: "grok-4.7" },
 ];
 
 /** settings.yaml as the settings API answers it at revision s1: every default, Codex the one
