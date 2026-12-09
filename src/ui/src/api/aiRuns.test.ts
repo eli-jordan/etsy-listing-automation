@@ -9,6 +9,7 @@ import {
 } from "./aiRuns";
 import { api } from "./client";
 import type { AiRunSummary } from "../types";
+import { answer } from "../test/api";
 
 /** `/api/ai/runs` (the implementation plan's Run contract), through the
  * typed client's methods stubbed at the `api` seam -- the same seam
@@ -32,14 +33,6 @@ function summary(over: Partial<AiRunSummary> = {}): AiRunSummary {
     waiting_for_backup: false,
     ...over,
   };
-}
-
-function answer(status: number, data: unknown, error?: unknown) {
-  return {
-    data: status < 400 ? data : undefined,
-    error: status < 400 ? undefined : error,
-    response: new Response(null, { status }),
-  } as never;
 }
 
 afterEach(() => {

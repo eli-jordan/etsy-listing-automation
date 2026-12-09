@@ -7,15 +7,13 @@ import {
   saveSample,
   type SamplesPage,
 } from "./samples";
+import { ok } from "../test/api";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 const PAGE: SamplesPage = { samples: [], run: null, thread: null, max_spend: "0.60" };
-const ok = (data: unknown) =>
-  ({ data, error: undefined, response: new Response(null, { status: 200 }) }) as never;
-
 describe("saveSample", () => {
   it("adds a sample with its answers as JSON and its photo as a file", async () => {
     const post = vi.spyOn(api, "POST").mockResolvedValue(ok(PAGE));

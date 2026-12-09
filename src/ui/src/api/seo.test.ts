@@ -3,14 +3,7 @@ import { api } from "./client";
 import { getListingProposal, getSeoReadiness, resolveListingProposal, SeoApiError } from "./seo";
 import { listingProposal } from "../test/aiRuns";
 import type { SeoReadinessResponse } from "../types";
-
-function answer(status: number, data: unknown, error?: unknown) {
-  return {
-    data: status < 400 ? data : undefined,
-    error: status < 400 ? undefined : error,
-    response: new Response(null, { status }),
-  } as never;
-}
+import { answer } from "../test/api";
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -1,9 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "./client";
 import { getModelCatalogs, getSettings, saveSettings } from "./workspaceSettings";
+import { answer } from "../test/api";
 
-const answer = (status: number, data?: unknown, error?: unknown) =>
-  ({ data, error, response: new Response(null, { status }) }) as never;
 afterEach(() => vi.restoreAllMocks());
 
 it("reads cached model lists or explicitly refreshes them without a settings patch", async () => {
