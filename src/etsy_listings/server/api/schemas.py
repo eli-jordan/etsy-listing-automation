@@ -1060,20 +1060,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
 
 
-class BackupRefusal(ApiModel):
-    """Set-up's, create's and connect's refusals."""
-
-    kind: Literal["stale", "conflict", "invalid"]
-    """As a settings save's, plus ``conflict`` (409): a folder that holds
-    files or a repository's copy."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-    connect_from: str | None = None
-    """Create refused because this destination holds a repository's copy:
-    connect it instead."""
-
-
 class TemplatePositionImpactRequest(ApiModel):
     limits: dict[str, Any]
     """Candidate limits, shaped as ``template_positions`` in settings.yaml."""

@@ -12,7 +12,7 @@ import type {
   ShopSettings,
 } from "../../api/shop";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import * as backupApi from "../../api/backup";
+import { fakeBackup } from "../../test/backup";
 import * as pushApi from "../../api/push";
 import type { BackupStatus } from "../../api/backup";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
@@ -156,8 +156,8 @@ function Where() {
 
 /** The page at `/admin<search>`, under the shell's backup status. */
 function renderAdmin(search = "", backup: BackupStatus = OFF) {
-  vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backup);
-  vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
+  fakeBackup().getBackupStatus.mockResolvedValue(backup);
+  fakeBackup().getBackupHistory.mockResolvedValue([]);
   return renderAdminPage(search, <Where />);
 }
 

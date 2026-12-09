@@ -39,7 +39,8 @@ through. Core declares the category and never a code (ADR-0052).
 The detail is the refusal's message: a ``UserFacingError``'s message is the
 whole of what should reach a reader. A refusal that carries more than a
 sentence keeps ``detail`` and adds its extra beside it: a run conflict's
-``active_run``, a staging refusal's ``remedy``. A document save's refusal
+``active_run``, a staging refusal's ``remedy``, a backup refusal's
+``field_errors`` and ``connect_from``. A document save's refusal
 (:class:`SaveRefusal`) still answers itself, with :func:`refusal_status`.
 Starlette picks a handler by walking the exception's MRO, so a class answers as
 the first category among its bases."""
@@ -72,6 +73,18 @@ class StagingRefusal(Refusal):
     wrong, ``remedy`` what to do about it."""
 
     remedy: str
+
+
+class BackupRefusal(Refusal):
+    """A backup set-up's, create's or connect's refusal: a ``412`` when
+    settings.yaml changed since the page read it, a ``409`` for a folder that
+    holds files or a repository's copy, a ``422`` for an answer it refuses."""
+
+    field_errors: dict[str, str] = Field(default_factory=dict)
+    """The answers it refuses, keyed by field."""
+    connect_from: str | None = None
+    """Create refused because this destination holds a repository's copy:
+    connect it instead."""
 
 
 def run_conflict(active_run: str, detail: str) -> JSONResponse:

@@ -14,20 +14,14 @@ export type Refusal =
       connectFrom?: string;
     };
 
-type Body = Partial<components["schemas"]["BackupRefusal"]>;
+type Body = Partial<components["schemas"]["SaveRefusal"]>;
 
-const REFUSED = new Set<Body["kind"]>(["conflict", "invalid"]);
-
+/** A document save's refusal (`SaveRefusal`), or `null` for any other failure. */
 export function refusalOf(error: unknown): Refusal | null {
   const body = error as Body | undefined;
   const message = body?.message;
   if (typeof message !== "string") return null;
   if (body?.kind === "stale") return { kind: "stale", message };
-  if (!REFUSED.has(body?.kind)) return null;
-  return {
-    kind: "refused",
-    message,
-    fieldErrors: body?.field_errors ?? {},
-    ...(body?.connect_from && { connectFrom: body.connect_from }),
-  };
+  if (body?.kind !== "invalid") return null;
+  return { kind: "refused", message, fieldErrors: body.field_errors ?? {} };
 }

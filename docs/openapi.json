@@ -1225,7 +1225,7 @@
         "type": "object"
       },
       "BackupRefusal": {
-        "description": "Set-up's, create's and connect's refusals.",
+        "description": "A backup set-up's, create's or connect's refusal: a ``412`` when\nsettings.yaml changed since the page read it, a ``409`` for a folder that\nholds files or a repository's copy, a ``422`` for an answer it refuses.",
         "properties": {
           "connect_from": {
             "anyOf": [
@@ -1236,8 +1236,11 @@
                 "type": "null"
               }
             ],
-            "description": "Create refused because this destination holds a repository's copy:\nconnect it instead.",
             "title": "Connect From"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
           },
           "field_errors": {
             "additionalProperties": {
@@ -1245,25 +1248,10 @@
             },
             "title": "Field Errors",
             "type": "object"
-          },
-          "kind": {
-            "description": "As a settings save's, plus ``conflict`` (409): a folder that holds\nfiles or a repository's copy.",
-            "enum": [
-              "stale",
-              "conflict",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
           }
         },
         "required": [
-          "kind",
-          "message"
+          "detail"
         ],
         "title": "BackupRefusal",
         "type": "object"

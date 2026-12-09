@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { type BackupStatus, getBackupStatus } from "../api/backup";
+import type { BackupStatus } from "../api/backup";
+import { client, dataOf } from "../api/client";
 import { errorMessage } from "../errors";
 import { type BackupView, backupView } from "./backupAttention";
 import { becameVisible, queryClient, useData } from "./query";
@@ -36,7 +37,7 @@ function busy(status: BackupStatus | undefined): boolean {
 export function useBackupStatus({ polls = false } = {}): BackupStatusSource {
   const read = useData<BackupStatus>({
     queryKey,
-    queryFn: getBackupStatus,
+    queryFn: () => dataOf(client.GET("/api/backup")),
     refetchOnMount: polls,
     refetchInterval: polls && ((query) => (busy(query.state.data) ? FAST_POLL_MS : SLOW_POLL_MS)),
     refetchIntervalInBackground: false,

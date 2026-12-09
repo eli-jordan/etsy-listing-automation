@@ -11,6 +11,8 @@ interface Extras {
   activeRun?: string | null;
   /** On an upload refused before staging, what to do about it. */
   remedy?: string | null;
+  /** On a backup repository Create refused, the destination holding its copy: connect it. */
+  connectFrom?: string | null;
 }
 
 /** Why a call to the server failed: its status, the server's sentence for the seller
@@ -19,6 +21,7 @@ export class ApiError extends Error {
   readonly fieldErrors: Record<string, string>;
   readonly activeRun: string | null;
   readonly remedy: string | null;
+  readonly connectFrom: string | null;
 
   constructor(
     readonly status: number,
@@ -30,6 +33,7 @@ export class ApiError extends Error {
     this.fieldErrors = extras.fieldErrors ?? {};
     this.activeRun = extras.activeRun ?? null;
     this.remedy = extras.remedy ?? null;
+    this.connectFrom = extras.connectFrom ?? null;
   }
 
   /** The failure a response with a failing status stands for. */
@@ -43,6 +47,7 @@ export class ApiError extends Error {
         fieldErrors: isRecord(body?.field_errors) ? stringValues(body.field_errors) : {},
         activeRun: text("active_run"),
         remedy: text("remedy"),
+        connectFrom: text("connect_from"),
       },
     );
   }

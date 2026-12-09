@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  type BackupSnapshots,
-  getBackupSnapshots,
-  type RestoreStatus,
-  startRestore,
-  stopRestore,
-} from "../../../api/backup";
+import { type BackupSnapshots, type RestoreStatus, startRestore } from "../../../api/backup";
+import { client, dataOf } from "../../../api/client";
 import type { BackupsOn } from "../../../shell/backupAttention";
 import type { SubmitFailure } from "./backupText";
 import { errorMessage } from "../../../errors";
@@ -25,7 +20,7 @@ export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
   useEffect(() => {
     if (!picking) return;
     let active = true;
-    getBackupSnapshots().then(
+    dataOf(client.GET("/api/backup/snapshots")).then(
       (found) => active && setChoices(found),
       (e: unknown) => active && setError(errorMessage(e, "Could not read the backups")),
     );
@@ -60,7 +55,7 @@ export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
     },
     stop() {
       setDialogOpen(false);
-      stopRestore().then(refresh, (e: unknown) =>
+      dataOf(client.POST("/api/backup/restore/stop")).then(refresh, (e: unknown) =>
         setError(errorMessage(e, "Could not stop the restore")),
       );
     },
