@@ -84,9 +84,6 @@
   color: var(--color-neutral-700);
   margin: 0;
 }
-.mg-wide {
-  width: 100%;
-}
 .mg-frame .realism__pass {
   gap: var(--space-1);
 }

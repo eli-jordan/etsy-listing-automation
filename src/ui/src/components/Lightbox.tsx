@@ -90,8 +90,8 @@ export function Lightbox({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="lightbox__bar">
-        <span className="lightbox__label">{item.label}</span>
+      <div className="flex items-center gap-2 py-2 px-3 text-bg font-body text-[12px] phone:flex-wrap phone:gap-y-1 phone:pt-[calc(var(--space-2)+env(safe-area-inset-top,_0px))] phone-landscape:p-[var(--space-1)_max(var(--space-3),_env(safe-area-inset-right,_0px))_var(--space-1)_max(var(--space-3),_env(safe-area-inset-left,_0px))]">
+        <span className="font-semibold">{item.label}</span>
         {items.length > 1 && (
           <span className="lightbox__count">{`${index + 1} / ${items.length}`}</span>
         )}

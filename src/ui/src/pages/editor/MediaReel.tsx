@@ -77,15 +77,19 @@ export function MediaReel({
 
   return (
     <div className="reel">
-      <div className="reel__head">
-        <span className="reel__title">Listing gallery</span>
-        <span className="reel__count">
+      <div className="flex items-baseline gap-2 flex-wrap mb-2 phone:items-center">
+        <span className="text-[10px] font-bold tracking-[0.09em] uppercase text-ink-60">
+          Listing gallery
+        </span>
+        <span className="text-[11px] text-ink-55">
           {images} of {MAX_IMAGES} images
         </span>
-        <span className="reel__count">
+        <span className="text-[11px] text-ink-55">
           {videos} of {MAX_VIDEOS} videos
         </span>
-        <span className="reel__hint">{reelHint(images, phone)}</span>
+        <span className="ml-auto text-[10.5px] text-ink-48 phone:[flex-basis:100%] phone:[order:5]">
+          {reelHint(images, phone)}
+        </span>
         {onAdd !== undefined && (
           <button type="button" className="btn btn-primary reel__add" onClick={onAdd}>
             <PlusIcon weight="bold" aria-hidden="true" />
@@ -168,7 +172,7 @@ function tilePicker(
       choice={entry.sample ?? null}
       samples={samples}
       scene={mediaLabel(entry)}
-      className="rtile__sample"
+      className="block w-full min-h-[24px] mt-[3px] py-[1px] px-[4px] text-[10.5px] phone:min-h-[36px] phone:text-[13px]"
       onChoose={onChoose}
     />
   );
@@ -396,7 +400,7 @@ function ReelTile({
           </span>
         )}
         <span
-          className="rtile__x"
+          className="absolute bottom-[5px] right-[5px] size-[19px] rounded-sm [background:color-mix(in_srgb,_var(--color-neutral-900)_78%,_transparent)] text-bg text-[12px] leading-none flex items-center justify-center cursor-pointer phone:hidden"
           role="button"
           aria-label={`Remove ${label}`}
           // The × sits inside the face, which points the preview at it -- so
@@ -414,7 +418,9 @@ function ReelTile({
           <span className="rtile__first rtile__first--featured">Featured · shown 2nd</span>
         )}
       </div>
-      <span className="rtile__label">{label}</span>
+      <span className="block mt-[4px] text-[10.5px] leading-[1.25] text-center text-ink-62">
+        {label}
+      </span>
       {picker}
     </div>
   );

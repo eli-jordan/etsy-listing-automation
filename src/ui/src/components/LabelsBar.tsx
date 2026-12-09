@@ -50,9 +50,9 @@ function AddLabel({
   };
 
   return (
-    <div className="label-bar__combo">
+    <div className="relative">
       <input
-        className="input label-bar__input"
+        className="input w-[200px] py-[4px] text-[13px]"
         autoFocus
         aria-label="Add a label"
         placeholder="Add a label…"
@@ -66,7 +66,7 @@ function AddLabel({
         }}
       />
       {(shown.length > 0 || isNew) && (
-        <div className="label-bar__menu">
+        <div className="absolute top-[calc(100%+4px)] left-0 z-20 w-[220px] p-1 rounded-md bg-neutral-100 [box-shadow:var(--shadow-lg)]">
           <div role="listbox" aria-label="Label suggestions">
             {shown.map((label) => (
               <Option key={label} onPick={() => onAdd(label)}>
@@ -75,7 +75,7 @@ function AddLabel({
             ))}
             {creatable && (
               <Option onPick={() => onAdd(term)}>
-                <PlusIcon className="label-bar__icon" /> Create “{term}”
+                <PlusIcon className="size-[14px] flex-none" /> Create “{term}”
               </Option>
             )}
           </div>
@@ -116,8 +116,12 @@ export function LabelsBar({
   };
 
   return (
-    <div className="label-bar" role="group" aria-label="Labels">
-      <span className="label-bar__title">Labels</span>
+    <div
+      className="flex flex-wrap items-center gap-2 min-h-[34px] mb-3 phone:flex-wrap phone:gap-y-2"
+      role="group"
+      aria-label="Labels"
+    >
+      <span className="text-[13px] font-semibold">Labels</span>
       {saved.map((label) => (
         <span key={label} className="tag tag-neutral label-bar__chip">
           {label}
@@ -150,7 +154,7 @@ export function LabelsBar({
           title={full ? LABEL_CAP_MESSAGE : undefined}
           onClick={() => setAdding(true)}
         >
-          <PlusIcon className="label-bar__icon" /> Add label
+          <PlusIcon className="size-[14px] flex-none" /> Add label
         </button>
       )}
       {full && <span className="app__meta">{LABEL_CAP_MESSAGE}</span>}

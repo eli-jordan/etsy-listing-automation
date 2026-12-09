@@ -115,7 +115,7 @@ export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeCh
         onValue={(strength) => onDisplaceChange({ ...displace, strength })}
       />
 
-      <hr className="realism__divider" />
+      <hr className="[border:0] h-[1px] bg-divider my-1 mx-0 w-full" />
 
       <Pass
         id="realism-shading"

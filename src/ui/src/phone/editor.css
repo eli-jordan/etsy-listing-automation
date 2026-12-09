@@ -73,12 +73,6 @@
     flex-wrap: wrap;
   }
 
-  .page-head__name {
-    width: 100%;
-    min-width: 0;
-    font-size: 18px;
-  }
-
   .page-head--editor > .status-tag,
   .page-head--editor > .page-head__meta,
   .page-head--editor > .aiflow,
@@ -142,17 +136,6 @@
   .head-more:active,
   .head-more[aria-expanded="true"] {
     background: var(--color-neutral-200);
-  }
-
-  /* — the issues banner: a one-line summary that unfolds — */
-  .issues__head {
-    align-items: center;
-    flex-wrap: nowrap;
-    margin-bottom: 0;
-  }
-
-  .issues__when {
-    display: none;
   }
 
   .issues__toggle {
@@ -248,11 +231,6 @@
     margin-top: var(--space-2);
   }
 
-  /* — the artwork card: compact, and tapped anywhere to change — */
-  .design-strip__shirts {
-    padding: 4px;
-  }
-
   .design-strip .shirt-thumb {
     width: 52px;
   }
@@ -272,11 +250,6 @@
 
   .design-row--slot .design-row__change {
     min-height: 28px;
-  }
-
-  /* Dropping a file is a desktop gesture: upload is in the slot's panel. */
-  .design-strip__hint {
-    display: none;
   }
 
   .design-strip__foot {
@@ -379,10 +352,6 @@
     padding-block: 4px;
   }
 
-  .color-row__text {
-    align-self: stretch;
-  }
-
   .color-row__chip {
     width: 34px;
     height: 34px;
@@ -414,11 +383,6 @@
     min-height: 36px;
   }
 
-  /* — Pricing — */
-  .price-table__input {
-    min-height: 44px;
-  }
-
   /* — Listing Images: the gallery first, Add media a sheet — */
   .images-right > .reel {
     order: -1;
@@ -447,15 +411,6 @@
     max-height: 100%;
   }
 
-  .reel__head {
-    align-items: center;
-  }
-
-  .reel__hint {
-    flex-basis: 100%;
-    order: 5;
-  }
-
   .reel__add {
     margin-left: auto;
     min-height: 40px;
@@ -469,18 +424,6 @@
     width: 100%;
     height: auto;
     aspect-ratio: 1;
-  }
-
-  /* A finger-sized picker: the tile's label sits above it. */
-  .rtile__sample {
-    min-height: 36px;
-    font-size: 13px;
-  }
-
-  /* Too small for a finger, and under the tile's labels: a phone removes
-     from the selected tile's bar under the reel. */
-  .rtile__x {
-    display: none;
   }
 
   /* Stays on screen above the tab bar while the reel scrolls, so the tile
@@ -778,12 +721,6 @@
     z-index: 70;
   }
 
-  .lightbox__bar {
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
-    padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
-  }
-
   .lightbox__actions button {
     min-width: 40px;
     min-height: 40px;
@@ -1057,12 +994,6 @@
 
   .reel-moves__remove {
     margin-left: 0;
-  }
-
-  /* — the lightbox: a slimmer bar, and both kept clear of the notch — */
-  .lightbox__bar {
-    padding: var(--space-1) max(var(--space-3), env(safe-area-inset-right, 0px)) var(--space-1)
-      max(var(--space-3), env(safe-area-inset-left, 0px));
   }
 
   .lightbox__stage {
