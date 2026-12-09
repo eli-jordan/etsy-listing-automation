@@ -160,7 +160,7 @@ def test_a_listing_deployed_as_its_kind_cannot_switch(
 
     custom = _switch(page).get_by_role("radio", name="Designed per order")
     assert custom.is_disabled()
-    reason = page.locator(".design-source__hint")
+    reason = page.locator(".design-source .hint")
     assert "Make a new listing to design per order" in reason.inner_text()
     assert "Make a new listing" in (custom.get_attribute("title") or "")
 
