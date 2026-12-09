@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useRef, useState } from "react";
@@ -13,7 +12,7 @@ import { CommonCopyPicker } from "../CommonCopyPicker";
 import { insertAtCaret, isEdited, isShopDefault, pickerItems, WHEN } from "./model";
 import { MessageHead } from "./MessageParts";
 import { MessagePreview } from "./MessagePreview";
-import type { BuyerMessages, SaveState } from "./useBuyerMessages";
+import type { BuyerMessages, SaveState as SaveStage } from "./useBuyerMessages";
 import {
   PANE,
   EDITOR,
@@ -26,7 +25,7 @@ import {
   SOURCE,
   SOURCE_LABEL,
 } from "./ui";
-import { Spinner } from "../../../components/ui/Spinner";
+import { SaveState } from "../../../components/ui/SaveState";
 import { ErrorText } from "../../../components/ui/ErrorText";
 
 /** A file other listings share, or the shop default, in Edit. */
@@ -37,7 +36,6 @@ const CHIP_BASE =
 const CHIP = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)] text-accent-800 [background:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[background:color-mix(in_srgb,var(--color-accent)_18%,transparent)]`;
 const CHIP_QUESTION = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent-2)_70%,transparent)] text-accent-2-800 [background:var(--color-accent-2-100)] hover:[background:var(--color-accent-2-200)]`;
 const CHIPS_LABEL = "mr-[2px] text-sm font-semibold text-ink-soft";
-const SAVE = "ml-auto inline-flex items-center gap-[5px] text-sm font-semibold";
 
 const OWN_TEXT = {
   title: "Written for this listing",
@@ -241,7 +239,7 @@ function EditorFoot({
   onUseDefault,
 }: {
   file: MessageFile | undefined;
-  save: SaveState;
+  save: SaveStage;
   onUseDefault: () => void;
 }) {
   return (
@@ -256,41 +254,14 @@ function EditorFoot({
           </button>
         </>
       )}
-      <SaveTag state={save} />
+      <SaveState
+        status={
+          save.kind === "unsaved"
+            ? { kind: "unsaved", note: "Saves when you leave the text" }
+            : save
+        }
+        className="ml-auto"
+      />
     </div>
   );
-}
-
-function SaveTag({ state }: { state: SaveState }) {
-  switch (state.kind) {
-    case "saving":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-soft`} role="status">
-          <Spinner /> Saving…
-        </span>
-      );
-    case "saved":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-accent-2-700`} role="status">
-          <CheckCircleIcon size={14} /> Saved
-        </span>
-      );
-    case "unsaved":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-soft`} role="status">
-          Saves when you leave the text
-        </span>
-      );
-    case "error":
-      return (
-        <span
-          className={`${SAVE} whitespace-normal text-danger [overflow-wrap:anywhere]`}
-          role="alert"
-        >
-          {state.message}
-        </span>
-      );
-    default:
-      return <span role="status" />;
-  }
 }

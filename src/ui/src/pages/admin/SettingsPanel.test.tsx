@@ -259,7 +259,10 @@ it("retains refused field edits, keeps other controls usable, and retries networ
   const slider = await screen.findByRole("slider", { name: "Listings drafted at once" });
   fireEvent.change(slider, { target: { value: "3" } });
   fireEvent.blur(slider);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Choose 1–8");
+  const alerts = await screen.findAllByRole("alert");
+  expect(alerts.map((alert) => alert.textContent)).toContainEqual(
+    expect.stringContaining("Choose 1–8"),
+  );
   expect(slider).toHaveValue("3");
   expect(
     screen.getByRole("separator", { name: "Between Reviews and Favourites per day" }),

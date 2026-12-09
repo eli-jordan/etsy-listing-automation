@@ -1,4 +1,3 @@
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useRef, useState } from "react";
 import type {
@@ -11,6 +10,7 @@ import { ROWS, toDraft, toLimits } from "./templateLimits";
 import { Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_VALUE } from "./Range";
 import { Alert } from "../../components/ui/Alert";
+import { SaveState } from "../../components/ui/SaveState";
 
 const FOOT_BUTTON = "phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center";
 
@@ -69,14 +69,7 @@ export function TemplatePositions({
       title="Template positions"
       titleRef={title}
       lede="How far a listing may move the design away from a mockup template's own box. Mockups only: Printify always prints centred at full size, so keep these small enough that the photo stays honest."
-      aside={
-        shown &&
-        !changed && (
-          <span className="adm-save adm-save--ok">
-            <CheckCircleIcon size={14} /> Saved
-          </span>
-        )
-      }
+      aside={shown && !changed && <SaveState status={{ kind: "saved" }} />}
     >
       {ROWS.map((row) => (
         <div

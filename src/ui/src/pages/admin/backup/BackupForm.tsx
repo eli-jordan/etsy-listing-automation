@@ -32,6 +32,7 @@ import {
 } from "./ui";
 import { Spinner } from "../../../components/ui/Spinner";
 import { ErrorText } from "../../../components/ui/ErrorText";
+import { SaveState } from "../../../components/ui/SaveState";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -102,11 +103,7 @@ export function BackupForm({
       title={create ? "Set up backups" : "Backup settings"}
       lede="Saved to the backup block in settings.yaml. The password goes in the workspace's .env file, never in settings.yaml."
     >
-      {savedNote && (
-        <div className="adm-save adm-save--ok mb-3" role="status">
-          {savedNote}
-        </div>
-      )}
+      {savedNote && <SaveState status={{ kind: "saved", note: savedNote }} className="mb-3" />}
       <div className="grid gap-4">
         <Field
           label="Backup storage folder"

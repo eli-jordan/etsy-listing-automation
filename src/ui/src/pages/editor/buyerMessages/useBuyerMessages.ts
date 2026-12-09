@@ -14,13 +14,10 @@ import {
 import type { ListingDetail } from "../../../types";
 import { EMPTY_CUSTOM } from "../perOrder";
 import { type Named, type Source, sourceOf, usedBy, withSource, without } from "./model";
+import type { SaveStatus } from "../../../components/ui/SaveState";
 
-export type SaveState =
-  | { kind: "idle" }
-  | { kind: "unsaved" }
-  | { kind: "saving" }
-  | { kind: "saved" }
-  | { kind: "error"; message: string };
+/** Where the open message's save stands; `unsaved` waits for the text to lose focus. */
+export type SaveState = Exclude<SaveStatus, { kind: "conflict" }>;
 
 const IDLE: SaveState = { kind: "idle" };
 

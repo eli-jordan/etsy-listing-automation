@@ -29,7 +29,6 @@ import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
 import { useShopSettings } from "./useShopSettings";
-import "./admin.css";
 import { Alert } from "../../components/ui/Alert";
 
 export function AdminPage() {
@@ -222,9 +221,9 @@ function PhoneSaveToast({
   else if (status.kind === "conflict")
     body = (
       <>
-        <span className="adm-save adm-save--error" role="status">
-          <WarningIcon size={14} /> shop.yaml changed on disk. Nothing was overwritten.
-        </span>
+        <SaveState
+          status={{ kind: "error", message: "shop.yaml changed on disk. Nothing was overwritten." }}
+        />
         <button type="button" className="btn btn-secondary" onClick={onReload}>
           Reload shop.yaml
         </button>
