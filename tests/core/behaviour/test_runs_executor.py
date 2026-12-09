@@ -6,6 +6,7 @@ covers the HTTP surface; this is the thread underneath it).
 
 from __future__ import annotations
 
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,8 @@ from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import copy_listing
+from tests.support.builders import copy_listing, edit_listing, set_copy, set_shop_id
+from tests.support.pipeline import at_print_area
 
 
 def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
@@ -75,8 +77,6 @@ def test_stop_wakes_an_idle_worker_instead_of_waiting_out_its_poll(
     # Every server shutdown (and every TestClient test) stops the executor.
     # The worker's poll is stretched to a minute, so only a stop that wakes
     # it returns within the join below.
-    import threading
-
     registry = RunRegistry()
     poll = registry.dequeue
     monkeypatch.setattr(registry, "dequeue", lambda *, timeout: poll(timeout=60))
@@ -279,9 +279,6 @@ def test_a_defect_ends_the_run_failed_with_the_generic_message(
     this points printify at a shop id and lets the product stage's `desired()`
     reach the catalog and blow up with something that is not a
     `UserFacingError` -- exactly the shape decision 5 exists for."""
-    from tests.support.builders import set_copy, set_shop_id
-    from tests.support.pipeline import at_print_area
-
     set_shop_id(workspace_root, 28819281)
     set_copy(workspace_root, title="Take a Hike", description="A shirt for walking.")
     at_print_area(workspace_root)
@@ -337,8 +334,6 @@ def test_a_retract_only_plan_run_never_enters_previewing(
     """A ``deleted`` listing's plan walks the retract stage only -- there is no
     render state to ask for a preview, so
     ``needs_preview`` must answer false rather than raising."""
-    from tests.support.builders import edit_listing
-
     edit_listing(workspace_root, LISTING, lifecycle="deleted")
     run = _create(executor, "plan", [LISTING])
 

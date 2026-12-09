@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from PIL import Image
 
 from etsy_listings.core.application.mockup_templates import (
@@ -46,6 +47,7 @@ from etsy_listings.core.render.config import (
     DisplaceConfig,
     MultipleTemplate,
     Point,
+    PreparationRequiredError,
     RenderConfig,
     ShadeConfig,
     SingleTemplate,
@@ -53,6 +55,8 @@ from etsy_listings.core.render.config import (
 from etsy_listings.core.render.io import load_design, load_template_base
 from etsy_listings.core.workspace.template_state import TemplateConfigMissingError
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
+
+from tests.support.marigold import marigold_template
 
 BOX = (Point(x=0, y=0), Point(x=100, y=0), Point(x=100, y=100), Point(x=0, y=100))
 
@@ -74,10 +78,6 @@ def _folder(
 
 
 def test_unsaved_preview_without_an_explicit_renderer_keeps_marigold_refusal(workspace_root):
-    from etsy_listings.core.render.config import PreparationRequiredError
-
-    from tests.support.marigold import marigold_template
-
     workspace = marigold_template(workspace_root)
     with pytest.raises(PreparationRequiredError, match="Marigold maps are required"):
         unsaved_preview(
@@ -464,8 +464,6 @@ _POSITION = {
 
 def _positioned(workspace: Workspace, name: str, positions: object, **extra: object) -> None:
     """A copy of the fixture listing holding ``positions``, as the editor writes them."""
-    import yaml
-
     document = yaml.safe_load(workspace.listing_file("take-a-hike").read_text(encoding="utf-8"))
     document.update(template_positions=positions, **extra)
     path = workspace.listing_file(name)
