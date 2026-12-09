@@ -18,6 +18,12 @@ export function refusal(status: number, detail: string): Response {
   return Response.json({ detail }, { status });
 }
 
+/** Gives every answer the fake server has sent a few real ticks to reach the code that asked,
+ * for a test that checks a late answer changed nothing. */
+export async function delivered(): Promise<void> {
+  for (let tick = 0; tick < 5; tick++) await new Promise((done) => setTimeout(done, 0));
+}
+
 /** A request the fake server took (its path as sent, still encoded), with
  * its JSON or form body read. */
 export interface Taken {

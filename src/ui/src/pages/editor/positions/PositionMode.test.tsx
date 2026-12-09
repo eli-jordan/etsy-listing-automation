@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../../api/calibrator";
+import { fakeCalibrator } from "../../../test/calibrator";
 import * as listingsApi from "../../../api/listings";
 import * as preparationApi from "../../../api/preparation";
 import { serveSettings, workspaceSettings } from "../../../test/settings";
@@ -113,7 +114,7 @@ beforeEach(() => {
   vi.mocked(createLiveRenderer).mockReturnValue(null);
   vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
   vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([]);
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
+  fakeCalibrator().listTemplates.mockResolvedValue([
     summary("folded"),
     summary("pair"),
     summary("glossy"),

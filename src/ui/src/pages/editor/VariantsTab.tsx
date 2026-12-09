@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { getTemplateSwatch } from "../../api/calibrator";
+import { client, dataOf } from "../../api/client";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import {
   designLibraryQuery,
@@ -113,8 +113,12 @@ export function VariantsTab({
       queryKey: ["swatches", template, colourNames],
       queryFn: async () => {
         const fetches = colourNames.map((colour) =>
-          getTemplateSwatch(template ?? "", colour)
-            .then((hex) => [colour, hex] as const)
+          dataOf(
+            client.GET("/api/templates/{name}/swatch", {
+              params: { path: { name: template ?? "" }, query: { colour } },
+            }),
+          )
+            .then(({ hex }) => [colour, hex] as const)
             .catch(() => null),
         );
         return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));

@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ListingDesignSummary } from "../types";
 import { $api, apiQuery } from "./client";
-import { listDesigns, listTemplates } from "./calibrator";
 import {
   getWorkspace,
   listEtsySections,
@@ -13,16 +12,10 @@ import {
 /* The queries more than one component reads, so they share one key and one load. Each calls
    its API function when it runs, so a test that spies on one is heard. */
 
-export const templatesQuery = queryOptions({
-  queryKey: ["templates"],
-  queryFn: () => listTemplates(),
-});
+export const templatesQuery = apiQuery($api.queryOptions("get", "/api/templates"));
 
 /** The calibrator's test designs. */
-export const testDesignsQuery = queryOptions({
-  queryKey: ["test-designs"],
-  queryFn: () => listDesigns(),
-});
+export const testDesignsQuery = apiQuery($api.queryOptions("get", "/api/designs"));
 
 export const garmentProfilesQuery = queryOptions({
   queryKey: ["garment-profiles"],

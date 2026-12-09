@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../api/calibrator";
+import { fakeCalibrator } from "../../test/calibrator";
 import * as listingsApi from "../../api/listings";
 import { DesignSelect } from "./DesignSelect";
 
@@ -29,7 +30,7 @@ describe("DesignSelect previewing a listing template", () => {
   ];
 
   beforeEach(() => {
-    vi.spyOn(calibrator, "listDesigns").mockResolvedValue(TEST_DESIGNS);
+    fakeCalibrator().listDesigns.mockResolvedValue(TEST_DESIGNS);
   });
 
   it("says it is only a preview, and names the test design", async () => {
