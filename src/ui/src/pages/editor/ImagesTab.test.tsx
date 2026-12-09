@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
 import * as listingsApi from "../../api/listings";
-import * as templatesApi from "../../api/listingTemplates";
+import { fakeListingTemplates } from "../../test/listingTemplates";
 import type { ListingDetail, MediaFileSummary, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
 import { listingDetail } from "../../test/listings";
@@ -575,7 +575,7 @@ describe("ImagesTab's full-size carousel", () => {
   it("previews a listing template with its preview design and lists its own files", async () => {
     /* UI doc §3: the tab is the listing's, unchanged; what differs is the
        artwork it composites and whose `./` files it offers. */
-    const own = vi.spyOn(templatesApi, "listListingTemplateMediaFiles").mockResolvedValue([]);
+    const own = fakeListingTemplates().listListingTemplateMediaFiles.mockResolvedValue([]);
     const { container } = renderTab(
       { ...REEL, name: "heavyweight-tee", design: {} },
       {

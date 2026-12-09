@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listCommonMedia, listListingMediaFiles, listingSceneArtworkUrl } from "../../api/listings";
-import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
+import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
@@ -123,7 +123,11 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     queryKey: ["media-files", directoryKind, directoryName],
     queryFn: () =>
       directoryKind === "listing-template"
-        ? listListingTemplateMediaFiles(directoryName ?? "")
+        ? dataOf(
+            client.GET("/api/listing-templates/{template}/media-files", {
+              params: { path: { template: directoryName ?? "" } },
+            }),
+          )
         : listListingMediaFiles(directoryName ?? ""),
     enabled: directoryName !== null,
   });

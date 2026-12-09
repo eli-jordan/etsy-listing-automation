@@ -13,7 +13,7 @@ import type {
 } from "../../api/shop";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { fakeBackup } from "../../test/backup";
-import * as pushApi from "../../api/push";
+import { pushServer } from "../../test/push";
 import type { BackupStatus } from "../../api/backup";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
@@ -253,7 +253,7 @@ describe("Admin sections in the address", () => {
 
 describe("Notifications in the Admin nav", () => {
   it("is the first Settings item, opening the section", async () => {
-    vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
+    pushServer().getPush.mockResolvedValue({ public_key: "BKey", devices: [] });
     renderAdmin();
     await screen.findByRole("heading", { name: "Connected shops" });
     const links = screen.getAllByRole("link").map((link) => link.textContent?.trim());

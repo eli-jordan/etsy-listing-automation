@@ -1,8 +1,5 @@
-import {
-  createListingTemplate,
-  putListingTemplate,
-  renameListingTemplate,
-} from "../../api/listingTemplates";
+import { client, dataOf } from "../../api/client";
+import { createListingTemplate, templatePath } from "../../api/listingTemplates";
 import type { AutosaveTransport, SaveOutcome } from "../../hooks/listingAutosave";
 import type {
   ListingDetail,
@@ -88,7 +85,17 @@ export function listingTemplateTransport(source: ListingTemplateSource | null): 
       if (source === null) throw new Error("a listing template is only created from a source");
       return outcome(await createListingTemplate(name, source, candidate));
     },
-    save: async (name, _patch, candidate) => outcome(await putListingTemplate(name, candidate)),
-    rename: async (from, to) => templateAsListing(await renameListingTemplate(from, to)),
+    save: async (name, _patch, body) =>
+      outcome(
+        await dataOf(client.PUT("/api/listing-templates/{name}", { ...templatePath(name), body })),
+      ),
+    rename: async (from, to) => {
+      const body = { new_name: to };
+      const call = client.POST("/api/listing-templates/{name}/rename", {
+        ...templatePath(from),
+        body,
+      });
+      return templateAsListing(await dataOf(call));
+    },
   };
 }
