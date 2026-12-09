@@ -7,7 +7,8 @@ import { queryClient, useData } from "../shell/query";
 import { WRITTEN, WriteLoop } from "./writeLoop";
 
 export type FieldErrors = Partial<Record<string, string>>;
-export type RefusedValue<T> = { value: T; attempt: number };
+/** The leaves of a field its newest refused save carried, as a patch, and that save's number. */
+export type Refused<C> = { patch: Partial<C>; attempt: number };
 export type FileSave<T> = { kind: "saved"; file: T } | Refusal;
 
 type Changes = Record<string, unknown>;
@@ -159,14 +160,14 @@ class SettingsWrites<T extends { revision: string }, C extends Changes> {
   writeOutside = <R>(write: (revision: string) => Promise<R>) =>
     this.after(() => write(this.revision ?? ""));
 
-  refusal = <K extends keyof C & string>(field: K): RefusedValue<C[K]> | null => {
+  refusal = (field: keyof C & string): Refused<C> | null => {
     const held = [...this.failed].filter(
       ([path, { refusal }]) => refusal !== null && (path === field || answers(path, field)),
     );
     if (held.length === 0) return null;
-    const value = patchOf(held.map(([path, { value }]) => [path, value]))[field];
+    const patch = patchOf(held.map(([path, { value }]) => [path, value])) as Partial<C>;
     const attempt = Math.max(...held.map(([, failure]) => failure.refusal ?? 0));
-    return { value: value as C[K], attempt };
+    return { patch, attempt };
   };
 
   /** Forgets a failure of these leaves; a queued write still goes. */
