@@ -3,7 +3,8 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctagon";
 import { type ReactNode, useRef, useState } from "react";
-import type { SaveOutcome, ShopChanges, ShopField, ShopSettings } from "../../api/shop";
+import type { ShopChanges, ShopField, ShopSettings } from "../../api/shop";
+import type { FieldErrors, FileSave, RefusedValue } from "../../hooks/useSettingsFile";
 import { Info, type InfoState } from "./Info";
 import {
   CREATE_LINKS,
@@ -21,11 +22,10 @@ import {
   WHO_MADE,
 } from "./shopFields";
 import type { useShopLookups } from "./useShopLookups";
-import type { FieldErrors } from "./useShopSettings";
-import type { RefusedValue } from "./useSaveQueue";
 import { DISCOVERY, Panel, SELECT } from "./Panel";
 
 type Lookups = ReturnType<typeof useShopLookups>;
+type SaveOutcome = FileSave<ShopSettings>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
 type Answer = "saved" | "unchanged" | "refused" | "unconfirmed";
 type CommitOptions = { unchanged?: boolean };
