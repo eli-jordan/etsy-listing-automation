@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { mergeChanges, type Changes } from "./settingsChanges";
 import { useWorkspaceSettings } from "./useWorkspaceSettings";
-import type { SaveStatus } from "./useSaveQueue";
+import { SaveState } from "../../components/ui/SaveState";
 import { MarketWeights } from "./MarketWeights";
 import { AiSettingsSections } from "./AiTimeLimits";
 import { TemplatePositions } from "./TemplatePositions";
@@ -10,7 +9,6 @@ import { CustomDesignsSettings } from "./CustomDesigns";
 import { NotificationsSection } from "./NotificationsSection";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
-import type { SettingsChanges } from "../../api/workspaceSettings";
 import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
 
@@ -19,8 +17,6 @@ const FIELDS = "m-0 min-w-0 p-0 [border:0] [background:none] disabled:opacity-55
 const NOTICE_TEXT = "min-w-[min(20rem,100%)] flex-1 [overflow-wrap:anywhere] whitespace-pre-line";
 
 export type SettingsSection = "notifications" | "ai" | "rendering" | "custom" | "backup";
-
-type MergedKey = "custom_designs" | "notifications";
 
 export function SettingsPanel({
   section = "ai",
@@ -33,18 +29,6 @@ export function SettingsPanel({
 }) {
   const state = useWorkspaceSettings();
   const { settings, status } = state;
-  // Every Custom designs (or Notifications) field saves under its section's one key, and the
-  // save queue keeps only the newest save per key: each save carries every field of that
-  // section changed since the panel loaded, so a failed earlier one rides along and Retry
-  // replays it too.
-  const held = useRef<Partial<Record<MergedKey, { version: number; changes: Changes }>>>({});
-  const saveMerged = (key: MergedKey, changes: Changes) => {
-    const prior = held.current[key];
-    const since = prior?.version === state.loadedVersion ? prior.changes : {};
-    const merged = mergeChanges(since, changes);
-    held.current[key] = { version: state.loadedVersion, changes: merged };
-    state.save({ [key]: merged } as SettingsChanges);
-  };
   // Outlives BackupSection, which the reload after set-up remounts.
   const [connected, setConnected] = useState<BackupConnected | null>(null);
   if (state.loadError)
@@ -82,22 +66,11 @@ export function SettingsPanel({
         </div>
       )}
       <div
-        role="status"
         hidden={section === "backup"}
-        className={
-          status.kind === "error" ? "adm-warn flex-wrap" : "adm-save absolute top-4 right-6"
-        }
+        className={status.kind === "error" ? "adm-warn flex-wrap" : "absolute top-4 right-6"}
       >
-        {status.kind === "error" && <WarningIcon size={20} />}
-        <span className={status.kind === "error" ? NOTICE_TEXT : undefined}>
-          {statusText(status)}
-        </span>
+        <SaveState status={status} onRetry={state.retry} />
       </div>
-      {status.kind === "error" && section !== "backup" && (
-        <button className="btn btn-secondary" onClick={state.retry}>
-          Retry save
-        </button>
-      )}
       <fieldset disabled={state.locked} className={FIELDS} hidden={section !== "ai"}>
         <AiSettingsSections
           key={`ai-${state.loadedVersion}`}
@@ -112,9 +85,7 @@ export function SettingsPanel({
           initial={settings.concurrency}
           onSave={(concurrency) => state.save({ concurrency })}
         />
-        {state.fieldErrors["batch_ai.concurrency"] && (
-          <p role="alert">{state.fieldErrors["batch_ai.concurrency"]}</p>
-        )}
+        {state.fieldErrors.concurrency && <p role="alert">{state.fieldErrors.concurrency}</p>}
         <MarketWeights
           key={`market-${state.loadedVersion}`}
           weights={settings.weights}
@@ -123,7 +94,7 @@ export function SettingsPanel({
           onSave={(weights) => state.save({ weights })}
         />
         {Object.entries(state.fieldErrors)
-          .filter(([key]) => key.startsWith("market_seo"))
+          .filter(([key]) => key.startsWith("weights"))
           .map(([key, message]) => (
             <p role="alert" key={key}>
               {key}: {message}
@@ -143,7 +114,7 @@ export function SettingsPanel({
           key={`notifications-${state.loadedVersion}`}
           settings={settings.notifications}
           locked={state.locked}
-          onSave={(changes) => saveMerged("notifications", changes)}
+          onSave={(notifications) => state.save({ notifications })}
         />
       )}
       {section === "custom" && (
@@ -153,7 +124,7 @@ export function SettingsPanel({
             settings={settings.custom_designs}
             processing={settings.custom_processing}
             fieldErrors={state.fieldErrors}
-            onSave={(changes) => saveMerged("custom_designs", changes)}
+            onSave={(custom_designs) => state.save({ custom_designs })}
           />
         </fieldset>
       )}
@@ -225,11 +196,4 @@ function Batch({ initial, onSave }: { initial: number; onSave: (value: number) =
       </div>
     </Panel>
   );
-}
-
-function statusText(status: SaveStatus): string {
-  if (status.kind === "saving") return "Saving…";
-  if (status.kind === "saved") return "Saved";
-  if (status.kind === "error") return status.message;
-  return "";
 }

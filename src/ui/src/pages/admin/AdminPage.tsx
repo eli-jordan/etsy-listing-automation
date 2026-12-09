@@ -1,6 +1,4 @@
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
@@ -29,7 +27,8 @@ import { signInWarns } from "./signIn";
 import { usePager } from "../../phone/usePager";
 import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
-import { type SaveStatus, useShopSettings } from "./useShopSettings";
+import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
+import { useShopSettings } from "./useShopSettings";
 import "./admin.css";
 
 export function AdminPage() {
@@ -100,7 +99,7 @@ export function AdminPage() {
         <span className="page-head__meta">Changes save when you leave a field</span>
         <div className="page-head__actions">
           {!isSettings(section) && !isPhone && (
-            <SaveIndicator status={settings.status} onRetry={() => void settings.retry()} />
+            <SaveState status={settings.status} onRetry={() => void settings.retry()} />
           )}
         </div>
       </div>
@@ -201,33 +200,6 @@ export function AdminPage() {
   );
 }
 
-function SaveIndicator({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
-  if (status.kind === "saving")
-    return (
-      <span className="adm-save adm-save--saving" role="status">
-        <CircleNotchIcon size={14} className="adm-spin" /> Saving…
-      </span>
-    );
-  if (status.kind === "saved")
-    return (
-      <span className="adm-save adm-save--ok" role="status">
-        <CheckCircleIcon size={14} /> Saved
-      </span>
-    );
-  if (status.kind === "error")
-    return (
-      <>
-        <span className="adm-save adm-save--error" role="status">
-          <WarningIcon size={14} /> {status.message}
-        </span>
-        <button type="button" className="btn btn-secondary" onClick={onRetry}>
-          Retry save
-        </button>
-      </>
-    );
-  return <span role="status" />;
-}
-
 const SAVED_TOAST_MS = 2500;
 
 function PhoneSaveToast({
@@ -246,7 +218,7 @@ function PhoneSaveToast({
     return () => window.clearTimeout(timer);
   }, [status]);
   const quiet = status.kind === "idle" || settledSaved === status;
-  let body: ReactNode = <SaveIndicator status={status} onRetry={onRetry} />;
+  let body: ReactNode = <SaveState status={status} onRetry={onRetry} />;
   if (quiet) body = <span role="status" />;
   else if (status.kind === "conflict")
     body = (

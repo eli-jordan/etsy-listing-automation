@@ -105,7 +105,7 @@ def test_a_choice_and_a_retried_failure_reach_shop_yaml(
     page.unroute("**/api/admin/shop", fail_every_save)
     with page.expect_response(is_save) as retried:
         retry.click()
-    assert retried.value.request.post_data_json["changes"] == {"renewal": "auto"}
+    assert retried.value.request.post_data_json == {"renewal": "auto"}
     expect(page.get_by_text("Saved", exact=True)).to_be_visible()
     expect(retry).to_have_count(0)
     defaults = on_disk(workspace_root).etsy.listing_defaults
@@ -149,9 +149,7 @@ def test_use_it_writes_the_profile_a_lookup_refresh_newly_offers(
         page.evaluate("window.dispatchEvent(new Event('focus'))")
     with page.expect_response(is_save) as saved:
         page.get_by_role("button", name="Use it").click()
-    assert saved.value.request.post_data_json["changes"] == {
-        "shipping_profile": "Printify UK standard"
-    }
+    assert saved.value.request.post_data_json == {"shipping_profile": "Printify UK standard"}
     expect(page.get_by_text("Saved", exact=True)).to_be_visible()
     expect(shipping).to_have_value("Printify UK standard")
     assert on_disk(workspace_root).etsy.listing_defaults.shipping_profile == "Printify UK standard"

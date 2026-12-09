@@ -794,7 +794,11 @@ Prepare jobs stay queued on disk for the next start.
 ### Shop administration
 
 The SPA's `/admin` route owns Shop navigation and serializes blur saves against
-`GET` and `PATCH /api/admin/shop`. Separate `/connections` and `/lookups` reads
+`GET` and `PATCH /api/admin/shop`. Shop and Settings saves share one write contract: the
+body is a merge patch of only the fields changed, the revision goes in `If-Match`, and a
+refusal's `field_errors` are keyed by patch path (`weights.reviews`, `renewal`), so the
+page's save queue (`useSaveQueue`) tracks, supersedes and retries each leaf on its own.
+Separate `/connections` and `/lookups` reads
 build their clients through the app's `ClientFactories` (`app_state.clients`).
 `core/application/shop_settings.py` owns configured-identity retention and the
 editable key set; `core/application/yaml_documents.py` is the one editor it and
@@ -2136,8 +2140,9 @@ warnings*. Nothing is stored, so a warning clears as soon as its problem does.
 for the Backup page, the banner and the nav icons. The router also has
 `GET /api/backup/history`, with each run's retention bucket, and `POST` for
 `run`, `setup` and `repair`. Setup's edits save through
-`PATCH /api/admin/settings` as `backup.destinations`, `backup.interval_hours`
-and `backup.retention`. The destinations are known by their path (`ITSELF` in
+`PATCH /api/admin/settings` as `backup_destinations`, `backup_interval_hours`
+and `backup_retention` (written to `backup.destinations`, `backup.interval_hours` and
+`backup.retention`). The destinations are known by their path (`ITSELF` in
 `yaml_source`), so a comment stays with its path. A destination folder is
 created only by set-up or by the save that adds it, and only inside a folder
 that exists (`core/application/settings_save.py`).

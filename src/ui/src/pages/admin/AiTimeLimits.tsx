@@ -74,7 +74,7 @@ export function AiSettingsSections({
   return (
     <>
       <AiProviders initial={providers} locked={locked} onSave={saveProviders} />
-      <Errors errors={fieldErrors} prefix="ai.providers" />
+      <Errors errors={fieldErrors} prefix="providers" />
       <TimeLimits
         step={live.step}
         run={live.run}
@@ -197,8 +197,8 @@ function TimeLimits({
         Turning a provider off or lowering the step limit leaves your whole-run limit where you set
         it.
       </p>
-      <Errors errors={errors} prefix="ai.step_limit_minutes" />
-      <Errors errors={errors} prefix="ai.run_limit_minutes" />
+      <Errors errors={errors} prefix="step_limit_minutes" />
+      <Errors errors={errors} prefix="run_limit_minutes" />
     </Panel>
   );
 }

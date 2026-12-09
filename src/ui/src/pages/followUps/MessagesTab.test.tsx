@@ -244,9 +244,7 @@ describe("MessagesTab", () => {
     const days = screen.getByRole("textbox", { name: "Days after delivery" });
     fireEvent.change(days, { target: { value: "3" } });
     fireEvent.blur(days);
-    await waitFor(() =>
-      expect(lastFollowUps()).toEqual({ delivered: { send: false, after_days: 3 } }),
-    );
+    await waitFor(() => expect(lastFollowUps()).toEqual({ delivered: { after_days: 3 } }));
   });
 
   it("saves the name the messages are signed with", async () => {

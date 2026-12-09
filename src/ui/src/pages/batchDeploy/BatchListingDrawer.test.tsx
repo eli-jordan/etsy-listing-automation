@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PlanDTO } from "../../types";
 import { stagePlan as stage } from "../../test/helpers";
 import { plan as planOf, stage as planStage } from "../../test/plans";
+import { batchListing } from "../../test/runViews";
 import { BatchListingDrawer } from "./BatchListingDrawer";
 import type { BatchListingState } from "./batchDeployState";
 
@@ -53,29 +54,11 @@ const plan: PlanDTO = {
   ],
 };
 
-const listing: BatchListingState = {
-  listing: "mountain-shirt",
-  reviewedPlan: plan,
-  plan,
-  fingerprint: "fingerprint",
-  planFailure: null,
-  failureMessage: null,
-  stale: false,
-  checkingStage: null,
-  stageRuntime: {},
-};
+const listing = batchListing("mountain-shirt", plan);
 
 describe("BatchListingDrawer", () => {
   it("composes the individual step strip, comparison, and price table", () => {
-    render(
-      <BatchListingDrawer
-        open
-        listing={listing}
-        name="mountain-shirt"
-        previewsRendered={new Set(["mountain-shirt|flat-lay|black"])}
-        onClose={vi.fn()}
-      />,
-    );
+    render(<BatchListingDrawer open listing={listing} name="mountain-shirt" onClose={vi.fn()} />);
 
     expect(screen.getByRole("dialog", { name: "mountain-shirt" })).toBeInTheDocument();
     expect(screen.getByText("Change on Etsy")).toBeInTheDocument();

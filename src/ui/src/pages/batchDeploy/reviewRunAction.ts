@@ -1,5 +1,4 @@
 import type { RunSummary } from "../../types";
-import { TERMINAL_PHASES } from "../deploy/runPhases";
 
 /** The review page of run `id`, with `listing`'s drawer open when one is named. */
 export function runReviewUrl(id: string, listing: string | null = null): string {
@@ -14,7 +13,7 @@ export interface ReviewRunAction {
 
 export function reviewRunAction(run: RunSummary | null): ReviewRunAction | null {
   if (run === null) return null;
-  if (!TERMINAL_PHASES.has(run.phase)) {
+  if (!run.finished) {
     return {
       label: "View batch progress",
       prefix: run.kind === "apply" ? "Deploying…" : "Planning…",
