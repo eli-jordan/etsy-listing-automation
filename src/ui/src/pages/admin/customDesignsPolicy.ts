@@ -1,4 +1,4 @@
-import type { ProviderBalances } from "../../api/providerBalances";
+import type { ProviderBalances } from "../../types";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 
 // The Custom designs section's arithmetic: whole numbers, dollars, and Kittl's credits a

@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
-import * as balancesApi from "../../api/providerBalances";
-import type { ProviderBalances } from "../../api/providerBalances";
-import * as t3Api from "../../api/t3Project";
-import type { T3ProjectStatus } from "../../api/t3Project";
+import type { ProviderBalances, T3ProjectStatus } from "../../types";
+import { fakeApi, refusal } from "../../test/api";
 import * as api from "../../api/workspaceSettings";
 import type { SettingsOutcome } from "../../api/workspaceSettings";
 import { CUSTOM_DESIGNS } from "../../test/customDesigns";
@@ -40,10 +38,15 @@ beforeEach(() => {
   save = vi
     .spyOn(api, "saveSettings")
     .mockResolvedValue({ kind: "saved", settings: settings({ revision: "s2" }) });
-  vi.spyOn(t3Api, "getT3ProjectStatus").mockResolvedValue(READY);
-  vi.spyOn(balancesApi, "getProviderBalances").mockResolvedValue(UNSEEN);
+  serveT3Project(READY);
+  serveBalances(UNSEEN);
 });
 afterEach(() => vi.restoreAllMocks());
+
+const serveT3Project = (status: T3ProjectStatus) =>
+  fakeApi().on("GET", "/api/admin/settings/t3-project", () => status);
+const serveBalances = (balances: ProviderBalances) =>
+  fakeApi().on("GET", "/api/admin/settings/provider-balances", () => balances);
 
 async function open(loaded = settings()) {
   serveSettings(loaded);
@@ -266,7 +269,7 @@ it("says the balances aren't seen before any design run", async () => {
 });
 
 it("shows the balances the last run saw, and Kie first while Kittl is under the reserve", async () => {
-  vi.mocked(balancesApi.getProviderBalances).mockResolvedValue(KITTL_LOW);
+  serveBalances(KITTL_LOW);
   const panel = await open();
   const agentTab = within(panel).getByRole("tab", { name: /Design agent/ });
   await waitFor(() =>
@@ -302,11 +305,11 @@ it("says the T3 project is ready when nothing is missing", async () => {
 });
 
 it("marks the Design agent tab red and sets up the T3 project", async () => {
-  vi.mocked(t3Api.getT3ProjectStatus).mockResolvedValue(NOT_SET_UP);
-  const setUp = vi.spyOn(t3Api, "setUpT3Project").mockResolvedValue({
+  serveT3Project(NOT_SET_UP);
+  const server = fakeApi().on("POST", "/api/admin/settings/t3-project/set-up", () => ({
     ...NOT_SET_UP,
     gaps: [NO_T3],
-  });
+  }));
   const panel = await open();
   const agentTab = within(panel).getByRole("tab", { name: /Design agent/ });
   await waitFor(() =>
@@ -323,14 +326,14 @@ it("marks the Design agent tab red and sets up the T3 project", async () => {
   await waitFor(() =>
     expect(within(t3).queryByText("No T3 Code project for this workspace yet.")).toBeNull(),
   );
-  expect(setUp).toHaveBeenCalledOnce();
+  expect(server.sent("POST", "/api/admin/settings/t3-project/set-up")).toHaveLength(1);
   expect(within(t3).getByText("The app can't find t3.")).toBeTruthy();
   expect(within(t3).queryByRole("button", { name: "Set up" })).toBeNull();
 });
 
 it("shows why the T3 project couldn't be checked", async () => {
-  vi.mocked(t3Api.getT3ProjectStatus).mockRejectedValue(
-    new Error("Could not check the T3 project"),
+  fakeApi().on("GET", "/api/admin/settings/t3-project", () =>
+    refusal(500, "Could not check the T3 project"),
   );
   const agent = await openAgent();
 

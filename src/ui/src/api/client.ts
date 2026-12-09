@@ -96,6 +96,20 @@ export async function dataOf<T>(call: Promise<{ data?: T }>): Promise<T> {
   return data;
 }
 
+/** The data of a call, or `null` when the server answers one of `statuses` (by default a 404:
+ * nothing there). */
+export async function dataOrNull<T>(
+  call: Promise<{ data?: T }>,
+  statuses: readonly number[] = [404],
+): Promise<T | null> {
+  try {
+    return await dataOf(call);
+  } catch (failure) {
+    if (failure instanceof ApiError && statuses.includes(failure.status)) return null;
+    throw failure;
+  }
+}
+
 /** The client before the one error path: failures come back as `error`. Being retired area
  * by area in favour of `client`. */
 export const api = createClient<paths>({ baseUrl: "" });
