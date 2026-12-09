@@ -33,6 +33,7 @@ import {
   IMPLICIT_PLACEMENT_ID,
   undoBases,
 } from "./marigoldEditorModel";
+import { EmptyState } from "../components/ui/EmptyState";
 
 interface Props {
   templateName: string;
@@ -391,7 +392,9 @@ export function MarigoldEditor({
               {space ? (
                 calibrationCanvas(space)
               ) : (
-                <p className="app__loading">No readable scene photo.</p>
+                <EmptyState className="p-[var(--space-6)_var(--space-3)]">
+                  No readable scene photo.
+                </EmptyState>
               )}
               {space && <MaskBrushDock controls={controls} />}
             </div>

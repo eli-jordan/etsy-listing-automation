@@ -18,6 +18,7 @@ import { NAV_COUNT } from "./orders/ui";
 import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
 import "./orders/orders.css";
+import { EmptyState } from "../components/ui/EmptyState";
 
 const GROUPS = [
   { key: "needs_you", title: "Needs you", hint: "" },
@@ -330,14 +331,11 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
       )}
 
       {list && orders.length === 0 && (
-        <div className="bc-empty">
-          <p className="bc-empty__title">No orders yet</p>
-          <p className="text-ink-soft text-sm">
-            Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
-            note when it ships, a check-in once it arrives, and a review request if the buyer is
-            happy.
-          </p>
-        </div>
+        <EmptyState title="No orders yet">
+          Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
+          note when it ships, a check-in once it arrives, and a review request if the buyer is
+          happy.
+        </EmptyState>
       )}
 
       {orders.length > 0 && (

@@ -49,6 +49,7 @@ import {
   type ViewScope,
   viewScope,
 } from "./editor/editorView";
+import { LoadingLine } from "../components/ui/EmptyState";
 
 /** The issue tabs, and Buyer messages, which no issue points at. */
 type Tab = IssueTab | "messages";
@@ -113,7 +114,7 @@ export function ListingEditorPage() {
   if (shown !== loadError) setLoadError(shown);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
-  if (initial === null) return <p className="app__status">Loading…</p>;
+  if (initial === null) return <LoadingLine />;
 
   return (
     <ListingEditorPageContent

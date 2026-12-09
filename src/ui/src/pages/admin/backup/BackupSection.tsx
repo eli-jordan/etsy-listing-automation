@@ -47,6 +47,7 @@ import { BANNER, BANNER_TEXT } from "./ui";
 import { errorMessage } from "../../../errors";
 import { Alert } from "../../../components/ui/Alert";
 import { ErrorText } from "../../../components/ui/ErrorText";
+import { LoadingLine } from "../../../components/ui/EmptyState";
 
 export type BackupPage = "status" | "setup";
 
@@ -88,7 +89,7 @@ export function BackupSection({
   const { view, readAt, refresh } = useBackupStatus();
   const [creating, setCreating] = useState(false);
 
-  if (view.state === "loading") return <p role="status">Loading backups…</p>;
+  if (view.state === "loading") return <LoadingLine>Loading backups…</LoadingLine>;
   if (view.state === "error")
     return (
       <Alert tone="warn">
@@ -128,7 +129,7 @@ export function BackupSection({
   }
 
   if (page === "setup") {
-    if (!saved) return <p role="status">Loading settings…</p>;
+    if (!saved) return <LoadingLine>Loading settings…</LoadingLine>;
     const edit = async (answers: BackupAnswers, base: BackupAnswers): Promise<SubmitFailure> => {
       try {
         const answer = await save(changes(answers, base));

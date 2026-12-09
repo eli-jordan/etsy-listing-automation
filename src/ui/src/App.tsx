@@ -34,6 +34,7 @@ import type {
   TemplateKind,
   TemplateSummary,
 } from "./types";
+import { EmptyState, LoadingLine } from "./components/ui/EmptyState";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -258,11 +259,11 @@ function unsavedLabelsFailure({ save, config, saved }: TemplateSession): string 
 }
 
 function CatalogStatus({ catalogState }: { catalogState: CatalogState }) {
-  if (catalogState === "loading") return <p role="status">Loading templates...</p>;
+  if (catalogState === "loading") return <LoadingLine>Loading templates…</LoadingLine>;
   if (catalogState === "error") {
     return <p role="alert">Could not load templates. Reload to try again.</p>;
   }
-  return <p>No templates yet -- add a folder of photos under mockup-templates/.</p>;
+  return <EmptyState>No templates yet: add a folder of photos under mockup-templates/.</EmptyState>;
 }
 
 interface TemplateEditorProps {

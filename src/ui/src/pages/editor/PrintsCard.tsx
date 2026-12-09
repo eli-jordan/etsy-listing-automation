@@ -10,6 +10,7 @@ import {
   wouldPrintAutomatically,
   type Tone,
 } from "./artwork";
+import { EmptyThumb } from "../../components/ui/EmptyState";
 
 interface Props {
   colour: string;
@@ -180,7 +181,7 @@ export function PrintsCard({
           <img src={listingDesignThumbnailUrl(refName(file))} alt="" />
         </span>
       ) : (
-        <span className="color-prints__thumb design-tile--empty" />
+        <EmptyThumb className="color-prints__thumb" />
       )}
       <div className="flex-1 min-w-0">
         <div className="font-bold text-md">{title}</div>

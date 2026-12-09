@@ -670,11 +670,6 @@ button:not([class]):active:not(:disabled) {
 }
 
 /* The no-photo tile is a <span>, so it needs the box the <img> got for free. */
-.template-rail__thumb--empty {
-  display: block;
-  border: 1px dashed var(--color-neutral-400);
-}
-
 .template-rail__meta {
   font-size: var(--text-2xs);
   color: var(--ink-soft);
@@ -741,8 +736,7 @@ button:not([class]):active:not(:disabled) {
   color: var(--color-danger-700);
 }
 
-.template-rail__more,
-.template-rail__empty {
+.template-rail__more {
   font-size: var(--text-xs);
   color: var(--ink-soft);
   text-align: center;
@@ -1113,13 +1107,6 @@ button:not([class]):active:not(:disabled) {
 
 /* Same box as the canvas it stands in for, so switching template does not
    collapse the pane to a line of text and bounce the page. */
-.app__loading {
-  margin: 0;
-  padding: var(--space-6) var(--space-3);
-  color: var(--ink-soft);
-  font-size: var(--text-sm);
-}
-
 /* `.seg-opt` styles the checked state through `:has(input:checked)`, which
    these tab buttons have no input for -- so they carry the state as a class.
    `--on` must come *after* the base rule: same specificity, so source order
@@ -1758,11 +1745,6 @@ table.listings tbody tr:last-child td {
   box-shadow: var(--shadow-sm);
 }
 
-.design-thumb--empty {
-  display: block;
-  background: linear-gradient(135deg, var(--color-neutral-200), var(--color-neutral-300));
-}
-
 /* A thumbnail on the cloth it prints on: light ink on a light tile would be
    invisible, and "does this ink suit the shirt" is the point of looking. */
 .design-tile {
@@ -1776,12 +1758,6 @@ table.listings tbody tr:last-child td {
   width: 82%;
   height: 82%;
   object-fit: contain;
-}
-
-.design-tile--empty {
-  background: transparent;
-  border: 1.5px dashed color-mix(in srgb, var(--color-text) 30%, transparent);
-  box-shadow: none;
 }
 
 .design-row__text {
@@ -2220,6 +2196,46 @@ table.listings tbody tr:last-child td {
 .color-row__chip--empty {
   background: transparent;
   border: 1.5px dashed var(--color-warning);
+}
+
+/* Empty and loading (components/ui/EmptyState.tsx). */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-6) 0;
+}
+.empty-state__title,
+.empty-state__body {
+  margin: 0;
+}
+.empty-state__title {
+  font-family: var(--font-body);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.empty-state__body,
+.empty-line,
+.loading-line {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+.empty-line,
+.loading-line {
+  margin: 0;
+  padding: var(--space-3) 0;
+}
+.loading-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.thumb-empty {
+  display: block;
+  background: transparent;
+  border: 1.5px dashed color-mix(in srgb, var(--color-text) 30%, transparent);
+  box-shadow: none;
 }
 
 /* The one switch (components/ui/Switch.tsx): a `<button role="switch">`, the
@@ -3612,13 +3628,6 @@ button.chip--on:hover:not(:disabled) {
   padding-right: 2px;
 }
 
-.locator__empty {
-  font-size: var(--text-sm);
-  text-align: center;
-  padding: var(--space-4) 0;
-  color: var(--ink-faint);
-}
-
 .locator__limit {
   margin: 0 0 var(--space-2);
   padding: 6px 8px;
@@ -4044,12 +4053,6 @@ button.chip--on:hover:not(:disabled) {
   gap: var(--space-2);
 }
 
-.reel__empty {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--ink-faint);
-}
-
 .rtile {
   position: relative;
   width: 104px;
@@ -4317,13 +4320,6 @@ button.chip--on:hover:not(:disabled) {
 
 .design-picker__row--on {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.modal-empty {
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  padding: var(--space-3) 0;
-  text-align: center;
 }
 
 .confirm-dialog__actions {
@@ -4760,12 +4756,6 @@ button.chip:focus-visible,
   height: 100%;
   object-fit: cover;
 }
-.dv-thumb--empty {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, var(--color-neutral-200), var(--color-neutral-300));
-}
 .dv-thumb__badge {
   position: absolute;
   left: 4px;
@@ -5166,13 +5156,6 @@ button.chip:focus-visible,
   font-size: var(--text-xs);
 }
 
-.batch-aggregate__empty,
-.batch-listing-group__empty {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: var(--text-md);
-}
-
 .batch-aggregate__steps {
   grid-template-columns: repeat(6, minmax(130px, 1fr));
 }
@@ -5387,24 +5370,6 @@ button.chip:focus-visible,
 .batch-drawer__foot > .dv-foot {
   padding-top: 0;
   border-top: 0;
-}
-
-.batch-drawer__empty {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-6);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-100);
-}
-
-.batch-drawer__empty h3,
-.batch-drawer__empty p {
-  margin: 0;
-}
-
-.batch-drawer__empty p {
-  color: var(--ink-soft);
 }
 
 @media (max-width: 1000px) {
@@ -6158,18 +6123,6 @@ td > .aiflow {
 
 /* — Review and the batch index (batch plan PR 5; UI doc §2, §7, §8).
    Moved from _batch.css in the same way. — */
-.bc-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-6) 0;
-}
-.bc-empty__title {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
 /* A row's height with its action button in it (24px cell padding plus the
    button), so rows without an action are not shorter than those with one. */
 table.bc-index tbody tr {

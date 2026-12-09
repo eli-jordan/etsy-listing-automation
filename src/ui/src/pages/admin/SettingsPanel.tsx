@@ -11,6 +11,7 @@ import type { BackupConnected } from "../../api/backup";
 import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
 import { Alert } from "../../components/ui/Alert";
+import { LoadingLine } from "../../components/ui/EmptyState";
 
 // Not the global fieldset card (index.css): its background would paint the gaps between panels.
 const FIELDS = "m-0 min-w-0 p-0 [border:0] [background:none] disabled:opacity-55";
@@ -48,7 +49,7 @@ export function SettingsPanel({
         </button>
       </section>
     );
-  if (!settings) return <p role="status">Loading settings…</p>;
+  if (!settings) return <LoadingLine>Loading settings…</LoadingLine>;
   return (
     <div className="relative max-w-[860px]">
       {state.locked && (

@@ -322,7 +322,7 @@ it("waits for the initial catalog before claiming the workspace is empty", async
   });
   const list = vi.spyOn(calibrator, "listTemplates");
   render(<CalibratorPage />);
-  expect(screen.getByText("Loading templates...")).toBeInTheDocument();
+  expect(screen.getByText("Loading templates…")).toBeInTheDocument();
   expect(screen.queryByText(/No templates yet/)).not.toBeInTheDocument();
   await act(async () => {
     held.resolve(undefined);

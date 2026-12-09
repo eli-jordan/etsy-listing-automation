@@ -16,6 +16,7 @@ import {
 import type { Focus } from "./focus";
 import { LocatorTemplate } from "./LocatorTemplate";
 import { MAX_VIDEOS } from "./mediaEdits";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 interface Props {
   detail: ListingDetail;
@@ -245,7 +246,7 @@ export function MediaLocator({
               </div>
             );
           })}
-          {nothingMatches && <p className="locator__empty">No file matches that search.</p>}
+          {nothingMatches && <EmptyState>No file matches that search.</EmptyState>}
         </div>
       )}
     </div>

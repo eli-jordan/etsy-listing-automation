@@ -8,6 +8,7 @@ import { PhoneSheet } from "../phone/PhoneSheet";
 import { usePager } from "../phone/usePager";
 import { stepPosition } from "./templateStep";
 import { ErrorText } from "./ui/ErrorText";
+import { EmptyThumb } from "./ui/EmptyState";
 
 /** Swipes on the header only: on the photo a finger drags the box's corners. */
 
@@ -25,7 +26,7 @@ interface SwitcherProps {
 
 function Thumb({ name }: { name: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  if (failed === name) return <span className="tswitch__thumb tswitch__thumb--empty" />;
+  if (failed === name) return <EmptyThumb className="tswitch__thumb" />;
   return (
     <img
       className="tswitch__thumb"

@@ -11,6 +11,7 @@ import { MessageListItem } from "./MessageParts";
 import { isEdited, WHEN } from "./model";
 import { type BuyerMessages, useBuyerMessages } from "./useBuyerMessages";
 import { LIST, MUTED, SPLIT } from "./ui";
+import { LoadingLine } from "../../../components/ui/EmptyState";
 
 /**
  * A custom listing's Buyer messages tab (interactions, *Buyer messages tab*): each message the
@@ -34,7 +35,7 @@ export function BuyerMessagesTab({
         {messages.loadError}
       </p>
     );
-  if (messages.data === null) return <p className={MUTED}>Loading the buyer messages…</p>;
+  if (messages.data === null) return <LoadingLine>Loading the buyer messages…</LoadingLine>;
   return <Loaded listing={detail.name} data={messages.data} messages={messages} />;
 }
 

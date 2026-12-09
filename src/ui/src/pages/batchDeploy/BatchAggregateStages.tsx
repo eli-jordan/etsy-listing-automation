@@ -1,5 +1,6 @@
 import { STAGE_LABELS, type StageOverview } from "../../types";
 import { StateIcon, type StepState } from "../../components/ui/StateIcon";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 const ICON: Record<StageOverview["state"], StepState> = {
   queued: "todo",
@@ -66,7 +67,7 @@ export function BatchAggregateStages({
         Overall run stages
       </span>
       {stages.length === 0 ? (
-        <p className="batch-aggregate__empty">No stages were returned by the plan.</p>
+        <EmptyState>No stages were returned by the plan.</EmptyState>
       ) : (
         <div className="dv-steps batch-aggregate__steps">
           {stages.map((stage) => (

@@ -6,6 +6,7 @@ import { LabelSearch } from "./LabelSearch";
 import { holdsLabels } from "./labelRules";
 import type { TemplateKind, TemplateSummary } from "../types";
 import { Chip } from "./ui/Chip";
+import { EmptyState, EmptyThumb } from "./ui/EmptyState";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -58,7 +59,7 @@ function jobLabel(job: PreparationJob): string {
  * stops the browser drawing its broken-image icon. */
 function Thumb({ name }: { name: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <span className="template-rail__thumb template-rail__thumb--empty" />;
+  if (failed) return <EmptyThumb className="template-rail__thumb" />;
   return (
     <img
       className="template-rail__thumb"
@@ -173,7 +174,7 @@ function RailGroups({
   jobs: PreparationJob[];
   selectedPreparationStatus: string | null;
 }) {
-  if (shown.length === 0) return <p className="template-rail__empty">No templates match.</p>;
+  if (shown.length === 0) return <EmptyState>No templates match.</EmptyState>;
   if (marigold) {
     return (
       <Group

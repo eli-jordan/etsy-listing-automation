@@ -22,6 +22,7 @@ import { GROUP_LABELS } from "./batchDeployView";
 import type { BatchListingState } from "./batchDeployState";
 import { useDrawerSwipe } from "./useDrawerSwipe";
 import { useIsPhone } from "../../phone/usePhone";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 export type BatchDrawerMode = "review" | "applying" | "applied";
 
@@ -391,10 +392,7 @@ export function BatchListingDrawer({
         <div id={`${titleId}-panel`} className="batch-drawer__body">
           {plan === null || comparison === null ? (
             (pending ?? (
-              <div className="batch-drawer__empty">
-                <h3>{name}</h3>
-                <p>The reviewed plan is no longer available for this listing.</p>
-              </div>
+              <EmptyState>The reviewed plan is no longer available for this listing.</EmptyState>
             ))
           ) : (
             <DrawerPlan

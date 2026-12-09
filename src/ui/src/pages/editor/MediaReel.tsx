@@ -15,6 +15,7 @@ import { SamplePicker } from "./SamplePicker";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 /**
  * The listing's gallery in the order Etsy will show it, reorderable by drag.
@@ -137,11 +138,11 @@ export function MediaReel({
           );
         })}
         {media.length === 0 && (
-          <p className="reel__empty">
+          <EmptyState>
             {phone
               ? "Nothing here yet — tap Add media to add a mockup template."
               : "Nothing here yet — add a mockup template from the left."}
-          </p>
+          </EmptyState>
         )}
       </div>
       {phone && selectedIndex !== null && media[selectedIndex] !== undefined && (

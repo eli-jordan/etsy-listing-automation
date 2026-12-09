@@ -8,6 +8,7 @@ import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
 import { useData } from "../shell/query";
 import { Chip } from "../components/ui/Chip";
+import { EmptyState } from "../components/ui/EmptyState";
 
 type Filter = "all" | BatchStatus;
 
@@ -221,17 +222,18 @@ function DesktopFilters({
   );
 }
 
-function EmptyState() {
+function NoBatches() {
   return (
-    <div className="bc-empty">
-      <p className="bc-empty__title">No batches yet</p>
-      <p className="text-ink-soft text-sm">
-        Start one from a listing template, or upload designs to a new batch.
-      </p>
-      <Link className="btn btn-primary" to="/batches/new">
-        New batch
-      </Link>
-    </div>
+    <EmptyState
+      title="No batches yet"
+      action={
+        <Link className="btn btn-primary" to="/batches/new">
+          New batch
+        </Link>
+      }
+    >
+      Start one from a listing template, or upload designs to a new batch.
+    </EmptyState>
   );
 }
 
@@ -273,7 +275,7 @@ export function BatchesPage() {
         </p>
       )}
 
-      {empty && <EmptyState />}
+      {empty && <NoBatches />}
 
       {entries !== null && !empty && (
         <>

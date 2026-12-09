@@ -20,6 +20,7 @@ import { previewKey } from "./deployState";
 import { wordDiff } from "./wordDiff";
 import { Spinner } from "../../components/ui/Spinner";
 import { Chip } from "../../components/ui/Chip";
+import { EmptyThumb } from "../../components/ui/EmptyState";
 
 export interface ListingMediaContext {
   name: string;
@@ -137,7 +138,7 @@ function BeforeTile({ tile }: { tile: BeforeImageTile }) {
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing image"} src={tile.url} />
         ) : (
-          <span className="dv-thumb--empty" aria-hidden="true" />
+          <EmptyThumb className="size-full" />
         )}
         {tile.badge === "removed" && (
           <span className="dv-thumb__badge dv-thumb__badge--gone">Removed</span>
@@ -170,7 +171,7 @@ function BeforeVideo({ tile }: { tile: BeforeVideoTile }) {
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing video"} src={tile.url} />
         ) : (
-          <span className="dv-thumb--empty" aria-hidden="true" />
+          <EmptyThumb className="size-full" />
         )}
         {gone && <span className="dv-thumb__badge dv-thumb__badge--gone">Removed</span>}
       </div>

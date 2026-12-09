@@ -36,6 +36,7 @@ import {
 } from "../editor/buyerMessages/ui";
 import { Alert } from "../../components/ui/Alert";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { LoadingLine } from "../../components/ui/EmptyState";
 
 type Changes = Record<string, unknown>;
 
@@ -103,7 +104,7 @@ export function MessagesTab() {
         {error}
       </p>
     );
-  if (!state.settings || !catalog) return <p role="status">Loading messages…</p>;
+  if (!state.settings || !catalog) return <LoadingLine>Loading messages…</LoadingLine>;
   const settings = state.settings.follow_ups;
   const errors = Object.entries(state.fieldErrors).filter(([key]) => key.startsWith("follow_ups"));
   return (

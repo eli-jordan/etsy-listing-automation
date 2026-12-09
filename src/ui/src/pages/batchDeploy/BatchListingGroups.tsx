@@ -2,6 +2,7 @@ import { buildComparison } from "../deploy/comparison";
 import type { BatchListingState } from "./batchDeployState";
 import { GROUP_LABELS } from "./batchDeployView";
 import { Spinner } from "../../components/ui/Spinner";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 function ListingRow({
   listing,
@@ -65,7 +66,7 @@ export function BatchListingGroups({
               ))}
             </div>
           ) : (
-            <p className="batch-listing-group__empty">None</p>
+            <EmptyState>None</EmptyState>
           )}
         </section>
       ))}

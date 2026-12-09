@@ -6,6 +6,7 @@ import { listingDesignThumbnailUrl } from "../../api/listings";
 import { SheetGrabber } from "../../phone/SheetGrabber";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDesignSummary } from "../../types";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 interface Props {
   title: string;
@@ -78,7 +79,7 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
               </button>
             );
           })}
-          {matches.length === 0 && <p className="modal-empty">No designs match your search</p>}
+          {matches.length === 0 && <EmptyState>No designs match your search</EmptyState>}
         </div>
       </div>
     </div>
