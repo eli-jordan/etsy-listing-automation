@@ -21,44 +21,18 @@ from etsy_listings.core.clients.printify import (
     PrintifyAuthError,
 )
 
-from tests.support.http import transport
+from tests.support.http import Recorder, recorded, transport
 
 BLUEPRINTS_PAYLOAD = [
     {"id": 6, "title": "Comfort Colors 1717", "brand": "Comfort Colors", "model": "1717"},
 ]
 PROVIDERS_PAYLOAD = [{"id": 29, "title": "Monster Digital"}]
-VARIANTS_PAYLOAD = {
-    # Transcribed from a real response (blueprint 706 / provider 29), not
-    # invented. The previous fixture put `placeholders` at the top level,
-    # which Printify does not, and that fiction is precisely what let a
-    # profile ship with no print area at all: every layer above agreed with
-    # the fixture and none of them agreed with the API. A contract fixture
-    # that is not a transcript is worse than no contract test.
-    "id": 706,
-    "title": "Unisex Garment-Dyed T-shirt",
-    "variants": [
-        {
-            "id": 1,
-            "title": "Black / S",
-            "options": {"color": "Black", "size": "S"},
-            "placeholders": [
-                {"position": "front", "decoration_method": "dtg", "width": 3461, "height": 3955},
-                {"position": "back", "decoration_method": "dtg", "width": 3461, "height": 3955},
-            ],
-            "decoration_methods": ["dtg"],
-        },
-        {
-            "id": 2,
-            "title": "Black / 3XL",
-            "options": {"color": "Black", "size": "3XL"},
-            "placeholders": [
-                {"position": "front", "decoration_method": "dtg", "width": 4200, "height": 4800},
-                {"position": "back", "decoration_method": "dtg", "width": 4200, "height": 4800},
-            ],
-            "decoration_methods": ["dtg"],
-        },
-    ],
-}
+VARIANTS_PAYLOAD = recorded("printify-variants")
+"""Transcribed from a real response (blueprint 706 / provider 29), not invented. An
+earlier fixture put `placeholders` at the top level, which Printify does not, and that
+fiction is what let a profile ship with no print area at all: every layer above agreed
+with the fixture and none of them agreed with the API. A contract fixture that is not a
+transcript is worse than no contract test."""
 
 
 def _client(handler, token: str = "test-token") -> HttpCatalogClient:
@@ -67,37 +41,23 @@ def _client(handler, token: str = "test-token") -> HttpCatalogClient:
 
 def test_every_catalog_request_carries_the_bearer_token() -> None:
     """The bug: no Authorization header at all, so Printify answers 401."""
-    seen: list[tuple[str, str | None]] = []
+    seen = Recorder(BLUEPRINTS_PAYLOAD, PROVIDERS_PAYLOAD, VARIANTS_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.url.path, request.headers.get("authorization")))
-        if request.url.path.endswith("/blueprints.json"):
-            return httpx.Response(200, json=BLUEPRINTS_PAYLOAD)
-        if request.url.path.endswith("/print_providers.json"):
-            return httpx.Response(200, json=PROVIDERS_PAYLOAD)
-        return httpx.Response(200, json=VARIANTS_PAYLOAD)
-
-    client = _client(handler)
+    client = _client(seen)
     client.blueprints()
     client.print_providers(6)
     client.variants(6, 29)
 
-    assert [auth for _, auth in seen] == ["Bearer test-token"] * 3
+    assert [r.headers.get("authorization") for r in seen.requests] == ["Bearer test-token"] * 3
 
 
 def test_blueprints_decodes_the_documented_payload_shape() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=BLUEPRINTS_PAYLOAD)
-
-    blueprints = _client(handler).blueprints()
+    blueprints = _client(Recorder(BLUEPRINTS_PAYLOAD)).blueprints()
     assert [b.title for b in blueprints] == ["Comfort Colors 1717"]
 
 
 def test_variants_decodes_variants_and_placeholders() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=VARIANTS_PAYLOAD)
-
-    variant_set = _client(handler).variants(6, 29)
+    variant_set = _client(Recorder(VARIANTS_PAYLOAD)).variants(6, 29)
     assert variant_set.colors == ["Black"]
     assert variant_set.placeholder("front") is not None
 
@@ -106,9 +66,7 @@ def test_placeholders_are_read_from_inside_each_variant() -> None:
     """The bug: they were read from a top-level `placeholders` key that the
     response does not have, so every set came back with none and `new` died
     with "has no 'front' placeholder. Available: (none)"."""
-    variant_set = _client(lambda request: httpx.Response(200, json=VARIANTS_PAYLOAD)).variants(
-        6, 29
-    )
+    variant_set = _client(Recorder(VARIANTS_PAYLOAD)).variants(6, 29)
 
     assert "placeholders" not in VARIANTS_PAYLOAD  # the key it used to look for
     assert sorted(variant_set.positions()) == ["back", "front"]
@@ -124,9 +82,7 @@ def test_fields_printify_adds_later_are_ignored_not_fatal() -> None:
     """`decoration_method`/`decoration_methods` are in the real payload and
     mean nothing here. A third-party payload grows fields; decoding must not
     break when it does."""
-    variant_set = _client(lambda request: httpx.Response(200, json=VARIANTS_PAYLOAD)).variants(
-        6, 29
-    )
+    variant_set = _client(Recorder(VARIANTS_PAYLOAD)).variants(6, 29)
     assert variant_set.variants[0].placeholders[0].position == "front"
 
 
@@ -134,12 +90,10 @@ def test_fields_printify_adds_later_are_ignored_not_fatal() -> None:
 def test_rejected_credentials_become_an_actionable_error(status: int) -> None:
     """A raw ``HTTPStatusError`` traceback tells the user nothing about what to
     do. The decoded error has to name the token, the scope and the file."""
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(status, json={"error": "Unauthenticated."})
+    seen = Recorder(httpx.Response(status, json={"error": "Unauthenticated."}))
 
     with pytest.raises(PrintifyAuthError) as exc_info:
-        _client(handler).blueprints()
+        _client(seen).blueprints()
 
     message = str(exc_info.value)
     assert "PRINTIFY_API_TOKEN" in message
@@ -155,12 +109,8 @@ def test_other_http_errors_are_not_swallowed_as_auth_failures() -> None:
     reached the user in two shapes depending on which half asked. Sharing the
     transport is what makes there be one.
     """
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, text="boom")
-
     with pytest.raises(PrintifyApiError) as exc_info:
-        _client(handler).blueprints()
+        _client(Recorder(httpx.Response(500, text="boom"))).blueprints()
 
     assert "500" in str(exc_info.value)
     assert "boom" in str(exc_info.value)
@@ -171,15 +121,11 @@ def test_a_rate_limited_catalog_read_is_retried() -> None:
         failed a ``new`` run outright, while the identical 429 on a product write
         rode out its backoff window -- two implementations of one concern, drifted
     ."""
-    responses = iter(
-        [
-            httpx.Response(429, headers={"Retry-After": "0"}),
-            httpx.Response(200, json=BLUEPRINTS_PAYLOAD),
-        ]
-    )
+    seen = Recorder(httpx.Response(429, headers={"Retry-After": "0"}), BLUEPRINTS_PAYLOAD)
 
-    blueprints = _client(lambda _: next(responses)).blueprints()
+    blueprints = _client(seen).blueprints()
 
+    assert seen.calls == 2
     assert [b.id for b in blueprints] == [6]
 
 
@@ -193,10 +139,7 @@ def test_token_is_resolved_lazily_so_a_cache_hit_never_needs_one() -> None:
         calls.append(1)
         return "lazy-token"
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=BLUEPRINTS_PAYLOAD)
-
-    client = HttpCatalogClient(transport(handler, token=token))
+    client = HttpCatalogClient(transport(Recorder(BLUEPRINTS_PAYLOAD), token=token))
     assert calls == []
     client.blueprints()
     assert calls == [1]
@@ -216,21 +159,17 @@ SHIPPING_PAYLOAD = {
 
 
 def test_shipping_request_carries_the_bearer_token() -> None:
-    seen: list[tuple[str, str | None]] = []
+    seen = Recorder(SHIPPING_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.url.path, request.headers.get("authorization")))
-        return httpx.Response(200, json=SHIPPING_PAYLOAD)
-
-    _client(handler).shipping(6, 29)
-    assert seen[0][0].endswith("/blueprints/6/print_providers/29/shipping.json")
-    assert seen[0][1] == "Bearer test-token"
+    _client(seen).shipping(6, 29)
+    assert seen.path.endswith("/blueprints/6/print_providers/29/shipping.json")
+    assert seen.headers["authorization"] == "Bearer test-token"
 
 
 def test_shipping_decodes_profiles_and_ignores_unknown_fields() -> None:
     """`handling_time`/`countries` are in the real payload and mean nothing
     here -- a third-party payload grows fields, decoding must not break."""
-    rates = _client(lambda request: httpx.Response(200, json=SHIPPING_PAYLOAD)).shipping(6, 29)
+    rates = _client(Recorder(SHIPPING_PAYLOAD)).shipping(6, 29)
 
     assert rates.first_item_cost_cents(1) == 500
     assert rates.first_item_cost_cents(2) == 500
@@ -241,21 +180,16 @@ def test_every_print_provider_comes_from_the_catalog_wide_list() -> None:
     """The Admin page's preferred provider offers the whole catalog, not one
     blueprint's providers (Admin plan, *Shop*). Printify's own documented
     shape; `location` is extra detail the model ignores."""
-    seen: list[str] = []
+    seen = Recorder(
+        [
+            {"id": 29, "title": "Monster Digital", "location": {"country": "US"}},
+            {"id": 99, "title": "Printify Choice"},
+        ]
+    )
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.path)
-        return httpx.Response(
-            200,
-            json=[
-                {"id": 29, "title": "Monster Digital", "location": {"country": "US"}},
-                {"id": 99, "title": "Printify Choice"},
-            ],
-        )
+    providers = _client(seen).all_print_providers()
 
-    providers = _client(handler).all_print_providers()
-
-    assert seen == ["/v1/catalog/print_providers.json"]
+    assert [r.url.path for r in seen.requests] == ["/v1/catalog/print_providers.json"]
     assert [(p.id, p.title) for p in providers] == [
         (29, "Monster Digital"),
         (99, "Printify Choice"),

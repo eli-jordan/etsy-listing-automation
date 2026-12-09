@@ -27,12 +27,13 @@ from etsy_listings.core.clients.printify.orders import (
 )
 from etsy_listings.core.clients.printify.transport import PrintifyApiError
 
-from tests.support.http import INSTANT, transport
+from tests.support.http import INSTANT, Recorder, transport
 from tests.support.printify_cassettes import CASSETTES, assert_no_buyer_data, cassette
 
 SHOP_ID = 28877318
 ORDER_ID = "6b0f4ef6771a6333bd0cad52"
 RECEIPT_ID = "4259189703"
+ORDERS = f"/v1/shops/{SHOP_ID}/orders"
 
 
 SPEC = OrderSpec(
@@ -74,15 +75,11 @@ def test_no_cassette_carries_buyer_data(name: str) -> None:
 
 
 def test_an_order_is_read_from_the_shop() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("order-pending.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["request"] = (request.method, request.url.path)
-        return httpx.Response(200, json=cassette("order-pending.json"))
+    order = _client(seen).get_order(SHOP_ID, ORDER_ID)
 
-    order = _client(handler).get_order(SHOP_ID, ORDER_ID)
-
-    assert seen["request"] == ("GET", f"/v1/shops/{SHOP_ID}/orders/{ORDER_ID}.json")
+    assert (seen.method, seen.path) == ("GET", f"{ORDERS}/{ORDER_ID}.json")
     assert order is not None
     assert (order.id, order.status, order.external_id) == (ORDER_ID, "pending", RECEIPT_ID)
     [item] = order.line_items
@@ -91,54 +88,43 @@ def test_an_order_is_read_from_the_shop() -> None:
 
 
 def test_an_unknown_order_reads_as_none() -> None:
-    client = _client(lambda _: httpx.Response(404, json={"error": "Not found"}))
+    client = _client(Recorder(httpx.Response(404, json={"error": "Not found"})))
 
     assert client.get_order(SHOP_ID, "000000000000000000000000") is None
 
 
 def test_shipping_is_the_orders_total_not_the_line_items() -> None:
     """The spike order charged 535 while its line item said 495."""
-    order = _client(lambda _: httpx.Response(200, json=cassette("order-pending.json"))).get_order(
-        SHOP_ID, ORDER_ID
-    )
+    order = _client(Recorder(cassette("order-pending.json"))).get_order(SHOP_ID, ORDER_ID)
 
     assert order is not None
     assert (order.total_price, order.total_shipping) == (1304, 535)
 
 
 def test_an_order_is_created_with_the_body_spike_3_sent() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("order-created.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["request"] = (request.method, request.url.path)
-        seen["body"] = httpx.Response(200, content=request.content).json()
-        return httpx.Response(200, json=cassette("order-created.json"))
-
-    order_id = _client(handler).create_order(SHOP_ID, SPEC)
+    order_id = _client(seen).create_order(SHOP_ID, SPEC)
 
     assert order_id == ORDER_ID
-    assert seen["request"] == ("POST", f"/v1/shops/{SHOP_ID}/orders.json")
-    assert seen["body"] == cassette("order-request.json")
+    assert (seen.method, seen.path) == ("POST", f"{ORDERS}.json")
+    assert seen.body == cassette("order-request.json")
 
 
 def test_a_create_that_times_out_is_uncertain_and_not_sent_again() -> None:
     """Printify may have made the order: the caller looks it up by external id
     before trying again (technical design, *Idempotency*)."""
-    attempts: list[str] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        attempts.append(request.method)
-        raise httpx.ReadTimeout("timed out", request=request)
+    seen = Recorder(httpx.ReadTimeout("timed out"))
 
     with pytest.raises(OrderCreateUncertainError) as uncertain:
-        _client(handler).create_order(SHOP_ID, SPEC)
+        _client(seen).create_order(SHOP_ID, SPEC)
 
     assert uncertain.value.external_id == RECEIPT_ID
-    assert attempts == ["POST"]
+    assert [r.method for r in seen.requests] == ["POST"]
 
 
 def test_a_server_error_on_create_is_uncertain_too() -> None:
-    client = _client(lambda _: httpx.Response(502, text="Bad Gateway"))
+    client = _client(Recorder(httpx.Response(502, text="Bad Gateway")))
 
     with pytest.raises(OrderCreateUncertainError):
         client.create_order(SHOP_ID, SPEC)
@@ -153,7 +139,7 @@ def test_a_refused_create_is_a_plain_api_error() -> None:
         "message": "Validation failed.",
         "errors": {"reason": "Image could not be downloaded: 403 Forbidden", "code": 8201},
     }
-    client = _client(lambda _: httpx.Response(400, json=refusal))
+    client = _client(Recorder(httpx.Response(400, json=refusal)))
 
     with pytest.raises(PrintifyApiError) as refused:
         client.create_order(SHOP_ID, SPEC)
@@ -169,18 +155,14 @@ def _pages(request: httpx.Request) -> httpx.Response:
 
 
 def test_orders_are_found_by_external_id_on_any_page() -> None:
-    seen: list[tuple[str, dict[str, str]]] = []
+    seen = Recorder(_pages)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.url.path, dict(request.url.params)))
-        return _pages(request)
-
-    [order] = _client(handler).orders_by_external_id(SHOP_ID, "4200000004")
+    [order] = _client(seen).orders_by_external_id(SHOP_ID, "4200000004")
 
     assert (order.id, order.external_id) == ("6aeefd567921b11ec109ff06", "4200000004")
-    assert seen == [
-        (f"/v1/shops/{SHOP_ID}/orders.json", {"page": "1", "limit": "10"}),
-        (f"/v1/shops/{SHOP_ID}/orders.json", {"page": "2", "limit": "10"}),
+    assert [(r.url.path, dict(r.url.params)) for r in seen.requests] == [
+        (f"{ORDERS}.json", {"page": "1", "limit": "10"}),
+        (f"{ORDERS}.json", {"page": "2", "limit": "10"}),
     ]
 
 
@@ -193,14 +175,10 @@ def test_every_order_with_the_external_id_is_returned() -> None:
     prevent; when it has happened anyway, the caller sees both."""
     first = cassette("orders-page-1.json")
     duplicate = {**first["data"][0], "id": "6b0dc50368f254a2f4022d99"}
+    second = cassette("orders-page-2.json")
+    seen = Recorder(first, {**second, "data": [*second["data"], duplicate]})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.params.get("page") == "2":
-            body = cassette("orders-page-2.json")
-            return httpx.Response(200, json={**body, "data": [*body["data"], duplicate]})
-        return httpx.Response(200, json=first)
-
-    found = _client(handler).orders_by_external_id(SHOP_ID, "4200000001")
+    found = _client(seen).orders_by_external_id(SHOP_ID, "4200000001")
 
     assert [o.id for o in found] == ["6b0dc50368f254a2f4022d14", "6b0dc50368f254a2f4022d99"]
 
@@ -209,13 +187,9 @@ def test_an_old_order_the_model_cant_read_doesnt_stop_the_lookup() -> None:
     """A synced order from a country without postcodes comes with a null zip."""
     first = cassette("orders-page-1.json")
     odd = {**first["data"][1], "address_to": {**first["data"][1]["address_to"], "zip": None}}
+    seen = Recorder({**first, "data": [first["data"][0], odd]}, cassette("orders-page-2.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.params.get("page") == "2":
-            return _pages(request)
-        return httpx.Response(200, json={**first, "data": [first["data"][0], odd]})
-
-    [order] = _client(handler).orders_by_external_id(SHOP_ID, "4200000001")
+    [order] = _client(seen).orders_by_external_id(SHOP_ID, "4200000001")
 
     assert order.external_id == "4200000001"
 
@@ -244,17 +218,12 @@ def test_a_delivered_shipment_carries_its_delivery_time() -> None:
 
 def test_recent_orders_stop_at_the_first_older_than_asked() -> None:
     """Newest first, so page 2 is never read once page 1 reaches past ``since``."""
-    seen: list[str] = []
+    seen = Recorder(_pages)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.params["page"])
-        assert request.url.params["limit"] == "50"
-        return _pages(request)
-
-    found = _client(handler).orders_since(SHOP_ID, datetime(2026, 11, 20, tzinfo=UTC))
+    found = _client(seen).orders_since(SHOP_ID, datetime(2026, 11, 20, tzinfo=UTC))
 
     assert [o.external_id for o in found] == ["4200000001", "4200000002"]
-    assert seen == ["1"]
+    assert [dict(r.url.params) for r in seen.requests] == [{"page": "1", "limit": "50"}]
 
 
 def test_recent_orders_read_on_while_every_order_is_new_enough() -> None:
@@ -293,38 +262,29 @@ def _canceled() -> dict:
 
 
 def test_cancel_posts_to_the_order_and_returns_it_canceled() -> None:
-    seen: dict = {}
+    seen = Recorder(_canceled())
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["request"] = (request.method, request.url.path, request.content)
-        return httpx.Response(200, json=_canceled())
+    order = _client(seen).cancel_order(SHOP_ID, ORDER_ID)
 
-    order = _client(handler).cancel_order(SHOP_ID, ORDER_ID)
-
-    assert seen["request"] == ("POST", f"/v1/shops/{SHOP_ID}/orders/{ORDER_ID}/cancel.json", b"")
+    assert (seen.method, seen.path, seen.last.content) == (
+        "POST",
+        f"{ORDERS}/{ORDER_ID}/cancel.json",
+        b"",
+    )
     assert (order.id, order.status) == (ORDER_ID, "canceled")
 
 
 def test_no_call_sends_an_order_to_production() -> None:
     """The seller approves every order in Printify (design.md, *Fulfilment*)."""
-    paths: list[str] = []
+    seen = Recorder(_ReplayingPrintify())
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        paths.append(request.url.path)
-        if request.method == "POST" and request.url.path.endswith("/orders.json"):
-            return httpx.Response(200, json=cassette("order-created.json"))
-        if request.url.path.endswith("/cancel.json"):
-            return httpx.Response(200, json=_canceled())
-        if request.url.path.endswith("/orders.json"):
-            return _pages(request)
-        return httpx.Response(200, json=cassette("order-pending.json"))
-
-    client = _client(handler)
+    client = _client(seen)
     order_id = client.create_order(SHOP_ID, SPEC)
     client.get_order(SHOP_ID, order_id)
     client.orders_by_external_id(SHOP_ID, RECEIPT_ID)
     client.cancel_order(SHOP_ID, order_id)
 
+    paths = [r.url.path for r in seen.requests]
     assert len(paths) == 5  # create, get, two pages of orders, cancel
     assert not [p for p in paths if "send_to_production" in p]
 
@@ -342,15 +302,15 @@ class _ReplayingPrintify:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if request.method == "POST" and path == f"/v1/shops/{SHOP_ID}/orders.json":
+        if request.method == "POST" and path == f"{ORDERS}.json":
             if self.create_times_out:
                 raise httpx.ReadTimeout("timed out after Printify made the order", request=request)
             return httpx.Response(200, json=cassette("order-created.json"))
-        if path == f"/v1/shops/{SHOP_ID}/orders/{ORDER_ID}/cancel.json":
+        if path == f"{ORDERS}/{ORDER_ID}/cancel.json":
             return httpx.Response(200, json=_canceled())
-        if path == f"/v1/shops/{SHOP_ID}/orders/{ORDER_ID}.json":
+        if path == f"{ORDERS}/{ORDER_ID}.json":
             return httpx.Response(200, json=cassette("order-pending.json"))
-        if path == f"/v1/shops/{SHOP_ID}/orders.json":
+        if path == f"{ORDERS}.json":
             return self._list(request)
         return httpx.Response(404, json={"error": "Not found"})
 

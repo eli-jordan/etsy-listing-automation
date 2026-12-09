@@ -1,0 +1,56 @@
+{
+  "id": 706,
+  "title": "Unisex Garment-Dyed T-shirt",
+  "variants": [
+    {
+      "id": 1,
+      "title": "Black / S",
+      "options": {
+        "color": "Black",
+        "size": "S"
+      },
+      "placeholders": [
+        {
+          "position": "front",
+          "decoration_method": "dtg",
+          "width": 3461,
+          "height": 3955
+        },
+        {
+          "position": "back",
+          "decoration_method": "dtg",
+          "width": 3461,
+          "height": 3955
+        }
+      ],
+      "decoration_methods": [
+        "dtg"
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Black / 3XL",
+      "options": {
+        "color": "Black",
+        "size": "3XL"
+      },
+      "placeholders": [
+        {
+          "position": "front",
+          "decoration_method": "dtg",
+          "width": 4200,
+          "height": 4800
+        },
+        {
+          "position": "back",
+          "decoration_method": "dtg",
+          "width": 4200,
+          "height": 4800
+        }
+      ],
+      "decoration_methods": [
+        "dtg"
+      ]
+    }
+  ]
+}

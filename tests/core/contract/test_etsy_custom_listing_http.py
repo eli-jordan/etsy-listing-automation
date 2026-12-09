@@ -13,10 +13,8 @@ recorded, so the replay answers with that read's row.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from decimal import Decimal
-from urllib.parse import parse_qs
 
 import httpx
 import pytest
@@ -38,7 +36,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.money import Money
 
 from tests.support.etsy_cassettes import cassette
-from tests.support.http import etsy_transport
+from tests.support.http import Recorder, etsy_transport, request_body
 
 SHOP_ID = 67961328
 LISTING_ID = 4630158848
@@ -47,6 +45,8 @@ READINESS = 1513785863458
 SIZE, COLOUR = 513, 514
 MATERIAL = AttributeWrite(property_id=148789511893, value_ids=(102,), values=("Cotton",))
 PRICES = {"S": "299", "M": "299", "L": "299", "XL": "299", "2X": "339"}
+LISTING = f"/v3/application/listings/{LISTING_ID}"
+SHOP_LISTING = f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}"
 
 DRAFT = DraftListing(
     title="SPIKE custom listing - safe to delete",
@@ -91,20 +91,19 @@ def _inventory(prices: dict[str, str] = PRICES, **on_property: tuple[int, ...]) 
 # ---------------------------------------------------------------- HTTP only
 
 
+def _client(handler) -> HttpEtsyListingClient:
+    return HttpEtsyListingClient(etsy_transport(handler))
+
+
 def test_a_draft_is_created_with_spike_8s_form_body() -> None:
     """Price in major units of the shop currency; the one production partner
     as a single value, since repeated form keys keep only the last."""
-    seen: dict = {}
+    seen = Recorder(httpx.Response(201, json=cassette("draft-created.json")))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        seen["form"] = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
-        return httpx.Response(201, json=cassette("draft-created.json"))
+    listing = _client(seen).create_draft_listing(SHOP_ID, DRAFT)
 
-    listing = HttpEtsyListingClient(etsy_transport(handler)).create_draft_listing(SHOP_ID, DRAFT)
-
-    assert seen["path"] == f"/v3/application/shops/{SHOP_ID}/listings"
-    assert seen["form"] == {
+    assert seen.path == f"/v3/application/shops/{SHOP_ID}/listings"
+    assert seen.body == {
         "title": DRAFT.title,
         "description": DRAFT.description,
         "price": "299.00",
@@ -123,20 +122,17 @@ def test_a_draft_is_created_with_spike_8s_form_body() -> None:
     assert [p.production_partner_id for p in listing.production_partners] == [PARTNER]
 
 
+def _sent(seen: Recorder) -> list[tuple[str, str]]:
+    return [(r.method, r.url.path) for r in seen.requests]
+
+
 def test_inventory_is_put_as_json_then_read_back() -> None:
-    seen: list[tuple[str, str]] = []
-    body: dict = {}
+    seen = Recorder(cassette("inventory-read.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.method, request.url.path))
-        if request.method == "PUT":
-            body.update(json.loads(request.content))
-        return httpx.Response(200, json=cassette("inventory-read.json"))
+    _client(seen).write_inventory(LISTING_ID, _inventory())
 
-    HttpEtsyListingClient(etsy_transport(handler)).write_inventory(LISTING_ID, _inventory())
-
-    path = f"/v3/application/listings/{LISTING_ID}/inventory"
-    assert seen == [("PUT", path), ("GET", path)]
+    assert _sent(seen) == [("PUT", f"{LISTING}/inventory"), ("GET", f"{LISTING}/inventory")]
+    body = request_body(seen.requests[0])
     assert body["products"][0] == {
         "sku": "SPIKE-S-Black",
         "property_values": [
@@ -153,36 +149,21 @@ def test_inventory_is_put_as_json_then_read_back() -> None:
 
 def test_an_attribute_is_put_as_json_to_its_shop_scoped_property() -> None:
     """JSON rather than the documented form, so a value holding a comma stays one value."""
-    seen: list[tuple[str, str]] = []
-    body: dict = {}
+    seen = Recorder(_property_row(MATERIAL.property_id))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.method, request.url.path))
-        body.update(json.loads(request.content))
-        return httpx.Response(200, json=_property_row(MATERIAL.property_id))
+    written = _client(seen).update_listing_property(SHOP_ID, LISTING_ID, MATERIAL)
 
-    written = HttpEtsyListingClient(etsy_transport(handler)).update_listing_property(
-        SHOP_ID, LISTING_ID, MATERIAL
-    )
-
-    path = f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/properties/148789511893"
-    assert seen == [("PUT", path)]
-    assert body == {"value_ids": [102], "values": ["Cotton"]}
+    assert _sent(seen) == [("PUT", f"{SHOP_LISTING}/properties/148789511893")]
+    assert seen.body == {"value_ids": [102], "values": ["Cotton"]}
     assert (written.property_name, written.values) == ("Material multi", ("Cotton",))
 
 
 def test_a_listings_attributes_are_read_from_its_shop_scoped_path() -> None:
-    seen: list[str] = []
+    seen = Recorder(cassette("properties-read.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.path)
-        return httpx.Response(200, json=cassette("properties-read.json"))
+    read = _client(seen).get_listing_properties(SHOP_ID, LISTING_ID)
 
-    read = HttpEtsyListingClient(etsy_transport(handler)).get_listing_properties(
-        SHOP_ID, LISTING_ID
-    )
-
-    assert seen == [f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/properties"]
+    assert [r.url.path for r in seen.requests] == [f"{SHOP_LISTING}/properties"]
     assert {p.property_name: p.values for p in read} == {
         "Neckline": ("Crew",),
         "Material multi": ("Cotton",),
@@ -196,10 +177,7 @@ def test_an_inventory_that_reads_back_differently_is_reported() -> None:
     read = cassette("inventory-read.json")
     read["products"][0]["offerings"][0]["price"]["amount"] = 2990000
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=read)
-
-    client = HttpEtsyListingClient(etsy_transport(handler))
+    client = _client(Recorder(read))
     with pytest.raises(InventoryNotReadBackError, match="SPIKE-S-Black"):
         client.write_inventory(LISTING_ID, _inventory())
 
@@ -207,16 +185,15 @@ def test_an_inventory_that_reads_back_differently_is_reported() -> None:
 def test_a_profile_another_deploy_created_meanwhile_is_found_after_the_conflict() -> None:
     """Etsy answers 409 when a matching profile exists (its reference)."""
     created = cassette("processing-profile-created.json")
-    lists = [{"count": 0, "results": []}, {"count": 1, "results": [created]}]
+    seen = Recorder(
+        {"count": 0, "results": []},
+        httpx.Response(409, json={"error": "A matching definition exists"}),
+        {"count": 1, "results": [created]},
+    )
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "POST":
-            return httpx.Response(409, json={"error": "A matching definition exists"})
-        return httpx.Response(200, json=lists.pop(0))
+    profile = ensure_processing_profile(_client(seen), SHOP_ID)
 
-    client = HttpEtsyListingClient(etsy_transport(handler))
-    profile = ensure_processing_profile(client, SHOP_ID)
-
+    assert [r.method for r in seen.requests] == ["GET", "POST", "GET"]
     assert profile.readiness_state_id == created["readiness_state_id"]
 
 
@@ -225,35 +202,26 @@ def test_deleting_a_listing_calls_etsy_and_a_gone_listing_is_no_error(status: in
     """ADR-0064: a custom listing has no Printify product whose deletion
     cascades, so delete calls Etsy. Etsy's reference answers 204; a listing
     already gone is the outcome that was asked for. Not recorded by a spike."""
-    seen: list[tuple[str, str]] = []
+    body = {"error": "Listing not found"} if status == 404 else None
+    seen = Recorder(httpx.Response(status, json=body) if body else httpx.Response(status))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.method, request.url.path))
-        if status == 404:
-            return httpx.Response(404, json={"error": "Listing not found"})
-        return httpx.Response(204)
+    _client(seen).delete_listing(LISTING_ID)
 
-    HttpEtsyListingClient(etsy_transport(handler)).delete_listing(LISTING_ID)
-
-    assert seen == [("DELETE", f"/v3/application/listings/{LISTING_ID}")]
+    assert _sent(seen) == [("DELETE", LISTING)]
 
 
 def test_the_listing_client_writes_personalization_through_the_same_transport() -> None:
     """The deploy engine reaches every Etsy write through one client."""
-    seen: list[tuple[str, str]] = []
+    seen = Recorder(cassette("personalization-read.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.method, request.url.path))
-        return httpx.Response(200, json=cassette("personalization-read.json"))
-
-    client = HttpEtsyListingClient(etsy_transport(handler))
+    client = _client(seen)
     questions = client.get_personalization(LISTING_ID)
     client.update_personalization(SHOP_ID, LISTING_ID, questions)
 
     assert questions
-    assert seen == [
-        ("GET", f"/v3/application/listings/{LISTING_ID}/personalization"),
-        ("POST", f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/personalization"),
+    assert _sent(seen) == [
+        ("GET", f"{LISTING}/personalization"),
+        ("POST", f"{SHOP_LISTING}/personalization"),
     ]
 
 
@@ -293,7 +261,7 @@ ON_PROPERTY_REFUSAL = (
 
 
 def _http() -> EtsyCustomListingClient:
-    return HttpEtsyListingClient(etsy_transport(_replaying_etsy))
+    return _client(_replaying_etsy)
 
 
 def _fake() -> EtsyCustomListingClient:
