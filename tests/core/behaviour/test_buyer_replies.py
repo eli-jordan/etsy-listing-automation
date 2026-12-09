@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -26,8 +25,10 @@ from etsy_listings.core.orders import (
 )
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing
-from tests.support.orders import custom_order_to_review, order_run, send_proof
+from tests.support.orders import (
+    advance_to,
+    order_run,
+)
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -45,18 +46,15 @@ class RecordedRuns:
         self.asked.append(("edit", notes))
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     """An order with its first proof sent, waiting on the buyer."""
     store = OrderStore(workspace)
-    custom_order_to_review(store, RECEIPT, at=SENT - timedelta(days=1), model=MODEL)
-    send_proof(store, RECEIPT, at=SENT)
+    advance_to(store, RECEIPT, "awaiting_review", at=SENT - timedelta(days=1), model=MODEL)
+    advance_to(store, RECEIPT, "proof_sent", at=SENT)
     return store
 
 

@@ -44,10 +44,9 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_follow_up_message
 from tests.support.orders import (
-    custom_order_to_review,
+    advance_to,
     delivered_regular_order,
     order_run,
-    send_proof,
 )
 
 RECEIPT = 4269902218
@@ -92,8 +91,8 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     """A custom order with its first proof sent, waiting on the buyer, and its design thread."""
     store = OrderStore(workspace)
     ordered = SENT - timedelta(days=1)
-    custom_order_to_review(store, RECEIPT, at=ordered, model=MODEL)
-    send_proof(store, RECEIPT, at=SENT)
+    advance_to(store, RECEIPT, "awaiting_review", at=ordered, model=MODEL)
+    advance_to(store, RECEIPT, "proof_sent", at=SENT)
     save_order_thread(workspace, RECEIPT, AgentThread(thread_id="design-7", started_at=ordered))
     return store
 

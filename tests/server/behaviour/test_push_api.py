@@ -5,7 +5,6 @@ sends a test. ``pywebpush.webpush`` is patched where a real sender is used (plan
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -36,11 +35,6 @@ def _subscribe(
         },
         headers=headers,
     )
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _client(workspace: Workspace, sender: PushSender | None = None) -> TestClient:

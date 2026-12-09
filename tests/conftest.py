@@ -8,7 +8,10 @@ from typing import NoReturn
 
 import pytest
 
+from etsy_listings.core.workspace.workspace import Workspace
+
 from tests.support import scripted as scripted_prompts
+from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.shards import Shard
 from tests.support.worker_budget import budget as worker_budget
@@ -16,6 +19,8 @@ from tests.support.worker_budget import budget as worker_budget
 FIXTURE_WORKSPACE = Path(__file__).parent / "fixtures" / "workspace"
 
 REQUIRE_EVERY_LAYER_ENV_VAR = "ETSY_LISTINGS_REQUIRE_EVERY_LAYER"
+
+PROOF_MODEL = "nano-banana-2.1"
 
 
 @pytest.fixture(scope="session")
@@ -55,6 +60,16 @@ def workspace_root(tmp_path: Path) -> Path:
     dest = tmp_path / "workspace"
     shutil.copytree(FIXTURE_WORKSPACE, dest)
     return dest
+
+
+@pytest.fixture
+def workspace(workspace_root: Path, request: pytest.FixtureRequest) -> Workspace:
+    """The fixture workspace's copy, discovered; under the ``custom_listing`` mark its listing
+    is a custom listing proofed with one model. A test module that needs more in it overrides
+    this fixture."""
+    if request.node.get_closest_marker("custom_listing"):
+        edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": PROOF_MODEL}]})
+    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

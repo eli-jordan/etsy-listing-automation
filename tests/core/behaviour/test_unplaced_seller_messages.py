@@ -33,7 +33,10 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_follow_up_message
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import custom_order_to_review, delivered_regular_order
+from tests.support.orders import (
+    advance_to,
+    delivered_regular_order,
+)
 
 RECEIPT = 4269902218
 ORDERED = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -70,7 +73,7 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _proof_ready(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL)
+    advance_to(store, RECEIPT, "awaiting_review", at=ORDERED, model=MODEL)
     return store
 
 

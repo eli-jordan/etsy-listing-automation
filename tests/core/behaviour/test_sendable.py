@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -19,7 +18,7 @@ from etsy_listings.core.orders.events import Drafted
 from etsy_listings.core.orders.model import ReceiptFields, new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.builders import FIXTURE_LISTING
 from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
@@ -40,10 +39,7 @@ SHIPPED_SENT = {"shipped": SentOrSkipped(sent_at=NOW - timedelta(days=3))}
 CHECKED_IN = {**SHIPPED_SENT, "delivered": SentOrSkipped(sent_at=NOW - timedelta(days=1))}
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 @dataclass(frozen=True)

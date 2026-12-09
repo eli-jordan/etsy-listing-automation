@@ -9,7 +9,6 @@ unit-tested there; these pin what the browser is told.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -23,11 +22,6 @@ from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 NAME = "heavyweight-tee"
 BLACK = {"template": "flat-lay-01", "colour": "black"}
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture
