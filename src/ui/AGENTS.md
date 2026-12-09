@@ -9,6 +9,13 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - Put utilities on the element's existing `className`. The theme is the design system's variables in `index.css` (`bg-accent-100`, `p-3` for `--space-3`, `rounded-md`, `font-heading`), so use a named token, and an arbitrary value (`text-[13px]`) only for a value the tokens don't carry.
 - A utility string repeated across components becomes a component or an `@utility` in `src/tailwind.css`.
 - Keep a stylesheet only for what utilities express badly: complex selectors, `:has`, keyframes and third-party overrides.
+- Utilities that compute differently from the CSS they look like:
+  - `items-start` and `content-start` are `flex-start`; write `[align-items:start]` for `start`.
+  - `grid-cols-1` is `repeat(1, …)`; write `grid-cols-[minmax(0,1fr)]`.
+  - `rounded-full` is not `50%` or `999px`; use `rounded-[50%]` or `rounded-pill`.
+  - There are no `shadow-*` utilities: Tailwind's stack several shadows, so write `[box-shadow:…]`.
+  - Shorthands (`border: none`, `background: transparent`, `border-top: none`) also reset colours and positions, so write them as arbitrary properties (`[border:none]`).
+  - Tailwind emits arbitrary properties after every named utility, so `[font:inherit]` wipes out a `font-semibold` on the same element. Set the longhands instead (`font-[inherit] text-[length:inherit] leading-[inherit]`).
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout
