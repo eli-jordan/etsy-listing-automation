@@ -27,8 +27,6 @@ interface Props {
   say: Say;
 }
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 const MODE_KEY = "simulator-sending-as";
 
 function savedMode(): Sender {
@@ -298,7 +296,7 @@ function ReplyBox({
       setText("");
       setFiles([]);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setSending(false);
     }
@@ -418,7 +416,7 @@ function BuyerBox({
       setText("");
       setPhotos([]);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setSending(false);
     }
@@ -513,7 +511,7 @@ function Sidebar({
       });
       await reload();
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     }
   };
   const next = order?.reminder ?? order?.print_anyway;

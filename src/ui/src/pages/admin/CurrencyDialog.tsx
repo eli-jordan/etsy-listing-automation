@@ -4,6 +4,7 @@ import type { ShopSettings } from "../../api/shop";
 import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
 import { SELECT } from "./Panel";
 import type { SubmitFailure } from "./backup/backupText";
+import { errorMessage } from "../../errors";
 
 export function CurrencyDialog({
   current,
@@ -31,7 +32,7 @@ export function CurrencyDialog({
     setBusy(true);
     setError(null);
     const failure = await onConfirm(next).catch((reason: unknown) =>
-      reason instanceof Error ? reason.message : "could not save shop.yaml",
+      errorMessage(reason, "could not save shop.yaml"),
     );
     if (failure !== null) {
       setError(failure);

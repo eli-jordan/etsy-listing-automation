@@ -7,6 +7,7 @@ import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
+import { errorMessage } from "../../errors";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -17,9 +18,6 @@ type CustomDesigns = WorkspaceSettings["custom_designs"];
 type Changes = Record<string, unknown>;
 type Tab = "orders" | "agent";
 
-const failed = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback;
-
 /** The providers' balances, or `null` when they can't be read. */
 const loadBalances = () => getProviderBalances().catch(() => null);
 
@@ -29,7 +27,10 @@ function useT3Project() {
     void work.then(
       (status) => setState({ kind: "shown", status, busy: false }),
       (error: unknown) =>
-        setState({ kind: "failed", message: failed(error, "Could not check the T3 project") }),
+        setState({
+          kind: "failed",
+          message: errorMessage(error, "Could not check the T3 project"),
+        }),
     );
   }, []);
   useEffect(() => shown(getT3ProjectStatus()), [shown]);

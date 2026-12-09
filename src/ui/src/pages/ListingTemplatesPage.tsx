@@ -14,6 +14,7 @@ import { MutedClip } from "../components/MutedClip";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
+import { errorMessage } from "../errors";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -210,7 +211,7 @@ export function ListingTemplatesPage() {
           });
           return;
         }
-        setError(exc instanceof Error ? exc.message : "The designs could not be staged.");
+        setError(errorMessage(exc, "The designs could not be staged."));
       });
   }
 

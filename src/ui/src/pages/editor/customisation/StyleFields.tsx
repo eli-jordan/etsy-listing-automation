@@ -3,6 +3,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 import { ZoomImage } from "../../../components/ZoomImage";
+import { errorMessage } from "../../../errors";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
@@ -36,7 +37,7 @@ export function StyleReference({
       onChange(await uploadStyleReference(listing, file));
       setVersion((v) => v + 1);
     } catch (exc) {
-      setError(exc instanceof Error ? exc.message : "The upload failed");
+      setError(errorMessage(exc, "The upload failed"));
     } finally {
       setBusy(false);
     }

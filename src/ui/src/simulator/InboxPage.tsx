@@ -6,6 +6,7 @@ import { markConversations, type Overview, type Summary } from "./api";
 import type { Say } from "./events";
 import { shortDate, statusLabel, statusTone, timeLabel } from "./format";
 import { onLink } from "./navigation";
+import { errorMessage } from "../errors";
 
 interface Props {
   overview: Overview | null;
@@ -32,7 +33,7 @@ export function InboxPage({ overview, refresh, say }: Props) {
       setPicked(new Set());
       await refresh();
     } catch (error) {
-      say({ text: error instanceof Error ? error.message : String(error), error: true });
+      say({ text: errorMessage(error), error: true });
     }
   };
 

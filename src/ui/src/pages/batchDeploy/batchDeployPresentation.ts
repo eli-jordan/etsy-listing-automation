@@ -17,12 +17,6 @@ export interface CandidateNames {
   remove: string[];
 }
 
-export interface CandidateCounts {
-  add: number;
-  edit: number;
-  remove: number;
-}
-
 export function candidateNames(summaries: readonly ListingSummary[]): CandidateNames {
   const names: CandidateNames = { add: [], edit: [], remove: [] };
   for (const summary of summaries) {
@@ -41,11 +35,6 @@ export function candidateNames(summaries: readonly ListingSummary[]): CandidateN
     }
   }
   return names;
-}
-
-export function candidateCounts(summaries: readonly ListingSummary[]): CandidateCounts {
-  const names = candidateNames(summaries);
-  return { add: names.add.length, edit: names.edit.length, remove: names.remove.length };
 }
 
 function hasBlockedStage(plan: PlanDTO): boolean {

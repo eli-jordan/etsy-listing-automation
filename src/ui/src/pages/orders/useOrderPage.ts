@@ -7,10 +7,7 @@ import {
 } from "../../api/orders";
 import { onRefresh } from "../../shell/query";
 import { announceOrdersChanged } from "./useOrderList";
-
-function message(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+import { errorMessage } from "../../errors";
 
 /** One order page, custom or regular, kept current by the order's event stream, which reopens after it drops
  * (the server restarted, the laptop slept), and by a reload whenever the window regains focus.
@@ -70,7 +67,7 @@ export function useOrderPage(receipt: number) {
     reload()
       .then((loaded) => follow(loaded.timeline.length))
       .catch((failure: unknown) => {
-        if (live) setError(message(failure, `Order ${receipt} could not be loaded.`));
+        if (live) setError(errorMessage(failure, `Order ${receipt} could not be loaded.`));
       });
     const stopRefreshing = onRefresh(() => reload().catch(() => {}));
     return () => {
@@ -99,7 +96,7 @@ export function useOrderPage(receipt: number) {
           shown(answer.page);
           return "";
         },
-        (failure: unknown) => refused(message(failure, "The order did not take that.")),
+        (failure: unknown) => refused(errorMessage(failure, "The order did not take that.")),
       );
     },
     [reload, shown],

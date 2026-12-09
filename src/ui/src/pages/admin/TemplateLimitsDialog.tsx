@@ -55,7 +55,7 @@ export function TemplateLimitsDialog({
     setBusy(true);
     setError(null);
     const failure = await onSave().catch((reason: unknown) =>
-      reason instanceof Error ? reason.message : "Could not save settings.yaml",
+      errorMessage(reason, "Could not save settings.yaml"),
     );
     if (failure !== null) {
       setError(failure);

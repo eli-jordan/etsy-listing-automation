@@ -19,6 +19,7 @@ import { HeadAlert } from "./editor/HeadAlert";
 import { listingTemplateTransport, templateAsListing } from "./editor/listingTemplateDocument";
 import { metaFor } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
+import { errorMessage } from "../errors";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -87,7 +88,7 @@ export function ListingTemplateEditorPage() {
         setFetched({ key, detail: templateAsListing(loaded), owner: ownerOf(loaded) });
       })
       .catch((error: unknown) => {
-        if (current) setLoadError(error instanceof Error ? error.message : String(error));
+        if (current) setLoadError(errorMessage(error));
       });
     return () => {
       current = false;

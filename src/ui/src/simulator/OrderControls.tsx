@@ -5,8 +5,7 @@ import { useState } from "react";
 import { useData } from "../shell/query";
 import { act, getControls, type OrderAction } from "./api";
 import type { Say } from "./events";
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+import { errorMessage } from "../errors";
 
 export function OrderControlsCard({ receipt, say }: { receipt: number; say: Say }) {
   const [busy, setBusy] = useState(false);
@@ -26,7 +25,7 @@ export function OrderControlsCard({ receipt, say }: { receipt: number; say: Say 
       setReviewing(false);
       await load();
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setBusy(false);
     }

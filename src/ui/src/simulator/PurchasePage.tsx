@@ -7,8 +7,6 @@ import { getListings, purchase, type Listing, type Question } from "./api";
 import type { Say } from "./events";
 import { onLink } from "./navigation";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export function PurchasePage({ say }: { say: Say }) {
   const read = useData({ queryKey: ["sim-listings"], queryFn: getListings });
   const listings = read.data;
@@ -94,7 +92,7 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
       // A full load: Chrome injects the extension's content script only when a page loads.
       setTimeout(() => location.assign(`/messages/${bought.receipt}`), 1200);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setBusy(false);
     }

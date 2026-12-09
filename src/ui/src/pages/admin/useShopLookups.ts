@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getShopLookups, type ShopLookups } from "../../api/shop";
 import { onRefresh } from "../../shell/query";
 import { policyKey, type Creatable } from "./shopFields";
+import { errorMessage } from "../../errors";
 
 export interface Found {
   value: string;
@@ -52,7 +53,7 @@ export function useShopLookups() {
     setFailure(null);
   }, []);
   const failed = useCallback((error: unknown) => {
-    setFailure(error instanceof Error ? error.message : "could not look up the shop's lists");
+    setFailure(errorMessage(error, "could not look up the shop's lists"));
   }, []);
   const settled = useCallback(() => {
     inFlight.current = false;
