@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { serveOrders } from "../test/orders";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryRouter,
@@ -9,7 +10,6 @@ import {
 import * as backupApi from "../api/backup";
 import type { BackupStatus } from "../api/backup";
 import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { type FakePush, installPush } from "../test/push";
@@ -39,12 +39,7 @@ beforeEach(() => {
     storage_id: "workspace-1",
   });
   vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(HEALTHY);
-  vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
-    orders: [],
-    needs_you: 0,
-    synced_at: null,
-    extension_alert: null,
-  });
+  serveOrders();
 });
 
 const HEALTHY = backupsOn();
@@ -118,12 +113,7 @@ describe("AppShell", () => {
   });
 
   it("counts the orders that need the seller on Orders", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
-      orders: [],
-      needs_you: 5,
-      synced_at: null,
-      extension_alert: null,
-    });
+    serveOrders({ needs_you: 5 });
     renderAt("/");
 
     const orders = screen.getByRole("link", { name: /^Orders/ });
@@ -308,12 +298,7 @@ describe("push in the shell", () => {
 
   it("keeps the badge equal to the needs-you count", async () => {
     push = installPush({ permission: "granted", subscribed: true });
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
-      orders: [],
-      needs_you: 4,
-      synced_at: null,
-      extension_alert: null,
-    });
+    serveOrders({ needs_you: 4 });
     renderAt("/");
     await waitFor(() => expect(push?.setAppBadge).toHaveBeenCalledWith(4));
   });

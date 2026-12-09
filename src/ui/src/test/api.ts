@@ -13,6 +13,11 @@ export const ok = (data: unknown): never => answer(200, data);
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** The server refusing with `detail`, the one error body. */
+export function refusal(status: number, detail: string): Response {
+  return Response.json({ detail }, { status });
+}
+
 /** A request the fake server took (its path as sent, still encoded), with
  * its JSON or form body read. */
 export interface Taken {
@@ -60,9 +65,16 @@ async function bodyOf(request: Request): Promise<unknown> {
  * newest matching `on` route, else by `otherwise`: a `Response` as it is,
  * anything else as its JSON. A reply that throws fails the request the way a
  * network error does. A request nothing answers gets a 500, so a test never
- * reaches a real server.
+ * reaches a real server. Every call in one test answers with the same server, so helpers that
+ * serve a route of their own compose.
  */
-export function fakeApi() {
+export function fakeApi(): FakeApi {
+  return current ?? (current = install());
+}
+
+let current: FakeApi | null = null;
+
+function install() {
   const routes: Route[] = [];
   let fallback: Reply | null = null;
   const taken: Taken[] = [];
@@ -95,12 +107,17 @@ export function fakeApi() {
   onTestFinished(() => {
     api.eject(middleware);
     globalThis.fetch = realFetch;
+    current = null;
   });
   const server = {
     taken,
     on(method: Method, path: keyof paths, reply: Reply) {
       routes.unshift({ method, ...compile(path), reply });
       return server;
+    },
+    /** The requests taken with `method` at `path` (as sent, still encoded), oldest first. */
+    sent(method: Method, path: string) {
+      return taken.filter((t) => t.method === method && t.path === path);
     },
     /** Answers every request no route matches. */
     otherwise(reply: Reply) {
@@ -110,3 +127,5 @@ export function fakeApi() {
   };
   return server;
 }
+
+export type FakeApi = ReturnType<typeof install>;

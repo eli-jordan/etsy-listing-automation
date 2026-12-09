@@ -2,12 +2,11 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
 import * as runsApi from "../api/runs";
 import type { ListingDetail, ListingSummary } from "../types";
 import { runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
-import { orderRow } from "../test/orders";
+import { orderRow, serveOrders } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { renderAt } from "../test/router";
 
@@ -566,10 +565,8 @@ describe("custom listings on the Listings page", () => {
 
   beforeEach(() => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue(ROWS);
-    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+    serveOrders({
       needs_you: 2,
-      synced_at: null,
-      extension_alert: null,
       orders: [
         orderRow({ receipt: 1, listing: "Western Pet Portrait Tee", group: "needs_you" }),
         orderRow({ receipt: 2, listing: "Western Pet Portrait Tee", group: "needs_you" }),
