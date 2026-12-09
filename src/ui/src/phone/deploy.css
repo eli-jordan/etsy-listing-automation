@@ -85,16 +85,6 @@
     margin-left: auto;
   }
 
-  /* The opened lens stacks Etsy's paragraph over this plan's. */
-  .dv-lens__band {
-    padding-inline: var(--space-3);
-  }
-
-  .dv-lens__band .dv-textbtn {
-    min-height: 36px;
-    margin-left: auto;
-  }
-
   .dv-row--text:not(.dv-row--quiet) > .dv-cell::before {
     content: "On Etsy now";
     display: block;
@@ -112,41 +102,8 @@
     color: var(--color-accent-2-800);
   }
 
-  .dv-drift-toggle,
-  .dv-fold {
+  .dv-drift-toggle {
     min-height: 40px;
-  }
-
-  /* — price table: four columns that fit, no sideways scroll — */
-  .dv-prices table {
-    min-width: 0;
-    font-size: var(--text-md);
-  }
-
-  .dv-prices th,
-  .dv-prices td {
-    padding: 9px 8px;
-  }
-
-  .dv-prices th:first-child,
-  .dv-prices td:first-child {
-    padding-left: var(--space-3);
-  }
-
-  .dv-prices thead th {
-    line-height: 1.25;
-    vertical-align: bottom;
-  }
-
-  .dv-prices td:not(:nth-child(3)) {
-    white-space: nowrap;
-  }
-
-  /* — the step strip: room for a finger on its expanders — */
-  .dv-steps summary {
-    min-height: 32px;
-    display: flex;
-    align-items: center;
   }
 
   /* — Apply: a bar on the tab bar, always in thumb reach —
@@ -213,37 +170,10 @@
     font-weight: 600;
   }
 
-  .batch-review-summary {
-    padding: var(--space-3);
-  }
-
   /* Stage tiles: the count beside the name, two to a row, so six stages
      take half the height. */
   .batch-aggregate__steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .batch-stage {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: var(--space-2);
-    padding: 10px;
-  }
-
-  .batch-stage > .dv-step__top {
-    min-width: 0;
-  }
-
-  .batch-stage > .batch-stage__count {
-    font-size: var(--text-base);
-  }
-
-  .batch-stage > :nth-child(n + 3) {
-    grid-column: 1 / -1;
-  }
-
-  .batch-listing-row {
-    min-height: 56px;
   }
 
   /* The listing drawer is a bottom sheet (useDrawerSwipe): the handle reads
@@ -262,30 +192,6 @@
     width: 40px;
     height: 5px;
     background: color-mix(in srgb, var(--color-text) 22%, transparent);
-  }
-
-  .batch-drawer__head {
-    padding-top: 26px;
-  }
-
-  /* A summary can be one long path or URL; it wraps rather than widening
-     the head past the screen. */
-  .batch-drawer__head > div {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .batch-drawer__head .btn {
-    min-height: 40px;
-  }
-
-  .batch-drawer__body {
-    padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* A listing deploy's actions sit under the sheet's body, not on the tab bar. */
-  .batch-drawer__foot {
-    padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   }
 
   .batch-drawer__foot > .dv-foot {

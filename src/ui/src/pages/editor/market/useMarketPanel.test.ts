@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, type MockInstance, vi } from "vitest";
-import * as marketApi from "../../../api/market";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type FakeAiRuns, fakeAiRuns } from "../../../test/aiRuns";
 import { MARKET_QUERIES, marketSnapshot } from "../../../test/market";
 import { deferred } from "../../../test/helpers";
 import type { MarketSnapshot, WorkflowStep } from "../../../types";
@@ -10,10 +10,10 @@ import { type MarketRun, useMarketPanel } from "./useMarketPanel";
  * *Panel states*): from the AI run's market node, its `queries` and `market`
  * events, and the snapshot `GET …/market` answers on mount. */
 
-let get: MockInstance<typeof marketApi.getMarketSnapshot>;
+let get: FakeAiRuns["market"];
 
 beforeEach(() => {
-  get = vi.spyOn(marketApi, "getMarketSnapshot").mockResolvedValue(null);
+  get = fakeAiRuns().market;
 });
 
 afterEach(() => {
@@ -196,7 +196,7 @@ it("asks nothing for a listing that has no name yet", () => {
 });
 
 it("shows nothing when the snapshot cannot be read", async () => {
-  get.mockRejectedValue(new marketApi.MarketApiError("boom"));
+  get.mockRejectedValue(new Error("boom"));
 
   const { result } = panel("take-a-hike", run(null));
 

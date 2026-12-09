@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { createListing, describeListingDraft, patchListing, renameListing } from "../api/listings";
 import { listingDocument } from "../pages/editor/listingDocument";
 import type { ListingDetail } from "../types";
-import { type AutosaveTransport, ListingAutosave, type SaveState } from "./listingAutosave";
+import { type AutosaveTransport, ListingAutosave, type ListingSave } from "./listingAutosave";
 
 export const LISTING_TRANSPORT: AutosaveTransport = {
   document: (detail) => listingDocument(detail),
@@ -24,7 +24,7 @@ export const LISTING_TRANSPORT: AutosaveTransport = {
 
 interface UseAutosave extends Pick<ListingAutosave, "update" | "adopt" | "flush" | "commitName"> {
   detail: ListingDetail;
-  save: SaveState;
+  save: ListingSave;
 }
 
 export function useAutosave(

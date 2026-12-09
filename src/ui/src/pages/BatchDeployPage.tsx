@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getBatch } from "../api/batches";
+import { batchPath } from "../api/batches";
 import { listListings } from "../api/listings";
-import { cancelRun, createRun, getRun, markRunSeen, runIdOf } from "../api/runs";
+import { client, dataOf } from "../api/client";
+import { getRun, startRun } from "../api/runs";
 import type { ListingSummary, RunDetail, RunView } from "../types";
 import { BatchAggregateStages } from "./batchDeploy/BatchAggregateStages";
 import { BatchListingDrawer } from "./batchDeploy/BatchListingDrawer";
@@ -34,6 +35,7 @@ import { useIsPhone } from "../phone/usePhone";
 import type { DriftedField } from "./deploy/comparison";
 import type { Relink } from "./deploy/Callouts";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
+import { PLANNING } from "./deploy/ui";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
@@ -171,7 +173,7 @@ function BatchDeployBack({
   }
   return (
     <>
-      <button type="button" className="btn btn-secondary dv-back" onClick={onBack}>
+      <button type="button" className="btn btn-secondary dv-back mr-1" onClick={onBack}>
         {back}
       </button>
       <span className="page-head__sep">/</span>
@@ -208,7 +210,13 @@ function ReviewFoot({
         </p>
       )}
       {publish && <PublishDraftsToggle {...publish} />}
-      <div className={inDrawer ? "dv-foot" : "dv-foot batch-deploy-footer"}>
+      <div
+        className={
+          inDrawer
+            ? "dv-foot"
+            : "dv-foot mt-2 phone:mt-0 [&_button:disabled]:cursor-not-allowed [&_button:disabled]:opacity-55"
+        }
+      >
         <p>{message}</p>
         {listingActions && <ListingDeployActions {...listingActions} />}
         <FooterAction {...action} />
@@ -313,7 +321,9 @@ export function BatchDeployPage() {
     const markSeen = () => {
       if (leavingRef.current) return;
       seenRef.current = id;
-      void markRunSeen(id);
+      void client
+        .POST("/api/runs/{run_id}/seen", { params: { path: { run_id: id } } })
+        .catch(() => {});
     };
 
     if (state.overview.stage !== "applied") {
@@ -350,7 +360,7 @@ export function BatchDeployPage() {
   useEffect(() => {
     if (batchId === null) return;
     let current = true;
-    getBatch(batchId)
+    dataOf(client.GET("/api/batches/{batch_id}", batchPath(batchId)))
       .then((loaded) => {
         if (current) setBatchLabel(loaded.label);
       })
@@ -376,13 +386,13 @@ export function BatchDeployPage() {
   const drawerListing = sole === null ? null : selectedListing;
 
   /** Follows a created run, or the run already holding these listings. */
-  function followCreatedRun(created: Awaited<ReturnType<typeof createRun>>) {
-    navigate(runReviewUrl(runIdOf(created), drawerListing), { replace: true });
+  function followCreatedRun(id: string) {
+    navigate(runReviewUrl(id, drawerListing), { replace: true });
   }
 
   async function startFreshPlan() {
     try {
-      followCreatedRun(await createRun(planRequest(shown)));
+      followCreatedRun(await startRun(planRequest(shown)));
     } catch {
       setStatus(copy.planRefused);
     }
@@ -390,7 +400,7 @@ export function BatchDeployPage() {
 
   async function requestApply(plan: RunDetail, listingsToApply: BatchListingState[]) {
     try {
-      const created = await createRun(
+      const created = await startRun(
         applyRequest(plan, {
           listings: listingsToApply.map((listing) => listing.listing),
           expect: Object.fromEntries(
@@ -428,7 +438,9 @@ export function BatchDeployPage() {
     // would otherwise leave the old, already-seen plan's page offering it.
     await applyStartRef.current;
     if (shown?.kind === "plan" && visibleState.overview.stage === "planning") {
-      await cancelRun(shown.id).catch(() => false);
+      await client
+        .DELETE("/api/runs/{run_id}", { params: { path: { run_id: shown.id } } })
+        .catch(() => {});
     }
     streamRef.current?.close();
     navigate(exitPath(shown, soleGone));
@@ -478,7 +490,7 @@ export function BatchDeployPage() {
   );
 
   return (
-    <div className="editor batch-deploy-page">
+    <div className="editor batch-deploy-page grid gap-4">
       <div className="page-head">
         <BatchDeployBack
           phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
@@ -494,7 +506,7 @@ export function BatchDeployPage() {
       {planningNote}
 
       {phase === "previewing" && (
-        <div className="dv-planning" role="status">
+        <div className={PLANNING} role="status">
           <span className="dv-spinner" aria-hidden="true" />
           <div>
             <h2>Rendering previews…</h2>
@@ -525,7 +537,10 @@ export function BatchDeployPage() {
       {facts.terminalApply && <BatchResultCallout result={facts.result} />}
 
       {nothingToDo ? (
-        <div className="dv-callout dv-callout--ok batch-deploy-empty" role="status">
+        <div
+          className="dv-callout dv-callout--ok justify-between gap-3 [&_p]:[margin:var(--space-1)_0_0]"
+          role="status"
+        >
           <div>
             <strong>Everything is up to date.</strong>
             <p>The {copy.plan} found no changes to apply.</p>

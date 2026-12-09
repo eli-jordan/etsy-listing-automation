@@ -1,8 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import * as batchesApi from "../api/batches";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import * as listingsApi from "../api/listings";
-import * as runsApi from "../api/runs";
+import { type FakeRuns, fakeRuns } from "../test/runs";
 import { runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
 import { onPhone } from "../test/touch";
@@ -10,6 +9,13 @@ import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingSummary, WorkflowStep } from "../types";
 import { BatchSummaryPage, POLL_MS } from "./BatchSummaryPage";
 import { renderAt } from "../test/router";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+import { refusal } from "../test/api";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
   return {
@@ -123,9 +129,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
+});
+
 describe("BatchSummaryPage", () => {
   it("shows a drafted listing's status and shop section, not its AI or SEO proposal", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+    batches.getBatch.mockResolvedValue(
       batch([row("night-hike-club", { proposal: "ready" }), row("lake-loop")], {
         status: "in_review",
       }),
@@ -147,7 +159,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("moves a listing to another shop section from its dropdown", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+    batches.getBatch.mockResolvedValue(
       batch([row("night-hike-club"), row("lake-loop", { creation: "failed", ai: null })], {
         status: "in_review",
       }),
@@ -183,9 +195,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("says when a section change was refused", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
-      batch([row("night-hike-club")], { status: "in_review" }),
-    );
+    batches.getBatch.mockResolvedValue(batch([row("night-hike-club")], { status: "in_review" }));
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
       drafted("night-hike-club", { section: null }),
     ]);
@@ -208,7 +218,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("shows the queue mid-run in the counts, not in the rows (UI doc §7)", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
 
     await screen.findByRole("heading", { name: "heavyweight-tee · 27 Sep 11:42" });
@@ -236,28 +246,27 @@ describe("BatchSummaryPage", () => {
   });
 
   it("retries one row, or every failed row at once", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
-    const retryRow = vi
-      .spyOn(batchesApi, "retryBatchRow")
-      .mockResolvedValue(batch(MID_RUN.map((r) => ({ ...r, ai: "queued" as const }))));
-    const control = vi.spyOn(batchesApi, "controlBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
+    const retryRow = batches.retryBatchRow.mockResolvedValue(
+      batch(MID_RUN.map((r) => ({ ...r, ai: "queued" as const }))),
+    );
+    const control = batches.controlBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Retry 2 failed/ }));
-    expect(control).toHaveBeenCalledWith("b1", "retry");
+    await waitFor(() => expect(control).toHaveBeenCalledWith("b1", "retry"));
 
     fireEvent.click(within(rowFor("summit-coffee")).getByRole("button", { name: "Retry" }));
-    expect(retryRow).toHaveBeenCalledWith("b1", "summit-coffee");
+    await waitFor(() => expect(retryRow).toHaveBeenCalledWith("b1", "summit-coffee"));
     await waitFor(() => expect(counts()).toContain("6 queued"));
   });
 
   it("cancels the batch, then offers Resume", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
     const stopped = MID_RUN.map((r) =>
       r.ai === "queued" ? { ...r, ai: "stopped" as const, queue_position: null } : r,
     ).map((r) => (r.ai === "running" ? { ...r, ai: "cancelled" as const } : r));
-    const control = vi
-      .spyOn(batchesApi, "controlBatch")
+    const control = batches.controlBatch
       .mockResolvedValueOnce(batch(stopped))
       .mockResolvedValueOnce(batch(MID_RUN));
     renderPage();
@@ -279,10 +288,7 @@ describe("BatchSummaryPage", () => {
     const finished = batch(
       MID_RUN.map((r) => (r.creation === "created" ? { ...r, ai: "done" as const } : r)),
     );
-    const load = vi
-      .spyOn(batchesApi, "getBatch")
-      .mockResolvedValueOnce(batch(MID_RUN))
-      .mockResolvedValue(finished);
+    const load = batches.getBatch.mockResolvedValueOnce(batch(MID_RUN)).mockResolvedValue(finished);
     renderPage();
     await waitFor(() => expect(counts()).toContain("1 drafting"));
 
@@ -298,10 +304,10 @@ describe("BatchSummaryPage", () => {
   });
 
   it("says a retry or a load that failed", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+    batches.getBatch.mockResolvedValue(
       batch([row("a", { creation: "failed", ai: null, error: "nope" })]),
     );
-    vi.spyOn(batchesApi, "retryBatchRow").mockRejectedValue(new Error("Retry failed."));
+    batches.retryBatchRow.mockResolvedValue(refusal(409, "Retry failed."));
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
@@ -310,14 +316,14 @@ describe("BatchSummaryPage", () => {
   });
 
   it("says a batch that does not exist", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockRejectedValue(new Error("No such batch."));
+    batches.getBatch.mockResolvedValue(refusal(404, "No such batch."));
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No such batch.");
   });
 
   it("says how drafting runs only while it is running", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     renderPage();
 
     expect(await screen.findByText(/Drafting finished\./)).toBeInTheDocument();
@@ -326,7 +332,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("says how many draft at once when the limit is above one", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN, { concurrency: 3 }));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN, { concurrency: 3 }));
     renderPage();
 
     expect(
@@ -340,7 +346,7 @@ describe("BatchSummaryPage", () => {
     const stopped = IN_REVIEW.map((r) =>
       r.name === "after-rain-trail-2" ? { ...r, ai: "stopped" as const } : r,
     );
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(stopped, { status: "stopped" }));
+    batches.getBatch.mockResolvedValue(batch(stopped, { status: "stopped" }));
     renderPage();
 
     expect(await screen.findByText(/Drafting stopped\. Resume queues the rest\./)).toBeVisible();
@@ -350,12 +356,10 @@ describe("BatchSummaryPage", () => {
     const deployed = IN_REVIEW.map((r) =>
       r.name === "after-rain-trail-2" ? { ...r, ai: "cancelled_by_deploy" as const } : r,
     );
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(deployed, { status: "in_review" }));
-    const retryRow = vi
-      .spyOn(batchesApi, "retryBatchRow")
-      .mockResolvedValue(
-        batch(deployed.map((r) => (r.ai === "cancelled_by_deploy" ? { ...r, ai: "queued" } : r))),
-      );
+    batches.getBatch.mockResolvedValue(batch(deployed, { status: "in_review" }));
+    const retryRow = batches.retryBatchRow.mockResolvedValue(
+      batch(deployed.map((r) => (r.ai === "cancelled_by_deploy" ? { ...r, ai: "queued" } : r))),
+    );
     renderPage();
 
     await screen.findAllByText("after-rain-trail-2");
@@ -367,17 +371,16 @@ describe("BatchSummaryPage", () => {
 
     fireEvent.click(cancelled.getByRole("button", { name: "Retry" }));
 
-    expect(retryRow).toHaveBeenCalledWith("b1", "after-rain-trail-2");
+    await waitFor(() => expect(retryRow).toHaveBeenCalledWith("b1", "after-rain-trail-2"));
     await waitFor(() => expect(counts()).toContain("1 queued"));
   });
 
   it("marks a row reviewed and back, and counts the reviewed listings", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     const reviewed = IN_REVIEW.map((r) =>
       r.name === "after-rain-trail-2" ? { ...r, reviewed: true } : r,
     );
-    const mark = vi
-      .spyOn(batchesApi, "setReviewed")
+    const mark = batches.setReviewed
       .mockResolvedValueOnce(batch(reviewed, { status: "complete" }))
       .mockResolvedValueOnce(batch(IN_REVIEW, { status: "in_review" }));
     renderPage();
@@ -398,7 +401,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("offers Reviewed only on rows the seller can review (UI doc §7)", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
 
     await screen.findAllByText("night-hike-club");
@@ -411,7 +414,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("strikes a deleted listing's row through, with nothing to open", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     renderPage();
 
     await screen.findByText("old-mill-run");
@@ -422,7 +425,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("shows a never-created row's kept upload as its thumbnail", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
     renderPage();
 
     await screen.findByText("trailhead-sunset");
@@ -431,10 +434,10 @@ describe("BatchSummaryPage", () => {
   });
 
   it("renames the batch by double-clicking its label", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW));
-    const rename = vi
-      .spyOn(batchesApi, "renameBatch")
-      .mockResolvedValue(batch(IN_REVIEW, { label: "Autumn trail drop" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW));
+    const rename = batches.renameBatch.mockResolvedValue(
+      batch(IN_REVIEW, { label: "Autumn trail drop" }),
+    );
     renderPage();
 
     fireEvent.doubleClick(
@@ -449,7 +452,7 @@ describe("BatchSummaryPage", () => {
   });
 
   it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW));
     renderPage();
 
     expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
@@ -459,8 +462,8 @@ describe("BatchSummaryPage", () => {
   });
 
   it("deletes the batch record after saying what stays, then returns to Batches", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW));
-    const remove = vi.spyOn(batchesApi, "deleteBatch").mockResolvedValue();
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW));
+    const remove = batches.deleteBatch;
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Delete batch record" }));
@@ -475,7 +478,7 @@ describe("BatchSummaryPage", () => {
 
 describe("BatchSummaryPage, a created listing's name", () => {
   it("reveals the Listings table's hover card, and has no separate Open", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     const summary = drafted("night-hike-club", {
       design: "designs/night-hike-club.png",
       gestures: ["delete"],
@@ -491,7 +494,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
 
   it("asks for the hover cards' summaries once, not on every poll", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
+    batches.getBatch.mockResolvedValue(batch(MID_RUN));
     const summaries = vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
     renderPage();
     await waitFor(() => expect(counts()).toContain("1 drafting"));
@@ -500,12 +503,12 @@ describe("BatchSummaryPage, a created listing's name", () => {
       await vi.advanceTimersByTimeAsync(POLL_MS * 3);
     });
 
-    expect(batchesApi.getBatch).toHaveBeenCalledTimes(4);
+    expect(batches.getBatch).toHaveBeenCalledTimes(4);
     expect(summaries).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the names as plain links when the summaries will not load", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
     const summaries = vi.spyOn(listingsApi, "listListings").mockRejectedValue(new Error("500"));
     renderPage();
 
@@ -516,7 +519,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
   });
 
   it("deploys the batch's reviewed rows with changes, on the shared review page", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+    batches.getBatch.mockResolvedValue(
       batch(
         [
           row("night-hike-club", { reviewed: true, deployable: true }),
@@ -526,29 +529,29 @@ describe("BatchSummaryPage, a created listing's name", () => {
         { status: "in_review" },
       ),
     );
-    vi.spyOn(runsApi, "currentBatchRun").mockResolvedValue(null);
-    const create = vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-1", scope: "batch", batch_id: "b1" }),
-    });
+    const create = runs.create.mockResolvedValue(
+      runSummary({ id: "plan-1", scope: "batch", batch_id: "b1" }),
+    );
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Deploy reviewed (1)" }));
 
-    expect(create).toHaveBeenCalledWith({
-      kind: "plan",
-      scope: "batch",
-      batch_id: "b1",
-      publish: false,
-    });
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        kind: "plan",
+        scope: "batch",
+        batch_id: "b1",
+        publish: false,
+      }),
+    );
     expect(await screen.findByText("Deploy review page")).toBeInTheDocument();
   });
 
   it("offers the way back to this batch's deploy while it runs", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+    batches.getBatch.mockResolvedValue(
       batch([row("night-hike-club", { reviewed: true })], { status: "in_review" }),
     );
-    vi.spyOn(runsApi, "currentBatchRun").mockResolvedValue(
+    runs.latest.mockResolvedValue(
       runSummary({ id: "plan-1", scope: "batch", batch_id: "b1", phase: "planning" }),
     );
     renderPage();
@@ -563,7 +566,7 @@ describe("BatchSummaryPage, adding designs", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("opens the upload bound to this batch when no add is unfinished", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
     renderPage();
 
     expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
@@ -574,7 +577,7 @@ describe("BatchSummaryPage, adding designs", () => {
   });
 
   it("says an add is in progress, and Continue and Add designs reopen it", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: "s9" }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { pending_add: "s9" }));
     renderPage();
 
     expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
@@ -590,7 +593,7 @@ describe("BatchSummaryPage, adding designs", () => {
 
   it("keeps Add designs on a phone, where the batch page is its only home", async () => {
     onPhone();
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
+    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
     renderPage();
 
     expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(

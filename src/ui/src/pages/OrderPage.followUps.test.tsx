@@ -7,7 +7,7 @@ import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, Stage } from "../api/orders";
 import { listingDetail } from "../test/listings";
-import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 
@@ -108,7 +108,7 @@ const stream = fakeOrderPage();
 
 describe("a regular order", () => {
   it("loads again when its log streams a new fact, and follows on from it", async () => {
-    renderOrderPage(followUp());
+    const server = renderOrderPage(followUp());
     await screen.findByRole("region", { name: "Next step" });
     await waitFor(() =>
       expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(
@@ -123,7 +123,8 @@ describe("a regular order", () => {
       "follow-up-delivered",
     );
     const before = followUp();
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+    answerOrder(
+      server,
       followUp({
         label: "Check-in on 8 Dec",
         standing: "check_in_scheduled",
@@ -277,7 +278,7 @@ describe("a regular order", () => {
   });
 
   it("shows what was bought, the message due, the three messages and the timeline", async () => {
-    renderOrderPage(followUp());
+    const server = renderOrderPage(followUp());
 
     expect(await screen.findByRole("heading", { name: `#${RECEIPT}` })).toBeInTheDocument();
     expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
@@ -307,7 +308,7 @@ describe("a regular order", () => {
     expect(stages[1]).toHaveClass("stage-chain__step--done");
     expect(stages[2]).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
-    expect(ordersApi.getOrder).toHaveBeenCalledTimes(1);
+    expect(orderLoads(server, RECEIPT)).toBe(1);
   });
 
   it("stops a cancelled order's stages where they were", async () => {
@@ -694,16 +695,16 @@ describe("a custom order", () => {
       "2026-12-05T10:00:00Z",
     );
     vi.spyOn(followUpsApi, "markSent").mockResolvedValue(shipped({ due: null }, [marked]));
-    renderOrderPage(shipped());
+    const server = renderOrderPage(shipped());
 
     const timeline = await screen.findByTestId("timeline-scroll");
     expect(within(timeline).getAllByText("On its way")).toHaveLength(1);
     expect(within(timeline).getByText("Shipped note")).toHaveClass("tag");
     expect(within(timeline).getAllByText("The sleeves are too short")).toHaveLength(1);
     expect(within(timeline).getByText("→ Order closed, no review request")).toBeInTheDocument();
-    const loads = vi.mocked(ordersApi.getOrder).mock.calls.length;
+    const loads = orderLoads(server, RECEIPT);
     await userEvent.click(screen.getByRole("button", { name: "Mark as sent" }));
     expect(await within(timeline).findByText("Marked as sent by hand")).toBeInTheDocument();
-    expect(vi.mocked(ordersApi.getOrder).mock.calls).toHaveLength(loads);
+    expect(orderLoads(server, RECEIPT)).toBe(loads);
   });
 });

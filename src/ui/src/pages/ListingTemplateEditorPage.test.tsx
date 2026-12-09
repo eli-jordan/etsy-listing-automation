@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
-import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import * as listingsApi from "../api/listings";
 import * as templatesApi from "../api/listingTemplates";
 import type { ListingTemplateDetail, ListingTemplateSaveResult } from "../types";
@@ -82,8 +82,8 @@ async function editBody(text: string) {
 }
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
+  fakeCalibrator().listDesigns.mockResolvedValue([
     { id: "bundled-grid", label: "Grid / ruler target", source: "bundled" },
   ]);
   vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([]);

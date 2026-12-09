@@ -1,8 +1,8 @@
 import { PreparationProgress } from "./PreparationProgress";
 import { preparationLabel, marigoldMapsReady } from "./preparationLabel";
 import type { ReactNode } from "react";
-import { getRuntime, type Preparation, type Runtime } from "../api/preparation";
-import { errorMessage } from "../errors";
+import type { Preparation, Runtime } from "../api/preparation";
+import { $api, apiQuery } from "../api/client";
 import { useData } from "../shell/query";
 import type { Renderer } from "../types";
 import { mapStatusClass, preparationAction, prepareButtonLabel } from "./preparationPresentation";
@@ -26,14 +26,11 @@ export function RendererPanel({
   error: string;
 }) {
   const runtimeRead = useData({
-    queryKey: ["marigold-runtime"],
-    queryFn: getRuntime,
+    ...apiQuery($api.queryOptions("get", "/api/marigold/runtime")),
     enabled: renderer.type === "marigold",
   });
   const runtime = runtimeRead.data ?? null;
-  const runtimeError = runtimeRead.error
-    ? errorMessage(runtimeRead.error, "Could not check runtime")
-    : "";
+  const runtimeError = runtimeRead.error?.message ?? "";
   const job = preparation?.active_job;
   // A CPU rebuild reuses saved predictions and takes seconds, so it gets a
   // spinner where the stages go -- not the GPU run's steps, timer and Cancel.
