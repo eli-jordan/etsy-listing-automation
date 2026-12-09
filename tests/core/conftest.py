@@ -6,9 +6,18 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
+from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import Staging
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    """The fixture workspace's copy, discovered. A test module that needs more
+    in it overrides this fixture."""
+    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture
@@ -21,3 +30,10 @@ def ws(workspace_root: Path) -> Workspace:
 def staging(workspace_root: Path) -> Staging:
     """The fixture workspace with a listing template saved, ready to stage into."""
     return Staging.ready(workspace_root)
+
+
+@pytest.fixture
+def no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No backup password or restic binary leaks in from the shell running the tests."""
+    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
+    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)

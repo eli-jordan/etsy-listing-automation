@@ -16,9 +16,7 @@ from etsy_listings.core.application.backup_coordinator import (
     BackupCoordinator,
     BackupEnvironment,
 )
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
 from etsy_listings.core.backup.state import BackupState, BackupStateStore, CheckResult
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -30,10 +28,7 @@ NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 SNAPSHOT = snapshot_id(1)
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture

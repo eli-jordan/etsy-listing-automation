@@ -1,35 +1,21 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fakeApi } from "../test/api";
 import { installPush } from "../test/push";
+import { listingSummary } from "../test/listings";
 import type { ListingSummary } from "../types";
 import { DashboardPage } from "./DashboardPage";
+import { renderAt } from "../test/router";
 
 function summary(over: Partial<ListingSummary> & { name: string }): ListingSummary {
-  return {
-    garment_profile: "comfort-colors-1717",
-    design: "take-a-hike",
-    colour_count: 2,
-    kind: "stock",
-    status: "draft",
-    issue_counts: { block: 0, warn: 0 },
-    etsy_listing_id: null,
-    printify_product_id: null,
-    gestures: [],
-    ...over,
-  };
+  return listingSummary({ etsy_listing_id: null, printify_product_id: null, ...over });
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/listings/new" element={<p>new-listing page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/", {
+    "/": <DashboardPage />,
+    "/listings/new": <p>new-listing page</p>,
+  });
 }
 
 function card(label: string): HTMLElement {

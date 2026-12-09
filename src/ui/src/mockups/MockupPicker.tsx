@@ -12,7 +12,6 @@ import { TemplateLocator, TemplateRow } from "./TemplateLocator";
 import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
 import { useTemplates } from "./useProofColour";
 import "../pages/editor/positions/positions.css";
-import "./MockupPicker.css";
 
 export type { MockupChoice };
 
@@ -88,14 +87,14 @@ export function MockupPicker({
   return (
     <>
       {locked !== null && (
-        <p className="mockup-picker__locked" role="status">
+        <p className="mx-0 mt-0 mb-3 rounded-sm bg-neutral-200 p-3 text-[13.5px]" role="status">
           {locked}
         </p>
       )}
-      <div className="images-tab mockup-picker">
+      <div className="images-tab mockup-picker grid-cols-[300px_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]">
         {/* A disabled fieldset makes every control in it read-only at once. */}
-        <fieldset className="mockup-picker__fields" disabled={locked !== null}>
-          <div className="locator">
+        <fieldset className="contents" disabled={locked !== null}>
+          <div className="locator [align-self:start]">
             <div className="locator__head">
               <span className="locator__title">Mockup template</span>
             </div>
@@ -288,7 +287,7 @@ function ColourChips({
 }
 
 function chipClass(photo: boolean, on: boolean): string {
-  if (!photo) return "cchip cchip--none";
+  if (!photo) return "cchip cursor-not-allowed line-through opacity-[0.45]";
   return on ? "cchip cchip--in" : "cchip";
 }
 

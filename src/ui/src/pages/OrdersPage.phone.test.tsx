@@ -1,6 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
@@ -8,6 +7,7 @@ import { must } from "../test/helpers";
 import { NOW, orderRow } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrdersPage } from "./OrdersPage";
+import { renderAt } from "../test/router";
 
 /** Orders on a phone (interactions, *Phone*): one card per order, filtered by the status
  * chips. */
@@ -40,14 +40,10 @@ const LIST: OrderList = {
 };
 
 function renderPage(path = "/orders") {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/orders/:receipt" element={<p>order page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(path, {
+    "/orders": <OrdersPage />,
+    "/orders/:receipt": <p>order page</p>,
+  });
 }
 
 beforeEach(() => {

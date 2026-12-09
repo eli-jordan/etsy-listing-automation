@@ -61,11 +61,6 @@ from tests.support.marigold import marigold_template
 BOX = (Point(x=0, y=0), Point(x=100, y=0), Point(x=100, y=100), Point(x=0, y=100))
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _folder(
     workspace: Workspace, name: str, *filenames: str, size: tuple[int, int] = (64, 80)
 ) -> Path:

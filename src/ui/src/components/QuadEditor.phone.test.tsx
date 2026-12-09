@@ -1,21 +1,13 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PHONE_QUERY } from "../phone/usePhone";
 import { renderQuad } from "../test/quad";
+import { onPhone } from "../test/touch";
 
 /** The phone layout's additions to the canvas: finger-sized grips over the
  * corner dots, and the box actions a right-click gives on the desktop. */
 
-function stubPhone(matches: boolean) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: matches && query === PHONE_QUERY,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
-
 describe("QuadEditor on a phone", () => {
-  beforeEach(() => stubPhone(true));
+  beforeEach(() => onPhone());
   afterEach(() => vi.unstubAllGlobals());
 
   it("lays a grip over each corner of the selected box", () => {
@@ -90,7 +82,7 @@ describe("QuadEditor on a phone", () => {
 });
 
 describe("QuadEditor off the phone", () => {
-  beforeEach(() => stubPhone(false));
+  beforeEach(() => onPhone({ phone: false }));
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the desktop canvas: no grips, Add box on the photo, no action row", () => {

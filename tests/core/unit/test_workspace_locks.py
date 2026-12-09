@@ -23,11 +23,6 @@ DOMAINS: tuple[LockDomain, ...] = get_args(LockDomain)
 WAITS = 0.2
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _blocks(
     held: AbstractContextManager[None], wanted: Callable[[], AbstractContextManager[None]]
 ) -> bool:

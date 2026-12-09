@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -35,11 +34,6 @@ from tests.support.follow_ups import FollowUps
 
 ORDERED = datetime(2026, 12, 1, 14, 12, tzinfo=UTC)
 RECEIPT = 4271093384
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

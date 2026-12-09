@@ -4,39 +4,16 @@ import { StrictMode } from "react";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings, SettingsOutcome } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
-import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { serveSettings, THREE_PROVIDERS, WEIGHTS, workspaceSettings } from "../../test/settings";
 
-const DEFAULTS = {
-  reviews: 30,
-  favourites_per_day: 30,
-  search_rank: 20,
-  views_per_day: 10,
-  shop_sales: 5,
-  shop_rating: 5,
-};
-const initial = (weights = DEFAULTS): WorkspaceSettings => ({
-  revision: "s1",
-  template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  concurrency: 1,
-  providers: [
-    { name: "codex", enabled: true },
-    { name: "claude", enabled: true },
-    { name: "grok", enabled: true },
-  ],
-  weights,
-  default_weights: DEFAULTS,
-  step_limit_minutes: 5,
-  run_limit_minutes: 20,
-  ...CUSTOM_DESIGNS_FIELDS,
-});
+const initial = (weights = WEIGHTS) => workspaceSettings({ providers: THREE_PROVIDERS, weights });
 const saved = (changes: Partial<WorkspaceSettings> = {}): SettingsOutcome => ({
   kind: "saved",
   settings: { ...initial(), revision: "s2", ...changes },
 });
 
 beforeEach(() => {
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
-  vi.spyOn(api, "getSettings").mockResolvedValue(initial());
+  serveSettings(initial());
   vi.spyOn(api, "saveSettings").mockResolvedValue(saved());
 });
 afterEach(() => vi.restoreAllMocks());
@@ -74,7 +51,7 @@ it("normalizes relative weights for display only and resets just weights", async
   expect(api.saveSettings).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
   await waitFor(() =>
-    expect(api.saveSettings).toHaveBeenCalledExactlyOnceWith("s1", { weights: DEFAULTS }),
+    expect(api.saveSettings).toHaveBeenCalledExactlyOnceWith("s1", { weights: WEIGHTS }),
   );
   expect(screen.getByRole("button", { name: "Reset to defaults" })).toBeDisabled();
 });
@@ -89,7 +66,7 @@ it("moves a divider by keyboard and saves once with only adjacent shares changed
   fireEvent.blur(divider);
   await waitFor(() =>
     expect(api.saveSettings).toHaveBeenCalledExactlyOnceWith("s1", {
-      weights: { ...DEFAULTS, reviews: 35, favourites_per_day: 25 },
+      weights: { ...WEIGHTS, reviews: 35, favourites_per_day: 25 },
     }),
   );
   expect(divider).toHaveAttribute("aria-valuenow", "35");
@@ -112,7 +89,7 @@ it("drags adjacent shares, clamps at neighbors, and cancels an unfinished drag",
   fireEvent.lostPointerCapture(divider);
   await waitFor(() =>
     expect(api.saveSettings).toHaveBeenCalledExactlyOnceWith("s1", {
-      weights: { ...DEFAULTS, reviews: 60, favourites_per_day: 0 },
+      weights: { ...WEIGHTS, reviews: 60, favourites_per_day: 0 },
     }),
   );
   fireEvent.pointerDown(divider, { clientX: 60, pointerId: 2 });
@@ -147,7 +124,7 @@ it.each([
   ],
 ])("restores stacked zero shares in pointer direction %s", async (direction, expected) => {
   vi.mocked(api.getSettings).mockResolvedValue(
-    initial({ ...DEFAULTS, favourites_per_day: 0, search_rank: 0, views_per_day: 60 }),
+    initial({ ...WEIGHTS, favourites_per_day: 0, search_rank: 0, views_per_day: 60 }),
   );
   render(<SettingsPanel />);
   const dividers = await screen.findAllByRole("separator");
@@ -380,7 +357,7 @@ it("keeps a failed save failed through an unrelated success and retries only tha
   vi.mocked(api.saveSettings)
     .mockRejectedValueOnce(new Error("network down"))
     .mockResolvedValueOnce(saved({ concurrency: 3 }))
-    .mockResolvedValueOnce(saved({ revision: "s3", concurrency: 3, weights: DEFAULTS }));
+    .mockResolvedValueOnce(saved({ revision: "s3", concurrency: 3, weights: WEIGHTS }));
   render(<SettingsPanel />);
   fireEvent.click(await screen.findByRole("button", { name: "Claude is step 2. Turn it off" }));
   expect(await screen.findByText("network down")).toBeInTheDocument();

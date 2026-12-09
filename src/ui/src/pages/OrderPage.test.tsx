@@ -1,55 +1,25 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
-import type { NextCard, CustomOrderPage as Page, OrderStreamEvent } from "../api/orders";
-import type { EventStreamOptions } from "../api/sse";
-import { nextCard, NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import type { NextCard, CustomOrderPage as Page } from "../api/orders";
+import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import { renderAt } from "../test/router";
 import { OrderPage } from "./OrderPage";
 
 const RECEIPT = 4271093384;
 
-let stream: EventStreamOptions<OrderStreamEvent> | null = null;
-let streamFrom: number | undefined;
-
-function renderOrder(page: Page = orderPage()) {
-  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
-  return render(
-    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-        <Route path="/orders" element={<p>orders list</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
+const stream = fakeOrderPage();
 
 function withCard(card: Partial<NextCard>, order: Parameters<typeof orderPage>[0] = {}): Page {
   const page = orderPage(order);
   return orderPage(order, { presentation: { ...page.custom.presentation, next: nextCard(card) } });
 }
 
-beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
-    stream = options;
-    streamFrom = options.lastEventId;
-    return { close: vi.fn() };
-  });
-  vi.spyOn(window, "open").mockReturnValue(null);
-});
-
-afterEach(() => {
-  stream = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
 describe("the head", () => {
   it("names the order, its status, buyer, listing, variant and ship-by date", async () => {
-    renderOrder();
+    renderOrderPage();
 
     expect(await screen.findByRole("heading", { name: "#4271093384" })).toBeInTheDocument();
     expect(screen.getAllByText("Pick a proof")[0]).toHaveClass("co-state");
@@ -60,7 +30,7 @@ describe("the head", () => {
   });
 
   it("shows the stages as the server says the order stands", async () => {
-    renderOrder();
+    renderOrderPage();
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
     const items = within(steps).getAllByRole("listitem");
@@ -75,7 +45,7 @@ describe("the head", () => {
     const stages = page.stages.map((s) =>
       s.name === "Proof" ? { ...s, state: "warn" as const } : s,
     );
-    renderOrder({ ...page, stages });
+    renderOrderPage({ ...page, stages });
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
     expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("stage-chain__step--warn");
@@ -107,7 +77,7 @@ describe("the Next card", () => {
     ["Blocked", { label: "Retry now", does: "retry" as const }, []],
   ])("shows %s's main button and its tools", async (title, primary, tools) => {
     const secondary = tools.map((label) => ({ label, tool: "design" as const }));
-    renderOrder(withCard({ title, body: `${title} body.`, primary, secondary }));
+    renderOrderPage(withCard({ title, body: `${title} body.`, primary, secondary }));
 
     const card = await screen.findByRole("region", { name: "Next step" });
     expect(within(card).getByRole("heading", { name: title })).toBeInTheDocument();
@@ -118,7 +88,7 @@ describe("the Next card", () => {
   });
 
   it("shows Generating as a disabled wait", async () => {
-    renderOrder(
+    renderOrderPage(
       withCard({
         title: "The design agent is working",
         primary: { label: "Generating…", does: "wait" },
@@ -130,7 +100,7 @@ describe("the Next card", () => {
   });
 
   it("shows Preparing print as a disabled wait", async () => {
-    renderOrder(
+    renderOrderPage(
       withCard(
         {
           title: "Approved: making the print file",
@@ -158,7 +128,7 @@ describe("the Next card", () => {
     const make = vi
       .spyOn(ordersApi, "makeExtraRevision")
       .mockResolvedValue({ kind: "done", page: back });
-    renderOrder(extra);
+    renderOrderPage(extra);
 
     const card = await screen.findByRole("region", { name: "Next step" });
     expect(within(card).getByRole("button", { name: "Reply with price" })).toBeEnabled();
@@ -173,14 +143,14 @@ describe("the Next card", () => {
   });
 
   it.each(["In production", "Cancelled"])("shows %s with no button", async (title) => {
-    renderOrder(withCard({ title, body: "Nothing to do.", primary: null, secondary: [] }));
+    renderOrderPage(withCard({ title, body: "Nothing to do.", primary: null, secondary: [] }));
 
     const card = await screen.findByRole("region", { name: "Next step" });
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("opens the order's Etsy conversation for a send, and says what happens next", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Send proof for approval" }));
 
@@ -194,7 +164,7 @@ describe("the Next card", () => {
   });
 
   it("opens Etsy with no message named when the seller writes the reply", async () => {
-    renderOrder(
+    renderOrderPage(
       withCard(
         {
           title: "Answer Hannah's question",
@@ -216,7 +186,7 @@ describe("the Next card", () => {
   it("opens the order in Printify for Approve in Printify", async () => {
     const url =
       "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6";
-    renderOrder(
+    renderOrderPage(
       withCard(
         {
           title: "Approve the order in Printify",
@@ -232,7 +202,7 @@ describe("the Next card", () => {
   });
 
   it("opens Printify's order list when the card names no order link", async () => {
-    renderOrder(
+    renderOrderPage(
       withCard(
         {
           title: "Approve the order in Printify",
@@ -252,7 +222,7 @@ describe("the Next card", () => {
   });
 
   it("tracks the parcel with its carrier", async () => {
-    renderOrder(
+    renderOrderPage(
       withCard(
         { title: "Shipped", primary: { label: "Track on UPS", does: "track" } },
         { status: "shipped", parcels: [{ number: "1Z999", carrier: "UPS" }] },
@@ -278,7 +248,7 @@ describe("the Next card", () => {
       primary: { label: "Generating…", does: "wait" },
     });
     const retry = vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({ kind: "done", page: back });
-    renderOrder(blocked);
+    renderOrderPage(blocked);
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
 
@@ -307,7 +277,7 @@ describe("the Next card", () => {
     const anyway = vi
       .spyOn(ordersApi, "printAnyway")
       .mockResolvedValue({ kind: "done", page: back });
-    renderOrder(blocked);
+    renderOrderPage(blocked);
 
     const file = new File(["png"], "print.png", { type: "image/png" });
     await userEvent.upload(await screen.findByLabelText("Print file"), file);
@@ -334,7 +304,7 @@ describe("the Next card", () => {
       kind: "refused",
       message: "order 4271093384 isn't blocked",
     });
-    renderOrder(
+    renderOrderPage(
       withCard({ title: "Start T3 Code", primary: { label: "Retry now", does: "retry" } }),
     );
 
@@ -362,7 +332,7 @@ describe("the Next card", () => {
     const finish = vi
       .spyOn(ordersApi, "finishDesignRun")
       .mockResolvedValue({ kind: "done", page: orderPage() });
-    renderOrder(orderPage({}, { runs: [run] }));
+    renderOrderPage(orderPage({}, { runs: [run] }));
 
     await userEvent.click(await screen.findByRole("button", { name: "Finish the run" }));
 
@@ -372,7 +342,7 @@ describe("the Next card", () => {
 
 describe("design and versions", () => {
   it("shows the current design beside its mockup on the ordered colour", async () => {
-    renderOrder();
+    renderOrderPage();
 
     const design = await screen.findByRole("img", { name: "Candidate A" });
     expect(design).toHaveAttribute("src", "/api/orders/4271093384/images/versions/v1.png/file");
@@ -386,7 +356,7 @@ describe("design and versions", () => {
   });
 
   it("opens the design and its mockup full size in the lightbox", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(
       await screen.findByRole("button", { name: "View Candidate A full size" }),
@@ -411,7 +381,7 @@ describe("design and versions", () => {
     const pick = vi
       .spyOn(ordersApi, "pickVersion")
       .mockResolvedValue({ kind: "done", page: picked });
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("radio", { name: /Candidate B/ }));
 
@@ -421,7 +391,7 @@ describe("design and versions", () => {
   });
 
   it("warns about a failed check in the strip, and under the design when it is current", async () => {
-    renderOrder(orderPage({ current_version: "v2" }));
+    renderOrderPage(orderPage({ current_version: "v2" }));
 
     const strip = await screen.findByRole("radiogroup", { name: "Versions" });
     expect(within(strip).getByLabelText("Failed a check")).toBeInTheDocument();
@@ -429,7 +399,7 @@ describe("design and versions", () => {
   });
 
   it("keeps the strip read-only once the proof is sent", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage(
         { status: "proof_sent" },
         { presentation: presentation({ tools: { can_pick: false } }) },
@@ -440,7 +410,7 @@ describe("design and versions", () => {
   });
 
   it("names the versions as the server does, and the version the buyer saw", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage(
         {
           status: "proof_ready",
@@ -473,7 +443,7 @@ describe("design and versions", () => {
   });
 
   it("shows the buyer's photo and the problem when it needs a clearer photo", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage({
         status: "needs_photo",
         versions: [],
@@ -487,7 +457,7 @@ describe("design and versions", () => {
   });
 
   it("says nothing was generated while blocked", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage({
         status: "blocked",
         versions: [],
@@ -511,7 +481,7 @@ describe("design and versions", () => {
 
 describe("the buyer", () => {
   it("lists the answers under the listing's question labels", async () => {
-    renderOrder(orderPage({ answers: { photo: "photo/1.jpg", name: "Biscuit" } }));
+    renderOrderPage(orderPage({ answers: { photo: "photo/1.jpg", name: "Biscuit" } }));
 
     const buyer = await screen.findByRole("region", { name: "From the buyer" });
     expect(within(buyer).getByText("Name on shirt")).toBeInTheDocument();
@@ -524,7 +494,7 @@ describe("the buyer", () => {
   });
 
   it("says when a question went unanswered", async () => {
-    renderOrder(orderPage({ answers: { photo: "photo/1.jpg" } }));
+    renderOrderPage(orderPage({ answers: { photo: "photo/1.jpg" } }));
 
     const buyer = await screen.findByRole("region", { name: "From the buyer" });
     expect(within(buyer).getByText("None given")).toBeInTheDocument();
@@ -582,7 +552,7 @@ describe("the timeline", () => {
   it("opens scrolled to the newest entry", async () => {
     const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
     const rect = firstDayAt(-400);
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     const scroller = await screen.findByTestId("timeline-scroll");
     await waitFor(() => expect(scroller.scrollTop).toBe(900));
@@ -593,7 +563,7 @@ describe("the timeline", () => {
 
   it("offers no older entries when every entry fits", async () => {
     const rect = firstDayAt(16);
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     await screen.findByText("Order placed");
     expect(screen.queryByText("Scroll up for older")).toBeNull();
@@ -615,7 +585,7 @@ describe("the timeline", () => {
       ),
       timelineEntry("changed", { title: "mockup", hidden: true }, "2026-12-02T15:01:00Z"),
     ];
-    renderOrder(orderPage({}, { entries }));
+    renderOrderPage(orderPage({}, { entries }));
 
     const sent = await screen.findByRole("img", { name: "The photo the buyer sent" });
     expect(sent.getAttribute("src")).toContain("photo/message-1.jpg");
@@ -638,7 +608,7 @@ describe("the timeline", () => {
         "2026-12-02T15:00:00Z",
       ),
     ];
-    renderOrder(orderPage({}, { entries }));
+    renderOrderPage(orderPage({}, { entries }));
 
     await userEvent.click(
       await screen.findByRole("button", { name: "View The upscaled design full size" }),
@@ -651,7 +621,7 @@ describe("the timeline", () => {
   });
 
   it("shows messages and the app's steps by day", async () => {
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     expect(await screen.findByText("Can his ears stay floppy?")).toBeInTheDocument();
     expect(screen.getByText("Before the order")).toBeInTheDocument();
@@ -672,7 +642,7 @@ describe("the timeline", () => {
   });
 
   it("links an agent run to its session", async () => {
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     const link = await screen.findByRole("link", { name: "Open agent session" });
     expect(link).toHaveAttribute("href", "https://t3.example/thread/abc");
@@ -683,7 +653,7 @@ describe("the timeline", () => {
   });
 
   it("filters to messages or the app's steps", async () => {
-    renderOrder(orderPage({}, { entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { entries: TIMELINE }));
     await screen.findByText("Order placed");
 
     fireEvent.click(screen.getByRole("radio", { name: "Messages" }));
@@ -697,10 +667,10 @@ describe("the timeline", () => {
 
   it("leaves out the progress lines the server folds into a run's summary", async () => {
     const step = timelineEntry("app", { title: "Checking likeness" }, "2026-12-02T14:15:00Z");
-    renderOrder(orderPage({}, { entries: [step] }));
+    renderOrderPage(orderPage({}, { entries: [step] }));
     expect(await screen.findByText("Checking likeness")).toBeInTheDocument();
 
-    renderOrder(orderPage({}, { entries: [{ ...step, hidden: true }, ...TIMELINE] }));
+    renderOrderPage(orderPage({}, { entries: [{ ...step, hidden: true }, ...TIMELINE] }));
     await screen.findAllByText("Design agent run · 2 versions");
     expect(screen.getAllByText("Checking likeness")).toHaveLength(1);
   });
@@ -719,7 +689,7 @@ describe("the timeline", () => {
       },
       "2026-12-02T14:30:00Z",
     );
-    renderOrder(orderPage({}, { entries: [reply] }));
+    renderOrderPage(orderPage({}, { entries: [reply] }));
 
     expect(await screen.findByText("Changes requested")).toBeInTheDocument();
     expect(
@@ -733,7 +703,7 @@ describe("the timeline", () => {
       { who: "You", icon: "seller", message: "Here is your proof", versions: ["v1"] },
       "2026-12-02T14:40:00Z",
     );
-    renderOrder(orderPage({}, { entries: [proof] }));
+    renderOrderPage(orderPage({}, { entries: [proof] }));
 
     const sent = (await screen.findByText("Here is your proof")).closest("li");
     expect(sent?.querySelector("img")).toHaveAttribute(
@@ -743,7 +713,7 @@ describe("the timeline", () => {
   });
 
   it("links to the Etsy order when the conversation is unknown", async () => {
-    renderOrder();
+    renderOrderPage();
 
     expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
       "href",
@@ -755,27 +725,27 @@ describe("the timeline", () => {
 
 describe("live updates", () => {
   it("follows the order's stream from the last event the page holds", async () => {
-    renderOrder(orderPage({}, { timeline: LOG, entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { timeline: LOG, entries: TIMELINE }));
 
     await screen.findByText("Order placed");
     expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
-    expect(streamFrom).toBe(LOG.length);
+    expect(stream.current?.lastEventId).toBe(LOG.length);
   });
 
   it("reopens the stream after it drops, from the events the page then holds", async () => {
-    renderOrder(orderPage({}, { timeline: LOG, entries: TIMELINE }));
+    renderOrderPage(orderPage({}, { timeline: LOG, entries: TIMELINE }));
     await screen.findByText("Order placed");
-    const first = stream;
+    const first = stream.current;
 
     act(() => first?.onError?.(new Error("network")));
     await act(() => vi.advanceTimersByTimeAsync(3000));
 
     await waitFor(() => expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(2));
-    expect(streamFrom).toBe(LOG.length);
+    expect(stream.current?.lastEventId).toBe(LOG.length);
   });
 
   it("loads the order again when the window regains focus", async () => {
-    renderOrder();
+    renderOrderPage();
     await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
 
     act(() => void window.dispatchEvent(new Event("focus")));
@@ -784,7 +754,7 @@ describe("live updates", () => {
   });
 
   it("updates the page when the order's status changes", async () => {
-    renderOrder();
+    renderOrderPage();
     await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
     const sent = orderPage(
       { status: "proof_sent" },
@@ -801,7 +771,7 @@ describe("live updates", () => {
     vi.mocked(ordersApi.getOrder).mockResolvedValue(sent);
 
     act(() => {
-      stream?.onEvent({
+      stream.current?.onEvent({
         ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
         seq: 1,
       });
@@ -818,13 +788,7 @@ it("says when the order cannot be loaded", async () => {
   vi.mocked(ordersApi.getOrder).mockRejectedValue(
     new ordersApi.OrdersApiError("No such custom order"),
   );
-  render(
-    <MemoryRouter initialEntries={["/orders/1"]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  renderAt("/orders/1", { "/orders/:receipt": <OrderPage /> });
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No such custom order");
 });
@@ -842,7 +806,7 @@ describe("an order cleared by retention", () => {
     Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
 
   it("shows a placeholder where the design, the mockup and the photo were", async () => {
-    renderOrder(cleared());
+    renderOrderPage(cleared());
 
     const stage = await screen.findByRole("region", { name: "Design" });
     expect(stage).toHaveTextContent("Removed 90 days after delivery");
@@ -854,7 +818,7 @@ describe("an order cleared by retention", () => {
   });
 
   it("requests no deleted picture, the timeline's run thumbnails included", async () => {
-    renderOrder(cleared());
+    renderOrderPage(cleared());
 
     await screen.findByRole("link", { name: "Open agent session" });
     expect(pictures().filter((src) => src.includes(`/api/orders/${RECEIPT}/`))).toEqual([]);
@@ -862,7 +826,7 @@ describe("an order cleared by retention", () => {
   });
 
   it("says a cancelled order's data went 90 days after cancellation", async () => {
-    renderOrder(cleared("cancelled"));
+    renderOrderPage(cleared("cancelled"));
 
     const stage = await screen.findByRole("region", { name: "Design" });
     expect(stage).toHaveTextContent("Removed 90 days after cancellation");

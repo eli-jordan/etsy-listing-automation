@@ -59,11 +59,6 @@ DEFAULTS = {
 }
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def settings_path(workspace: Workspace) -> Path:
     return workspace.root / layout.SETTINGS_FILE
 
