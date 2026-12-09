@@ -429,7 +429,7 @@ describe("BatchSummaryPage", () => {
 
     await screen.findByText("trailhead-sunset");
     const thumb = rowFor("trailhead-sunset").querySelector("img");
-    expect(thumb).toHaveAttribute("src", "/api/batches/b1/rows/trailhead-sunset/thumbnail");
+    expect(thumb).toHaveAttribute("src", "/api/files/batches/b1/trailhead-sunset?thumbnail=1");
   });
 
   it("renames the batch by double-clicking its label", async () => {

@@ -80,8 +80,8 @@ class OrderRow(BaseModel):
     action: NextAction | None = None
     """The Next card's action, when the row offers one."""
     photo: str | None
-    """A custom order's picture under ``/images/``: the photo check's crop once there is one,
-    else the buyer's first photo."""
+    """A custom order's picture, its path under ``/api/files/orders/<receipt>/``: the photo
+    check's crop once there is one, else the buyer's first photo."""
     design: str | None
     """A regular order's workspace listing, whose design is its picture."""
     listing_image_url: str | None = None

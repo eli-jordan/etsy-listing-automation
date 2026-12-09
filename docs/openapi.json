@@ -6395,6 +6395,23 @@
         "title": "FieldChangeDTO",
         "type": "object"
       },
+      "FileScope": {
+        "description": "Where a file lives, and so what ``owner`` and ``path`` name.\n\n* ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a\n  calibration design's id): owner ``shop``.\n* ``listings``, ``listing-templates``: a media file under that folder.\n* ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.\n* ``staging``, ``batches``: a session's or batch's row id, its uploaded design.\n* ``templates``: a mockup template's photo of a colour, or with no path the photo\n  that stands for the whole template.\n* ``style-references``: the image a ref names for a listing, or with no path the one\n  its ``custom.style_reference`` names.",
+        "enum": [
+          "common-media",
+          "designs",
+          "test-designs",
+          "listings",
+          "listing-templates",
+          "orders",
+          "staging",
+          "batches",
+          "templates",
+          "style-references"
+        ],
+        "title": "FileScope",
+        "type": "string"
+      },
       "FilledSegment": {
         "properties": {
           "placeholder": {
@@ -8280,7 +8297,7 @@
                 "type": "null"
               }
             ],
-            "description": "The representative artwork's name, as\n`GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
+            "description": "The representative artwork's name, as\n`GET /api/files/designs/shop/{name}` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
             "title": "Design"
           },
           "etsy_listing_id": {
@@ -19078,56 +19095,6 @@
         ]
       }
     },
-    "/api/batches/{batch_id}/rows/{row}/thumbnail": {
-      "get": {
-        "description": "A row that was never created has no listing design to show, so the\nsummary shows the upload it was made from, kept beside the batch for\nRetry.",
-        "operationId": "batch_row_thumbnail_api_batches__batch_id__rows__row__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "batch_id",
-            "required": true,
-            "schema": {
-              "title": "Batch Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "row",
-            "required": true,
-            "schema": {
-              "title": "Row",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Batch Row Thumbnail",
-        "tags": [
-          "batches"
-        ]
-      }
-    },
     "/api/batches/{batch_id}/staging": {
       "post": {
         "description": "Stage designs to add to the batch, against its frozen template. Refused\nwhile the batch has an unfinished add, which ``pending_add`` names.",
@@ -19230,87 +19197,6 @@
           }
         },
         "summary": "List Common Media",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/common-media/{name}/file": {
-      "get": {
-        "description": "The shared file at its own size, for the preview pane and the\nlightbox -- the bytes as they sit on disk, which are exactly what Etsy\nwould receive.",
-        "operationId": "common_media_file_api_common_media__name__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Common Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/common-media/{name}/thumbnail": {
-      "get": {
-        "operationId": "common_media_thumbnail_api_common_media__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Common Media Thumbnail",
         "tags": [
           "media-files"
         ]
@@ -20247,47 +20133,6 @@
         ]
       }
     },
-    "/api/designs/{design}/thumbnail": {
-      "get": {
-        "description": "A test design, small: what the listing-template editor's\npreview-design row shows beside *Preview design: \u2026* (UI doc \u00a73).",
-        "operationId": "design_thumbnail_api_designs__design__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "design",
-            "required": true,
-            "schema": {
-              "title": "Design",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Design Thumbnail",
-        "tags": [
-          "designs"
-        ]
-      }
-    },
     "/api/etsy/sections": {
       "get": {
         "description": "The live shop's sections, for the Details tab's Section dropdown.\nUnavailable (not a 500) for a workspace with no `shop_id` yet or no Etsy\napp key pair -- both ordinary states short of `setup`/`auth etsy`, where\nthe frontend falls back to a plain text field. An available empty list is\ndifferent: it lets a configured shop create its first section.",
@@ -20854,6 +20699,104 @@
         ]
       }
     },
+    "/api/files/{scope}/{owner}/{path}": {
+      "get": {
+        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list. A video answers\n``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.",
+        "operationId": "workspace_file_api_files__scope___owner___path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileScope"
+            }
+          },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thumbnail",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Thumbnail",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A path that is not a media file inside its folder, or leaves it"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such owner or file"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A thumbnail of a video"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Workspace File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/api/follow-ups/messages": {
       "get": {
         "operationId": "follow_up_messages_api_follow_ups_messages_get",
@@ -21333,47 +21276,6 @@
         ]
       }
     },
-    "/api/listing-designs/{name}/thumbnail": {
-      "get": {
-        "description": "The artwork itself, downscaled -- what the listings table, its hover\ncard and the editor's design strip all show.\n\nServed from ``designs/``, never the calibrator's ``test-designs/``.",
-        "operationId": "listing_design_thumbnail_api_listing_designs__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Design Thumbnail",
-        "tags": [
-          "listings-support"
-        ]
-      }
-    },
     "/api/listing-draft": {
       "get": {
         "description": "The listing `+ New listing` opens the editor on, before it has a name.\n\nThe server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and\na block issue for each thing still to pick. ``name`` comes back empty,\nwhich the editor refuses to save. ``kind=custom`` (*Custom design listing*)\nadds an empty ``custom:`` block, so it starts with the default proofs.",
@@ -21843,105 +21745,6 @@
         ]
       }
     },
-    "/api/listing-templates/{template}/media-files/{path}/file": {
-      "get": {
-        "operationId": "listing_template_media_file_api_listing_templates__template__media_files__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template",
-            "required": true,
-            "schema": {
-              "title": "Template",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Template Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listing-templates/{template}/media-files/{path}/thumbnail": {
-      "get": {
-        "description": "A listing template's own file (its ``./`` root, ADR-0047) -- the pictures on\nits card. The same boundary as a listing's: the directory also holds\n``template.yaml``.",
-        "operationId": "listing_template_media_thumbnail_api_listing_templates__template__media_files__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template",
-            "required": true,
-            "schema": {
-              "title": "Template",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Template Media Thumbnail",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
     "/api/listings": {
       "get": {
         "description": "Every listing, with its status resolved in **one** Etsy round trip for\nthe whole table rather than one per row.\n\nAnswers with a ``Server-Timing`` header saying where the time went, so a\nslow table can be read off the browser's network panel.",
@@ -22080,104 +21883,6 @@
           }
         },
         "summary": "List Listing Media Files",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listings/{listing}/media-files/{path}/file": {
-      "get": {
-        "operationId": "listing_media_file_api_listings__listing__media_files__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "listing",
-            "required": true,
-            "schema": {
-              "title": "Listing",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listings/{listing}/media-files/{path}/thumbnail": {
-      "get": {
-        "operationId": "listing_media_thumbnail_api_listings__listing__media_files__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "listing",
-            "required": true,
-            "schema": {
-              "title": "Listing",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Media Thumbnail",
         "tags": [
           "media-files"
         ]
@@ -23584,71 +23289,6 @@
       }
     },
     "/api/listings/{name}/style-reference": {
-      "get": {
-        "description": "The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the\nworkspace it is. The editor passes the ref an upload answered, since it shows the image\nbefore its autosave writes that ref into ``listing.yaml``.",
-        "operationId": "get_style_reference_api_listings__name__style_reference_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "ref",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ref"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing, or it has no style reference"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Style Reference",
-        "tags": [
-          "custom-listings"
-        ]
-      },
       "put": {
         "description": "**Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the\nlast upload. The editor then saves the answered ref into ``custom.style_reference``.",
         "operationId": "upload_style_reference_api_listings__name__style_reference_put",
@@ -24460,145 +24100,6 @@
           }
         },
         "summary": "Make Extra Revision",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/images/{path}/file": {
-      "get": {
-        "description": "The buyer's photo and crop (``photo/\u2026``, as the order's answers name them) and the\nversions (``versions/<id>.png``).",
-        "operationId": "order_image_api_orders__receipt__images__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Not a picture in the order's photo/ or versions/ folder"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such picture"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Order Image",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/images/{path}/thumbnail": {
-      "get": {
-        "operationId": "order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Not a picture in the order's photo/ or versions/ folder"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such picture"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Order Image Thumbnail",
         "tags": [
           "orders"
         ]
@@ -25429,57 +24930,6 @@
           }
         },
         "summary": "Finish Run",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/style-reference": {
-      "get": {
-        "description": "The listing's style reference, which the Design editor shows beside the buyer's photo.",
-        "operationId": "style_reference_api_orders__receipt__style_reference_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such custom order, or its listing has no style reference"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Style Reference",
         "tags": [
           "orders"
         ]
@@ -27193,55 +26643,6 @@
         ]
       }
     },
-    "/api/staging/{session_id}/rows/{row}/thumbnail": {
-      "get": {
-        "operationId": "staging_row_thumbnail_api_staging__session_id__rows__row__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "row",
-            "required": true,
-            "schema": {
-              "title": "Row",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Staging Row Thumbnail",
-        "tags": [
-          "batches"
-        ]
-      }
-    },
     "/api/templates": {
       "get": {
         "operationId": "list_templates_api_templates_get",
@@ -27826,63 +27227,6 @@
         ]
       }
     },
-    "/api/templates/{name}/photo": {
-      "get": {
-        "description": "The same photo at its own resolution, for the listing editors' large\npreview stage when no design is picked yet.",
-        "operationId": "photo_api_templates__name__photo_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "colour",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Colour"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Photo",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
     "/api/templates/{name}/placements/{placement_id}/mask": {
       "get": {
         "operationId": "placement_mask_api_templates__name__placements__placement_id__mask_get",
@@ -28282,63 +27626,6 @@
           }
         },
         "summary": "Swatch",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
-    "/api/templates/{name}/thumbnail": {
-      "get": {
-        "description": "The template's own photo, downscaled, for the rail -- not a render, so\nopening the calibrator stays cheap. ``colour`` narrows it to one photo of\na colour-matrix set, for the listings editor's reel.",
-        "operationId": "thumbnail_api_templates__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "colour",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Colour"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Thumbnail",
         "tags": [
           "templates"
         ]

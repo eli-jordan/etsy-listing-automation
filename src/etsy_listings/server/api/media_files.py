@@ -3,26 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, Response
 
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import MediaFileSummary
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(tags=["media-files"])
-
-_MEDIA_TYPES = {
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".mp4": "video/mp4",
-    ".mov": "video/quicktime",
-}
-"""Every extension `media:` accepts, named here rather than asked of
-`mimetypes`, which on Windows reads the registry and may not know ``.mov``."""
 
 
 @router.get("/api/common-media", response_model=list[MediaFileSummary])
@@ -41,19 +29,6 @@ def list_common_media(request: Request) -> list[MediaFileSummary]:
         ref = workspace.relative_path(path)
         rows.append(_summary(path, shared, file=ref, ref=ref))
     return rows
-
-
-@router.get("/api/common-media/{name:path}/thumbnail")
-def common_media_thumbnail(request: Request, name: str) -> Response:
-    return _thumbnail(_existing(app_state.workspace(request).common_media_file(name), name))
-
-
-@router.get("/api/common-media/{name:path}/file")
-def common_media_file(request: Request, name: str) -> FileResponse:
-    """The shared file at its own size, for the preview pane and the
-    lightbox -- the bytes as they sit on disk, which are exactly what Etsy
-    would receive."""
-    return serve_file(_existing(app_state.workspace(request).common_media_file(name), name))
 
 
 @router.get(
@@ -82,20 +57,6 @@ def list_listing_media_files(request: Request, listing: str) -> list[MediaFileSu
     return rows
 
 
-@router.get("/api/listings/{listing}/media-files/{path:path}/thumbnail")
-def listing_media_thumbnail(request: Request, listing: str, path: str) -> Response:
-    return _thumbnail(
-        _existing(app_state.workspace(request).listing_media_file(listing, path), path)
-    )
-
-
-@router.get("/api/listings/{listing}/media-files/{path:path}/file")
-def listing_media_file(request: Request, listing: str, path: str) -> FileResponse:
-    return serve_file(
-        _existing(app_state.workspace(request).listing_media_file(listing, path), path)
-    )
-
-
 @router.get("/api/listing-templates/{template}/media-files", response_model=list[MediaFileSummary])
 def list_listing_template_media_files(request: Request, template: str) -> list[MediaFileSummary]:
     """The *This template* group (UI doc, *Existing components the template
@@ -119,45 +80,7 @@ def list_listing_template_media_files(request: Request, template: str) -> list[M
     return rows
 
 
-@router.get("/api/listing-templates/{template}/media-files/{path:path}/thumbnail")
-def listing_template_media_thumbnail(request: Request, template: str, path: str) -> Response:
-    """A listing template's own file (its ``./`` root, ADR-0047) -- the pictures on
-    its card. The same boundary as a listing's: the directory also holds
-    ``template.yaml``."""
-    workspace = app_state.workspace(request)
-    return _thumbnail(_existing(workspace.listing_template_media_file(template, path), path))
-
-
-@router.get("/api/listing-templates/{template}/media-files/{path:path}/file")
-def listing_template_media_file(request: Request, template: str, path: str) -> FileResponse:
-    workspace = app_state.workspace(request)
-    return serve_file(_existing(workspace.listing_template_media_file(template, path), path))
-
-
 def _summary(path: Path, directory: Path, *, file: str, ref: str) -> MediaFileSummary:
     return MediaFileSummary(
         name=path.relative_to(directory).as_posix(), file=file, ref=ref, kind=media_kind(ref)
-    )
-
-
-def _existing(path: Path, name: str) -> Path:
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail=f"no media file {name!r}")
-    return path
-
-
-def _thumbnail(path: Path) -> Response:
-    """A picture to pick an image by; a video answers ``415`` because the
-    locator draws its own poster with ``<video>``."""
-    if media_kind(path.name) == "video":
-        raise HTTPException(status_code=415, detail="a video has no thumbnail; use /file")
-    return thumbnail_response(path)
-
-
-def serve_file(path: Path) -> FileResponse:
-    """The file as-is; `FileResponse` answers ``Range`` with ``206`` for ``<video>`` seeking."""
-    return FileResponse(
-        path,
-        media_type=_MEDIA_TYPES[path.suffix.lower()],
-        headers={"Cache-Control": "no-cache"},
     )

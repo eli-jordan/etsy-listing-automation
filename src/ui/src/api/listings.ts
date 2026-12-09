@@ -1,3 +1,4 @@
+import { fileUrl, SHOP } from "./files";
 import { client, dataOf, formBody, type Widened, withTuples } from "./client";
 import type {
   CommonCopySummary,
@@ -68,19 +69,6 @@ export function uploadListingDesign(file: File): Promise<ListingDesignSummary> {
   return dataOf(client.POST("/api/listing-designs", { body: formBody(form) }));
 }
 
-export function escapedEachSegment(name: string): string {
-  return name.split("/").map(encodeURIComponent).join("/");
-}
-
-/** Images only: a video answers 415, since a `<video>` draws its own poster. */
-export function listingMediaThumbnailUrl(listing: string, name: string): string {
-  return `/api/listings/${encodeURIComponent(listing)}/media-files/${escapedEachSegment(name)}/thumbnail`;
-}
-
-export function listingMediaFileUrl(listing: string, name: string): string {
-  return `/api/listings/${encodeURIComponent(listing)}/media-files/${escapedEachSegment(name)}/file`;
-}
-
 export function listingScenePreviewUrl(
   listing: string,
   template: string,
@@ -129,14 +117,6 @@ export function listingSceneArtworkUrl(
   return `/api/listings/${encodeURIComponent(listing)}/scene-artwork?${params.toString()}`;
 }
 
-export function commonMediaThumbnailUrl(name: string): string {
-  return `/api/common-media/${escapedEachSegment(name)}/thumbnail`;
-}
-
-export function commonMediaFileUrl(name: string): string {
-  return `/api/common-media/${escapedEachSegment(name)}/file`;
-}
-
 export function listingDesignThumbnailUrl(name: string): string {
-  return `/api/listing-designs/${encodeURIComponent(name)}/thumbnail`;
+  return fileUrl("designs", SHOP, name, { thumbnail: true });
 }

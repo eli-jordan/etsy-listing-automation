@@ -185,11 +185,11 @@ describe("the Design editor", () => {
 
     expect(within(editor).getByRole("img", { name: "The buyer's photo" })).toHaveAttribute(
       "src",
-      `/api/orders/${RECEIPT}/images/photo/1.jpg/file`,
+      `/api/files/orders/${RECEIPT}/photo%2F1.jpg`,
     );
     expect(
       within(editor).getByRole("img", { name: "The listing's style reference" }),
-    ).toHaveAttribute("src", `/api/orders/${RECEIPT}/style-reference`);
+    ).toHaveAttribute("src", "/api/files/style-references/Western%20Pet%20Portrait%20Tee/");
     expect(within(editor).getByRole("link", { name: "set on the listing" })).toHaveAttribute(
       "href",
       "/listings/Western%20Pet%20Portrait%20Tee",

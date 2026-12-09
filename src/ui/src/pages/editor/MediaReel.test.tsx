@@ -80,7 +80,7 @@ describe("MediaReel", () => {
     reel({ media: ["./shots/back.png"] });
     expect(screen.getByAltText("back")).toHaveAttribute(
       "src",
-      "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail",
+      "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1",
     );
   });
 
@@ -131,14 +131,11 @@ describe("MediaReel's videos", () => {
   it("draws a video as a muted, metadata-only clip resting on its poster frame", () => {
     reel({ media: GALLERY });
     const video = clip(1);
-    expect(video).toHaveAttribute("src", "/api/common-media/intro.mp4/file#t=0.5");
+    expect(video).toHaveAttribute("src", "/api/files/common-media/shop/intro.mp4#t=0.5");
     expect(video).toHaveAttribute("preload", "metadata");
     expect(video.muted).toBe(true);
     expect(tiles()[1]?.querySelector("img")).toBeNull();
-    expect(clip(3)).toHaveAttribute(
-      "src",
-      "/api/listings/take-a-hike/media-files/close-up.mov/file#t=0.5",
-    );
+    expect(clip(3)).toHaveAttribute("src", "/api/files/listings/take-a-hike/close-up.mov#t=0.5");
   });
 
   it("marks a video tile with a play badge", () => {

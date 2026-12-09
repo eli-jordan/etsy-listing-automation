@@ -160,7 +160,7 @@ describe("ListingsPage", () => {
     // the row's name is right beside it), so it deliberately has no role.
     expect(rowFor("take-a-hike").querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listing-designs/mountain-sunset/thumbnail",
+      "/api/files/designs/shop/mountain-sunset?thumbnail=1",
     );
   });
 

@@ -145,7 +145,7 @@ describe("ImagesTab", () => {
     for (const colour of ["black", "white"]) {
       expect(screen.getByAltText(`flat-lay-01 · ${colour}`)).toHaveAttribute(
         "src",
-        `/api/templates/flat-lay-01/thumbnail?colour=${colour}`,
+        `/api/files/templates/flat-lay-01/${colour}?thumbnail=1`,
       );
     }
   });
@@ -196,7 +196,7 @@ describe("ImagesTab", () => {
 
     expect(screen.getByAltText("flat-lay-01 · black")).toHaveAttribute(
       "src",
-      "/api/templates/flat-lay-01/photo?colour=black",
+      "/api/files/templates/flat-lay-01/black",
     );
     expect(screen.getByText("mockup-templates/flat-lay-01/black.png")).toBeInTheDocument();
   });
@@ -325,7 +325,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
 
     expect(screen.getByAltText("care-instructions")).toHaveAttribute(
       "src",
-      "/api/common-media/care-instructions.png/file",
+      "/api/files/common-media/shop/care-instructions.png",
     );
     expect(screen.getByText("common-media/care-instructions.png")).toBeInTheDocument();
   });
@@ -338,7 +338,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
     if (reel === null) throw new Error("no reel");
     expect(within(reel).getByAltText("size-guide")).toHaveAttribute(
       "src",
-      "/api/common-media/size-guide.png/thumbnail",
+      "/api/files/common-media/shop/size-guide.png?thumbnail=1",
     );
   });
 
@@ -418,7 +418,7 @@ describe("ImagesTab's own files (./) and videos", () => {
     await hover("close-up.mp4");
 
     const clip = stage().querySelector("video");
-    expect(clip).toHaveAttribute("src", "/api/listings/take-a-hike/media-files/close-up.mp4/file");
+    expect(clip).toHaveAttribute("src", "/api/files/listings/take-a-hike/close-up.mp4");
     expect(clip).toHaveAttribute("controls");
     expect(stage().querySelector("img")).toBeNull();
   });
@@ -433,7 +433,7 @@ describe("ImagesTab's own files (./) and videos", () => {
     await hover("wide.mp4");
 
     const second = stage().querySelector("video");
-    expect(second).toHaveAttribute("src", "/api/listings/take-a-hike/media-files/wide.mp4/file");
+    expect(second).toHaveAttribute("src", "/api/files/listings/take-a-hike/wide.mp4");
     expect(second).not.toBe(first);
   });
 
@@ -447,7 +447,7 @@ describe("ImagesTab's own files (./) and videos", () => {
     expect(stage().querySelector("video")).toBeNull();
     expect(stage().querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listings/take-a-hike/media-files/back.png/file",
+      "/api/files/listings/take-a-hike/back.png",
     );
   });
 
@@ -654,7 +654,7 @@ describe("ImagesTab's full-size carousel", () => {
 
     expect(screen.getByRole("dialog")).toHaveAccessibleName("size-guide, preview 3 of 3");
     const stage = screen.getByRole("dialog").querySelector(".lightbox__image");
-    expect(stage).toHaveAttribute("src", "/api/common-media/size-guide.png/file");
+    expect(stage).toHaveAttribute("src", "/api/files/common-media/shop/size-guide.png");
   });
 
   it("removing a tile does not also open the one that slides into its place", async () => {

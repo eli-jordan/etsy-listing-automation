@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import (
@@ -19,7 +18,6 @@ from etsy_listings.core.application.orders import (
     seller_actions,
 )
 from etsy_listings.core.application.receipts import readings
-from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
@@ -33,8 +31,8 @@ from etsy_listings.core.orders import (
 from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.workspace import layout
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.media_files import serve_file
-from etsy_listings.server.api.order_page import OrderPage, custom_listing, order_page, stream_ended
+from etsy_listings.server.api.files import serve_file
+from etsy_listings.server.api.order_page import OrderPage, order_page, stream_ended
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     MessageKindRequest,
@@ -45,7 +43,6 @@ from etsy_listings.server.api.schemas import (
     StartRunRequest,
 )
 from etsy_listings.server.api.sse import event_stream
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -338,42 +335,11 @@ _IMAGES = refusals(
 )
 
 
-@router.get("/{receipt}/images/{path:path}/file", responses=_IMAGES)
-def order_image(request: Request, receipt: int, path: str) -> FileResponse:
-    """The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
-    versions (``versions/<id>.png``)."""
-    return serve_file(_order_image(request, receipt, path))
-
-
 @router.get("/{receipt}/proof-design/{version}", responses=_IMAGES)
 def proof_design_image(request: Request, receipt: int, version: str) -> FileResponse:
     """A version as a proof sends it: its key colour cut out to transparency."""
     workspace = app_state.workspace(request)
-    design = _order_image(request, receipt, f"{layout.ORDER_VERSIONS_DIR}/{version}.png")
+    design = workspace.order_image(receipt, f"{layout.ORDER_VERSIONS_DIR}/{version}.png")
+    if not design.is_file():
+        raise HTTPException(status_code=404, detail=f"order {receipt} has no version {version!r}")
     return serve_file(proof_design(design, workspace.mockup_cutouts_dir()))
-
-
-@router.get("/{receipt}/images/{path:path}/thumbnail", responses=_IMAGES)
-def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response:
-    return thumbnail_response(_order_image(request, receipt, path))
-
-
-@router.get(
-    "/{receipt}/style-reference",
-    responses=refusals({404: "No such custom order, or its listing has no style reference"}),
-)
-def style_reference(request: Request, receipt: int) -> FileResponse:
-    """The listing's style reference, which the Design editor shows beside the buyer's photo."""
-    workspace = app_state.workspace(request)
-    listing = OrderStore(workspace).require_custom(receipt).listing
-    found = style_reference_file(workspace, listing, custom_listing(workspace, listing))
-    if found is None:
-        raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
-    return serve_file(found)
-
-
-def _order_image(request: Request, receipt: int, path: str) -> Path:
-    image = app_state.workspace(request).order_image(receipt, path)
-    if not image.is_file():
-        raise HTTPException(status_code=404, detail=f"order {receipt} has no picture {path!r}")
-    return image

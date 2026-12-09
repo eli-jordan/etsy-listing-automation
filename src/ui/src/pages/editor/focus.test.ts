@@ -92,7 +92,7 @@ describe("viewFocus, for a shared asset", () => {
       listing: "take-a-hike",
       version: "abc123",
     });
-    expect(view.picture).toBe("/api/common-media/sizing.png/file");
+    expect(view.picture).toBe("/api/files/common-media/shop/sizing.png");
   });
 });
 
@@ -110,7 +110,7 @@ describe("viewFocus, for what kind of thing it is", () => {
     };
     const view = viewFocus({ kind: "file", asset: clip }, listing([]), [], null);
     expect(view.kind).toBe("video");
-    expect(view.picture).toBe("/api/common-media/intro.mp4/file");
+    expect(view.picture).toBe("/api/files/common-media/shop/intro.mp4");
   });
 });
 

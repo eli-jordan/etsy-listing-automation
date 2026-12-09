@@ -95,7 +95,7 @@ describe("VariantsTab's preview", () => {
   }
 
   const stage = (colour = "black") => screen.findByAltText(`${colour} on flat-lay-01`);
-  const photo = (colour = "black") => `/api/templates/flat-lay-01/photo?colour=${colour}`;
+  const photo = (colour = "black") => `/api/files/templates/flat-lay-01/${colour}`;
   const scene = (colour: string, v: string) =>
     `/api/listings/take-a-hike/scene-preview?template=flat-lay-01&colour=${colour}&v=${v}`;
 
@@ -444,7 +444,7 @@ describe("VariantsTab's tone tags and the card under the stage", () => {
       "Automatic: the design for dark shirts, because bella-canvas-3001 marks black dark.",
     );
     const thumb = prints().querySelector("img");
-    expect(thumb).toHaveAttribute("src", "/api/listing-designs/light-ink/thumbnail");
+    expect(thumb).toHaveAttribute("src", "/api/files/designs/shop/light-ink?thumbnail=1");
   });
 
   it("offers to fill an empty slot the previewed colour needs", async () => {
@@ -552,7 +552,7 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
     expect(moss).toHaveAttribute("title", "Select different design");
     expect(moss.querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listing-designs/take-a-hike-light-ink/thumbnail",
+      "/api/files/designs/shop/take-a-hike-light-ink?thumbnail=1",
     );
     await waitFor(() => expect(moss).toHaveStyle({ background: "#5b6b3a" }));
     expect(within(row("ivory")).queryByRole("button", { name: /Select different/ })).toBeNull();
@@ -565,7 +565,7 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
     expect(chip("moss")).toHaveClass("color-row__chip--own");
     expect(chip("moss").querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listing-designs/moss-special/thumbnail",
+      "/api/files/designs/shop/moss-special?thumbnail=1",
     );
     expect(within(row("black")).queryByText("own design")).toBeNull();
   });

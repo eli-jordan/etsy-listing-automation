@@ -70,8 +70,8 @@ describe("app client", () => {
 
   it("fetches attachments from the app's address", async () => {
     const fetcher = respond(200, {});
-    await appClient("http://localhost:8000", "b1", fetcher).image("/api/orders/1/images/a/file");
-    expect(fetcher.mock.calls[0]![0]).toBe("http://localhost:8000/api/orders/1/images/a/file");
+    await appClient("http://localhost:8000", "b1", fetcher).image("/api/orders/1/proof-design/v1");
+    expect(fetcher.mock.calls[0]![0]).toBe("http://localhost:8000/api/orders/1/proof-design/v1");
   });
 
   it("posts the photo as a form with the extension's build", async () => {

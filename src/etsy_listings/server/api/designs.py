@@ -15,7 +15,6 @@ from etsy_listings.core.application.calibration_designs import (
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.schemas import DesignSummary
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/designs", tags=["designs"])
 
@@ -55,13 +54,6 @@ def list_designs(request: Request) -> list[DesignSummary]:
         for name in workspace.test_design_names()
     ]
     return bundled + uploads
-
-
-@router.get("/{design}/thumbnail")
-def design_thumbnail(request: Request, design: str) -> Response:
-    """A test design, small: what the listing-template editor's
-    preview-design row shows beside *Preview design: …* (UI doc §3)."""
-    return thumbnail_response(resolve_design(app_state.workspace(request), design))
 
 
 @router.post("", response_model=DesignSummary)

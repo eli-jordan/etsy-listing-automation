@@ -110,7 +110,7 @@ def test_sample_files_are_not_the_listings_media(client: TestClient) -> None:
     files = client.get(f"/api/listings/{LISTING}/media-files").json()
 
     assert not [f for f in files if f["ref"].startswith("./samples/")]
-    photo = client.get(f"/api/listings/{LISTING}/media-files/samples/s1/photo.jpg/file")
+    photo = client.get(f"/api/files/listings/{LISTING}/samples%2Fs1%2Fphoto.jpg")
     assert photo.status_code == 200
 
 
@@ -196,5 +196,5 @@ def test_a_webp_sample_photo_is_kept_as_png_so_it_can_be_shown(
     [sample] = _save(client, {}, photo=buffer.getvalue()).json()["samples"]
 
     assert sample["answers"]["photo"] == "photo.png"
-    served = client.get(f"/api/listings/{LISTING}/media-files/samples/s1/photo.png/file")
+    served = client.get(f"/api/files/listings/{LISTING}/samples%2Fs1%2Fphoto.png")
     assert served.status_code == 200

@@ -231,7 +231,7 @@ describe("OrdersPage", () => {
     await waitFor(() =>
       expect(regular.querySelector("img")).toHaveAttribute(
         "src",
-        "/api/common-media/cover.png/file",
+        "/api/files/common-media/shop/cover.png",
       ),
     );
   });

@@ -18,6 +18,8 @@ from etsy_listings.server.api import imagecache, templates
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 FLAT = "/api/templates/flat-lay-01"
 CHART = "/api/templates/colour-chart-01"
+FLAT_PHOTOS = "/api/files/templates/flat-lay-01"
+BLACK = f"{FLAT_PHOTOS}/black"
 
 
 @pytest.fixture(autouse=True)
@@ -96,10 +98,6 @@ def test_list_templates_includes_fixture_templates_with_kind_and_true_size(
 @pytest.mark.parametrize(
     ("path", "params"),
     [
-        (f"{FLAT}/thumbnail", {}),
-        (f"{CHART}/thumbnail", {}),
-        (f"{FLAT}/photo", {"colour": "black"}),
-        (f"{CHART}/photo", {}),
         (f"{FLAT}/design-preview", {"design": "take-a-hike", "colour": "black"}),
         # A listing template has no design of its own, so its editor previews
         # with the calibrator's test designs.
@@ -120,14 +118,8 @@ def test_serves_a_png(client: TestClient, path: str, params: dict[str, str]) -> 
     [
         # A colour picked from a list this API handed out that resolves to
         # nothing is reported, not served as some other colour's photo.
-        (f"{FLAT}/thumbnail", {"colour": "maroon"}, 404),
-        (f"{FLAT}/photo", {"colour": "maroon"}, 404),
-        ("/api/templates/photoless/thumbnail", {}, 404),
-        ("/api/templates/photoless/photo", {}, 404),
         # httpx normalises `..` out before sending, so this pins only that
         # nothing is served; the server-side refusal is the 400 test below.
-        ("/api/templates/..%2F..%2Fetc/thumbnail", {}, 404),
-        ("/api/templates/..%2F..%2Fetc/photo", {}, 404),
         ("/api/templates/..%2F..%2Fetc/config", {}, 404),
         ("/api/templates/does-not-exist/config", {}, 404),
         ("/api/templates/nope/colour-report", {}, 404),
@@ -140,7 +132,6 @@ def test_serves_a_png(client: TestClient, path: str, params: dict[str, str]) -> 
         (f"{FLAT}/design-preview", {"design": "take-a-hike", "colour": "not-a-real-colour"}, 404),
         (f"{FLAT}/swatch", {"colour": "not-a-real-colour"}, 404),
         (f"{CHART}/swatch", {"colour": "black"}, 404),
-        ("/api/designs/no-such-design/thumbnail", {}, 404),
     ],
 )
 def test_refuses_a_read(
@@ -157,9 +148,9 @@ def test_refuses_a_read(
 def test_thumbnails_are_small_and_photos_and_previews_full_size(client: TestClient) -> None:
     """The rail stays cheap with a downscaled photo per template; the editor's
     preview stage must not be stuck showing that 160px tile."""
-    thumb = size(client.get(f"{FLAT}/thumbnail", params={"colour": "black"}).content)
+    thumb = size(client.get(BLACK, params={"thumbnail": 1}).content)
     assert max(thumb) <= 160
-    photo = size(client.get(f"{FLAT}/photo", params={"colour": "black"}).content)
+    photo = size(client.get(BLACK).content)
     design = client.get(
         f"{FLAT}/design-preview", params={"design": "take-a-hike", "colour": "black"}
     )
@@ -172,7 +163,7 @@ def test_thumbnail_serves_the_asked_for_colours_own_photo(client: TestClient) ->
     two responses cannot be the same photo."""
 
     def brightness(colour: str) -> float:
-        payload = client.get(f"{FLAT}/thumbnail", params={"colour": colour}).content
+        payload = client.get(f"{FLAT_PHOTOS}/{colour}", params={"thumbnail": 1}).content
         with Image.open(BytesIO(payload)) as img:
             return float(np.asarray(img.convert("L"), dtype=np.float64).mean())
 
@@ -206,7 +197,7 @@ class TestDesignLibrary:
         assert rendered.headers["content-type"] == "image/png"
         # The listing-template editor's preview-design row shows it.
         for design in ["bundled-grid", "my-artwork"]:
-            thumbnail = client.get(f"/api/designs/{design}/thumbnail")
+            thumbnail = client.get(f"/api/files/test-designs/shop/{design}?thumbnail=1")
             assert thumbnail.headers["content-type"] == "image/png"
 
     def test_an_unknown_design_is_a_404_not_a_crash(self, client: TestClient) -> None:

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createListingTemplate,
-  getListingTemplateDraft,
-  listingTemplateMediaThumbnailUrl,
-} from "./listingTemplates";
+import { createListingTemplate, getListingTemplateDraft } from "./listingTemplates";
 import { fakeApi, refusal } from "../test/api";
 
 describe("listing templates api", () => {
@@ -45,11 +41,5 @@ describe("listing templates api", () => {
       createListingTemplate("tee", { kind: "listing-template", name: "hike" }),
     ).resolves.toEqual(result);
     expect(taken[0]?.body).toEqual({ name: "tee", from_template: "hike" });
-  });
-
-  it("escapes a file path a segment at a time", () => {
-    expect(listingTemplateMediaThumbnailUrl("my tee", "assets/a b.png")).toBe(
-      "/api/listing-templates/my%20tee/media-files/assets/a%20b.png/thumbnail",
-    );
   });
 });

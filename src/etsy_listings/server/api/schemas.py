@@ -240,7 +240,7 @@ class ListingSummary(ApiModel):
     garment_profile: str
     design: str | None
     """The representative artwork's name, as
-    `GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null
+    `GET /api/files/designs/shop/{name}` takes it: the first non-null
     of ``default``, ``on-light``, ``on-dark``, never a colour's own design.
     ``None`` with no base file chosen."""
     colour_count: int
