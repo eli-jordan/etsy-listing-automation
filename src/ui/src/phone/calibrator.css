@@ -243,19 +243,9 @@
     padding: var(--space-2);
   }
 
-  .tsheet__dialog .template-rail__text {
-    flex: 1;
-  }
-
   .tsheet__dialog .template-rail__thumb {
     width: 52px;
     height: 52px;
-  }
-
-  .tsheet__dialog .template-rail__name {
-    font-size: 14px;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .tsheet__dialog .template-rail__meta,
@@ -536,10 +526,6 @@
 
   .preview-grid--single .preview-grid__tiles {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .preview-grid__tiles .gallery__item {
-    width: auto;
   }
 
   .preview-grid__tiles figcaption {

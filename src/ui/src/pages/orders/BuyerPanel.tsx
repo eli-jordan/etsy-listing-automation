@@ -25,7 +25,7 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
       {photo && (
         <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
           <img
-            className="ox-buyer__photo"
+            className="w-[72px] flex-none aspect-square object-cover rounded-sm phone:[.ox-page--phone_&]:w-[72px]"
             src={orderImageUrl(order.receipt, photo, "thumbnail")}
             alt="The buyer's photo, small"
           />

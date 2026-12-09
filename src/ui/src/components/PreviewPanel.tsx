@@ -129,7 +129,7 @@ function PreviewTile({
   onOpen: () => void;
 }) {
   return (
-    <figure className="gallery__item preview-grid__tile">
+    <figure className="m-0 w-[140px] text-center [&_img]:w-full [&_img]:rounded-md [&_img]:block [.preview-grid--single_&]:w-auto phone:[.preview-grid\_\_tiles_&]:w-auto preview-grid__tile">
       {url ? (
         <button
           type="button"

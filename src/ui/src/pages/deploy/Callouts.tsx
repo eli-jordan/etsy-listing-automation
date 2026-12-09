@@ -183,7 +183,7 @@ export function Callouts({
   return (
     <div className="dv-stack">
       {hasWork ? (
-        <div className="dv-banner">
+        <div className="flex flex-wrap gap-y-[10px] gap-x-[20px] items-center [&_h2]:text-[21px] [&_h2]:m-0">
           <h2>Apply will change what buyers see</h2>
           <div className="dv-impacts">
             {comparison.impacts.map((tag) => (
@@ -194,7 +194,7 @@ export function Callouts({
           </div>
         </div>
       ) : (
-        <div className="dv-banner">
+        <div className="flex flex-wrap gap-y-[10px] gap-x-[20px] items-center [&_h2]:text-[21px] [&_h2]:m-0">
           <h2>This deploy can&rsquo;t go ahead yet</h2>
         </div>
       )}

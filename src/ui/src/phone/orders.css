@@ -265,12 +265,6 @@
       animation: none;
     }
   }
-  .ox-page--phone .ox-versions {
-    gap: 6px;
-  }
-  .ox-page--phone .ox-buyer__photo {
-    width: 72px;
-  }
 
   /* — the Design editor and Mockup sheets: the desktop tools in one column — */
   .ox-sheet .phone-screen__body {
@@ -322,9 +316,6 @@
   }
   .ox-page--phone .ox-left {
     overflow: visible;
-  }
-  .ox-page--phone .ox-stage__pair {
-    gap: 6px;
   }
   .ox-page--phone .ox-tl-scroll {
     flex: none;

@@ -44,13 +44,15 @@ export function SavedChip({
   const card = (
     <>
       <div className="save-card__path">
-        <span className="page-head__path">{path}</span>
+        <span className="[font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] [.save-card\_\_path_&]:flex-1 [.save-card\_\_path_&]:text-[12px] [.save-card\_\_path_&]:wrap-anywhere [.save-card\_\_path_&]:[user-select:all]">
+          {path}
+        </span>
         <button type="button" className="save-card__copy" onClick={copy}>
           {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <div className="save-card__when">
+      <div className="mt-2 text-[12.5px] text-ink-60 phone:[.phone-sheet_&]:mt-2">
         <SavedAgo savedAt={savedAt} />, automatically
       </div>
     </>

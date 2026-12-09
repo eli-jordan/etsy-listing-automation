@@ -158,6 +158,7 @@ def _screens() -> list[Screen]:
                 "messages": _editor_tab("messages"),
                 "more": _click("button", "More actions"),
                 "saved": _press(".save-chip__trigger"),
+                "delete": _click("button", "Delete", exact=False),
             },
         ),
         Screen("editor-new", "/listings/new"),

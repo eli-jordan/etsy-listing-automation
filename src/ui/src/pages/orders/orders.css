@@ -550,11 +550,6 @@
   color: var(--color-danger);
 }
 
-.ox-stage__pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
 .ox-stage__fig {
   margin: 0;
   display: flex;
@@ -620,12 +615,6 @@
   color: var(--color-warning);
 }
 
-.ox-versions {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  flex-wrap: wrap;
-}
 .ox-version {
   display: grid;
   grid-template-columns: 40px auto;
@@ -688,13 +677,6 @@
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
-}
-.ox-buyer__photo {
-  width: 72px;
-  flex: none;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
 }
 .ox-facts {
   display: grid;
@@ -1011,9 +993,6 @@
 }
 .ox-stage__img--busy {
   opacity: 0.3;
-}
-.ox-stage--compact .ox-stage__pair {
-  gap: var(--space-2);
 }
 
 /* "Not right?" on a buyer message. */

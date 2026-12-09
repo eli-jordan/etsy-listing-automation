@@ -10,7 +10,7 @@ export function PositionControls({
 }) {
   const unavailable = positioning.waiting && !positioning.on;
   return (
-    <span className="tp-controls">
+    <span className="flex items-center gap-3 flex-none phone:[.adjust-screen_&]:justify-between">
       {positioning.fit !== null && (
         <button
           type="button"

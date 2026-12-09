@@ -112,9 +112,6 @@
   height: 58px;
   object-fit: cover;
 }
-.mg-frame .template-rail__name {
-  font-size: 12px;
-}
 .mg-frame .template-rail__pill {
   font-size: 10px;
 }

@@ -92,7 +92,11 @@ function VersionStrip({
   const { order } = page.custom;
   const canPick = page.custom.presentation.tools.can_pick;
   return (
-    <div className="ox-versions" role="radiogroup" aria-label="Versions">
+    <div
+      className="flex gap-2 mt-3 flex-wrap phone:[.ox-page--phone_&]:gap-[6px]"
+      role="radiogroup"
+      aria-label="Versions"
+    >
       {order.versions.map((version) => {
         const on = version.id === order.current_version;
         return (
@@ -208,7 +212,7 @@ export function DesignStage({
   ];
   return (
     <section className={compact ? "ox-stage ox-stage--compact" : "ox-stage"} aria-label="Design">
-      <div className="ox-stage__pair">
+      <div className="grid grid-cols-[1fr_1fr] gap-3 [.ox-stage--compact_&]:gap-2 phone-landscape:[.ox-page--phone_&]:gap-[6px]">
         <figure className="ox-stage__fig">
           <div className="ox-stage__art">
             {pills && <EditPill label="Edit design" onClick={() => pills("design")} />}
