@@ -11,73 +11,16 @@ differently in each case.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-
-from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.engine.apply import execute
-from etsy_listings.core.engine.change import Plan, StagePlan, StageWork, Verdict
-from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.events import EngineListingPlanned, EngineRunEvent, RunHooks
-from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.plan import PlannedRun, StageState
 from etsy_listings.core.engine.run import apply_listings, plan_listings
-from etsy_listings.core.engine.stage import Stage, StageApplyResult
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context, a_lock, copy_listing, edit_listing
-
-
-class _AppliedDoc(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    ok: bool = True
-
-
-@dataclass
-class _Stage(Stage[Any, _AppliedDoc, Any]):
-    name: str
-    local: bool = True
-    group: str | None = None
-    applied_model: type[_AppliedDoc] = _AppliedDoc
-    remote: dict[str, Any] = field(default_factory=dict)
-
-    def desired(self, ctx: RunContext, listing: str, applied: _AppliedDoc | None) -> dict[str, Any]:
-        return {"stage": self.name}
-
-    def read_live(
-        self, ctx: RunContext, listing: str, lock: Lockfile, applied: _AppliedDoc | None
-    ) -> None:
-        return None
-
-    def plan(self, desired: Any, applied: Any, live: Any) -> Verdict:
-        return Verdict.work(f"{self.name} has work to do")
-
-    def apply(
-        self, ctx: RunContext, desired: Any, applied: Any, live: Any, lock: Lockfile
-    ) -> StageApplyResult:
-        return StageApplyResult(applied={"ok": True}, remote=self.remote)
-
-
-def _planned(*stages: _Stage) -> PlannedRun:
-    stage_plans = tuple(StagePlan.work(s.name, StageWork("test work")) for s in stages)
-    return PlannedRun(
-        plan=Plan(listing=LISTING, is_live=False, etsy_listing_id=None, stage_plans=stage_plans),
-        states=tuple(
-            StageState(
-                stage=s,
-                desired={"stage": s.name},
-                applied=None,
-                live=None,
-                stage_plan=sp,
-            )
-            for s, sp in zip(stages, stage_plans, strict=True)
-        ),
-    )
-
+from tests.support.stages import ScriptedStage, planned_run
 
 # --------------------------------------------------------------- `execute`
 
@@ -94,7 +37,7 @@ def test_should_stop_finishes_the_current_stage_and_starts_no_other(workspace_ro
 
     result = execute(
         ctx,
-        _planned(_Stage("render"), _Stage("printify_product")),
+        planned_run(ScriptedStage("render"), ScriptedStage("printify_product")),
         a_lock(),
         hooks=RunHooks(should_stop=stop),
     )
@@ -110,7 +53,7 @@ def test_a_graceful_stop_does_not_clear_a_previous_incomplete_marker(workspace_r
     lock = a_lock().marked_incomplete("printify_product")
 
     result = execute(
-        ctx, _planned(_Stage("render")), lock, hooks=RunHooks(should_stop=lambda: True)
+        ctx, planned_run(ScriptedStage("render")), lock, hooks=RunHooks(should_stop=lambda: True)
     )
 
     assert result.stages_completed == []
@@ -121,7 +64,10 @@ def test_stopping_before_the_first_stage_records_nothing(workspace_root: Path) -
     ctx = a_context(workspace_root)
 
     result = execute(
-        ctx, _planned(_Stage("render")), a_lock(), hooks=RunHooks(should_stop=lambda: True)
+        ctx,
+        planned_run(ScriptedStage("render")),
+        a_lock(),
+        hooks=RunHooks(should_stop=lambda: True),
     )
 
     assert result.stages_completed == []
@@ -130,7 +76,9 @@ def test_stopping_before_the_first_stage_records_nothing(workspace_root: Path) -
 def test_execute_without_should_stop_runs_every_stage(workspace_root: Path) -> None:
     ctx = a_context(workspace_root)
 
-    result = execute(ctx, _planned(_Stage("render"), _Stage("printify_product")), a_lock())
+    result = execute(
+        ctx, planned_run(ScriptedStage("render"), ScriptedStage("printify_product")), a_lock()
+    )
 
     assert result.stages_completed == ["render", "printify_product"]
 
@@ -153,7 +101,7 @@ def test_plan_listings_should_stop_is_checked_between_listings(workspace_root: P
     plan_listings(
         ctx,
         [LISTING, "second"],
-        [_Stage("render")],
+        [ScriptedStage("render")],
         hooks=RunHooks(on_event=capture, should_stop=stop),
     )
 
@@ -169,7 +117,7 @@ def test_apply_listings_should_stop_before_any_listing_applies_nothing(
     ctx = a_context(workspace_root)
 
     report = apply_listings(
-        ctx, [LISTING], [_Stage("render")], hooks=RunHooks(should_stop=lambda: True)
+        ctx, [LISTING], [ScriptedStage("render")], hooks=RunHooks(should_stop=lambda: True)
     )
 
     assert report.outcomes == ()
@@ -179,7 +127,7 @@ def test_apply_listings_should_stop_before_any_listing_applies_nothing(
 def test_apply_listings_without_should_stop_behaves_as_before(workspace_root: Path) -> None:
     ctx = a_context(workspace_root)
 
-    report = apply_listings(ctx, [LISTING], [_Stage("render")])  # type: ignore[list-item]
+    report = apply_listings(ctx, [LISTING], [ScriptedStage("render")])
 
     assert not report.failed
     workspace = Workspace.discover(root_override=workspace_root)
@@ -202,7 +150,7 @@ def test_a_stop_before_etsy_listing_does_not_consume_renew(workspace_root: Path)
     report = apply_listings(
         a_context(workspace_root),
         [LISTING],
-        [_Stage("render"), _Stage("etsy_listing")],
+        [ScriptedStage("render"), ScriptedStage("etsy_listing")],
         hooks=RunHooks(should_stop=stop),
     )
 
@@ -223,7 +171,10 @@ def test_a_stop_before_retract_keeps_the_listing(workspace_root: Path) -> None:
         return checks["count"] > 1
 
     apply_listings(
-        a_context(workspace_root), [LISTING], [_Stage("render")], hooks=RunHooks(should_stop=stop)
+        a_context(workspace_root),
+        [LISTING],
+        [ScriptedStage("render")],
+        hooks=RunHooks(should_stop=stop),
     )
 
     workspace = Workspace.discover(root_override=workspace_root)
