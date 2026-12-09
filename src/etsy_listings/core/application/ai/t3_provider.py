@@ -50,11 +50,11 @@ class _CliDefaults:
 CLI_ENTRIES: Final[dict[str, _CliDefaults]] = {
     "codex": _CliDefaults("codex", "gpt-6.2-sol", "reasoningEffort"),
     "claude": _CliDefaults("claudeAgent", "claude-opus-5-5", "effort"),
-    "grok": _CliDefaults("grok", "grok-4.7", None),
+    "grok": _CliDefaults("cursor", "grok-4.7", None),
 }
 """Each provider CLI's T3 provider instance, the model an "Account default" entry runs, and
-the model option its reasoning effort becomes. T3 Code publishes no effort option for
-Grok, so a Grok effort is dropped."""
+the model option its reasoning effort becomes. T3 Code runs Grok Build as ``cursor`` and
+publishes no effort option for it, so a Grok effort is dropped."""
 
 
 def t3_entry(provider: AiProviderSettings) -> T3Entry:
