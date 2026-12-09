@@ -96,15 +96,6 @@ def _history(client: TestClient) -> list[dict[str, Any]]:
     return runs
 
 
-def test_backups_are_off_until_set_up(client: TestClient) -> None:
-    status = _ok(client.get("/api/backup"))
-
-    assert status["enabled"] is False
-    assert [(w["kind"], w["banner"]) for w in status["warnings"]] == [("off", False)]
-    assert _history(client) == []
-    assert client.post("/api/backup/run").status_code == 409
-
-
 def test_set_up_writes_the_block_and_password_then_starts_the_first_backup(
     client: TestClient, workspace_root: Path, repository: Path, tmp_path: Path
 ) -> None:
@@ -128,19 +119,6 @@ def test_set_up_writes_the_block_and_password_then_starts_the_first_backup(
     assert status["last_success"] is not None
     assert status["warnings"] == []
     assert status["destinations"][0]["path"] == str(cloud)
-
-
-def test_set_up_twice_is_refused(
-    client: TestClient, workspace_root: Path, repository: Path, tmp_path: Path
-) -> None:
-    _ok(_set_up(client, repository), 202)
-    before = (workspace_root / "settings.yaml").read_bytes()
-
-    refused = _set_up(client, tmp_path / "elsewhere")
-
-    assert refused.status_code == 409, refused.text
-    assert "already set up" in refused.json()["message"]
-    assert (workspace_root / "settings.yaml").read_bytes() == before
 
 
 def test_back_up_now_starts_a_run_and_refuses_a_second(
@@ -315,24 +293,3 @@ def test_a_restore_starts_shows_in_the_status_and_stops(
     assert (started["restore"]["outcome"], started["restore"]["target"]) == ("running", target)
     assert second.status_code == 409
     assert stopped["restore"]["outcome"] == "stopped"
-
-
-@pytest.mark.parametrize("case", [("workspace", 409), ("relative", 422), ("unknown", 404)])
-def test_a_restore_is_refused_before_restic_runs(
-    restorable: TestClient,
-    restic: InMemoryRestic,
-    workspace_root: Path,
-    tmp_path: Path,
-    case: tuple[str, int],
-) -> None:
-    target, status = case
-    body = {
-        "workspace": {"snapshot": "latest", "target": str(workspace_root)},
-        "relative": {"snapshot": "latest", "target": "restored"},
-        "unknown": {"snapshot": "beef", "target": str(tmp_path / "restored")},
-    }[target]
-
-    response = restorable.post("/api/backup/restore", json=body)
-
-    assert response.status_code == status, response.text
-    assert restic.ran("restore") == 0

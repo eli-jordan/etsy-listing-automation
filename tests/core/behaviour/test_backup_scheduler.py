@@ -17,10 +17,14 @@ from etsy_listings.core.application.backup_coordinator import (
     BackupCoordinator,
     BackupEnvironment,
 )
+from etsy_listings.core.application.backup_missing import Replacement
 from etsy_listings.core.application.backup_overview import RETRY_AFTER
+from etsy_listings.core.application.backup_provisioning import BackupsSetUpError
+from etsy_listings.core.application.backup_setup import BackupSetUp
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.backup.repository import RepositoryLockedError
 from etsy_listings.core.backup.state import BackupState, BackupStateStore
+from etsy_listings.core.config.settings import RetentionSettings
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -199,7 +203,45 @@ def test_nothing_runs_while_backups_are_off_or_the_repository_is_missing(
     repository_overview = coordinator.overview().repository
     assert repository_overview is not None
     assert repository_overview.missing
+    with pytest.raises(ConflictError, match="Backup repository not found"):
+        coordinator.run_now()
 
     workspace_root.joinpath("settings.yaml").write_text("", encoding="utf-8")
     assert not _ran(coordinator, restic)
+    with pytest.raises(ConflictError, match="Backups are off"):
+        coordinator.run_now()
+    assert coordinator.history() == []
     assert restic.operations == []
+
+
+def test_setting_up_again_is_refused_and_writes_nothing(
+    coordinator: BackupCoordinator, workspace_root: Path, tmp_path: Path
+) -> None:
+    before = workspace_root.joinpath("settings.yaml").read_bytes()
+    answers = BackupSetUp(
+        repository=tmp_path / "elsewhere",
+        destinations=(),
+        interval_hours=12,
+        retention=RetentionSettings(),
+        password="correct horse",
+    )
+
+    with pytest.raises(BackupsSetUpError, match="already set up"):
+        coordinator.set_up(answers, expected_revision="any")
+
+    assert workspace_root.joinpath("settings.yaml").read_bytes() == before
+
+
+def test_create_and_connect_are_refused_while_the_repository_is_there(
+    coordinator: BackupCoordinator, restic: InMemoryRestic, tmp_path: Path
+) -> None:
+    answers = Replacement(repository=tmp_path / "new", password=None, expected_revision="any")
+    there = "already holds the backup repository"
+
+    with pytest.raises(ConflictError, match=there):
+        coordinator.create_repository(answers)
+    with pytest.raises(ConflictError, match=there):
+        coordinator.connect(tmp_path / "cloud", answers)
+
+    assert not (tmp_path / "new").exists()
+    assert restic.ran("back_up") == 0

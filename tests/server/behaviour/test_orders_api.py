@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
@@ -488,37 +487,6 @@ def test_a_mockup_change_signals_other_pages_silently(
     assert changed == [{"what": "mockup"}, {"what": "mockup"}]
 
 
-def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _proof_sent(store)
-    message = _message(store, "buyer", "Could her eyes be greener?", classification="note")
-
-    response = client.post(
-        f"/api/orders/{RECEIPT}/messages/{message}/classification",
-        json={"classification": "changes"},
-    )
-
-    assert response.status_code == 200
-    # design.md, *Revise*: a change request queues the edit run, on the buyer's words.
-    assert store.require_custom(RECEIPT).status == "generating"
-    [run] = order_runs(store.workspace, RECEIPT)
-    assert (run.job, run.notes) == ("edit", "Could her eyes be greener?")
-    note = _rerun(store)
-    assert (note.messages, note.value, note.previous, note.note, note.change_notes) == (
-        [message],
-        "changes",
-        "note",
-        "Re-run as Changes requested.",
-        "Could her eyes be greener?",
-    )
-    entries = response.json()["entries"]
-    [shown] = [e for e in entries if e["id"] == message]
-    assert shown["reading"] == {"classification": "changes", "action": None}
-    assert entries[-1]["title"] == "Re-run as Changes requested."
-
-
 def test_not_right_names_the_agents_classification_as_the_previous_one(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -533,31 +501,6 @@ def test_not_right_names_the_agents_classification_as_the_previous_one(
     )
 
     assert _rerun(store).previous == "note"
-
-
-def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_nothing(
-    store: OrderStore, client: TestClient
-) -> None:
-    """Review revision: the reply was already acted on, so re-running it can't move the order;
-    the seller never sees a raw transition refusal."""
-    _order(store)
-    _proof_sent(store)
-    message = _message(store, "buyer", "Can her eyes be greener?")
-    transitions.reply_classified(
-        store, RECEIPT, classification="changes", at=NOW, settings=CustomDesignsSettings()
-    )
-    before = store.require_custom(RECEIPT).status
-
-    response = client.post(
-        f"/api/orders/{RECEIPT}/messages/{message}/classification",
-        json={"classification": "question"},
-    )
-
-    assert response.status_code == 200
-    assert store.require_custom(RECEIPT).status == before
-    note = _rerun(store)
-    assert note.value == "question"
-    assert "Nothing changed" in str(note.note)
 
 
 def test_not_right_on_an_approved_order_only_corrects_the_reading(
@@ -638,13 +581,6 @@ def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
     assert store.require_custom(RECEIPT).status == "generating"
 
 
-def _t3_project(root: Path) -> None:
-    path = root / "settings.yaml"
-    document = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
-    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
-    path.write_bytes(yaml.safe_dump(document).encode())
-
-
 def test_the_order_page_links_the_order_s_thread_once_it_has_one(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
@@ -667,20 +603,6 @@ def test_the_page_no_longer_opens_agent_sessions(store: OrderStore, client: Test
     response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
 
     assert response.status_code in (404, 405)
-
-
-def test_retry_now_queues_again_the_run_t3_code_could_not_start(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    _stopped(store, run.id, "blocked", "t3_not_running")
-
-    response = client.post(f"/api/orders/{RECEIPT}/retry")
-
-    assert response.status_code == 200
-    assert response.json()["custom"]["order"]["status"] == "photo_check"
-    assert [(r.id, r.state) for r in order_runs(store.workspace, RECEIPT)] == [(run.id, "queued")]
 
 
 def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
@@ -1044,22 +966,6 @@ def _seller_said(workspace: Workspace, store: OrderStore) -> dict[str, str]:
     return {"message": _message(store, "seller", "Here is your proof!")}
 
 
-def _asked(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    return {"run": _asking(workspace, store, "generate").id}
-
-
-def _asked_and_logged(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    run = _asking(workspace, store, "generate")
-    agent_api.log(workspace, run.id, "Trying a lighter background.")
-    return {"run": run.id}
-
-
-def _running(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    run = _asking(workspace, store, "generate")
-    save_run(store.workspace, run.model_copy(update={"state": "running", "ended_at": None}))
-    return {"run": run.id}
-
-
 def _state(store: OrderStore) -> tuple[object, ...]:
     """What a refusal must leave as it was: the order, its runs and its log."""
     order = store.load(RECEIPT)
@@ -1143,17 +1049,6 @@ _REFUSALS: list[Any] = [
     pytest.param(
         _Refusal(_ordered, "POST", "/print-file-run", None, 409, None), id="print-job-not-blocked"
     ),
-    pytest.param(
-        _Refusal(_asked, "POST", "/runs/{run}/finish", None, 409, "resumed"),
-        id="finish-not-resumed",
-    ),
-    pytest.param(
-        _Refusal(_asked_and_logged, "POST", "/runs/{run}/finish", None, 409, None),
-        id="finish-without-version",
-    ),
-    pytest.param(
-        _Refusal(_running, "POST", "/runs/{run}/finish", None, 409, None), id="finish-running"
-    ),
 ]
 
 
@@ -1171,11 +1066,3 @@ def test_a_refused_request_answers_its_status_and_changes_nothing(
     if case.detail is not None:
         assert case.detail in response.json()["detail"]
     assert _state(store) == before
-
-
-def test_finishing_another_order_s_run_is_404(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-
-    assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404

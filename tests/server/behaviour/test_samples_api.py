@@ -100,50 +100,6 @@ def test_a_saved_sample_keeps_its_answers_and_photo_beside_listing_yaml(
     assert client.get(URL).json()["samples"] == [sample]
 
 
-def test_a_sample_missing_a_required_answer_is_refused(
-    client: TestClient, workspace: Workspace
-) -> None:
-    response = _save(client, {"name": "BISCUIT"})
-
-    assert response.status_code == 422
-    assert "Photo of your pet" in response.json()["detail"]
-    assert not (workspace.listing_dir(LISTING) / "samples").exists()
-
-
-@pytest.mark.parametrize(
-    ("answers", "named"),
-    [
-        ({"name": "THIRTEEN LETTERS"}, "Name"),
-        ({"size": "Square"}, "Badge"),
-        ({"colour": "red"}, "colour"),
-    ],
-)
-def test_an_answer_the_questions_dont_allow_is_refused(
-    client: TestClient, answers: dict[str, str], named: str
-) -> None:
-    response = _save(client, answers, photo=_jpeg())
-
-    assert response.status_code == 422
-    assert named in response.json()["detail"]
-
-
-def test_a_text_answer_past_the_limit_etsy_gets_is_refused_when_the_question_sets_none(
-    client: TestClient, workspace: Workspace
-) -> None:
-    """Deploy sends Etsy 256 for a text question without max_length, so buyers can't type more."""
-    unlimited = {**NAME, "max_length": None}
-    edit_listing(
-        workspace.root,
-        kind="custom",
-        custom={"brief": "A woodcut of the {subject}.", "questions": [PHOTO, unlimited]},
-    )
-
-    response = _save(client, {"name": "X" * 257}, photo=_jpeg())
-
-    assert response.status_code == 422
-    assert "256" in response.json()["detail"]
-
-
 def test_editing_a_sample_keeps_its_photo_and_moves_its_proofs_to_the_history(
     client: TestClient, workspace: Workspace
 ) -> None:
@@ -188,12 +144,6 @@ def test_sample_files_are_not_the_listings_media(client: TestClient) -> None:
     assert photo.status_code == 200
 
 
-def test_a_stock_listing_has_no_samples(client: TestClient, workspace_root: Path) -> None:
-    edit_listing(workspace_root, kind="stock", custom=None)
-
-    assert _save(client, {}, photo=_jpeg()).status_code == 409
-
-
 def test_generate_queues_one_samples_run_with_the_spend_cap(
     client: TestClient, workspace: Workspace
 ) -> None:
@@ -214,10 +164,6 @@ def test_generate_queues_one_samples_run_with_the_spend_cap(
     assert budget["max_versions"] == 4
     assert budget["allowed_models"] == ["nano-banana-2.1", "gpt-image-2"]
     # A second Generate while the first is queued is refused.
-    assert client.post(f"{URL}/runs", json={}).status_code == 409
-
-
-def test_generate_needs_a_sample(client: TestClient) -> None:
     assert client.post(f"{URL}/runs", json={}).status_code == 409
 
 

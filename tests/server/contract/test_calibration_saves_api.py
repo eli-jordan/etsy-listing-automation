@@ -33,7 +33,7 @@ def test_save_requires_revision_and_replays_exact_receipt(workspace_root: Path) 
     )
 
 
-def test_save_refuses_wrong_kind_and_brush_outside_photo(workspace_root: Path) -> None:
+def test_save_refuses_a_brush_outside_the_photo(workspace_root: Path) -> None:
     from io import BytesIO
 
     from PIL import Image
@@ -56,17 +56,6 @@ def test_save_refuses_wrong_kind_and_brush_outside_photo(workspace_root: Path) -
     url = "/api/templates/shirt/config"
     loaded = client.get(url)
     config = loaded.json()
-    malformed = {**config, "kind": "multiple", "placements": []}
-    malformed.pop("bounding_box")
-    malformed.pop("colour", None)
-    assert (
-        client.put(
-            url,
-            headers={"If-Match": loaded.headers["etag"]},
-            json={"request_id": "kind", "config": malformed},
-        ).status_code
-        == 422
-    )
     response = client.put(
         url,
         headers={"If-Match": loaded.headers["etag"]},

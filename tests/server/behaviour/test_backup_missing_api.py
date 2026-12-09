@@ -199,16 +199,6 @@ def test_connect_copies_the_repository_to_local_disk_then_opens_it(
     assert status["warnings"] == []
 
 
-def test_create_and_connect_are_refused_while_the_repository_is_there(
-    workspace_root: Path, repository: Path, client: TestClient, tmp_path: Path
-) -> None:
-    _configure(workspace_root, repository)
-    FakeRepository(repository)
-
-    assert _create(client, tmp_path / "new").status_code == 409
-    assert _connect(client, _destination_copy(tmp_path), tmp_path / "new").status_code == 409
-
-
 @pytest.mark.restic
 def test_connect_copies_then_opens_a_repository_restic_made(
     workspace_root: Path, tmp_path: Path, restic_binary: Path, monkeypatch: pytest.MonkeyPatch

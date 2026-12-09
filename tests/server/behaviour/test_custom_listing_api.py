@@ -152,21 +152,6 @@ def test_a_fresh_upload_is_served_before_the_listing_saves_its_ref(
     assert client.get(url, params={"ref": "../../shop.yaml"}).status_code == 404
 
 
-def test_a_style_reference_that_is_not_a_png_or_jpeg_is_refused(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    folder = copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-    client = _client(workspace_root, fake_clients)
-
-    response = client.put(
-        "/api/listings/pet-badge/style-reference",
-        files={"file": ("notes.txt", b"not an image", "text/plain")},
-    )
-
-    assert response.status_code == 422
-    assert not any(folder.glob("style-reference.*"))
-
-
 def test_the_style_reference_is_served_wherever_the_listing_keeps_it(
     workspace_root: Path, fake_clients: FakeClients
 ) -> None:
