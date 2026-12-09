@@ -24,12 +24,11 @@ import yaml
 
 from etsy_listings.core.ai.errors import SeoTryAgainError
 from etsy_listings.core.ai.models import ProviderTask
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.events import AiStepEvent, StepId
-from etsy_listings.core.application.ai.readiness import default_ai_providers
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry
-from etsy_listings.core.application.ai.runner import AiRunner
+from etsy_listings.core.application.ai.runner import CANCELLED, AiRunner, timeout_message
+from etsy_listings.core.application.ai.t3_provider import T3Provider, t3_providers
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, server_error
 from etsy_listings.core.errors import INTERNAL_ERROR_MESSAGE
 from etsy_listings.core.listing_artifacts import remove_listing
@@ -51,6 +50,7 @@ from tests.support.ai_runs import (
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_etsy_shop_id
 from tests.support.cli_host import ScriptedCliHost
+from tests.support.t3 import T3_PATH, THREAD, t3_waited
 
 SELLER_BRIEF = "The seller's own words about the sunset design."
 
@@ -540,7 +540,7 @@ def test_cancelling_during_market_search_stops_research(
 
     assert run.phase == "cancelled"
     assert _state(run) == {"brief": "skipped", "market": "pending", "seo": "pending"}
-    assert _detail(run, "market") == "Cancelled"
+    assert _detail(run, "market") == CANCELLED
     assert market_snapshot.load(chain.workspace, LISTING) is None
     assert "seo" not in provider.calls
 
@@ -558,7 +558,7 @@ def test_the_watchdog_fails_a_run_that_outlives_twenty_minutes(chain: Chain) -> 
     chain.clock.now = 20 * 60
     wait_until_finished(run)
 
-    message = "The AI run took longer than 20 minutes, so it was stopped. Try again."
+    message = timeout_message(20)
     assert run.phase == "failed"
     assert run.events[-1].model_dump()["message"] == message
     assert _state(run) == {"brief": "skipped", "market": "done", "seo": "failed"}
@@ -588,7 +588,7 @@ def test_the_watchdog_stops_the_run_at_its_configured_limit_and_says_so(chain: C
     chain.clock.now = 7 * 60
     wait_until_finished(run)
 
-    message = "The AI run took longer than 7 minutes, so it was stopped. Try again."
+    message = timeout_message(7)
     assert run.phase == "failed"
     assert run.events[-1].model_dump()["message"] == message
     assert _detail(run, "seo") == message
@@ -771,8 +771,9 @@ def test_limits_and_providers_are_captured_from_one_read_of_settings_yaml(
     monkeypatch.setattr(chain.workspace, "capture_settings", load_then_save)
     adapters = []
 
-    def factory(workspace, ai):
-        adapters.append([type(p).__name__ for p in default_ai_providers(workspace, ai)])
+    def factory(workspace, settings):
+        built = t3_providers(workspace, settings)
+        adapters.append([p.entry.provider for p in built if isinstance(p, T3Provider)])
         return [chain.provider]
 
     chain.runner.providers = factory
@@ -780,7 +781,7 @@ def test_limits_and_providers_are_captured_from_one_read_of_settings_yaml(
     run = chain.run(draft_brief=False)
 
     assert run.phase == "done"
-    assert adapters == [["CodexProvider"]]
+    assert adapters == [["codex"]]
     assert chain.provider.remaining[0] == ("queries", 120.0)
 
 
@@ -822,27 +823,31 @@ def test_run_tasks_and_repairs_keep_preferences_and_the_next_run_sees_edits(
     models = []
 
     def execute(argv, **kwargs):
-        models.append(argv[argv.index("--model") + 1])
-        assert argv[argv.index("-c") + 1] == 'model_reasoning_effort="high"'
+        if argv[2] == "send":
+            models.append(f"repair in {argv[3]}")
+        else:
+            models.append(argv[argv.index("--model") + 1])
+            assert argv[argv.index("--option") + 1] == "reasoningEffort=high"
         if len(models) == 1:
             settings.write_text("ai:\n  providers: [{name: codex, model: new, effort: high}]\n")
         task = ProviderTask(
             prompt_text=kwargs["input_text"],
             response_schema=json.loads(Path(argv[argv.index("--output-schema") + 1]).read_text()),
-            design_image=Path(argv[argv.index("-i") + 1]),
+            design_image=Path("design.png"),
         )
         raw = chain.provider.generate(task, kwargs["deadline"])
-        return ProcessResult(0, raw.raw_output, "", False, False)
+        return t3_waited(json.loads(raw.raw_output))
 
-    host = ScriptedCliHost(installed={"codex": "codex"}, managed={(): execute})
-    chain.runner.providers = partial(default_ai_providers, host=host)
+    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={(): execute})
+    chain.runner.providers = partial(t3_providers, host=host)
     run = chain.registry.create(LISTING, draft_brief=True, origin=origin)
     assert isinstance(run, AiRun)
     chain.runner.start(run)
     wait_until_finished(run)
     assert run.phase == "done"
-    assert models == ["old"] * (2 if origin == "batch" else 4)
-    assert chain.provider.calls[:2] == ["brief", "brief"], "one repair keeps its captured model"
+    repaired = ["old", f"repair in {THREAD}"]
+    assert models == (repaired if origin == "batch" else [*repaired, "old", "old"])
+    assert chain.provider.calls[:2] == ["brief", "brief"], "one repair stays in its thread"
     models.clear()
     second = chain.run(draft_brief=False)
     assert second.phase == "done"

@@ -16,7 +16,8 @@ from etsy_listings.core import connections
 from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
-from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
+from etsy_listings.core.application.ai.readiness import ProviderFactory
+from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
@@ -86,7 +87,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     workspace: Workspace,
     *,
     context_factory: ContextFactory = connections.run_context,
-    seo_provider_factory: ProviderFactory = default_ai_providers,
+    seo_provider_factory: ProviderFactory = t3_providers,
     preparation_runtime: PreparationRuntime | None = None,
     clients: ClientFactories = DEFAULT_CLIENTS,
     backup: BackupEnvironment | None = None,

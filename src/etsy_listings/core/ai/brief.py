@@ -12,7 +12,7 @@ from typing import Any, Final
 
 from etsy_listings.core.ai.errors import OutputValidationError
 from etsy_listings.core.ai.models import CustomListingNote, ProviderTask
-from etsy_listings.core.ai.prompt import build_task_prompt
+from etsy_listings.core.ai.prompt import build_task_prompt, task_title
 
 MAX_BRIEF_LENGTH: Final = 1000
 """A ceiling, not a target -- `prompts/brief.md` asks for under 500
@@ -27,6 +27,7 @@ detailed brief about a busy design is never refused for being thorough."""
 class BriefRequest:
     design_image: Path
     custom: CustomListingNote | None = None
+    listing: str = ""
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,8 @@ BRIEF_RESPONSE_SCHEMA: Final[dict[str, Any]] = {
     "required": ["brief"],
     "properties": {"brief": {"type": "string"}},
 }
-"""The JSON Schema handed to a CLI's structured-output option, and the shape
-:func:`validate_brief` hard-validates independently of whatever the CLI
+"""The JSON Schema the T3 thread's output must match, and the shape
+:func:`validate_brief` hard-validates independently of whatever T3
 itself enforced -- same rule as `ai/prompt.py.RESPONSE_SCHEMA`: a schema a
 provider ignores or only partially honours must never reach the editor
 unchecked."""
@@ -65,6 +66,7 @@ def build_brief_task(seller_prompt: str, request: BriefRequest) -> ProviderTask:
         ),
         response_schema=BRIEF_RESPONSE_SCHEMA,
         design_image=request.design_image,
+        title=task_title(request.listing, "brief"),
     )
 
 

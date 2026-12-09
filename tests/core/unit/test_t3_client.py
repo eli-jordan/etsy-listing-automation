@@ -4,14 +4,27 @@ show`` for the link and whether a turn runs."""
 
 from __future__ import annotations
 
+import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
+from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.ai.process import CliProcessError, ProcessResult
+from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart, Wait
 
-from tests.support.cli_host import RunAnswer, ScriptedCliHost, completed
-from tests.support.t3 import LINK, T3_PATH, THREAD, t3_opened, t3_refused, t3_shown
+from tests.support.cli_host import ManagedAnswer, RunAnswer, ScriptedCliHost, completed, finished
+from tests.support.t3 import (
+    LINK,
+    NOT_RUNNING,
+    T3_PATH,
+    THREAD,
+    t3_opened,
+    t3_refused,
+    t3_shown,
+    t3_waited,
+)
 
 START = ThreadStart(
     project="shop-workspace",
@@ -31,26 +44,28 @@ def _start(answer: RunAnswer, start: ThreadStart = START) -> tuple[ScriptedCliHo
     return host, T3Client(host).start_thread(start)
 
 
+START_ARGV = [
+    T3_PATH,
+    "thread",
+    "start",
+    "shop-workspace",
+    "-",
+    "--title",
+    "Custom order 4270811257",
+    "--provider",
+    "claudeAgent",
+    "--model",
+    "claude-opus-5-5",
+    "--option",
+    "effort=high",
+]
+
+
 def test_a_thread_starts_without_waiting_with_the_brief_on_stdin() -> None:
     host, _ = _start(t3_opened())
 
     start = host.run_calls[0]
-    assert start.argv == [
-        T3_PATH,
-        "thread",
-        "start",
-        "shop-workspace",
-        "-",
-        "--title",
-        "Custom order 4270811257",
-        "--provider",
-        "claudeAgent",
-        "--model",
-        "claude-opus-5-5",
-        "--option",
-        "effort=high",
-        "--json",
-    ]
+    assert start.argv == [*START_ARGV, "--json"]
     assert start.input_text == START.brief
 
 
@@ -142,3 +157,72 @@ def test_activity_reads_thread_show_s_active_run(
 
     assert T3Client(host).activity(THREAD) == activity
     assert host.ran == [[T3_PATH, "thread", "show", THREAD, "--json"]]
+
+
+def _waited(answer: ManagedAnswer) -> tuple[ScriptedCliHost, ThreadRun]:
+    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={(): answer})
+    wait = Wait({"type": "object"}, Deadline.starting_now(seconds=60))
+    return host, T3Client(host).start_and_wait(START, wait)
+
+
+def test_a_waited_start_passes_the_schema_file_and_answers_the_output() -> None:
+    schemas: list[object] = []
+
+    def answer(argv: list[str], **kwargs: object) -> ProcessResult:
+        schemas.append(json.loads(Path(argv[argv.index("--output-schema") + 1]).read_bytes()))
+        return t3_waited({"brief": "A sunset."}, reply="Here it is.")
+
+    host, run = _waited(answer)
+
+    call = host.last_managed
+    *argv, schema_flag, _, wait_flag, json_flag = call.argv
+    assert argv == START_ARGV
+    assert (schema_flag, wait_flag, json_flag) == ("--output-schema", "--wait", "--json")
+    assert call.input_text == START.brief
+    assert schemas == [{"type": "object"}]
+    assert (run.outcome, run.thread_id, run.output, run.reply) == (
+        "completed",
+        THREAD,
+        {"brief": "A sunset."},
+        "Here it is.",
+    )
+
+
+@pytest.mark.parametrize(
+    ("answer", "outcome", "error"),
+    [
+        (t3_waited(returncode=1, error="usage limit reached"), "failed", "usage limit reached"),
+        (t3_waited(returncode=2, reply="Which colour?"), "asking", "Which colour?"),
+        (finished(returncode=1), "failed", "t3 exited 1"),
+        (finished(stderr=NOT_RUNNING, returncode=1), "not_running", NOT_RUNNING.strip()),
+        (finished(stderr="boom\n", returncode=1), "failed", "boom"),
+        (ProcessResult(None, "", "", timed_out=True, cancelled=False), "timed_out", None),
+        (ProcessResult(None, "", "", timed_out=False, cancelled=True), "cancelled", None),
+    ],
+)
+def test_a_waited_turn_says_how_it_ended(
+    answer: ProcessResult, outcome: str, error: str | None
+) -> None:
+    _, run = _waited(answer)
+
+    assert (run.outcome, run.error) == (outcome, error)
+
+
+def test_a_waited_t3_that_could_not_be_owned_is_failed() -> None:
+    def broken(argv: list[str], **kwargs: object) -> ProcessResult:
+        raise CliProcessError("could not start")
+
+    assert _waited(broken)[1] == ThreadRun("failed", error="could not start")
+
+
+def test_a_waited_send_continues_the_thread() -> None:
+    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={(): t3_waited({"a": 1})})
+    wait = Wait({}, Deadline.starting_now(seconds=60))
+
+    run = T3Client(host).send_and_wait(THREAD, "Fix it.", wait)
+
+    assert host.last_managed.argv[:5] == [T3_PATH, "thread", "send", THREAD, "-"]
+    assert host.last_managed.input_text == "Fix it."
+    assert run.output == {"a": 1}
+    assert T3Client(ScriptedCliHost()).send_and_wait(THREAD, "x", wait).outcome == "not_running"
+    assert T3Client(ScriptedCliHost()).start_and_wait(START, wait).outcome == "not_running"

@@ -8,22 +8,18 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from etsy_listings.core.ai.claude import ClaudeProvider
-from etsy_listings.core.ai.codex import CodexProvider
-from etsy_listings.core.ai.grok import GrokProvider
-from etsy_listings.core.ai.host import LOCAL_CLI_HOST, CliHost
 from etsy_listings.core.ai.providers import AiProvider
 from etsy_listings.core.application.ai.design_image import listing_design, no_design_reason
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.settings import AiSettings, SettingsProblem
+from etsy_listings.core.config.settings import Settings, SettingsProblem
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 
-ProviderFactory = Callable[[Workspace, AiSettings], Sequence[AiProvider]]
-"""The providers to ask, in order, built from already-loaded AI settings.
+ProviderFactory = Callable[[Workspace, Settings], Sequence[AiProvider]]
+"""The providers to ask, in order, built from already-loaded settings.
 Called afresh for every readiness check and every run, since a provider's
-own ``readiness()`` can change between calls (the CLI signed out
-mid-session, for instance). A run passes the same load it takes its time
+own ``readiness()`` can change between calls (T3 Code stopped mid-session,
+for instance). A run passes the same load it takes its time
 limits from, so both come from one revision of ``settings.yaml`` (ADR-0057)."""
 
 
@@ -33,24 +29,7 @@ def current_providers(
     settings = workspace.settings_or_problem()
     if isinstance(settings, SettingsProblem):
         return settings
-    return factory(workspace, settings.ai)
-
-
-def default_ai_providers(
-    workspace: Workspace, ai: AiSettings, *, host: CliHost = LOCAL_CLI_HOST
-) -> Sequence[AiProvider]:
-    adapters: dict[str, type[CodexProvider] | type[ClaudeProvider] | type[GrokProvider]] = {
-        "codex": CodexProvider,
-        "claude": ClaudeProvider,
-        "grok": GrokProvider,
-    }
-    return tuple(
-        adapters[provider.name](
-            workspace_root=workspace.root, model=provider.model, effort=provider.effort, host=host
-        )
-        for provider in ai.providers
-        if provider.enabled
-    )
+    return factory(workspace, settings)
 
 
 def unready_reason(
@@ -95,7 +74,7 @@ def provider_problem(providers: Sequence[AiProvider]) -> str | None:
     checks = [provider.readiness() for provider in providers]
     if any(check.ready for check in checks):
         return None
-    reasons = "; ".join(check.reason for check in checks if check.reason)
+    reasons = "; ".join(dict.fromkeys(check.reason for check in checks if check.reason))
     return reasons or "no provider is configured"
 
 

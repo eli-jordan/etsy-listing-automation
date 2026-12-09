@@ -58,7 +58,11 @@ export function AiSeoControl({
           {mode.run.origin === "batch" ? (
             <span className="seo-ai-mode-elapsed">Drafting as part of a batch</span>
           ) : (
-            <button type="button" onClick={mode.cancel}>
+            <button
+              type="button"
+              title="Stops waiting and discards the answer. The T3 thread may still finish in T3 Code."
+              onClick={mode.cancel}
+            >
               Cancel
             </button>
           )}

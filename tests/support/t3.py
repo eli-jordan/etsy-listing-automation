@@ -27,13 +27,14 @@ from datetime import UTC, datetime
 from PIL import Image, ImageDraw
 from pydantic import JsonValue
 
+from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.orders.agent_api import finish
 from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.application.receipts.readings import record_reading
 from etsy_listings.core.orders.runs import load_run
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.cli_host import ManagedAnswer, ScriptedCliHost, completed
+from tests.support.cli_host import ManagedAnswer, ScriptedCliHost, completed, finished
 
 T3_PATH = "C:/Users/Admin/AppData/Local/Programs/t3code/t3.exe"
 THREAD = "mcp:7a1c9f2e-55b0-4d0e-9a51-6f3c2b8e4d10"
@@ -69,6 +70,28 @@ def t3_opened(*, thread: str = THREAD) -> subprocess.CompletedProcess[str]:
             }
         )
     )
+
+
+def t3_waited(
+    output: JsonValue = None,
+    *,
+    thread: str = THREAD,
+    returncode: int = 0,
+    error: str | None = None,
+    reply: str = "Done.",
+) -> ProcessResult:
+    """``t3 thread start|send … --output-schema <file> --wait --json``: the ended turn, as
+    T3 Code answered on 2026-12-09; exit 1 when the run failed, 2 when the agent asked."""
+    status = {0: "completed", 2: "waiting"}.get(returncode, "failed")
+    payload = {
+        "threadId": thread,
+        "runId": f"run:thread:{thread}:ordinal:1",
+        "status": status,
+        "reply": reply,
+        "error": error,
+        "output": output,
+    }
+    return finished(json.dumps(payload), returncode=returncode)
 
 
 def t3_refused(stderr: str = NOT_RUNNING) -> subprocess.CompletedProcess[str]:
