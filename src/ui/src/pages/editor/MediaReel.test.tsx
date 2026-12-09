@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../test/helpers";
+import { onPhone } from "../../test/touch";
 import type { MediaFileSummary, MediaEntry } from "../../types";
 import { MediaReel } from "./MediaReel";
 
@@ -298,5 +299,87 @@ describe("MediaReel's other clicks", () => {
   it("marks the tile that supplies a colour's Etsy swatch", () => {
     reel({ media: THREE, swatchTemplate: "flat-lay-01" });
     expect(document.querySelectorAll(".rtile__swatch")).toHaveLength(2);
+  });
+});
+
+/** The phone reel: a tap selects a tile, whose bar moves, views or removes it. */
+describe("MediaReel on a phone", () => {
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  const MEDIA: MediaEntry[] = [
+    { template: "flat-lay-01", colour: "black" },
+    { template: "flat-lay-01", colour: "ivory" },
+    { template: "fence-01", colour: "black" },
+  ];
+  const selected = (media: MediaEntry[], index: number) =>
+    reel({ media, files: [], selectedIndex: index, onView: vi.fn(), onDeselect: vi.fn() });
+  /** Selected in a reel that offers Add media but neither View nor Done. */
+  const movable = (index: number) =>
+    reel({ media: MEDIA, files: [], selectedIndex: index, onAdd: vi.fn() });
+
+  it("says a tap moves a tile, and offers Add media", () => {
+    const props = reel({ media: MEDIA, files: [], onAdd: vi.fn() });
+    expect(screen.getByText("Tap an image to view, adjust, move or remove it")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add media" }));
+    expect(props.onAdd).toHaveBeenCalled();
+    expect(screen.queryByRole("group", { name: /^Move / })).not.toBeInTheDocument();
+  });
+
+  it("moves the selected tile one place, or to the front", () => {
+    const props = movable(1);
+    const bar = screen.getByRole("group", { name: "Move flat-lay-01 · ivory" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Move later" }));
+    expect(props.onReorder).toHaveBeenLastCalledWith(1, 2);
+    fireEvent.click(within(bar).getByRole("button", { name: "Move earlier" }));
+    expect(props.onReorder).toHaveBeenLastCalledWith(1, 0);
+    fireEvent.click(within(bar).getByRole("button", { name: "Make thumbnail" }));
+    expect(props.onReorder).toHaveBeenLastCalledWith(1, 0);
+    fireEvent.click(within(bar).getByRole("button", { name: "Remove flat-lay-01 · ivory" }));
+    expect(props.onRemove).toHaveBeenCalledWith(1);
+  });
+
+  it("cannot move the first tile earlier or make it the thumbnail again", () => {
+    movable(0);
+    const bar = screen.getByRole("group", { name: /^Move / });
+    expect(within(bar).getByRole("button", { name: "Move earlier" })).toBeDisabled();
+    expect(within(bar).getByRole("button", { name: "Make thumbnail" })).toBeDisabled();
+    expect(within(bar).getByRole("button", { name: "Move later" })).toBeEnabled();
+  });
+
+  it("opens the selected tile full size from its bar", () => {
+    const props = selected(MEDIA, 2);
+    const bar = screen.getByRole("group", { name: "Move fence-01 · black" });
+    fireEvent.click(within(bar).getByRole("button", { name: "View" }));
+    expect(props.onView).toHaveBeenCalledWith(2);
+  });
+
+  it("lets go of the selected tile on the bar's Done, a second tap or Escape", () => {
+    const props = selected(MEDIA, 2);
+    const bar = screen.getByRole("group", { name: "Move fence-01 · black" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Done" }));
+    expect(props.onDeselect).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(face(2));
+    expect(props.onDeselect).toHaveBeenCalledTimes(2);
+    expect(props.onFocus).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(props.onDeselect).toHaveBeenCalledTimes(3);
+  });
+
+  it("calls a selected video a video, and says why it cannot move", () => {
+    selected(["./front.png", "./spin.mp4", "./back.png"], 1);
+    const bar = screen.getByRole("group", { name: /^Move .*spin/ });
+    expect(bar).toHaveTextContent("Video 2:");
+    expect(bar).toHaveTextContent("Etsy shows a listing’s video second");
+    expect(within(bar).getByRole("button", { name: "Move later" })).toBeDisabled();
+  });
+
+  it("says nothing about staying put for a selected image that can move", () => {
+    selected(MEDIA, 1);
+    const bar = screen.getByRole("group", { name: /^Move / });
+    expect(bar).toHaveTextContent("Image 2:");
+    expect(bar).not.toHaveTextContent("stays in that place");
   });
 });

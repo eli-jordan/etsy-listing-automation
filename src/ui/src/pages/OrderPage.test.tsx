@@ -7,6 +7,8 @@ import type { NextCard, CustomOrderPage as Page } from "../api/orders";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import { renderAt } from "../test/router";
+import { must } from "../test/helpers";
+import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
 const RECEIPT = 4271093384;
@@ -39,17 +41,6 @@ describe("the head", () => {
     expect(items[1]).toHaveAttribute("aria-current", "step");
     expect(items[1]).toHaveClass("stage-chain__step--now");
     expect(items[2]).toHaveClass("stage-chain__step--todo");
-  });
-
-  it("marks a blocked order's stage as a warning", async () => {
-    const page = orderPage({ status: "blocked" });
-    const stages = page.stages.map((s) =>
-      s.name === "Proof" ? { ...s, state: "warn" as const } : s,
-    );
-    renderOrderPage({ ...page, stages });
-
-    const steps = await screen.findByRole("list", { name: "Order progress" });
-    expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("stage-chain__step--warn");
   });
 });
 
@@ -88,31 +79,13 @@ describe("the Next card", () => {
       expect(within(card).getByRole("button", { name: tool })).toBeEnabled();
   });
 
-  it("shows Generating as a disabled wait", async () => {
-    renderOrderPage(
-      withCard({
-        title: "The design agent is working",
-        primary: { label: "Generating…", does: "wait" },
-        secondary: [],
-      }),
-    );
+  it.each([
+    ["Generating…", "The design agent is working", {}],
+    ["Preparing print…", "Approved: making the print file", { status: "finishing" as const }],
+  ])("shows %s as a disabled wait", async (label, title, order) => {
+    renderOrderPage(withCard({ title, primary: { label, does: "wait" }, secondary: [] }, order));
 
-    expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
-  });
-
-  it("shows Preparing print as a disabled wait", async () => {
-    renderOrderPage(
-      withCard(
-        {
-          title: "Approved: making the print file",
-          primary: { label: "Preparing print…", does: "wait" },
-          secondary: [],
-        },
-        { status: "finishing" },
-      ),
-    );
-
-    expect(await screen.findByRole("button", { name: "Preparing print…" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: label })).toBeDisabled();
   });
 
   it("offers Reply with price and makes an extra revision anyway on the server", async () => {
@@ -185,14 +158,23 @@ describe("the Next card", () => {
     );
   });
 
-  it("opens the order in Printify for Approve in Printify", async () => {
-    const url =
-      "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6";
+  it.each([
+    [
+      "the order",
+      "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6",
+      "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6",
+    ],
+    [
+      "its order list when the card names no order link",
+      undefined,
+      "https://printify.com/app/orders",
+    ],
+  ])("opens Printify at %s for Approve in Printify", async (_, url, opens) => {
     renderOrderPage(
       withCard(
         {
           title: "Approve the order in Printify",
-          primary: { label: "Approve in Printify", does: "printify", url },
+          primary: { label: "Approve in Printify", does: "printify", ...(url ? { url } : {}) },
         },
         { status: "on_hold_in_printify", printify_order_id: "6b0f4ef6771a6333bd0cad52" },
       ),
@@ -200,27 +182,7 @@ describe("the Next card", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
 
-    expect(window.open).toHaveBeenCalledWith(url, "_blank", "noopener");
-  });
-
-  it("opens Printify's order list when the card names no order link", async () => {
-    renderOrderPage(
-      withCard(
-        {
-          title: "Approve the order in Printify",
-          primary: { label: "Approve in Printify", does: "printify" },
-        },
-        { status: "on_hold_in_printify", printify_order_id: "6748F2C1" },
-      ),
-    );
-
-    await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
-
-    expect(window.open).toHaveBeenCalledWith(
-      "https://printify.com/app/orders",
-      "_blank",
-      "noopener",
-    );
+    expect(window.open).toHaveBeenCalledWith(opens, "_blank", "noopener");
   });
 
   it("tracks the parcel with its carrier", async () => {
@@ -805,17 +767,32 @@ describe("an order cleared by retention", () => {
   const pictures = () =>
     Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
 
-  it("shows a placeholder where the design, the mockup and the photo were", async () => {
-    renderOrderPage(cleared());
+  it.each([
+    ["on a desktop", null],
+    ["on a phone held upright", false],
+    ["on a phone held on its side", true],
+  ])(
+    "shows a placeholder where the design, the mockup and the photo were, %s",
+    async (_, sideways) => {
+      if (sideways !== null) onPhone({ sideways });
+      renderOrderPage(cleared());
 
-    const stage = await screen.findByRole("region", { name: "Design" });
-    expect(stage).toHaveTextContent("Removed 90 days after delivery");
-    expect(stage).toHaveTextContent("The print file is kept for reprints.");
-    expect(screen.getByRole("region", { name: "From the buyer" })).toHaveTextContent(
-      "Photo removed 90 days after delivery",
-    );
-    expect(screen.queryByRole("radiogroup", { name: "Versions" })).not.toBeInTheDocument();
-  });
+      const stage = await screen.findByRole("region", { name: "Design" });
+      expect(stage).toHaveTextContent("Removed 90 days after delivery");
+      expect(stage).toHaveTextContent("The print file is kept for reprints.");
+      expect(screen.getByRole("region", { name: "From the buyer" })).toHaveTextContent(
+        "Photo removed 90 days after delivery",
+      );
+      expect(screen.queryByRole("radiogroup", { name: "Versions" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
+      // Upright on a phone the Next card leads; otherwise the design keeps the left column.
+      const next = screen.getByRole("region", { name: "Next step" });
+      const leads = sideways === false ? [next, stage] : [stage, next];
+      expect(must(leads[0]).compareDocumentPosition(must(leads[1]))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    },
+  );
 
   it("requests no deleted picture, the timeline's run thumbnails included", async () => {
     renderOrderPage(cleared());

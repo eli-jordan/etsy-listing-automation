@@ -7,6 +7,7 @@ import * as samplesApi from "../../../api/samples";
 import { fakeSamples } from "../../../test/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { must } from "../../../test/helpers";
+import { onPhone } from "../../../test/touch";
 import type { TemplateSummary } from "../../../types";
 import { SamplesPanel } from "./SamplesPanel";
 
@@ -142,6 +143,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** Opens the sample form from the button named `button`. */
@@ -404,6 +406,50 @@ describe("removing a sample", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/** On a phone (interactions, *Phone*): Add sample and Edit inputs open the form as a
+ * full-screen sheet over the panel. */
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("on a phone held %s", (_held, sideways) => {
+  const REQUIRED_NAME = { ...NAME, required: true };
+  const golden = sample("s1", "Golden", { answers: { name: "BISCUIT" }, proofs: [], run: null });
+
+  beforeEach(() => onPhone({ sideways }));
+
+  it("adds a sample in a full-screen sheet, the panel kept behind it", async () => {
+    const save = vi.spyOn(samplesApi, "saveSample").mockResolvedValue(pageOf([golden]));
+    renderPanel(pageOf([]), [REQUIRED_NAME]);
+
+    const sheet = await openForm("Add sample");
+    expect(sheet).toHaveClass("phone-screen");
+    expect(within(sheet).queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.getByRole("listbox", { name: "Samples" })).toBeInTheDocument();
+    fireEvent.change(within(sheet).getByLabelText(/Name on the shirt/), {
+      target: { value: "BISCUIT" },
+    });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save sample" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith("western-pet-tee", {
+      id: null,
+      label: "Sample 1",
+      answers: { name: "BISCUIT" },
+      photo: null,
+    });
+  });
+
+  it("edits a sample's inputs in the sheet, which Cancel closes", async () => {
+    renderPanel(pageOf([golden]), [REQUIRED_NAME]);
+
+    const sheet = await openForm("Edit inputs", "Edit sample");
+    expect(sheet).toHaveClass("phone-screen");
+    expect(within(sheet).getByLabelText(/Name on the shirt/)).toHaveValue("BISCUIT");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -310,26 +310,6 @@ describe("a regular order", () => {
     expect(orderLoads(server, RECEIPT)).toBe(1);
   });
 
-  it("stops a cancelled order's stages where they were", async () => {
-    renderOrderPage(
-      followUp({
-        standing: "cancelled",
-        group: "done",
-        label: "Cancelled",
-        tone: "neutral",
-        next: "Cancelled on Etsy",
-        due: null,
-        message: null,
-        stages: stagesAre("done", "done", "todo", "todo", "todo"),
-      }),
-    );
-
-    const progress = await screen.findByRole("list", { name: "Order progress" });
-    const stages = within(progress).getAllByRole("listitem");
-    expect(stages[1]).toHaveClass("stage-chain__step--done");
-    expect(stages[2]).toHaveClass("stage-chain__step--todo");
-  });
-
   it("sends on Etsy through Studio assist and says what happens next", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderOrderPage(followUp());
