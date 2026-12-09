@@ -1,6 +1,8 @@
 import { api, detailMessage } from "./client";
 import type { components } from "./schema";
 
+export type { MessageFile } from "./messageFiles";
+
 type Schemas = components["schemas"];
 
 /** A custom listing's Buyer messages tab: its files, placeholders and samples. Which source each
@@ -8,21 +10,10 @@ type Schemas = components["schemas"];
 export type ListingBuyerMessages = Schemas["ListingBuyerMessages"];
 export type MessageKind = Schemas["MessageKindInfo"]["kind"];
 export type MessageKindInfo = Schemas["MessageKindInfo"];
-export type MessageFile = Schemas["MessageFileBody"];
 export type MessageSource = Schemas["MessageSource"];
 export type Placeholder = Schemas["PlaceholderInfo"];
 export type SampleOrder = Schemas["SampleOrderInfo"];
 export type MessagePreview = Schemas["MessagePreview"];
-
-/** A write the server refused: `stale` when the file changed on disk (nothing was written). */
-export class MessageFileError extends Error {
-  constructor(
-    message: string,
-    readonly stale: boolean,
-  ) {
-    super(message);
-  }
-}
 
 const path = (listing: string) => ({ params: { path: { name: listing } } });
 
@@ -46,33 +37,4 @@ export async function previewMessage(
   });
   if (!data) throw new Error(detailMessage(error, "Could not preview the message"));
   return data;
-}
-
-async function written(
-  request: Promise<{ data?: MessageFile; error?: unknown; response: Response }>,
-  fallback: string,
-): Promise<MessageFile> {
-  const { data, error, response } = await request;
-  if (data) return data;
-  throw new MessageFileError(detailMessage(error, fallback), response.status === 412);
-}
-
-export function saveMessageFile(listing: string, file: MessageFile, body: string) {
-  return written(
-    api.POST("/api/listings/{name}/buyer-messages/files/save", {
-      ...path(listing),
-      body: { ref: file.ref, revision: file.revision, body },
-    }),
-    `Could not save ${file.ref}`,
-  );
-}
-
-export function createMessageFile(listing: string, kind: MessageKind, body: string) {
-  return written(
-    api.POST("/api/listings/{name}/buyer-messages/files", {
-      ...path(listing),
-      body: { kind, body },
-    }),
-    "Could not create the file",
-  );
 }

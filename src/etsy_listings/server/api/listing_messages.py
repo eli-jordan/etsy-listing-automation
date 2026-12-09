@@ -1,6 +1,7 @@
 """A custom listing's Buyer messages tab: the files its messages may use, its placeholders and
-samples, a preview, and the common-copy edits the tab makes. Which source each message uses
-saves with the listing (``custom.messages``) through the listing document API."""
+samples, and a preview; it edits the files through ``/api/message-files/buyer-messages``.
+Which source each message uses saves with the listing (``custom.messages``) through the
+listing document API."""
 
 from __future__ import annotations
 
@@ -15,8 +16,7 @@ from etsy_listings.core.application.buyer_messages import (
     MESSAGE_TITLES,
     message_text,
 )
-from etsy_listings.core.application.listing_messages import PreviewRequest, listing_family
-from etsy_listings.core.application.message_files import MessageFile
+from etsy_listings.core.application.listing_messages import PreviewRequest
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
     DEFAULT_MESSAGE_REFS,
@@ -27,6 +27,7 @@ from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.server.api.listings import Target, target
+from etsy_listings.server.api.message_files import MessageFileBody, file_body
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
 from etsy_listings.server.api.refusal_status import refusals
 
@@ -50,24 +51,6 @@ class ListingMessage(BaseModel):
     text: str | None
     """The text drafts are filled from; ``None`` when its file can't be read (``problem``)."""
     problem: str | None = None
-
-
-class MessageFileBody(BaseModel):
-    ref: str
-    title: str
-    summary: str | None
-    targets: list[str]
-    kinds: list[BuyerMessageKind]
-    """The messages the file serves, from its targets: the picker offers it for these."""
-    body: str
-    revision: str
-    """What the next save must name; ``absent`` while a shop default isn't written yet."""
-    default_body: str | None
-    """A shop default's packaged text; the tab can't edit a shop default."""
-    edited: bool
-    """A shop default whose text in the workspace differs from the packaged one."""
-    used_by_others: int
-    """Other custom listings whose messages use the file, explicitly or as the shop default."""
 
 
 class PlaceholderInfo(BaseModel):
@@ -103,22 +86,6 @@ class PreviewBody(BaseModel):
     sample: str | None = None
 
 
-class FileSave(BaseModel):
-    ref: str
-    revision: str
-    body: str
-
-
-class FileRevision(BaseModel):
-    ref: str
-    revision: str
-
-
-class FileCreate(BaseModel):
-    kind: BuyerMessageKind
-    body: str
-
-
 def _settings(target: Target) -> CustomDesignsSettings:
     try:
         return workspace_settings.read_settings(target.workspace).model.custom_designs
@@ -131,22 +98,6 @@ def _custom(target: Target) -> CustomListing | None:
         return target.workspace.load_listing(target.name).custom
     except (OSError, ValueError) as exc:
         raise HTTPException(422, detail=str(exc)) from exc
-
-
-def _file_body(file: MessageFile[BuyerMessageKind], used_by_others: int) -> MessageFileBody:
-    document = file.document
-    return MessageFileBody(
-        ref=file.ref,
-        title=document.title,
-        summary=document.summary,
-        targets=list(document.targets),
-        kinds=list(file.kinds),
-        body=document.body,
-        revision=file.revision,
-        default_body=file.default_body,
-        edited=file.default_body is not None and document.body != file.default_body,
-        used_by_others=used_by_others,
-    )
 
 
 def _message(
@@ -182,7 +133,7 @@ def read_listing_messages(target: Annotated[Target, Depends(target)]) -> Listing
             for k in MESSAGE_TITLES
         ],
         messages=[_message(target, k, custom) for k in BUYER_MESSAGE_KINDS],
-        files=[_file_body(f, usage[f.ref]) for f in files],
+        files=[file_body(f, usage[f.ref]) for f in files],
         placeholders=PlaceholderGroups(
             order=[PlaceholderInfo(key=k, label=v) for k, v in labels.order.items()],
             questions=[PlaceholderInfo(key=k, label=v) for k, v in labels.questions.items()],
@@ -211,52 +162,3 @@ def preview_listing_message(
         settings=_settings(target),
     )
     return message_preview(filled)
-
-
-_FILE_REFUSALS = refusals(
-    {
-        404: "No such listing or file",
-        412: "The file changed on disk since `revision`; nothing was overwritten",
-        422: "A placeholder this listing doesn't have, or a file that is no buyer message",
-    }
-)
-
-
-def _with_usage(target: Target, file: MessageFile[BuyerMessageKind]) -> MessageFileBody:
-    usage = listing_messages.file_usage(target.workspace, excluding=target.name)
-    return _file_body(file, usage[file.ref])
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files/save",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def save_message_file(
-    target: Annotated[Target, Depends(target)], body: FileSave
-) -> MessageFileBody:
-    """The file's text, its front matter kept. Every listing using the file gets the new text."""
-    saved = message_files.save_file(
-        listing_family(_custom(target)),
-        target.workspace,
-        body.ref,
-        body=body.body,
-        expected_revision=body.revision,
-    )
-    return _with_usage(target, saved)
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def create_message_file(
-    target: Annotated[Target, Depends(target)], body: FileCreate
-) -> MessageFileBody:
-    """A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
-    points the message at it."""
-    created = message_files.create_file(
-        listing_family(_custom(target)), target.workspace, body.kind, body=body.body
-    )
-    return _file_body(created, 0)

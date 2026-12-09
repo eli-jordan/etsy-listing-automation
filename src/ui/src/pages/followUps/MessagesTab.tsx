@@ -1,15 +1,13 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useEffect, useRef, useState } from "react";
 import {
-  createFollowUpFile,
   getFollowUpMessages,
   previewFollowUpMessage,
-  saveFollowUpFile,
-  type FollowUpFile,
   type FollowUpKind,
   type FollowUpMessages,
   type FollowUpTemplate,
 } from "../../api/followUps";
+import { createMessageFile, type MessageFile, saveMessageFile } from "../../api/messageFiles";
 import { CommonCopyPicker } from "../editor/CommonCopyPicker";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { SaveState } from "../../components/ui/SaveState";
@@ -56,7 +54,7 @@ function chosen(catalog: FollowUpMessages, settings: Settings, template: Templat
   return {
     ref,
     file,
-    text: file?.text ?? template.default_text,
+    text: file?.body ?? template.default_text,
     revision: file?.revision ?? "absent",
   };
 }
@@ -161,7 +159,7 @@ function Messages({
   catalog: FollowUpMessages;
   settings: Settings;
   onSave: (kind: FollowUpKind, changes: Changes) => void;
-  onFile: (saved: FollowUpFile) => void;
+  onFile: (saved: MessageFile) => void;
 }) {
   const isPhone = useIsPhone();
   const [selected, setSelected] = useState<FollowUpKind>("shipped");
@@ -230,7 +228,7 @@ function MessagePane({
   settings: Settings;
   catalog: FollowUpMessages;
   onSave: (changes: Changes) => void;
-  onFile: (saved: FollowUpFile) => void;
+  onFile: (saved: MessageFile) => void;
   onBack: (() => void) | undefined;
 }) {
   const { kind, title, default_text: defaultText } = template;
@@ -250,7 +248,7 @@ function MessagePane({
   function commit(next: string) {
     if (next === source.text) return;
     setFileError("");
-    saveFollowUpFile(source.ref, next, source.revision).then(onFile).catch(failed);
+    saveMessageFile("follow-ups", source, next).then(onFile).catch(failed);
   }
 
   /** Picking the shop default clears the setting, so a renamed default still applies. */
@@ -259,7 +257,7 @@ function MessagePane({
   };
   const newFile = () => {
     setFileError("");
-    createFollowUpFile(kind, text)
+    createMessageFile("follow-ups", kind, text)
       .then((made) => {
         onFile(made);
         onSave({ ref: made.ref });
