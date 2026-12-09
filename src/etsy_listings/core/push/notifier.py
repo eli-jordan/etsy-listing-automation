@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Sequence
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime, time
 
 from pydantic import BaseModel
 
 from etsy_listings.core.application.backup_overview import BackupOverview
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.push.alerts import Alert, AlertId, open_alerts
 from etsy_listings.core.push.devices import Device, DeviceStore
@@ -29,10 +30,6 @@ STATE_FILE = "notified.json"
 
 Clock = Callable[[], datetime]
 BackupView = Callable[[], BackupOverview]
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 class Notified(BaseModel):
@@ -61,7 +58,7 @@ class Notifier:
         sender: PushSender,
         *,
         backup: BackupView | None = None,
-        clock: Clock = _utc_now,
+        clock: Clock = utc_now,
     ) -> None:
         """``backup`` is the app's ``BackupCoordinator.overview``: without one, no backup alert."""
         self._workspace = workspace

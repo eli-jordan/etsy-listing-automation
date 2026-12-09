@@ -24,7 +24,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
@@ -35,6 +35,7 @@ from etsy_listings.core.application.orders import design_sessions, samples
 from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
     DesignBudgetSettings,
@@ -99,10 +100,6 @@ _ENDED: Final[dict[str, RunState]] = {
 }
 _RUNNING: Final[frozenset[RunState]] = frozenset({"running"})
 _ASKING: Final[frozenset[RunState]] = frozenset({"asking"})
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
@@ -316,7 +313,7 @@ class DesignRuns:
         workspace: Workspace,
         t3: T3Client,
         *,
-        clock: Callable[[], datetime] = _utc_now,
+        clock: Callable[[], datetime] = utc_now,
         monotonic: Callable[[], float] = time.monotonic,
         delays: Callable[[], Iterator[float]] = watch_delays,
         idle_grace: float = IDLE_GRACE_SECONDS,
