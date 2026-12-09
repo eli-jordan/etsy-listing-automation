@@ -274,8 +274,8 @@ describe("a Marigold template not ready for positions", () => {
   }
 
   it("stays off and says why while preparation is running", async () => {
-    vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(preparing);
-    const queue = vi.spyOn(preparationApi, "queueCoverage").mockResolvedValue(null);
+    fakeCalibrator().getPositionReadiness.mockResolvedValue(preparing);
+    const queue = fakeCalibrator().queueCoverage.mockResolvedValue(null);
     const control = await refusedSwitch();
     expect(await screen.findByText(note)).toBeInTheDocument();
     expect(control).toHaveAttribute("aria-checked", "false");
@@ -284,26 +284,24 @@ describe("a Marigold template not ready for positions", () => {
   });
 
   it("starts the preparation it is waiting for when nothing is running", async () => {
-    vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(uncovered);
-    const queue = vi
-      .spyOn(preparationApi, "queueCoverage")
-      .mockResolvedValue({ id: "job" } as preparationApi.PreparationJob);
+    fakeCalibrator().getPositionReadiness.mockResolvedValue(uncovered);
+    const queue = fakeCalibrator().queueCoverage.mockResolvedValue({
+      id: "job",
+    } as preparationApi.PreparationJob);
     await refusedSwitch();
     expect(await screen.findByText(note)).toBeInTheDocument();
     expect(queue).toHaveBeenCalledExactlyOnceWith("glossy");
   });
 
   it("says so when the preparation cannot start", async () => {
-    vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(uncovered);
-    vi.spyOn(preparationApi, "queueCoverage").mockResolvedValue(null);
+    fakeCalibrator().getPositionReadiness.mockResolvedValue(uncovered);
+    fakeCalibrator().queueCoverage.mockResolvedValue(null);
     await refusedSwitch();
     expect(await screen.findByText(/could not start/)).toBeInTheDocument();
   });
 
   it("lets the switch work when the template's status cannot be read", async () => {
-    const read = vi
-      .spyOn(preparationApi, "getPositionReadiness")
-      .mockRejectedValue(new Error("offline"));
+    const read = fakeCalibrator().getPositionReadiness.mockRejectedValue(new Error("offline"));
     mount();
     await selectTile("glossy");
     const control = await adjustSwitch();
@@ -317,7 +315,7 @@ describe("a Marigold template not ready for positions", () => {
   });
 
   it("works again, with the note gone, once the template is ready", async () => {
-    const read = vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(preparing);
+    const read = fakeCalibrator().getPositionReadiness.mockResolvedValue(preparing);
     const control = await refusedSwitch();
     await screen.findByText(note);
     read.mockResolvedValue(ready);
@@ -330,7 +328,7 @@ describe("a Marigold template not ready for positions", () => {
   }, 8000);
 
   it("shows a placeholder for a picture it cannot load, then tries it again", async () => {
-    const read = vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(ready);
+    const read = fakeCalibrator().getPositionReadiness.mockResolvedValue(ready);
     mount();
     await selectTile("glossy");
     await adjustSwitch();
@@ -344,7 +342,7 @@ describe("a Marigold template not ready for positions", () => {
   }, 8000);
 
   it("says a picture could not load when nothing is being prepared", async () => {
-    vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue(ready);
+    fakeCalibrator().getPositionReadiness.mockResolvedValue(ready);
     mount();
     await selectTile("glossy");
     await adjustSwitch();
@@ -546,7 +544,7 @@ describe("the live scene", () => {
 
   it("cuts a Marigold template's print to its mask", async () => {
     const drawn = gpu();
-    vi.spyOn(preparationApi, "getPositionReadiness").mockResolvedValue({
+    fakeCalibrator().getPositionReadiness.mockResolvedValue({
       ready: true,
       preparing: false,
     });
