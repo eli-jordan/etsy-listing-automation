@@ -123,7 +123,10 @@ function TemplateCard({
           {template.batch_count === 0 ? (
             "No batches yet"
           ) : (
-            <Link className="bc-card__link" to={`/batches?template=${encoded}`}>
+            <Link
+              className="text-inherit underline [text-underline-offset:2px] [&:hover]:text-text"
+              to={`/batches?template=${encoded}`}
+            >
               Used by {plural(template.batch_count, "batch", "batches")}
             </Link>
           )}

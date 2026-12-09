@@ -129,20 +129,10 @@
   gap: var(--space-3);
   min-height: 34px;
 }
-.tp-foot .preview-meta {
-  flex: 1;
-  min-width: 0;
-}
 .tp-foot .preview-meta__path {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.tp-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex: none;
 }
 .tp-switch {
   display: inline-flex;

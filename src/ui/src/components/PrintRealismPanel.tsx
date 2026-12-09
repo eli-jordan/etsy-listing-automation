@@ -146,9 +146,9 @@ export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeCh
         <p className="realism__scale">shading style</p>
       </Pass>
 
-      <details className="realism__advanced">
+      <details className="text-[11px] [border-top:1px_dashed_var(--color-divider)] pt-2 [&_summary]:cursor-pointer [&_summary]:text-ink-60">
         <summary>Advanced (displace / blend values)</summary>
-        <dl className="realism__raw">
+        <dl className="grid grid-cols-[1fr_auto] gap-y-[2px] gap-x-2 m-0 mt-2 [font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] text-[10.5px] [&_dt]:text-ink-60 [&_dd]:m-0 [&_dd]:text-right">
           <dt>displace.strength</dt>
           <dd>{displace.strength.toFixed(2)}</dd>
           <dt>shade.opacity</dt>

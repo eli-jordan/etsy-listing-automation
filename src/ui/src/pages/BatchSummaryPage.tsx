@@ -427,7 +427,10 @@ export function BatchSummaryPage() {
       {batch && (
         <>
           <PendingAdd batch={batch} />
-          <div className="bc-progress" aria-hidden="true">
+          <div
+            className="flex h-[6px] rounded-[99px] overflow-hidden bg-neutral-300 mb-3 [&>span]:block [&>span]:h-full"
+            aria-hidden="true"
+          >
             {segments.map(([n, color]) => (
               <span key={color} style={{ width: `${(n / total) * 100}%`, background: color }} />
             ))}

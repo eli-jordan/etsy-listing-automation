@@ -225,7 +225,7 @@ export function DetailsTab(props: Props) {
                 <div className="field__stack">
                   <input
                     id="details-tag-draft"
-                    className="input tag-paste"
+                    className="input mt-[6px] [.field\_\_line_&]:mt-0"
                     type="text"
                     placeholder={
                       phone

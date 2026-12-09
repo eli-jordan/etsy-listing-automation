@@ -86,7 +86,7 @@ export function PreviewPane({
       <div className={positioning === null ? "preview-foot" : "preview-foot tp-foot"}>
         {view !== null && (
           <>
-            <span className="preview-meta">
+            <span className="[.tp-foot_&]:flex-1 [.tp-foot_&]:min-w-0 flex-1 min-w-0 phone:flex-none">
               <span className="preview-meta__title">{view.title}</span>
               <span className="preview-meta__path">{view.path}</span>
               {view.notes.map((note) => (

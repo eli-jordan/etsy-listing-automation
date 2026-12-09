@@ -32,7 +32,11 @@ export function SamplePicker({
   const placeholder = choice === null ? emptyText(made.length) : missing;
   return (
     <select
-      className={["sample-picker", placeholder !== null ? "sample-picker--missing" : "", className]
+      className={[
+        "sample-picker",
+        placeholder !== null ? "border-danger text-danger" : "",
+        className,
+      ]
         .filter(Boolean)
         .join(" ")}
       aria-label={`Sample printed on ${scene}`}

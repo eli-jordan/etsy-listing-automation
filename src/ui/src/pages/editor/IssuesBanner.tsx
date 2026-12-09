@@ -72,7 +72,7 @@ export function IssuesBanner({
   return (
     <div className="issues">
       <div className="flex items-baseline gap-2 flex-wrap mb-[3px] phone:items-center phone:flex-nowrap phone:mb-0">
-        <span className="issues__summary issues__summary--warn">{summarise(visible, subject)}</span>
+        <span className="issues__summary text-accent-2-700">{summarise(visible, subject)}</span>
         <span className="ml-auto text-[10.5px] text-ink-45 phone:hidden">{when}</span>
         {phone && (
           <button
@@ -87,7 +87,10 @@ export function IssuesBanner({
       </div>
       {(folded ? [] : visible).map((issue, index) => (
         <div key={`${issue.tab}-${issue.where}-${index}`} className="issue issue--warn">
-          <span className="issue__icon" aria-hidden="true">
+          <span
+            className="flex-none size-[15px] mt-[1px] [&_svg]:size-[15px] [.issue--warn_&]:text-accent-2-700"
+            aria-hidden="true"
+          >
             <WarnIcon />
           </span>
           <span className="flex-1 min-w-0">
@@ -137,7 +140,10 @@ function RowAction({
       </button>
     );
   }
-  if (issue.tab === activeTab) return <span className="issue__fix issue__fix--here">Below</span>;
+  if (issue.tab === activeTab)
+    return (
+      <span className="issue__fix text-ink-45 cursor-default [&:hover]:no-underline">Below</span>
+    );
   return (
     <button
       type="button"

@@ -552,20 +552,6 @@ button:not([class]):active:not(:disabled) {
   border: 1px dashed var(--color-neutral-400);
 }
 
-.template-rail__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.template-rail__name {
-  font-size: 12px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .template-rail__meta {
   font-size: 10.5px;
   color: color-mix(in srgb, var(--color-text) 60%, transparent);
@@ -757,18 +743,6 @@ button:not([class]):active:not(:disabled) {
   margin-top: var(--space-6);
 }
 
-.gallery__item {
-  margin: 0;
-  width: 140px;
-  text-align: center;
-}
-
-.gallery__item img {
-  width: 100%;
-  border-radius: var(--radius-md);
-  display: block;
-}
-
 .gallery__placeholder {
   width: 100%;
   aspect-ratio: 1;
@@ -915,10 +889,6 @@ button:not([class]):active:not(:disabled) {
    four-column grid. */
 .preview-grid--single .preview-grid__tiles {
   grid-template-columns: 1fr;
-}
-
-.preview-grid--single .gallery__item {
-  width: auto;
 }
 
 /* — the large view — */
@@ -1351,37 +1321,6 @@ button:not([class]):active:not(:disabled) {
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-top: var(--space-1);
-}
-
-.realism__advanced {
-  font-size: 11px;
-  border-top: 1px dashed var(--color-divider);
-  padding-top: var(--space-2);
-}
-
-.realism__advanced summary {
-  cursor: pointer;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-}
-
-/* Two columns so the pass names line up against their values -- these are
-   read as a table of what is actually in template.yaml. */
-.realism__raw {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px var(--space-2);
-  margin: var(--space-2) 0 0;
-  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
-  font-size: 10.5px;
-}
-
-.realism__raw dt {
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-}
-
-.realism__raw dd {
-  margin: 0;
-  text-align: right;
 }
 
 .design-picker__select {
@@ -2227,12 +2166,6 @@ table.listings tbody tr:last-child td {
   height: 18px;
 }
 
-.shirt-thumb {
-  display: block;
-  width: 76px;
-  height: auto;
-}
-
 .design-strip__spin {
   position: absolute;
   inset: 0;
@@ -2387,10 +2320,6 @@ table.listings tbody tr:last-child td {
 .details-tab,
 .pricing-tab {
   max-width: 760px;
-}
-
-.tag-paste {
-  margin-top: 6px;
 }
 
 .tabs {
@@ -2644,10 +2573,6 @@ table.listings tbody tr:last-child td {
   font-weight: 700;
 }
 
-.issues__summary--warn {
-  color: var(--color-accent-2-700);
-}
-
 .issue {
   display: flex;
   align-items: flex-start;
@@ -2658,22 +2583,6 @@ table.listings tbody tr:last-child td {
 
 .issue--warn {
   background: color-mix(in srgb, var(--color-accent-2) 11%, transparent);
-}
-
-.issue__icon {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  margin-top: 1px;
-}
-
-.issue__icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.issue--warn .issue__icon {
-  color: var(--color-accent-2-700);
 }
 
 /* "Fix →" jumps to the tab that owns the problem; an issue already on the
@@ -2693,19 +2602,6 @@ table.listings tbody tr:last-child td {
 
 .issue__fix:hover {
   text-decoration: underline;
-}
-
-.issue__fix--here {
-  color: color-mix(in srgb, var(--color-text) 45%, transparent);
-  cursor: default;
-}
-
-.issue__fix--here:hover {
-  text-decoration: none;
-}
-
-.page-head__path {
-  font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
 }
 
 /* The editor's head stays on one line. The AI workflow indicator joins it
@@ -2773,12 +2669,6 @@ table.listings tbody tr:last-child td {
   margin-bottom: 0;
   padding-bottom: var(--space-2);
   border-bottom: none;
-}
-
-.action-row__divider {
-  width: 1px;
-  height: 14px;
-  background: var(--color-divider);
 }
 
 .action-row__error {
@@ -2926,13 +2816,6 @@ table.listings tbody tr:last-child td {
   border-radius: var(--radius-sm);
 }
 
-.save-card__path .page-head__path {
-  flex: 1;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
 .save-card__copy {
   display: inline-flex;
   align-items: center;
@@ -2955,12 +2838,6 @@ table.listings tbody tr:last-child td {
 
 .save-card__copy:hover {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
-.save-card__when {
-  margin-top: var(--space-2);
-  font-size: 12.5px;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
 }
 
 /* — the tab strip's per-tab issue badge — */
@@ -3831,10 +3708,6 @@ table.listings tbody tr:last-child td {
   min-width: 0;
 }
 
-.field__line .tag-paste {
-  margin-top: 0;
-}
-
 .field__count {
   flex: none;
   margin-top: 9px;
@@ -4239,32 +4112,12 @@ table.listings tbody tr:last-child td {
   background: color-mix(in srgb, var(--color-accent) 7%, transparent);
 }
 
-.loc-tmpl__mini {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-200);
-  overflow: hidden;
-}
-
-.loc-tmpl__mini img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 .loc-tmpl__name {
   display: block;
   font-size: 12.5px;
   font-weight: 700;
 }
 
-/* A template the buyer's colours have no photo in (MockupPicker). */
-.loc-tmpl--dimmed .loc-tmpl__mini img {
-  opacity: 0.45;
-}
 .loc-tmpl--dimmed .loc-tmpl__name {
   color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
@@ -4279,10 +4132,6 @@ table.listings tbody tr:last-child td {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.loc-tmpl__labels--none {
-  color: color-mix(in srgb, var(--color-text) 50%, transparent);
 }
 
 .loc-tmpl__count {
@@ -4688,11 +4537,6 @@ table.listings tbody tr:last-child td {
   flex-wrap: wrap;
 }
 
-.preview-meta {
-  flex: 1;
-  min-width: 0;
-}
-
 .preview-meta__title {
   display: block;
   font-size: 14px;
@@ -4890,11 +4734,6 @@ table.listings tbody tr:last-child td {
   cursor: pointer;
 }
 
-.sample-picker--missing {
-  border-color: var(--color-danger);
-  color: var(--color-danger);
-}
-
 /* — "find a design"-style modal shell (available for a future create/edit
    flow that needs it; the current New listing page doesn't) — */
 .modal-root {
@@ -4933,6 +4772,11 @@ table.listings tbody tr:last-child td {
   box-shadow: var(--shadow-md);
   padding: var(--space-4);
   gap: var(--space-3);
+}
+
+/* A class, not `w-[380px]`: phone/base.css's `.modal-dialog` width has to win. */
+.confirm-dialog {
+  width: 380px;
 }
 
 .modal-dialog__head {
@@ -5071,38 +4915,6 @@ table.listings tbody tr:last-child td {
   text-align: center;
 }
 
-.confirm-dialog {
-  width: 380px;
-  gap: var(--space-4);
-}
-
-.confirm-dialog__title {
-  font-family: var(--font-body);
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 1.35;
-  letter-spacing: 0;
-}
-
-.confirm-dialog__details {
-  border-top: 1px solid var(--color-divider);
-  padding-top: var(--space-2);
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
-.confirm-dialog__details summary {
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-}
-
-.confirm-dialog__details p {
-  margin: var(--space-2) 0 0;
-  line-height: 1.45;
-}
-
 .confirm-dialog__actions {
   display: flex;
   justify-content: flex-end;
@@ -5186,16 +4998,6 @@ table.listings tbody tr:last-child td {
   font-size: 15px;
 }
 
-.dv-banner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  align-items: center;
-}
-.dv-banner h2 {
-  font-size: 21px;
-  margin: 0;
-}
 .dv-impacts {
   display: flex;
   flex-wrap: wrap;
@@ -6909,14 +6711,6 @@ button.seo-ai-mode.seo-ai-mode--busy:disabled {
   border: 1px solid var(--color-divider);
   border-radius: 999px;
 }
-.bc-card__link {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.bc-card__link:hover {
-  color: var(--color-text);
-}
 .bc-card__foot {
   display: flex;
   align-items: center;
@@ -7172,21 +6966,6 @@ table.bc-table .bc-end {
 .bc-req .bc-icon {
   color: var(--color-accent-2-700);
   margin-top: 2px;
-}
-
-/* — Batch summary: the queue (batch plan PR 4; UI doc §7). Moved from
-   _batch.css in the same way. — */
-.bc-progress {
-  display: flex;
-  height: 6px;
-  border-radius: 99px;
-  overflow: hidden;
-  background: var(--color-neutral-300);
-  margin-bottom: var(--space-3);
-}
-.bc-progress > span {
-  display: block;
-  height: 100%;
 }
 
 td > .aiflow {
