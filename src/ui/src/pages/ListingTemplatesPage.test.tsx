@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import * as batchesApi from "../api/batches";
-import * as templatesApi from "../api/listingTemplates";
+import { fakeApi } from "../test/api";
 import type { ListingTemplateSummary } from "../types";
 import { ListingTemplatesPage } from "./ListingTemplatesPage";
 
@@ -38,11 +38,13 @@ function cardFor(name: string): HTMLElement {
   return found;
 }
 
+let server: ReturnType<typeof fakeApi>;
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("ListingTemplatesPage", () => {
   it("shows a card per template with what it holds (UI doc §2)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
       card({ name: "trail-hoodie", colour_count: 1, pricing_plan_name: null, batch_count: 2 }),
     ]);
@@ -63,7 +65,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("draws the first three gallery entries, the template's own files from its directory", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
     ]);
     const { container } = renderPage();
@@ -80,7 +82,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("fans the gallery as a stack of prints, counting what is in it", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
       card({ name: "with-video", media: ["common-media/size-guide.mp4", "./a.png"] }),
       card({ name: "single-shot", media: ["./a.png"] }),
@@ -104,7 +106,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("says so when a template has no gallery images", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "bare", media: [] }),
     ]);
     renderPage();
@@ -113,7 +115,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("starts a batch from a card with its template chosen, and has no New batch of its own", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
     ]);
     renderPage();
@@ -128,7 +130,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("links Used by N batches to the Batches page filtered to that template (acceptance 8)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "trail hoodie", batch_count: 2 }),
     ]);
     renderPage();
@@ -140,30 +142,30 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("lists no recent batches, which live on the Batches page (acceptance 7)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee", batch_count: 1 }),
     ]);
-    const load = vi.spyOn(batchesApi, "listBatches");
     renderPage();
     await screen.findByText("heavyweight-tee");
 
     expect(screen.queryByRole("heading", { name: "Recent batches" })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
-    expect(load).not.toHaveBeenCalled();
+    expect(server.taken.map((request) => request.path)).not.toContain("/api/batches");
   });
 
   it("deletes a template only once confirmed, and the card goes", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
       card({ name: "everyday-tee" }),
     ]);
-    const remove = vi.spyOn(templatesApi, "deleteListingTemplate").mockResolvedValue();
+    server.on("DELETE", "/api/listing-templates/{name}", () => new Response(null, { status: 204 }));
+    const deletes = () => server.taken.filter((request) => request.method === "DELETE");
     renderPage();
     await screen.findByText("heavyweight-tee");
 
     fireEvent.click(screen.getByRole("button", { name: "Delete heavyweight-tee" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    expect(remove).not.toHaveBeenCalled();
+    expect(deletes()).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete heavyweight-tee" }));
     const dialog = screen.getByRole("dialog");
@@ -171,16 +173,18 @@ describe("ListingTemplatesPage", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => expect(screen.queryByText("heavyweight-tee")).not.toBeInTheDocument());
-    expect(remove).toHaveBeenCalledWith("heavyweight-tee");
+    expect(deletes().map((request) => request.path)).toEqual([
+      "/api/listing-templates/heavyweight-tee",
+    ]);
     expect(screen.getByText("everyday-tee")).toBeInTheDocument();
     expect(screen.getByText("1 template")).toBeInTheDocument();
   });
 
   it("says a failed delete, keeping the card", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
     ]);
-    vi.spyOn(templatesApi, "deleteListingTemplate").mockRejectedValue(new Error("nope"));
+    server.on("DELETE", "/api/listing-templates/{name}", () => new Response(null, { status: 500 }));
     renderPage();
     await screen.findByText("heavyweight-tee");
 
@@ -192,7 +196,7 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("explains how a template is made, however many there are", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    server = fakeApi().on("GET", "/api/listing-templates", () => []);
     renderPage();
 
     expect(await screen.findByText("0 templates")).toBeInTheDocument();
@@ -202,14 +206,14 @@ describe("ListingTemplatesPage", () => {
   });
 
   it("says so when the templates cannot be loaded", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockRejectedValue(new Error("down"));
+    fakeApi().on("GET", "/api/listing-templates", () => new Response(null, { status: 500 }));
     renderPage();
 
     expect(await screen.findByText("Could not load listing templates")).toBeInTheDocument();
   });
 
   it("edits and clones from the card, the only places those actions live (UI doc §2)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
     ]);
     renderPage();
@@ -256,7 +260,7 @@ describe("a listing-template card as a drop target (UI doc §2)", () => {
   }
 
   beforeEach(() => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    server = fakeApi().on("GET", "/api/listing-templates", () => [
       card({ name: "heavyweight-tee" }),
       card({ name: "trail-hoodie" }),
     ]);

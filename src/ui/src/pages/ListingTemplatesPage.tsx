@@ -3,12 +3,13 @@ import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { type DragEvent, useEffect, useState } from "react";
+import { type DragEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { stageDesigns, StagingRefused } from "../api/batches";
 import type { Refused } from "./NewBatchPage";
 import { deleteListingTemplate, listListingTemplates } from "../api/listingTemplates";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { useResource } from "../hooks/useResource";
 import { MutedClip } from "../components/MutedClip";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
@@ -169,31 +170,21 @@ function TemplateCard({
 }
 
 export function ListingTemplatesPage() {
-  const [templates, setTemplates] = useState<ListingTemplateSummary[] | null>(null);
-  const [error, setError] = useState("");
+  const catalog = useResource(listListingTemplates, {
+    failed: "Could not load listing templates",
+  });
+  const templates = catalog.data ?? null;
+  const [actionError, setError] = useState("");
+  const error = actionError || catalog.error;
   const [deleting, setDeleting] = useState<string | null>(null);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    let current = true;
-    listListingTemplates()
-      .then((loaded) => {
-        if (current) setTemplates(loaded);
-      })
-      .catch(() => {
-        if (current) setError("Could not load listing templates");
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
 
   function confirmDelete(name: string) {
     setDeleting(null);
     deleteListingTemplate(name)
       .then(() => {
         setError("");
-        setTemplates((rows) => (rows ?? []).filter((row) => row.name !== name));
+        catalog.setData((rows = []) => rows.filter((row) => row.name !== name));
       })
       .catch(() => setError(`Could not delete ${name}`));
   }

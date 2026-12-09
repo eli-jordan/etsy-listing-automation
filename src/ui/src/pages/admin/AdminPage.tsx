@@ -6,7 +6,8 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getShopConnections, type ShopConnections } from "../../api/shop";
+import { getShopConnections } from "../../api/shop";
+import { useResource } from "../../hooks/useResource";
 import { useBackupStatus } from "../../shell/backupStatus";
 import type { BackupPage } from "./backup/BackupSection";
 import { ConnectedShops } from "./ConnectedShops";
@@ -39,8 +40,11 @@ export function AdminPage() {
     setParams(new URLSearchParams(address(next, page)));
   const [openInfo, setOpenInfo] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const [connections, setConnections] = useState<ShopConnections | null>(null);
-  const [connectionsError, setConnectionsError] = useState<string | null>(null);
+  const shops = useResource(getShopConnections, {
+    failed: (error) => (error instanceof Error ? error.message : "could not read the shops"),
+  });
+  const connections = shops.data ?? null;
+  const connectionsError = shops.error || null;
   const currencyButton = useRef<HTMLButtonElement>(null);
   const settings = useShopSettings();
   const lookups = useShopLookups();
@@ -54,14 +58,6 @@ export function AdminPage() {
       window.scrollTo({ top: 0 });
     },
   });
-
-  useEffect(() => {
-    getShopConnections()
-      .then(setConnections)
-      .catch((error: unknown) =>
-        setConnectionsError(error instanceof Error ? error.message : "could not read the shops"),
-      );
-  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

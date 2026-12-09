@@ -26,6 +26,7 @@ import { StatusTag } from "../components/StatusTag";
 import type { EtsySectionSummary, ListingSummary } from "../types";
 import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
+import { useResource } from "../hooks/useResource";
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
@@ -152,25 +153,24 @@ function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boo
   );
 }
 
+const NO_SUMMARIES = new Map<string, ListingSummary>();
+
+/** Every listing's summary by name; none when the read fails. */
+const loadSummaries = () =>
+  listListings()
+    .then((all) => new Map(all.map((summary) => [summary.name, summary])))
+    .catch(() => NO_SUMMARIES);
+
 function useListingSummaries(
   names: string[],
 ): [Map<string, ListingSummary>, (name: string, section: string | null) => void] {
-  const [summaries, setSummaries] = useState<Map<string, ListingSummary>>(new Map());
   const key = [...names].sort().join("\n");
-  useEffect(() => {
-    if (key === "") return;
-    let current = true;
-    listListings()
-      .then((all) => {
-        if (current) setSummaries(new Map(all.map((summary) => [summary.name, summary])));
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [key]);
+  const { data: summaries = NO_SUMMARIES, setData } = useResource(
+    key === "" ? null : loadSummaries,
+    { version: key },
+  );
   const setSection = (name: string, section: string | null) =>
-    setSummaries((current) => {
+    setData((current = NO_SUMMARIES) => {
       const listing = current.get(name);
       if (!listing) return current;
       return new Map(current).set(name, { ...listing, section });
@@ -178,19 +178,14 @@ function useListingSummaries(
   return [summaries, setSection];
 }
 
+const loadSections = () =>
+  listEtsySections()
+    .then((result) => (result.available ? result.sections : null))
+    .catch(() => null);
+
 /** The shop's sections, or `null` when Etsy can't supply them. */
 function useEtsySections(): EtsySectionSummary[] | null {
-  const [sections, setSections] = useState<EtsySectionSummary[] | null>(null);
-  useEffect(() => {
-    let current = true;
-    listEtsySections()
-      .then((result) => current && setSections(result.available ? result.sections : null))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, []);
-  return sections;
+  return useResource(loadSections).data ?? null;
 }
 
 function editorUrl(batch: string, row: BatchRow): string {
