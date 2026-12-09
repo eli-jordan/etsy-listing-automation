@@ -576,83 +576,9 @@
   .kind-picker__file {
     overflow-wrap: anywhere;
   }
-
-  /* — Marigold inference settings: a bottom sheet like every other dialog — */
-  .mi-dialog {
-    align-items: flex-end;
-    padding: 0;
-  }
-
-  .mi-dialog .mi-sheet {
-    width: 100%;
-    max-height: calc(100dvh - 40px);
-    border-radius: 18px 18px 0 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .mi-dialog-body {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding: 8px 18px 18px;
-    overflow: visible;
-  }
-
-  .mi-sheet header {
-    padding: 0 18px 14px;
-  }
-
-  .mi-sheet footer {
-    position: sticky;
-    bottom: 0;
-    background: var(--color-bg);
-    padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
-  }
-
-  .mi-sheet footer .btn,
-  .mi-reset,
-  .mi-launch {
-    min-height: 44px;
-  }
-
-  .mi-close,
-  .mi-info-button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .mi-field input {
-    min-height: 44px;
-  }
-}
-
-@media (max-width: 700px) and (prefers-reduced-motion: no-preference),
-  (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
-  .mi-dialog .mi-sheet {
-    animation: phone-sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
 }
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  /* The settings sheet has no side padding for the grab bar to reach past. */
-  .mi-sheet > .sheet-grabber {
-    margin: 0;
-  }
-}
-
-@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .mi-sheet h2 {
-    font-size: 20px;
-  }
-
-  /* The (i) beside each Marigold setting: the drawn circle stays, the
-     target grows. */
-  .mg-info {
-    width: 40px;
-    height: 40px;
-    margin: -8px;
-  }
-
   .quad-editor__phone-actions {
     display: flex;
     gap: var(--space-2);
@@ -848,14 +774,5 @@
   .quad-editor__phone-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .mi-dialog {
-    justify-content: center;
-  }
-
-  .mi-dialog .mi-sheet {
-    width: min(100%, 600px);
-    max-height: calc(100dvh - 12px);
   }
 }

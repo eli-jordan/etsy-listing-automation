@@ -105,10 +105,12 @@ function snapshot() {
   }
 
   const elements = {};
+  const classes = new Set();
   let focused = null;
   function walk(element, key) {
     if (element === frame) return;
     if (element === document.activeElement) focused = key;
+    for (const name of element.classList) classes.add(name);
     elements[key] = [
       intern(getComputedStyle(element), defaultsFor(element, null)),
       pseudoStyle(element, "::before"),
@@ -125,5 +127,7 @@ function snapshot() {
   }
   walk(document.body, "body");
   frame.remove();
-  return { elements, styles, focused };
+  // Not compared: which classes the screen used, so a stylesheet's rules can be checked
+  // for a state that shows them before they are rewritten.
+  return { elements, styles, focused, classes: [...classes].sort() };
 }

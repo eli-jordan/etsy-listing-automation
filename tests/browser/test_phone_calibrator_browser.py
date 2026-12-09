@@ -313,11 +313,11 @@ def test_the_inference_settings_are_a_sheet_that_swipes_away(phone_page) -> None
     dialog = page.get_by_role("dialog", name="Advanced Marigold Settings")
     dialog.wait_for(state="visible")
     page.wait_for_function("() => document.getAnimations().length === 0")
-    sheet = page.locator(".mi-sheet").bounding_box()
+    sheet = dialog.bounding_box()
     viewport = page.viewport_size
     assert sheet["width"] == pytest.approx(viewport["width"], abs=1)
     assert sheet["y"] + sheet["height"] == pytest.approx(viewport["height"], abs=1)
 
-    grabber = _centre(page.locator(".mi-sheet .sheet-grabber").bounding_box())
+    grabber = _centre(dialog.locator(".sheet-grabber").bounding_box())
     swipe(page, grabber, (grabber[0], grabber[1] + 300))
     dialog.wait_for(state="detached")

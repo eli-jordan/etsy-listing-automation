@@ -250,6 +250,20 @@ select:focus-visible {
   border-color: var(--color-accent);
   outline-offset: 0;
 }
+/* LabelSearch's field disappears into its box, whose outline shows the focus. */
+.label-search input.label-search__field,
+.label-search input.label-search__field:hover,
+.label-search input.label-search__field:focus-visible {
+  flex: 1;
+  min-width: 90px;
+  min-height: 0;
+  padding: 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: 400 14px var(--font-body);
+  color: var(--color-text);
+}
 
 /* Range inputs carry the accent rather than the browser's blue. */
 input[type="range"] {
@@ -267,15 +281,6 @@ input[type="checkbox"] {
   padding: var(--space-3);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
-}
-.elev-sm {
-  box-shadow: var(--shadow-sm);
-}
-.elev-md {
-  box-shadow: var(--shadow-md);
-}
-.elev-lg {
-  box-shadow: var(--shadow-lg);
 }
 
 /* — tags — */
@@ -475,10 +480,6 @@ button:not([class]):active:not(:disabled) {
   font-size: 12px;
   font-weight: 600;
   color: var(--color-accent-700);
-}
-
-.template-rail__search {
-  width: 100%;
 }
 
 .template-rail__filters {
@@ -1840,12 +1841,6 @@ fieldset label {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
-.pill--on {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-  color: var(--color-bg);
-}
-
 table.listings {
   width: 100%;
   border-collapse: collapse;
@@ -3016,12 +3011,6 @@ table.listings tbody tr:last-child td {
 
 .issue--warn {
   background: color-mix(in srgb, var(--color-accent-2) 11%, transparent);
-}
-
-/* A note (ADR-0045's stripped audio): nothing to fix, so no tint and muted
-   text -- present, but never mistaken for a warning. */
-.issue--info .issue__text {
-  color: color-mix(in srgb, var(--color-text) 65%, transparent);
 }
 
 .issue__body {
@@ -4542,13 +4531,6 @@ table.listings tbody tr:last-child td {
   color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
 
-.price-table__amount {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  margin-top: 2px;
-}
-
 .price-table__input {
   width: 100%;
   margin-top: 2px;
@@ -4738,10 +4720,15 @@ table.listings tbody tr:last-child td {
   font-weight: 700;
 }
 
-.loc-tmpl__kind {
-  display: block;
-  font-size: 10px;
-  color: color-mix(in srgb, var(--color-text) 52%, transparent);
+/* A template the buyer's colours have no photo in (MockupPicker). */
+.loc-tmpl--dimmed .loc-tmpl__mini img {
+  opacity: 0.45;
+}
+.loc-tmpl--dimmed .loc-tmpl__name {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.mockup-picker .loc-tmpl__body > * + * {
+  margin-top: var(--space-2);
 }
 
 .loc-tmpl__labels {
@@ -5460,6 +5447,14 @@ table.listings tbody tr:last-child td {
   background: color-mix(in srgb, var(--color-neutral-900) 55%, transparent);
 }
 
+/* WideDialog opening. */
+@keyframes wide-dialog-in {
+  from {
+    transform: scale(0.985);
+    opacity: 0;
+  }
+}
+
 .modal-dialog {
   position: relative;
   z-index: 1;
@@ -6060,13 +6055,6 @@ table.listings tbody tr:last-child td {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.35;
-}
-.dv-description {
-  font-size: 13.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  max-height: 8em;
-  overflow-y: auto;
 }
 .dv-price {
   font-size: 20px;
@@ -7835,10 +7823,6 @@ table.bc-table .bc-end {
   height: 100%;
 }
 
-.bc-aiflow-cell {
-  align-items: flex-start;
-}
-.bc-aiflow-cell .aiflow,
 td > .aiflow {
   margin-left: 0;
   align-self: flex-start;
@@ -7846,13 +7830,6 @@ td > .aiflow {
 
 /* — Review and the batch index (batch plan PR 5; UI doc §2, §7, §8).
    Moved from _batch.css in the same way. — */
-.bc-section {
-  margin-top: var(--space-6);
-}
-.bc-section > h2 {
-  font-size: 20px;
-  margin: 0 0 var(--space-3);
-}
 .bc-empty {
   display: flex;
   flex-direction: column;
@@ -7875,15 +7852,6 @@ table.bc-table tr.bc-tr--link {
 }
 table.bc-table tr.bc-tr--link:hover td {
   background: color-mix(in srgb, var(--color-text) 4%, transparent);
-}
-.bc-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.bc-back svg {
-  width: 14px;
-  height: 14px;
 }
 
 /* Staging's AI readiness callout sits in the count strip's right side

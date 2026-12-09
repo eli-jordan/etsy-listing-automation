@@ -106,8 +106,10 @@ function BlockedNotice({
   onPrepare: (() => void) | undefined;
 }) {
   return (
-    <div className="mg-empty-preview">
-      <p role="status">{blocked}</p>
+    <div className="flex min-h-[320px] flex-col items-start justify-center gap-3 p-4">
+      <p className="m-0 text-[13px]" role="status">
+        {blocked}
+      </p>
       {onPrepare && (
         <button type="button" className="btn btn-primary" onClick={onPrepare}>
           {prepareLabel}

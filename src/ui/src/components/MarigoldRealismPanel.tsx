@@ -55,16 +55,16 @@ export function MarigoldRealismPanel({
       </div>
       {(Object.keys(fields) as (keyof Appearance)[]).map((key) => (
         <div className="realism__pass" key={key}>
-          <div className="mg-field-title">
+          <div className="flex items-center gap-1 [&_label]:m-0">
             <label
-              className={key === "lighting_source" ? "mg-label" : "realism__title mg-slider-label"}
+              className={key === "lighting_source" ? "text-[12px]" : "realism__title text-[12px]"}
               htmlFor={`realism-${key}`}
             >
               {fields[key].label}
             </label>
             <button
               type="button"
-              className="mg-info"
+              className="inline-flex size-[24px] flex-none items-center justify-center rounded-[50%] p-[3px] text-neutral-700 [background:transparent] [border:0] aria-expanded:[background:var(--color-accent-100)] aria-expanded:text-accent-800 phone:m-[-8px] phone:size-[40px] [&_svg]:size-[15px]"
               aria-label={`About ${fields[key].label}`}
               aria-expanded={help === key}
               aria-controls={`help-${key}`}
@@ -106,7 +106,10 @@ export function MarigoldRealismPanel({
             </>
           )}
           {help === key && (
-            <p className="mg-info-text" id={`help-${key}`}>
+            <p
+              className="m-0 rounded-sm border-l-2 border-l-accent bg-bg p-2 text-[12px] leading-[1.5]"
+              id={`help-${key}`}
+            >
               {fields[key].help}
             </p>
           )}

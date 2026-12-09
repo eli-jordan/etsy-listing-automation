@@ -361,7 +361,7 @@ describe("Proof mockup", () => {
 
   it("opens the picker in a wide dialog on the listing's colours, and saves on Use this mockup", () => {
     const { last, saves, dialog } = openPicker();
-    expect(dialog).toHaveClass("wide-dialog");
+    expect(dialog).toHaveAttribute("aria-modal", "true");
     const picker = within(dialog).getByTestId("picker");
     expect(picker.dataset.colours).toBe("ivory,black");
     expect(picker.dataset.design).toBe("listings/western-pet-tee/style-reference.png");
