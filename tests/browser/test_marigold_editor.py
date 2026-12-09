@@ -395,7 +395,7 @@ def test_colour_selection_changes_fallback_and_prepared_composite_without_saving
         selector.select_option(colour)
         page.wait_for_function(
             "(colour) => document.querySelector('.quad-editor__image')"
-            "?.src.endsWith('/photo?colour=' + colour)",
+            "?.src.endsWith('/files/templates/marigold-shirt/' + colour)",
             arg=colour,
         )
     assert page.request.get(config_url).headers["etag"] == before
@@ -452,11 +452,9 @@ def assert_frame_shows_artwork(page, rendered):
     image = Image.open(BytesIO(base64.b64decode(pixels)))
     image.load()
     assert image.size == (64, 64)
-    photo_url = page.url.split("/templates")[0] + "/api/templates/marigold-shirt/photo"
+    photo_url = page.url.split("/templates")[0] + "/api/files/templates/marigold-shirt/"
     colour = rendered.request.post_data_json.get("colour")
-    source = Image.open(
-        BytesIO(page.request.get(photo_url, params={"colour": colour} if colour else {}).body())
-    ).convert("RGB")
+    source = Image.open(BytesIO(page.request.get(photo_url + (colour or "")).body())).convert("RGB")
     artwork_difference = ImageChops.difference(image.convert("RGB"), source)
     assert artwork_difference.point(lambda v: 255 if v > 30 else 0).getbbox() is not None
 

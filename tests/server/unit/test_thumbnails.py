@@ -1,6 +1,6 @@
 """The list thumbnail every router serves: size, transparency and caching.
 
-Subject: ``server.api.thumbnails.thumbnail_response``.
+Subject: ``server.api.files.thumbnail_response``.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from etsy_listings.server.api.thumbnails import THUMBNAIL_MAX, thumbnail_response
+from etsy_listings.server.api.files import THUMBNAIL_MAX, thumbnail_response
 
 
 def _design(path: Path) -> Path:

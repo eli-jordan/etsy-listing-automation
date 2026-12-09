@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -305,7 +306,7 @@ def test_the_order_serves_its_listing_s_style_reference(
     )
     _order(store)
 
-    served = client.get(f"/api/orders/{RECEIPT}/style-reference")
+    served = client.get(f"/api/files/style-references/{LISTING}/")
 
     assert (served.status_code, served.content) == (200, reference.read_bytes())
     assert (
@@ -318,7 +319,7 @@ def test_an_order_whose_listing_has_no_style_reference_serves_none(
 ) -> None:
     _order(store)
 
-    assert client.get(f"/api/orders/{RECEIPT}/style-reference").status_code == 404
+    assert client.get(f"/api/files/style-references/{LISTING}/").status_code == 404
 
 
 def _syncing(workspace: Workspace, run: Any) -> TestClient:
@@ -648,21 +649,6 @@ def _picture(store: OrderStore, path: str) -> bytes:
     return image
 
 
-@pytest.mark.parametrize("path", ["photo/1.jpg", "photo/crop.png", "versions/v1.png"])
-def test_the_order_serves_its_photo_crop_and_versions(
-    store: OrderStore, client: TestClient, path: str
-) -> None:
-    _order(store)
-    image = _picture(store, path)
-
-    full = client.get(f"/api/orders/{RECEIPT}/images/{path}/file")
-    thumbnail = client.get(f"/api/orders/{RECEIPT}/images/{path}/thumbnail")
-
-    assert (full.status_code, full.content) == (200, image)
-    assert full.headers["content-type"].startswith("image/")
-    assert (thumbnail.status_code, thumbnail.headers["content-type"]) == (200, "image/png")
-
-
 def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -678,43 +664,15 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     store.update_custom(RECEIPT, lambda o: o.model_copy(update={"buyer_data_deleted_at": NOW}))
 
     for path in paths:
-        for size in ("file", "thumbnail"):
-            assert client.get(f"/api/orders/{RECEIPT}/images/{path}/{size}").status_code == 404
+        for params in ({}, {"thumbnail": 1}):
+            url = f"/api/files/orders/{RECEIPT}/{quote(path, safe='')}"
+            assert client.get(url, params=params).status_code == 404
     design = f"orders/{RECEIPT}/versions/v1.png"
     preview = client.get("/api/mockup-preview", params={"design": design, "template": "x"})
     assert preview.status_code == 404
     [row] = client.get("/api/orders").json()["orders"]
     assert row["photo"] is None
     assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["order"]["buyer_data_deleted_at"]
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "order.json",
-        "events.jsonl",
-        "print%2F..%2Forder.json",
-        "proofs%2F1%2Fdesign.png",
-        "runs%2F4270811257-1%2Fbrief.txt",
-        "photo%2F..%2Forder.json",
-        "versions%2F..%2F..%2F..%2Fshop.yaml",
-        "..%2F..%2Fshop.yaml",
-        "photo%5C..%5C..%5Cshop.yaml",
-        "C%3Ax.png",
-    ],
-)
-@pytest.mark.parametrize("endpoint", ["file", "thumbnail"])
-def test_only_pictures_in_the_photo_versions_and_print_folders_are_served(
-    store: OrderStore, client: TestClient, path: str, endpoint: str
-) -> None:
-    """Every other file of the order folder, and every spelling of a way out of it."""
-    _order(store)
-    _picture(store, "proofs/1/design.png")
-
-    response = client.get(f"/api/orders/{RECEIPT}/images/{path}/{endpoint}")
-
-    assert response.status_code == 400
-    assert response.headers["content-type"] == "application/json"
 
 
 def test_a_row_shows_the_photo_check_s_crop_once_there_is_one(
@@ -851,10 +809,6 @@ class _Refusal(NamedTuple):
 _REFUSALS: list[Any] = [
     pytest.param(_Refusal(_nothing, "GET", "", None, 404, str(RECEIPT)), id="unknown-order"),
     pytest.param(_Refusal(_nothing, "GET", "/events", None, 404, None), id="stream-unknown-order"),
-    pytest.param(
-        _Refusal(_ordered, "GET", "/images/versions/v9.png/file", None, 404, None),
-        id="missing-image",
-    ),
     pytest.param(
         _Refusal(_approval, "POST", "/current-version", {"version": "v2"}, 409, "approved"),
         id="pick-once-approved",

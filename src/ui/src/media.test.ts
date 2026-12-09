@@ -151,12 +151,12 @@ describe("pictureFor", () => {
 
   it("falls back to the bare photo when there is no saved listing to resolve from", () => {
     const url = pictureFor({ template: "flat-lay-01", colour: "black" }, null);
-    expect(url).toBe("/api/templates/flat-lay-01/photo?colour=black");
+    expect(url).toBe("/api/files/templates/flat-lay-01/black");
   });
 
   it("uses the thumbnail for a tile, never a render", () => {
     const url = pictureFor({ template: "flat-lay-01", colour: "black" }, SAVED, "tile");
-    expect(url).toBe("/api/templates/flat-lay-01/thumbnail?colour=black");
+    expect(url).toBe("/api/files/templates/flat-lay-01/black?thumbnail=1");
   });
 
   it("keeps the colour on a tile, or a reel of one set draws eight identical pictures", () => {
@@ -166,32 +166,34 @@ describe("pictureFor", () => {
   });
 
   it("serves a shared asset as-is at full size -- it is already what Etsy gets", () => {
-    expect(pictureFor("common-media/sizing.png", SAVED)).toBe("/api/common-media/sizing.png/file");
+    expect(pictureFor("common-media/sizing.png", SAVED)).toBe(
+      "/api/files/common-media/shop/sizing.png",
+    );
   });
 
   it("addresses a shared asset by its full path under common-media/, extension and all", () => {
     /* A shared file may be a JPEG, and may sit in a subdirectory:
        the stem alone cannot say which file it is. */
     expect(pictureFor("common-media/charts/care.jpg", null)).toBe(
-      "/api/common-media/charts/care.jpg/file",
+      "/api/files/common-media/shop/charts%2Fcare.jpg",
     );
   });
 
   it("escapes each segment of a shared asset's path, but not the slashes between", () => {
     expect(pictureFor("common-media/a b/c#d.png", null, "tile")).toBe(
-      "/api/common-media/a%20b/c%23d.png/thumbnail",
+      "/api/files/common-media/shop/a%20b%2Fc%23d.png?thumbnail=1",
     );
   });
 
   it("serves a shared asset's thumbnail for a tile", () => {
     expect(pictureFor("common-media/sizing.png", null, "tile")).toBe(
-      "/api/common-media/sizing.png/thumbnail",
+      "/api/files/common-media/shop/sizing.png?thumbnail=1",
     );
   });
 
   it("omits the colour for a fixed-scene template", () => {
     expect(pictureFor({ template: "rack-shot", colour: null }, null)).toBe(
-      "/api/templates/rack-shot/photo",
+      "/api/files/templates/rack-shot/",
     );
   });
 
@@ -203,16 +205,16 @@ describe("pictureFor", () => {
 describe("pictureFor a video or a listing's own file", () => {
   it("serves a video's file even for a tile -- the browser draws its poster, there is no thumbnail", () => {
     expect(pictureFor("common-media/videos/intro.mp4", null, "tile")).toBe(
-      "/api/common-media/videos/intro.mp4/file",
+      "/api/files/common-media/shop/videos%2Fintro.mp4",
     );
   });
 
   it("addresses a ./ ref under the listing it belongs to", () => {
     expect(pictureFor("./shots/back.png", null, "tile", "take-a-hike")).toBe(
-      "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail",
+      "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1",
     );
     expect(pictureFor("./close-up.MOV", null, "full", "take a hike")).toBe(
-      "/api/listings/take%20a%20hike/media-files/close-up.MOV/file",
+      "/api/files/listings/take%20a%20hike/close-up.MOV",
     );
   });
 
@@ -241,7 +243,7 @@ describe("mediaKind", () => {
 describe("templatePicture", () => {
   it("answers for a template the locator is offering but the listing has not taken", () => {
     expect(templatePicture("flat-lay-01", "moss", null)).toBe(
-      "/api/templates/flat-lay-01/photo?colour=moss",
+      "/api/files/templates/flat-lay-01/moss",
     );
   });
 
@@ -301,7 +303,7 @@ describe("pictureFor in the listing-template editor", () => {
         kind: "listing-template",
         name: "tee",
       }),
-    ).toBe("/api/listing-templates/tee/media-files/assets/shots/back.png/file");
+    ).toBe("/api/files/listing-templates/tee/assets%2Fshots%2Fback.png");
   });
 
   it("draws an unsaved template's file from where its source still keeps it", () => {
@@ -313,7 +315,7 @@ describe("pictureFor in the listing-template editor", () => {
       copies: { "./assets/shots/back.png": "./shots/back.png" },
     };
     expect(pictureFor("./assets/shots/back.png", null, "tile", owner)).toBe(
-      "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail",
+      "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1",
     );
   });
 });
@@ -325,25 +327,25 @@ describe("ownedTile", () => {
   it("draws a template entry as its bare thumbnail whoever owns it", () => {
     const entry = { template: "flat-lay-01", colour: "black" };
     expect(ownedTile(entry, { kind: "listing-template", name: "tee" })).toBe(
-      "/api/templates/flat-lay-01/thumbnail?colour=black",
+      "/api/files/templates/flat-lay-01/black?thumbnail=1",
     );
   });
 
   it("finds a local file in the listing template's own directory", () => {
     expect(ownedTile("./assets/shots/back.png", { kind: "listing-template", name: "tee" })).toBe(
-      "/api/listing-templates/tee/media-files/assets/shots/back.png/thumbnail",
+      "/api/files/listing-templates/tee/assets%2Fshots%2Fback.png?thumbnail=1",
     );
   });
 
   it("finds a local file in the listing's directory", () => {
     expect(ownedTile("./shots/back.png", { kind: "listing", name: "take-a-hike" })).toBe(
-      "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail",
+      "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1",
     );
   });
 
   it("serves a shared file from common media", () => {
     expect(ownedTile("common-media/chart.png", { kind: "listing-template", name: "tee" })).toBe(
-      "/api/common-media/chart.png/thumbnail",
+      "/api/files/common-media/shop/chart.png?thumbnail=1",
     );
   });
 });

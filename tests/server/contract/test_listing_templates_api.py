@@ -191,16 +191,16 @@ class TestReadAndDelete:
             media=[{"template": "flat-lay-01", "colour": "black"}, "./shots/back.png"],
         )
         _create(client)
-        base = f"/api/listing-templates/{NAME}/media-files"
+        base = f"/api/files/listing-templates/{NAME}"
 
-        thumbnail = client.get(f"{base}/assets/shots/back.png/thumbnail")
-        full = client.get(f"{base}/assets/shots/back.png/file")
+        thumbnail = client.get(f"{base}/assets%2Fshots%2Fback.png?thumbnail=1")
+        full = client.get(f"{base}/assets%2Fshots%2Fback.png")
 
         assert thumbnail.status_code == 200
         assert thumbnail.headers["content-type"] == "image/png"
         assert full.status_code == 200
-        assert client.get(f"{base}/template.yaml/file").status_code == 400
-        assert client.get(f"{base}/assets/gone.png/file").status_code == 404
+        assert client.get(f"{base}/template.yaml").status_code == 400
+        assert client.get(f"{base}/assets%2Fgone.png").status_code == 404
 
 
 class TestPut:

@@ -1,3 +1,4 @@
+import { fileUrl } from "./files";
 import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
@@ -49,10 +50,9 @@ export async function uploadStyleReference(listing: string, file: File): Promise
   return ref;
 }
 
-/** The image `ref` names, the listing's style reference. The server reads `ref` itself, so a
- * fresh upload shows before the listing saves it; `version` makes a replaced file load again. */
-export function styleReferenceUrl(listing: string, ref: string, version = 0): string {
-  const query = new URLSearchParams({ ref });
-  if (version > 0) query.set("v", String(version));
-  return `/api/listings/${encodeURIComponent(listing)}/style-reference?${query.toString()}`;
+/** The image `ref` names, the listing's style reference: the server reads `ref` itself, so a
+ * fresh upload shows before the listing saves it. With no `ref`, the one the listing saved;
+ * `version` makes a replaced file load again. */
+export function styleReferenceUrl(listing: string, ref = "", version = 0): string {
+  return fileUrl("style-references", listing, ref, version > 0 ? { version: String(version) } : {});
 }

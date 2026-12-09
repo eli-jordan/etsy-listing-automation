@@ -185,7 +185,7 @@ class TestListListings:
         assert listed["colour_count"] == 4
         assert listed["status"] == "draft"
         assert listed["section"] is None
-        # The stem `GET /api/listing-designs/{name}/thumbnail` takes, not the ref.
+        # The stem `GET /api/files/designs/shop/{name}` takes, not the ref.
         assert listed["design"] == "take-a-hike"
         # A draft row has no remote ids.
         assert (listed["etsy_listing_id"], listed["printify_product_id"]) == (None, None)
@@ -512,19 +512,9 @@ class TestSupportingEndpoints:
         # `ref` is what a PATCH writes straight into `pricing_plan:`.
         assert listed["tee-basic"]["ref"] == "pricing-plans/tee-basic.yaml"
 
-    def test_serves_a_design_thumbnail(self, client: TestClient) -> None:
-        """Downscaled: a table of full-size PNGs would cost as much as the page."""
+    def test_lists_a_design_by_its_file(self, client: TestClient) -> None:
         listed = by_name(client.get("/api/listing-designs").json())
         assert listed["take-a-hike"]["file"] == "designs/take-a-hike.png"
-        response = client.get("/api/listing-designs/take-a-hike/thumbnail")
-        assert response.status_code == 200
-        assert response.headers["content-type"] == "image/png"
-        with Image.open(BytesIO(response.content)) as img:
-            assert max(img.size) <= 160
-            # RGBA, not RGB: flattening would bake a transparent background
-            # to opaque black instead of letting the tile's CSS show through.
-            assert img.mode == "RGBA"
-        assert client.get("/api/listing-designs/no-such-art/thumbnail").status_code == 404
 
     def test_uploads_a_listing_design_and_lists_it(self, client: TestClient) -> None:
         """The answer is the ref to write into ``design:``, and the new file is

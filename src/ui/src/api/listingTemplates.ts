@@ -1,5 +1,4 @@
 import { client, dataOf } from "./client";
-import { escapedEachSegment } from "./listings";
 import type {
   ListingTemplateDetail,
   ListingTemplateSaveResult,
@@ -28,12 +27,4 @@ export function createListingTemplate(
 ): Promise<ListingTemplateSaveResult> {
   const body = { name, ...sourceQuery(source), ...(document === undefined ? {} : { document }) };
   return dataOf(client.POST("/api/listing-templates", { body }));
-}
-
-export function listingTemplateMediaThumbnailUrl(template: string, path: string): string {
-  return `/api/listing-templates/${encodeURIComponent(template)}/media-files/${escapedEachSegment(path)}/thumbnail`;
-}
-
-export function listingTemplateMediaFileUrl(template: string, path: string): string {
-  return `/api/listing-templates/${encodeURIComponent(template)}/media-files/${escapedEachSegment(path)}/file`;
 }

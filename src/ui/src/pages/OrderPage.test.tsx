@@ -344,7 +344,7 @@ describe("design and versions", () => {
     renderOrderPage();
 
     const design = await screen.findByRole("img", { name: "Candidate A" });
-    expect(design).toHaveAttribute("src", "/api/orders/4271093384/images/versions/v1.png/file");
+    expect(design).toHaveAttribute("src", "/api/files/orders/4271093384/versions%2Fv1.png");
     const mockup = screen.getByRole("img", { name: "Candidate A on the Ivory mockup" });
     const src = new URL(mockup.getAttribute("src") ?? "", "https://app.test");
     expect(src.pathname).toBe("/api/mockup-preview");
@@ -364,7 +364,7 @@ describe("design and versions", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Candidate A · design")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("img")[0]?.getAttribute("src")).toBe(
-      "/api/orders/4271093384/images/versions/v1.png/file",
+      "/api/files/orders/4271093384/versions%2Fv1.png",
     );
     await userEvent.keyboard("{ArrowRight}");
     expect(within(dialog).getByText("Candidate A · Ivory mockup")).toBeInTheDocument();
@@ -590,7 +590,7 @@ describe("the timeline", () => {
     renderOrderPage(orderPage({}, { entries }));
 
     const sent = await screen.findByRole("img", { name: "The photo the buyer sent" });
-    expect(sent.getAttribute("src")).toContain("photo/message-1.jpg");
+    expect(sent.getAttribute("src")).toContain("photo%2Fmessage-1.jpg");
     expect(screen.getByRole("img", { name: "The photo it replaced" })).toBeInTheDocument();
     expect(screen.queryByText("mockup")).toBeNull();
   });
@@ -619,7 +619,7 @@ describe("the timeline", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("The upscaled design")).toBeInTheDocument();
     const shown = within(dialog).getAllByRole("img")[0];
-    expect(shown?.getAttribute("src")).toContain("print/upscaled.png/file");
+    expect(shown?.getAttribute("src")).toMatch(/print%2Fupscaled.png$/);
   });
 
   it("shows messages and the app's steps by day", async () => {
@@ -710,7 +710,7 @@ describe("the timeline", () => {
     const sent = (await screen.findByText("Here is your proof")).closest("li");
     expect(sent?.querySelector("img")).toHaveAttribute(
       "src",
-      expect.stringContaining("versions/v1.png"),
+      expect.stringContaining("versions%2Fv1.png"),
     );
   });
 

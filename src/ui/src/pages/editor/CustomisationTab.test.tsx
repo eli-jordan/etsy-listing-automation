@@ -220,7 +220,7 @@ describe("Style reference", () => {
   it("shows the reference with Replace and Remove, and Remove clears it", () => {
     const { last } = renderTab();
     const img = screen.getByRole("img", { name: "Style reference" });
-    expect(img.getAttribute("src")).toContain("/api/listings/western-pet-tee/style-reference");
+    expect(img.getAttribute("src")).toContain("/api/files/style-references/western-pet-tee/");
     expect(screen.getByText("style-reference.png")).toBeInTheDocument();
     expect(screen.getByText(/No lettering in the image/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();

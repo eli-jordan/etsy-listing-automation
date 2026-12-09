@@ -1,3 +1,4 @@
+import { fileUrl } from "./files";
 import { client, dataOf, formBody, type Widened, withTuples } from "./client";
 import type { components } from "./schema";
 import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
@@ -53,11 +54,6 @@ export function setOrderMockup(receipt: number, mockup: OrderMockup | null): Ord
     : client.PUT("/api/orders/{receipt}/mockup", { ...orderPath(receipt), body: mockup });
 }
 
-/** The listing's style reference, beside the buyer's photo in the Design editor. */
-export function styleReferenceUrl(receipt: number): string {
-  return `/api/orders/${encodeURIComponent(String(receipt))}/style-reference`;
-}
-
 /** **Supply a print file** on an order blocked on its print file: checked at once. */
 export function supplyPrintFile(receipt: number, file: File): OrderAnswer {
   const form = new FormData();
@@ -87,6 +83,5 @@ export function orderImageUrl(
   path: string,
   size: "file" | "thumbnail" = "file",
 ): string {
-  const segments = path.split("/").map(encodeURIComponent).join("/");
-  return `/api/orders/${encodeURIComponent(String(receipt))}/images/${segments}/${size}`;
+  return fileUrl("orders", receipt, path, { thumbnail: size === "thumbnail" });
 }
