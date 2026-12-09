@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Literal
 
 from etsy_listings.core.application.ai.events import (
@@ -25,6 +25,7 @@ from etsy_listings.core.application.ai.events import (
 )
 from etsy_listings.core.application.event_log import EventLog
 from etsy_listings.core.application.job_gate import Ticket
+from etsy_listings.core.clock import utc_now
 
 StopReason = Literal["cancelled", "timeout", "shutdown", "deploy"]
 """Why a run was asked to stop. ``deploy`` is a UI deploy taking the listing
@@ -37,17 +38,13 @@ and SEO. Both share the run's cancellation and time limit."""
 FinishListener = Callable[["AiRun"], None]
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(eq=False)
 class AiRun(EventLog[AnyAiRunEvent]):
     id: str
     listing: str
     draft_brief: bool
     origin: RunOrigin = "manual"
-    created_at: datetime = field(default_factory=_now)
+    created_at: datetime = field(default_factory=utc_now)
     started_at: datetime | None = None
     finished_at: datetime | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
@@ -80,7 +77,7 @@ class AiRun(EventLog[AnyAiRunEvent]):
         with self.condition:
             if self._phase == "queued":
                 self._phase = "running"
-                self.started_at = _now()
+                self.started_at = utc_now()
                 self._ticket = ticket
                 return True
         ticket.release()
@@ -113,7 +110,7 @@ class AiRun(EventLog[AnyAiRunEvent]):
                 return
             self.emit(lambda seq: AiPhaseEvent(seq=seq, phase=phase, message=message))
             self._phase = phase
-            self.finished_at = _now()
+            self.finished_at = utc_now()
         try:
             for listener in self.on_finish:
                 listener(self)

@@ -41,12 +41,6 @@ class MediaChange:
 
 
 @dataclass(frozen=True)
-class StageRun:
-    stage: str
-    reason: str
-
-
-@dataclass(frozen=True)
 class Drift:
     path: str
     last_applied: Any
@@ -259,7 +253,3 @@ class Plan:
     @property
     def has_changes(self) -> bool:
         return any(sp.will_run for sp in self.stage_plans)
-
-    @property
-    def has_drift(self) -> bool:
-        return any(sp.drift for sp in self.stage_plans)

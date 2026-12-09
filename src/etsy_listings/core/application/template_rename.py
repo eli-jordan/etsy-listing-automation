@@ -5,7 +5,6 @@ listing's lock is taken first everywhere else."""
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,9 +20,8 @@ from etsy_listings.core.engine.template_refs import follow_template_rename_locke
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import (
-    REPLACE_ATTEMPTS,
-    REPLACE_BACKOFF_SECONDS,
     read_bytes_retrying,
+    retrying,
     write_yaml_atomic,
 )
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
@@ -100,17 +98,9 @@ def _rename_waiting_out_readers(source: Path, destination: Path) -> None:
     them all the time: the page that asks for a rename has just fetched the
     template's thumbnail and rendered its preview. Those reads lasted 30ms
     at most, and refused one rename in five on the first try. They get the
-    atomic writer's bound, about a second (`_replace` in
-    :mod:`~etsy_listings.core.workspace.atomic`); a file still open after
-    that is held by something else, and is refused."""
-    for _ in range(REPLACE_ATTEMPTS - 1):
-        try:
-            source.rename(destination)
-        except PermissionError:
-            time.sleep(REPLACE_BACKOFF_SECONDS)
-        else:
-            return
-    source.rename(destination)
+    atomic writer's bound, about a second (:func:`~etsy_listings.core.workspace.atomic.retrying`);
+    a file still open after that is held by something else, and is refused."""
+    retrying(lambda: source.rename(destination))
 
 
 def _follow_listing_templates(workspace: Workspace, old: str, new: str, outcome: _Outcome) -> None:

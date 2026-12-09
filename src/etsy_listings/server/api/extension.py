@@ -10,7 +10,6 @@ drift*). Before any build there is nothing to compare, and nothing is refused.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlencode
 
@@ -26,6 +25,7 @@ from etsy_listings.core.application.receipts.panel import Proof
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -79,7 +79,7 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
         app_state.workspace(request),
         report,
         version=built_version(app_state.services(request).extension_dir),
-        at=_now(),
+        at=utc_now(),
     )
 
 
@@ -91,7 +91,7 @@ _NO_ORDER = {404: _NO_RECORD}
 def extension_needs_you(request: Request) -> ExtensionNeedsYou:
     """The orders waiting on the seller, for the toolbar popup's *Waiting on you* list: each
     as the Orders page's *Needs you* group lists it."""
-    waiting = receipts.waiting_on_seller(app_state.workspace(request), now=_now())
+    waiting = receipts.waiting_on_seller(app_state.workspace(request), now=utc_now())
     return ExtensionNeedsYou(
         orders=[
             NeedsYouOrder(
@@ -115,7 +115,7 @@ def extension_order(
     buyer's latest reply. ``message`` is the kind a send button handed off. The custom order
     shows until it ships and the follow-up from then on, unless the hand-off is the other's."""
     workspace = app_state.workspace(request)
-    shown = panel.panel(workspace, receipt, message, now=_now())
+    shown = panel.panel(workspace, receipt, message, now=utc_now())
     if shown is None:
         raise HTTPException(status_code=404, detail=_NO_RECORD)
     return from_object(
@@ -161,7 +161,7 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
         workspace,
         body.receipt,
         body.messages,
-        at=_now(),
+        at=utc_now(),
         conversation_id=body.conversation_id,
         history_complete=body.history_complete,
     )
@@ -197,7 +197,7 @@ async def save_attachment(
         message=message_id,
         url=url,
         image=data,
-        at=_now(),
+        at=utc_now(),
     )
     return AttachmentSaved(status=order.status)
 
@@ -209,14 +209,10 @@ def message_sent(request: Request, body: SentReport) -> Sent:
     (ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent
     and starts the reply clock, a reminder or an answer moves it on, anything else is logged.
     A message the order's status doesn't take is logged with a warning."""
-    sent = reports.record_sent(app_state.workspace(request), body, now=_now())
+    sent = reports.record_sent(app_state.workspace(request), body, now=utc_now())
     if sent is None:
         raise HTTPException(status_code=404, detail=_NO_RECORD)
     return sent
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 router.include_router(checked)

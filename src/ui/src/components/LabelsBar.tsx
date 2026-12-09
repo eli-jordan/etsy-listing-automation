@@ -17,7 +17,7 @@ function Option({ onPick, children }: { onPick: () => void; children: React.Reac
       type="button"
       role="option"
       aria-selected={false}
-      className="label-bar__option"
+      className="flex w-full cursor-pointer items-center justify-start gap-2 rounded-sm [border:none] [background:transparent] px-2 py-[6px] text-left font-body text-[13px] [line-height:normal] font-normal text-text hover:[background:color-mix(in_srgb,var(--color-accent)_12%,transparent)]"
       onClick={onPick}
     >
       {children}
@@ -79,7 +79,7 @@ function AddLabel({
               </Option>
             )}
           </div>
-          {reason && <p className="label-bar__reason">{reason}</p>}
+          {reason && <p className="m-0 px-2 py-[6px] text-sm text-danger-700">{reason}</p>}
         </div>
       )}
     </div>
@@ -123,11 +123,14 @@ export function LabelsBar({
     >
       <span className="text-md font-semibold">Labels</span>
       {saved.map((label) => (
-        <span key={label} className="tag tag-neutral label-bar__chip">
+        <span
+          key={label}
+          className="tag tag-neutral gap-1 border border-divider pr-[4px] text-sm phone:min-h-[40px]"
+        >
           {label}
           <button
             type="button"
-            className="label-bar__remove"
+            className="inline-flex size-[16px] cursor-pointer rounded-pill [border:none] [background:transparent] p-[3px] text-inherit hover:[background:color-mix(in_srgb,var(--color-accent)_20%,transparent)] phone:m-[-6px] phone:size-[44px] phone:p-[15px] [&_svg]:size-full"
             aria-label={`Remove ${label}`}
             onClick={() => onChange(draft.filter((held) => held !== label))}
           >
@@ -149,7 +152,7 @@ export function LabelsBar({
         <button
           ref={addButton}
           type="button"
-          className="label-bar__add"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-dashed border-neutral-500 [background:transparent] px-[10px] py-[3px] font-body text-[12px] [line-height:normal] font-medium text-text hover:not-disabled:border-accent hover:not-disabled:text-accent-700 disabled:cursor-not-allowed disabled:opacity-55 phone:min-h-[40px]"
           disabled={full}
           title={full ? LABEL_CAP_MESSAGE : undefined}
           onClick={() => setAdding(true)}
@@ -157,9 +160,9 @@ export function LabelsBar({
           <PlusIcon className="size-[14px] flex-none" /> Add label
         </button>
       )}
-      {full && <span className="app__meta">{LABEL_CAP_MESSAGE}</span>}
+      {full && <span className="text-md text-ink-soft">{LABEL_CAP_MESSAGE}</span>}
       {failure && (
-        <p className="label-bar__failure" role="alert">
+        <p className="m-0 text-md text-danger-700" role="alert">
           {failure}
         </p>
       )}

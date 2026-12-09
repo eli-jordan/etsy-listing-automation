@@ -89,7 +89,7 @@ def test_the_marigold_toolbar_fits_its_bar_at_desktop_widths(page):
             assert abs(tabs["y"] - picker["y"]) < 8
         else:
             assert 0 <= picker["y"] - (tabs["y"] + tabs["height"]) < 12
-            picker_group = page.locator(".app__preview-bar .design-picker").bounding_box()
+            picker_group = page.locator(".app__preview-bar .test-design").bounding_box()
             assert picker_group is not None
             assert abs(tabs["x"] - picker_group["x"]) < 1
         for control in page.locator(".app__preview-bar > *").all():

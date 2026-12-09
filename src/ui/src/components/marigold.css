@@ -1,17 +1,4 @@
-/* Additions only: the shipped app stylesheet supplies the editor and shell. */
-.mg-frame {
-  min-height: 100vh;
-}
-.mg-frame .app__header {
-  flex-wrap: wrap;
-}
-.mg-frame .app__actions {
-  font-size: var(--text-xs);
-}
-.mg-frame .mg-app {
-  padding: 0;
-  max-width: none;
-}
+/* The Mockup Templates page (App.tsx's `.mg-frame`): rules for every control on it. */
 .mg-frame button:not(:disabled),
 .mg-frame select {
   cursor: pointer;
@@ -42,153 +29,6 @@
   height: 14px;
   flex: none;
 }
-.mg-frame .realism {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-}
-.mg-frame .realism__head .btn-ghost {
-  padding: 0;
-  min-height: 0;
-}
-.mg-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-  background: var(--color-accent-100);
-  color: var(--color-accent-800);
-}
-.mg-status svg {
-  width: 12px;
-  height: 12px;
-}
-.mg-status--ready {
-  background: var(--color-accent-2-200);
-  color: var(--color-accent-2-800);
-}
-.mg-status--failed {
-  background: var(--color-accent-200);
-  color: var(--color-accent-900);
-}
-.mg-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-}
-.mg-frame .realism__pass {
-  gap: var(--space-1);
-}
-.mg-stage {
-  position: relative;
-}
-.mg-stage .quad-editor__overlay {
-  z-index: 2;
-}
-
-.mg-rail-state {
-  display: block;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--color-accent-800);
-  margin-top: var(--space-1);
-}
-.mg-rail-state--ready {
-  color: var(--color-accent-2-800);
-}
-.mg-frame .template-rail__item {
-  align-items: start;
-}
-.mg-frame .template-rail__thumb {
-  width: 48px;
-  height: 58px;
-  object-fit: cover;
-}
-.mg-frame .template-rail__pill {
-  font-size: var(--text-2xs);
-}
-.mg-progress {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  border-block: 1px solid var(--color-divider);
-  padding-block: var(--space-2);
-}
-.mg-progress.mg-rebuild {
-  flex-direction: row;
-  align-items: center;
-  font-size: var(--text-sm);
-}
-.mg-progress .mg-row {
-  font-size: var(--text-xs);
-}
-.mg-progress .mg-row span {
-  font-variant-numeric: tabular-nums;
-}
-.mg-steps {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mg-steps li {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-2xs);
-  color: var(--color-neutral-700);
-}
-.mg-steps li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 14px;
-  left: 6px;
-  height: 7px;
-  border-left: 1px solid var(--color-divider);
-}
-.mg-steps svg {
-  width: 13px;
-  height: 13px;
-}
-.mg-step--done {
-  color: var(--color-accent-2-800) !important;
-}
-.mg-step--active {
-  color: var(--color-accent-800) !important;
-  font-weight: 700;
-}
-.mg-queue {
-  border-top: 1px solid var(--color-divider);
-  padding-top: var(--space-3);
-  margin-top: var(--space-2);
-}
-.mg-queue .mg-row {
-  font-size: var(--text-xs);
-}
-.mg-error {
-  font-size: var(--text-sm);
-  margin: 0;
-  color: var(--color-accent-900);
-}
-.mg-frame .preview-grid__head {
-  flex-wrap: wrap;
-}
-.mg-frame .preview-grid__open {
-  position: relative;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-}
-.mg-frame .quad-editor__labels {
-  z-index: 3;
-}
 @media (max-width: 1100px) {
   .mg-frame .app__workbench {
     grid-template-columns: 175px minmax(0, 1fr);
@@ -206,38 +46,19 @@
   }
 }
 @media (max-width: 600px) {
-  .mg-frame {
-    flex-direction: column;
-  }
   .mg-frame .app__workbench {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mg-frame .template-rail {
-    position: static;
-  }
-  .mg-frame .template-rail__group,
-  .mg-frame .template-rail__filters,
-  .mg-frame .mg-queue {
-    display: none;
-  }
-  .mg-frame .app__actions {
-    margin-left: 0;
-  }
 }
 
-.mg-mask-dock {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font: 12px var(--font-body);
-  background: var(--color-bg);
-}
+/* The brush dock's buttons (MaskToolbar.tsx) are classless, so the app's
+   `button:not([class])` hover and press still reach them. */
 .mg-mask-dock button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 9px;
+  padding: 7px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -252,25 +73,6 @@
   width: 16px;
   height: 16px;
 }
-.mg-mask-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-neutral-700);
-  font-size: var(--text-2xs);
-}
-/* Its own line at the top of the dock, so the controls and Done share one row. */
-.mg-mask-dock .mg-mask-legend {
-  flex-basis: 100%;
-  justify-content: center;
-}
-.mg-mask-legend i {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: rgba(237, 55, 55, 0.38);
-  border: 1px solid #df5050;
-}
 .mg-mask-dock button.mg-mask-done {
   background: var(--color-neutral-900, #38352f);
   color: var(--color-bg);
@@ -282,163 +84,16 @@
 .mg-stage:has(.mg-mask-dock) {
   overflow: visible;
 }
-.mg-mask-dock {
-  position: relative;
-  width: fit-content;
-  max-width: calc(100% - 12px);
-  margin: 8px auto;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  z-index: 8;
-  padding: 7px;
-  border: 1px solid var(--color-divider);
-  border-radius: 10px;
-  box-shadow: 0 4px 16px #30282020;
-}
-.mg-mask-dock button {
-  padding: 7px;
-}
 .mg-mask-dock button[aria-pressed="true"] {
   background: var(--color-accent-100);
   color: var(--color-accent-800);
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
-.mg-mask-divider {
-  flex-shrink: 0;
-  width: 1px;
-  height: 22px;
-  background: var(--color-divider);
-  margin: 0 2px;
-}
-.mg-mask-size {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-}
-.mg-mask-size i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--color-neutral-700);
-}
-.mg-mask-size input {
-  width: 55px;
-  accent-color: var(--color-accent);
-}
 @media (max-width: 600px) {
-  .mg-mask-dock {
-    gap: 2px;
-    padding: 5px;
-  }
   .mg-mask-dock button {
     padding: 7px 6px;
   }
-  .mg-mask-size input {
-    width: 40px;
-  }
 }
-
 .mg-mask-dock button:disabled {
   opacity: 0.35;
-}
-
-/* Production layout: preserve the approved compact design selector and photo aspect ratio. */
-.app__preview-bar .design-picker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.app__preview-bar .design-picker__heading {
-  margin: 0;
-  white-space: nowrap;
-}
-.app__preview-bar .design-picker__select {
-  width: 140px;
-  min-width: 0;
-  padding: 4px;
-  font-size: var(--text-xs);
-}
-.app__preview-bar .design-picker__upload {
-  font-size: var(--text-2xs);
-  margin: 0;
-  white-space: nowrap;
-}
-.app__preview-bar .design-picker__status:empty {
-  display: none;
-}
-.mg-editor-stage .quad-editor__overlay {
-  width: 100%;
-  height: 100%;
-}
-.mg-editor-stage .quad-editor__image {
-  display: block;
-}
-.mg-preparation {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-.mg-preparation select {
-  width: 100%;
-}
-.mg-editor-stage .quad-editor:has([aria-label="Mask drawing area"]) .quad-editor__labels {
-  pointer-events: none;
-}
-@media (max-width: 900px) {
-  .app__preview-bar {
-    flex-wrap: wrap;
-  }
-  .app__preview-bar .design-picker {
-    flex-wrap: wrap;
-  }
-}
-
-.app__preview-bar .design-picker--compact {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  min-width: 0;
-}
-.design-picker--compact .design-picker__select {
-  width: 132px;
-  font-size: var(--text-sm);
-}
-.design-picker--compact .design-picker__upload {
-  white-space: nowrap;
-  font-size: var(--text-2xs);
-}
-.design-picker--compact .design-picker__status:empty {
-  display: none;
-}
-
-.mg-queue-entry {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: 100%;
-  padding: var(--space-2) 0;
-  border: 0;
-  border-radius: 0;
-  border-bottom: 1px solid var(--color-divider);
-  background: transparent;
-  font-family: var(--font-body);
-  font-size: var(--text-xs);
-  text-align: left;
-}
-.mg-progress .mg-row {
-  margin: 0;
-}
-.mg-app .preview-grid > .hint {
-  margin-top: var(--space-3);
 }

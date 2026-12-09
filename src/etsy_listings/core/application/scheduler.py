@@ -13,16 +13,13 @@ from apscheduler.triggers.interval import IntervalTrigger
 from pydantic import BaseModel
 
 from etsy_listings.core.application.job_gate import JobGate
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
@@ -45,7 +42,7 @@ class Scheduler:
         jobs: Sequence[TimedJob],
         *,
         gate: JobGate,
-        clock: Clock = _utc_now,
+        clock: Clock = utc_now,
     ) -> None:
         self._file = workspace.schedule_file()
         self._jobs = tuple(jobs)
