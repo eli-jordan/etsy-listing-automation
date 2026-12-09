@@ -263,49 +263,34 @@
       },
       "AiProviderSettings": {
         "additionalProperties": false,
-        "description": "One provider's preferences for every task.",
+        "description": "One fallback entry for every task: a T3 Code provider instance, its model and the\nmodel's options.",
         "properties": {
-          "effort": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effort"
-          },
           "enabled": {
             "default": true,
             "title": "Enabled",
             "type": "boolean"
           },
           "model": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
           },
           "name": {
-            "enum": [
-              "codex",
-              "claude",
-              "grok"
-            ],
+            "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "object"
           }
         },
         "required": [
-          "name"
+          "name",
+          "model"
         ],
         "title": "AiProviderSettings",
         "type": "object"
@@ -9624,57 +9609,6 @@
         "title": "MessageSource",
         "type": "object"
       },
-      "ModelCatalogs": {
-        "properties": {
-          "cache_seconds": {
-            "default": 1800,
-            "title": "Cache Seconds",
-            "type": "integer"
-          },
-          "providers": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/ProviderCatalog"
-            },
-            "propertyNames": {
-              "enum": [
-                "codex",
-                "claude",
-                "grok"
-              ]
-            },
-            "title": "Providers",
-            "type": "object"
-          }
-        },
-        "title": "ModelCatalogs",
-        "type": "object"
-      },
-      "ModelChoice": {
-        "properties": {
-          "efforts": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Efforts",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "label"
-        ],
-        "title": "ModelChoice",
-        "type": "object"
-      },
       "MultiplePreviewRequest": {
         "additionalProperties": false,
         "properties": {
@@ -12843,39 +12777,6 @@
           "kie_key_set"
         ],
         "title": "ProviderBalances",
-        "type": "object"
-      },
-      "ProviderCatalog": {
-        "properties": {
-          "efforts": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Efforts",
-            "type": "array"
-          },
-          "models": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ModelChoice"
-            },
-            "title": "Models",
-            "type": "array"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
-          }
-        },
-        "title": "ProviderCatalog",
         "type": "object"
       },
       "PublishSnapshot": {
@@ -17708,49 +17609,6 @@
           }
         },
         "summary": "Edit Settings",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/settings/models": {
-      "get": {
-        "operationId": "model_catalogs_api_admin_settings_models_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelCatalogs"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Model Catalogs",
         "tags": [
           "admin"
         ]

@@ -22,7 +22,7 @@ src/etsy_listings/
     preparation/ explicit native runtime and pinned worker; safe prediction files, no model imports on CPU paths
     clients/ printify/ and etsy/ — transport, models, fakes
     garment_shape/ a custom listing's garment on Etsy: facts.py (pure data, which blanks have a shape), cells.py (listing cells), offerings.py (written and read back)
-    ai/ SEO/brief providers (Codex/Claude/Grok), prompts, proposals
+    ai/ SEO/brief tasks (run as T3 Code threads by application/ai/t3_provider.py), prompts, proposals
     market/ market-informed SEO research
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation
@@ -155,7 +155,7 @@ E2E hits the real Printify and Etsy APIs and is excluded by default (`addopts = 
 
 ```
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e
-E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py # full market AI, signed-in local providers
+E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py # full market AI through T3 Code (workspace needs a T3 project)
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_phase3_publish_e2e.py::test_the_full_cycle_from_nothing_to_a_media_complete_draft # the Phase 3 journey alone
 E2E_REAL_T3=1 env -u ETSY_LISTINGS_ROOT uv run pytest -m e2e -s tests/e2e/test_custom_design_real_t3_e2e.py # a custom order's design runs through real T3 Code, fake Kie, real Real-ESRGAN (local only)
 ```

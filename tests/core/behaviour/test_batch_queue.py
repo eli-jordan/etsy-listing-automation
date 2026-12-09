@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry
-from etsy_listings.core.application.ai.runner import AiRunner
+from etsy_listings.core.application.ai.runner import AiRunner, timeout_message
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.batches import (
     Batch,
@@ -383,7 +383,7 @@ def test_a_run_that_outlives_the_limit_becomes_a_failed_row(q: Queue) -> None:
 
     wait_for(lambda: q.states(batch)[0] == "failed")
     row = q.row(batch, 0)
-    assert row.ai_error == "The AI run took longer than 5 minutes, so it was stopped. Try again."
+    assert row.ai_error == timeout_message(5)
     assert q.provider.remaining[0] == ("brief", 60.0)
     assert q.proposals.load("night-hike-club") is None
 

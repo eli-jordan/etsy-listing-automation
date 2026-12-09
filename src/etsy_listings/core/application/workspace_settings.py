@@ -14,7 +14,7 @@ from etsy_listings.core.application.yaml_documents import (
 )
 from etsy_listings.core.config.custom_designs import RETIRED_KEYS
 from etsy_listings.core.config.market_weights import METRICS, MarketWeights
-from etsy_listings.core.config.settings import Settings
+from etsy_listings.core.config.settings import Settings, provider_cli_shaped
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.core.workspace.yaml_source import ITSELF
 
@@ -190,11 +190,13 @@ def _retain_provider_source(
 ) -> None:
     """The API materializes defaults for display, so unchanged preferences
     keep their original spelling and presence, matched by provider name, not
-    position (ADR-0055/0056)."""
+    position (ADR-0055/0056). A row still in the provider-CLI shape is written as
+    its T3 entry."""
     old_ai = raw.get("ai")
     if not isinstance(old_ai, dict) or not isinstance(old_ai.get("providers"), list):
         return
-    source = {row["name"]: row for row in old_ai["providers"]}
+    rows = old_ai["providers"]
+    source = {row["name"]: row for row in rows if not provider_cli_shaped(row)}
     models = {row.name: row for row in original.ai.providers}
     for row, model in zip(candidate["ai"]["providers"], validated.ai.providers, strict=True):
         if model.name in source:
@@ -204,7 +206,7 @@ def _retain_provider_source(
 def _retain_row(
     row: dict[str, Any], source: dict[str, Any], *, before: object, after: object
 ) -> None:
-    for key in ("enabled", "model", "effort"):
+    for key in ("enabled", "model", "options"):
         if getattr(before, key) != getattr(after, key):
             continue
         if key in source:

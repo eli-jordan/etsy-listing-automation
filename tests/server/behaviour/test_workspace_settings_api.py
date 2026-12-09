@@ -84,26 +84,28 @@ def test_invalid_file_names_its_key_instead_of_returning_defaults(
 
 def test_provider_rows_include_omitted_providers_and_save_preferences(client: TestClient) -> None:
     initial = client.get("/api/admin/settings").json()
-    assert [p["name"] for p in initial["providers"]] == ["codex", "claude", "grok"]
+    assert [p["name"] for p in initial["providers"]] == ["codex", "claudeAgent", "cursor"]
+    entry = {"name": "cursor", "model": "old", "options": {"reasoningEffort": "high"}}
     saved = client.patch(
         "/api/admin/settings",
-        json={"providers": [{"name": "grok", "model": "old", "effort": "high"}]},
+        json={"providers": [entry]},
         headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 200
     assert [(p["name"], p["enabled"]) for p in saved.json()["providers"]] == [
-        ("grok", True),
+        ("cursor", True),
         ("codex", False),
-        ("claude", False),
+        ("claudeAgent", False),
     ]
-    assert saved.json()["providers"][0]["model"] == "old"
+    assert saved.json()["providers"][0] == {**entry, "enabled": True}
 
 
 @pytest.mark.parametrize(
     "source",
     [
         b"ai:\n  providers: [{<<: {name: codex}, model: old}]\n",
-        b"ai:\n  providers:\n  - name: codex\n    model: &shared old\n    effort: *shared\n",
+        b"ai:\n  providers:\n  - name: codex\n    model: &shared old\n"
+        b"    options: {effort: *shared}\n",
     ],
 )
 def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
@@ -116,7 +118,7 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
         "/api/admin/settings",
         json={
             "providers": [
-                {"name": "codex", "model": "new", "effort": initial["providers"][0]["effort"]}
+                {"name": "codex", "model": "new", "options": initial["providers"][0]["options"]}
             ]
         },
         headers={"If-Match": initial["revision"]},
@@ -127,23 +129,3 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
     assert "edit" in saved.json()["detail"].lower()
     assert "__root__" in saved.json()["field_errors"]
     assert path.read_bytes() == source
-
-
-def test_model_discovery_reads_and_refreshes_without_changing_settings(client: TestClient) -> None:
-    from etsy_listings.core.ai.discovery import ModelCatalogs
-
-    class Discovery:
-        def __init__(self):
-            self.refreshes = []
-
-        def read(self, *, refresh=False):
-            self.refreshes.append(refresh)
-            return ModelCatalogs()
-
-    discovery = Discovery()
-    client.app.state.services.model_discovery = discovery
-    before = client.get("/api/admin/settings").json()
-    assert client.get("/api/admin/settings/models").status_code == 200
-    assert client.get("/api/admin/settings/models?refresh=true").status_code == 200
-    assert discovery.refreshes == [False, True]
-    assert client.get("/api/admin/settings").json() == before

@@ -37,10 +37,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from etsy_listings.core.ai.errors import (
-    ProviderCancelledError,
-    ProviderGenerationError,
-)
+from etsy_listings.core.ai.errors import ProviderCancelledError, SeoTryAgainError
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
 from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
 from etsy_listings.core.ai.providers import AiProvider
@@ -469,7 +466,7 @@ def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
     _seed_brief_prompt(workspace_root)
     edit_listing(workspace_root, brief="")
     provider = _ready_provider()
-    provider.failures["brief"] = ProviderGenerationError("codex", 1, "not valid json")
+    provider.failures["brief"] = SeoTryAgainError("codex: the response was not valid JSON")
 
     with seo_app([provider]) as page:
         _open_details_tab(page)

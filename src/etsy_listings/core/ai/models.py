@@ -20,12 +20,13 @@ RATIONALE_ENTRIES = 7
 
 @dataclass(frozen=True)
 class ProviderTask:
-    """One unit of work for a provider CLI, saying nothing of which AI feature asked.
-    ``prompt_text`` is complete; only a repair call appends to it (`ai/repair.py`)."""
+    """One unit of work for a provider, saying nothing of which AI feature asked."""
 
     prompt_text: str
     response_schema: Mapping[str, Any]
     design_image: Path
+    title: str = ""
+    """The T3 thread's title, so the seller can tell the runs apart."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ class SeoRequest:
     empty, and not sent, when a search found nothing comparable."""
     custom: CustomListingNote | None = None
     """Set on a custom listing; a stock listing's prompt carries no note."""
+    listing: str = ""
+    """The listing's name, for the T3 thread's title."""
 
 
 @dataclass(frozen=True)
@@ -107,15 +110,18 @@ class ProviderReadiness:
 class RawProviderResult:
     provider: str
     raw_output: str
+    thread_id: str | None = None
+    """The T3 thread the answer came from, where its one repair is sent."""
 
 
 @dataclass(frozen=True)
 class RepairContext:
-    """A provider CLI keeps no session, so the one repair call carries the
-    first call's unparsed output and every reason it failed validation."""
+    """The first answer's unparsed output, every reason it failed validation, and the
+    thread it came from."""
 
     prior_raw_output: str
     reasons: tuple[str, ...]
+    thread_id: str | None = None
 
 
 @dataclass(frozen=True)

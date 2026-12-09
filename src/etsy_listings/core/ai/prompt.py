@@ -86,10 +86,10 @@ RESPONSE_SCHEMA: Final[dict[str, Any]] = {
         "observed_text": {"type": "string"},
     },
 }
-"""The JSON Schema a provider adapter hands to its CLI's structured-output
-option, and the shape `ai/validation.py` hard-validates independently of
-whatever the CLI itself enforced: a schema a provider ignores or only
-partially honours must never reach the UI unchecked."""
+"""The JSON Schema the T3 thread's output must match, and the shape
+`ai/validation.py` hard-validates independently of whatever T3 itself
+enforced: a schema an agent only partially honours must never reach the UI
+unchecked."""
 
 
 def default_seo_prompt_text() -> str:
@@ -214,7 +214,13 @@ def build_seo_task(seller_prompt: str, request: SeoRequest) -> ProviderTask:
         prompt_text=build_prompt(seller_prompt, request),
         response_schema=RESPONSE_SCHEMA,
         design_image=request.design_image,
+        title=task_title(request.listing, "SEO copy"),
     )
+
+
+def task_title(listing: str, task: str) -> str:
+    """The T3 thread's title; empty, T3's own, when the task names no listing."""
+    return f"AI SEO: {listing} · {task}" if listing else ""
 
 
 def build_repair_prompt(reasons: Sequence[str]) -> str:
