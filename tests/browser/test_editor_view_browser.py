@@ -118,7 +118,7 @@ def test_a_reload_keeps_a_file_and_the_files_half_of_the_locator(
 
     title.wait_for(state="visible")
     assert title.inner_text() == "sizing"
-    assert files.get_attribute("aria-pressed") == "true"
+    assert files.get_attribute("aria-selected") == "true"
     _wait_for_picture(page, ".preview-stage__open img")
 
 
