@@ -12,6 +12,8 @@ import httpx
 
 from etsy_listings.core.clients.printify.unofficial_variant_costs import fetch_variant_costs
 
+from tests.support.http import Recorder
+
 REAL_SHAPED_PAYLOAD = {
     "total": 1,
     "data": [
@@ -29,30 +31,22 @@ def _client(handler) -> httpx.Client:
 
 
 def test_request_shape_and_decoration_method_param() -> None:
-    seen: list[httpx.Request] = []
+    seen = Recorder(REAL_SHAPED_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request)
-        return httpx.Response(200, json=REAL_SHAPED_PAYLOAD)
+    fetch_variant_costs(706, 29, decoration_method="dtg", client=_client(seen))
 
-    fetch_variant_costs(706, 29, decoration_method="dtg", client=_client(handler))
-
-    assert len(seen) == 1
-    assert seen[0].url.path.endswith("/blueprints/706/print-providers/29/variants")
-    assert seen[0].url.params["decoration_method"] == "dtg"
+    assert seen.calls == 1
+    assert seen.path.endswith("/blueprints/706/print-providers/29/variants")
+    assert seen.params["decoration_method"] == "dtg"
 
 
 def test_no_authorization_header_is_sent() -> None:
     """Unlike the documented catalog API, this endpoint takes no token --
     confirming that so a future change doesn't accidentally start leaking one."""
-    seen: list[str | None] = []
+    seen = Recorder(REAL_SHAPED_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.headers.get("authorization"))
-        return httpx.Response(200, json=REAL_SHAPED_PAYLOAD)
-
-    fetch_variant_costs(706, 29, client=_client(handler))
-    assert seen == [None]
+    fetch_variant_costs(706, 29, client=_client(seen))
+    assert [r.headers.get("authorization") for r in seen.requests] == [None]
 
 
 def test_decodes_the_real_captured_shape() -> None:
@@ -77,8 +71,5 @@ def test_malformed_json_returns_empty_not_raises() -> None:
 
 
 def test_a_transport_error_returns_empty_not_raises() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("connection refused", request=request)
-
-    result = fetch_variant_costs(706, 29, client=_client(handler))
+    result = fetch_variant_costs(706, 29, client=_client(Recorder(httpx.ConnectError("refused"))))
     assert result == {}

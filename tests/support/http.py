@@ -13,7 +13,11 @@ wait.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qsl
 
 import httpx
 
@@ -26,6 +30,14 @@ from etsy_listings.core.clients.retry import DEFAULT_POLICY, RetryPolicy
 from etsy_listings.core.config.secrets import EtsyAppKey
 
 Handler = Callable[[httpx.Request], httpx.Response]
+
+RESPONSES = Path(__file__).resolve().parents[1] / "fixtures" / "responses"
+
+
+def recorded(name: str) -> Any:
+    """A real response copied into ``tests/fixtures/responses/<name>.json``."""
+    return json.loads((RESPONSES / f"{name}.json").read_text(encoding="utf-8"))
+
 
 INSTANT = RetryPolicy(attempts=2, base_delay=0.0, max_delay=0.0, jitter=0.0)
 """Two attempts, no backoff -- for the tests that count attempts rather than
@@ -84,3 +96,99 @@ def etsy_oauth_client(
         policy=policy,
         sleep=lambda _: None,
     )
+
+
+Reply = httpx.Response | Handler | BaseException | Any
+"""What a :class:`Recorder` answers: a response, a handler, an exception the transport
+raises, or a JSON body for a 200."""
+
+
+class Recorder:
+    """A handler that keeps every request it is sent and answers each with the next of
+    ``replies``, the last repeating. Its properties read the latest request; ``requests``
+    holds them all."""
+
+    def __init__(self, *replies: Reply) -> None:
+        self.replies: Sequence[Reply] = replies or ({},)
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        request.read()
+        self.requests.append(request)
+        reply = self.replies[min(len(self.requests), len(self.replies)) - 1]
+        if isinstance(reply, BaseException):
+            raise reply
+        if isinstance(reply, httpx.Response):
+            return httpx.Response(reply.status_code, headers=reply.headers, content=reply.content)
+        if callable(reply):
+            return reply(request)
+        return httpx.Response(200, json=reply)
+
+    @property
+    def calls(self) -> int:
+        return len(self.requests)
+
+    @property
+    def last(self) -> httpx.Request:
+        assert self.requests, "no request was sent"
+        return self.requests[-1]
+
+    @property
+    def method(self) -> str:
+        return self.last.method
+
+    @property
+    def path(self) -> str:
+        return self.last.url.path
+
+    @property
+    def params(self) -> httpx.QueryParams:
+        return self.last.url.params
+
+    @property
+    def headers(self) -> httpx.Headers:
+        return self.last.headers
+
+    @property
+    def content_type(self) -> str:
+        return self.last.headers.get("content-type", "")
+
+    @property
+    def body(self) -> Any:
+        return request_body(self.last)
+
+    @property
+    def files(self) -> dict[str, tuple[str, str, bytes]]:
+        """The latest multipart body's files: name -> (filename, content type, bytes)."""
+        return {name: value for name, value in _parts(self.last) if isinstance(value, tuple)}
+
+
+def request_body(request: httpx.Request) -> Any:
+    """A body decoded by its content type: JSON, form fields, or a multipart body's
+    non-file fields. Anything else is its text."""
+    content, kind = request.content, request.headers.get("content-type", "")
+    if kind.startswith("application/json"):
+        return json.loads(content)
+    if kind.startswith("application/x-www-form-urlencoded"):
+        return dict(parse_qsl(content.decode(), keep_blank_values=True))
+    if kind.startswith("multipart/form-data"):
+        return {name: value for name, value in _parts(request) if isinstance(value, str)}
+    return content.decode()
+
+
+def _parts(request: httpx.Request) -> list[tuple[str, str | tuple[str, str, bytes]]]:
+    boundary = request.headers["content-type"].split("boundary=")[1].encode()
+    parts: list[tuple[str, str | tuple[str, str, bytes]]] = []
+    for part in request.content.split(b"--" + boundary):
+        if b'name="' not in part:
+            continue
+        head, body = part.split(b"\r\n\r\n", 1)
+        value = body.rsplit(b"\r\n", 1)[0]
+        name = head.split(b'name="')[1].split(b'"')[0].decode()
+        if b"filename=" not in head:
+            parts.append((name, value.decode()))
+            continue
+        filename = head.split(b'filename="')[1].split(b'"')[0].decode()
+        content_type = head.split(b"Content-Type: ")[1].split(b"\r\n")[0].decode()
+        parts.append((name, (filename, content_type, value)))
+    return parts
