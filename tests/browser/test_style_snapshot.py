@@ -186,6 +186,8 @@ def _screens() -> list[Screen]:
                 "hover-row": _hover("table.listings tbody tr"),
                 "hover-button": _hover(".btn-primary"),
                 "row-sheet": _click("button", "More actions for", exact=False),
+                "hover-card": _hover(".listing-hover"),
+                "hover-status": _hover(".status-tag:visible"),
             },
         ),
         Screen(

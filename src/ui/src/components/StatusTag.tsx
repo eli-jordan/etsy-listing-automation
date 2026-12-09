@@ -36,11 +36,17 @@ const EXPLANATIONS: Record<ListingStatus, string> = {
   expired: "Etsy listing expired — renewing can cost money",
 };
 
+/** A badge with its meaning shown on hover or focus, rather than as a native title, which takes a
+ * second to appear and looks like the browser. `status-tag` is the editor head's phone hook. */
+export const STATUS_TAG = "status-tag group/tag relative inline-flex";
+export const STATUS_HINT =
+  "pointer-events-none invisible absolute top-[calc(100%+6px)] left-0 z-[21] w-max max-w-[240px] rounded-sm border border-divider bg-neutral-100 p-[6px_10px] text-[12px] leading-[1.35] font-normal tracking-[0] whitespace-normal text-text normal-case opacity-0 [box-shadow:var(--shadow-md)] [transform:translateY(-3px)] [transition:opacity_0.12s_ease,transform_0.12s_ease] group-focus-within/tag:visible group-focus-within/tag:opacity-100 group-focus-within/tag:[transform:translateY(0)] group-hover/tag:visible group-hover/tag:opacity-100 group-hover/tag:[transform:translateY(0)] phone:right-0 phone:left-auto phone:max-w-[calc(100vw-(2*var(--space-3)))]";
+
 export function StatusTag({ status }: { status: ListingStatus }) {
   return (
-    <span className="status-tag">
+    <span className={STATUS_TAG}>
       <span className={CLASSES[status]}>{LABELS[status]}</span>
-      <span className="status-tag__hint" role="tooltip">
+      <span className={STATUS_HINT} role="tooltip">
         {EXPLANATIONS[status]}
       </span>
     </span>
