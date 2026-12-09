@@ -5155,6 +5155,19 @@ export interface components {
       ok: boolean;
     };
     /**
+     * ColourAssignment
+     * @description ``clean`` is false when assigning the kind will rename the photo
+     *     (ADR-0004: the filename *is* the slugified colour).
+     */
+    ColourAssignment: {
+      /** Clean */
+      clean: boolean;
+      /** Colour */
+      colour: string;
+      /** Filename */
+      filename: string;
+    };
+    /**
      * ColourMatrixPreviewRequest
      * @description A colour-matrix template's preview body. All three preview shapes take
      *     ``labels``: an editor preview names the labels of its
@@ -5219,25 +5232,6 @@ export interface components {
       /** Renderer */
       renderer:
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
-    };
-    /**
-     * ColourReportRow
-     * @description What one photo in a candidate ``colour-matrix`` set will be taken as.
-     *
-     *     Reporting only: the filename is the source of truth, so nothing here
-     *     changes a name.
-     */
-    ColourReportRow: {
-      /**
-       * Clean
-       * @description False when the filename is not already the slug: ``Heather Grey.png``
-       *     yields ``heather-grey``.
-       */
-      clean: boolean;
-      /** Colour */
-      colour: string;
-      /** Filename */
-      filename: string;
     };
     /**
      * CommonCopySummary
@@ -8743,6 +8737,17 @@ export interface components {
         [key: string]: components["schemas"]["BoxPosition"];
       };
     };
+    /** PlacementState */
+    PlacementState: {
+      /** Mask Available */
+      mask_available: boolean;
+      /** Mask Reason */
+      mask_reason: string | null;
+      /** Placement Id */
+      placement_id: string | null;
+      /** Undo Count */
+      undo_count: number;
+    };
     /** PlanDTO */
     PlanDTO: {
       /** Etsy Listing Id */
@@ -8974,17 +8979,6 @@ export interface components {
        */
       waiting_for_backup: boolean;
     };
-    /** PreparationPlacementResponse */
-    PreparationPlacementResponse: {
-      /** Mask Available */
-      mask_available: boolean;
-      /** Mask Reason */
-      mask_reason: string | null;
-      /** Placement Id */
-      placement_id: string | null;
-      /** Undo Count */
-      undo_count: number;
-    };
     /** PreparationResponse */
     PreparationResponse: {
       active_job: components["schemas"]["PreparationJobResponse"] | null;
@@ -8995,7 +8989,7 @@ export interface components {
       main_photo: string;
       maps: components["schemas"]["MapReadinessResponse"];
       /** Placements */
-      placements: components["schemas"]["PreparationPlacementResponse"][];
+      placements: components["schemas"]["PlacementState"][];
       /** Prepared Engine */
       prepared_engine: string | null;
       /** Renderer Settings */
@@ -9761,6 +9755,48 @@ export interface components {
     ReviewedRequest: {
       /** Reviewed */
       reviewed: boolean;
+    };
+    /**
+     * RowReview
+     * @description One unique design on the staging page.
+     */
+    RowReview: {
+      /** Id */
+      id: string;
+      /**
+       * In Batch
+       * @description For an add: the batch's listing already made from these bytes. The row
+       *     is ``invalid``, and Create is refused until it is removed.
+       */
+      in_batch: string | null;
+      /** Message */
+      message: string | null;
+      /** Name */
+      name: string;
+      /** Note */
+      note: string | null;
+      /**
+       * Reuse
+       * @description The ``designs/`` stem with this row's exact bytes, which its listing
+       *     will name instead of writing its own.
+       */
+      reuse: string | null;
+      /**
+       * Sources
+       * @description Every uploaded file with these bytes; more than one is a merge.
+       */
+      sources: string[];
+      /**
+       * State
+       * @description ``ready`` will be created; ``name`` blocks Create until fixed;
+       *     ``invalid`` will not be created and blocks nothing.
+       * @enum {string}
+       */
+      state: "ready" | "name" | "invalid";
+      /** Suggestion */
+      suggestion: string | null;
+      /** Typed */
+      typed: boolean;
     };
     /**
      * RunConflict
@@ -10706,7 +10742,7 @@ export interface components {
       /** Listing Template */
       listing_template: string;
       /** Rows */
-      rows: components["schemas"]["StagingRowDetail"][];
+      rows: components["schemas"]["RowReview"][];
       /**
        * Template Saved At
        * Format: date-time
@@ -10743,48 +10779,6 @@ export interface components {
       message: string;
       /** Remedy */
       remedy: string;
-    };
-    /**
-     * StagingRowDetail
-     * @description One unique design on the staging page.
-     */
-    StagingRowDetail: {
-      /** Id */
-      id: string;
-      /**
-       * In Batch
-       * @description For an add: the batch's listing already made from these bytes. The row
-       *     is ``invalid``, and Create is refused until it is removed.
-       */
-      in_batch?: string | null;
-      /** Message */
-      message: string | null;
-      /** Name */
-      name: string;
-      /** Note */
-      note: string | null;
-      /**
-       * Reuse
-       * @description The ``designs/`` stem with this row's exact bytes, which its listing
-       *     will name instead of writing its own.
-       */
-      reuse: string | null;
-      /**
-       * Sources
-       * @description Every uploaded file with these bytes; more than one is a merge.
-       */
-      sources: string[];
-      /**
-       * State
-       * @description ``ready`` will be created; ``name`` blocks Create until fixed;
-       *     ``invalid`` will not be created and blocks nothing.
-       * @enum {string}
-       */
-      state: "ready" | "name" | "invalid";
-      /** Suggestion */
-      suggestion: string | null;
-      /** Typed */
-      typed: boolean;
     };
     /** StaleBuild */
     StaleBuild: {
@@ -18516,7 +18510,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ColourReportRow"][];
+          "application/json": components["schemas"]["ColourAssignment"][];
         };
       };
       /** @description Validation Error */

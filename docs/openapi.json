@@ -3047,6 +3047,30 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ColourAssignment": {
+        "description": "``clean`` is false when assigning the kind will rename the photo\n(ADR-0004: the filename *is* the slugified colour).",
+        "properties": {
+          "clean": {
+            "title": "Clean",
+            "type": "boolean"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "colour",
+          "clean"
+        ],
+        "title": "ColourAssignment",
+        "type": "object"
+      },
       "ColourMatrixPreviewRequest": {
         "additionalProperties": false,
         "description": "A colour-matrix template's preview body. All three preview shapes take\n``labels``: an editor preview names the labels of its\n``calibration_revision`` with them. None draws them.",
@@ -3202,31 +3226,6 @@
           "renderer"
         ],
         "title": "ColourMatrixTemplate",
-        "type": "object"
-      },
-      "ColourReportRow": {
-        "description": "What one photo in a candidate ``colour-matrix`` set will be taken as.\n\nReporting only: the filename is the source of truth, so nothing here\nchanges a name.",
-        "properties": {
-          "clean": {
-            "description": "False when the filename is not already the slug: ``Heather Grey.png``\nyields ``heather-grey``.",
-            "title": "Clean",
-            "type": "boolean"
-          },
-          "colour": {
-            "title": "Colour",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          }
-        },
-        "required": [
-          "filename",
-          "colour",
-          "clean"
-        ],
-        "title": "ColourReportRow",
         "type": "object"
       },
       "CommonCopySummary": {
@@ -11405,6 +11404,48 @@
         "title": "PlacementPositions",
         "type": "object"
       },
+      "PlacementState": {
+        "properties": {
+          "mask_available": {
+            "title": "Mask Available",
+            "type": "boolean"
+          },
+          "mask_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Reason"
+          },
+          "placement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placement Id"
+          },
+          "undo_count": {
+            "title": "Undo Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "placement_id",
+          "mask_available",
+          "mask_reason",
+          "undo_count"
+        ],
+        "title": "PlacementState",
+        "type": "object"
+      },
       "PlanDTO": {
         "properties": {
           "etsy_listing_id": {
@@ -11933,48 +11974,6 @@
         "title": "PreparationJobResponse",
         "type": "object"
       },
-      "PreparationPlacementResponse": {
-        "properties": {
-          "mask_available": {
-            "title": "Mask Available",
-            "type": "boolean"
-          },
-          "mask_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mask Reason"
-          },
-          "placement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Placement Id"
-          },
-          "undo_count": {
-            "title": "Undo Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "placement_id",
-          "mask_available",
-          "mask_reason",
-          "undo_count"
-        ],
-        "title": "PreparationPlacementResponse",
-        "type": "object"
-      },
       "PreparationResponse": {
         "properties": {
           "active_job": {
@@ -12010,7 +12009,7 @@
           },
           "placements": {
             "items": {
-              "$ref": "#/components/schemas/PreparationPlacementResponse"
+              "$ref": "#/components/schemas/PlacementState"
             },
             "title": "Placements",
             "type": "array"
@@ -13723,6 +13722,112 @@
           "reviewed"
         ],
         "title": "ReviewedRequest",
+        "type": "object"
+      },
+      "RowReview": {
+        "description": "One unique design on the staging page.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
+            "title": "In Batch"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
+            "title": "Reuse"
+          },
+          "sources": {
+            "description": "Every uploaded file with these bytes; more than one is a merge.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
+            "enum": [
+              "ready",
+              "name",
+              "invalid"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "typed": {
+            "title": "Typed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sources",
+          "name",
+          "typed",
+          "state",
+          "message",
+          "note",
+          "suggestion",
+          "reuse",
+          "in_batch"
+        ],
+        "title": "RowReview",
         "type": "object"
       },
       "RunConflict": {
@@ -15945,7 +16050,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/StagingRowDetail"
+              "$ref": "#/components/schemas/RowReview"
             },
             "title": "Rows",
             "type": "array"
@@ -16020,111 +16125,6 @@
           "remedy"
         ],
         "title": "StagingRefusal",
-        "type": "object"
-      },
-      "StagingRowDetail": {
-        "description": "One unique design on the staging page.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "in_batch": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
-            "title": "In Batch"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "reuse": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
-            "title": "Reuse"
-          },
-          "sources": {
-            "description": "Every uploaded file with these bytes; more than one is a merge.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "state": {
-            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
-            "enum": [
-              "ready",
-              "name",
-              "invalid"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "suggestion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggestion"
-          },
-          "typed": {
-            "title": "Typed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "sources",
-          "name",
-          "typed",
-          "state",
-          "message",
-          "note",
-          "suggestion",
-          "reuse"
-        ],
-        "title": "StagingRowDetail",
         "type": "object"
       },
       "StaleBuild": {
@@ -27546,7 +27546,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ColourReportRow"
+                    "$ref": "#/components/schemas/ColourAssignment"
                   },
                   "title": "Response Colour Report Api Templates  Name  Colour Report Get",
                   "type": "array"

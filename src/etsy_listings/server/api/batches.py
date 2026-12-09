@@ -44,7 +44,6 @@ from etsy_listings.server.api.schemas import (
     StagingDetail,
     StagingPatch,
     StagingRefusal,
-    StagingRowDetail,
     WorkflowStep,
 )
 from etsy_listings.server.api.thumbnails import thumbnail_response
@@ -72,21 +71,7 @@ def _staging_detail(request: Request, session: StagingSession) -> StagingDetail:
         label=session.label,
         template_saved_at=session.template_saved_at,
         expires_at=session.expires_at,
-        rows=[
-            StagingRowDetail(
-                id=row.id,
-                sources=row.sources,
-                name=row.name,
-                typed=row.typed,
-                state=row.state,
-                message=row.message,
-                note=row.note,
-                suggestion=row.suggestion,
-                reuse=row.reuse,
-                in_batch=row.in_batch,
-            )
-            for row in reviewed.rows
-        ],
+        rows=reviewed.rows,
         ignored=session.ignored,
     )
 

@@ -2,7 +2,7 @@ import { api, detailMessage, formBody } from "./client";
 import type { components } from "./schema";
 
 export type StagingDetail = components["schemas"]["StagingDetail"];
-export type StagingRow = components["schemas"]["StagingRowDetail"];
+export type StagingRow = components["schemas"]["RowReview"];
 export type StagingPatch = components["schemas"]["StagingPatch"];
 export type StagingRefusal = components["schemas"]["StagingRefusal"];
 export type BatchDetail = components["schemas"]["BatchDetail"];

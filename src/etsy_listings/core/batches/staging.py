@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO, Literal
 
+from pydantic import with_config
+
 from etsy_listings.core.batches import archive as archive_file
 from etsy_listings.core.batches.archive import PNG_MAGIC, ArchiveRefusedError
 from etsy_listings.core.batches.naming import allocate
@@ -25,6 +27,7 @@ from etsy_listings.core.config.listing_validation import check_design_resolution
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.listing_templates import FrozenListingTemplate
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.atomic import read_bytes_retrying
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.workspace import Workspace
@@ -350,18 +353,27 @@ RowState = Literal["ready", "name", "invalid"]
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class RowReview:
+    """One unique design on the staging page."""
+
     id: str
     sources: list[str]
+    """Every uploaded file with these bytes; more than one is a merge."""
     name: str
     typed: bool
     state: RowState
+    """``ready`` will be created; ``name`` blocks Create until fixed;
+    ``invalid`` will not be created and blocks nothing."""
     message: str | None = None
     note: str | None = None
     suggestion: str | None = None
     reuse: str | None = None
+    """The ``designs/`` stem with this row's exact bytes, which its listing
+    will name instead of writing its own."""
     in_batch: str | None = None
-    """For an add: the listing of the target batch already made from these bytes."""
+    """For an add: the batch's listing already made from these bytes. The row
+    is ``invalid``, and Create is refused until it is removed."""
 
 
 @dataclass(frozen=True)

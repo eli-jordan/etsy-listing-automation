@@ -30,10 +30,12 @@ from etsy_listings.core.application.deploy.events import (
 )
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
+from etsy_listings.core.application.preparation_views import PlacementState
 from etsy_listings.core.application.receipts.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
+from etsy_listings.core.batches.staging import RowReview
 from etsy_listings.core.config.custom_designs import (
     CustomDesignsSettings,
     DesignBudgetSettings,
@@ -156,20 +158,6 @@ class PositionedListingResponse(ApiModel):
 
     listing: str
     placements: list[str]
-
-
-class ColourReportRow(ApiModel):
-    """What one photo in a candidate ``colour-matrix`` set will be taken as.
-
-    Reporting only: the filename is the source of truth, so nothing here
-    changes a name.
-    """
-
-    filename: str
-    colour: str
-    clean: bool
-    """False when the filename is not already the slug: ``Heather Grey.png``
-    yields ``heather-grey``."""
 
 
 class ColourMatrixPreviewRequest(ApiModel):
@@ -552,28 +540,6 @@ class CreateListingTemplateRequest(ApiModel):
         return self
 
 
-class StagingRowDetail(ApiModel):
-    """One unique design on the staging page."""
-
-    id: str
-    sources: list[str]
-    """Every uploaded file with these bytes; more than one is a merge."""
-    name: str
-    typed: bool
-    state: Literal["ready", "name", "invalid"]
-    """``ready`` will be created; ``name`` blocks Create until fixed;
-    ``invalid`` will not be created and blocks nothing."""
-    message: str | None
-    note: str | None
-    suggestion: str | None
-    reuse: str | None
-    """The ``designs/`` stem with this row's exact bytes, which its listing
-    will name instead of writing its own."""
-    in_batch: str | None = None
-    """For an add: the batch's listing already made from these bytes. The row
-    is ``invalid``, and Create is refused until it is removed."""
-
-
 class StagingDetail(ApiModel):
     id: str
     listing_template: str
@@ -581,7 +547,7 @@ class StagingDetail(ApiModel):
     template_saved_at: datetime
     """When the frozen listing template was last saved."""
     expires_at: datetime
-    rows: list[StagingRowDetail]
+    rows: list[RowReview]
     ignored: list[str]
     """A ZIP's files that are not PNGs, by their path in it."""
     ai_blocked: AiReadinessBlock | None = None
@@ -908,13 +874,6 @@ class MapReadinessResponse(ApiModel):
     can_render: bool
 
 
-class PreparationPlacementResponse(ApiModel):
-    placement_id: str | None
-    mask_available: bool
-    mask_reason: str | None
-    undo_count: int
-
-
 class PreparationJobResponse(ApiModel):
     config_revision: str
     id: str
@@ -939,7 +898,7 @@ class PreparationResponse(ApiModel):
     config_revision: str
     main_photo: str
     maps: MapReadinessResponse
-    placements: list[PreparationPlacementResponse]
+    placements: list[PlacementState]
     active_job: PreparationJobResponse | None
     latest_job: PreparationJobResponse | None
     renderer_settings: dict[str, Any]
