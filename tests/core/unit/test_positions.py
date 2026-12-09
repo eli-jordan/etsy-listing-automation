@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.render.config import BoundingBox
-from etsy_listings.core.render.positions import Pose, compose, decompose
+from etsy_listings.core.render.positions import Pose, compose, decompose, padded_box
 
 BOX = TypeAdapter(BoundingBox).validate_python(
     [
@@ -137,8 +137,6 @@ def _inside(quad: BoundingBox, points: list[tuple[float, float]]) -> bool:
 
 @pytest.mark.parametrize("box", [BOX, FLAT])
 def test_the_padded_box_holds_every_pose_the_limits_allow(box: BoundingBox) -> None:
-    from etsy_listings.core.render.positions import padded_box
-
     limits = TemplatePositionLimits.model_validate(
         {"scale": {"min": 0.8, "max": 1.1}, "offset": 0.1, "rotation": 15}
     )
@@ -172,8 +170,6 @@ def test_the_padded_box_holds_every_pose_the_limits_allow(box: BoundingBox) -> N
 
 
 def test_narrower_limits_pad_less() -> None:
-    from etsy_listings.core.render.positions import padded_box
-
     wide = TemplatePositionLimits.model_validate({"offset": 0.2, "rotation": 30})
     narrow = TemplatePositionLimits.model_validate(
         {"scale": {"min": 0.9, "max": 1.0}, "offset": 0.05, "rotation": 5}

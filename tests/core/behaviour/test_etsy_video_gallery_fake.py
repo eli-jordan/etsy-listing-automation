@@ -11,8 +11,16 @@ Manager on 2026-09-25.
 
 from __future__ import annotations
 
+import pytest
+
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient, GallerySlot
-from etsy_listings.core.clients.etsy.listings import ImageUpload
+from etsy_listings.core.clients.etsy.listings import (
+    ImageUpload,
+    VideoBudgetExhaustedError,
+    VideoSlotsFullError,
+)
+from etsy_listings.core.clients.etsy.models import VariationImageLink
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 
 SHOP_ID = 67961328
 LISTING_ID = 4582417670
@@ -183,9 +191,6 @@ def test_a_move_by_re_attaching_sends_no_bytes() -> None:
 
 def test_a_video_id_in_image_ids_is_refused_and_changes_nothing() -> None:
     """Measured: `400` "That ListingImage does not exist", nothing changed."""
-    import pytest
-
-    from etsy_listings.core.clients.etsy.transport import EtsyApiError
 
     probe = _row_1()
     ids = [probe.images["1"], probe.videos["B"], probe.images["2"]]
@@ -204,8 +209,6 @@ def test_detaching_an_image_deletes_its_swatch_link_for_good() -> None:
     """Measured on duke: cut `image_ids` to one image and restore all five,
     and only the survivor's link is left. Restoring an image restores nothing
     else -- which is why the stage re-asserts swatches after every cut."""
-    from etsy_listings.core.clients.etsy.models import VariationImageLink
-
     probe = Probe()
     for label in "123":
         probe.image(label)
@@ -235,9 +238,6 @@ class Clock:
 
 
 def test_a_third_active_video_is_refused_with_409() -> None:
-    import pytest
-
-    from etsy_listings.core.clients.etsy.listings import VideoSlotsFullError
 
     probe = Probe()
     probe.image("1")
@@ -254,9 +254,6 @@ def test_a_third_active_video_is_refused_with_409() -> None:
 def test_the_eleventh_association_in_a_day_is_refused_with_400_on_an_empty_listing() -> None:
     """Measured on duke: re-attaches count as uploads do, and the refusal
     comes with no video on the listing at all."""
-    import pytest
-
-    from etsy_listings.core.clients.etsy.listings import VideoBudgetExhaustedError
 
     probe = Probe(FakeEtsyListingClient(clock=Clock()))
     probe.image("1")
@@ -274,9 +271,6 @@ def test_the_eleventh_association_in_a_day_is_refused_with_400_on_an_empty_listi
 
 
 def test_the_budget_is_per_listing_and_frees_up_after_24_hours() -> None:
-    import pytest
-
-    from etsy_listings.core.clients.etsy.listings import VideoBudgetExhaustedError
 
     clock = Clock()
     probe = Probe(FakeEtsyListingClient(clock=clock))
@@ -364,8 +358,6 @@ def test_a_seeded_active_video_is_placed_like_an_attach_without_spending_budget(
 def test_what_decision_9_did_not_measure_is_refused_rather_than_guessed() -> None:
     """A stage that comes to depend on one of these finds out here, not
     against a real listing."""
-    import pytest
-
     probe = Probe()
     probe.image("1")
     probe.video("A")
@@ -380,8 +372,6 @@ def test_what_decision_9_did_not_measure_is_refused_rather_than_guessed() -> Non
 
 
 def test_a_file_that_is_neither_mp4_nor_mov_is_refused_as_the_real_client_refuses_it() -> None:
-    import pytest
-
     probe = Probe()
     probe.image("1")
 

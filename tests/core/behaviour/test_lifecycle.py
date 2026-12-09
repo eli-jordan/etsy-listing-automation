@@ -17,6 +17,7 @@ from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ReturnPolicy, ShippingProfile
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
 from etsy_listings.core.config.listing_validation import DELETED_ON_PUBLISHED, RETIRED_ON_NEVER_LIVE
+from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.run import apply_listings, plan_listings
@@ -267,9 +268,6 @@ class TestRetract:
 
 class TestEtsyStateWrites:
     def _apply_etsy(self, root: Path, etsy: FakeEtsyListingClient, lock: Lockfile) -> Lockfile:
-        from etsy_listings.core.engine.apply import execute
-        from etsy_listings.core.engine.plan import build_plan
-
         ctx = a_context(root, etsy=etsy)
         planned = build_plan(ctx, LISTING, lock, [EtsyListingStage()])
         return execute(ctx, planned, lock)

@@ -25,6 +25,7 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import PlannedRun, StageState
 from etsy_listings.core.engine.run import apply_listings
 from etsy_listings.core.engine.stage import Stage, StageApplyResult
+from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.errors import INTERNAL_ERROR_MESSAGE, UserFacingError
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -180,8 +181,6 @@ def test_execute_without_an_event_sink_still_runs(workspace_root: Path) -> None:
 
 
 def test_apply_listings_threads_the_event_sink_into_execute(workspace_root: Path) -> None:
-    from etsy_listings.core.engine.stages.render import RenderStage
-
     events: list[EngineRunEvent] = []
     apply_listings(
         a_context(workspace_root),

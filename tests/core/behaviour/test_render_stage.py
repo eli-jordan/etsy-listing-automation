@@ -11,6 +11,7 @@ import pytest
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.stages import STAGES
+from etsy_listings.core.render.config import load_template_config
 from etsy_listings.core.workspace.calibration import CalibrationStore
 from etsy_listings.core.workspace.template_state import template_state
 
@@ -175,8 +176,6 @@ def test_replacing_any_colours_photo_triggers_a_rerender(workspace_root: Path, c
 def test_marigold_configuration_blocks_plan_without_photo_warp_fallback(
     workspace_root: Path,
 ) -> None:
-    from etsy_listings.core.render.config import load_template_config
-
     ctx = a_context(workspace_root)
     saved = template_state(ctx.workspace, "flat-lay-01").require()
     CalibrationStore(ctx.workspace).write_config(

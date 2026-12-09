@@ -3,7 +3,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from etsy_listings.core.preparation.numerics import EvidenceIdentity, evidence_covers, plan_crop
+from etsy_listings.core.preparation.numerics import (
+    Cooperation,
+    Crop,
+    Evidence,
+    EvidenceIdentity,
+    Placement,
+    evidence_covers,
+    plan_crop,
+    prepare,
+    propose_mask,
+)
 
 
 def test_crop_expands_each_side_rounds_outward_and_records_pixel_transform() -> None:
@@ -31,13 +41,6 @@ def test_evidence_reuse_requires_exact_identity_and_the_full_clipped_margin() ->
 
 
 def test_flat_cloth_preparation_bakes_pixel_centres_and_the_saved_mask() -> None:
-    from etsy_listings.core.preparation.numerics import (
-        Cooperation,
-        Evidence,
-        Placement,
-        prepare,
-    )
-
     size = (64, 64)
     box = np.array([[10, 10], [53, 10], [53, 53], [10, 53]], np.float32)
     normals = np.zeros((64, 64, 3), np.float32)
@@ -71,8 +74,6 @@ def test_flat_cloth_preparation_bakes_pixel_centres_and_the_saved_mask() -> None
 
 
 def test_automatic_mask_proposes_cloth_and_excludes_background_deterministically() -> None:
-    from etsy_listings.core.preparation.numerics import propose_mask
-
     base = np.full((96, 96, 3), [40, 150, 40], np.uint8)
     base[20:76, 20:76] = [170, 40, 40]
     box = np.array([[30, 30], [65, 30], [65, 65], [30, 65]], np.float32)
@@ -84,8 +85,6 @@ def test_automatic_mask_proposes_cloth_and_excludes_background_deterministically
 
 
 def test_prediction_resize_and_padding_preserve_half_pixel_photo_centres() -> None:
-    from etsy_listings.core.preparation.numerics import Crop
-
     crop = Crop((10, 20, 30, 30), (50, 50), (20, 10), (1, 1, -10, -20))
     resized = crop.resized((42, 22), padding=(1, 1, 1, 1))
     assert resized.rectangle == crop.rectangle
@@ -95,12 +94,6 @@ def test_prediction_resize_and_padding_preserve_half_pixel_photo_centres() -> No
 
 
 def test_folded_normals_and_depth_fit_a_nonplanar_material_field() -> None:
-    from etsy_listings.core.preparation.numerics import (
-        Evidence,
-        Placement,
-        prepare,
-    )
-
     _yy, xx = np.mgrid[:64, :64].astype(np.float32)
     slope = 0.6 * np.cos(xx / 64 * 2 * np.pi)
     normals = np.stack([-slope, np.zeros_like(slope), np.ones_like(slope)], -1)
@@ -126,13 +119,6 @@ def test_folded_normals_and_depth_fit_a_nonplanar_material_field() -> None:
 
 
 def test_cpu_cancellation_stops_at_the_requested_phase_without_baking() -> None:
-    from etsy_listings.core.preparation.numerics import (
-        Cooperation,
-        Evidence,
-        Placement,
-        prepare,
-    )
-
     box = np.array([[10, 10], [53, 10], [53, 53], [10, 53]], np.float32)
     normals = np.zeros((64, 64, 3), np.float32)
     normals[..., 2] = 1
@@ -180,13 +166,6 @@ def test_crop_refuses_degenerate_nonfinite_or_outside_placements(box, size) -> N
 
 @pytest.mark.parametrize("stop_phase", ["fitting", "flattening"])
 def test_cpu_cooperation_can_interrupt_a_solver_before_the_next_durable_phase(stop_phase):
-    from etsy_listings.core.preparation.numerics import (
-        Cooperation,
-        Evidence,
-        Placement,
-        prepare,
-    )
-
     box = np.array([[10, 10], [53, 10], [53, 53], [10, 53]], np.float32)
     normals = np.zeros((64, 64, 3), np.float32)
     normals[..., 2] = 1

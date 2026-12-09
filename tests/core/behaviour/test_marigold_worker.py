@@ -1,16 +1,24 @@
+import json
+import subprocess
 import sys
 import threading
+from contextlib import contextmanager
 
 import pytest
+from PIL import Image
 
-from etsy_listings.core.preparation.worker_client import InferenceCall, WarmWorker, Worker
+from etsy_listings.core.preparation.worker_client import (
+    InferenceCall,
+    WarmWorker,
+    Worker,
+    WorkerError,
+)
 
-from tests.support.gates import GATE_TIMEOUT
+from tests.support.gates import GATE_TIMEOUT, Gate, workers
+from tests.support.marigold import capabilities_document, controlled_worker, wait_until, worker_pids
 
 
 def test_worker_handshake_drains_stderr_independently(tmp_path):
-    from tests.support.marigold import capabilities_document
-
     script = tmp_path / "worker.py"
     script.write_text(
         f"""import json, sys
@@ -36,10 +44,6 @@ for line in sys.stdin:
 
 
 def test_cancellation_completes_active_call_and_retains_valid_evidence(tmp_path):
-    from PIL import Image
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with Worker(
@@ -84,12 +88,6 @@ def test_cancellation_completes_active_call_and_retains_valid_evidence(tmp_path)
 
 
 def test_worker_refuses_a_second_call_instead_of_queuing_after_cancellation(tmp_path):
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     started = threading.Event()
@@ -130,11 +128,6 @@ def test_worker_refuses_a_second_call_instead_of_queuing_after_cancellation(tmp_
 
 
 def test_idle_exit_restarts_on_next_call_without_failed_attempt(tmp_path):
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WarmWorker
-
-    from tests.support.marigold import controlled_worker, wait_until, worker_pids
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with WarmWorker(
@@ -171,10 +164,6 @@ def test_idle_exit_restarts_on_next_call_without_failed_attempt(tmp_path):
 
 
 def test_worker_protocol_rejects_unsafe_paths_and_malformed_requests(tmp_path):
-    import json
-    import subprocess
-
-    from tests.support.marigold import controlled_worker
 
     requests = [
         {"protocol": 1, "type": "hello", "request_id": "hello"},
@@ -209,12 +198,6 @@ def test_worker_protocol_rejects_unsafe_paths_and_malformed_requests(tmp_path):
 
 
 def test_watchdog_fails_without_publishing_partial_artifact(tmp_path):
-    import pytest
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.marigold import controlled_worker
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with Worker(
@@ -239,14 +222,6 @@ def test_watchdog_fails_without_publishing_partial_artifact(tmp_path):
 
 @pytest.mark.parametrize("adapter", [Worker, WarmWorker])
 def test_dispatch_guard_refuses_cancelled_call_and_allows_later_retry(tmp_path, adapter):
-    from contextlib import contextmanager
-
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import Gate, workers
-    from tests.support.marigold import controlled_worker
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     dispatch = Gate("the dispatch guard")
@@ -296,14 +271,6 @@ def test_dispatch_guard_refuses_cancelled_call_and_allows_later_retry(tmp_path, 
 
 
 def test_warm_startup_cancellation_is_rechecked_before_dispatch(tmp_path):
-    from contextlib import contextmanager
-
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker, wait_until
 
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     command = controlled_worker(tmp_path)

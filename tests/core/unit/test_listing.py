@@ -7,6 +7,7 @@ import yaml
 from pydantic import ValidationError
 
 from etsy_listings.core.config.description import DescriptionConfig
+from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import (
     EMPTY_DRAFT,
     EtsyListingConfig,
@@ -263,15 +264,11 @@ def test_rejects_more_than_thirteen_tags() -> None:
 
 
 def test_load_missing_file_raises_actionable_error(tmp_path: Path) -> None:
-    from etsy_listings.core.config.errors import ConfigLoadError
-
     with pytest.raises(ConfigLoadError, match="not found"):
         Listing.load(tmp_path / "missing.yaml", currency="NOK")
 
 
 def test_load_wraps_validation_error_with_path(tmp_path: Path) -> None:
-    from etsy_listings.core.config.errors import ConfigLoadError
-
     bad_path = tmp_path / "listing.yaml"
     bad_path.write_text(yaml.safe_dump({**BASE, "prices": {"S": 349}}))
     with pytest.raises(ConfigLoadError) as exc_info:
