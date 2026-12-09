@@ -61,7 +61,7 @@ def test_impact_names_positioned_templates_only_when_the_limits_widen(workspace:
 def _save(client: TestClient, limits: dict[str, object]) -> None:
     revision = client.get(SETTINGS).json()["revision"]
     response = client.patch(
-        SETTINGS, json={"revision": revision, "changes": {"template_positions": limits}}
+        SETTINGS, json={"template_positions": limits}, headers={"If-Match": revision}
     )
     assert response.status_code == 200, response.text
 

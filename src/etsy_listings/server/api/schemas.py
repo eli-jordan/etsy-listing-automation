@@ -986,11 +986,6 @@ class ShopChanges(ApiModel):
     preferred_print_provider: str | None = None
 
 
-class ShopPatchRequest(ApiModel):
-    revision: str
-    changes: ShopChanges
-
-
 class ProcessingTime(ApiModel):
     """In business days."""
 
@@ -1082,11 +1077,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
     notifications: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class WorkspaceSettingsPatch(ApiModel):
-    revision: str
-    changes: WorkspaceSettingsChanges
 
 
 class BackupRefusal(ApiModel):

@@ -128,7 +128,7 @@ it("shows a refused limit next to the limits, naming the key", async () => {
   save.mockResolvedValue({
     kind: "refused",
     message: "refused",
-    fieldErrors: { "ai.run_limit_minutes": "must be at least 30" },
+    fieldErrors: { run_limit_minutes: "must be at least 30" },
   });
   const { section, run } = await open();
 
@@ -136,6 +136,6 @@ it("shows a refused limit next to the limits, naming the key", async () => {
   fireEvent.pointerUp(run);
 
   expect(await within(section).findByRole("alert")).toHaveTextContent(
-    "ai.run_limit_minutes: must be at least 30",
+    "run_limit_minutes: must be at least 30",
   );
 });

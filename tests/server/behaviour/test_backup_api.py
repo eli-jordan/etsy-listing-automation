@@ -212,7 +212,7 @@ backup:
 
 def _save(client: TestClient, **changes: object) -> Any:
     revision = _ok(client.get("/api/admin/settings"))["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_a_setup_save_keeps_the_comments_and_creates_an_added_destination(

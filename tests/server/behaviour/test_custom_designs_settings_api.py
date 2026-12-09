@@ -18,7 +18,7 @@ def client(workspace_root: Path) -> TestClient:
 
 def _save(client: TestClient, changes: dict[str, object]) -> Response:
     revision = client.get("/api/admin/settings").json()["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_the_section_reads_with_its_defaults_and_the_processing_time(client: TestClient) -> None:

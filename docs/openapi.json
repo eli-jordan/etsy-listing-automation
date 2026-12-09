@@ -15119,23 +15119,6 @@
         "title": "ShopLookups",
         "type": "object"
       },
-      "ShopPatchRequest": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/ShopChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "ShopPatchRequest",
-        "type": "object"
-      },
       "ShopSettingsResponse": {
         "properties": {
           "currency": {
@@ -17224,23 +17207,6 @@
         "title": "WorkspaceSettingsChanges",
         "type": "object"
       },
-      "WorkspaceSettingsPatch": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/WorkspaceSettingsChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "WorkspaceSettingsPatch",
-        "type": "object"
-      },
       "WorkspaceSettingsResponse": {
         "properties": {
           "backup": {
@@ -17483,13 +17449,24 @@
         ]
       },
       "patch": {
-        "description": "Save ``changes`` against ``revision``. Coverage jobs the save queues\nrun after the response.",
+        "description": "Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``\nwhile there is no file). Coverage jobs the save queues run after the response.",
         "operationId": "edit_settings_api_admin_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkspaceSettingsPatch"
+                "$ref": "#/components/schemas/WorkspaceSettingsChanges"
               }
             }
           },
@@ -17514,7 +17491,7 @@
                 }
               }
             },
-            "description": "The file changed since `revision`"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
@@ -17705,12 +17682,24 @@
         ]
       },
       "patch": {
+        "description": "Merge the fields sent into shop.yaml against the ``If-Match`` revision.",
         "operationId": "edit_shop_api_admin_shop_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShopPatchRequest"
+                "$ref": "#/components/schemas/ShopChanges"
               }
             }
           },
@@ -17735,7 +17724,7 @@
                 }
               }
             },
-            "description": "The file changed since `revision`"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
