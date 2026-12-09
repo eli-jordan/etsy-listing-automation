@@ -1,7 +1,7 @@
-import { type ReactNode, useCallback, useState } from "react";
-import { useResource } from "../../hooks/useResource";
+import { type ReactNode, useState } from "react";
 import { styleReferenceUrl } from "../../api/customListings";
 import { listSamples, type Sample } from "../../api/samples";
+import { keepWhile, useData } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { TurnOffDialog } from "./DesignSource";
 import { EMPTY_CUSTOM, keptSetup, type SetupCounts } from "./perOrder";
@@ -25,15 +25,16 @@ export interface PerOrder {
 /** The listing's samples while it designs per order, fetched again whenever `tab` changes,
  * since the Customisation tab adds and generates them; `null` until they load. */
 function useListingSamples(name: string, custom: boolean, tab: string): Sample[] | null {
-  const load = useCallback(
-    () =>
+  const samples = useData({
+    queryKey: ["samples", name, tab],
+    queryFn: () =>
       listSamples(name).then(
         (page) => page.samples,
         (): Sample[] => [],
       ),
-    [name],
-  );
-  const samples = useResource(custom && name !== "" ? load : null, { key: name, version: tab });
+    enabled: custom && name !== "",
+    placeholderData: keepWhile(["samples", name]),
+  });
   if (!custom) return null;
   if (name === "") return [];
   return samples.data ?? null;

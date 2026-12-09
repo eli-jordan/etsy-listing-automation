@@ -5,7 +5,7 @@ import {
   type OrderActionResult,
   type OrderPage,
 } from "../../api/orders";
-import { onRefresh } from "../../shell/refresh";
+import { onRefresh } from "../../shell/query";
 import { announceOrdersChanged } from "./useOrderList";
 
 function message(error: unknown, fallback: string): string {

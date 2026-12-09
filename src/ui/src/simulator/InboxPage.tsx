@@ -9,7 +9,7 @@ import { onLink } from "./navigation";
 
 interface Props {
   overview: Overview | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   say: Say;
 }
 

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getTemplatePositionImpact,
   type TemplatePositionImpact,
 } from "../../api/workspaceSettings";
-import { useResource } from "../../hooks/useResource";
+import { errorMessage } from "../../errors";
+import { useData } from "../../shell/query";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
 import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
 import type { SubmitFailure } from "./backup/backupText";
@@ -29,21 +30,21 @@ export function TemplateLimitsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const candidate = useRef(toLimits(draft));
+  const [candidate] = useState(() => toLimits(draft));
 
   useEffect(() => keep.current?.focus(), []);
-  const readImpact = useCallback(
-    (): Promise<Impact> =>
-      getTemplatePositionImpact(candidate.current).then(
-        (read) => ({ kind: "read", impact: read }),
-        (reason: unknown) => ({
-          kind: "failed",
-          message: reason instanceof Error ? reason.message : "the read failed",
-        }),
-      ),
-    [],
-  );
-  const impact = useResource(readImpact).data ?? LOADING;
+  const impact =
+    useData({
+      queryKey: ["template-position-impact", candidate],
+      queryFn: (): Promise<Impact> =>
+        getTemplatePositionImpact(candidate).then(
+          (read) => ({ kind: "read", impact: read }),
+          (reason: unknown) => ({
+            kind: "failed",
+            message: errorMessage(reason, "the read failed"),
+          }),
+        ),
+    }).data ?? LOADING;
 
   const inference = impact.kind === "read" ? impact.impact.templates_needing_inference : [];
   const changes = ROWS.filter(({ key }) => saved[key] !== draft[key]).map(

@@ -5,7 +5,7 @@ import {
   type Preparation,
   type PreparationEvent,
 } from "../api/preparation";
-import { onRefresh } from "../shell/refresh";
+import { onRefresh } from "../shell/query";
 
 /** CPU checkpoints arrive in bursts; reading masks and map readiness for each
  * one would compete with interactive composition. */

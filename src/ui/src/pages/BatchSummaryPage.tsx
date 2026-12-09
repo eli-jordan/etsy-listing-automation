@@ -26,7 +26,7 @@ import { StatusTag } from "../components/StatusTag";
 import type { EtsySectionSummary, ListingSummary } from "../types";
 import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
-import { useResource } from "../hooks/useResource";
+import { keepWhile, queryClient, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
@@ -165,12 +165,15 @@ function useListingSummaries(
   names: string[],
 ): [Map<string, ListingSummary>, (name: string, section: string | null) => void] {
   const key = [...names].sort().join("\n");
-  const { data: summaries = NO_SUMMARIES, setData } = useResource(
-    key === "" ? null : loadSummaries,
-    { version: key },
-  );
+  const queryKey = ["listing-summaries", key];
+  const { data: summaries = NO_SUMMARIES } = useData({
+    queryKey,
+    queryFn: loadSummaries,
+    enabled: key !== "",
+    placeholderData: keepWhile(["listing-summaries"]),
+  });
   const setSection = (name: string, section: string | null) =>
-    setData((current = NO_SUMMARIES) => {
+    queryClient.setQueryData(queryKey, (current: Map<string, ListingSummary> = NO_SUMMARIES) => {
       const listing = current.get(name);
       if (!listing) return current;
       return new Map(current).set(name, { ...listing, section });
@@ -185,7 +188,7 @@ const loadSections = () =>
 
 /** The shop's sections, or `null` when Etsy can't supply them. */
 function useEtsySections(): EtsySectionSummary[] | null {
-  return useResource(loadSections).data ?? null;
+  return useData({ queryKey: ["etsy-sections"], queryFn: loadSections }).data ?? null;
 }
 
 function editorUrl(batch: string, row: BatchRow): string {

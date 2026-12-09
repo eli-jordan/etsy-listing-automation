@@ -9,7 +9,6 @@ import { runDetail, runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
 import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
-import { resetLoadedListingsForTests } from "./loadedListings";
 import { renderAt } from "../test/router";
 
 function Probe({ label }: { label: string }) {
@@ -45,7 +44,6 @@ function renderPage() {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  resetLoadedListingsForTests();
 });
 
 beforeEach(() => {

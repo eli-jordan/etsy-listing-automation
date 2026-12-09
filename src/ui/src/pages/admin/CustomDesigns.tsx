@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { getProviderBalances } from "../../api/providerBalances";
 import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../shell/query";
 import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
@@ -53,7 +53,7 @@ export function CustomDesignsSettings({
 }) {
   const [tab, setTab] = useState<Tab>("orders");
   const t3 = useT3Project();
-  const balances = useResource(loadBalances).data ?? null;
+  const balances = useData({ queryKey: ["provider-balances"], queryFn: loadBalances }).data ?? null;
   const [choice, setChoice] = useState<ProviderChoice>(() => providerChoiceOf(settings));
   const [now] = useState(() => Date.now());
 

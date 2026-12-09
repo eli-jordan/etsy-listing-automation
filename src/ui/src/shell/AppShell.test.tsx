@@ -174,7 +174,9 @@ describe("AppShell", () => {
  * when its effect re-runs on the applied status, and that re-run reads the
  * status at once: a second call proves it, where the first does not. */
 async function untilFastPolling(status: { mock: { calls: unknown[] } }) {
-  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(2));
+  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(1));
+  await act(() => vi.advanceTimersByTimeAsync(FAST_POLL_MS));
+  expect(status.mock.calls.length).toBeGreaterThanOrEqual(2);
 }
 
 describe("AppShell backup warning", () => {
@@ -215,20 +217,21 @@ describe("AppShell backup warning", () => {
     }
   });
 
-  it("keeps the latest warning when an older poll answers late", async () => {
+  it("starts no poll while a read is still out, so no answer lands over a newer one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const stale = deferred<BackupStatus>();
-      vi.spyOn(backupApi, "getBackupStatus")
-        .mockResolvedValue(FAILING)
-        .mockReturnValueOnce(stale.promise);
+      const slow = deferred<BackupStatus>();
+      const status = vi
+        .spyOn(backupApi, "getBackupStatus")
+        .mockResolvedValue(HEALTHY)
+        .mockReturnValueOnce(slow.promise);
       renderAt("/");
-      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS));
-      await screen.findByRole("alert");
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS * 2));
+      expect(status).toHaveBeenCalledTimes(1);
 
-      await act(async () => stale.resolve(HEALTHY));
+      await act(async () => slow.resolve(FAILING));
 
-      expect(screen.getByRole("alert")).toHaveTextContent("disk full");
+      expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
     } finally {
       vi.useRealTimers();
     }
