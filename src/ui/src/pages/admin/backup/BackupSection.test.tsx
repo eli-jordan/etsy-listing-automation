@@ -403,6 +403,12 @@ describe("Status and history", () => {
     expect(screen.getByText(/Every backup from the last 7 days/)).toBeVisible();
   });
 
+  it("says why the history could not be read", async () => {
+    history.mockResolvedValue(refusal(500, "history.json is unreadable"));
+    open();
+    expect(await screen.findByText("history.json is unreadable")).toHaveAttribute("role", "alert");
+  });
+
   it("says in the run's row when it started its own retention beside other workspaces", async () => {
     const notice =
       "This backup holds snapshots from more than one workspace, so this workspace starts its own retention.";
@@ -686,6 +692,18 @@ describe("Restore", () => {
     await userEvent.click(button("Restore to this folder"));
     return screen.findByRole("dialog", { name: /Restoring the backup from/ });
   }
+
+  it("says why the backups could not be listed, until Restore… is opened again", async () => {
+    fakeBackup().getBackupSnapshots.mockResolvedValueOnce(refusal(503, "The repository is locked"));
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Restore…" }));
+    expect(await screen.findByText("The repository is locked")).toBeVisible();
+    const [again] = await screen.findAllByRole("button", { name: "Restore…" });
+    if (!again) throw new Error("no Restore… button");
+    await userEvent.click(again);
+    await waitFor(() => expect(target().value).toBe(`${LIVE}-restore-bbbbbbbb`));
+    expect(screen.queryByText("The repository is locked")).not.toBeInTheDocument();
+  });
 
   it("opens on the newest backup, or a row's, and names the folder after it", async () => {
     open();
