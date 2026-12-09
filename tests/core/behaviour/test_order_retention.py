@@ -19,10 +19,10 @@ from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.application.orders.retention import (
     CLOSE_UNREPORTED_AFTER,
     KEEP_FOR,
+    OLD_FOLLOW_UPS_DIR,
     clear_finished_orders,
     record_name,
 )
-from etsy_listings.core.application.retired_layout import OLD_FOLLOW_UPS_DIR
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.clients.printify import (
     OrderCreateUncertainError,

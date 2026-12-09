@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.backup.destinations import ChangedFile, CopyOutcome
 from etsy_listings.core.user_directory import user_directory
-from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.jsonl import append_lines, read_lines
 
 STATE_FILE = "backup-state.json"
 HISTORY_FILE = "backup-history.jsonl"
@@ -87,35 +87,21 @@ class BackupStateStore:
 
     def load(self, repository: Path) -> BackupState:
         fresh = BackupState(repository=str(repository))
-        try:
-            state = BackupState.model_validate_json(self._path(STATE_FILE).read_bytes())
-        except (OSError, ValidationError):
-            return fresh
+        state = read_model(self._path(STATE_FILE), BackupState, fresh)
         return state if state.repository == fresh.repository else fresh
 
     def save(self, state: BackupState) -> None:
-        write_json_atomic(self._path(STATE_FILE), state.model_dump(mode="json"))
+        write_model(self._path(STATE_FILE), state)
 
     def append_run(self, record: RunRecord) -> None:
-        self.directory.mkdir(parents=True, exist_ok=True)
-        with self._path(HISTORY_FILE).open("a+b") as history:
-            prefix = b""
-            if history.tell():
-                history.seek(-1, os.SEEK_END)
-                if history.read(1) != b"\n":
-                    prefix = b"\n"
-            line = json.dumps(record.model_dump(mode="json")).encode("utf-8")
-            history.write(prefix + line + b"\n")
+        line = json.dumps(record.model_dump(mode="json")).encode("utf-8")
+        append_lines(self._path(HISTORY_FILE), [line])
 
     def runs(self) -> list[RunRecord]:
         return list(self._runs())
 
     def _runs(self) -> Iterator[RunRecord]:
-        try:
-            lines = self._path(HISTORY_FILE).read_text(encoding="utf-8").splitlines()
-        except FileNotFoundError:
-            return
-        for line in lines:
+        for line in read_lines(self._path(HISTORY_FILE)):
             with contextlib.suppress(ValidationError):
                 yield RunRecord.model_validate_json(line)
 

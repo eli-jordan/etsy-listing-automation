@@ -68,7 +68,7 @@ def test_a_server_that_was_down_pushes_what_joined_meanwhile_when_it_starts(
     sender = Heard()
 
     app = create_app(workspace, timed_jobs=lambda *_: (), push_sender=sender)
-    assert PUSH_JOB in app.state.scheduler.job_names
+    assert PUSH_JOB in app.state.services.scheduler.job_names
     with TestClient(app):
         assert sender.arrived.wait(GATE_TIMEOUT)
 
@@ -78,7 +78,7 @@ def test_a_server_that_was_down_pushes_what_joined_meanwhile_when_it_starts(
 
 def test_an_app_without_a_push_sender_has_no_push_job(workspace_root: Path) -> None:
     app = create_app(push_workspace(workspace_root), timed_jobs=lambda *_: ())
-    assert PUSH_JOB not in app.state.scheduler.job_names
+    assert PUSH_JOB not in app.state.services.scheduler.job_names
 
 
 def test_the_servers_push_job_watches_its_backups(

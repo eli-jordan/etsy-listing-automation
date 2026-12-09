@@ -77,35 +77,6 @@
         "title": "ActionDone",
         "type": "object"
       },
-      "AgentReadingBody": {
-        "properties": {
-          "message_id": {
-            "title": "Message Id",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "title": "Note",
-            "type": "string"
-          },
-          "reading": {
-            "enum": [
-              "happy",
-              "unhappy",
-              "question",
-              "unclear"
-            ],
-            "title": "Reading",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message_id",
-          "reading"
-        ],
-        "title": "AgentReadingBody",
-        "type": "object"
-      },
       "AgentThread": {
         "additionalProperties": false,
         "description": "The owner's one T3 thread, which every design run of its is sent into.",
@@ -20849,69 +20820,6 @@
           }
         },
         "summary": "Preview Follow Up Message",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
-    "/api/follow-ups/{receipt}/agent-reading": {
-      "post": {
-        "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
-        "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentReadingBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Agent Reading",
         "tags": [
           "follow-ups"
         ]

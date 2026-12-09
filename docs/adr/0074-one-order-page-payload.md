@@ -17,7 +17,7 @@ every order:
   and `follow_up` (`FollowUpRow`, the follow-up's own fields).
 - Every action on the page answers with that payload. This covers the custom order's routes
   under `/api/orders/{receipt}/…` and the follow-up's under `/api/follow-ups/{receipt}/…`
-  (`sent`, `skip`, `unskip`, `prepare-review-request`, `reading`, `agent-reading`). The SPA shows
+  (`sent`, `skip`, `unskip`, `prepare-review-request`, `reading`). The SPA shows
   the answer, and no second load follows.
 - `GET /api/follow-ups/{receipt}` is gone. The messages tab's routes under `/api/follow-ups/`
   stay as they were.

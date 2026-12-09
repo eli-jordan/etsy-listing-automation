@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
-from etsy_listings.core.application.retired_layout import OLD_FOLLOW_UPS_DIR
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
@@ -39,6 +38,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
+OLD_FOLLOW_UPS_DIR: Final = "follow-ups"
 KEEP_FOR: Final = timedelta(days=90)
 """design.md, *Data retention*: covers the return and case window."""
 CLOSE_UNREPORTED_AFTER: Final = timedelta(days=60)

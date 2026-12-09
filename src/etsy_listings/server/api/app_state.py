@@ -1,4 +1,4 @@
-"""Typed reads of what ``create_app`` keeps on the untyped ``app.state``."""
+"""The typed services ``create_app`` keeps on the untyped ``app.state``."""
 
 from __future__ import annotations
 
@@ -8,14 +8,19 @@ from typing import TYPE_CHECKING
 
 from fastapi import BackgroundTasks, Request
 
+from etsy_listings.core.ai.discovery import ModelDiscovery
+from etsy_listings.core.ai.proposals import ProposalStore
+from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator
-from etsy_listings.core.application.dependencies import ClientFactories
+from etsy_listings.core.application.dependencies import ClientFactories, ContextFactory
+from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.position_coverage import (
     cover_recalibrated,
     cover_widened_limits,
 )
 from etsy_listings.core.application.preparation.coordinator import Preparations
+from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.push.devices import DeviceStore
@@ -27,60 +32,38 @@ if TYPE_CHECKING:
     from etsy_listings.server.api.simulator import SimulatorMode
 
 
-def workspace(request: Request) -> Workspace:
-    value: Workspace = request.app.state.workspace
-    return value
+@dataclass
+class Services:
+    """What ``create_app`` makes once per app; routes read it with :func:`services`."""
 
-
-def staging_store(request: Request) -> StagingStore:
-    value: StagingStore = request.app.state.staging_store
-    return value
-
-
-def batch_store(request: Request) -> BatchStore:
-    value: BatchStore = request.app.state.batch_store
-    return value
-
-
-def clients(request: Request) -> ClientFactories:
-    value: ClientFactories = request.app.state.clients
-    return value
-
-
-def job_gate(request: Request) -> JobGate:
-    value: JobGate = request.app.state.job_gate
-    return value
-
-
-def scheduler(request: Request) -> Scheduler:
-    value: Scheduler = request.app.state.scheduler
-    return value
-
-
-def simulator(request: Request) -> SimulatorMode | None:
+    workspace: Workspace
+    preparations: Preparations
+    model_discovery: ModelDiscovery
+    deployments: Deployments
+    job_gate: JobGate
+    backups: BackupCoordinator
+    context_factory: ContextFactory
+    clients: ClientFactories
+    ai: AiCoordinator
+    staging_store: StagingStore
+    batch_store: BatchStore
+    proposal_store: ProposalStore
+    scene_warmer: SceneWarmer
+    scheduler: Scheduler
+    extension_dir: Path
+    simulator: SimulatorMode | None
     """Set only on a server ``etsy-listings simulator`` started."""
-    value: SimulatorMode | None = request.app.state.simulator
-    return value
+    push_devices: DeviceStore
+    push_sender: PushSender
 
 
-def push_devices(request: Request) -> DeviceStore:
-    value: DeviceStore = request.app.state.push_devices
-    return value
+def services(request: Request) -> Services:
+    found: Services = request.app.state.services
+    return found
 
 
-def push_sender(request: Request) -> PushSender:
-    value: PushSender = request.app.state.push_sender
-    return value
-
-
-def extension_dir(request: Request) -> Path:
-    value: Path = request.app.state.extension_dir
-    return value
-
-
-def backups(request: Request) -> BackupCoordinator:
-    value: BackupCoordinator = request.app.state.backups
-    return value
+def workspace(request: Request) -> Workspace:
+    return services(request).workspace
 
 
 @dataclass(frozen=True)
@@ -99,5 +82,4 @@ class AfterResponse:
 
 
 def after_response(request: Request, background: BackgroundTasks) -> AfterResponse:
-    preparations: Preparations = request.app.state.preparations
-    return AfterResponse(preparations, background)
+    return AfterResponse(services(request).preparations, background)
