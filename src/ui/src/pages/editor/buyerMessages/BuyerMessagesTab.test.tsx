@@ -163,6 +163,19 @@ const view = (name: "Preview" | "Edit") =>
   fireEvent.click(
     within(screen.getByRole("radiogroup", { name: "View" })).getByRole("radio", { name }),
   );
+/** The tab, once it has opened on the listing's own proof. */
+async function openTab() {
+  const tab = renderTab();
+  await screen.findByRole("button", { name: /Written for this listing/ });
+  return tab;
+}
+
+/** Selects the message named `name` and switches to Edit. */
+function edit(name: RegExp) {
+  message(name);
+  view("Edit");
+}
+
 const openSource = () =>
   fireEvent.click(
     screen.getByRole("button", { expanded: false, name: /common-copy|Written for this listing/ }),
@@ -185,8 +198,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("tags each message with where its text comes from", async () => {
-    renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    await openTab();
 
     const tag = (name: RegExp) => within(within(list()).getByRole("button", { name })).getByText;
     expect(tag(/^2 Proof/)("This listing")).toBeInTheDocument();
@@ -195,8 +207,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("inserts a question placeholder at the caret and saves with the listing", async () => {
-    const { last, flush } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    const { last, flush } = await openTab();
     view("Edit");
 
     const text = screen.getByLabelText<HTMLTextAreaElement>("Proof text");
@@ -209,10 +220,8 @@ describe("Buyer messages tab", () => {
   });
 
   it("warns that a shared file changes other listings, and copies it to this listing", async () => {
-    const { last } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Reminder/);
-    view("Edit");
+    const { last } = await openTab();
+    edit(/Reminder/);
 
     expect(screen.getByRole("note")).toHaveTextContent("3 custom listings use Reminder, friendly.");
     fireEvent.click(screen.getByRole("button", { name: "Edit for this listing only" }));
@@ -225,8 +234,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("finds a common-copy file by search and uses it for this listing", async () => {
-    const { last } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    const { last } = await openTab();
     openSource();
     fireEvent.change(screen.getByLabelText("Search common copy"), { target: { value: "holiday" } });
 
@@ -241,8 +249,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("offers only the files written for the message being edited", async () => {
-    renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    await openTab();
     openSource();
 
     const options = within(screen.getByRole("listbox", { name: "Message text sources" }))
@@ -254,8 +261,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("goes back to the shop default from text written for this listing", async () => {
-    const { last } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    const { last } = await openTab();
     view("Edit");
     fireEvent.click(screen.getByRole("button", { name: "Use the shop default" }));
 
@@ -273,8 +279,7 @@ describe("Buyer messages tab", () => {
       body: OWN_PROOF,
     });
     const create = vi.spyOn(api, "createMessageFile").mockResolvedValue(created);
-    const { last } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
+    const { last } = await openTab();
     openSource();
     fireEvent.click(screen.getByRole("button", { name: "New common-copy file from this text" }));
 
@@ -292,10 +297,8 @@ describe("Buyer messages tab", () => {
     const save = vi
       .spyOn(api, "saveMessageFile")
       .mockImplementation(async (_l, f, body) => ({ ...f, body, revision: "r2" }));
-    renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Reminder/);
-    view("Edit");
+    await openTab();
+    edit(/Reminder/);
 
     const text = screen.getByLabelText("Reminder text");
     fireEvent.change(text, { target: { value: "Any thoughts, {buyer_first_name}?" } });
@@ -311,10 +314,8 @@ describe("Buyer messages tab", () => {
 
   it("keeps a shop default read-only and offers to write the text for this listing", async () => {
     const save = vi.spyOn(api, "saveMessageFile");
-    const { last } = renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Printing notice/);
-    view("Edit");
+    const { last } = await openTab();
+    edit(/Printing notice/);
 
     const text = screen.getByLabelText<HTMLTextAreaElement>("Printing notice text");
     expect(text.readOnly).toBe(true);
@@ -336,10 +337,8 @@ describe("Buyer messages tab", () => {
     vi.spyOn(api, "saveMessageFile").mockRejectedValue(
       new api.MessageFileError("reminder-friendly.md changed on disk, nothing overwritten", true),
     );
-    renderTab();
-    await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Reminder/);
-    view("Edit");
+    await openTab();
+    edit(/Reminder/);
     const text = screen.getByLabelText("Reminder text");
     fireEvent.change(text, { target: { value: "Mine" } });
     fireEvent.blur(text);

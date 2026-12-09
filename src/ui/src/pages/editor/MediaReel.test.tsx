@@ -41,6 +41,15 @@ function tiles(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(".rtile"));
 }
 
+const tile = (index: number) => must(tiles()[index]);
+const face = (index: number) => document.querySelectorAll(".rtile__face")[index] as HTMLElement;
+
+/** Picks up tile `from` and holds it over tile `over`. */
+function carry(from: number, over: number) {
+  fireEvent.dragStart(tile(from));
+  fireEvent.dragOver(tile(over));
+}
+
 const INTRO: MediaFileSummary = {
   name: "intro.mp4",
   file: "common-media/intro.mp4",
@@ -157,13 +166,13 @@ describe("MediaReel's videos", () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
     const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     const props = reel({ media: GALLERY, files: [INTRO] });
-    const face = document.querySelectorAll(".rtile__face")[1] as HTMLElement;
+    const clipFace = face(1);
 
-    fireEvent.mouseEnter(face);
+    fireEvent.mouseEnter(clipFace);
     expect(play).toHaveBeenCalledTimes(1);
     expect(props.onFocus).not.toHaveBeenCalled();
 
-    fireEvent.mouseLeave(face);
+    fireEvent.mouseLeave(clipFace);
     expect(pause).toHaveBeenCalledTimes(1);
     expect(clip(1).currentTime).toBe(0.5);
   });
@@ -172,56 +181,47 @@ describe("MediaReel's videos", () => {
 describe("MediaReel's drag", () => {
   it("shows a drop the gallery rules refuse as refused, not as a landing place", () => {
     reel({ media: ["a.png", INTRO.ref, "b.png"] });
-    const [first, second, third] = tiles();
 
-    fireEvent.dragStart(third as HTMLElement);
-    fireEvent.dragOver(first as HTMLElement);
-    expect((first as HTMLElement).className).toContain("rtile--over");
+    carry(2, 0);
+    expect(tile(0).className).toContain("rtile--over");
 
-    fireEvent.dragOver(second as HTMLElement);
-    expect((second as HTMLElement).className).toContain("rtile--refused");
-    expect((second as HTMLElement).className).not.toContain("rtile--over");
+    fireEvent.dragOver(tile(1));
+    expect(tile(1).className).toContain("rtile--refused");
+    expect(tile(1).className).not.toContain("rtile--over");
   });
 
   it("lets a video tile be carried", () => {
     const props = reel({ media: ["a.png", INTRO.ref, "b.png", "./close-up.mov"] });
-    const [, second, , fourth] = tiles();
 
-    fireEvent.dragStart(fourth as HTMLElement);
-    fireEvent.dragOver(second as HTMLElement);
-    fireEvent.drop(second as HTMLElement);
+    carry(3, 1);
+    fireEvent.drop(tile(1));
 
     expect(props.onReorder).toHaveBeenCalledWith(3, 1);
   });
 
   it("reports the move once the tile is dropped", () => {
     const props = reel({ media: THREE });
-    const [first, , third] = tiles();
 
-    fireEvent.dragStart(first as HTMLElement);
-    fireEvent.dragOver(third as HTMLElement);
-    fireEvent.drop(third as HTMLElement);
+    carry(0, 2);
+    fireEvent.drop(tile(2));
 
     expect(props.onReorder).toHaveBeenCalledWith(0, 2);
   });
 
   it("keeps the drop from the browser, which would open the dropped picture", () => {
     const props = reel({ media: THREE });
-    const [first, , third] = tiles();
 
-    fireEvent.dragStart(first as HTMLElement);
-    fireEvent.dragOver(third as HTMLElement);
+    carry(0, 2);
     // fireEvent answers false when the handler cancelled the default.
-    expect(fireEvent.drop(third as HTMLElement)).toBe(false);
+    expect(fireEvent.drop(tile(2))).toBe(false);
     expect(props.onReorder).toHaveBeenCalledWith(0, 2);
   });
 
   it("gives a carried tile a plain-text payload and a move, which Firefox needs to start a drag", () => {
     reel({ media: THREE });
-    const [first] = tiles();
     const dataTransfer = { effectAllowed: "all", setData: vi.fn() };
 
-    fireEvent.dragStart(first as HTMLElement, { dataTransfer });
+    fireEvent.dragStart(tile(0), { dataTransfer });
 
     expect(dataTransfer.setData).toHaveBeenCalledWith("text/plain", expect.any(String));
     expect(dataTransfer.effectAllowed).toBe("move");
@@ -236,13 +236,13 @@ describe("MediaReel's drag", () => {
 
   it("reports nothing for a drop with no drag behind it", () => {
     const props = reel({ media: THREE });
-    fireEvent.drop(tiles()[1] as HTMLElement);
+    fireEvent.drop(tile(1));
     expect(props.onReorder).not.toHaveBeenCalled();
   });
 
   it("clears the carried tile when the drag ends without a drop", () => {
     reel({ media: THREE });
-    const first = tiles()[0] as HTMLElement;
+    const first = tile(0);
 
     fireEvent.dragStart(first);
     expect(first.className).toContain("rtile--dragging");
@@ -252,21 +252,19 @@ describe("MediaReel's drag", () => {
 
   it("highlights the tile being dragged over, but never the carried one", () => {
     reel({ media: THREE });
-    const [first, second] = tiles();
 
-    fireEvent.dragStart(first as HTMLElement);
-    fireEvent.dragOver(second as HTMLElement);
-    expect((second as HTMLElement).className).toContain("rtile--over");
+    carry(0, 1);
+    expect(tile(1).className).toContain("rtile--over");
 
-    fireEvent.dragOver(first as HTMLElement);
-    expect((first as HTMLElement).className).not.toContain("rtile--over");
+    fireEvent.dragOver(tile(0));
+    expect(tile(0).className).not.toContain("rtile--over");
   });
 });
 
 describe("MediaReel's other clicks", () => {
   it("leaves the preview alone when a tile is only hovered", () => {
     const props = reel({ media: THREE });
-    fireEvent.mouseEnter(document.querySelectorAll(".rtile__face")[0] as HTMLElement);
+    fireEvent.mouseEnter(face(0));
     expect(props.onFocus).not.toHaveBeenCalled();
   });
 
@@ -279,7 +277,7 @@ describe("MediaReel's other clicks", () => {
 
   it("previews a template tile on click", () => {
     const props = reel({ media: THREE });
-    fireEvent.click(document.querySelectorAll(".rtile__face")[0] as HTMLElement);
+    fireEvent.click(face(0));
     expect(props.onFocus).toHaveBeenCalledWith({
       kind: "template",
       template: "flat-lay-01",
@@ -289,13 +287,13 @@ describe("MediaReel's other clicks", () => {
 
   it("previews a shared tile on click", () => {
     const props = reel({ media: THREE });
-    fireEvent.click(document.querySelectorAll(".rtile__face")[2] as HTMLElement);
+    fireEvent.click(face(2));
     expect(props.onFocus).toHaveBeenCalledWith({ kind: "file", asset: SIZING });
   });
 
   it("stays silent for a ref whose file has gone from common-media/", () => {
     const props = reel({ media: ["common-media/deleted.png"], files: [SIZING] });
-    fireEvent.click(document.querySelectorAll(".rtile__face")[0] as HTMLElement);
+    fireEvent.click(face(0));
     expect(props.onFocus).not.toHaveBeenCalled();
     expect(screen.getByText("deleted")).toBeTruthy();
   });
