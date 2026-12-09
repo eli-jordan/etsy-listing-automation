@@ -75,6 +75,7 @@ from etsy_listings.core.orders.transitions import RunJob as DesignJob
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -634,16 +635,11 @@ class DesignRuns:
         )
 
 
-_OWNER_LOCKS: dict[tuple[str, str], threading.Lock] = {}
-_OWNER_LOCKS_GUARD = threading.Lock()
-
-
-def owner_lock(workspace: Workspace, owner: str) -> threading.Lock:
+def owner_lock(workspace: Workspace, owner: str) -> threading.RLock:
     """The process's lock on one owner's T3 thread (``owner_of``): whoever finds the owner
     without a thread starts it under this lock, so a design run and a reading turn never start
     two (ADR-0070). Held across the ``t3`` call only, never across a file lock's wait."""
-    with _OWNER_LOCKS_GUARD:
-        return _OWNER_LOCKS.setdefault((str(workspace.root), owner), threading.Lock())
+    return keyed_lock(f"{workspace.root}|t3-thread|{owner}")
 
 
 def owner_of(run_id: str) -> str:
