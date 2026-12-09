@@ -10042,6 +10042,25 @@ export interface components {
       thread: components["schemas"]["AgentThread"] | null;
     };
     /**
+     * SaveRefusal
+     * @description Why a document save wrote nothing: ``stale`` (412: the file changed since the page
+     *     read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
+     *     to its reason).
+     */
+    SaveRefusal: {
+      /** Field Errors */
+      field_errors?: {
+        [key: string]: string;
+      };
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "stale" | "invalid";
+      /** Message */
+      message: string;
+    };
+    /**
      * SceneCheckResponse
      * @description Whether the Listing Images preview showed the wrong scene: one found
      *     under a pixel digest remembered from before a restart that no longer
@@ -10289,22 +10308,6 @@ export interface components {
       /** Message */
       message: string;
     };
-    /** SettingsSaveRefusal */
-    SettingsSaveRefusal: {
-      /** Field Errors */
-      field_errors?: {
-        [key: string]: string;
-      };
-      /**
-       * Kind
-       * @description ``stale`` (412): settings.yaml changed since the page read it, so
-       *     reload; ``invalid`` (422): ``field_errors`` say what to change.
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
-    };
     /**
      * ShadeConfig
      * @description Blends the base mockup photo's own greyscale lighting over the printed
@@ -10368,24 +10371,6 @@ export interface components {
       changes: components["schemas"]["ShopChanges"];
       /** Revision */
       revision: string;
-    };
-    /**
-     * ShopSaveRefusal
-     * @description A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:
-     *     each refused dotted shop.yaml key to its reason). Nothing was written.
-     */
-    ShopSaveRefusal: {
-      /** Field Errors */
-      field_errors?: {
-        [key: string]: string;
-      };
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
     };
     /** ShopSettingsResponse */
     ShopSettingsResponse: {
@@ -11411,13 +11396,13 @@ export interface operations {
           "application/json": components["schemas"]["WorkspaceSettingsResponse"];
         };
       };
-      /** @description settings.yaml changed since `revision` */
+      /** @description The file changed since `revision` */
       412: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
       /** @description An edit it refuses */
@@ -11426,7 +11411,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };
@@ -11544,13 +11529,13 @@ export interface operations {
           "application/json": components["schemas"]["TemplatePositionImpactResponse"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description An edit it refuses */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };
@@ -11597,22 +11582,22 @@ export interface operations {
           "application/json": components["schemas"]["ShopSettingsResponse"];
         };
       };
-      /** @description Precondition Failed */
+      /** @description The file changed since `revision` */
       412: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description An edit it refuses */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };

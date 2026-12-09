@@ -796,11 +796,13 @@ Prepare jobs stay queued on disk for the next start.
 The SPA's `/admin` route owns Shop navigation and serializes blur saves against
 `GET` and `PATCH /api/admin/shop`. Separate `/connections` and `/lookups` reads
 build their clients through the app's `ClientFactories` (`app_state.clients`).
-`core/application/shop_settings.py` owns whole-document validation,
-configured-identity retention and the editable key set. `core/workspace/revisions.py` owns exact-byte hashes and a per-path process
+`core/application/shop_settings.py` owns configured-identity retention and the
+editable key set; `core/application/yaml_documents.py` is the one editor it and
+`workspace_settings.py` share for `shop.yaml` and `settings.yaml`: whole-document
+validation, field errors keyed by dotted path, and one refusal pair. `core/workspace/revisions.py` owns exact-byte hashes and a per-path process
 lock around read, revision comparison, validation and atomic replace. A stale
 revision refuses with 412 and `kind: "stale"`; invalid values refuse with field
-errors and 422. Both are a typed `ShopSaveRefusal` body rather than
+errors and 422. Both are a typed `SaveRefusal` body (`server/api/refusal_status.py`) rather than
 `{"detail": ...}`, so the page tells a conflict from field errors without
 parsing text.
 Semantic no-ops leave the source bytes and file untouched, per ADR-0055. A

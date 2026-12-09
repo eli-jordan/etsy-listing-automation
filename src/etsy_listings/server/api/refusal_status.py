@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 
+from etsy_listings.core.application.refusals import (
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
+)
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.workspace import InvalidNameError
 
@@ -58,3 +63,27 @@ def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:
     """A route's ``responses=`` for the refusals it lets through, each status
     with what it means there."""
     return {status: {"model": Refusal, "description": text} for status, text in described.items()}
+
+
+class SaveRefusal(BaseModel):
+    """Why a document save wrote nothing: ``stale`` (412: the file changed since the page
+    read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
+    to its reason)."""
+
+    kind: Literal["stale", "invalid"]
+    message: str
+    field_errors: dict[str, str] = Field(default_factory=dict)
+
+
+SAVE_REFUSALS: dict[int | str, dict[str, Any]] = {
+    412: {"model": SaveRefusal, "description": "The file changed since `revision`"},
+    422: {"model": SaveRefusal, "description": "An edit it refuses"},
+}
+
+
+def save_refused(exc: DocumentRevisionConflictError | InvalidDocumentEditError) -> JSONResponse:
+    if isinstance(exc, DocumentRevisionConflictError):
+        refusal = SaveRefusal(kind="stale", message=str(exc))
+    else:
+        refusal = SaveRefusal(kind="invalid", message=str(exc), field_errors=exc.field_errors)
+    return JSONResponse(status_code=refusal_status(exc), content=refusal.model_dump())
