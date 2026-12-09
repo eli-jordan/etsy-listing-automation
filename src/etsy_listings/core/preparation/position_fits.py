@@ -49,6 +49,7 @@ from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.calibration import CalibrationStore, json_bytes
 from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.template_state import template_state
 
 _RECORD = "fit.json"
@@ -145,7 +146,6 @@ def _with_quads(
 
 
 _GUARD = threading.Lock()
-_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 _WRITING: set[str] = set()
 _LEASED: Counter[str] = Counter()
 _FITS: BoundedCache[tuple[Any, ...], PositionFit] = BoundedCache(
@@ -238,9 +238,7 @@ class PositionFits:
 
     def ensure(self, request: FitRequest) -> PositionFit:
         key = request.key
-        with _GUARD:
-            lock = _LOCKS.setdefault((str(self.workspace.root).casefold(), key), threading.Lock())
-        with lock:
+        with keyed_lock(f"{str(self.workspace.root).casefold()}|position-fit|{key}"):
             found = self.read(request)
             if found is not None:
                 return found

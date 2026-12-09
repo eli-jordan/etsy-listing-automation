@@ -66,7 +66,18 @@ from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 class ApiModel(BaseModel):
     """A wire model whose field docstrings are its OpenAPI field descriptions."""
 
-    model_config = ConfigDict(use_attribute_docstrings=True)
+    model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True)
+
+
+def from_object[M: BaseModel](model: type[M], source: object, /, **computed: object) -> M:
+    """A wire model of ``source``: each field ``source`` has an attribute for, with
+    ``computed`` over them. Nested wire models are read from attributes too."""
+    copied = {
+        name: getattr(source, name)
+        for name in model.model_fields
+        if name not in computed and hasattr(source, name)
+    }
+    return model.model_validate(copied | computed, from_attributes=True)
 
 
 TemplateKind = Literal["colour-matrix", "multiple", "single"]

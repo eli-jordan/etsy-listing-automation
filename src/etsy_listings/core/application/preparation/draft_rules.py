@@ -3,7 +3,7 @@ for a full-size scene, which must be prepared."""
 
 from dataclasses import dataclass
 
-from etsy_listings.core.application.refusals import TemplatePreviewKindMismatchError
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.preparation.artifacts import PreparationInputs
 from etsy_listings.core.render import (
     AnyTemplate,
@@ -50,7 +50,7 @@ def previewable_renderer(
 
 def prepared_renderer(saved: AnyTemplate, requested: AnyTemplate) -> MarigoldRenderer:
     if requested.kind != saved.kind:
-        raise TemplatePreviewKindMismatchError(saved.kind)
+        raise RefusedError(f"expected a {saved.kind} preview body")
     if not isinstance(requested.renderer, MarigoldRenderer) or not isinstance(
         saved.renderer, MarigoldRenderer
     ):

@@ -18,7 +18,6 @@ from etsy_listings.core.application.follow_ups.messages import (
 )
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.message_files import (
-    MessageFileError,
     MessageFileStaleError,
     create_file,
     save_file,
@@ -136,7 +135,7 @@ def test_a_ref_outside_common_copy_is_refused() -> None:
 
 
 def test_a_placeholder_no_follow_up_fills_is_refused(workspace: Workspace) -> None:
-    with pytest.raises(MessageFileError, match=r"no follow-up fills \{pet_name\}"):
+    with pytest.raises(RefusedError, match=r"no follow-up fills \{pet_name\}"):
         create_file(FOLLOW_UP_MESSAGES, workspace, "shipped", body="Hi {pet_name}")
 
 

@@ -15,12 +15,12 @@ from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.orders import fulfilment
 from etsy_listings.core.application.orders.fulfilment import (
-    PrintFileNotBlockedError,
     make_print_file,
     make_print_files,
     print_anyway,
     supply_print_file,
 )
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.imaging.checks import NOT_TRANSPARENT, print_gate_problems
 from etsy_listings.core.imaging.realesrgan import UpscaleError
 from etsy_listings.core.orders import OrderStore, transitions
@@ -336,7 +336,7 @@ def test_a_supplied_print_file_that_fails_blocks_the_order_again_with_its_checks
 def test_a_print_file_can_be_supplied_only_while_the_order_is_blocked_on_it(
     store: OrderStore,
 ) -> None:
-    with pytest.raises(PrintFileNotBlockedError):
+    with pytest.raises(ConflictError, match="not blocked on its print file"):
         supply_print_file(store.workspace, RECEIPT, _good_print_file(), at=AT)
 
 

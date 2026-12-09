@@ -9,12 +9,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.secrets import Secrets
 from etsy_listings.core.orders.runs import SAMPLES_RUNS_DIR
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.atomic import read_bytes_retrying
+from etsy_listings.core.workspace.atomic import read_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 PROVIDERS_FILE: Final = "providers.json"
@@ -49,7 +49,9 @@ class ProvidersSeen(BaseModel):
 
 def last_seen(workspace: Workspace) -> ProvidersSeen | None:
     """The newest record; an unreadable one is skipped."""
-    seen = [record for path in _records(workspace) if (record := _read(path))]
+    seen = [
+        record for path in _records(workspace) if (record := read_model(path, ProvidersSeen, None))
+    ]
     return max(seen, key=lambda record: record.seen_at, default=None)
 
 
@@ -63,10 +65,3 @@ def _records(workspace: Workspace) -> list[Path]:
         runs = workspace.listing_samples_dir(name) / SAMPLES_RUNS_DIR
         found += runs.glob(f"*/{PROVIDERS_FILE}")
     return found
-
-
-def _read(path: Path) -> ProvidersSeen | None:
-    try:
-        return ProvidersSeen.model_validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError):
-        return None

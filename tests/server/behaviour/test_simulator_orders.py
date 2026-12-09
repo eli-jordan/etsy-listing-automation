@@ -207,7 +207,7 @@ def test_a_custom_order_is_approved_in_printify_and_ships_through_the_app(
 
 def _place_on_hold(client: TestClient, workspace: Workspace, receipt: int) -> None:
     """What the print-file job's step 4 does, without making a print file."""
-    clients: ClientFactories = client.app.state.clients  # type: ignore[attr-defined]  # -- Starlette's untyped state
+    clients: ClientFactories = client.app.state.services.clients  # type: ignore[attr-defined]  # -- Starlette's untyped state
     printify = clients.printify_orders(workspace)
     assert isinstance(printify, StoredPrintifyOrderClient)
     item = OrderLineItem(id="li-1", blueprint_id=1, print_provider_id=1, variant_id=1)

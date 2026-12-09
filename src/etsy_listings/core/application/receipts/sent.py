@@ -277,13 +277,6 @@ class NoSellerMessageError(MissingError):
         super().__init__(f"order {receipt} has no seller message {message_id!r}")
 
 
-class NotAChoiceError(RefusedError):
-    def __init__(self, value: str, allowed: list[Placed]) -> None:
-        super().__init__(
-            f"{value!r} isn't what this message could be: use one of {', '.join(allowed)}"
-        )
-
-
 def tag(  # noqa: PLR0913 -- the message, its kind, and who said so
     workspace: Workspace, receipt: int, message_id: str, value: str, *, how: SentHow, at: datetime
 ) -> None:
@@ -318,7 +311,9 @@ def _choice(
     allowed = choices(workspace, found, message_id)
     chosen = next((p for p in PLACED if p == value), None)
     if chosen is None or (chosen not in allowed and not placed):
-        raise NotAChoiceError(value, allowed)
+        raise RefusedError(
+            f"{value!r} isn't what this message could be: use one of {', '.join(allowed)}"
+        )
     return chosen
 
 

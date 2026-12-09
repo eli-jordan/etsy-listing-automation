@@ -512,20 +512,6 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-class ForeignCopyError(ConflictError):
-    def __init__(self, destination: Path) -> None:
-        super().__init__(
-            f"config in {destination} is missing or differs from the backup storage "
-            "folder's config: the copy may "
-            "belong to another repository, such as one from before Create a new "
-            "repository, or its config may be damaged. Repair would set config aside, "
-            "and the next copy would then delete every other file there as expired, so "
-            "nothing was moved. To keep those backups, use Connect an existing repository "
-            "with that folder; otherwise move it somewhere else and create an empty "
-            "folder in its place, or change the destination in Setup."
-        )
-
-
 def holds_repository(folder: Path) -> bool:
     return any((folder / name).exists() for name in READ_ORDER)
 
@@ -549,7 +535,16 @@ def repair_destination(
         return RepairResult(None, (), copy_repository(repository, destination))
     plan = sort_destination(repository, destination, local, suspect)
     if any(file.name == CONFIG for file in plan.changed):
-        raise ForeignCopyError(destination)
+        raise ConflictError(
+            f"config in {destination} is missing or differs from the backup storage "
+            "folder's config: the copy may "
+            "belong to another repository, such as one from before Create a new "
+            "repository, or its config may be damaged. Repair would set config aside, "
+            "and the next copy would then delete every other file there as expired, so "
+            "nothing was moved. To keep those backups, use Connect an existing repository "
+            "with that folder; otherwise move it somewhere else and create an empty "
+            "folder in its place, or change the destination in Setup."
+        )
     moving = [file.name for file in plan.changed] + plan.unexpected
     moving.extend(
         name

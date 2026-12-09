@@ -1,8 +1,9 @@
-"""The process's locks for listings, mockup templates, listing templates and conversations.
-An order's lock, which its follow-up shares (ADR-0070), is ``OrderStore.lock``.
+"""The process's keyed locks: ``hold`` takes those of listings, mockup templates, listing
+templates and conversations, and every other per-record lock (an order's, which its follow-up
+shares per ADR-0070, a batch's, a file revision's) is a ``keyed_lock`` too.
 
-Keyed by the resolved, casefolded directory (Windows makes case variants one directory); no lock
-covers a second process such as the CLI beside the UI server."""
+``hold`` keys by the resolved, casefolded directory (Windows makes case variants one directory);
+no lock covers a second process such as the CLI beside the UI server."""
 
 from __future__ import annotations
 
@@ -28,14 +29,19 @@ _GUARD = threading.Lock()
 _LOCKS: dict[str, threading.RLock] = {}
 
 
+def keyed_lock(key: str) -> threading.RLock:
+    """The process's one re-entrant lock for ``key``: a normalised path, followed by a ``|`` and
+    a name when it guards something other than that path."""
+    with _GUARD:
+        return _LOCKS.setdefault(key, threading.RLock())
+
+
 @contextmanager
 def hold(workspace: Workspace, domain: LockDomain, name: str, *more: str) -> Iterator[None]:
     keys = sorted({_key(workspace, domain, each) for each in (name, *more)})
     with ExitStack() as stack:
         for key in keys:
-            with _GUARD:
-                lock = _LOCKS.setdefault(key, threading.RLock())
-            stack.enter_context(lock)
+            stack.enter_context(keyed_lock(key))
         yield
 
 

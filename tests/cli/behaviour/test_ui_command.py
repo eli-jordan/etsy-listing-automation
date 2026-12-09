@@ -58,13 +58,13 @@ def test_bare_ui_serves_http_without_a_gui_toolkit(
     assert result.exit_code == 0, result.output
     served = seen["app"]
     assert isinstance(served, FastAPI)
-    assert served.state.workspace.root == workspace_root.resolve()
+    assert served.state.services.workspace.root == workspace_root.resolve()
     # Every interface, not loopback: the workspace is reachable from a phone
     # or another machine on the LAN, which is the point of serving it at all.
     assert seen["host"] == "0.0.0.0"
     assert seen["port"] == 8000
-    assert isinstance(served.state.push_sender, WebPushSender)
-    assert PUSH_JOB in served.state.scheduler.job_names
+    assert isinstance(served.state.services.push_sender, WebPushSender)
+    assert PUSH_JOB in served.state.services.scheduler.job_names
 
 
 def test_ui_passes_host_and_port_to_the_server(

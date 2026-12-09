@@ -98,7 +98,7 @@ def test_saving_a_position_warms_the_positioned_scene(
     positions, flat, placement = _positions(workspace_root)
     _save(client, positions)
 
-    warmer: SceneWarmer = client.app.state.scene_warmer  # type: ignore[attr-defined]  # -- untyped app
+    warmer: SceneWarmer = client.app.state.services.scene_warmer  # type: ignore[attr-defined]  # -- untyped app
     assert warmer.wait_idle(timeout=30)
     cache = Workspace.discover(root_override=workspace_root).scene_cache_dir()
     cached = {path.read_bytes() for path in cache.rglob("*") if path.is_file()}
