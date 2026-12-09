@@ -197,7 +197,7 @@ def test_required_browser_selection_excludes_only_the_opt_in_captures(tmp_path: 
     assert required == default
     assert not any(_is_capture(name) for name in _names(required))
     # Real witnesses -- decoded PNGs, saved YAML, geometry -- stay required.
-    assert "test_the_preview_sits_on_the_surface_tone" in _names(required)
+    assert "test_the_page_wears_the_organic_design_system" in _names(required)
     assert "test_the_marigold_toolbar_fits_its_bar_at_desktop_widths" in _names(required)
     assert everything - required == {n for n in everything if _is_capture(_names({n}).pop())}
 

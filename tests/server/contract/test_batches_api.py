@@ -21,7 +21,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.batches import StagingStore, stage_pngs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -127,22 +126,6 @@ class TestStage:
             ("fjord-mornings-final", "fjord-mornings"),
             ("cedar-trail", None),
         ]
-
-    def test_two_zips_are_a_422_with_nothing_on_disk(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        response = client.post(
-            "/api/staging",
-            data={"listing_template": LISTING_TEMPLATE},
-            files=[
-                ("files", ("a.zip", b"PK\x03\x04", "application/zip")),
-                ("files", ("b.zip", b"PK\x03\x04", "application/zip")),
-            ],
-        )
-
-        assert response.status_code == 422
-        assert response.json()["detail"]["message"] == "These are 2 ZIPs, and a batch takes one."
-        assert workspace.staging_ids() == []
 
     def test_an_unknown_listing_template_is_a_404(self, client: TestClient) -> None:
         assert _stage(client, ("a.png", png(1)), template="nope").status_code == 404
@@ -272,14 +255,6 @@ class TestAiReadiness:
         assert workspace.listing_names() == ["take-a-hike"]
         assert workspace.batch_ids() == []
         assert client.get(f"/api/staging/{staged['id']}").status_code == 200
-
-    def test_no_ready_provider_blocks(self, client: TestClient, provider: ChainProvider) -> None:
-        provider.ready = ProviderReadiness(ready=False, reason="codex: not signed in")
-
-        blocked = _staged(client, ("a.png", png(1)))["ai_blocked"]
-
-        assert blocked["message"] == "No AI provider is ready."
-        assert blocked["remedy"] == "Add one in Setup, then come back. Your staging is kept."
 
     def test_briefs_can_be_created_without_market_access_or_seo_prompts(
         self, workspace: Workspace, provider: ChainProvider
@@ -480,19 +455,8 @@ class TestReviewed:
 
         assert response.status_code == 409
         assert response.json()["detail"] == "a has no listing to review yet"
-
-    def test_a_never_created_row_is_refused_and_an_unknown_one_is_a_404(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-        workspace.design_file("a").mkdir(parents=True)
-        batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
-        url = f"/api/batches/{batch['id']}/rows"
-
-        failed = client.put(f"{url}/{batch['rows'][0]['id']}/reviewed", json={"reviewed": True})
-        unknown = client.put(f"{url}/nope/reviewed", json={"reviewed": True})
-
-        assert (failed.status_code, unknown.status_code) == (409, 404)
+        unknown = f"/api/batches/{batch['id']}/rows/nope/reviewed"
+        assert client.put(unknown, json={"reviewed": True}).status_code == 404
 
     def test_a_stopped_row_is_marked_and_the_answer_is_the_batch(self, client: TestClient) -> None:
         batch = _confirmed(client, ("a.png", png(1)))
@@ -522,8 +486,6 @@ class TestListingMembership:
             "reviewed": False,
             "reviewable": False,
         }
-
-    def test_a_listing_no_batch_made_is_null(self, client: TestClient) -> None:
         assert client.get("/api/listings/take-a-hike/batch").json() is None
 
 

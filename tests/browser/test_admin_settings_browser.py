@@ -275,7 +275,7 @@ def test_widening_template_limits_names_the_marigold_template_to_refit(
     capture(page, theme, "template-rendering-refit")
 
 
-def test_the_custom_designs_section_saves_the_order_policy_and_the_kittl_reserve(
+def test_the_custom_designs_section_saves_its_settings_and_sets_up_the_t3_project(
     page,
     expect,
     calibrator_server: str,
@@ -283,7 +283,8 @@ def test_the_custom_designs_section_saves_the_order_policy_and_the_kittl_reserve
     theme: str,
 ) -> None:
     """Through the built page: an Orders value and the Design agent's Kittl reserve land in
-    ``settings.yaml``, and the balances the last design run recorded are shown."""
+    ``settings.yaml``, the balances the last design run recorded are shown, and the Design
+    agent tab sets up the T3 project."""
     path = Workspace.discover(root_override=workspace_root).settings_file()
     run = workspace_root / ".state" / "orders" / "3301" / "runs" / "3301-1"
     run.mkdir(parents=True)
@@ -330,35 +331,9 @@ def test_the_custom_designs_section_saves_the_order_policy_and_the_kittl_reserve
     assert saved.value.ok
     assert Settings.load(path).custom_designs.kittl_reserve_per_day == 4
 
-
-def test_the_custom_designs_section_fits_a_phone(
-    phone_page, expect, calibrator_server: str
-) -> None:
-    """Upright, the tabs and the cards fit the width: nothing scrolls sideways."""
-    phone_page.goto(f"{calibrator_server}/admin?section=custom")
-    panel = phone_page.get_by_role("region", name="Custom designs")
-    expect(panel.get_by_role("textbox", name="Reply within, hours")).to_be_visible()
-    panel.get_by_role("tab", name="Design agent").click()
-    expect(panel.get_by_role("radio", name="Kie only")).to_be_visible()
-    widths = phone_page.evaluate(
-        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
-    )
-    assert widths[0] <= widths[1]
-
-
-def test_the_custom_designs_panel_sets_up_the_t3_project(
-    page,
-    expect,
-    calibrator_server: str,
-    workspace_root: Path,
-    theme: str,
-) -> None:
-    """On the Design agent tab: what the design runs' T3 project lacks, then Set up writes the
-    skill link, the note on how runs find the repo and ``.claude/settings.json``'s env. The fake
-    host has no ``t3``, which Set up can't fix, so that one gap stays."""
-    open_settings(page, calibrator_server, theme)
-    page.get_by_role("link", name="Custom designs").click()
-    page.get_by_role("tab", name="Design agent").click()
+    # What the design runs' T3 project lacks, then Set up writes the skill link, the note on
+    # how runs find the repo and ``.claude/settings.json``'s env. The fake host has no ``t3``,
+    # which Set up can't fix, so that one gap stays.
     setup = page.get_by_role("region", name="T3 project")
     expect(setup).to_contain_text("AGENTS.md doesn't explain how design runs find the repo.")
     capture(page, theme, "t3-project-missing")
@@ -376,3 +351,18 @@ def test_the_custom_designs_panel_sets_up_the_t3_project(
     env = json.loads(settings.read_bytes())["env"] if settings.is_file() else {}
     assert "ETSY_LISTINGS_SERVER" not in env
     capture(page, theme, "t3-project-set-up")
+
+
+def test_the_custom_designs_section_fits_a_phone(
+    phone_page, expect, calibrator_server: str
+) -> None:
+    """Upright, the tabs and the cards fit the width: nothing scrolls sideways."""
+    phone_page.goto(f"{calibrator_server}/admin?section=custom")
+    panel = phone_page.get_by_role("region", name="Custom designs")
+    expect(panel.get_by_role("textbox", name="Reply within, hours")).to_be_visible()
+    panel.get_by_role("tab", name="Design agent").click()
+    expect(panel.get_by_role("radio", name="Kie only")).to_be_visible()
+    widths = phone_page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    assert widths[0] <= widths[1]

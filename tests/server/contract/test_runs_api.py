@@ -1,25 +1,16 @@
-"""The runs resource's HTTP surface: payload shape, status codes, SSE
-framing and ``openapi.json`` -- through a real ``TestClient``, never a fake
-transport, because the thing under test *is* the wire format.
+"""The runs resource's HTTP surface: payload shape, status codes, SSE framing
+and ``openapi.json``, through a real ``TestClient``, because the thing under
+test *is* the wire format. Which plans and applies the deployments allow is
+``tests/core/behaviour/test_deployments.py``'s.
 
-Every test opens the client as ``with TestClient(app) as client:`` rather than
-constructing one bare -- that is what runs the FastAPI lifespan (startup
-starts the deployment worker thread; shutdown joins it), and a run
-created against a client that never entered its ``with`` block would sit
-`queued` forever with nothing to dequeue it.
-
-The root "done when" for this whole PR lives here:
-``test_a_plan_run_streams_its_full_event_sequence`` and
-``test_an_apply_run_streams_its_full_event_sequence`` are what prove a plan
-run and an apply run each stream their complete event sequence through
-``TestClient`` -- everything else in this file is one contract-shaped slice
-of that same surface.
+Every client is opened as ``with TestClient(app) as client:``: that runs the
+FastAPI lifespan, which starts the deployment worker, and a run created
+without it would sit `queued` forever.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -42,6 +33,9 @@ from tests.support.builders import a_context, copy_listing
 from tests.support.gates import Gate
 from tests.support.listings import applied, batch_naming
 from tests.support.pipeline import a_deployable_context
+from tests.support.sse import frame_ids, parse_sse
+
+TERMINAL = {"ready", "applied", "failed", "stale", "cancelled"}
 
 
 def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
@@ -104,65 +98,93 @@ def _wait_until_terminal(
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         detail: dict[str, Any] = client.get(f"/api/runs/{run_id}").json()
-        if detail["phase"] in {"ready", "applied", "failed", "stale", "cancelled"}:
+        if detail["phase"] in TERMINAL:
             return detail
         time.sleep(0.05)
     pytest.fail(f"run {run_id} never reached a terminal phase")
 
 
-def _parse_sse(raw: str) -> list[dict[str, Any]]:
-    """One dict per frame -- ``id``/``event`` from their own lines, ``data``
-    decoded as JSON. Blank-line-separated, per the SSE wire format."""
-    events = []
-    for block in raw.strip("\n").split("\n\n"):
-        if not block.strip():
-            continue
-        frame: dict[str, Any] = {}
-        for line in block.splitlines():
-            key, _, value = line.partition(": ")
-            if key == "data":
-                frame["data"] = json.loads(value)
-            elif key in ("id", "event"):
-                frame[key] = value
-        events.append(frame)
-    return events
+def _post(client: TestClient, **body: object) -> dict[str, Any]:
+    created: dict[str, Any] = client.post("/api/runs", json=body).json()
+    return created
 
 
-# --------------------------------------------------------------------- create
+def _plan(client: TestClient, *listings: str, **extra: object) -> dict[str, Any]:
+    return _post(
+        client, kind="plan", scope="listings", listings=list(listings or [LISTING]), **extra
+    )
 
 
-def test_create_a_plan_run_returns_202_and_a_summary(client: TestClient) -> None:
+def _apply(client: TestClient, expect: dict[str, str] | None = None) -> dict[str, Any]:
+    return _post(client, kind="apply", scope="listings", listings=[LISTING], expect=expect or {})
+
+
+def _planned(detail: dict[str, Any]) -> dict[str, str]:
+    """Each listing's fingerprint; a listing planned again once its previews
+    exist counts at its later event."""
+    events = [event for event in detail["events"] if event["type"] == "listing_planned"]
+    return {event["listing"]: event["fingerprint"] for event in events}
+
+
+def _workspace_apply(client: TestClient, reviewed: str, expect: dict[str, str]) -> Any:
+    body = {
+        "kind": "apply",
+        "scope": "workspace",
+        "listings": list(expect),
+        "expect": expect,
+        "reviewed_run_id": reviewed,
+    }
+    return client.post("/api/runs", json=body)
+
+
+def test_a_plan_run_is_created_read_marked_seen_and_listed(
+    workspace_root: Path, client: TestClient
+) -> None:
+    copy_listing(workspace_root, "second")
     response = client.post(
         "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
     )
 
     assert response.status_code == 202
     body = response.json()
-    assert body["kind"] == "plan"
-    assert body["listings"] == [LISTING]
-    assert body["phase"] == "queued"
-    assert body["seen"] is False
-    assert body["scope"] == "listings"
-    assert body["reviewed_run_id"] is None
+    assert (body["kind"], body["listings"], body["phase"]) == ("plan", [LISTING], "queued")
+    assert (body["seen"], body["scope"], body["reviewed_run_id"]) == (False, "listings", None)
     datetime.fromisoformat(body["created_at"])
-    assert "id" in body
+    other = _plan(client, "second")
+    listed = client.get("/api/runs", params={"listing": "second"}).json()
+    assert [row["id"] for row in listed] == [other["id"]]
+    assert client.get("/api/runs", params={"listing": "never-touched"}).json() == []
 
-    _wait_until_terminal(client, body["id"])
+    detail = _wait_until_terminal(client, body["id"])
+    assert (detail["events"][0]["type"], detail["events"][0]["phase"]) == ("phase", "queued")
+    assert all("occurred_at" in event for event in detail["events"] if event["type"] == "phase")
+    assert any(e["type"] == "listing_planned" for e in detail["events"])
+
+    seen = client.post(f"/api/runs/{body['id']}/seen")
+    assert (seen.status_code, seen.json()["seen"]) == (200, True)
+    _wait_until_terminal(client, other["id"])
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/runs/nope"),
+        ("DELETE", "/api/runs/nope"),
+        ("POST", "/api/runs/nope/seen"),
+        ("GET", "/api/runs/nope/events"),
+    ],
+)
+def test_an_unknown_run_is_404(client: TestClient, method: str, path: str) -> None:
+    assert client.request(method, path).status_code == 404
 
 
 def test_a_run_publishes_drafts_only_when_asked(client: TestClient) -> None:
-    """Opt-in: omitted is today's draft-only run; ``publish`` adds the
+    """Opt-in: omitted is a draft-only run; ``publish`` adds the
     ``etsy_activate`` stage to the plan the seller reviews."""
-    plain = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
+    plain = _plan(client)
     assert plain["publish"] is False
     plain_detail = _wait_until_terminal(client, plain["id"])
-
-    publishing = client.post(
-        "/api/runs",
-        json={"kind": "plan", "scope": "listings", "listings": [LISTING], "publish": True},
-    ).json()
+    publishing = _plan(client, publish=True)
     assert publishing["publish"] is True
     publishing_detail = _wait_until_terminal(client, publishing["id"])
 
@@ -172,22 +194,6 @@ def test_a_run_publishes_drafts_only_when_asked(client: TestClient) -> None:
 
     assert "etsy_activate" not in stages(plain_detail)
     assert stages(publishing_detail)[-1] == "etsy_activate"
-
-
-def test_a_workspace_plan_resolves_sorted_names_on_the_server(
-    workspace_root: Path, client: TestClient
-) -> None:
-    copy_listing(workspace_root, "second")
-
-    response = client.post("/api/runs", json={"kind": "plan", "scope": "workspace"})
-
-    assert response.status_code == 202
-    body = response.json()
-    assert body["scope"] == "workspace"
-    assert body["listings"] == ["second", LISTING]
-    assert body["reviewed_run_id"] is None
-
-    _wait_until_terminal(client, body["id"])
 
 
 @pytest.mark.parametrize(
@@ -213,34 +219,30 @@ def test_workspace_request_shapes_are_validated(
     assert message in response.text
 
 
-def test_workspace_apply_reuses_exact_reviewed_targets_and_retains_the_plan(
-    client: TestClient,
-) -> None:
-    reviewed = client.post("/api/runs", json={"kind": "plan", "scope": "workspace"}).json()
-    reviewed_detail = _wait_until_terminal(client, reviewed["id"])
-    planned = [event for event in reviewed_detail["events"] if event["type"] == "listing_planned"]
-    # A listing planned again once its previews exist: the later event counts.
-    expect = {event["listing"]: event["fingerprint"] for event in planned}
-    listings = list(expect)
+def test_a_workspace_plan_and_its_apply(workspace_root: Path, client: TestClient) -> None:
+    """The plan resolves sorted names on the server; the apply reuses its
+    exact targets and keeps the reviewed plan; an apply differing from it is
+    409 with the refusal."""
+    copy_listing(workspace_root, "second")
+    response = client.post("/api/runs", json={"kind": "plan", "scope": "workspace"})
+    assert response.status_code == 202
+    reviewed = response.json()
+    assert (reviewed["scope"], reviewed["listings"]) == ("workspace", ["second", LISTING])
+    expect = _planned(_wait_until_terminal(client, reviewed["id"]))
 
-    applied = client.post(
-        "/api/runs",
-        json={
-            "kind": "apply",
-            "scope": "workspace",
-            "listings": listings,
-            "expect": expect,
-            "reviewed_run_id": reviewed["id"],
-        },
-    )
+    differing = _workspace_apply(client, reviewed["id"], {**expect, "second": "sha256:" + "0" * 64})
+    assert differing.status_code == 409
+    assert differing.json() == {
+        "detail": "apply fingerprints must exactly match the reviewed workspace plan"
+    }
+    assert client.get("/api/runs", params={"scope": "workspace"}).json()[0]["id"] == reviewed["id"]
 
-    assert applied.status_code == 202
-    body = applied.json()
-    assert body["scope"] == "workspace"
-    assert body["reviewed_run_id"] == reviewed["id"]
+    applied_run = _workspace_apply(client, reviewed["id"], expect)
+    assert applied_run.status_code == 202
+    body = applied_run.json()
+    assert (body["scope"], body["reviewed_run_id"]) == ("workspace", reviewed["id"])
     assert client.get("/api/runs", params={"scope": "workspace"}).json()[0]["id"] == body["id"]
-    assert client.get(f"/api/runs/{reviewed['id']}").json()["phase"] == "ready"
-
+    assert _phase(client, reviewed["id"]) == "ready"
     _wait_until_terminal(client, body["id"])
 
 
@@ -268,19 +270,13 @@ def test_a_batch_plan_resolves_its_reviewed_undeployed_rows_on_the_server(
     assert (body["scope"], body["batch_id"]) == ("batch", "b1")
     assert body["listings"] == ["second", LISTING]
     detail = _wait_until_terminal(client, body["id"])
-    assert (
-        client.get("/api/runs", params={"scope": "batch", "batch": "b1"}).json()[0]["id"]
-        == (body["id"])
-    )
+    batch_runs = client.get("/api/runs", params={"scope": "batch", "batch": "b1"}).json()
+    assert batch_runs[0]["id"] == body["id"]
     assert client.get("/api/runs", params={"listing": LISTING}).json() == []
-    assert [row["deployable"] for row in client.get("/api/batches/b1").json()["rows"]] == [
-        True,
-        False,
-        True,
-    ]
+    rows = client.get("/api/batches/b1").json()["rows"]
+    assert [row["deployable"] for row in rows] == [True, False, True]
 
-    planned = [event for event in detail["events"] if event["type"] == "listing_planned"]
-    expect = {event["listing"]: event["fingerprint"] for event in planned}
+    expect = _planned(detail)
     apply_body = {
         "kind": "apply",
         "scope": "batch",
@@ -311,9 +307,8 @@ def test_a_batch_plan_with_nothing_to_deploy_is_409_and_an_unknown_batch_404(
 
 
 def test_a_listing_apply_requires_the_post_preview_fingerprint(workspace_root: Path) -> None:
-    """The initial plan's pending media is superseded before review is ready.
-    Using that first event caused the batch deploy e2e to submit a stale plan.
-    """
+    """The initial plan's pending media is superseded before review is ready:
+    applying that first fingerprint is stale."""
     seeded = a_deployable_context(workspace_root)
 
     def context(workspace: Workspace, on_event: EventSink | None) -> RunContext:
@@ -326,10 +321,7 @@ def test_a_listing_apply_requires_the_post_preview_fingerprint(workspace_root: P
         )
 
     with TestClient(create_app(seeded.workspace, context_factory=context)) as client:
-        reviewed = client.post(
-            "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-        ).json()
-        detail = _wait_until_terminal(client, reviewed["id"])
+        detail = _wait_until_terminal(client, _plan(client)["id"])
         assert detail["phase"] == "ready"
         initial, latest = [e for e in detail["events"] if e["type"] == "listing_planned"]
         assert initial["fingerprint"] != latest["fingerprint"]
@@ -339,116 +331,47 @@ def test_a_listing_apply_requires_the_post_preview_fingerprint(workspace_root: P
         assert latest_media["outcome"]["reason"] == "4 images, never uploaded"
         assert all(sp["outcome"]["type"] != "blocked" for sp in latest["plan"]["stage_plans"])
 
-        stale = _apply_expecting(client, initial["fingerprint"])
+        stale_run = _apply(client, {LISTING: initial["fingerprint"]})
+        stale = _wait_until_terminal(client, stale_run["id"])
         assert stale["phase"] == "stale", stale
         failure = next(e for e in stale["events"] if e["type"] == "listing_failed")
         assert failure["stale_plan"] == latest["plan"]
         assert not any(e["type"] == "stage_applying" for e in stale["events"])
 
-        applied = _apply_expecting(client, latest["fingerprint"])
-        assert applied["phase"] == "applied", applied
+        done = _wait_until_terminal(client, _apply(client, {LISTING: latest["fingerprint"]})["id"])
+        assert done["phase"] == "applied", done
 
 
 def _stage_plan(planned: dict, stage: str) -> dict:
     return next(sp for sp in planned["plan"]["stage_plans"] if sp["stage"] == stage)
 
 
-def _apply_expecting(client: TestClient, fingerprint: str) -> dict:
-    """Apply the fixture listing, expecting it still plans to ``fingerprint``."""
-    created = client.post(
-        "/api/runs",
-        json={
-            "kind": "apply",
-            "scope": "listings",
-            "listings": [LISTING],
-            "expect": {LISTING: fingerprint},
-        },
-    ).json()
-    return _wait_until_terminal(client, created["id"])
-
-
-def test_a_workspace_apply_differing_from_its_review_is_409_with_the_refusal(
-    client: TestClient,
-) -> None:
-    """Which differences are refused is ``tests/core/behaviour/test_deployments.py``'s;
-    this is how one reaches the wire."""
-    reviewed = client.post("/api/runs", json={"kind": "plan", "scope": "workspace"}).json()
-    detail = _wait_until_terminal(client, reviewed["id"])
-    planned = [event for event in detail["events"] if event["type"] == "listing_planned"]
-    # A listing planned again once its previews exist: the later event counts.
-    expect = {event["listing"]: event["fingerprint"] for event in planned}
-    listings = list(expect)
-    expect[listings[0]] = "sha256:" + "0" * 64
-
-    response = client.post(
-        "/api/runs",
-        json={
-            "kind": "apply",
-            "scope": "workspace",
-            "listings": listings,
-            "expect": expect,
-            "reviewed_run_id": reviewed["id"],
-        },
-    )
-
-    assert response.status_code == 409
-    assert response.json() == {
-        "detail": "apply fingerprints must exactly match the reviewed workspace plan"
-    }
-    assert client.get("/api/runs", params={"scope": "workspace"}).json()[0]["id"] == reviewed["id"]
-
-
+@pytest.mark.parametrize(
+    ("reviewed_run_id", "refusal"),
+    [(None, "not ready"), ("missing-review", "not a workspace plan")],
+)
 def test_workspace_apply_requires_a_ready_workspace_plan(
-    held: tuple[TestClient, Gate],
+    held: tuple[TestClient, Gate], reviewed_run_id: str | None, refusal: str
 ) -> None:
     client, gate = held
     planning = client.post("/api/runs", json={"kind": "plan", "scope": "workspace"}).json()
     gate.wait_entered()
-    assert _phase(client, planning["id"]) == "planning"
 
-    response = client.post(
-        "/api/runs",
-        json={
-            "kind": "apply",
-            "scope": "workspace",
-            "listings": [],
-            "expect": {},
-            "reviewed_run_id": planning["id"],
-        },
-    )
+    response = _workspace_apply(client, reviewed_run_id or planning["id"], {})
 
     assert response.status_code == 409
-    assert "not ready" in response.text
+    assert refusal in response.text
     assert _phase(client, planning["id"]) == "planning"
     gate.release()
     assert _wait_until_terminal(client, planning["id"])["phase"] == "ready"
-
-
-def test_workspace_apply_rejects_a_missing_review_source(client: TestClient) -> None:
-    response = client.post(
-        "/api/runs",
-        json={
-            "kind": "apply",
-            "scope": "workspace",
-            "listings": [],
-            "expect": {},
-            "reviewed_run_id": "missing-review",
-        },
-    )
-
-    assert response.status_code == 409
-    assert "not a workspace plan" in response.text
 
 
 def test_create_is_refused_409_when_the_listing_is_already_active(
     held: tuple[TestClient, Gate],
 ) -> None:
     client, gate = held
-    first = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
+    first = _plan(client)
     gate.wait_entered()
-    assert _phase(client, first["id"]) == "planning"
 
     second = client.post(
         "/api/runs",
@@ -462,83 +385,24 @@ def test_create_is_refused_409_when_the_listing_is_already_active(
     assert _wait_until_terminal(client, first["id"])["phase"] == "ready"
 
 
-# ---------------------------------------------------------------------- list
-
-
-def test_list_runs_filters_by_listing(workspace_root: Path, client: TestClient) -> None:
-    copy_listing(workspace_root, "second")
-    a = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-    b = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": ["second"]}
-    ).json()
-
-    rows = client.get("/api/runs", params={"listing": "second"}).json()
-
-    assert [row["id"] for row in rows] == [b["id"]]
-    _wait_until_terminal(client, a["id"])
-    _wait_until_terminal(client, b["id"])
-
-
-def test_list_runs_for_an_untouched_listing_is_empty(client: TestClient) -> None:
-    assert client.get("/api/runs", params={"listing": "never-touched"}).json() == []
-
-
-# ----------------------------------------------------------------------- get
-
-
-def test_get_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.get("/api/runs/nope").status_code == 404
-
-
-def test_get_run_carries_its_events(client: TestClient) -> None:
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-
-    detail = _wait_until_terminal(client, created["id"])
-
-    assert detail["events"][0]["type"] == "phase"
-    assert detail["events"][0]["phase"] == "queued"
-    assert all("occurred_at" in event for event in detail["events"] if event["type"] == "phase")
-    assert any(e["type"] == "listing_planned" for e in detail["events"])
-
-
-# -------------------------------------------------------------------- cancel
-
-
 def test_cancel_an_apply_run_is_409(held: tuple[TestClient, Gate]) -> None:
     client, gate = held
-    created = client.post(
-        "/api/runs",
-        json={"kind": "apply", "scope": "listings", "listings": [LISTING], "expect": {}},
-    ).json()
+    created = _apply(client)
     gate.wait_entered()
     assert _phase(client, created["id"]) == "applying"
 
-    response = client.delete(f"/api/runs/{created['id']}")
-
-    assert response.status_code == 409
+    assert client.delete(f"/api/runs/{created['id']}").status_code == 409
     assert _phase(client, created["id"]) == "applying"
     gate.release()
     assert _wait_until_terminal(client, created["id"])["phase"] == "applied"
 
 
-def test_cancel_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.delete("/api/runs/nope").status_code == 404
-
-
 def test_cancel_a_queued_plan_run(workspace_root: Path, held: tuple[TestClient, Gate]) -> None:
     client, gate = held
     copy_listing(workspace_root, "second")
-    first = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
+    first = _plan(client)
     gate.wait_entered()
-    second = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": ["second"]}
-    ).json()
+    second = _plan(client, "second")
     assert _phase(client, second["id"]) == "queued"
 
     response = client.delete(f"/api/runs/{second['id']}")
@@ -551,124 +415,43 @@ def test_cancel_a_queued_plan_run(workspace_root: Path, held: tuple[TestClient, 
     assert _phase(client, second["id"]) == "cancelled"
 
 
-# ---------------------------------------------------------------------- seen
-
-
-def test_mark_seen(client: TestClient) -> None:
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-    _wait_until_terminal(client, created["id"])
-
-    response = client.post(f"/api/runs/{created['id']}/seen")
-
-    assert response.status_code == 200
-    assert response.json()["seen"] is True
-
-
-def test_seen_on_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.post("/api/runs/nope/seen").status_code == 404
-
-
-# ------------------------------------------------------------------------ SSE
-
-
 def test_a_plan_run_streams_its_full_event_sequence(client: TestClient) -> None:
-    """The root "done when" for this PR, half of it: every event a plan run
-    produces, in order, through the real SSE route."""
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-
-    response = client.get(f"/api/runs/{created['id']}/events")
-
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/event-stream")
-    events = _parse_sse(response.text)
-
-    ids = [int(e["id"]) for e in events]
-    assert ids == sorted(ids)
-    assert ids == list(range(1, len(events) + 1))
-
-    types = [e["event"] for e in events]
-    assert types[0] == "phase"
-    assert events[0]["data"]["phase"] == "queued"
-    assert types[-1] == "phase"
-    assert events[-1]["data"]["phase"] == "ready"
-    assert "stage_checking" in types
-    assert "stage_planned" in types
-    assert "listing_planned" in types
-    assert "preview_rendered" in types
-
-
-def test_an_apply_run_streams_its_full_event_sequence(client: TestClient) -> None:
-    """The root "done when", the other half: an apply run's full sequence."""
-    created = client.post(
-        "/api/runs",
-        json={"kind": "apply", "scope": "listings", "listings": [LISTING], "expect": {}},
-    ).json()
-
-    response = client.get(f"/api/runs/{created['id']}/events")
-
-    events = _parse_sse(response.text)
-    types = [e["event"] for e in events]
-
-    assert types[0] == "phase"
-    assert events[0]["data"]["phase"] == "queued"
-    assert types[-1] == "phase"
-    assert events[-1]["data"]["phase"] == "applied"
-    assert "stage_applying" in types
-    assert "stage_applied" in types
-    assert "progress" in types
-
-
-def test_last_event_id_replays_only_what_came_after(client: TestClient) -> None:
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-    _wait_until_terminal(client, created["id"])
-
-    full = _parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
-    assert len(full) > 3
-    cutoff = int(full[2]["id"])
-
-    replayed = _parse_sse(
-        client.get(f"/api/runs/{created['id']}/events", headers={"Last-Event-ID": str(cutoff)}).text
-    )
-
-    assert [int(e["id"]) for e in replayed] == [int(e["id"]) for e in full if int(e["id"]) > cutoff]
-
-
-def test_an_invalid_last_event_id_replays_everything(client: TestClient) -> None:
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-    _wait_until_terminal(client, created["id"])
-
-    replayed = _parse_sse(
-        client.get(
-            f"/api/runs/{created['id']}/events", headers={"Last-Event-ID": "not-a-number"}
-        ).text
-    )
-
-    assert replayed[0]["data"]["phase"] == "queued"
-
-
-def test_streaming_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.get("/api/runs/nope/events").status_code == 404
-
-
-def test_the_stream_is_an_unbuffered_event_stream(client: TestClient) -> None:
-    created = client.post(
-        "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-    ).json()
-    _wait_until_terminal(client, created["id"])
+    """Every event a plan run produces, in order, through the real SSE route,
+    as an unbuffered stream that replays from ``Last-Event-ID``."""
+    created = _plan(client)
 
     response = client.get(f"/api/runs/{created['id']}/events")
 
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["x-accel-buffering"] == "no"
+    events = parse_sse(response.text)
+    assert frame_ids(events) == list(range(1, len(events) + 1))
+    types = [e["event"] for e in events]
+    assert (types[0], events[0]["data"]["phase"]) == ("phase", "queued")
+    assert (types[-1], events[-1]["data"]["phase"]) == ("phase", "ready")
+    assert {"stage_checking", "stage_planned", "listing_planned", "preview_rendered"} <= set(types)
+
+    def replay(last_event_id: str) -> list[dict[str, Any]]:
+        stream = client.get(
+            f"/api/runs/{created['id']}/events", headers={"Last-Event-ID": last_event_id}
+        )
+        return parse_sse(stream.text)
+
+    assert len(events) > 3
+    assert frame_ids(replay("3")) == frame_ids(events)[3:]
+    assert replay("not-a-number")[0]["data"]["phase"] == "queued"
+
+
+def test_an_apply_run_streams_its_full_event_sequence(client: TestClient) -> None:
+    created = _apply(client)
+
+    events = parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
+    types = [e["event"] for e in events]
+
+    assert (types[0], events[0]["data"]["phase"]) == ("phase", "queued")
+    assert (types[-1], events[-1]["data"]["phase"]) == ("phase", "applied")
+    assert {"stage_applying", "stage_applied", "progress"} <= set(types)
 
 
 def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> None:
@@ -678,9 +461,7 @@ def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> Non
     app = create_app(Workspace.discover(root_override=workspace_root), context_factory=contexts)
     with TestClient(app) as client:
         try:
-            created = client.post(
-                "/api/runs", json={"kind": "plan", "scope": "listings", "listings": [LISTING]}
-            ).json()
+            created = _plan(client)
             contexts.gate.wait_entered()
             run = app.state.deployments.get(created["id"])
 
@@ -708,18 +489,14 @@ def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> Non
             contexts.gate.release()
 
             assert _wait_until_terminal(client, created["id"])["phase"] == "ready"
-            replayed = _parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
+            replayed = parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
             assert replayed[-1]["data"]["phase"] == "ready"
         finally:
             contexts.gate.release()
 
 
-# --------------------------------------------------------------------- openapi
-
-
 def test_run_event_appears_in_openapi_with_every_variant(client: TestClient) -> None:
-    schema = client.get("/openapi.json").json()
-    definitions = schema["components"]["schemas"]
+    definitions = client.get("/openapi.json").json()["components"]["schemas"]
 
     expected = {
         "PhaseEvent",
@@ -734,9 +511,6 @@ def test_run_event_appears_in_openapi_with_every_variant(client: TestClient) -> 
         "ListingFailedEvent",
     }
     assert expected <= definitions.keys()
-
     for detail_name in ("PlanRunDetail", "ApplyRunDetail"):
-        events_schema = definitions[detail_name]["properties"]["events"]
-        # A list of the discriminated union, however the schema nests it --
-        # openapi's `$ref`s point at `RunEvent` or straight at its `oneOf`.
-        assert "items" in events_schema
+        # A list of the discriminated union, however the schema nests it.
+        assert "items" in definitions[detail_name]["properties"]["events"]
