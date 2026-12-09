@@ -79,7 +79,10 @@ def test_deploy_opens_its_drawer_as_a_sheet_with_apply_in_reach(phone_page, expe
     apply_button = drawer.get_by_role("button", name="Apply 1 listing")
     expect(apply_button).to_be_enabled(timeout=60_000)
     assert_mobile_page_fits(page)
-    panel = page.locator(".batch-drawer-panel").bounding_box()
+    # The sheet may still be sliding up: measure where it comes to rest.
+    sheet = page.locator(".batch-drawer-panel")
+    sheet.evaluate("panel => Promise.all(panel.getAnimations().map(a => a.finished))")
+    panel = sheet.bounding_box()
     foot = page.locator(".batch-drawer__foot").bounding_box()
     assert foot["y"] + foot["height"] == pytest.approx(panel["y"] + panel["height"], abs=1)
     assert panel["y"] + panel["height"] <= page.viewport_size["height"] + 1
