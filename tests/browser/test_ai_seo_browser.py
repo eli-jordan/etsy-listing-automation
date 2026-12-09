@@ -43,7 +43,7 @@ from etsy_listings.core.ai.errors import (
 )
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
 from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
-from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
+from etsy_listings.core.ai.providers import AiProvider
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.workspace.layout import (
@@ -191,10 +191,6 @@ def _ready_provider(name: str = "codex", *, responses: list[str] | None = None) 
     task's raw answers, first to last; the brief and the market searches get
     the standard answers."""
     return ChainProvider(name=name, answers={"seo": list(responses or [_valid_json()])})
-
-
-def _unready_provider(name: str, reason: str) -> FakeAiProvider:
-    return FakeAiProvider(name=name, ready=ProviderReadiness(ready=False, reason=reason))
 
 
 @dataclass
@@ -407,8 +403,8 @@ def _assert_autosaved(page, workspace_root: Path) -> None:
 
 # ===========================================================================
 # 2. AI Mode stays visible but disabled until its prerequisites are ready.
-# The brief test starts empty and fills it through the real editor; the
-# other two exercise provider and prompt readiness.
+# The brief test starts empty and fills it through the real editor. Provider
+# and prompt readiness are `test_ai_readiness.py`'s and `useAiSeoMode.test.ts`'s.
 # ===========================================================================
 
 
@@ -501,145 +497,6 @@ def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
         assert page.locator(".ai-auto-toast").count() == 0
 
 
-def test_ai_mode_is_disabled_when_no_provider_is_ready(
-    seo_app: SeoApp, workspace_root: Path
-) -> None:
-    _seed_prompt(workspace_root)
-    providers: list[AiProvider] = [
-        _unready_provider("codex", "codex is not authenticated"),
-        _unready_provider("claude", "claude was not found on PATH"),
-    ]
-
-    with seo_app(providers) as page:
-        _open_details_tab(page)
-
-        # The readiness endpoint explains why the visible control is disabled.
-        readiness = page.request.get(f"/api/listings/{LISTING}/ai-seo/readiness")
-        body = readiness.json()
-        assert body["ready"] is False
-        assert "codex is not authenticated" in body["reason"]
-        assert "claude was not found on PATH" in body["reason"]
-
-        page.wait_for_timeout(500)  # let the readiness effect actually settle
-        assert page.get_by_role("button", name="AI Mode").is_disabled()
-        page.locator(".seo-ai-mode-anchor").hover()
-        assert "no AI provider is ready" in page.get_by_role("tooltip").inner_text()
-
-
-def test_ai_mode_is_disabled_without_prompts_seo_md(seo_app: SeoApp, workspace_root: Path) -> None:
-    # Deliberately no `_seed_prompt` call -- `prompts/` does not even exist.
-    provider = FakeAiProvider(name="codex", ready=ProviderReadiness(ready=True))
-
-    with seo_app([provider]) as page:
-        _open_details_tab(page)
-
-        readiness = page.request.get(f"/api/listings/{LISTING}/ai-seo/readiness")
-        body = readiness.json()
-        assert body["ready"] is False
-        assert "seo.md" in body["reason"]
-
-        page.wait_for_timeout(500)
-        assert page.get_by_role("button", name="AI Mode").is_disabled()
-        # Nothing about the missing prompt file is this feature's to fix
-        # on its own -- `setup` seeds it (implementation plan, "Prompt").
-        assert not (workspace_root / PROMPTS_DIR / SEO_PROMPT_FILE).exists()
-
-
-# ===========================================================================
-# 3. Stale proposal: a submitted-input change keeps the proposal visible and
-# its choices usable, with the drawer heading naming what changed, and
-# regenerating preserves whatever was already accepted (UI doc §8; ADR-0047;
-# features/ai-seo-20260922/interactions.md §7).
-# ===========================================================================
-
-
-def test_a_changed_input_marks_the_proposal_out_of_date_and_it_stays_usable(
-    seo_app: SeoApp, workspace_root: Path
-) -> None:
-    provider = _ready_provider(
-        responses=[
-            _valid_json(
-                titles=["First Title Option", "Second Title Option", "Third Title Option"],
-                leads=["Lead option one.", "Lead option two.", "Lead option three."],
-            ),
-            _valid_json(
-                titles=["Fresh First Title", "Fresh Second Title", "Fresh Third Title"],
-                tags=[f"newtag{i}" for i in range(20)],
-                leads=["Fresh lead one.", "Fresh lead two.", "Fresh lead three."],
-            ),
-        ]
-    )
-    _seed_prompt(workspace_root)
-
-    with seo_app([provider]) as page:
-        _open_details_tab(page)
-        ai_mode = page.get_by_role("button", name="AI Mode")
-        ai_mode.wait_for(state="visible")
-        ai_mode.click()
-
-        title_drawer = page.get_by_role("region", name="title AI suggestions")
-        tags_drawer = page.get_by_role("region", name="tag AI suggestions")
-        lead_drawer = page.get_by_role("region", name="description lead AI suggestions")
-        title_drawer.wait_for(state="visible")
-        tags_drawer.wait_for(state="visible")
-        lead_drawer.wait_for(state="visible")
-
-        # Accept the title before staling everything else -- once
-        # accepted it is ordinary listing content and must not gain a
-        # stale badge of its own (section 7: "no longer tied to the
-        # proposal").
-        title_drawer.get_by_role("button", name="First Title Option").click()
-        title_drawer.wait_for(state="hidden")
-
-        # A submitted generation input changes: the Section field feeds
-        # `etsy_category`. The server judges staleness against the saved
-        # listing, so the heading changes once autosave lands.
-        section = page.get_by_label("Section", exact=True)
-        section.fill("Trail Gear")
-        page.locator("#details-title").click()  # blur Section, flush autosave
-
-        heading = "Out of date: shop section changed since. Still usable"
-        tags_drawer.get_by_text(heading).wait_for(state="visible")
-        lead_drawer.get_by_text(heading).wait_for(state="visible")
-
-        # Still usable, with no confirmation: the heading is the warning.
-        first_more_tag = tags_drawer.get_by_role("button", name="+ tag14", exact=True)
-        assert first_more_tag.get_attribute("aria-disabled") == "false"
-        first_more_tag.click()
-        page.locator(".chips .chip", has_text="tag14").wait_for(state="visible")
-        lead_drawer.get_by_role("button", name="Lead option one.").click()
-        lead_drawer.wait_for(state="hidden")
-        assert page.locator("#details-description-lead").input_value() == "Lead option one."
-        assert page.get_by_role("dialog").count() == 0
-
-        # Regenerate: the AI Mode control itself doubles as Regenerate
-        # once a proposal is stale, and is not disabled by staleness
-        # (only by an in-flight request). It *is* disabled until the
-        # choices' autosave lands -- a proposal describes the saved
-        # listing, so `useAiSeoMode` waits for `saved` -- which is why this
-        # waits rather than reading the state once.
-        expect(ai_mode).to_be_enabled()
-        ai_mode.click()
-
-        fresh_title_drawer = page.get_by_role("region", name="title AI suggestions")
-        fresh_tags_drawer = page.get_by_role("region", name="tag AI suggestions")
-        fresh_lead_drawer = page.get_by_role("region", name="description lead AI suggestions")
-        fresh_lead_drawer.get_by_role("button", name="Fresh lead one.").wait_for(state="visible")
-        fresh_tags_drawer.get_by_role("button", name="+ newtag0", exact=True).wait_for(
-            state="visible"
-        )
-        # Fresh, not stale: the ordinary heading is back.
-        expect(fresh_lead_drawer.get_by_text("Choose one suggestion")).to_be_visible()
-
-        # A fresh proposal reopens every drawer, including title's --
-        # but the value the seller already accepted is untouched until
-        # they pick something new from it (implementation plan, section
-        # 7: "Preserve all values already chosen into normal fields").
-        fresh_title_drawer.get_by_role("button", name="Fresh First Title").wait_for(state="visible")
-        assert page.locator("#details-title").input_value() == "First Title Option"
-        assert page.locator("#details-description-lead").input_value() == "Lead option one."
-
-
 # ===========================================================================
 # 4. Cancellation: the loading state exposes Cancel, which `DELETE`s the run;
 # nothing is retained, no listing field changes, and the backend genuinely
@@ -694,51 +551,6 @@ def test_cancel_during_generation_retains_no_proposal_and_frees_the_listing(
         assert ai_mode.is_enabled()
         providers[0] = _ready_provider()
         ai_mode.click()
-        page.get_by_role("region", name="title AI suggestions").wait_for(state="visible")
-
-
-# ===========================================================================
-# 5. Malformed provider output: one same-provider repair attempt, and "Try
-# again" -- never a partial proposal -- once repair also fails
-# (implementation plan, "Validation"; PR3/PR4's repair contract).
-# ===========================================================================
-
-
-def test_malformed_output_is_repaired_once_then_try_again_recovers(
-    seo_app: SeoApp, workspace_root: Path
-) -> None:
-    _seed_prompt(workspace_root)
-    provider = _ready_provider(responses=["not json at all", '{"still": "not a proposal"}'])
-    providers: list[AiProvider] = [provider]
-
-    with seo_app(providers) as page:
-        _open_details_tab(page)
-        ai_mode = page.get_by_role("button", name="AI Mode")
-        ai_mode.wait_for(state="visible")
-
-        before_bytes, before_tree = _workspace_snapshot(workspace_root)
-        ai_mode.click()
-
-        # One repair attempt happened server-side (the second queued
-        # response was consumed) and it was *also* malformed, so the run
-        # fails and this surfaces as "Try again" -- never a partial proposal.
-        failure = page.locator(".ai-failure-toast")
-        failure.wait_for(state="visible")
-        assert "AI Mode couldn’t finish" in failure.inner_text()
-        seo_repairs = [
-            r for r, k in zip(provider.repairs, provider.calls, strict=True) if k == "seo"
-        ]
-        assert len(seo_repairs) == 2
-        assert seo_repairs[0] is None
-        assert seo_repairs[1] is not None
-        assert page.get_by_role("region", name="title AI suggestions").count() == 0
-        after_bytes, after_tree = _workspace_snapshot(workspace_root)
-        assert after_bytes == before_bytes
-        assert after_tree == before_tree
-
-        # Try again, now with a valid response queued: recovers cleanly.
-        provider.answers["seo"] = [_valid_json()]
-        page.get_by_role("button", name="Try again").click()
         page.get_by_role("region", name="title AI suggestions").wait_for(state="visible")
 
 

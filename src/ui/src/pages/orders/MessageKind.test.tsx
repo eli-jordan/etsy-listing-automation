@@ -1,17 +1,23 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as ordersApi from "../../api/orders";
+import { fakeApi, type FakeApi, refusal } from "../../test/api";
 import { AskingCard, PlacedTag } from "./MessageKind";
 
 const RECEIPT = 4270000001;
 const SAID = "Hope the parcel turned up safely!";
 
+let server: FakeApi;
+
 beforeEach(() => {
-  vi.spyOn(ordersApi, "setMessageKind").mockResolvedValue("");
+  server = fakeApi().on("POST", "/api/orders/{receipt}/messages/{message}/kind", () => ({}));
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+/** The kinds the seller tagged message `s1` with. */
+const tagged = () =>
+  server.sent("POST", `/api/orders/${RECEIPT}/messages/s1/kind`).map((t) => t.body);
 
 describe("AskingCard", () => {
   const asking = {
@@ -33,12 +39,14 @@ describe("AskingCard", () => {
     expect(screen.getByRole("button", { name: "Review request" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "My own words" }));
 
-    expect(ordersApi.setMessageKind).toHaveBeenCalledWith(RECEIPT, "s1", "own_words");
+    await waitFor(() => expect(tagged()).toEqual([{ kind: "own_words" }]));
     await waitFor(() => expect(onTagged).toHaveBeenCalled());
   });
 
   it("says why the app refused the answer", async () => {
-    vi.mocked(ordersApi.setMessageKind).mockResolvedValue("Not this one.");
+    server.on("POST", "/api/orders/{receipt}/messages/{message}/kind", () =>
+      refusal(409, "Not this one."),
+    );
     const onTagged = vi.fn();
     render(<AskingCard asking={asking} receipt={RECEIPT} onTagged={onTagged} />);
 
@@ -67,7 +75,7 @@ describe("PlacedTag", () => {
     expect(screen.getByText(/stays where it moved/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-    expect(ordersApi.setMessageKind).toHaveBeenCalledWith(RECEIPT, "s1", "own_words");
+    await waitFor(() => expect(tagged()).toEqual([{ kind: "own_words" }]));
     await waitFor(() => expect(onTagged).toHaveBeenCalled());
   });
 });

@@ -1,16 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { createRun, currentRun, runIdOf } from "../../api/runs";
+import { latestRun, startRun } from "../../api/runs";
 import { runReviewUrl } from "../batchDeploy/reviewRunAction";
 
 /** The run a listing's Deploy opens: one still running or with a result not yet seen,
  * otherwise a fresh plan (or the run already holding the listing). */
 async function deployRun(name: string): Promise<string> {
-  const run = await currentRun(name);
+  const run = await latestRun({ listing: name });
   if (run !== null && (!run.finished || !run.seen)) return run.id;
-  return runIdOf(
-    await createRun({ kind: "plan", scope: "listings", listings: [name], publish: false }),
-  );
+  return startRun({ kind: "plan", scope: "listings", listings: [name], publish: false });
 }
 
 /** `/listings/:name/deploy`: a deploy of one listing is a review of one listing, opened

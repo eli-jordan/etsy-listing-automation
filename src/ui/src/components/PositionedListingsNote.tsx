@@ -1,4 +1,5 @@
-import { getPositionedListings } from "../api/calibrator";
+import { templatePath } from "../api/calibrator";
+import { client, dataOf } from "../api/client";
 import { useIsPhone } from "../phone/usePhone";
 import { keepWhile, useData } from "../shell/query";
 
@@ -13,7 +14,10 @@ export function PositionedListingsNote({
   const listings =
     useData({
       queryKey: ["positioned-listings", templateName, savedAt],
-      queryFn: () => getPositionedListings(templateName).catch(() => []),
+      queryFn: () =>
+        dataOf(
+          client.GET("/api/templates/{name}/positioned-listings", templatePath(templateName)),
+        ).catch(() => []),
       placeholderData: keepWhile(["positioned-listings", templateName]),
     }).data ?? [];
 
