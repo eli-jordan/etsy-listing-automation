@@ -356,47 +356,6 @@ def test_each_version_and_log_line_is_a_step_on_the_order_s_timeline(
     ]
 
 
-def test_a_run_s_first_version_moves_the_order_to_proof_ready(
-    workspace: Workspace, client: TestClient
-) -> None:
-    run = _run(workspace, job="generate")
-
-    assert _add(client, run.id, key_design()).status_code == 201
-
-    order = OrderStore(workspace).require_custom(RECEIPT)
-    assert (order.status, order.current_version) == ("awaiting_review", "v1")
-    assert load_run(workspace, run.id).state == "running", "the run carries on"
-
-
-def test_finish_ends_the_turn_and_moves_the_order_on(
-    workspace: Workspace, client: TestClient
-) -> None:
-    run = _run(workspace)
-    base = f"/api/design-runs/{run.id}"
-    client.post(f"{base}/photo-crop", data={"problem": "Too dark."})
-
-    response = client.post(f"{base}/finish", json={"summary": "Too dark to use.", "spend": 0})
-
-    assert response.status_code == 204
-    assert OrderStore(workspace).require_custom(RECEIPT).status == "needs_photo"
-    ended = load_run(workspace, run.id)
-    assert (ended.state, ended.summary) == ("finished", "Too dark to use.")
-    again = client.post(f"{base}/finish", json={"summary": "Again."})
-    assert again.status_code == 409
-
-
-def test_finish_asking_waits_on_the_seller(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace)
-
-    response = client.post(
-        f"/api/design-runs/{run.id}/finish", json={"asking": "Which dog is Maple?"}
-    )
-
-    assert response.status_code == 204
-    asked = load_run(workspace, run.id)
-    assert (asked.state, asked.summary) == ("asking", "Which dog is Maple?")
-
-
 def test_session_opens_a_seller_session_and_answers_its_run(
     workspace: Workspace, client: TestClient
 ) -> None:

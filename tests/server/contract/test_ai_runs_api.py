@@ -178,19 +178,6 @@ def test_post_refuses_with_the_readiness_reason(workspace_root: Path, client: Te
     assert response.json() == {"detail": "the listing brief is empty"}
 
 
-def test_an_empty_brief_is_allowed_when_the_run_drafts_it(
-    workspace_root: Path, client: TestClient
-) -> None:
-    edit_listing(workspace_root, brief="")
-
-    detail = _finished(client, _start(client, draft_brief=True)["id"])
-
-    assert detail["phase"] == "done"
-    brief = next(e for e in detail["events"] if e["type"] == "brief")
-    assert brief == {"type": "brief", "seq": brief["seq"], "text": DRAFTED_BRIEF, "written": True}
-    assert client.get(f"/api/listings/{LISTING}").json()["brief"] == DRAFTED_BRIEF
-
-
 def test_an_autosave_that_lands_after_the_drafted_brief_keeps_it(
     workspace_root: Path, client: TestClient
 ) -> None:

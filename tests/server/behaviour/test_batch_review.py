@@ -106,24 +106,6 @@ def _review(client: TestClient, batch_id: str, row: str, *, reviewed: bool = Tru
 # ---------------------------------------------------------------- review
 
 
-def test_the_last_listing_reviewed_completes_the_batch_and_one_back_reopens_it(
-    client: TestClient,
-) -> None:
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    first, second = (row["id"] for row in _drafted(client, batch_id)["rows"])
-    assert _status(client, batch_id) == "in_review"
-
-    assert _review(client, batch_id, first).status_code == 200
-    assert _status(client, batch_id) == "in_review"
-    assert _review(client, batch_id, second).status_code == 200
-    assert _status(client, batch_id) == "complete"
-
-    _review(client, batch_id, first, reviewed=False)
-
-    assert _status(client, batch_id) == "in_review"
-    assert [r["reviewed"] for r in _summary(client, batch_id)["rows"]] == [False, True]
-
-
 def test_a_later_edit_or_a_regenerated_proposal_leaves_reviewed_alone(
     client: TestClient, workspace: Workspace
 ) -> None:

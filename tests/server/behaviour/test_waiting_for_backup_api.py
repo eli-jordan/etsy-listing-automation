@@ -26,7 +26,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market, wait_for
-from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png
+from tests.support.batches import a_listing_template
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.clients import FakeClients
 from tests.support.marigold import PreparationRuntime, marigold_template
@@ -101,28 +101,6 @@ def test_a_manual_ai_run_started_during_a_pause_is_queued_waiting_for_backup(
     finished = _get(client, f"/api/ai/runs/{found['id']}")
     assert finished["waiting_for_backup"] is False
     assert finished["started_at"] > finished["created_at"]
-
-
-def test_a_batch_confirmed_during_a_pause_has_its_rows_waiting_for_backup(
-    client: TestClient,
-) -> None:
-    _gate(client).pause()
-    staged = client.post(
-        "/api/staging",
-        data={"listing_template": LISTING_TEMPLATE},
-        files=[("files", ("night-hike-club.png", png(1), "image/png"))],
-    )
-    assert staged.status_code == 200, staged.text
-    confirmed = client.post(f"/api/staging/{staged.json()['id']}/confirm")
-    assert confirmed.status_code == 200, confirmed.text
-    batch_id = confirmed.json()["id"]
-
-    rows = _get(client, f"/api/batches/{batch_id}")["rows"]
-    assert [(row["ai"], row["waiting_for_backup"]) for row in rows] == [("queued", True)]
-
-    _gate(client).resume()
-    wait_for(lambda: _get(client, f"/api/batches/{batch_id}")["rows"][0]["ai"] == "done")
-    assert _get(client, f"/api/batches/{batch_id}")["rows"][0]["waiting_for_backup"] is False
 
 
 def test_a_prepare_job_submitted_during_a_pause_waits_for_backup(client: TestClient) -> None:

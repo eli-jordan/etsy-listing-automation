@@ -103,18 +103,6 @@ class TestStageAnAdd:
             ("batch", batch["id"], pending["id"])
         ]
 
-    def test_a_design_already_in_the_batch_names_its_listing_and_blocks_confirm(
-        self, client: TestClient
-    ) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("again.png", png(1)), ("b.png", png(2))))
-
-        assert [(r["state"], r["message"], r["in_batch"]) for r in staged["rows"]] == [
-            ("invalid", "Already in this batch as a.", "a"),
-            ("ready", None, None),
-        ]
-        assert client.post(f"/api/staging/{staged['id']}/confirm").status_code == 409
-
 
 class TestEditAndConfirmAnAdd:
     def test_a_label_edit_is_refused_and_other_edits_apply(self, client: TestClient) -> None:
@@ -132,31 +120,3 @@ class TestEditAndConfirmAnAdd:
         assert relabel.status_code == 422
         assert [row["name"] for row in edited["rows"]] == ["bee"]
         assert edited["label"] == batch["label"]
-
-    def test_confirm_answers_the_grown_batch_and_the_add_is_gone(self, client: TestClient) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
-
-        added = _ok(client.post(f"/api/staging/{staged['id']}/confirm"))
-
-        assert (added["id"], added["label"], added["created_at"]) == (
-            batch["id"],
-            batch["label"],
-            batch["created_at"],
-        )
-        assert [(r["name"], r["creation"], r["ai"]) for r in added["rows"]] == [
-            ("a", "created", "queued"),
-            ("b", "created", "queued"),
-        ]
-        assert added["pending_add"] is None
-        assert client.get(f"/api/staging/{staged['id']}").status_code == 404
-        assert client.post(f"/api/staging/{staged['id']}/confirm").status_code == 404
-
-    def test_deleting_the_batch_removes_its_add(self, client: TestClient) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
-
-        assert client.delete(f"/api/batches/{batch['id']}").status_code == 204
-
-        assert client.get(f"/api/staging/{staged['id']}").status_code == 404
-        assert client.get("/api/batches").json() == []

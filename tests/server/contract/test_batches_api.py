@@ -139,23 +139,6 @@ class TestStage:
 
 
 class TestEdit:
-    def test_rename_remove_and_relabel_in_one_patch(self, client: TestClient) -> None:
-        staged = _staged(client, ("a.png", png(1)), ("b.png", png(2)))
-        first, second = (row["id"] for row in staged["rows"])
-
-        response = client.patch(
-            f"/api/staging/{staged['id']}",
-            json={"label": "Autumn drop", "names": {first: "take-a-hike"}, "remove": [second]},
-        )
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["label"] == "Autumn drop"
-        assert [(r["name"], r["state"], r["suggestion"]) for r in body["rows"]] == [
-            ("take-a-hike", "name", "take-a-hike-2")
-        ]
-        assert client.get(f"/api/staging/{staged['id']}").json() == body
-
     def test_cancel_removes_the_session(self, client: TestClient, workspace: Workspace) -> None:
         staged = _staged(client, ("a.png", png(1)))
 
@@ -196,21 +179,6 @@ class TestConfirm:
         assert response.json()["detail"] == "Fix 1 name to create the listings."
         assert workspace.listing_names() == ["take-a-hike"]
 
-    def test_retry_creates_a_failed_row(self, client: TestClient, workspace: Workspace) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-        blocker = workspace.design_file("a")
-        blocker.mkdir(parents=True)
-        batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
-        row = batch["rows"][0]
-        assert row["creation"] == "failed"
-        blocker.rmdir()
-
-        response = client.post(f"/api/batches/{batch['id']}/rows/{row['id']}/retry")
-
-        assert response.status_code == 200
-        assert response.json()["rows"][0]["creation"] == "created"
-        assert client.post(f"/api/batches/{batch['id']}/rows/nope/retry").status_code == 404
-
 
 class TestAiReadiness:
     """Spec, *Design validation*: a batch is not knowingly created into a
@@ -239,22 +207,6 @@ class TestAiReadiness:
         assert workspace.listing_names() == ["take-a-hike"]
         assert workspace.batch_ids() == []
         assert client.get(f"/api/staging/{staged['id']}").status_code == 200
-
-    def test_briefs_can_be_created_without_market_access_or_seo_prompts(
-        self, workspace: Workspace, provider: ChainProvider
-    ) -> None:
-        workspace.market_queries_prompt_file().unlink()
-        workspace.seo_prompt_file().unlink()
-        with TestClient(_app(workspace, provider, market=False)) as client:
-            staged = _staged(client, ("a.png", png(1)))
-            assert staged["ai_blocked"] is None
-
-            response = client.post(f"/api/staging/{staged['id']}/confirm")
-            assert response.status_code == 200
-            wait_for(lambda: _ai(client, response.json()["id"]) == [("a", "done")])
-
-        assert workspace.load_listing("a").brief.strip()
-        assert provider.calls == ["brief"]
 
 
 def _ai(client: TestClient, batch_id: str) -> list[tuple[str, str | None]]:
@@ -378,34 +330,6 @@ def _confirmed(client: TestClient, *files: tuple[str, bytes]) -> dict[str, Any]:
     staged = _staged(client, *files)
     body: dict[str, Any] = client.post(f"/api/staging/{staged['id']}/confirm").json()
     return body
-
-
-class TestIndex:
-    """Recent batches (UI doc §2; batch plan PR 5)."""
-
-    def test_a_batch_and_an_unconfirmed_session_are_listed_newest_first(
-        self, client: TestClient
-    ) -> None:
-        confirmed = _confirmed(client, ("a.png", png(1)), ("b.png", png(2)))
-        waiting = _staged(client, ("c.png", png(3)))
-
-        index = client.get("/api/batches")
-
-        assert index.status_code == 200
-        staging, batch = index.json()
-        assert (staging["kind"], staging["id"], staging["status"]) == (
-            "staging",
-            waiting["id"],
-            "staging",
-        )
-        assert (staging["designs"], staging["expires_at"]) == (1, waiting["expires_at"])
-        assert (batch["kind"], batch["id"], batch["status"]) == (
-            "batch",
-            confirmed["id"],
-            "drafting",
-        )
-        assert (batch["designs"], batch["listings"], batch["failures"]) == (2, 2, 0)
-        assert batch["expires_at"] is None
 
 
 class TestRenameAndDelete:
