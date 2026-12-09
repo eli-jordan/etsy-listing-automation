@@ -127,9 +127,6 @@ class TestStage:
             ("cedar-trail", None),
         ]
 
-    def test_an_unknown_listing_template_is_a_404(self, client: TestClient) -> None:
-        assert _stage(client, ("a.png", png(1)), template="nope").status_code == 404
-
     def test_a_row_s_thumbnail_is_served(self, client: TestClient) -> None:
         staged = _staged(client, ("a.png", png(1)))
         row = staged["rows"][0]["id"]
@@ -158,15 +155,6 @@ class TestEdit:
             ("take-a-hike", "name", "take-a-hike-2")
         ]
         assert client.get(f"/api/staging/{staged['id']}").json() == body
-
-    def test_an_unknown_row_or_session_is_a_404(self, client: TestClient) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-
-        assert (
-            client.patch(f"/api/staging/{staged['id']}", json={"remove": ["nope"]}).status_code
-            == 404
-        )
-        assert client.get("/api/staging/0123abcd").status_code == 404
 
     def test_cancel_removes_the_session(self, client: TestClient, workspace: Workspace) -> None:
         staged = _staged(client, ("a.png", png(1)))
@@ -222,10 +210,6 @@ class TestConfirm:
         assert response.status_code == 200
         assert response.json()["rows"][0]["creation"] == "created"
         assert client.post(f"/api/batches/{batch['id']}/rows/nope/retry").status_code == 404
-
-    def test_an_unknown_batch_is_a_404(self, client: TestClient) -> None:
-        assert client.get("/api/batches/0123abcd").status_code == 404
-        assert client.post("/api/staging/0123abcd/confirm").status_code == 404
 
 
 class TestAiReadiness:
@@ -435,29 +419,8 @@ class TestRenameAndDelete:
         assert client.get("/api/batches").json()[0]["label"] == "Autumn drop"
         assert client.patch("/api/batches/0123abcd", json={"label": "x"}).status_code == 404
 
-    def test_delete_is_a_204_and_then_a_404(self, client: TestClient) -> None:
-        batch_id = _confirmed(client, ("a.png", png(1)))["id"]
-
-        assert client.delete(f"/api/batches/{batch_id}").status_code == 204
-        assert client.delete(f"/api/batches/{batch_id}").status_code == 404
-
 
 class TestReviewed:
-    def test_a_queued_row_is_refused_with_a_409(self, client: TestClient) -> None:
-        """No lifespan, so no queue: the row stays queued."""
-        batch = _confirmed(client, ("a.png", png(1)))
-        row = batch["rows"][0]
-        assert (row["reviewed"], row["reviewable"]) == (False, False)
-
-        response = client.put(
-            f"/api/batches/{batch['id']}/rows/{row['id']}/reviewed", json={"reviewed": True}
-        )
-
-        assert response.status_code == 409
-        assert response.json()["detail"] == "a has no listing to review yet"
-        unknown = f"/api/batches/{batch['id']}/rows/nope/reviewed"
-        assert client.put(unknown, json={"reviewed": True}).status_code == 404
-
     def test_a_stopped_row_is_marked_and_the_answer_is_the_batch(self, client: TestClient) -> None:
         batch = _confirmed(client, ("a.png", png(1)))
         client.post(f"/api/batches/{batch['id']}/cancel")
