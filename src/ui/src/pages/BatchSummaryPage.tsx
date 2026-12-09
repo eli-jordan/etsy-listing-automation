@@ -1,4 +1,5 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
+import { PageHead } from "../components/ui/PageHead";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -340,13 +341,10 @@ export function BatchSummaryPage() {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        {batch ? (
-          <>
+      <PageHead
+        crumbs={[{ label: "Batches", to: "/batches" }]}
+        title={
+          batch ? (
             <EditableName
               value={batch.label}
               onCommit={(label) => {
@@ -355,36 +353,38 @@ export function BatchSummaryPage() {
               label="Batch label"
               placeholder="Name this batch…"
             />
-            <span className="page-head__meta">
-              {isPhone ? "Tap the name to rename it" : "Double-click the label to rename it"}
-            </span>
-          </>
-        ) : (
-          <h1 className="page-head__title">Batch</h1>
-        )}
-        <div className="page-head__actions">
-          {batch && <AddDesignsLink batch={batch} />}
-          {busy ? (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => act(controlBatch(id, "cancel"))}
-            >
-              Cancel batch
-            </button>
           ) : (
-            count("stopped") > 0 && (
+            "Batch"
+          )
+        }
+        {...(batch
+          ? { meta: isPhone ? "Tap the name to rename it" : "Double-click the label to rename it" }
+          : {})}
+        actions={
+          <>
+            {batch && <AddDesignsLink batch={batch} />}
+            {busy ? (
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => act(controlBatch(id, "resume"))}
+                onClick={() => act(controlBatch(id, "cancel"))}
               >
-                Resume
+                Cancel batch
               </button>
-            )
-          )}
-        </div>
-      </div>
+            ) : (
+              count("stopped") > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => act(controlBatch(id, "resume"))}
+                >
+                  Resume
+                </button>
+              )
+            )}
+          </>
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">

@@ -1,7 +1,7 @@
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { BackLink } from "../../../components/ui/PageHead";
 import type { ReactNode } from "react";
 import type { Mode } from "./MessageDetail";
-import { LINK, MUTED } from "./ui";
+import { MUTED } from "./ui";
 import { Segmented } from "../../../components/ui/Segmented";
 
 const ITEM =
@@ -82,9 +82,7 @@ export function MessageHead({
   return (
     <>
       {onBack && (
-        <button type="button" className={`btn btn-ghost ${LINK}`} onClick={onBack}>
-          <CaretLeftIcon size={14} /> All messages
-        </button>
+        <BackLink crumb={{ label: "All messages", onClick: onBack }} className="self-start" />
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

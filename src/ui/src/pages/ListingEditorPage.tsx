@@ -35,12 +35,13 @@ import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
 import { withoutPosition } from "./editor/positions/document";
-import { BackToBatch, ListingActions, ReviewButton } from "./editor/ListingActions";
+import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
-import { HeadMore } from "./editor/HeadMore";
+import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
 import { metaFor } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
+import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
   isNullableString,
@@ -184,14 +185,12 @@ function ListingEditorPageContent({
           detail={detail}
           onBack={onBack}
           flush={flush}
-          crumb={
-            fromBatch !== null && (
-              <BackToBatch
-                batch={fromBatch}
-                member={member}
-                onBack={(batch) => navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`)}
-              />
-            )
+          back={
+            fromBatch === null
+              ? null
+              : backToBatch(fromBatch, member, (batch) =>
+                  navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
+                )
           }
           actions={
             detail.name !== "" && (
@@ -237,6 +236,16 @@ function afterDelete(fromBatch: string | null): string {
   return fromBatch === null ? "/listings" : `/batches/${encodeURIComponent(fromBatch)}`;
 }
 
+/** The editor's way back when it was opened from a batch: to that batch, saving first. */
+function backToBatch(
+  batch: string,
+  member: ListingBatch | null,
+  onBack: (batch: string) => void,
+): Crumb {
+  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
+  return { label: "Back to batch", title: `Back to batch${label}`, onClick: () => onBack(batch) };
+}
+
 function newTemplateFromListingUrl(listing: string): string {
   return `/listing-templates/new?from_listing=${encodeURIComponent(listing)}`;
 }
@@ -248,7 +257,7 @@ export function EditorHead({
   meta,
   flush,
   activity,
-  crumb,
+  back = null,
   actions,
   phoneReview,
   kind = "listing",
@@ -259,7 +268,7 @@ export function EditorHead({
   meta: ReactNode;
   flush: () => Promise<Settled>;
   activity?: ReactNode;
-  crumb?: ReactNode;
+  back?: Crumb | null;
   actions?: ReactNode;
   phoneReview?: ReactNode;
   kind?: "listing" | "listing-template";
@@ -272,28 +281,33 @@ export function EditorHead({
   return (
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
       <div className={inlineActions ? "editor-head editor-head--actions" : "editor-head"}>
-        <div className="page-head page-head--editor">
-          {crumb || (
-            <span className="page-head__crumb" onClick={onBack}>
-              {listing ? "Listings" : "Listing templates"}
-            </span>
-          )}
-          <span className="page-head__sep">/</span>
-          {title}
-          {listing && detail.kind === "custom" && <span className="tag tag-accent">Custom</span>}
-          {isPhone && actions && <HeadMore title={detail.name || "Actions"}>{actions}</HeadMore>}
-
-          {listing && <StatusTag status={detail.status} />}
-          <span className="page-head__meta">{meta}</span>
-          {activity}
-
-          {listing && detail.name !== "" && (
-            <div className="page-head__actions dv-head-actions">
-              {phoneReview}
-              <DeployControl name={detail.name} flush={flush} />
-            </div>
-          )}
-        </div>
+        <PageHead
+          className="page-head--editor"
+          crumbs={[back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack }]}
+          title={title}
+          badges={
+            <>
+              {listing && detail.kind === "custom" && (
+                <span className="tag tag-accent">Custom</span>
+              )}
+              {listing && <StatusTag status={detail.status} />}
+            </>
+          }
+          more={actions}
+          moreTitle={detail.name || "Actions"}
+          meta={meta}
+          after={activity}
+          actions={
+            listing &&
+            detail.name !== "" && (
+              <>
+                {phoneReview}
+                <DeployControl name={detail.name} flush={flush} />
+              </>
+            )
+          }
+          actionsClassName="dv-head-actions"
+        />
         {isPhone && <div className="head-alerts" ref={setAlertSlot} />}
         {inlineActions && (
           <div

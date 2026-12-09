@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getBatch } from "../api/batches";
 import { listListings } from "../api/listings";
@@ -154,30 +155,27 @@ function phoneBackLabel(run: RunDetail | null, batchLabel: string | null, gone: 
   return listing === null || gone ? "Listings" : listing;
 }
 
-function BatchDeployBack({
+/** A phone's back names the page it returns to; a desktop's says "Back to". */
+function BatchDeployHead({
   phoneLabel,
   back,
   onBack,
+  title,
+  meta,
 }: {
   phoneLabel: string;
   back: string;
   onBack: () => void;
+  title: string;
+  meta: string;
 }) {
   const isPhone = useIsPhone();
-  if (isPhone) {
-    return (
-      <button type="button" className="page-head__crumb dv-back-link" onClick={onBack}>
-        {phoneLabel}
-      </button>
-    );
-  }
   return (
-    <>
-      <button type="button" className="btn btn-secondary dv-back" onClick={onBack}>
-        {back}
-      </button>
-      <span className="page-head__sep">/</span>
-    </>
+    <PageHead
+      crumbs={[{ label: isPhone ? phoneLabel : back, onClick: onBack }]}
+      title={title}
+      meta={meta}
+    />
   );
 }
 
@@ -481,17 +479,13 @@ export function BatchDeployPage() {
 
   return (
     <div className="editor batch-deploy-page">
-      <div className="page-head">
-        <BatchDeployBack
-          phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
-          back={back}
-          onBack={() => void handleBack()}
-        />
-        <h1 className="page-head__title">{copy.titles[stage]}</h1>
-        <span className="page-head__meta">
-          {pageMeta(batchId, batchLabel, formatGeneratedAt(visibleState.generatedAt))}
-        </span>
-      </div>
+      <BatchDeployHead
+        phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
+        back={back}
+        onBack={() => void handleBack()}
+        title={copy.titles[stage]}
+        meta={pageMeta(batchId, batchLabel, formatGeneratedAt(visibleState.generatedAt))}
+      />
 
       {planningNote}
 

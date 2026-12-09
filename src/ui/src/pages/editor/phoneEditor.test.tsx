@@ -5,7 +5,7 @@ import { ActionLink } from "../../components/ActionLink";
 import type { Issue, MediaEntry } from "../../types";
 import { HeadAlert } from "./HeadAlert";
 import { HeadAlertSlot } from "./headAlertSlot";
-import { HeadMore } from "./HeadMore";
+import { HeadMore } from "../../components/ui/HeadMore";
 import { IssuesBanner } from "./IssuesBanner";
 import { MediaReel } from "./MediaReel";
 import { onPhone } from "../../test/touch";

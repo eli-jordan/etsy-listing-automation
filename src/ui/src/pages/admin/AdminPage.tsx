@@ -1,3 +1,4 @@
+import { PageHead } from "../../components/ui/PageHead";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
@@ -94,15 +95,14 @@ export function AdminPage() {
 
   return (
     <div className="adm-page" onClick={onRootClick}>
-      <div className="page-head">
-        <h1 className="page-head__title">Admin</h1>
-        <span className="page-head__meta">Changes save when you leave a field</span>
-        <div className="page-head__actions">
-          {!isSettings(section) && !isPhone && (
-            <SaveState status={settings.status} onRetry={() => void settings.retry()} />
-          )}
-        </div>
-      </div>
+      <PageHead
+        title="Admin"
+        meta="Changes save when you leave a field"
+        actions={
+          !isSettings(section) &&
+          !isPhone && <SaveState status={settings.status} onRetry={() => void settings.retry()} />
+        }
+      />
       {!isSettings(section) && settings.status.kind === "conflict" && (
         <Alert tone="warn" className="mb-4">
           <span>

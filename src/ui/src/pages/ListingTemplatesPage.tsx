@@ -1,3 +1,4 @@
+import { PageHead } from "../components/ui/PageHead";
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
@@ -219,12 +220,10 @@ export function ListingTemplatesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="page-head__title">Listing templates</h1>
-        {templates !== null && (
-          <span className="page-head__meta">{plural(rows.length, "template", "templates")}</span>
-        )}
-      </div>
+      <PageHead
+        title="Listing templates"
+        {...(templates === null ? {} : { meta: plural(rows.length, "template", "templates") })}
+      />
 
       {error && (
         <p className="app__status" role="alert">

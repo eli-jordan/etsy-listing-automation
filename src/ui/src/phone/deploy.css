@@ -6,19 +6,6 @@
     padding-inline: var(--space-3);
   }
 
-  /* — page head: one back link (DeployHead), then the title — */
-  .dv-back-link {
-    flex-basis: 100%;
-    min-height: 40px;
-    margin: -8px 0 -6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    justify-content: flex-start;
-    text-align: left;
-  }
-
   /* A blocked step's remedy can carry a long path or a variable name. */
   .alert {
     overflow-wrap: anywhere;
@@ -192,22 +179,6 @@
   }
 
   /* — Deploy reviewed (a workspace or batch run) — */
-
-  /* Back reads as a link above the title, like every phone page head. */
-  .batch-deploy-page .dv-back {
-    flex-basis: 100%;
-    justify-content: flex-start;
-    min-height: 40px;
-    margin: -8px 0 -6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--ink-muted);
-    font-family: var(--font-body);
-    font-size: var(--text-md);
-    font-weight: 600;
-  }
 
   .batch-review-summary {
     padding: var(--space-3);

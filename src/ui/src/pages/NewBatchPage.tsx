@@ -1,7 +1,8 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { PageHead } from "../components/ui/PageHead";
 import { FileZipIcon } from "@phosphor-icons/react/dist/csr/FileZip";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   getBatch,
   stageDesigns,
@@ -185,13 +186,7 @@ function NewBatch() {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        <h1 className="page-head__title">New batch</h1>
-      </div>
+      <PageHead crumbs={[{ label: "Batches", to: "/batches" }]} title="New batch" />
 
       <PageError error={error || (read.error ? "Could not load listing templates" : "")} />
 
@@ -277,21 +272,15 @@ function AddDesigns({ batchId }: { batchId: string }) {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        {batch && (
-          <>
-            <Link className="page-head__crumb" to={`/batches/${encodeURIComponent(batch.id)}`}>
-              {batch.label}
-            </Link>
-            <span className="page-head__sep">/</span>
-          </>
-        )}
-        <h1 className="page-head__title">Add designs</h1>
-      </div>
+      <PageHead
+        crumbs={[
+          { label: "Batches", to: "/batches" },
+          ...(batch
+            ? [{ label: batch.label, to: `/batches/${encodeURIComponent(batch.id)}` }]
+            : []),
+        ]}
+        title="Add designs"
+      />
 
       <PageError error={error || loadFailure(read)} />
 

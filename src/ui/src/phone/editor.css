@@ -39,19 +39,8 @@
      them in its bar, and the title gets a line of its own under them: a long
      listing name then wraps on its own words instead of squeezing between
      the two and pushing its rename pencil onto a line by itself. */
-  .page-head--editor > .page-head__crumb,
-  .page-head--editor > .back-crumb {
+  .page-head--editor > .page-head__crumb {
     order: -3;
-  }
-
-  /* Back to batch reads as the way back, like the crumb it replaces: no
-     outline, a finger's height without growing the line. */
-  .page-head--editor > .back-crumb {
-    min-height: 40px;
-    margin: -4px 0 -4px -6px;
-    padding: 0 6px;
-    border: none;
-    font-size: var(--text-md);
   }
 
   .page-head--editor > .head-more {

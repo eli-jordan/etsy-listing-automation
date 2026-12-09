@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
@@ -27,29 +26,6 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "../listingLifecycle";
-
-export function BackToBatch({
-  batch,
-  member,
-  onBack,
-}: {
-  batch: string;
-  member: ListingBatch | null;
-  onBack: (batch: string) => void;
-}) {
-  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
-  return (
-    <button
-      type="button"
-      className="back-crumb"
-      title={`Back to batch${label}`}
-      onClick={() => onBack(batch)}
-    >
-      <ArrowLeftIcon aria-hidden="true" />
-      Back to batch
-    </button>
-  );
-}
 
 const GESTURES: Record<Exclude<Gesture, "delete">, { label: string; icon: ReactNode }> = {
   cancel: {

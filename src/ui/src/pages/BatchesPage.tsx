@@ -1,3 +1,4 @@
+import { PageHead } from "../components/ui/PageHead";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
@@ -255,19 +256,18 @@ export function BatchesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="page-head__title">Batches</h1>
-        {entries !== null && !empty && (
-          <span className="page-head__meta">{filters.rows.length} shown</span>
-        )}
-        {!floatingNew && !empty && (
-          <div className="page-head__actions">
+      <PageHead
+        title="Batches"
+        {...(entries !== null && !empty ? { meta: `${filters.rows.length} shown` } : {})}
+        actions={
+          !floatingNew &&
+          !empty && (
             <Link className="btn btn-primary" to="/batches/new">
               + New batch
             </Link>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">

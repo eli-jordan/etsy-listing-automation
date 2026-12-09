@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
@@ -324,35 +325,37 @@ export function ListingsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="page-head__title">Listings</h1>
-        {listings !== null && <span className="page-head__meta">{rows.length} shown</span>}
-        <div className="page-head__actions">
-          {workspaceAction !== null && workspaceRun !== null && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => navigate(runReviewUrl(workspaceRun.id))}
-            >
-              {workspaceAction.prefix} · {workspaceAction.label} →
-            </button>
-          )}
-          <BatchCandidateControl
-            names={candidateNames(listings ?? [])}
-            onDeploy={() => void startBatchPlan()}
-          />
-          {/* The editor's design switch picks one design file or designed per order. */}
-          {!floatingNew && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate("/listings/new")}
-            >
-              + New listing
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHead
+        title="Listings"
+        {...(listings === null ? {} : { meta: `${rows.length} shown` })}
+        actions={
+          <>
+            {workspaceAction !== null && workspaceRun !== null && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate(runReviewUrl(workspaceRun.id))}
+              >
+                {workspaceAction.prefix} · {workspaceAction.label} →
+              </button>
+            )}
+            <BatchCandidateControl
+              names={candidateNames(listings ?? [])}
+              onDeploy={() => void startBatchPlan()}
+            />
+            {/* The editor's design switch picks one design file or designed per order. */}
+            {!floatingNew && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate("/listings/new")}
+              >
+                + New listing
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div className="toolbar">
         <input

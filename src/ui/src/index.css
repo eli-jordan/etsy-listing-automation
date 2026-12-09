@@ -1504,11 +1504,16 @@ fieldset label {
   font-size: var(--text-xl);
 }
 
+/* The one back link (BackLink): a route's <Link>, or a <button> for a back that saves first. */
 .page-head__crumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-body);
   font-size: var(--text-base);
   font-weight: 600;
+  line-height: inherit;
   cursor: pointer;
-  /* The batch pages' crumbs are real links (`<Link>`), drawn as the rest. */
   text-decoration: none;
   color: var(--ink-muted);
 }
@@ -2382,38 +2387,10 @@ table.listings tbody tr:last-child td {
 /* Quiet icon + label actions: they read as a list of things to do, not a
    second set of primary buttons beside Deploy. */
 .btn-quiet:focus-visible,
-.back-crumb:focus-visible,
 .save-chip__trigger:focus-visible,
 .save-card__copy:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-}
-
-/* Back to batch, in the breadcrumb's place: the crumb's size and colour,
-   outlined because it leaves for the batch rather than for Listings. */
-.back-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  font: inherit;
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--ink-muted);
-  background: transparent;
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.back-crumb svg {
-  width: 15px;
-  height: 15px;
-}
-
-.back-crumb:hover {
-  color: var(--color-accent-700);
-  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
 
 /* — the auto-save chip and its file card — */
@@ -4340,9 +4317,6 @@ button.chip--on:hover:not(:disabled) {
 .dv-stack {
   display: grid;
   gap: 14px;
-}
-.dv-back {
-  margin-right: var(--space-1);
 }
 .dv-head-actions {
   align-self: center;
