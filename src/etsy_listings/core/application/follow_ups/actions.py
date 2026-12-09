@@ -17,9 +17,6 @@ from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 
-class FollowUpRefusedError(RefusedError): ...
-
-
 def _update(workspace: Workspace, receipt: int, change: Callable[[FollowUp], FollowUp]) -> FollowUp:
     return FollowUp.of(OrderStore(workspace).update(receipt, on_follow_up(change)))
 
@@ -69,7 +66,7 @@ def prepare_review_request(workspace: Workspace, receipt: int, *, at: datetime) 
         if shown.due == "review-request":
             return found
         if not shown.can_prepare_review_request:
-            raise FollowUpRefusedError("A review request is no longer available for this order.")
+            raise RefusedError("A review request is no longer available for this order.")
         queued = found.model_copy(update={"review_request_queued_at": at})
         store.save(queued.onto(order))
         return queued
@@ -81,7 +78,7 @@ def skip(workspace: Workspace, receipt: int, kind: FollowUpKind) -> FollowUp:
 
 def _skip(f: FollowUp, *, kind: FollowUpKind) -> FollowUp:
     if f.message(kind).sent_at is not None:
-        raise FollowUpRefusedError("That message was already sent.")
+        raise RefusedError("That message was already sent.")
     return f.with_message(kind, SentOrSkipped(skipped="seller"))
 
 

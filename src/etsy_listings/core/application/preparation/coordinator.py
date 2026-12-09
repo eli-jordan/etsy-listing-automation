@@ -18,8 +18,7 @@ from etsy_listings.core.application.preparation.dependencies import (
 from etsy_listings.core.application.preparation.execution import Execution, StoppedError, WorkerSlot
 from etsy_listings.core.application.preparation.models import TERMINAL, Action, Event, Job, Quad
 from etsy_listings.core.application.preparation.store import Store
-from etsy_listings.core.application.refusals import TemplateInUseError
-from etsy_listings.core.errors import ConflictError, UserFacingError
+from etsy_listings.core.errors import ConflictError, StaleError, UserFacingError
 from etsy_listings.core.preparation.artifacts import Artifacts, PreparationInputs
 from etsy_listings.core.preparation.evidence_reader import CropEvidence, placement_key
 from etsy_listings.core.preparation.position_fits import PositionFits, padded_quads
@@ -28,7 +27,6 @@ from etsy_listings.core.render.config import MarigoldRenderer
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.calibration import (
-    CalibrationChangedError,
     CalibrationStore,
     json_bytes,
 )
@@ -152,7 +150,7 @@ class Preparations:
             return known
         calibration = self.calibration.read(template)
         if calibration.revision != request.config_revision:
-            raise CalibrationChangedError("Calibration changed before preparation submission")
+            raise StaleError("Calibration changed before preparation submission")
         if not isinstance(calibration.config.renderer, MarigoldRenderer):
             raise PreparationRefusedError("Select Marigold before preparing this template")
         snapshot = self._snapshot(submission)
@@ -175,7 +173,7 @@ class Preparations:
             return known, False
         calibration = self.calibration.read(template)
         if calibration.revision != request.config_revision:
-            raise CalibrationChangedError("Calibration changed during runtime inspection")
+            raise StaleError("Calibration changed during runtime inspection")
         snapshot = self._snapshot(submission)
         joined = self._join(submission, snapshot)
         if joined is not None:
@@ -542,7 +540,7 @@ class Preparations:
         with self.calibration.lock(old, new), self.store.condition:
             jobs = [job for job in self.store.jobs() if job.template == old]
             if any(job.phase not in TERMINAL for job in jobs):
-                raise TemplateInUseError(f"{old!r} is being prepared; rename it when that finishes")
+                raise ConflictError(f"{old!r} is being prepared; rename it when that finishes")
             move()
             follow = self.execution.evidence.rehome_locked(old, new)
             for job in jobs:

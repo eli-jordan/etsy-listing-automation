@@ -27,6 +27,7 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import from_object
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -138,7 +139,7 @@ def list_orders(request: Request) -> OrderList:
 def sync_orders(request: Request) -> OrderList:
     """**Sync orders**: take in new custom orders, shipments, deliveries and reviews now,
     after any hourly run already going, then list the orders."""
-    scheduler = app_state.scheduler(request)
+    scheduler = app_state.services(request).scheduler
     jobs = [job for job in (RECEIPTS_JOB, FOLLOW_UPS_JOB) if job in scheduler.job_names]
     if not jobs:
         raise HTTPException(status_code=503, detail="This server doesn't sync orders.")
@@ -160,10 +161,11 @@ def _row(workspace: Workspace, shown: ReceiptShown, images: dict[int, str]) -> O
 def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) -> OrderRow:
     card = shown.card
     shared = shown.receipt.follow_up
-    return OrderRow(
+    return from_object(
+        OrderRow,
+        shown,
         receipt=order.receipt,
         custom=True,
-        phase=shown.phase,
         listing=order.listing,
         ordered_at=shared.ordered_at,
         buyer_first_name=shared.buyer_first_name,
@@ -171,42 +173,31 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         ship_by=shared.ship_by,
         answers=order.answers,
         status=order.status,
-        label=shown.label,
-        tone=shown.tone,
-        group=shown.group,
-        next=shown.next,
         next_body=card.body if card else None,
-        action=shown.action,
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=_followed(shown),
-        stages=shown.stages,
     )
 
 
 def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
     f = shown.receipt.follow_up
     first = f.items[0] if f.items else None
-    return OrderRow(
+    return from_object(
+        OrderRow,
+        shown,
         receipt=f.receipt,
         custom=False,
-        phase=shown.phase,
         listing=product_name(f) or f"Order #{f.receipt}",
         ordered_at=f.ordered_at,
         buyer_first_name=f.buyer_first_name,
         variant=first.variant if first else None,
         ship_by=f.ship_by if f.shipped_at is None and f.cancelled_at is None else None,
         status=None,
-        label=shown.label,
-        tone=shown.tone,
-        group=shown.group,
-        next=shown.next,
-        action=shown.action,
         photo=None,
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
-        stages=shown.stages,
     )
 
 
@@ -239,7 +230,7 @@ def _row_photo(workspace: Workspace, order: CustomPart) -> str | None:
 
 def _synced_at(request: Request, follow_ups_synced: datetime | None) -> datetime | None:
     """The later of the two syncs that read Etsy's orders."""
-    stamps = [app_state.scheduler(request).last_completed(RECEIPTS_JOB), follow_ups_synced]
+    stamps = [app_state.services(request).scheduler.last_completed(RECEIPTS_JOB), follow_ups_synced]
     return max((s for s in stamps if s is not None), default=None)
 
 

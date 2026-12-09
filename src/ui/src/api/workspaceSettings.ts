@@ -6,7 +6,7 @@ export type WorkspaceSettings = components["schemas"]["WorkspaceSettingsResponse
 export type SettingsChanges = components["schemas"]["WorkspaceSettingsChanges"];
 export type ProviderPreference = components["schemas"]["AiProviderSettings"];
 export type ModelCatalogs = components["schemas"]["ModelCatalogs"];
-type RefusalBody = components["schemas"]["SettingsSaveRefusal"];
+type RefusalBody = components["schemas"]["SaveRefusal"];
 export type SettingsOutcome = { kind: "saved"; settings: WorkspaceSettings } | Refusal;
 
 export async function getSettings(): Promise<WorkspaceSettings> {
@@ -29,7 +29,8 @@ export async function saveSettings(
   changes: SettingsChanges,
 ): Promise<SettingsOutcome> {
   const { data, error } = await api.PATCH("/api/admin/settings", {
-    body: { revision, changes },
+    params: { header: { "if-match": revision } },
+    body: changes,
   });
   if (data) return { kind: "saved", settings: data };
   const refusal = refusalOf(error);

@@ -17,6 +17,12 @@ import { type Deferred, deferred, must } from "../test/helpers";
 import { onPhone } from "../test/touch";
 import { renderAt } from "../test/router";
 import { mockSeoReadiness } from "../test/editor";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -115,7 +121,7 @@ beforeEach(() => {
     batch_pending: false,
     deploying: false,
   });
-  vi.spyOn(batchesApi, "getListingBatch").mockResolvedValue(null);
+  batches.getListingBatch.mockResolvedValue(null);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -129,7 +135,7 @@ const MEMBER = {
 };
 
 function inBatch(member: Partial<typeof MEMBER> = {}) {
-  vi.spyOn(batchesApi, "getListingBatch").mockResolvedValue({ ...MEMBER, ...member });
+  batches.getListingBatch.mockResolvedValue({ ...MEMBER, ...member });
 }
 
 describe("ListingEditorPage", () => {
@@ -200,8 +206,7 @@ describe("ListingEditorPage", () => {
 
     it("marks the listing reviewed, and back, on the batch's row", async () => {
       const row = (reviewed: boolean) => ({ id: "r1", reviewed }) as unknown as batchesApi.BatchRow;
-      const mark = vi
-        .spyOn(batchesApi, "setReviewed")
+      const mark = batches.setReviewed
         .mockResolvedValueOnce({ rows: [row(true)] } as batchesApi.BatchDetail)
         .mockResolvedValueOnce({ rows: [row(false)] } as batchesApi.BatchDetail);
       await openListing({}, "/listings/take-a-hike?batch=b1");

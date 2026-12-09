@@ -213,7 +213,7 @@ it("shows the spend per run in dollars and cents and saves it under the budget",
   );
 });
 
-it("carries a change whose save failed in the next save, so it isn't lost", async () => {
+it("keeps a change whose save failed for Retry, so it isn't lost", async () => {
   save.mockResolvedValueOnce({
     kind: "refused",
     message: "Not saved",
@@ -227,7 +227,13 @@ it("carries a change whose save failed in the next save, so it isn't lost", asyn
 
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith(expect.any(String), {
-      custom_designs: { design_runs: { timeout_minutes: 30, max_concurrent: 2 } },
+      custom_designs: { design_runs: { max_concurrent: 2 } },
+    }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Retry save" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(expect.any(String), {
+      custom_designs: { design_runs: { timeout_minutes: 30 } },
     }),
   );
 });

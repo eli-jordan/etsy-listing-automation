@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from etsy_listings.core.application.refusals import (
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
+)
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.workspace import InvalidNameError
 
@@ -33,9 +37,10 @@ through. Core declares the category and never a code (ADR-0052).
 * ``422``: the request's own content cannot be taken.
 
 The detail is the refusal's message: a ``UserFacingError``'s message is the
-whole of what should reach a reader. A route whose refusal carries more than a
-sentence -- a staging refusal's remedy, an AI run's reason, the Admin page's
-field errors -- still answers it itself, with :func:`refusal_status`.
+whole of what should reach a reader. A refusal that carries more than a
+sentence keeps ``detail`` and adds its extra beside it: a run conflict's
+``active_run``, a staging refusal's ``remedy``. A document save's refusal
+(:class:`SaveRefusal`) still answers itself, with :func:`refusal_status`.
 Starlette picks a handler by walking the exception's MRO, so a class answers as
 the first category among its bases."""
 
@@ -62,6 +67,13 @@ class RunConflict(Refusal):
     active_run: str
 
 
+class StagingRefusal(Refusal):
+    """A ``422`` for an upload refused before staging: ``detail`` says what was
+    wrong, ``remedy`` what to do about it."""
+
+    remedy: str
+
+
 def run_conflict(active_run: str, detail: str) -> JSONResponse:
     """The ``409`` naming the run to reattach to."""
     conflict = RunConflict(detail=detail, active_run=active_run)
@@ -72,3 +84,40 @@ def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:
     """A route's ``responses=`` for the refusals it lets through, each status
     with what it means there."""
     return {status: {"model": Refusal, "description": text} for status, text in described.items()}
+
+
+class SaveRefusal(BaseModel):
+    """Why a document save wrote nothing: ``stale`` (412: the file changed since the page
+    read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
+    to its reason)."""
+
+    kind: Literal["stale", "invalid"]
+    message: str
+    field_errors: dict[str, str] = Field(default_factory=dict)
+
+
+SAVE_REFUSALS: dict[int | str, dict[str, Any]] = {
+    412: {"model": SaveRefusal, "description": "The file changed since the `If-Match` revision"},
+    422: {"model": SaveRefusal, "description": "An edit it refuses"},
+}
+
+
+def save_refused(
+    exc: DocumentRevisionConflictError | InvalidDocumentEditError, paths: Mapping[str, str]
+) -> JSONResponse:
+    """``paths``: each patch field to the file key it writes. A field error names the patch
+    path it answers (``weights.reviews`` for ``market_seo.weights.reviews``), so the page
+    matches it to its own change; a key no field writes keeps its file name."""
+    if isinstance(exc, DocumentRevisionConflictError):
+        refusal = SaveRefusal(kind="stale", message=str(exc))
+    else:
+        errors = {_patch_path(key, paths): message for key, message in exc.field_errors.items()}
+        refusal = SaveRefusal(kind="invalid", message=str(exc), field_errors=errors)
+    return JSONResponse(status_code=refusal_status(exc), content=refusal.model_dump())
+
+
+def _patch_path(key: str, paths: Mapping[str, str]) -> str:
+    for field, file_key in paths.items():
+        if key == file_key or key.startswith(f"{file_key}."):
+            return field + key[len(file_key) :]
+    return key

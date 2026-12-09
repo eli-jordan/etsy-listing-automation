@@ -20,8 +20,8 @@ export interface paths {
     head?: never;
     /**
      * Edit Settings
-     * @description Save ``changes`` against ``revision``. Coverage jobs the save queues
-     *     run after the response.
+     * @description Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``
+     *     while there is no file). Coverage jobs the save queues run after the response.
      */
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
@@ -144,7 +144,10 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Edit Shop */
+    /**
+     * Edit Shop
+     * @description Merge the fields sent into shop.yaml against the ``If-Match`` revision.
+     */
     patch: operations["edit_shop_api_admin_shop_patch"];
     trace?: never;
   };
@@ -1300,27 +1303,6 @@ export interface paths {
      *     use: a line whose placeholder is empty is left out.
      */
     post: operations["preview_follow_up_message_api_follow_ups_messages_preview_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/follow-ups/{receipt}/agent-reading": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Agent Reading
-     * @description A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
-     *     ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).
-     */
-    post: operations["agent_reading_api_follow_ups__receipt__agent_reading_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3723,21 +3705,6 @@ export interface components {
       /** Text */
       text: string;
     };
-    /** AgentReadingBody */
-    AgentReadingBody: {
-      /** Message Id */
-      message_id: string;
-      /**
-       * Note
-       * @default
-       */
-      note: string;
-      /**
-       * Reading
-       * @enum {string}
-       */
-      reading: "happy" | "unhappy" | "question" | "unclear";
-    };
     /**
      * AgentThread
      * @description The owner's one T3 thread, which every design run of its is sent into.
@@ -4033,6 +4000,12 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Finished
+       * @description The run is in a terminal phase and will send no more events.
+       * @default false
+       */
+      finished: boolean;
       /** Id */
       id: string;
       /**
@@ -4083,6 +4056,12 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Finished
+       * @description The run is in a terminal phase and will send no more events.
+       * @default false
+       */
+      finished: boolean;
       /** Id */
       id: string;
       /**
@@ -6939,6 +6918,24 @@ export interface components {
       /** Sizes */
       sizes: string[];
     };
+    /** GroupCounts */
+    GroupCounts: {
+      /**
+       * Add
+       * @default 0
+       */
+      add: number;
+      /**
+       * Edit
+       * @default 0
+       */
+      edit: number;
+      /**
+       * Remove
+       * @default 0
+       */
+      remove: number;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -7358,6 +7355,12 @@ export interface components {
       failure_message: string | null;
       /** Fingerprint */
       fingerprint: string | null;
+      /**
+       * Group
+       * @description Which list the review shows this listing under.
+       * @enum {string}
+       */
+      readonly group: "add" | "change" | "remove" | "attention";
       plan: components["schemas"]["PlanDTO"] | null;
       /**
        * Plan Failure
@@ -7370,6 +7373,11 @@ export interface components {
        * @default []
        */
       previews_rendered: string[];
+      /**
+       * Previews Waiting
+       * @description ``template|colour`` of each scene the shown plan re-renders with no preview yet.
+       */
+      readonly previews_waiting: string[];
       reviewed_plan: components["schemas"]["PlanDTO"] | null;
       /** Stage Runtime */
       stage_runtime: {
@@ -7383,11 +7391,21 @@ export interface components {
        * @default false
        */
       stale: boolean;
+      /**
+       * Status
+       * @description The listing's row status: its failure, its stage progress, or why nothing runs.
+       */
+      readonly status: string;
     };
     /** ListingSummary */
     ListingSummary: {
       /** Colour Count */
       colour_count: number;
+      /**
+       * Deploy
+       * @description What deploying every listing would do to this one on Etsy; ``None`` for nothing.
+       */
+      deploy?: ("add" | "edit" | "remove") | null;
       /**
        * Design
        * @description The representative artwork's name, as
@@ -8769,6 +8787,12 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Finished
+       * @description The run is in a terminal phase and will send no more events.
+       * @default false
+       */
+      finished: boolean;
       /** Id */
       id: string;
       /**
@@ -8823,6 +8847,12 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /**
+       * Finished
+       * @description The run is in a terminal phase and will send no more events.
+       * @default false
+       */
+      finished: boolean;
       /** Id */
       id: string;
       /**
@@ -9017,6 +9047,20 @@ export interface components {
       sample?: string | null;
       /** Text */
       text: string;
+    };
+    /** PreviewCounts */
+    PreviewCounts: {
+      /**
+       * Ready
+       * @default 0
+       */
+      ready: number;
+      /**
+       * Required
+       * @description Scenes the reviewed plans re-render that had no preview when planned.
+       * @default 0
+       */
+      required: number;
     };
     /** PriceChangeDTO */
     PriceChangeDTO: {
@@ -9780,6 +9824,38 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** RunOverview */
+    RunOverview: {
+      counts: components["schemas"]["GroupCounts"];
+      /**
+       * Finished
+       * @description The run will send no more events.
+       * @default false
+       */
+      finished: boolean;
+      /**
+       * Going Live
+       * @description Reviewed listings an apply that publishes would make live.
+       * @default []
+       */
+      going_live: string[];
+      previews: components["schemas"]["PreviewCounts"];
+      result: components["schemas"]["RunResult"];
+      /**
+       * Stage
+       * @default planning
+       * @enum {string}
+       */
+      stage: "planning" | "applying" | "applied" | "review";
+      /**
+       * Stages
+       * @default []
+       */
+      stages: components["schemas"]["StageOverview"][];
+      work: components["schemas"]["Work"];
+      /** @description ``work`` for an apply that also publishes the listings going live. */
+      work_publishing: components["schemas"]["Work"];
+    };
     /** RunRecord */
     RunRecord: {
       /**
@@ -9832,6 +9908,35 @@ export interface components {
        */
       warnings: string[];
     };
+    /** RunResult */
+    RunResult: {
+      /**
+       * Blocked
+       * @default 0
+       */
+      blocked: number;
+      /**
+       * Failed
+       * @default 0
+       */
+      failed: number;
+      /**
+       * Partial
+       * @description A finished apply that changed some listings and failed or went stale on others.
+       * @default false
+       */
+      partial: boolean;
+      /**
+       * Stale
+       * @default 0
+       */
+      stale: number;
+      /**
+       * Succeeded
+       * @default 0
+       */
+      succeeded: number;
+    };
     /** RunView */
     RunView: {
       /**
@@ -9849,6 +9954,8 @@ export interface components {
       listings: {
         [key: string]: components["schemas"]["ListingRunView"];
       };
+      /** @description What the page reads off the rest of the view, refolded with every event. */
+      overview: components["schemas"]["RunOverview"];
       /**
        * Phase
        * @default queued
@@ -10030,6 +10137,25 @@ export interface components {
        *     exists.
        */
       thread: components["schemas"]["AgentThread"] | null;
+    };
+    /**
+     * SaveRefusal
+     * @description Why a document save wrote nothing: ``stale`` (412: the file changed since the page
+     *     read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
+     *     to its reason).
+     */
+    SaveRefusal: {
+      /** Field Errors */
+      field_errors?: {
+        [key: string]: string;
+      };
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "stale" | "invalid";
+      /** Message */
+      message: string;
     };
     /**
      * SceneCheckResponse
@@ -10279,22 +10405,6 @@ export interface components {
       /** Message */
       message: string;
     };
-    /** SettingsSaveRefusal */
-    SettingsSaveRefusal: {
-      /** Field Errors */
-      field_errors?: {
-        [key: string]: string;
-      };
-      /**
-       * Kind
-       * @description ``stale`` (412): settings.yaml changed since the page read it, so
-       *     reload; ``invalid`` (422): ``field_errors`` say what to change.
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
-    };
     /**
      * ShadeConfig
      * @description Blends the base mockup photo's own greyscale lighting over the printed
@@ -10352,30 +10462,6 @@ export interface components {
     ShopLookups: {
       etsy: components["schemas"]["EtsyLookups"];
       printify: components["schemas"]["PrintifyLookups"];
-    };
-    /** ShopPatchRequest */
-    ShopPatchRequest: {
-      changes: components["schemas"]["ShopChanges"];
-      /** Revision */
-      revision: string;
-    };
-    /**
-     * ShopSaveRefusal
-     * @description A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:
-     *     each refused dotted shop.yaml key to its reason). Nothing was written.
-     */
-    ShopSaveRefusal: {
-      /** Field Errors */
-      field_errors?: {
-        [key: string]: string;
-      };
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
     };
     /** ShopSettingsResponse */
     ShopSettingsResponse: {
@@ -10580,6 +10666,33 @@ export interface components {
        */
       state: "done" | "now" | "warn" | "todo" | "skipped";
     };
+    /**
+     * StageOverview
+     * @description One stage across the reviewed listings.
+     */
+    StageOverview: {
+      /**
+       * Attention Listing
+       * @description The first listing this stage failed or went stale for, while none is running.
+       */
+      attention_listing: string | null;
+      /** Completed */
+      completed: number;
+      /** Running Listing */
+      running_listing: string | null;
+      /** Stage */
+      stage: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "queued" | "running" | "done" | "failed";
+      /**
+       * Total
+       * @description Reviewed listings this stage will run for.
+       */
+      total: number;
+    };
     /** StagingDetail */
     StagingDetail: {
       /**
@@ -10645,11 +10758,12 @@ export interface components {
     };
     /**
      * StagingRefusal
-     * @description A ``422``'s ``detail`` for an upload refused before staging.
+     * @description A ``422`` for an upload refused before staging: ``detail`` says what was
+     *     wrong, ``remedy`` what to do about it.
      */
     StagingRefusal: {
-      /** Message */
-      message: string;
+      /** Detail */
+      detail: string;
       /** Remedy */
       remedy: string;
     };
@@ -11086,6 +11200,21 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** Work */
+    Work: {
+      /**
+       * Listings
+       * @description Reviewed listings an apply would change.
+       * @default 0
+       */
+      listings: number;
+      /**
+       * Nothing To Do
+       * @description A finished review that planned no change and no failure.
+       * @default false
+       */
+      nothing_to_do: boolean;
+    };
     /** WorkOutcomeDTO */
     WorkOutcomeDTO: {
       /**
@@ -11237,12 +11366,6 @@ export interface components {
         [key: string]: number;
       } | null;
     };
-    /** WorkspaceSettingsPatch */
-    WorkspaceSettingsPatch: {
-      changes: components["schemas"]["WorkspaceSettingsChanges"];
-      /** Revision */
-      revision: string;
-    };
     /** WorkspaceSettingsResponse */
     WorkspaceSettingsResponse: {
       /** @description The ``backup:`` block; ``None`` while backups are off. */
@@ -11382,13 +11505,15 @@ export interface operations {
   edit_settings_api_admin_settings_patch: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        "if-match": string;
+      };
       path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["WorkspaceSettingsPatch"];
+        "application/json": components["schemas"]["WorkspaceSettingsChanges"];
       };
     };
     responses: {
@@ -11401,13 +11526,13 @@ export interface operations {
           "application/json": components["schemas"]["WorkspaceSettingsResponse"];
         };
       };
-      /** @description settings.yaml changed since `revision` */
+      /** @description The file changed since the `If-Match` revision */
       412: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
       /** @description An edit it refuses */
@@ -11416,7 +11541,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };
@@ -11534,13 +11659,13 @@ export interface operations {
           "application/json": components["schemas"]["TemplatePositionImpactResponse"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description An edit it refuses */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };
@@ -11568,13 +11693,15 @@ export interface operations {
   edit_shop_api_admin_shop_patch: {
     parameters: {
       query?: never;
-      header?: never;
+      header: {
+        "if-match": string;
+      };
       path?: never;
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["ShopPatchRequest"];
+        "application/json": components["schemas"]["ShopChanges"];
       };
     };
     responses: {
@@ -11587,22 +11714,22 @@ export interface operations {
           "application/json": components["schemas"]["ShopSettingsResponse"];
         };
       };
-      /** @description Precondition Failed */
+      /** @description The file changed since the `If-Match` revision */
       412: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
-      /** @description Unprocessable Entity */
+      /** @description An edit it refuses */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopSaveRefusal"];
+          "application/json": components["schemas"]["SaveRefusal"];
         };
       };
     };
@@ -13923,50 +14050,6 @@ export interface operations {
         };
       };
       /** @description A placeholder no follow-up fills */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  agent_reading_api_follow_ups__receipt__agent_reading_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["AgentReadingBody"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrderPage"];
-        };
-      };
-      /** @description The app doesn't follow up that order */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Refused, with the reason */
       422: {
         headers: {
           [name: string]: unknown;

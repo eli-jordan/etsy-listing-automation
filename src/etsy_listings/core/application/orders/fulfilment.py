@@ -163,15 +163,12 @@ def save_supplied_print_file(
     return path
 
 
-class PrintFileNotBlockedError(ConflictError):
-    def __init__(self, order: CustomPart) -> None:
-        super().__init__(f"order {order.receipt} is {order.status}, not blocked on its print file")
-
-
 def _print_file_blocked(order: CustomPart) -> str:
     """The approved version, while the order is blocked on its print file."""
     if transitions.blocked_on(order) != "print_file" or order.current_version is None:
-        raise PrintFileNotBlockedError(order)
+        raise ConflictError(
+            f"order {order.receipt} is {order.status}, not blocked on its print file"
+        )
     return order.current_version
 
 
@@ -212,18 +209,15 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> CustomP
         folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
         failed = _failed_file(folder, order)
         if failed is None:
-            raise NothingToPrintError(order)
+            raise ConflictError(
+                f"order {order.receipt} has no print file that failed its checks to print"
+            )
         moved = transitions.print_anyway(store, receipt, at=at)
         shutil.copyfile(failed, folder / layout.ORDER_PRINT_FILE)
         note = "Printed anyway: you sent the print file to Printify without passing its checks."
         overridden = AppNote(note=note, override=True, problems=[*problems])
         store.append(receipt, new_event(overridden, at))
         return moved
-
-
-class NothingToPrintError(ConflictError):
-    def __init__(self, order: CustomPart) -> None:
-        super().__init__(f"order {order.receipt} has no print file that failed its checks to print")
 
 
 def _failed_file(folder: Path, order: CustomPart) -> Path | None:

@@ -54,7 +54,7 @@ from etsy_listings.core.config.settings import (
     RetentionSettings,
     TemplatePositionLimits,
 )
-from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.engine.status import DeployChange, ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
@@ -66,7 +66,18 @@ from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 class ApiModel(BaseModel):
     """A wire model whose field docstrings are its OpenAPI field descriptions."""
 
-    model_config = ConfigDict(use_attribute_docstrings=True)
+    model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True)
+
+
+def from_object[M: BaseModel](model: type[M], source: object, /, **computed: object) -> M:
+    """A wire model of ``source``: each field ``source`` has an attribute for, with
+    ``computed`` over them. Nested wire models are read from attributes too."""
+    copied = {
+        name: getattr(source, name)
+        for name in model.model_fields
+        if name not in computed and hasattr(source, name)
+    }
+    return model.model_validate(copied | computed, from_attributes=True)
 
 
 TemplateKind = Literal["colour-matrix", "multiple", "single"]
@@ -244,6 +255,8 @@ class ListingSummary(ApiModel):
     """The shop section the listing files under, by name; ``None`` with none chosen."""
     kind: ListingKind = "stock"
     """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
+    deploy: DeployChange | None = None
+    """What deploying every listing would do to this one on Etsy; ``None`` for nothing."""
 
 
 class ResolvedPrice(ApiModel):
@@ -561,13 +574,6 @@ class StagingDetail(ApiModel):
     """That batch's current label."""
 
 
-class StagingRefusal(ApiModel):
-    """A ``422``'s ``detail`` for an upload refused before staging."""
-
-    message: str
-    remedy: str
-
-
 class StagingPatch(ApiModel):
     """Every staging edit, applied in order: label, names, removals."""
 
@@ -748,6 +754,8 @@ class _RunSummary(ApiModel):
     waiting_for_backup: bool = False
     """Held by a backup's pause: accepted and queued, starting once the backup
     step ends. Never stored."""
+    finished: bool = False
+    """The run is in a terminal phase and will send no more events."""
 
 
 class PlanRunSummary(_RunSummary):
@@ -959,20 +967,6 @@ class ShopChanges(ApiModel):
     preferred_print_provider: str | None = None
 
 
-class ShopPatchRequest(ApiModel):
-    revision: str
-    changes: ShopChanges
-
-
-class ShopSaveRefusal(ApiModel):
-    """A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:
-    each refused dotted shop.yaml key to its reason). Nothing was written."""
-
-    kind: Literal["stale", "invalid"]
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-
 class ProcessingTime(ApiModel):
     """In business days."""
 
@@ -1064,19 +1058,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
     notifications: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class WorkspaceSettingsPatch(ApiModel):
-    revision: str
-    changes: WorkspaceSettingsChanges
-
-
-class SettingsSaveRefusal(ApiModel):
-    kind: Literal["stale", "invalid"]
-    """``stale`` (412): settings.yaml changed since the page read it, so
-    reload; ``invalid`` (422): ``field_errors`` say what to change."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
 
 
 class BackupRefusal(ApiModel):

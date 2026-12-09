@@ -24,7 +24,8 @@ describe("shop api", () => {
       shop: { revision: "r2" },
     });
     expect(patch.mock.calls[0]?.[1]).toEqual({
-      body: { revision: "r1", changes: { renewal: "auto" } },
+      params: { header: { "if-match": "r1" } },
+      body: { renewal: "auto" },
     });
   });
 
@@ -38,7 +39,7 @@ describe("shop api", () => {
       answer(422, undefined, {
         kind: "invalid",
         message: "bad",
-        field_errors: { "etsy.listing_defaults.renewal": "nope" },
+        field_errors: { renewal: "nope" },
       }),
     );
     await expect(saveShop("r1", {})).resolves.toEqual({

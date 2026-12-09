@@ -219,11 +219,11 @@ class CustomOrderApp:
     @contextmanager
     def deploying(self) -> Iterator[CustomOrderApp]:
         """The deploy worker runs; the scheduler doesn't, so only the test runs the timed jobs."""
-        self.app.state.deployments.start()
+        self.app.state.services.deployments.start()
         try:
             yield self
         finally:
-            self.app.state.deployments.stop()
+            self.app.state.services.deployments.stop()
 
     def create_listing(self, listing: EditorListing) -> None:
         """The listing editor: *Custom design listing* opens a draft with a ``custom:`` block,

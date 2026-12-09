@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from etsy_listings.core.application.deploy.events import (
     AnyRunEvent,
@@ -25,6 +25,14 @@ from etsy_listings.core.application.deploy.events import (
     StageCheckingEvent,
     StageFailedEvent,
     StagePlannedEvent,
+)
+from etsy_listings.core.application.deploy.run_overview import (
+    ListingGroup,
+    RunOverview,
+    listing_group,
+    listing_status,
+    previews_waiting,
+    run_overview,
 )
 from etsy_listings.core.wire import WIRE
 
@@ -78,6 +86,24 @@ class ListingRunView(BaseModel):
     previews_rendered: tuple[str, ...] = ()
     """``template|colour`` of each scene a ``preview_rendered`` event named."""
 
+    @computed_field  # type: ignore[prop-decorator]  # -- pydantic's documented computed_field form
+    @property
+    def group(self) -> ListingGroup:
+        """Which list the review shows this listing under."""
+        return listing_group(self)
+
+    @computed_field  # type: ignore[prop-decorator]  # -- pydantic's documented computed_field form
+    @property
+    def status(self) -> str:
+        """The listing's row status: its failure, its stage progress, or why nothing runs."""
+        return listing_status(self)
+
+    @computed_field  # type: ignore[prop-decorator]  # -- pydantic's documented computed_field form
+    @property
+    def previews_waiting(self) -> tuple[str, ...]:
+        """``template|colour`` of each scene the shown plan re-renders with no preview yet."""
+        return previews_waiting(self)
+
 
 class RunView(BaseModel):
     model_config = WIRE
@@ -95,6 +121,8 @@ class RunView(BaseModel):
     listings: dict[str, ListingRunView] = Field(default_factory=dict)
     current_listing: str | None = None
     current_stage: str | None = None
+    overview: RunOverview = Field(default_factory=RunOverview)
+    """What the page reads off the rest of the view, refolded with every event."""
 
 
 class RunDelta(BaseModel):
@@ -248,11 +276,9 @@ def _where(
     return {}
 
 
-def fold(view: RunView, event: AnyRunEvent, mode: PlanMode) -> RunView:
-    """``view`` with ``event`` folded in. Any event naming a listing gives it an entry."""
-    update: dict[str, Any] = {"version": event.id}
+def _event_update(view: RunView, event: AnyRunEvent, mode: PlanMode) -> dict[str, Any]:
     if isinstance(event, PhaseEvent):
-        return view.model_copy(update=update | _with_phase(view, event))
+        return _with_phase(view, event)
     listing = view.listings.get(event.listing)
     current = listing or ListingRunView()
     folded = (
@@ -260,20 +286,32 @@ def fold(view: RunView, event: AnyRunEvent, mode: PlanMode) -> RunView:
         if isinstance(event, ListingPlannedEvent)
         else _LISTING_FOLDS[type(event)](current, event)
     )
-    update |= _where(view, event, current, mode)
+    update = _where(view, event, current, mode)
     if folded is not listing:
         update["listings"] = {**view.listings, event.listing: folded}
-    return view.model_copy(update=update)
+    return update
+
+
+def fold(view: RunView, event: AnyRunEvent, mode: PlanMode) -> RunView:
+    """``view`` with ``event`` folded in. Any event naming a listing gives it an entry.
+    The overview stays the same object while what it reads is unchanged."""
+    folded = view.model_copy(update={"version": event.id} | _event_update(view, event, mode))
+    overview = run_overview(folded)
+    if overview == view.overview:
+        return folded
+    return folded.model_copy(update={"overview": overview})
 
 
 def _changed(
     old: BaseModel | None, new: BaseModel, skip: frozenset[str] = frozenset()
 ) -> dict[str, Any]:
-    return {
+    """``new``'s fields that are not ``old``'s objects, with every computed field."""
+    fields = {
         name: getattr(new, name)
         for name in type(new).model_fields
         if name not in skip and (old is None or getattr(new, name) is not getattr(old, name))
     }
+    return fields | {name: getattr(new, name) for name in type(new).model_computed_fields}
 
 
 def delta(old: RunView | None, new: RunView) -> RunDelta:

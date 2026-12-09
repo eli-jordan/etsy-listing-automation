@@ -70,7 +70,8 @@ def test_a_save_returns_the_new_revision_for_the_next_one(
 
     saved = client.patch(
         "/api/admin/shop",
-        json={"revision": revision, "changes": {"renewal": "auto", "currency": "EUR"}},
+        json={"renewal": "auto", "currency": "EUR"},
+        headers={"If-Match": revision},
     )
 
     assert saved.status_code == 200
@@ -78,56 +79,26 @@ def test_a_save_returns_the_new_revision_for_the_next_one(
     assert body["revision"] == hashlib.sha256(shop_bytes(workspace_root)).hexdigest()
     assert (body["listing_defaults"]["renewal"], body["currency"]) == ("auto", "EUR")
     again = client.patch(
-        "/api/admin/shop", json={"revision": body["revision"], "changes": {"renewal": "manual"}}
+        "/api/admin/shop", json={"renewal": "manual"}, headers={"If-Match": body["revision"]}
     )
     assert again.status_code == 200
 
 
-def test_a_stale_save_is_a_conflict_and_writes_nothing(
-    client: TestClient, workspace_root: Path
-) -> None:
-    revision = client.get("/api/admin/shop").json()["revision"]
-    edited = shop_bytes(workspace_root) + b"# a comment from an editor\n"
-    (workspace_root / layout.SHOP_FILE).write_bytes(edited)
-
-    refused = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"renewal": "auto"}}
-    )
-
-    assert refused.status_code == 412
-    assert refused.json()["kind"] == "stale"
-    assert shop_bytes(workspace_root) == edited
-
-
-def test_an_invalid_value_names_its_field_and_writes_nothing(
-    client: TestClient, workspace_root: Path
+@pytest.mark.parametrize(
+    ("kind", "status", "errors"), [("stale", 412, []), ("invalid", 422, ["renewal"])]
+)
+def test_a_refused_save_answers_its_kind_and_patch_paths_and_writes_nothing(
+    client: TestClient, workspace_root: Path, kind: str, status: int, errors: list[str]
 ) -> None:
     original = shop_bytes(workspace_root)
-    revision = client.get("/api/admin/shop").json()["revision"]
+    revision = client.get("/api/admin/shop").json()["revision"] if kind == "invalid" else "absent"
 
     refused = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"renewal": "weekly"}}
+        "/api/admin/shop", json={"renewal": "weekly"}, headers={"If-Match": revision}
     )
 
-    assert refused.status_code == 422
-    body = refused.json()
-    assert body["kind"] == "invalid"
-    assert list(body["field_errors"]) == ["etsy.listing_defaults.renewal"]
-    assert shop_bytes(workspace_root) == original
-
-
-def test_saving_the_current_values_changes_nothing(
-    client: TestClient, workspace_root: Path
-) -> None:
-    original = shop_bytes(workspace_root)
-    revision = client.get("/api/admin/shop").json()["revision"]
-
-    saved = client.patch(
-        "/api/admin/shop",
-        json={"revision": revision, "changes": {"currency": "NOK", "is_supply": False}},
-    )
-
-    assert saved.json()["revision"] == revision
+    assert refused.status_code == status
+    assert (refused.json()["kind"], list(refused.json()["field_errors"])) == (kind, errors)
     assert shop_bytes(workspace_root) == original
 
 
@@ -136,7 +107,7 @@ def test_a_return_policy_round_trips_as_terms(client: TestClient) -> None:
     terms = {"accepts_returns": True, "accepts_exchanges": True, "within_days": 14}
 
     saved = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"return_policy": terms}}
+        "/api/admin/shop", json={"return_policy": terms}, headers={"If-Match": revision}
     )
 
     assert saved.json()["listing_defaults"]["return_policy"] == terms

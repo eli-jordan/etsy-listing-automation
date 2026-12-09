@@ -8,13 +8,13 @@ replace, which no Windows file lock would close for an editor that ignores it.
 from __future__ import annotations
 
 import hashlib
-import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_bytes_atomic
+from etsy_listings.core.workspace.locks import keyed_lock
 
 __all__ = [
     "ABSENT_REVISION",
@@ -47,19 +47,9 @@ ABSENT_REVISION = "absent"
 """An ``absent_ok`` file's revision while it does not exist. Never a sha256."""
 
 
-_locks: dict[Path, threading.Lock] = {}
-_locks_guard = threading.Lock()
-
-
-def _lock_for(path: Path) -> threading.Lock:
-    key = path.resolve()
-    with _locks_guard:
-        return _locks.setdefault(key, threading.Lock())
-
-
 def read_revisioned(path: Path, *, absent_ok: bool = False) -> tuple[bytes, str]:
     """Under the save lock, so the bytes and the hash come from one save."""
-    with _lock_for(path):
+    with keyed_lock(str(path.resolve())):
         return _read(path, absent_ok=absent_ok)
 
 
@@ -73,7 +63,7 @@ def replace_if_unchanged(
 ) -> Revised:
     """``adopt`` runs inside the lock once the file holds the result, so
     publications happen in the order the saves reached the file."""
-    with _lock_for(path):
+    with keyed_lock(str(path.resolve())):
         current, revision = _read(path, absent_ok=absent_ok)
         if revision != expected_revision:
             raise RevisionConflictError(path)

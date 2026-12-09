@@ -126,16 +126,7 @@ def _validate_mask(data: bytes, size: tuple[int, int]) -> None:
         image.load()
 
 
-class CalibrationChangedError(StaleError): ...
-
-
-class CalibrationRequestReusedError(ConflictError): ...
-
-
 class MaskUnavailableError(ConflictError): ...
-
-
-class MaskEditRefusedError(RefusedError): ...
 
 
 class MaskPhotoMismatchError(MaskUnavailableError): ...
@@ -224,7 +215,7 @@ def _replayed(receipt_path: Path, request_id: str, request_digest: str) -> Calib
     if receipt.request_id != request_id:
         return None
     if receipt.digest != request_digest:
-        raise CalibrationRequestReusedError("Save request ID was reused with different content")
+        raise ConflictError("Save request ID was reused with different content")
     return Calibration(load_template_config(receipt.config), receipt.revision, receipt.main_photo)
 
 
@@ -291,7 +282,7 @@ class CalibrationStore:
             if replayed is not None:
                 return replayed
             if current.revision != expected_revision:
-                raise CalibrationChangedError("Calibration changed; reload before saving")
+                raise StaleError("Calibration changed; reload before saving")
             # After the replay and revision checks, so a retry answers as the
             # first save did; the request digest above stays as it was sent.
             labels = saved_labels(config.labels, held=current.config.labels)
@@ -469,9 +460,7 @@ class CalibrationStore:
         with self.lock(name):
             current = self.read(name)
             if current.revision != expected_revision:
-                raise CalibrationChangedError(
-                    "Calibration changed before automatic mask publication"
-                )
+                raise StaleError("Calibration changed before automatic mask publication")
             if placement_id not in self.placement_ids(current.config):
                 raise MaskUnavailableError("Mask placement does not belong to this template kind")
             photo = self.photo_identity(name, current.config)
@@ -528,10 +517,10 @@ class CalibrationStore:
         files: dict[Path, bytes] = {}
         histories: dict[Path, BrushHistory] = {}
         if len(json_bytes([edit.model_dump(mode="json") for edit in edits])) > MAX_MASK_EDIT_BYTES:
-            raise MaskEditRefusedError("Mask edit request is too large")
+            raise RefusedError("Mask edit request is too large")
         ids = [edit.placement_id for edit in edits]
         if len(ids) != len(set(ids)):
-            raise MaskEditRefusedError("Only one mask edit entry per placement is allowed")
+            raise RefusedError("Only one mask edit entry per placement is allowed")
         for edit in edits:
             if edit.placement_id not in self.placement_ids(config):
                 raise MaskUnavailableError("Mask placement does not belong to saved template")
@@ -575,7 +564,7 @@ class CalibrationStore:
     ) -> bytes:
         image = self.decode_mask(data, size)
         if any(x < 0 or y < 0 or x >= image.width or y >= image.height for x, y in stroke.points):
-            raise MaskEditRefusedError("Brush coordinates must be within the main photo")
+            raise RefusedError("Brush coordinates must be within the main photo")
         history.append(BrushStroke(before=base64.b64encode(data).decode("ascii"), operation=stroke))
         draw = ImageDraw.Draw(image)
         fill = 0 if stroke.mode == "mask" else 255

@@ -1,0 +1,423 @@
+groups:
+  listings:
+    add:
+      group: add
+      status: 1 stage
+    change:
+      group: change
+      status: 1 stage
+    remove:
+      group: remove
+      status: 1 stage
+    blocked:
+      group: attention
+      status: Blocked
+    idle:
+      group: change
+      status: No changes
+    unplanned:
+      group: attention
+      status: Failed
+    replanning:
+      group: change
+      status: 1 stage
+  overview:
+    stage: review
+    finished: true
+    counts:
+      add: 1
+      edit: 3
+      remove: 1
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: queued
+    - stage: publish
+      total: 2
+      completed: 0
+      state: queued
+    - stage: retract
+      total: 1
+      completed: 0
+      state: queued
+    result:
+      blocked: 1
+    work:
+      listings: 4
+    work_publishing:
+      listings: 4
+row statuses while applying:
+  listings:
+    queued_one:
+      group: change
+      status: 1 stage
+    queued_two:
+      group: change
+      status: 2 stages
+    halfway:
+      group: change
+      status: 1/2
+    running:
+      group: change
+      status: Running
+    stage_failed:
+      group: change
+      status: Failed
+    done:
+      group: change
+      status: Done
+    failed:
+      group: change
+      status: Failed
+    stale:
+      group: change
+      status: Stale
+    no_plan:
+      group: attention
+      status: Needs attention
+  overview:
+    stage: applying
+    counts:
+      edit: 8
+    stages:
+    - stage: render
+      total: 8
+      completed: 3
+      state: failed
+      attention_listing: stage_failed
+    - stage: publish
+      total: 4
+      completed: 1
+      state: running
+      running_listing: running
+    result:
+      succeeded: 1
+      failed: 1
+      stale: 1
+    work:
+      listings: 8
+    work_publishing:
+      listings: 8
+stage progress:
+  listings:
+    alpha:
+      group: change
+      status: Done
+    bravo:
+      group: remove
+      status: Running
+    charlie:
+      group: change
+      status: 1 stage
+  overview:
+    stage: applying
+    counts:
+      edit: 2
+      remove: 1
+    stages:
+    - stage: render
+      total: 2
+      completed: 1
+      state: queued
+    - stage: publish
+      total: 1
+      completed: 0
+      state: running
+      running_listing: bravo
+    - stage: etsy_listing
+      total: 1
+      completed: 0
+      state: queued
+    - stage: retract
+      total: 1
+      completed: 0
+      state: queued
+    result:
+      succeeded: 1
+    work:
+      listings: 3
+    work_publishing:
+      listings: 3
+a failed stage needs attention:
+  listings:
+    alpha:
+      group: change
+      status: Failed
+  overview:
+    stage: applying
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: failed
+      attention_listing: alpha
+    work:
+      listings: 1
+    work_publishing:
+      listings: 1
+a stale listing needs attention on the stages it would run:
+  listings:
+    alpha:
+      group: change
+      status: Stale
+  overview:
+    stage: applying
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: queued
+      attention_listing: alpha
+    - stage: publish
+      total: 0
+      completed: 0
+      state: queued
+    result:
+      stale: 1
+    work:
+      listings: 1
+    work_publishing:
+      listings: 1
+a clean plan runs nothing:
+  listings:
+    clean:
+      group: change
+      status: No changes
+  overview:
+    stage: review
+    finished: true
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 0
+      completed: 0
+      state: queued
+    work:
+      nothing_to_do: true
+    work_publishing:
+      nothing_to_do: true
+a partly applied batch:
+  listings:
+    success:
+      group: change
+      status: Done
+    failed:
+      group: change
+      status: Failed
+    stale:
+      group: change
+      status: Stale
+  overview:
+    stage: applied
+    finished: true
+    counts:
+      edit: 3
+    stages:
+    - stage: render
+      total: 2
+      completed: 1
+      state: queued
+    result:
+      succeeded: 1
+      failed: 1
+      stale: 1
+      partial: true
+    work:
+      listings: 2
+    work_publishing:
+      listings: 2
+clean, blocked, attention and pending stay distinct:
+  listings:
+    clean:
+      group: change
+      status: No changes
+    blocked:
+      group: attention
+      status: Blocked
+    pending:
+      group: change
+      status: 1 stage
+    attention:
+      group: attention
+      status: Failed
+  overview:
+    stage: applying
+    counts:
+      edit: 2
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: queued
+    - stage: publish
+      total: 0
+      completed: 0
+      state: queued
+    result:
+      blocked: 1
+    work:
+      listings: 1
+    work_publishing:
+      listings: 1
+a finished apply counts clean listings as succeeded:
+  listings:
+    clean:
+      group: change
+      status: No changes
+    done:
+      group: change
+      status: Done
+  overview:
+    stage: applied
+    finished: true
+    counts:
+      edit: 2
+    stages:
+    - stage: render
+      total: 1
+      completed: 1
+      state: done
+    result:
+      succeeded: 2
+    work:
+      listings: 1
+    work_publishing:
+      listings: 1
+previews waiting and ready:
+  listings:
+    tee:
+      group: change
+      status: 1 stage
+      previews_waiting:
+      - flat-lay|
+  overview:
+    counts:
+      edit: 1
+    previews:
+      required: 2
+      ready: 1
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: queued
+    work:
+      listings: 1
+    work_publishing:
+      listings: 1
+nothing to do:
+  listings:
+    clean:
+      group: change
+      status: No changes
+  overview:
+    stage: review
+    finished: true
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 0
+      completed: 0
+      state: queued
+    work:
+      nothing_to_do: true
+    work_publishing:
+      nothing_to_do: true
+only publishing would change anything:
+  listings:
+    draft:
+      group: change
+      status: No changes
+    live:
+      group: change
+      status: 1 stage
+  overview:
+    stage: review
+    finished: true
+    counts:
+      edit: 2
+    stages:
+    - stage: render
+      total: 1
+      completed: 0
+      state: queued
+    work:
+      listings: 1
+    work_publishing:
+      listings: 2
+    going_live:
+    - draft
+a planning failure is never nothing to do:
+  listings:
+    clean:
+      group: change
+      status: No changes
+    unreviewed:
+      group: attention
+      status: missing title
+  overview:
+    stage: review
+    finished: true
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 0
+      completed: 0
+      state: queued
+a review not ready yet has nothing to do decided:
+  listings:
+    clean:
+      group: change
+      status: No changes
+  overview:
+    counts:
+      edit: 1
+    stages:
+    - stage: render
+      total: 0
+      completed: 0
+      state: queued
+stage when planning and queued:
+  stage: planning
+  finished: false
+stage when planning and planning:
+  stage: planning
+  finished: false
+stage when planning and planned:
+  stage: planning
+  finished: false
+stage when planning and previewing:
+  stage: planning
+  finished: false
+stage when planning and ready:
+  stage: review
+  finished: true
+stage when planning and failed:
+  stage: review
+  finished: true
+stage when planning and cancelled:
+  stage: review
+  finished: true
+stage when applying and queued:
+  stage: applying
+  finished: false
+stage when applying and applying:
+  stage: applying
+  finished: false
+stage when applying and applied:
+  stage: applied
+  finished: true
+stage when applying and failed:
+  stage: applied
+  finished: true
+stage when applying and stale:
+  stage: applied
+  finished: true

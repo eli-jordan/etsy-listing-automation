@@ -27,9 +27,9 @@ from etsy_listings.core.application.ai.listing_proposals import (
 )
 from etsy_listings.core.application.refusals import (
     ListingMissingError,
-    ProposalMissingError,
     ProposalReplacedError,
 )
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.listing_artifacts import remove_listing
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
@@ -97,7 +97,7 @@ def test_an_edit_since_generation_reads_stale_and_still_usable(
 def test_reading_refuses_a_missing_listing_or_proposal(
     workspace: Workspace, proposals: ProposalStore
 ) -> None:
-    with pytest.raises(ProposalMissingError, match="no proposal for 'take-a-hike'"):
+    with pytest.raises(MissingError, match="no proposal for 'take-a-hike'"):
         read_proposal(workspace, proposals, LISTING)
     with pytest.raises(ListingMissingError):
         read_proposal(workspace, proposals, "never-saved")
@@ -152,7 +152,7 @@ def test_a_resolution_for_a_replaced_proposal_is_refused_and_changes_nothing(
 def test_resolving_refuses_a_missing_listing_or_proposal(
     workspace: Workspace, proposals: ProposalStore
 ) -> None:
-    with pytest.raises(ProposalMissingError):
+    with pytest.raises(MissingError, match="no proposal for"):
         _resolve(workspace, proposals, title="accepted")
     with pytest.raises(ListingMissingError):
         resolve_proposal(
