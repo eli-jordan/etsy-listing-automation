@@ -1,7 +1,7 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { Link } from "react-router-dom";
-import type { OrderPage, OrderTone, Stage } from "../../api/orders";
+import type { CustomOrderPage, OrderTone, Stage } from "../../api/orders";
 import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
@@ -13,10 +13,10 @@ export function OrderHead({
   page,
   status,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   status?: { tone: OrderTone; label: string } | null;
 }) {
-  const { order, presentation } = page;
+  const { order, presentation } = page.custom;
   const facts = [
     buyerName(order.buyer_first_name),
     order.listing,

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { WideDialog } from "../../components/WideDialog";
 import { orderDesign } from "../../api/mockupPreviews";
-import { type OrderMockup, type OrderPage, setOrderMockup } from "../../api/orders";
+import { type OrderMockup, type CustomOrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { DesignEditor } from "./DesignEditor";
@@ -21,7 +21,7 @@ export function ToolDialog({
   phone = false,
 }: {
   tool: Tool;
-  page: OrderPage;
+  page: CustomOrderPage;
   act: OrderActions;
   onClose: () => void;
   phone?: boolean;
@@ -35,18 +35,18 @@ export function ToolDialog({
   if (phone)
     return (
       <PhoneScreen title={TITLE[tool]} onClose={onClose} className="ox-sheet">
-        <p className="ox-sheet__meta co-muted co-small">{facts(page)}</p>
+        <p className="ox-sheet__meta co-muted co-small">{facts(page.custom)}</p>
         {body}
       </PhoneScreen>
     );
   return (
-    <WideDialog title={TITLE[tool]} meta={facts(page)} onClose={onClose}>
+    <WideDialog title={TITLE[tool]} meta={facts(page.custom)} onClose={onClose}>
       {body}
     </WideDialog>
   );
 }
 
-function facts({ order }: OrderPage): string {
+function facts({ order }: CustomOrderPage["custom"]): string {
   return `#${order.receipt} · ${order.buyer_first_name ?? "Buyer"} · ${order.variant.colour} · ${order.variant.size}`;
 }
 
@@ -55,8 +55,8 @@ function facts({ order }: OrderPage): string {
  * reload mid-save can't snap it back; saves go one at a time and a nudge made during one is
  * sent once it lands. With nothing pending it follows the page, so another open page's
  * change shows here too. */
-function MockupTool({ page, act }: { page: OrderPage; act: OrderActions }) {
-  const { order } = page;
+function MockupTool({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
+  const { order } = page.custom;
   const saved = order.mockup ?? null;
   const [refusal, setRefusal] = useState("");
   const [choice, setChoice] = useState<OrderMockup | null>(saved);
@@ -97,11 +97,11 @@ function MockupTool({ page, act }: { page: OrderPage; act: OrderActions }) {
       )}
       <MockupPicker
         mode="order"
-        colours={[page.colour_slug]}
+        colours={[page.custom.colour_slug]}
         design={orderDesign(order.receipt, `versions/${order.current_version}.png`)}
         value={choice}
-        listingDefault={page.listing_mockup}
-        locked={page.presentation.tools.mockup_lock}
+        listingDefault={page.custom.listing_mockup}
+        locked={page.custom.presentation.tools.mockup_lock}
         onChange={change}
       />
     </>

@@ -15,11 +15,9 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from etsy_listings.core import connections
 from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.ai.proposals import ProposalStore
-from etsy_listings.core.application import cache_records_migration, order_migration
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
-from etsy_listings.core.application.conversation_migration import refuse_unmigrated
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -31,6 +29,7 @@ from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
+from etsy_listings.core.application.retired_layout import refuse_old_layout
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingStore
@@ -99,9 +98,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
     live server and the simulator, which checks with ``NoSender`` unless started with --push."""
-    refuse_unmigrated(workspace)
-    order_migration.refuse_unmigrated(workspace)
-    cache_records_migration.refuse_unmigrated(workspace)
+    refuse_old_layout(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)

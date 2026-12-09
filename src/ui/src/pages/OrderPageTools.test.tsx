@@ -3,9 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
-import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
-import type { OrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
+import type { CustomOrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
 import * as settingsApi from "../api/workspaceSettings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
@@ -28,14 +27,14 @@ const T3_DOWN = {
   cause: "t3_not_running",
   detail: "T3 Code isn't running.",
   resume: "generating",
-} as NonNullable<Page["order"]["blocked_reason"]>;
+} as NonNullable<Page["custom"]["order"]["blocked_reason"]>;
 
 let stream: EventStreamOptions<OrderStreamEvent> | null = null;
 
 function renderOrder(page: Page = orderPage()) {
   vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
   return render(
-    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
+    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
       <Routes>
         <Route path="/orders/:receipt" element={<OrderPage />} />
       </Routes>
@@ -64,7 +63,7 @@ function run(over: Partial<OrderRun> = {}): OrderRun {
   } as OrderRun;
 }
 
-type Tools = Partial<Page["presentation"]["tools"]>;
+type Tools = Partial<Page["custom"]["presentation"]["tools"]>;
 
 /** Marco's order at Review revision: revision 0 sent, the buyer asked for greener eyes. The
  * server presents the versions' names, the reading of the request and the tools (`tools`). */
@@ -118,7 +117,6 @@ async function openDesignEditor(page: Page = revision()) {
 }
 
 beforeEach(() => {
-  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
@@ -195,7 +193,7 @@ describe("the Next card's tools", () => {
       { status: "needs_photo", versions: [], current_version: null },
       { presentation: presentation({ tools: { can_edit: false } }) },
     );
-    page.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
+    page.custom.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
     renderOrder(page);
 
     await userEvent.click(await screen.findByRole("button", { name: "Generate anyway" }));
@@ -209,7 +207,7 @@ describe("the Next card's tools", () => {
 describe("the Design editor", () => {
   it("shows the buyer's photo, the listing's style reference and what the buyer said", async () => {
     const page = revision();
-    page.editor.style_reference = true;
+    page.custom.editor.style_reference = true;
     const editor = await openDesignEditor(page);
 
     expect(within(editor).getByRole("img", { name: "The buyer's photo" })).toHaveAttribute(
@@ -262,7 +260,7 @@ describe("the Design editor", () => {
 
   it("runs the design agent with the job, notes, models and budget, then shows it working", async () => {
     const queued = revision({ status: "generating" }, { can_edit: false, can_generate: false });
-    queued.runs = [run({ state: "queued", started_at: null })];
+    queued.custom.runs = [run({ state: "queued", started_at: null })];
     const start = vi
       .spyOn(ordersApi, "startDesignRun")
       .mockResolvedValue({ kind: "done", page: queued });
@@ -283,14 +281,14 @@ describe("the Design editor", () => {
 
   it("follows the run's steps on the order's stream, then shows the new version current", async () => {
     const working = revision({ status: "generating" });
-    working.runs = [run()];
+    working.custom.runs = [run()];
     const editor = await openDesignEditor(working);
     expect(
       await within(editor).findByRole("status", { name: "Design agent working" }),
     ).toHaveTextContent("Starting");
 
     const stepped = revision({ status: "generating" });
-    stepped.runs = [
+    stepped.custom.runs = [
       run({ log: [{ at: "2026-12-02T14:31:00Z", text: "Editing with Nano Banana 2.1" }] }),
     ];
     vi.mocked(ordersApi.getOrder).mockResolvedValue(stepped);
@@ -301,12 +299,12 @@ describe("the Design editor", () => {
 
     const done = revision({
       versions: [
-        ...revision().order.versions,
+        ...revision().custom.order.versions,
         { id: "v3", model: "nano-banana-2.1", made_at: "2026-12-02T14:35:00Z", role: "candidate" },
       ],
       current_version: "v3",
     });
-    done.runs = [run({ state: "finished", versions: ["v3"] })];
+    done.custom.runs = [run({ state: "finished", versions: ["v3"] })];
     vi.mocked(ordersApi.getOrder).mockResolvedValue(done);
     act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
 
@@ -333,7 +331,7 @@ describe("the Design editor", () => {
 
   it("links the order's T3 thread once it has one, and starts nothing itself", async () => {
     const linked = revision();
-    linked.thread = { thread_id: "mcp:7a1c", link: LINK, started_at: null };
+    linked.custom.thread = { thread_id: "mcp:7a1c", link: LINK, started_at: null };
     const editor = await openDesignEditor(linked);
 
     expect(within(editor).getByRole("link", { name: "Open agent session" })).toHaveAttribute(

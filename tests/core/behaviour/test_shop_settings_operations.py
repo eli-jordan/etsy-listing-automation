@@ -153,53 +153,29 @@ def test_a_save_against_a_stale_revision_never_overwrites(workspace: Workspace) 
     assert workspace.defaults.etsy.currency == "NOK"
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("etsy.listing_defaults.renewal", "weekly"),
+        # Etsy Payments does not support JPY.
+        ("etsy.currency", "JPY"),
+        # VND has no minor unit, and ADR-0019's minor units assume two.
+        ("etsy.currency", "VND"),
+        # A key the page does not edit.
+        ("etsy.shop_id", 1),
+    ],
+)
 def test_an_invalid_value_is_refused_with_its_field_and_never_written(
-    workspace: Workspace,
+    workspace: Workspace, key: str, value: object
 ) -> None:
     original = shop_bytes(workspace)
     revision = shop_settings.read_shop(workspace).revision
 
     with pytest.raises(InvalidShopEditError) as refused:
-        shop_settings.edit_shop(
-            workspace,
-            expected_revision=revision,
-            changes={"etsy.listing_defaults.renewal": "weekly"},
-        )
+        shop_settings.edit_shop(workspace, expected_revision=revision, changes={key: value})
 
-    assert set(refused.value.field_errors) == {"etsy.listing_defaults.renewal"}
+    assert set(refused.value.field_errors) == {key}
     assert shop_bytes(workspace) == original
-
-
-def test_a_currency_etsy_payments_does_not_support_is_refused(workspace: Workspace) -> None:
-    revision = shop_settings.read_shop(workspace).revision
-
-    with pytest.raises(InvalidShopEditError) as refused:
-        shop_settings.edit_shop(
-            workspace, expected_revision=revision, changes={"etsy.currency": "JPY"}
-        )
-
-    assert set(refused.value.field_errors) == {"etsy.currency"}
-
-
-def test_a_currency_minor_units_cannot_carry_is_refused(workspace: Workspace) -> None:
-    """VND has no minor unit, and ADR-0019's minor units assume two."""
-    revision = shop_settings.read_shop(workspace).revision
-
-    with pytest.raises(InvalidShopEditError) as refused:
-        shop_settings.edit_shop(
-            workspace, expected_revision=revision, changes={"etsy.currency": "VND"}
-        )
-
-    assert set(refused.value.field_errors) == {"etsy.currency"}
-
-
-def test_a_key_the_page_does_not_edit_is_refused(workspace: Workspace) -> None:
-    revision = shop_settings.read_shop(workspace).revision
-
-    with pytest.raises(InvalidShopEditError) as refused:
-        shop_settings.edit_shop(workspace, expected_revision=revision, changes={"etsy.shop_id": 1})
-
-    assert set(refused.value.field_errors) == {"etsy.shop_id"}
 
 
 def test_saving_the_value_already_there_leaves_the_file_byte_identical(
@@ -449,6 +425,14 @@ ETSY_SHOP = EtsyShop(
 PRINTIFY_SHOP = PrintifyShop(id=28819281, title="TakeAHikeTees", sales_channel="etsy")
 
 
+@pytest.fixture
+def connected(workspace_root: Path) -> Workspace:
+    """Signed in to both, with both shop ids configured."""
+    set_shop_id(set_etsy_shop_id(workspace_root, 51007712), 28819281)
+    sign_in(workspace_root)
+    return Workspace.discover(root_override=workspace_root)
+
+
 def test_a_workspace_with_nothing_connected_says_what_to_run(workspace_root: Path) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
 
@@ -474,13 +458,10 @@ def test_signed_in_without_shop_ids_asks_only_for_setup(workspace_root: Path) ->
     assert rows.printify.commands == ("etsy-listings setup",)
 
 
-def test_connected_shops_show_their_configured_identity(workspace_root: Path) -> None:
-    set_shop_id(set_etsy_shop_id(workspace_root, 51007712), 28819281)
-    sign_in(workspace_root)
-    workspace = Workspace.discover(root_override=workspace_root)
+def test_connected_shops_show_their_configured_identity(connected: Workspace) -> None:
 
     rows = shop_settings.shop_connections(
-        workspace,
+        connected,
         etsy=FakeEtsyShopClient(owned=ETSY_SHOP),
         printify=FakePrintifyClient([PRINTIFY_SHOP]),
     )
@@ -497,17 +478,14 @@ def test_connected_shops_show_their_configured_identity(workspace_root: Path) ->
     assert rows.printify.sales_channel == "etsy"
 
 
-def test_a_failed_lookup_keeps_the_configured_identity(workspace_root: Path) -> None:
-    set_shop_id(set_etsy_shop_id(workspace_root, 51007712), 28819281)
-    sign_in(workspace_root)
-    workspace = Workspace.discover(root_override=workspace_root)
+def test_a_failed_lookup_keeps_the_configured_identity(connected: Workspace) -> None:
 
     class Unreachable(FakeEtsyShopClient):
         def shop_by_owner(self, user_id: int) -> EtsyShop | None:
             raise EtsyApiError(503, error="Etsy is down")
 
     rows = shop_settings.shop_connections(
-        workspace, etsy=Unreachable(), printify=FakePrintifyClient(auth_fails=True)
+        connected, etsy=Unreachable(), printify=FakePrintifyClient(auth_fails=True)
     )
 
     assert rows.etsy.state == "lookup_failed"
@@ -517,13 +495,10 @@ def test_a_failed_lookup_keeps_the_configured_identity(workspace_root: Path) -> 
     assert rows.printify.shop_id == 28819281
 
 
-def test_a_printify_shop_the_token_cannot_see_is_a_lookup_problem(workspace_root: Path) -> None:
-    set_shop_id(set_etsy_shop_id(workspace_root, 51007712), 28819281)
-    sign_in(workspace_root)
-    workspace = Workspace.discover(root_override=workspace_root)
+def test_a_printify_shop_the_token_cannot_see_is_a_lookup_problem(connected: Workspace) -> None:
 
     rows = shop_settings.shop_connections(
-        workspace,
+        connected,
         etsy=FakeEtsyShopClient(owned=ETSY_SHOP),
         printify=FakePrintifyClient([PrintifyShop(id=1, title="Other")]),
     )

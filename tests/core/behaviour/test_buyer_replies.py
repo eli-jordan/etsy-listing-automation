@@ -22,19 +22,14 @@ from etsy_listings.core.application.orders.buyer_replies import (
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    ReceiptFields,
     Status,
-    Variant,
-    Version,
-    transitions,
 )
 from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.orders import custom_order_to_review, send_proof
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -62,25 +57,8 @@ def workspace(workspace_root: Path) -> Workspace:
 def store(workspace: Workspace) -> OrderStore:
     """An order with its first proof sent, waiting on the buyer."""
     store = OrderStore(workspace)
-    ordered = SENT - timedelta(days=1)
-    order = CustomPart(
-        receipt=RECEIPT,
-        listing=LISTING,
-        variant=Variant(colour="Ivory", size="M"),
-    )
-    transitions.intake(
-        store,
-        order,
-        at=ordered,
-        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
-    )
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
-    versions = [Version(id="v1", model=MODEL, made_at=ordered)]
-    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=ordered, current="v1")
-    settings = workspace.capture_settings().custom_designs
-    transitions.proof_sent(store, RECEIPT, at=SENT, settings=settings)
+    custom_order_to_review(store, RECEIPT, at=SENT - timedelta(days=1), model=MODEL)
+    send_proof(store, RECEIPT, at=SENT)
     return store
 
 

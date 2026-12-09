@@ -336,7 +336,7 @@ class CustomOrderApp:
 
     def shown(self) -> tuple[str, str]:
         page = self.api.get(f"/api/orders/{self.receipt}").json()
-        return page["order"]["status"], page["presentation"]["label"]
+        return page["custom"]["order"]["status"], page["custom"]["presentation"]["label"]
 
     def buy(
         self, shop_id: int, listing_id: int, *, cell: tuple[str, str], quantity: int, **buyer: Any

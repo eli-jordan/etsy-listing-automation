@@ -1,4 +1,5 @@
-import type { FollowUpKind, FollowUpRow, FollowUpStep, Reading } from "../../api/followUps";
+import type { FollowUpKind, FollowUpStep, Reading } from "../../api/followUps";
+import type { OrderPage } from "../../api/orders";
 import { monthDay } from "../orders/orderText";
 
 export const READING_LABEL: Record<Reading, string> = {
@@ -20,6 +21,6 @@ export function dueTitle(kind: FollowUpKind, name: string): string {
   return `Ask ${name} for a review`;
 }
 
-export function who(row: FollowUpRow): string {
-  return row.buyer_first_name ?? `Order #${row.receipt}`;
+export function who(page: OrderPage): string {
+  return page.follow_up.buyer_first_name ?? `Order #${page.receipt}`;
 }

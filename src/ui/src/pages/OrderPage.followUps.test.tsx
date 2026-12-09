@@ -6,9 +6,9 @@ import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
-import type { Stage } from "../api/orders";
+import type { OrderPage as Page, Stage } from "../api/orders";
 import { listingDetail } from "../test/listings";
-import { NOW, orderEvent, orderPage, timelineEntry } from "../test/orders";
+import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
@@ -64,46 +64,21 @@ function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpSt
   ] satisfies FollowUpStep[];
 }
 
-function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
-  return {
+type Overrides = Parameters<typeof regularPage>[0];
+
+/** Meagan's regular order, shipped, its shipped note due. */
+function followUp(overrides: Overrides = {}): Page {
+  return regularPage({
     receipt: RECEIPT,
-    buyer_first_name: "Meagan",
-    product: "Accountant Christmas Shirt",
-    items: [
-      {
-        title: "Accountant Christmas Shirt, Funny CPA Tee",
-        variant: "Crimson · M",
-        quantity: 1,
-        listing: "accountant-christmas",
-        listing_image_url: "https://i.etsystatic.com/il_570xN.123.jpg",
-      },
-    ],
-    ordered_at: "2026-11-18T23:09:14Z",
-    ship_by: null,
-    shipped_at: "2026-12-02T13:00:00Z",
-    delivered_at: null,
-    parcels: [{ number: "1Z999", carrier: "UPS", url: "https://www.ups.com/track?tracknum=1Z999" }],
-    custom: false,
-    conversation_id: null,
-    standing: "due",
-    group: "needs_you",
-    label: "Send shipped note",
-    tone: "accent",
-    next: "Shipped 2 Dec with UPS",
-    due: "shipped",
-    due_since: "2026-12-02T13:00:00Z",
-    message: "Hi Meagan,\n\nYour shirt is on its way!",
-    reply: null,
-    reply_action: null,
-    can_prepare_review_request: false,
-    review: null,
     steps: steps(["now", "todo", "todo"]),
     stages: stagesAre("done", "done", "now", "todo", "todo"),
     entries: [ORDERED, SHIPPED],
-    thread_link: null,
-    logged: 2,
+    timeline: [
+      orderEvent("app", { fact: "ordered" }, "2026-11-18T23:09:14Z", "follow-up-ordered"),
+      orderEvent("app", { fact: "shipped" }, "2026-12-02T13:00:00Z", "follow-up-shipped"),
+    ],
     ...overrides,
-  };
+  });
 }
 
 const REPLY: NonNullable<FollowUpRow["reply"]> = {
@@ -115,7 +90,7 @@ const REPLY: NonNullable<FollowUpRow["reply"]> = {
   read_error: null,
 };
 
-const CLOSED = followUp({
+const CLOSED_ROW = {
   standing: "closed",
   group: "done",
   label: "Closed",
@@ -127,12 +102,13 @@ const CLOSED = followUp({
   reply: REPLY,
   reply_action: null,
   steps: steps(["done", "done", "skipped"]),
-});
+} satisfies Overrides;
+const CLOSED = followUp(CLOSED_ROW);
 
-function renderOrder(row: FollowUpRow | null) {
-  vi.mocked(followUpsApi.getFollowUp).mockResolvedValue(row);
+function renderOrder(page: Page) {
+  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
   return render(
-    <MemoryRouter initialEntries={[`/orders/${row?.receipt ?? RECEIPT}`]}>
+    <MemoryRouter initialEntries={[`/orders/${page.receipt}`]}>
       <Routes>
         <Route path="/orders/:receipt" element={<OrderPage />} />
       </Routes>
@@ -142,7 +118,6 @@ function renderOrder(row: FollowUpRow | null) {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(followUpsApi, "getFollowUp");
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockReturnValue({ close: vi.fn() });
 });
@@ -168,16 +143,22 @@ describe("a regular order", () => {
         expect.objectContaining({ lastEventId: 2 }),
       ),
     );
-    vi.mocked(followUpsApi.getFollowUp).mockResolvedValue(
-      followUp({ label: "Check-in on 8 Dec", standing: "check_in_scheduled" }),
+    const delivered = orderEvent(
+      "app",
+      { fact: "delivered" },
+      "2026-12-05T10:00:00Z",
+      "follow-up-delivered",
     );
-
-    act(() =>
-      options?.onEvent({
-        ...orderEvent("app", { fact: "delivered" }, "2026-12-05T10:00:00Z", "follow-up-delivered"),
-        seq: 3,
+    const before = followUp();
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+      followUp({
+        label: "Check-in on 8 Dec",
+        standing: "check_in_scheduled",
+        timeline: [...before.timeline, delivered],
       }),
     );
+
+    act(() => options?.onEvent({ ...delivered, seq: 3 }));
 
     expect((await screen.findAllByText("Check-in on 8 Dec"))[0]).toHaveClass("co-state");
     act(() => options?.onError?.(new Error("network")));
@@ -194,7 +175,7 @@ describe("a regular order", () => {
       options = given;
       return { close: vi.fn() };
     });
-    renderOrder(followUp({ standing: "cancelled" }));
+    renderOrder(followUp({ standing: "cancelled", ended: true }));
     await screen.findByRole("region", { name: "Next step" });
 
     act(() => options?.onDone?.());
@@ -258,7 +239,7 @@ describe("a regular order", () => {
         ],
       }),
     );
-    const [base] = followUp().items;
+    const [base] = followUp().follow_up.items;
     if (!base) throw new Error("Expected an item in the order fixture");
     renderOrder(
       followUp({
@@ -358,7 +339,7 @@ describe("a regular order", () => {
     expect(stages[1]).toHaveClass("stage-chain__step--done");
     expect(stages[2]).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
-    expect(ordersApi.getOrder).not.toHaveBeenCalled();
+    expect(ordersApi.getOrder).toHaveBeenCalledTimes(1);
   });
 
   it("stops a cancelled order's stages where they were", async () => {
@@ -473,14 +454,16 @@ describe("a regular order", () => {
 
   it("asks whether a reply the app couldn't read is happy", async () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
-    renderOrder({
-      ...CLOSED,
-      standing: "reply_to_read",
-      group: "needs_you",
-      label: "Read Meagan's reply",
-      reply_action: "read",
-      reply: { ...REPLY, reading: null, read_by: null, note: null, read_error: "no provider" },
-    });
+    renderOrder(
+      followUp({
+        ...CLOSED_ROW,
+        standing: "reply_to_read",
+        group: "needs_you",
+        label: "Read Meagan's reply",
+        reply_action: "read",
+        reply: { ...REPLY, reading: null, read_by: null, note: null, read_error: "no provider" },
+      }),
+    );
 
     expect(await screen.findByRole("heading", { name: "Is Meagan happy?" })).toBeInTheDocument();
     expect(screen.getByText(/no provider/)).toBeInTheDocument();
@@ -663,8 +646,7 @@ describe("on a phone", () => {
 
 describe("a custom order", () => {
   it("keeps its own Next card until it ships", async () => {
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(orderPage({ receipt: RECEIPT }));
-    renderOrder(followUp({ custom: true }));
+    renderOrder(orderPage({ receipt: RECEIPT }, { follow_up: followUp().follow_up }));
 
     expect(
       await screen.findByRole("button", { name: "Send proof for approval" }),
@@ -685,13 +667,12 @@ describe("a custom order", () => {
       { who: "You", icon: "seller", title: "Shipped message sent", tag: "Shipped note" },
       "2026-12-02T13:30:00Z",
     );
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+    renderOrder(
       orderPage(
         { receipt: RECEIPT, status: "shipped" },
-        { phase: "follow_ups", stages: carried, entries: [sent] },
+        { phase: "follow_ups", stages: carried, entries: [sent], follow_up: followUp().follow_up },
       ),
     );
-    renderOrder(followUp({ custom: true }));
 
     expect(await screen.findByRole("button", { name: "Send on Etsy" })).toBeInTheDocument();
     const stages = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole(
@@ -711,7 +692,7 @@ describe("a custom order", () => {
     expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
   });
 
-  it("shows the receipt's timeline as the server merged it, and reloads it after a follow-up action", async () => {
+  it("shows the receipt's timeline as the server merged it, and the page a follow-up action answers with", async () => {
     const entries = [
       timelineEntry(
         "seller_message",
@@ -730,11 +711,22 @@ describe("a custom order", () => {
         "2026-12-05T09:00:00Z",
       ),
     ];
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(
-      orderPage({ receipt: RECEIPT, status: "shipped" }, { phase: "follow_ups", entries }),
+    const shipped = (row: Partial<FollowUpRow> = {}, more: typeof entries = []) =>
+      orderPage(
+        { receipt: RECEIPT, status: "shipped" },
+        {
+          phase: "follow_ups",
+          entries: [...entries, ...more],
+          follow_up: followUp(row).follow_up,
+        },
+      );
+    const marked = timelineEntry(
+      "seller_message",
+      { id: "e2", who: "You", icon: "seller", message: "Marked as sent by hand" },
+      "2026-12-05T10:00:00Z",
     );
-    vi.spyOn(followUpsApi, "markSent").mockResolvedValue(followUp({ custom: true, due: null }));
-    renderOrder(followUp({ custom: true }));
+    vi.spyOn(followUpsApi, "markSent").mockResolvedValue(shipped({ due: null }, [marked]));
+    renderOrder(shipped());
 
     const timeline = await screen.findByTestId("timeline-scroll");
     expect(within(timeline).getAllByText("On its way")).toHaveLength(1);
@@ -743,17 +735,7 @@ describe("a custom order", () => {
     expect(within(timeline).getByText("→ Order closed, no review request")).toBeInTheDocument();
     const loads = vi.mocked(ordersApi.getOrder).mock.calls.length;
     await userEvent.click(screen.getByRole("button", { name: "Mark as sent" }));
-    await waitFor(() =>
-      expect(vi.mocked(ordersApi.getOrder).mock.calls.length).toBeGreaterThan(loads),
-    );
-  });
-
-  it("is shown as a custom order when follow-ups don't know it yet", async () => {
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(orderPage({ receipt: RECEIPT }));
-    renderOrder(null);
-
-    expect(
-      await screen.findByRole("button", { name: "Send proof for approval" }),
-    ).toBeInTheDocument();
+    expect(await within(timeline).findByText("Marked as sent by hand")).toBeInTheDocument();
+    expect(vi.mocked(ordersApi.getOrder).mock.calls).toHaveLength(loads);
   });
 });

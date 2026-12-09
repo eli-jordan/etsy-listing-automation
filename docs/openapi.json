@@ -4047,6 +4047,75 @@
         "title": "CustomListing",
         "type": "object"
       },
+      "CustomPage": {
+        "description": "A custom order's part of the page: the snapshot with its versions, how its status reads\nand the order's design runs (oldest first), with what its tools need.",
+        "properties": {
+          "change_request": {
+            "title": "Change Request",
+            "type": "string"
+          },
+          "colour_slug": {
+            "title": "Colour Slug",
+            "type": "string"
+          },
+          "editor": {
+            "$ref": "#/components/schemas/DesignEditorFacts"
+          },
+          "listing_mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderView"
+          },
+          "presentation": {
+            "$ref": "#/components/schemas/Presentation"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentThread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "questions",
+          "listing_mockup",
+          "colour_slug",
+          "presentation",
+          "change_request",
+          "runs",
+          "thread",
+          "editor"
+        ],
+        "title": "CustomPage",
+        "type": "object"
+      },
       "CustomPart": {
         "additionalProperties": false,
         "description": "A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.\n\n``receipt`` is the order's, filled in when the order is read and not written twice. The\nbuyer, dates, parcels and Printify's order are the order's own fields (plan P2).",
@@ -6666,18 +6735,8 @@
         "type": "object"
       },
       "FollowUpRow": {
-        "description": "One order's follow-ups, as its order page shows them.",
+        "description": "The order's follow-up part of the page: what was bought, the dates, and its shipped\nmessage, delivered check-in and review request.",
         "properties": {
-          "asking": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AskingCard"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "buyer_first_name": {
             "anyOf": [
               {
@@ -6692,21 +6751,6 @@
           "can_prepare_review_request": {
             "default": false,
             "title": "Can Prepare Review Request",
-            "type": "boolean"
-          },
-          "conversation_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Conversation Id"
-          },
-          "custom": {
-            "title": "Custom",
             "type": "boolean"
           },
           "delivered_at": {
@@ -6749,13 +6793,6 @@
             ],
             "title": "Due Since"
           },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/TimelineEntry"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
           "group": {
             "enum": [
               "needs_you",
@@ -6775,10 +6812,6 @@
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "logged": {
-            "title": "Logged",
-            "type": "integer"
           },
           "message": {
             "anyOf": [
@@ -6828,10 +6861,6 @@
               }
             ],
             "title": "Product"
-          },
-          "receipt": {
-            "title": "Receipt",
-            "type": "integer"
           },
           "reply": {
             "anyOf": [
@@ -6889,13 +6918,6 @@
             ],
             "title": "Shipped At"
           },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/Stage"
-            },
-            "title": "Stages",
-            "type": "array"
-          },
           "standing": {
             "enum": [
               "due",
@@ -6951,7 +6973,6 @@
           }
         },
         "required": [
-          "receipt",
           "buyer_first_name",
           "product",
           "items",
@@ -6960,8 +6981,6 @@
           "shipped_at",
           "delivered_at",
           "parcels",
-          "custom",
-          "conversation_id",
           "standing",
           "group",
           "label",
@@ -6974,10 +6993,7 @@
           "reply_action",
           "review",
           "steps",
-          "stages",
-          "entries",
-          "thread_link",
-          "logged"
+          "thread_link"
         ],
         "title": "FollowUpRow",
         "type": "object"
@@ -10176,7 +10192,7 @@
         "type": "object"
       },
       "OrderPage": {
-        "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
+        "description": "The order page, for every order: the receipt's phase, stepper and timeline, its custom\npart while it is a custom order, and its follow-up.",
         "properties": {
           "asking": {
             "anyOf": [
@@ -10187,14 +10203,6 @@
                 "type": "null"
               }
             ]
-          },
-          "change_request": {
-            "title": "Change Request",
-            "type": "string"
-          },
-          "colour_slug": {
-            "title": "Colour Slug",
-            "type": "string"
           },
           "conversation_id": {
             "anyOf": [
@@ -10207,8 +10215,19 @@
             ],
             "title": "Conversation Id"
           },
-          "editor": {
-            "$ref": "#/components/schemas/DesignEditorFacts"
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
           },
           "entries": {
             "items": {
@@ -10217,18 +10236,8 @@
             "title": "Entries",
             "type": "array"
           },
-          "listing_mockup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProofMockup"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "order": {
-            "$ref": "#/components/schemas/OrderView"
+          "follow_up": {
+            "$ref": "#/components/schemas/FollowUpRow"
           },
           "phase": {
             "enum": [
@@ -10238,22 +10247,9 @@
             "title": "Phase",
             "type": "string"
           },
-          "presentation": {
-            "$ref": "#/components/schemas/Presentation"
-          },
-          "questions": {
-            "items": {
-              "$ref": "#/components/schemas/OrderQuestion"
-            },
-            "title": "Questions",
-            "type": "array"
-          },
-          "runs": {
-            "items": {
-              "$ref": "#/components/schemas/OrderRun"
-            },
-            "title": "Runs",
-            "type": "array"
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
           },
           "stages": {
             "items": {
@@ -10261,16 +10257,6 @@
             },
             "title": "Stages",
             "type": "array"
-          },
-          "thread": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AgentThread"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "timeline": {
             "items": {
@@ -10281,19 +10267,16 @@
           }
         },
         "required": [
-          "order",
-          "questions",
-          "listing_mockup",
-          "colour_slug",
-          "presentation",
+          "receipt",
+          "conversation_id",
           "phase",
           "stages",
           "timeline",
+          "ended",
           "entries",
-          "change_request",
-          "runs",
-          "thread",
-          "editor"
+          "asking",
+          "custom",
+          "follow_up"
         ],
         "title": "OrderPage",
         "type": "object"
@@ -21114,58 +21097,6 @@
         ]
       }
     },
-    "/api/follow-ups/{receipt}": {
-      "get": {
-        "operationId": "get_follow_up_api_follow_ups__receipt__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Follow Up",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
     "/api/follow-ups/{receipt}/agent-reading": {
       "post": {
         "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
@@ -21196,7 +21127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21249,7 +21180,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21312,7 +21243,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21375,7 +21306,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21437,7 +21368,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21500,7 +21431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -24524,7 +24455,7 @@
                 }
               }
             },
-            "description": "No such custom order"
+            "description": "No such order"
           },
           "422": {
             "content": {

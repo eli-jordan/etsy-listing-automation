@@ -26,11 +26,7 @@ from etsy_listings.core.follow_ups.model import Parcel
 from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    ReceiptFields,
-    Variant,
-    Version,
     new_event,
     transitions,
 )
@@ -40,8 +36,9 @@ from etsy_listings.core.orders.runs import AgentThread, save_order_thread
 from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
+from tests.support.builders import edit_listing, set_follow_up_message
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import custom_order_to_review, send_proof, ship_custom_order
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -68,35 +65,13 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
     store = OrderStore(workspace)
-    order = CustomPart(
-        receipt=RECEIPT,
-        listing=FIXTURE_LISTING,
-        variant=Variant(colour="Ivory", size="M"),
-    )
-    transitions.intake(
-        store,
-        order,
-        at=ORDERED,
-        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name=buyer),
-    )
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
-    versions = [Version(id="v1", model=MODEL, made_at=ORDERED)]
-    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
+    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL, buyer=buyer)
     return store
 
 
 def _ship(workspace: Workspace, store: OrderStore) -> None:
-    settings = workspace.capture_settings().custom_designs
-    at = NOW - timedelta(days=5)
-    transitions.proof_sent(store, RECEIPT, at=ORDERED, settings=settings)
-    transitions.reply_classified(
-        store, RECEIPT, classification="approval", at=at, settings=settings
-    )
-    transitions.print_file_ready(store, RECEIPT, at=at)
-    transitions.printify_status(store, RECEIPT, status="on_hold", printify_order_id="p1", at=at)
-    transitions.shipment(store, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=at)
+    send_proof(store, RECEIPT, at=ORDERED)
+    ship_custom_order(store, RECEIPT, at=NOW - timedelta(days=5))
 
 
 def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:

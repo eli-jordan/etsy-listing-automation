@@ -1,8 +1,7 @@
 """Every ``events.jsonl`` line the stack has written reads as its typed variant (ADR-0063: the
-log is append-only, so old lines are never rewritten, except once by the conversation migration,
-ADR-0069). The shapes are the ones the test fixtures and seeders write, which include those
-earlier versions left; the message and reading lines the migration moves are in
-``tests/support/old_records.py``."""
+log is append-only, so old lines are never rewritten, except once by the retired conversation
+migration, ADR-0069). The shapes are the ones the test fixtures and seeders write, which include
+those earlier versions left."""
 
 from __future__ import annotations
 

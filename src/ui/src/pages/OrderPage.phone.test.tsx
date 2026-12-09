@@ -2,9 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
-import type { OrderPage as Page, OrderStreamEvent } from "../api/orders";
+import type { CustomOrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
 import { must } from "../test/helpers";
 import { nextCard, NOW, orderEvent, orderPage, timelineEntry } from "../test/orders";
@@ -20,7 +19,7 @@ import { OrderPage } from "./OrderPage";
 function renderOrder(page: Page = orderPage()) {
   vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
   return render(
-    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
+    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
       <Routes>
         <Route path="/orders/:receipt" element={<OrderPage />} />
       </Routes>
@@ -49,7 +48,6 @@ const TIMELINE = [
 ];
 
 beforeEach(() => {
-  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
@@ -142,17 +140,18 @@ describe("sending on a phone", () => {
     renderOrder();
     await userEvent.click(await screen.findByRole("button", { name: "Send from your computer" }));
     const sent = orderPage({ status: "proof_sent" });
-    vi.mocked(ordersApi.getOrder).mockResolvedValue({
-      ...sent,
-      presentation: {
-        ...sent.presentation,
-        next: nextCard({
-          title: "Waiting for Hannah to reply",
-          primary: { label: "Send a reminder now", does: "etsy", message: "reminder" },
-          secondary: [],
-        }),
-      },
-    });
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+      orderPage(sent.custom.order, {
+        presentation: {
+          ...sent.custom.presentation,
+          next: nextCard({
+            title: "Waiting for Hannah to reply",
+            primary: { label: "Send a reminder now", does: "etsy", message: "reminder" },
+            secondary: [],
+          }),
+        },
+      }),
+    );
 
     act(() => {
       stream?.onEvent({
@@ -174,25 +173,26 @@ describe("sending on a phone", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(platform);
     const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
     const page = orderPage({ status: "on_hold_in_printify" });
-    renderOrder({
-      ...page,
-      presentation: {
-        ...page.presentation,
-        next: {
-          title: "Approve the order in Printify",
-          body: "It is on hold.",
-          primary: { label: "Approve in Printify", does: "printify", url },
-          secondary: [],
-          make_anyway: false,
+    renderOrder(
+      orderPage(page.custom.order, {
+        presentation: {
+          ...page.custom.presentation,
+          next: {
+            title: "Approve the order in Printify",
+            body: "It is on hold.",
+            primary: { label: "Approve in Printify", does: "printify", url },
+            secondary: [],
+            make_anyway: false,
+          },
         },
-      },
-    });
+      }),
+    );
 
     const link = await screen.findByRole("link", { name: "Approve in Printify" });
     const href =
       platform === "Android"
         ? `intent://printify.com/app/store/123/orders/1?searchKey=123.4#Intent;scheme=https;package=com.printify.printify;S.browser_fallback_url=${encodeURIComponent(url)};end`
-        : `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${page.order.receipt}`;
+        : `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${page.custom.order.receipt}`;
     expect(link).toHaveAttribute("href", href);
     if (platform === "iPhone") {
       expect(screen.getByRole("link", { name: "Open in browser" })).toHaveAttribute("href", url);
