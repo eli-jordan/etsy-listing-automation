@@ -10,8 +10,8 @@ import {
   READING_ROW,
   QUOTE,
   QUOTE_TEXT,
-  REFUSED,
 } from "./ui";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 const OWN_WORDS = "own_words";
 
@@ -74,11 +74,7 @@ export function AskingCard({
           </button>
         ))}
       </div>
-      {refusal && (
-        <p className={REFUSED} role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }
@@ -122,11 +118,7 @@ export function PlacedTag({
         />
       )}
       {!picked && others.length > 0 && <NotRightMenu choices={others} onPick={setChosen} />}
-      {refusal && (
-        <p className={REFUSED} role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </div>
   );
 }

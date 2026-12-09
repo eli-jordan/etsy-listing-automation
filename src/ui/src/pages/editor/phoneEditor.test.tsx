@@ -182,7 +182,7 @@ describe("an action's error", () => {
       </div>,
     );
     expect(screen.getByTestId("row")).toHaveTextContent("Could not delete x");
-    expect(screen.getByRole("alert")).toHaveClass("action-row__error");
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not delete x");
   });
 });
 

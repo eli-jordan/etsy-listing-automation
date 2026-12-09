@@ -3,6 +3,7 @@ import { useState } from "react";
 import { syncOrders, type OrderList } from "../../api/orders";
 import "./orders.css";
 import { errorMessage } from "../../errors";
+import { Alert } from "../../components/ui/Alert";
 
 /** **Sync orders**: takes in new receipts and cancellations from Etsy now. */
 export function SyncButton({
@@ -56,11 +57,9 @@ export function IntakeAlert({
 }) {
   if (!list?.intake_alert) return null;
   return (
-    <div className="co-intake-alert mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" role="alert">
-      <p className="app__status m-0 min-w-0 flex-[1_1_20rem] [overflow-wrap:anywhere]">
-        {list.intake_alert}
-      </p>
+    <Alert tone="warn" className="co-intake-alert mb-4 flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="m-0 flex-[1_1_20rem] [overflow-wrap:anywhere]">{list.intake_alert}</p>
       <SyncButton onSynced={onSynced} label="Sync now" />
-    </div>
+    </Alert>
   );
 }

@@ -170,11 +170,6 @@
 .mg-queue .mg-row {
   font-size: var(--text-xs);
 }
-.mg-error {
-  font-size: var(--text-sm);
-  margin: 0;
-  color: var(--color-accent-900);
-}
 .mg-frame .preview-grid__head {
   flex-wrap: wrap;
 }

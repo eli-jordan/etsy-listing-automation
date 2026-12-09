@@ -31,7 +31,8 @@ import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
-import { ERROR, LINK } from "./ui";
+import { LINK } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 /** A proof's check failure, or the run's error. */
 const WARN =
@@ -197,11 +198,7 @@ export function SamplesPanel({
   return (
     <>
       {head(true)}
-      {error && (
-        <p className={ERROR} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
       {page?.run?.error && !working && <p className={WARN}>{page.run.error}</p>}
       {current ? (
         <SampleDetail

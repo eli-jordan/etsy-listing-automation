@@ -27,6 +27,7 @@ import { ChooseBaseDialog } from "./ChooseBaseDialog";
 import { ShirtThumb } from "./ShirtThumb";
 import { errorMessage } from "../../errors";
 import { Spinner } from "../../components/ui/Spinner";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 interface Props {
   design: DesignMap;
@@ -244,9 +245,7 @@ export function ArtworkStrip({
               : "Use different designs on light & dark shirts"}
           </button>
           {failed !== null ? (
-            <span className="design-strip__failed" role="alert">
-              {failed}
-            </span>
+            <ErrorText inline>{failed}</ErrorText>
           ) : (
             <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />

@@ -205,12 +205,6 @@
     font-weight: 600;
   }
 
-  .tsheet__rename-error {
-    margin: 0;
-    color: var(--color-danger, #b3261e);
-    font-size: var(--text-md);
-  }
-
   .tsheet__rename-actions {
     display: flex;
     justify-content: flex-end;

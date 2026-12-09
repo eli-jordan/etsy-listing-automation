@@ -10,6 +10,8 @@ import type { ConnectionRow, ShopConnections, ShopSettings } from "../../api/sho
 import { Info, type InfoState } from "./Info";
 import { signInEnding } from "./signIn";
 import { MONO, Panel } from "./Panel";
+import { Alert } from "../../components/ui/Alert";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 export function ConnectedShops({
   shop,
@@ -36,11 +38,7 @@ export function ConnectedShops({
       title="Connected shops"
       lede="Listings are created in Printify and published to Etsy. Both shops come from the accounts you signed in with, so they can't be changed here."
     >
-      {connectionsError !== null && (
-        <p className="text-sm text-danger" role="alert">
-          {connectionsError}
-        </p>
-      )}
+      {connectionsError !== null && <ErrorText>{connectionsError}</ErrorText>}
       {connections && <SignInWarning etsy={connections.etsy} />}
       <div className="rounded-md border border-divider bg-bg">
         <Row
@@ -123,14 +121,13 @@ function day(iso: string): string {
 function SignInWarning({ etsy }: { etsy: ConnectionRow }) {
   if (!signInEnding(etsy)) return null;
   return (
-    <div className="adm-warn" role="alert">
-      <WarningIcon size={16} weight="fill" aria-hidden="true" />
+    <Alert tone="warn">
       <span>
         Your Etsy sign-in ends on {day(etsy.sign_in_ends_at)},{" "}
         {daysLeft(etsy.sign_in_ending_in_days)}. Orders stop syncing after that. Sign in again on
         the computer with <code>etsy-listings auth</code>.
       </span>
-    </div>
+    </Alert>
   );
 }
 

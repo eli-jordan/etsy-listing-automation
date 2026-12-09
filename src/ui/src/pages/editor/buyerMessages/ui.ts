@@ -10,7 +10,6 @@ export const PANE =
 export const SOURCE =
   "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 phone:grid-cols-[minmax(0,1fr)]";
 export const SOURCE_LABEL = "text-md font-semibold text-ink-muted";
-export const PREVIEW_ERROR = "m-0 text-sm text-danger";
 /** The text beside its preview. */
 export const EDITOR_SPLIT =
   "grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] gap-4 phone:grid-cols-[minmax(0,1fr)]";

@@ -3,7 +3,6 @@ import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -21,6 +20,7 @@ import {
 import { clock, dayMonth } from "../dates";
 import { useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
+import { Alert } from "../components/ui/Alert";
 
 function time(iso: string): string {
   return clock(new Date(iso));
@@ -388,13 +388,12 @@ export function StagingPage() {
             {aiBlocked && (
               <>
                 <span className="bc-spacer" />
-                <div className="dv-callout dv-callout--blocked bc-ai-blocked" role="alert">
-                  <WarningCircleIcon className="dv-callout__icon" />
+                <Alert tone="danger">
                   <div>
                     <strong>AI drafting can't run yet.</strong> {aiBlocked.message}{" "}
                     {aiBlocked.remedy}
                   </div>
-                </div>
+                </Alert>
               </>
             )}
           </div>

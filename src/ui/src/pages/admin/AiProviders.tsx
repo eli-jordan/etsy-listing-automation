@@ -2,12 +2,12 @@ import { useRef, useState } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { getModelCatalogs, type ProviderPreference } from "../../api/workspaceSettings";
 import type { components } from "../../api/schema";
 import { useIsPhone } from "../../phone/usePhone";
 import { queryClient, useData } from "../../shell/query";
 import { DISCOVERY, Panel, SELECT } from "./Panel";
+import { Alert } from "../../components/ui/Alert";
 
 type ProviderCatalog = components["schemas"]["ProviderCatalog"];
 type ModelChoice = components["schemas"]["ModelChoice"];
@@ -98,18 +98,17 @@ export function AiProviders({
         </button>
       </div>
       {allFailed && (
-        <p className="adm-warn" role="alert">
-          <WarningIcon size={16} />
+        <Alert tone="warn">
           <span>
             Could not read the model lists. You can keep a saved choice or use Account default.
             Refresh to try again.
           </span>
-        </p>
+        </Alert>
       )}
       {blocked && (
-        <p className="adm-warn" role="status">
+        <Alert tone="warn" role="status">
           At least one provider stays on
-        </p>
+        </Alert>
       )}
       <ol className="b-chain relative m-0 list-none p-0 before:absolute before:top-[22px] before:bottom-[22px] before:left-[15px] before:w-[2px] before:bg-ink-14">
         {rows.map((p, index) => {
@@ -353,10 +352,9 @@ function ProviderRow({
           {!enabled && <span className="text-md text-ink-soft">Off — runs skip it</span>}
         </div>
         {catalog?.problem && !allFailed && (
-          <p className="adm-warn">
-            <WarningIcon size={16} />
+          <Alert tone="warn">
             <span>{catalog.problem} Keep a saved choice or use Account default.</span>
-          </p>
+          </Alert>
         )}
         {enabled && (
           <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3 [@media(max-width:580px)]:grid-cols-[1fr]">
@@ -385,22 +383,20 @@ function ProviderRow({
           </div>
         )}
         {staleModel && (
-          <p className="adm-warn" role="status">
-            <WarningIcon size={15} />
+          <Alert tone="warn" role="status">
             <span>
               {p.model} is no longer offered by the {label} CLI. Runs still pass it; if {label}{" "}
               refuses it, the chain moves on.
             </span>
-          </p>
+          </Alert>
         )}
         {staleEffort && (
-          <p className="adm-warn" role="status">
-            <WarningIcon size={15} />
+          <Alert tone="warn" role="status">
             <span>
               {p.effort} is no longer offered for this model. Runs still pass it; if {label} refuses
               it, the chain moves on.
             </span>
-          </p>
+          </Alert>
         )}
       </div>
     </li>

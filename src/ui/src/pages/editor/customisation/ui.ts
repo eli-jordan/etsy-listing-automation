@@ -3,7 +3,6 @@
 
 export const LABEL = "mb-[6px] block text-md font-semibold";
 export const FIELD = "field m-0 [&>label]:font-semibold";
-export const ERROR = "mx-0 mt-[6px] mb-0 text-sm text-danger";
 export const VAR =
   "rounded-[4px] bg-accent-100 px-[5px] py-0 font-[ui-monospace,Consolas,monospace] text-sm text-accent-800";
 

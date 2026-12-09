@@ -11,6 +11,7 @@ import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 const INLINE_BODY = { title: "Write inline body" };
 
@@ -181,7 +182,11 @@ export function DetailsTab(props: Props) {
                     onChange={(event) => onUpdate({ etsy: { title: event.target.value } })}
                     onBlur={onFlush}
                   />
-                  {titleError && <span className="field__error">{titleError}</span>}
+                  {titleError && (
+                    <ErrorText inline className="block mt-[3px]">
+                      {titleError}
+                    </ErrorText>
+                  )}
                   {aiSeo.proposal?.resolution.title === "pending" && (
                     <div ref={titleDrawerRef}>
                       <AiChoiceDrawer
@@ -320,9 +325,9 @@ export function DetailsTab(props: Props) {
           )}
 
           {descriptionIssues.map((issue, index) => (
-            <span key={index} className="field__error">
+            <ErrorText key={index} inline className="block mt-[3px]">
               {issue.message}
-            </span>
+            </ErrorText>
           ))}
           {aiSeo === null && (
             <span className="hint block mt-[3px]">
@@ -437,13 +442,17 @@ export function DetailsTab(props: Props) {
                 Cancel
               </button>
               {sectionCreateError && (
-                <span className="field__error" role="alert">
+                <ErrorText inline className="block mt-[3px]">
                   {sectionCreateError}
-                </span>
+                </ErrorText>
               )}
             </form>
           )}
-          {sectionError && <span className="field__error">{sectionError}</span>}
+          {sectionError && (
+            <ErrorText inline className="block mt-[3px]">
+              {sectionError}
+            </ErrorText>
+          )}
         </div>
       </fieldset>
     </div>

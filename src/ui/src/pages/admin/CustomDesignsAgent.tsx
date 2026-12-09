@@ -28,6 +28,7 @@ import {
   wholeProblem,
 } from "./customDesignsPolicy";
 import { Spinner } from "../../components/ui/Spinner";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 // Custom designs → Design agent: the T3 project design runs start in, the image providers
 // with the balances the last run saw, and each run's limits.
@@ -81,12 +82,7 @@ export function AgentTab({
 /** The workspace's T3 project: ready, or what it lacks with Set up for what the app can do. */
 function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
   if (state.kind === "checking") return <p className="hint">Checking…</p>;
-  if (state.kind === "failed")
-    return (
-      <p className="text-sm text-danger" role="alert">
-        {state.message}
-      </p>
-    );
+  if (state.kind === "failed") return <ErrorText>{state.message}</ErrorText>;
   const { status, busy } = state;
   const fixable = status.gaps.some((gap) => gap.fixable);
   return (
@@ -342,11 +338,7 @@ function Providers({
                   />
                   for using Kittl yourself. 0 turns it off.
                 </span>
-                {reserveValue === null && (
-                  <span className="text-sm text-danger" role="alert">
-                    {wholeProblem(0)}
-                  </span>
-                )}
+                {reserveValue === null && <ErrorText inline>{wholeProblem(0)}</ErrorText>}
               </>
             )}
           </div>

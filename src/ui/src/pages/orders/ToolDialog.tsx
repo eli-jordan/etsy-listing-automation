@@ -7,7 +7,8 @@ import { PhoneScreen } from "../../phone/PhoneScreen";
 import { DesignEditor } from "./DesignEditor";
 import type { Tool } from "./tools";
 import type { OrderActions } from "./useOrderPage";
-import { LOCKED, REFUSED } from "./ui";
+import { LOCKED } from "./ui";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" };
 
@@ -89,11 +90,7 @@ function MockupTool({ page, act }: { page: CustomOrderPage; act: OrderActions })
     return <p className={LOCKED}>No design yet. The mockup opens once there is a design.</p>;
   return (
     <>
-      {refusal && (
-        <p className={REFUSED} role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
       <MockupPicker
         mode="order"
         colours={[page.custom.colour_slug]}

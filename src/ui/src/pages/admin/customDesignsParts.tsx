@@ -2,6 +2,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { type ReactNode, useId } from "react";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 // The Custom designs section's pieces: cards, settings rows, numbers with their unit inside
 // the field, the segmented control, tone icons and the Kittl reserve meter.
@@ -79,11 +80,7 @@ export function Row({
           {name}
         </span>
         {hint && <span className="hint">{hint}</span>}
-        {error && (
-          <span className="text-sm text-danger" role="alert">
-            {error}
-          </span>
-        )}
+        {error && <ErrorText inline>{error}</ErrorText>}
       </div>
       <div className={`flex items-center gap-2 ${stack ? "justify-start" : "justify-end"}`}>
         {children}

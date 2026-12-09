@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useIsPhone } from "../phone/usePhone";
+import { ErrorText } from "./ui/ErrorText";
 
 export interface NameRefusal {
   name: string;
@@ -109,11 +110,7 @@ export function EditableName({
           }
         }}
       />
-      {refused && (
-        <span className="page-head__name-error" role="alert">
-          {error.message}
-        </span>
-      )}
+      {refused && <ErrorText inline>{error.message}</ErrorText>}
     </span>
   );
 }

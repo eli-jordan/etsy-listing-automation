@@ -30,6 +30,7 @@ import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
 import { useShopSettings } from "./useShopSettings";
 import "./admin.css";
+import { Alert } from "../../components/ui/Alert";
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
@@ -104,8 +105,7 @@ export function AdminPage() {
         </div>
       </div>
       {!isSettings(section) && settings.status.kind === "conflict" && (
-        <div className="adm-warn mb-4" role="alert">
-          <WarningIcon size={18} />
+        <Alert tone="warn" className="mb-4">
           <span>
             shop.yaml changed on disk since this page loaded it. Nothing was overwritten. Reload it,
             then make your change again.
@@ -117,7 +117,7 @@ export function AdminPage() {
           >
             Reload shop.yaml
           </button>
-        </div>
+        </Alert>
       )}
       <div className="adm-body grid grid-cols-[200px_minmax(0,1fr)] [align-items:start] gap-8 phone:grid-cols-[minmax(0,1fr)] phone:gap-3">
         {isPhone ? (
@@ -132,8 +132,7 @@ export function AdminPage() {
         )}
         <div ref={content}>
           {!isSettings(section) && settings.loadError !== null && (
-            <div className="adm-warn" role="alert">
-              <WarningIcon size={18} />
+            <Alert tone="warn">
               <span>{settings.loadError}</span>
               <button
                 type="button"
@@ -142,7 +141,7 @@ export function AdminPage() {
               >
                 Check file again
               </button>
-            </div>
+            </Alert>
           )}
           <div hidden={section !== "connected"}>
             <ConnectedShops

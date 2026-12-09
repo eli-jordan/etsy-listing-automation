@@ -5,6 +5,7 @@ import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } fr
 import { SELECT } from "./Panel";
 import type { SubmitFailure } from "./backup/backupText";
 import { errorMessage } from "../../errors";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 export function CurrencyDialog({
   current,
@@ -96,11 +97,7 @@ export function CurrencyDialog({
           </span>
           I understand prices won't be converted
         </label>
-        {error !== null && (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
-        )}
+        {error !== null && <ErrorText>{error}</ErrorText>}
       </div>
       <div className={DIALOG_FOOT}>
         <button type="button" className={`btn btn-ghost ${DIALOG_BUTTON}`} onClick={onCancel}>

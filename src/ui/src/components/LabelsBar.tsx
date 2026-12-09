@@ -2,6 +2,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { LABEL_CAP_MESSAGE, MAX_LABELS, labelRefusal, tidiedLabel } from "./labelRules";
+import { ErrorText } from "./ui/ErrorText";
 
 const MAX_SUGGESTIONS = 6;
 
@@ -158,11 +159,7 @@ export function LabelsBar({
         </button>
       )}
       {full && <span className="app__meta">{LABEL_CAP_MESSAGE}</span>}
-      {failure && (
-        <p className="label-bar__failure" role="alert">
-          {failure}
-        </p>
-      )}
+      {failure && <ErrorText>{failure}</ErrorText>}
     </div>
   );
 }

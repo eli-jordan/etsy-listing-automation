@@ -4,7 +4,8 @@ import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 import { ZoomImage } from "../../../components/ZoomImage";
 import { errorMessage } from "../../../errors";
-import { DROP, ERROR, FIELD, LABEL, OVER, VAR } from "./ui";
+import { DROP, FIELD, LABEL, OVER, VAR } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
@@ -135,11 +136,7 @@ export function StyleReference({
           </span>
         </button>
       )}
-      {error && (
-        <p className={ERROR} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
     </div>
   );
 }

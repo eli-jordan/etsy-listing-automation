@@ -20,12 +20,8 @@
   }
 
   /* A blocked step's remedy can carry a long path or a variable name. */
-  .dv-callout {
+  .alert {
     overflow-wrap: anywhere;
-  }
-
-  .dv-callout > * {
-    min-width: 0;
   }
 
   /* — comparison —

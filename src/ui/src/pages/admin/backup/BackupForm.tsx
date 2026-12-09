@@ -21,7 +21,6 @@ import {
   type SubmitFailure,
 } from "./backupText";
 import {
-  ERROR,
   FIELD_CONTROL,
   FIELD_LABEL,
   FOOT,
@@ -32,6 +31,7 @@ import {
   SUB,
 } from "./ui";
 import { Spinner } from "../../../components/ui/Spinner";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -157,11 +157,7 @@ export function BackupForm({
             <Spinner /> {settingUpLine(status)}
           </p>
         )}
-        {error && (
-          <p className={ERROR} role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText>{error}</ErrorText>}
         <div className={FOOT}>
           {create && (
             <span className={FOOT_NOTE}>
@@ -323,7 +319,7 @@ export function PasswordFields({
           {show ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />} {show ? "Hide" : "Show"}
         </button>
       </div>
-      {value.typed !== "" && problem && <span className={ERROR}>{problem}</span>}
+      {value.typed !== "" && problem && <ErrorText inline>{problem}</ErrorText>}
       <label className="m-0 flex cursor-pointer items-start gap-2 text-md">
         <input
           className="mt-[3px] accent-accent"

@@ -23,11 +23,11 @@ import {
   FILE_PATH,
   FILE_PLAIN,
   LINK,
-  PREVIEW_ERROR,
   SOURCE,
   SOURCE_LABEL,
 } from "./ui";
 import { Spinner } from "../../../components/ui/Spinner";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 /** A file other listings share, or the shop default, in Edit. */
 const SHARED =
@@ -128,9 +128,9 @@ export function MessageDetail({
       </div>
 
       {source.kind === "file" && !file && (
-        <p className={PREVIEW_ERROR} role="alert">
+        <ErrorText>
           {`${source.ref} can't be read: pick another source, or write the text for this listing.`}
-        </p>
+        </ErrorText>
       )}
 
       {mode === "edit" && file && locked && (

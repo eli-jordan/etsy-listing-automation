@@ -27,6 +27,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - Tailwind finds classes by scanning the source as text, so `py-2${x ? " a" : ""}` hides `py-2`: always leave a space before `${`.
 - Text takes one of seven sizes (`text-2xs` 10.5px to `text-xl` 25px, `--text-*` in CSS) and, when secondary, one of three inks (`text-ink-muted`, `text-ink-soft`, `text-ink-faint`). A small uppercase group label is `.eyebrow` and a line of help under a control is `.hint`; don't build either from utilities. Phone fields stay at a literal 16px so iOS does not zoom into them.
 - Buttons are `.btn` plus a fill (`btn-primary`, `btn-secondary`, `btn-ghost`, `btn-danger`) and optionally `btn-sm`; or alone `btn-link` (accent text, underlined on hover), `btn-quiet` (muted until pointed at; `ActionLink` renders it) or `btn-icon` (an icon alone, 44px to a finger on a phone). Size and colour utilities on top are fine; a new button look is not.
+- A banner is `<Alert tone>` (`warn`, `danger`, `ok`, `info`; it brings its icon and its live role) and a one-line error is `<ErrorText>` (`inline` for a span). Pass layout classes only; neither takes a size or a colour.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout

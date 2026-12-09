@@ -788,12 +788,6 @@ button:not([class]):active:not(:disabled) {
   color: var(--color-danger-700);
 }
 
-.label-bar__failure {
-  margin: 0;
-  font-size: var(--text-md);
-  color: var(--color-danger-700);
-}
-
 .template-rail__more,
 .template-rail__empty {
   font-size: var(--text-xs);
@@ -2090,12 +2084,6 @@ table.listings tbody tr:last-child td {
   outline-offset: 2px;
 }
 
-.design-strip__failed {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-danger-700);
-}
-
 .design-strip .add-panel {
   margin-top: 0;
 }
@@ -2224,11 +2212,6 @@ table.listings tbody tr:last-child td {
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-}
-
-.page-head__name-error {
-  font-size: var(--text-xs);
-  color: var(--color-danger-700);
 }
 
 .layout--variants {
@@ -2468,11 +2451,6 @@ table.listings tbody tr:last-child td {
   border-bottom: none;
 }
 
-.action-row__error {
-  font-size: var(--text-sm);
-  color: var(--color-danger-700);
-}
-
 /* Quiet icon + label actions: they read as a list of things to do, not a
    second set of primary buttons beside Deploy. */
 .btn-quiet:focus-visible,
@@ -2627,14 +2605,6 @@ table.listings tbody tr:last-child td {
 .field--invalid select {
   border-color: var(--color-accent-600);
   background: color-mix(in srgb, var(--color-accent) 6%, var(--color-neutral-100));
-}
-
-.field__error {
-  display: block;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  color: var(--color-accent-700);
-  margin-top: 3px;
 }
 
 .section-create {
@@ -4525,39 +4495,50 @@ table.listings tbody tr:last-child td {
   margin: 0;
 }
 
-.dv-callout {
+.alert {
   display: flex;
-  gap: 12px;
+  gap: var(--space-2);
   align-items: flex-start;
-  padding: 11px 14px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   font-size: var(--text-md);
+  line-height: 1.45;
 }
-.dv-callout--drift {
-  background: var(--color-accent-100);
-  border: 1px solid var(--color-accent-300);
+.alert > * {
+  min-width: 0;
 }
-.dv-callout--blocked {
+.alert-warn {
+  background: color-mix(in srgb, var(--color-warning) 16%, var(--color-bg));
+  border-color: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  color: var(--color-warning-ink);
+}
+.alert-danger {
   background: var(--dv-danger-bg);
-  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  border-color: color-mix(in srgb, var(--color-danger) 35%, transparent);
   color: var(--color-danger-700);
 }
-.dv-callout--ok {
+.alert-ok {
   background: var(--color-accent-2-100);
-  border: 1px solid var(--color-accent-2-300);
+  border-color: var(--color-accent-2-300);
   color: var(--color-accent-2-800);
 }
-.dv-callout__icon {
+.alert-info {
+  background: var(--color-accent-100);
+  border-color: var(--color-accent-300);
+}
+.alert-info .alert__icon {
+  color: var(--color-accent-700);
+}
+.alert__icon {
   flex: none;
-  width: 18px;
-  height: 18px;
   margin-top: 1px;
 }
-.dv-callout__remedy {
+.alert__remedy {
   color: var(--color-text);
   margin-top: 2px;
 }
-.dv-callout__actions {
+.alert__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -4567,7 +4548,7 @@ table.listings tbody tr:last-child td {
 .dv-drift-strip {
   align-items: center;
 }
-.dv-drift-strip .dv-callout__icon {
+.dv-drift-strip .alert__icon {
   margin-top: 0;
 }
 .dv-drift-strip__text {
@@ -6337,15 +6318,3 @@ table.bc-table tr.bc-tr--link:hover td {
 
 /* Staging's AI readiness callout sits in the count strip's right side
    (staging.note.md), so it keeps to the strip's height. */
-.dv-callout.bc-ai-blocked {
-  gap: 8px;
-  align-items: center;
-  margin: calc(-1 * var(--space-1)) 0;
-  padding: 5px 10px;
-  font-size: var(--text-md);
-}
-.dv-callout.bc-ai-blocked .dv-callout__icon {
-  width: 16px;
-  height: 16px;
-  margin-top: 0;
-}

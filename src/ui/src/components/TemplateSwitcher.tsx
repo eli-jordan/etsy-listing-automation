@@ -7,6 +7,7 @@ import type { TemplateRename } from "../hooks/useTemplateRename";
 import { PhoneSheet } from "../phone/PhoneSheet";
 import { usePager } from "../phone/usePager";
 import { stepPosition } from "./templateStep";
+import { ErrorText } from "./ui/ErrorText";
 
 /** Swipes on the header only: on the photo a finger drags the box's corners. */
 
@@ -138,11 +139,7 @@ function RenameRow({ name, rename }: { name: string; rename: TemplateRename }) {
         autoFocus
         onChange={(event) => setText(event.target.value)}
       />
-      {refused && (
-        <p className="tsheet__rename-error" role="alert">
-          {rename.refusal?.message}
-        </p>
-      )}
+      {refused && <ErrorText>{rename.refusal?.message}</ErrorText>}
       <div className="tsheet__rename-actions">
         <button type="button" className="btn btn-ghost" onClick={() => setText(null)}>
           Cancel

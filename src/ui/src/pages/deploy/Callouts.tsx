@@ -1,51 +1,6 @@
+import { Alert } from "../../components/ui/Alert";
 import type { Comparison, DriftedField } from "./comparison";
 import { stageBlocked, stageWillRun, type PlanDTO } from "../../types";
-
-function OkIcon() {
-  return (
-    <svg
-      className="dv-callout__icon"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="var(--color-accent-2-700)"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m5 10.5 3.2 3L15 6.5" />
-    </svg>
-  );
-}
-
-function BlockedIcon() {
-  return (
-    <svg
-      className="dv-callout__icon"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="var(--color-danger)"
-      strokeWidth="1.8"
-    >
-      <circle cx="10" cy="10" r="7.5" />
-      <path d="M4.8 15.2 15.2 4.8" />
-    </svg>
-  );
-}
-
-function DriftIcon() {
-  return (
-    <svg
-      className="dv-callout__icon"
-      viewBox="0 0 20 20"
-      fill="none"
-      stroke="var(--color-accent-700)"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-    >
-      <path d="M3 7h11l-3-3M17 13H6l3 3" />
-    </svg>
-  );
-}
 
 function DriftWarning({
   drifted,
@@ -63,8 +18,8 @@ function DriftWarning({
   const count = drifted.length;
 
   return (
-    <div className="dv-callout dv-callout--drift dv-drift-strip" role="status">
-      <DriftIcon />
+    <Alert tone="info" className="dv-drift-strip">
+      {" "}
       <div className="dv-drift-strip__text">
         <strong>This listing has drifted from what&rsquo;s {where}.</strong> {count}{" "}
         {count === 1 ? "field" : "fields"} changed there since your last apply. Apply will set{" "}
@@ -84,7 +39,7 @@ function DriftWarning({
           ))}
         </div>
       )}
-    </div>
+    </Alert>
   );
 }
 
@@ -96,13 +51,13 @@ function PlacementConflicts({
   onUsePrintify: ((field: DriftedField) => void) | undefined;
 }) {
   return moved.map((field) => (
-    <div key={field.key} className="dv-callout dv-callout--drift" role="status">
-      <DriftIcon />
+    <Alert key={field.key} tone="info">
+      {" "}
       <div>
         <strong>The design was moved in Printify.</strong> Printify has it at {field.live}, but this
         listing pins it at {field.after}. Apply will move it back to the listing&rsquo;s placement.
         {onUsePrintify && (
-          <div className="dv-callout__remedy">
+          <div className="alert__remedy">
             <button
               type="button"
               className="btn btn-secondary"
@@ -113,7 +68,7 @@ function PlacementConflicts({
           </div>
         )}
       </div>
-    </div>
+    </Alert>
   ));
 }
 
@@ -158,25 +113,25 @@ export function Callouts({
 
   if (applied) {
     return (
-      <div className="dv-callout dv-callout--ok">
-        <OkIcon />
+      <Alert tone="ok">
+        {" "}
         <div>
           <strong>Deployed.</strong> Printify and Etsy now match this listing, and the plan has been
           used up. Go back to keep editing.
         </div>
-      </div>
+      </Alert>
     );
   }
 
   if (!hasWork && blocked.length === 0) {
     return (
-      <div className="dv-callout dv-callout--ok">
-        <OkIcon />
+      <Alert tone="ok">
+        {" "}
         <div>
           <strong>Nothing to deploy.</strong> The plan found Printify and Etsy already match this
           listing, and nothing has changed on either since the last apply.
         </div>
-      </div>
+      </Alert>
     );
   }
 
@@ -200,15 +155,13 @@ export function Callouts({
       )}
 
       {distinctBlocks(blocked).map(({ stage, lines }) => (
-        <div key={stage} className="dv-callout dv-callout--blocked">
-          <BlockedIcon />
+        <Alert key={stage} tone="danger">
+          {" "}
           <div>
             <strong>{lines[0]}</strong>
-            {lines.length > 1 && (
-              <div className="dv-callout__remedy">{lines.slice(1).join(" ")}</div>
-            )}
+            {lines.length > 1 && <div className="alert__remedy">{lines.slice(1).join(" ")}</div>}
             {lines[0] === DELETED_ON_ETSY && onRelink && (
-              <div className="dv-callout__actions">
+              <div className="alert__actions">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -226,7 +179,7 @@ export function Callouts({
               </div>
             )}
           </div>
-        </div>
+        </Alert>
       ))}
 
       {otherDrift.length > 0 && <DriftWarning drifted={otherDrift} onReveal={onRevealDrift} />}

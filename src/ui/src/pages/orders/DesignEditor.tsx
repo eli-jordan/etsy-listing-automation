@@ -14,8 +14,9 @@ import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
 import { workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
-import { BUYER_TINT, LOCKED, MESSAGE, REFUSED } from "./ui";
+import { BUYER_TINT, LOCKED, MESSAGE } from "./ui";
 import { OrderStatusTag } from "./OrderStatusTag";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 /** The dialog's two columns, or the phone sheet's one with the versions first; a phone on its
  * side has room for two again. */
@@ -265,11 +266,7 @@ export function DesignEditor({
             <span className="text-ink-soft text-sm">{tools.revision_line}</span>
           </div>
         )}
-        {refusal && (
-          <p className={REFUSED} role="alert">
-            {refusal}
-          </p>
-        )}
+        {refusal && <ErrorText>{refusal}</ErrorText>}
       </div>
       <div
         className={`top-0 flex flex-col gap-2 rounded-md border border-divider bg-neutral-100 p-3 ${place.result}`}

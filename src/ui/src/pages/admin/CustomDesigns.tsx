@@ -8,6 +8,7 @@ import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
 import { errorMessage } from "../../errors";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -122,9 +123,7 @@ export function CustomDesignsSettings({
         />
       </div>
       {errors.map(([key, message]) => (
-        <p className="text-sm text-danger" role="alert" key={key}>
-          {message}
-        </p>
+        <ErrorText key={key}>{message}</ErrorText>
       ))}
     </section>
   );

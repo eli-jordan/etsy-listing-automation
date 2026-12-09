@@ -8,7 +8,8 @@ import {
 } from "../../../api/customListings";
 import { errorMessage } from "../../../errors";
 import { useData } from "../../../shell/query";
-import { ERROR, LINK } from "./ui";
+import { LINK } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 /** interactions, *Outputs*: at least one proof, and four is the most. */
 export const MAX_PROOFS = 4;
@@ -83,9 +84,9 @@ export function ProofsPerOrder({
         })}
       </ul>
       {failed !== null && (
-        <p className={ERROR} role="alert">
+        <ErrorText className="mt-[6px]">
           {`The models couldn't be loaded, so costs and Add proof wait: ${failed}`}
-        </p>
+        </ErrorText>
       )}
       <div className="flex flex-wrap items-center gap-4 tabular-nums">
         <button

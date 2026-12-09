@@ -4,7 +4,8 @@ import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
 import { errorMessage } from "../../../errors";
-import { DROP, ERROR, FIELD, OVER } from "./ui";
+import { DROP, FIELD, OVER } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 /**
  * **Add sample** and **Edit inputs** (interactions, *Samples*): one field per current buyer
@@ -112,11 +113,7 @@ export function SampleForm({
           </span>
         )}
       </div>
-      {error && (
-        <p className={ERROR} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
     </div>
   );
 }

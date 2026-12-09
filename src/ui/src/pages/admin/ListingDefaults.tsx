@@ -1,7 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctagon";
 import { type ReactNode, useRef, useState } from "react";
 import type { SaveOutcome, ShopChanges, ShopField, ShopSettings } from "../../api/shop";
 import { Info, type InfoState } from "./Info";
@@ -24,6 +23,8 @@ import type { useShopLookups } from "./useShopLookups";
 import type { FieldErrors } from "./useShopSettings";
 import type { RefusedValue } from "./useSaveQueue";
 import { DISCOVERY, Panel, SELECT } from "./Panel";
+import { Alert } from "../../components/ui/Alert";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Lookups = ReturnType<typeof useShopLookups>;
 type Save = (changes: ShopChanges) => Promise<SaveOutcome | null>;
@@ -207,8 +208,7 @@ export function ListingDefaults({
         </button>
       </div>
       {lookups.failed && !lookups.pending && (
-        <div className="adm-warn mb-4" role="alert">
-          <WarningOctagonIcon size={18} />
+        <Alert tone="warn" className="mb-4">
           <span>
             Your defaults have not changed. Retry to load available choices. You can still edit
             renewal and how your items are made.
@@ -223,7 +223,7 @@ export function ListingDefaults({
               </details>
             )}
           </span>
-        </div>
+        </Alert>
       )}
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 phone:grid-cols-[minmax(0,1fr)]">
@@ -373,7 +373,7 @@ function Field({
         )}
       </span>
       {children}
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <ErrorText>{error}</ErrorText>}
     </div>
   );
 }

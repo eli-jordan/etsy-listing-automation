@@ -7,6 +7,7 @@ import { useData } from "../shell/query";
 import type { Renderer } from "../types";
 import { mapStatusClass, preparationAction, prepareButtonLabel } from "./preparationPresentation";
 import { Spinner } from "./ui/Spinner";
+import { ErrorText } from "./ui/ErrorText";
 export function RendererPanel({
   settings,
   renderer,
@@ -95,9 +96,7 @@ export function RendererPanel({
             </button>
           )}
           {(preparation?.latest_job?.error || error) && (
-            <p role="alert" className="mg-error">
-              {error || preparation?.latest_job?.error}
-            </p>
+            <ErrorText>{error || preparation?.latest_job?.error}</ErrorText>
           )}
           {(!runtime?.available || runtimeError) && (
             <p className="hint m-0" role="status">

@@ -20,7 +20,8 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
-import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE, REFUSED } from "./ui";
+import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Does = NextAction["does"];
 
@@ -190,11 +191,7 @@ export function NextCard({
           problems={page.custom.presentation.next.print_file.problems}
         />
       )}
-      {refusal && (
-        <p className={REFUSED} role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }

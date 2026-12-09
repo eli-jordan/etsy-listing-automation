@@ -2,7 +2,6 @@ import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
 import { workspaceQuery } from "../api/queries";
@@ -19,6 +18,7 @@ import { pageTitle } from "./pageTitle";
 import { refreshNow, useData, useRefreshable } from "./query";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
+import { Alert } from "../components/ui/Alert";
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
@@ -138,8 +138,8 @@ export function AppShell() {
         <PullToRefresh enabled={refreshable} onRefresh={refreshNow} />
         <SimulatorBanner />
         {warning && !pathname.startsWith("/admin") && (
-          <div className="adm-warn mb-4" role="alert">
-            <WarningIcon size={18} weight="fill" />
+          <Alert tone="warn" className="mb-4">
+            {" "}
             <span>
               <strong>Backups need attention.</strong> {warning.message}
             </span>
@@ -149,7 +149,7 @@ export function AppShell() {
             >
               Open Backup
             </Link>
-          </div>
+          </Alert>
         )}
         <Outlet />
       </main>

@@ -22,7 +22,6 @@ export const NEXT_ACTIONS =
 /** A done step's note, and a refused action's reason. */
 export const DONE =
   "m-0 flex items-center gap-[6px] text-md [color:var(--color-accent-2-700,var(--color-accent-2))]";
-export const REFUSED = "m-0 text-md text-danger";
 
 /** The buyer's part under the design, ruled off. */
 export const BUYER_WRAP = "pt-3 [border-top:1px_solid_var(--color-divider)]";

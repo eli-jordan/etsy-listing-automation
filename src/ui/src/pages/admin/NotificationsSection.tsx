@@ -1,6 +1,5 @@
 import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { BellSlashIcon } from "@phosphor-icons/react/dist/csr/BellSlash";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useEffect, useState } from "react";
 import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
@@ -9,6 +8,7 @@ import { usePush } from "../../push/usePush";
 import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
 import { Spinner } from "../../components/ui/Spinner";
+import { Alert } from "../../components/ui/Alert";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -44,10 +44,9 @@ const NOTE = "m-0 text-base leading-[1.5]";
 
 function Warn({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className={`adm-warn ${className}`} role="alert">
-      <WarningIcon size={16} weight="fill" aria-hidden="true" />
+    <Alert tone="warn" className={className}>
       <span>{children}</span>
-    </div>
+    </Alert>
   );
 }
 

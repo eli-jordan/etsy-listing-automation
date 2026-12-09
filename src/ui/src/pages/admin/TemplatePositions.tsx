@@ -10,10 +10,19 @@ import { TemplateLimitsDialog } from "./TemplateLimitsDialog";
 import { ROWS, toDraft, toLimits } from "./templateLimits";
 import { Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_VALUE } from "./Range";
+import { Alert } from "../../components/ui/Alert";
 
 const FOOT_BUTTON = "phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center";
 
 type Confirmed = Promise<(SettingsOutcome & { revision?: string }) | null>;
+
+const LIMITS_NOTE = (
+  <span>
+    <strong>Saving changes what every listing's position is checked against.</strong> Widening the
+    limits may need Marigold preparation to run again; narrowing blocks any listing whose saved
+    position falls outside.
+  </span>
+);
 
 export function TemplatePositions({
   limits,
@@ -100,19 +109,16 @@ export function TemplatePositions({
           </div>
         </div>
       ))}
-      <div
-        className={
-          changed ? "adm-warn mt-3" : "mt-3 flex items-start gap-2 text-md text-neutral-700"
-        }
-        role={changed ? "alert" : undefined}
-      >
-        <WarningIcon size={18} className="mt-[2px] flex-none" />
-        <span>
-          <strong>Saving changes what every listing's position is checked against.</strong> Widening
-          the limits may need Marigold preparation to run again; narrowing blocks any listing whose
-          saved position falls outside.
-        </span>
-      </div>
+      {changed ? (
+        <Alert tone="warn" className="mt-3">
+          {LIMITS_NOTE}
+        </Alert>
+      ) : (
+        <div className="mt-3 flex items-start gap-2 text-md text-neutral-700">
+          <WarningIcon size={18} className="mt-[2px] flex-none" />
+          {LIMITS_NOTE}
+        </div>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <button
           type="button"

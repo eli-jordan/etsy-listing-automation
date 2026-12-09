@@ -1,6 +1,5 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { FileZipIcon } from "@phosphor-icons/react/dist/csr/FileZip";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +16,7 @@ import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
 import { loadFailure, useData } from "../shell/query";
 import { errorMessage } from "../errors";
+import { Alert } from "../components/ui/Alert";
 
 export interface Refused extends StagingRefusal {
   fileNames: string[];
@@ -99,18 +99,13 @@ function DesignsStep({
       <p className="text-ink-soft text-sm">One ZIP, or any number of loose PNGs. {cap}</p>
 
       {refused && (
-        <div
-          className="dv-callout dv-callout--blocked"
-          style={{ marginBottom: "var(--space-3)" }}
-          role="alert"
-        >
-          <WarningCircleIcon className="dv-callout__icon" />
+        <Alert tone="danger" className="mb-3">
           <div>
             <strong>{refusedHeading(refused.fileNames)}</strong>
             <div>{refused.message}</div>
-            <div className="dv-callout__remedy">{refused.remedy}</div>
+            <div className="alert__remedy">{refused.remedy}</div>
           </div>
-        </div>
+        </Alert>
       )}
 
       <div

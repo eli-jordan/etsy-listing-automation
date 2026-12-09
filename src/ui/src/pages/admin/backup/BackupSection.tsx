@@ -1,4 +1,3 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -44,8 +43,10 @@ import {
   summary,
 } from "./backupText";
 import "./backup.css";
-import { BANNER, BANNER_TEXT, ERROR } from "./ui";
+import { BANNER, BANNER_TEXT } from "./ui";
 import { errorMessage } from "../../../errors";
+import { Alert } from "../../../components/ui/Alert";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 export type BackupPage = "status" | "setup";
 
@@ -90,10 +91,10 @@ export function BackupSection({
   if (view.state === "loading") return <p role="status">Loading backups…</p>;
   if (view.state === "error")
     return (
-      <div className="adm-warn" role="alert">
-        <WarningIcon size={18} />
+      <Alert tone="warn">
+        {" "}
         <span>{view.error}</span>
-      </div>
+      </Alert>
     );
 
   if (view.state === "off") {
@@ -264,8 +265,7 @@ function StatusPage({
         }
         const [first, ...rest] = item.warnings;
         return (
-          <div key="retry" className={BANNER} role="alert">
-            <WarningIcon size={18} />
+          <Alert key="retry" tone="warn" className={BANNER}>
             <span className={BANNER_TEXT}>
               <strong>{first?.message}</strong> {rest.map((w) => w.message).join(" ")}
             </span>
@@ -277,7 +277,7 @@ function StatusPage({
             >
               Try again
             </button>
-          </div>
+          </Alert>
         );
       })}
       <StatusPanel
@@ -293,11 +293,7 @@ function StatusPage({
         onBackup={backUp}
       >
         <RestoreStrip flow={restore} />
-        {restore.error && (
-          <p className={ERROR} role="alert">
-            {restore.error}
-          </p>
-        )}
+        {restore.error && <ErrorText>{restore.error}</ErrorText>}
         {note && (
           <Strip
             actions={
@@ -319,11 +315,7 @@ function StatusPage({
         )}
       </StatusPanel>
       <StoragePipeline view={view} now={now} onSetup={onSetup} />
-      {history.error && (
-        <p className={ERROR} role="alert">
-          {history.error}
-        </p>
-      )}
+      {history.error && <ErrorText>{history.error}</ErrorText>}
       <History
         entries={history.entries}
         retention={retention}

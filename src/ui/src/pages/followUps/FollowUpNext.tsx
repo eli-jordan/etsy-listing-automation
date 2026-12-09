@@ -30,8 +30,8 @@ import {
   QUIET,
   QUOTE,
   QUOTE_TEXT,
-  REFUSED,
 } from "../orders/ui";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 function hint({
   phone,
@@ -127,11 +127,7 @@ export function FollowUpNext({
   return (
     <section className={FOLLOW_UP_NEXT} aria-label="Next step">
       <Running.Provider value={{ busy, run }}>{body}</Running.Provider>
-      {refusal && (
-        <p className={REFUSED} role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }

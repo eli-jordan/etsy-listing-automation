@@ -38,6 +38,7 @@ import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { Spinner } from "../components/ui/Spinner";
+import { Alert } from "../components/ui/Alert";
 
 function formatGeneratedAt(value: string | null): string {
   if (value === null) return "";
@@ -508,30 +509,30 @@ export function BatchDeployPage() {
       )}
 
       {facts.showPlanningFailure && (
-        <div className="dv-callout dv-callout--blocked" role="alert">
+        <Alert tone="danger">
           <strong>Planning could not finish.</strong>
           <p>
             Plan again to retry the {copy.noun} read, or {copy.returnTo}.
           </p>
-        </div>
+        </Alert>
       )}
 
       {facts.applying && (
-        <div className="dv-callout dv-callout--drift" role="status">
+        <Alert tone="info">
           <strong>Applying reviewed changes.</strong>
           <p>Listings are updated one at a time and the run continues if one listing fails.</p>
-        </div>
+        </Alert>
       )}
 
       {facts.terminalApply && <BatchResultCallout result={facts.result} />}
 
       {nothingToDo ? (
-        <div className="dv-callout dv-callout--ok batch-deploy-empty" role="status">
+        <Alert tone="ok" className="batch-deploy-empty">
           <div>
             <strong>Everything is up to date.</strong>
             <p>The {copy.plan} found no changes to apply.</p>
           </div>
-        </div>
+        </Alert>
       ) : (
         <>
           {facts.reviewing && (

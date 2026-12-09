@@ -6,7 +6,8 @@ import {
   type SampleOrder,
 } from "../../../api/listingMessages";
 import { type Shown, useFilled } from "./useFilled";
-import { MUTED, PREVIEW, PREVIEW_ERROR, PREVIEW_HEAD, SEG } from "./ui";
+import { MUTED, PREVIEW, PREVIEW_HEAD, SEG } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 const BUBBLE =
   "rounded-[14px_14px_14px_4px] bg-neutral-100 px-4 py-3 [box-shadow:var(--shadow-sm)]";
@@ -68,12 +69,7 @@ export function MessagePreview({
 
 export function FilledBody({ shown }: { shown: Shown }) {
   if (shown === null) return <div className={BUBBLE} aria-busy="true" />;
-  if (shown.kind === "refused")
-    return (
-      <p className={PREVIEW_ERROR} role="alert">
-        {shown.message}
-      </p>
-    );
+  if (shown.kind === "refused") return <ErrorText>{shown.message}</ErrorText>;
   return <FilledText filled={shown.filled} />;
 }
 

@@ -192,11 +192,6 @@
     display: none;
   }
 
-  .head-alerts .action-row__error {
-    display: block;
-    font-size: var(--text-md);
-  }
-
   /* Its hit area a finger's height, without growing the line it sits in. */
   .save-chip__trigger {
     min-height: 44px;
