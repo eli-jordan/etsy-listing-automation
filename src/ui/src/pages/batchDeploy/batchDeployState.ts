@@ -19,10 +19,6 @@ export interface BatchDeployState {
   currentStage: string | null;
 }
 
-export function batchPreviewKey(listing: string, template: string, colour: string | null): string {
-  return `${listing}|${template}|${colour ?? ""}`;
-}
-
 export function batchDeployState(view: RunView): BatchDeployState {
   const entries = Object.entries(view.listings);
   return {

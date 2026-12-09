@@ -8,6 +8,7 @@ import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { usePush } from "../../push/usePush";
 import { Panel } from "./Panel";
+import { errorMessage } from "../../errors";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -176,7 +177,7 @@ function On({ push }: { push: Push }) {
       if (delivery?.ok) setSent(true);
       else if (delivery) setRefused(`The test didn't go: ${delivery.reason}`);
     } catch (failure) {
-      setRefused(`The test didn't go: ${failure instanceof Error ? failure.message : ""}`);
+      setRefused(`The test didn't go: ${errorMessage(failure, "")}`);
     }
   };
   return (
@@ -331,7 +332,7 @@ function Devices({ push }: { push: Push }) {
     try {
       await push.remove(id);
     } catch (failure) {
-      setFailed(failure instanceof Error ? failure.message : "Could not remove the device");
+      setFailed(errorMessage(failure, "Could not remove the device"));
     }
   };
   return (

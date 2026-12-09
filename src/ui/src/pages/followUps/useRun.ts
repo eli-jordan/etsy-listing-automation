@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { OrderPage } from "../../api/orders";
 import { announceOrdersChanged } from "../orders/useOrderList";
+import { errorMessage } from "../../errors";
 
 export type Run = (action: () => Promise<OrderPage>) => void;
 
@@ -17,9 +18,7 @@ export function useRun(onChange?: (page: OrderPage) => void) {
         onChange?.(page);
         announceOrdersChanged();
       })
-      .catch((failure: unknown) =>
-        setRefusal(failure instanceof Error ? failure.message : "That didn't work."),
-      )
+      .catch((failure: unknown) => setRefusal(errorMessage(failure, "That didn't work.")))
       .finally(() => setBusy(false));
   };
   return { busy, refusal, run };

@@ -17,13 +17,12 @@ import {
   readyRegistration,
   showBadge,
 } from "./support";
+import { errorMessage } from "../errors";
 
 export type PushState = "loading" | "unsupported" | "browser" | "denied" | "off" | "on";
 
 /** What the server calls a device turned on from here (interactions, *Admin → Notifications*). */
 const DEVICE_NAME = "iPhone";
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** This device's subscription as the server knows it: its id, or null after dropping a
  * subscription the server has forgotten (technical design, *Push module*). */
@@ -97,7 +96,7 @@ export function usePush({ devices: listDevices = true } = {}) {
       return true;
     } catch (failure) {
       setState("off");
-      setError(`Couldn't turn on notifications: ${messageOf(failure)}`);
+      setError(`Couldn't turn on notifications: ${errorMessage(failure)}`);
       return false;
     }
   }, [overview]);
@@ -145,7 +144,7 @@ export function usePush({ devices: listDevices = true } = {}) {
       setState("off");
       announcePushChanged();
     } catch (failure) {
-      setError(`Couldn't turn off notifications: ${messageOf(failure)}`);
+      setError(`Couldn't turn off notifications: ${errorMessage(failure)}`);
     } finally {
       setBusy(false);
     }

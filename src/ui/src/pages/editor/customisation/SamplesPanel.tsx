@@ -4,7 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { errorMessage } from "../../../errors";
 import { loadFailure, showAnswer, useData } from "../../../shell/query";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
@@ -96,13 +96,10 @@ export function SamplesPanel({
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
-  const report = useRef(onSamples);
-  useEffect(() => {
-    report.current = onSamples;
-  }, [onSamples]);
+  const report = useEffectEvent((samples: readonly Sample[]) => onSamples?.(samples));
   const loadedSamples = page?.samples;
   useEffect(() => {
-    if (loadedSamples !== undefined) report.current?.(loadedSamples);
+    if (loadedSamples !== undefined) report(loadedSamples);
   }, [loadedSamples]);
 
   function generate(cap: string) {

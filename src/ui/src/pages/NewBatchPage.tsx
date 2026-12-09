@@ -16,6 +16,7 @@ import { dayMonth } from "../dates";
 import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
 import { loadFailure, useData } from "../shell/query";
+import { errorMessage } from "../errors";
 
 export interface Refused extends StagingRefusal {
   fileNames: string[];
@@ -51,7 +52,7 @@ function useStaging(handed: Refused | null) {
         setBusy(false);
         if (exc instanceof StagingRefused) {
           setRefused({ ...exc.refusal, fileNames: files.map((file) => file.name) });
-        } else setError(exc instanceof Error ? exc.message : "The designs could not be staged.");
+        } else setError(errorMessage(exc, "The designs could not be staged."));
       });
   }
 
