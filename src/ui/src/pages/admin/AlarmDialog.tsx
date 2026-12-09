@@ -4,9 +4,9 @@ import { type ReactNode, useRef } from "react";
 import { SheetGrabber } from "../../phone/SheetGrabber";
 import { useModalKeys } from "../../components/useModalKeys";
 
-export const DIALOG_BODY = "p-4 text-[13.5px]";
+export const DIALOG_BODY = "p-4 text-md";
 export const DIALOG_FACTS =
-  "m-0 mb-4 pl-[18px] text-[14px] leading-[1.55] text-danger-700 *:not-first:mt-[6px]";
+  "m-0 mb-4 pl-[18px] text-md leading-[1.55] text-danger-700 *:not-first:mt-[6px]";
 /** On a phone the buttons stack full width, the main one on top. */
 export const DIALOG_FOOT =
   "flex justify-end gap-2 px-4 pb-4 phone:flex-col-reverse phone:items-stretch";
@@ -49,10 +49,10 @@ export function AlarmDialog({
         >
           <WarningOctagonIcon size={40} weight="fill" />
           <div>
-            <h2 id={titleId} className="m-0 text-[20px] text-inherit">
+            <h2 id={titleId} className="m-0 text-lg text-inherit">
               {title}
             </h2>
-            <p className="m-0 mt-[2px] text-[13.5px] opacity-90">{lede}</p>
+            <p className="m-0 mt-[2px] text-md opacity-90">{lede}</p>
           </div>
           <button
             type="button"

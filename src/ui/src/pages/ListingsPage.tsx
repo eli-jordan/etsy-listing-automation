@@ -58,7 +58,7 @@ function UndoMarkIcon() {
 
 /** Delete, quieter than the other row actions until hovered. */
 const QUIET =
-  "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-[12px] leading-[1.2] font-medium text-ink-55 hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
+  "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
 
 function ListingsTable({
   rows,
@@ -109,7 +109,7 @@ function ListingsTable({
                 )}
               </div>
             </td>
-            <td className="text-ink-60 text-[12.5px]">{row.garment_profile}</td>
+            <td className="text-ink-soft text-sm">{row.garment_profile}</td>
             <td>
               <span className="inline-flex items-center gap-[6px]">
                 <StatusTag status={row.status} />
@@ -117,7 +117,7 @@ function ListingsTable({
                   <span className={STATUS_TAG}>
                     <button
                       type="button"
-                      className="flex-none border border-divider [background:transparent] px-[6px] py-[3px] font-body text-[12px] leading-[1.2] font-medium text-ink-55 hover:not-disabled:border-ink-45 hover:not-disabled:[background:color-mix(in_srgb,var(--color-text)_8%,transparent)] hover:not-disabled:text-text [&_svg]:block [&_svg]:h-[1.2em] [&_svg]:w-auto"
+                      className="flex-none border border-divider [background:transparent] px-[6px] py-[3px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:border-ink-45 hover:not-disabled:[background:color-mix(in_srgb,var(--color-text)_8%,transparent)] hover:not-disabled:text-text [&_svg]:block [&_svg]:h-[1.2em] [&_svg]:w-auto"
                       aria-label="Undo mark for delete"
                       onClick={() => onGesture(row, "cancel")}
                     >
@@ -398,7 +398,7 @@ export function ListingsPage() {
       )}
 
       {listings !== null && rows.length === 0 && !status && (
-        <p className="text-muted">No listings match.</p>
+        <p className="text-ink-soft">No listings match.</p>
       )}
 
       {floatingNew && (

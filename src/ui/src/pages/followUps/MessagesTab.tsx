@@ -112,7 +112,7 @@ export function MessagesTab() {
       key={state.loadedVersion}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex items-center gap-2 text-[14px] font-semibold">
+        <label className="inline-flex items-center gap-2 text-md font-semibold">
           <span>Sign messages as</span>
           <input
             type="text"
@@ -303,7 +303,7 @@ function MessagePane({
       />
 
       <div className="flex flex-wrap items-center gap-x-[24px] gap-y-3 grid-cols-[auto_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-semibold [&_input]:h-[18px] [&_input]:w-[18px] [&_input]:accent-accent">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-md font-semibold [&_input]:h-[18px] [&_input]:w-[18px] [&_input]:accent-accent">
           <input
             type="checkbox"
             checked={send}
@@ -416,7 +416,7 @@ function CheckInDelay({
   const value = Number(days);
   const valid = /^\d+$/.test(days) && value >= 0 && value <= 7;
   return (
-    <label className="inline-flex flex-wrap items-center gap-[6px] text-[13.5px]">
+    <label className="inline-flex flex-wrap items-center gap-[6px] text-md">
       <span>Wait</span>
       <input
         type="text"

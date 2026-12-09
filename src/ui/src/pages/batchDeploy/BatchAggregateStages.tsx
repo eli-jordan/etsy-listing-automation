@@ -58,7 +58,7 @@ function AggregateStage({
         <StageIcon state={stage.state} />
         <span className="dv-step__name">{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
       </div>
-      <div className="batch-stage__count dv-tnum">
+      <div className="batch-stage__count tabular-nums">
         {stage.completed}/{stage.total}
       </div>
       <StageFocus stage={stage} onOpenListing={onOpenListing} />
@@ -75,7 +75,7 @@ export function BatchAggregateStages({
 }) {
   return (
     <section className="grid gap-2" aria-labelledby="batch-aggregate-heading">
-      <span id="batch-aggregate-heading" className="dv-eyebrow">
+      <span id="batch-aggregate-heading" className="eyebrow">
         Overall run stages
       </span>
       {stages.length === 0 ? (

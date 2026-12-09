@@ -86,7 +86,7 @@ export function MockupPicker({
   return (
     <>
       {locked !== null && (
-        <p className="mx-0 mt-0 mb-3 rounded-sm bg-neutral-200 p-3 text-[13.5px]" role="status">
+        <p className="mx-0 mt-0 mb-3 rounded-sm bg-neutral-200 p-3 text-md" role="status">
           {locked}
         </p>
       )}
@@ -361,7 +361,7 @@ function ChoicePreview({
           {resetToListing !== null && (
             <button
               type="button"
-              className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-[13px] leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
+              className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-md leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
               onClick={resetToListing}
             >
               Reset to listing

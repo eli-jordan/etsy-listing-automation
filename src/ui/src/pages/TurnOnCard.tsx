@@ -37,7 +37,7 @@ export function TurnOnCard() {
       aria-label="Notifications"
     >
       <img className="size-10 rounded-[10px]" src="/apple-touch-icon.png" alt="" />
-      <h2 className="m-0 self-center text-[17px] leading-[1.3]">Know when an order needs you</h2>
+      <h2 className="m-0 self-center text-lg leading-[1.3]">Know when an order needs you</h2>
       {push.error && (
         <p className="adm-warn col-span-full m-0" role="alert">
           {push.error}

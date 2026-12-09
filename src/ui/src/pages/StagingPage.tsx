@@ -114,7 +114,7 @@ function NameInput({ row, onCommit }: { row: StagingRow; onCommit: (name: string
 
 function RowName({ row, onRename }: { row: StagingRow; onRename: (name: string) => void }) {
   return row.state === "invalid" ? (
-    <span className="bc-muted bc-small">{row.name}</span>
+    <span className="text-ink-soft text-sm">{row.name}</span>
   ) : (
     <NameInput key={row.name} row={row} onCommit={onRename} />
   );
@@ -163,7 +163,7 @@ function newRows(batch: BatchDetail, count: number): string {
 /** Where an add's rows land and which frozen template they use. */
 function AddNote({ batch, count }: { batch: BatchDetail; count: number }) {
   return (
-    <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
+    <p className="text-sm text-ink-soft" style={{ margin: "0 0 var(--space-3)" }}>
       {count > 0 && (
         <>
           {newRows(batch, count)}
@@ -179,11 +179,11 @@ function AddNote({ batch, count }: { batch: BatchDetail; count: number }) {
 
 function NewBatchNote({ session }: { session: StagingDetail }) {
   return (
-    <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
+    <p className="text-sm text-ink-soft" style={{ margin: "0 0 var(--space-3)" }}>
       Using <strong>{session.listing_template}</strong> as saved at{" "}
       {time(session.template_saved_at)}. Each name becomes both{" "}
-      <span className="bc-mono">listings/&lt;name&gt;/</span> and{" "}
-      <span className="bc-mono">designs/&lt;name&gt;.png</span>.
+      <span className="font-mono text-sm">listings/&lt;name&gt;/</span> and{" "}
+      <span className="font-mono text-sm">designs/&lt;name&gt;.png</span>.
     </p>
   );
 }
@@ -378,11 +378,11 @@ export function StagingPage() {
             )}
             {ignored.length > 0 && (
               <details className="bc-disclosure bc-count">
-                <summary className="bc-muted">
+                <summary className="text-ink-soft">
                   <strong>{ignored.length}</strong> other {ignored.length === 1 ? "file" : "files"}{" "}
                   ignored ▾
                 </summary>
-                <span className="bc-mono bc-muted">{ignored.join(" · ")}</span>
+                <span className="font-mono text-sm text-ink-soft">{ignored.join(" · ")}</span>
               </details>
             )}
             {aiBlocked && (
@@ -409,7 +409,7 @@ export function StagingPage() {
             {adding ? (
               <>
                 <strong>{plural(rows.length, "design", "designs")} staged</strong>
-                <span className="bc-small bc-muted">
+                <span className="text-sm text-ink-soft">
                   of 25 per upload · kept for 7 days if you leave
                 </span>
               </>
@@ -429,12 +429,12 @@ export function StagingPage() {
             )}
             <span className="bc-spacer" />
             {nameProblems > 0 ? (
-              <span className="bc-status bc-status--warn bc-small">
+              <span className="bc-status bc-status--warn text-sm">
                 <WarningIcon className="bc-icon" />
                 <span className="bc-status__text">{fixNames} to create the listings.</span>
               </span>
             ) : (
-              <span className="bc-small bc-muted">
+              <span className="text-sm text-ink-soft">
                 Briefs are drafted automatically. Review each brief, then start AI Mode for research
                 and SEO. Nothing goes to Printify or Etsy.
               </span>
@@ -498,7 +498,7 @@ export function StagingPage() {
           )}
 
           {!adding && (
-            <p className="bc-small bc-muted" style={{ marginTop: "var(--space-3)" }}>
+            <p className="text-sm text-ink-soft" style={{ marginTop: "var(--space-3)" }}>
               This staging is saved on the server until {day(session.expires_at)}, so reloading the
               page won't lose it. Later edits to {session.listing_template} don't change it.
             </p>

@@ -232,7 +232,7 @@ function StorageFolder({
       <>
         <span className={READONLY}>
           <HardDrivesIcon size={16} className={READONLY_ICON} />{" "}
-          <span className="font-mono text-[13px] phone:min-w-0 phone:[overflow-wrap:anywhere]">
+          <span className="font-mono text-md phone:min-w-0 phone:[overflow-wrap:anywhere]">
             {value}
           </span>
         </span>
@@ -324,7 +324,7 @@ export function PasswordFields({
         </button>
       </div>
       {value.typed !== "" && problem && <span className={ERROR}>{problem}</span>}
-      <label className="m-0 flex cursor-pointer items-start gap-2 text-[13px]">
+      <label className="m-0 flex cursor-pointer items-start gap-2 text-md">
         <input
           className="mt-[3px] accent-accent"
           type="checkbox"
@@ -356,13 +356,13 @@ function Destinations({
         <div className="rounded-md border border-divider bg-bg">
           {value.map((d, index) => (
             <div
-              className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-[14px] not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-2 phone:px-3"
+              className="relative grid grid-cols-[22px_150px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-[11px] text-md not-first:border-t not-first:border-t-divider phone:grid-cols-[22px_minmax(0,1fr)_auto] phone:gap-y-2 phone:px-3"
               key={d.id}
             >
               <CloudArrowUpIcon size={18} />
               <span className="flex items-center gap-[4px] font-semibold">{nameOf(d.path)}</span>
               <input
-                className="input min-h-[32px] overflow-hidden font-mono text-[13px] text-ellipsis whitespace-nowrap phone:col-[1/-1] phone:row-2 phone:w-full"
+                className="input min-h-[32px] overflow-hidden font-mono text-md text-ellipsis whitespace-nowrap phone:col-[1/-1] phone:row-2 phone:w-full"
                 aria-label={`Destination ${index + 1} folder`}
                 value={d.path}
                 onChange={(e) =>
@@ -408,7 +408,7 @@ function Keep({
 }) {
   const set = (key: keyof RetentionSettings) => (n: number) => onChange({ ...value, [key]: n });
   return (
-    <div className="flex flex-wrap gap-2 text-[14px]">
+    <div className="flex flex-wrap gap-2 text-md">
       <PositiveCountInput
         label="days of every backup"
         value={value.keep_within_days}

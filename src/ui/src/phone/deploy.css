@@ -47,11 +47,10 @@
   }
 
   .dv-row--head .dv-col__head h3 {
-    font-size: 15px;
+    font-size: var(--text-base);
   }
 
-  .dv-row--head .dv-col__head .dv-eyebrow {
-    font-size: 10px;
+  .dv-row--head .dv-col__head .eyebrow {
     overflow-wrap: anywhere;
   }
 
@@ -65,8 +64,8 @@
     padding: 1px 6px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-text) 9%, transparent);
-    color: color-mix(in srgb, var(--color-text) 70%, transparent);
-    font-size: 10px;
+    color: var(--ink-muted);
+    font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -100,8 +99,8 @@
     content: "On Etsy now";
     display: block;
     margin-bottom: 4px;
-    color: color-mix(in srgb, var(--color-text) 58%, transparent);
-    font-size: 10px;
+    color: var(--ink-soft);
+    font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -121,7 +120,7 @@
   /* — price table: four columns that fit, no sideways scroll — */
   .dv-prices table {
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--text-md);
   }
 
   .dv-prices th,
@@ -135,8 +134,6 @@
   }
 
   .dv-prices thead th {
-    font-size: 10px;
-    letter-spacing: 0.04em;
     line-height: 1.25;
     vertical-align: bottom;
   }
@@ -172,7 +169,7 @@
   .dv-foot p {
     flex: 1 1 auto;
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--text-sm);
     line-height: 1.35;
   }
 
@@ -210,9 +207,9 @@
     border: 0;
     background: none;
     box-shadow: none;
-    color: color-mix(in srgb, var(--color-text) 65%, transparent);
+    color: var(--ink-muted);
     font-family: var(--font-body);
-    font-size: 14px;
+    font-size: var(--text-md);
     font-weight: 600;
   }
 
@@ -238,7 +235,7 @@
   }
 
   .batch-stage > .batch-stage__count {
-    font-size: 16px;
+    font-size: var(--text-base);
   }
 
   .batch-stage > :nth-child(n + 3) {

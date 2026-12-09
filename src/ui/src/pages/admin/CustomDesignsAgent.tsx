@@ -8,7 +8,6 @@ import { timeAgo } from "../editor/timeAgo";
 import {
   Card,
   Columns,
-  HINT,
   ReserveMeter,
   Row,
   STATUS,
@@ -19,7 +18,7 @@ import {
 } from "./customDesignsParts";
 
 const BALANCE = "grid gap-2 rounded-sm bg-bg p-3";
-const NUMBER = "text-[14px] tabular-nums";
+const NUMBER = "text-md tabular-nums";
 import {
   kittlPerDay,
   kittlUnderReserve,
@@ -81,10 +80,10 @@ export function AgentTab({
 
 /** The workspace's T3 project: ready, or what it lacks with Set up for what the app can do. */
 function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
-  if (state.kind === "checking") return <p className={HINT}>Checking…</p>;
+  if (state.kind === "checking") return <p className="hint">Checking…</p>;
   if (state.kind === "failed")
     return (
-      <p className="text-[12.5px] text-danger" role="alert">
+      <p className="text-sm text-danger" role="alert">
         {state.message}
       </p>
     );
@@ -96,7 +95,7 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
         <FolderSimpleIcon size={20} />
         <div className="min-w-0 flex-1">
           <span className={`block truncate ${STRONG}`}>{status.project ?? status.title}</span>
-          <span className="block truncate text-[12.5px] text-ink-58">{status.root}</span>
+          <span className="block truncate text-sm text-ink-soft">{status.root}</span>
         </div>
         <span className={STATUS} role="status">
           {busy ? (
@@ -112,12 +111,12 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
         </span>
       </div>
       {status.ready ? (
-        <span className={HINT}>
+        <span className="hint">
           Design runs find the skill, the repo, etsy-listings, t3 and this app.
         </span>
       ) : (
         <div className="flex items-end justify-between gap-4 phone:flex-col phone:items-stretch">
-          <ul className="m-0 grid list-none gap-[4px] p-0 text-[13.5px]" aria-label="Still needed">
+          <ul className="m-0 grid list-none gap-[4px] p-0 text-md" aria-label="Still needed">
             {status.gaps.map((gap) => (
               <li className="flex items-center gap-[8px]" key={`${gap.key}:${gap.message}`}>
                 <ToneIcon tone={gap.fixable ? "warn" : "bad"} size={14} />
@@ -327,11 +326,11 @@ function Providers({
                 "Credits not seen yet: the next design run reads them from Kittl."
               )}
             </span>
-            {kittl && seen && <span className={HINT}>{`Kittl ${seen}.`}</span>}
+            {kittl && seen && <span className="hint">{`Kittl ${seen}.`}</span>}
             {kittlFirst && (
               <>
                 {perDay !== null && <ReserveMeter perDay={perDay} reserve={reserve} />}
-                <span className="inline-flex flex-wrap items-center gap-2 text-[14px]">
+                <span className="inline-flex flex-wrap items-center gap-2 text-md">
                   Keep
                   <UnitInput
                     label="Kittl credits kept a day"
@@ -344,7 +343,7 @@ function Providers({
                   for using Kittl yourself. 0 turns it off.
                 </span>
                 {reserveValue === null && (
-                  <span className="text-[12.5px] text-danger" role="alert">
+                  <span className="text-sm text-danger" role="alert">
                     {wholeProblem(0)}
                   </span>
                 )}
@@ -363,7 +362,7 @@ function Providers({
             </div>
             <span className={NUMBER}>{kieLine(balances)}</span>
             {balances?.kie_credits != null && seen && (
-              <span className={HINT}>{`Kie ${seen}.`}</span>
+              <span className="hint">{`Kie ${seen}.`}</span>
             )}
           </div>
         )}

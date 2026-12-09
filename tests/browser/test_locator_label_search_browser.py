@@ -173,4 +173,9 @@ def test_the_box_keeps_its_own_styles_over_the_apps_input_and_tag_rules(
         "background-color", page.locator(".loc-tmpl").first.evaluate(_BACKGROUND)
     )
     pill = page.get_by_role("button", name="Remove theme:christmas").locator("xpath=..")
-    expect(pill).to_have_css("font-size", "12px")
+    expect(pill).to_have_css(
+        "font-size",
+        page.evaluate(
+            "() => getComputedStyle(document.documentElement).getPropertyValue('--text-sm').trim()"
+        ),
+    )

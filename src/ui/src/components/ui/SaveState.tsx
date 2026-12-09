@@ -12,8 +12,8 @@ export type SaveStatus =
   | { kind: "conflict"; message: string };
 
 // `adm-save` is the hook phone/admin.css restyles inside the phone's save toast.
-const BASE = "adm-save inline-flex items-center gap-[5px] text-[12.5px] font-semibold";
-const QUIET = `${BASE} whitespace-nowrap text-ink-60`;
+const BASE = "adm-save inline-flex items-center gap-[5px] text-sm font-semibold";
+const QUIET = `${BASE} whitespace-nowrap text-ink-soft`;
 
 /** The one save indicator: a spinner while saving, a tick once saved, and the failure with
  * Retry when `onRetry` is given. */

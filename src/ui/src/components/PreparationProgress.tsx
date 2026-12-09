@@ -34,7 +34,7 @@ export function PreparationProgress({ job }: { job: PreparationJob }) {
         <strong>{heading(job, queuePosition)}</strong>
         <span>{Math.floor(job.elapsed + ticks - base.ticks)}s</span>
       </p>
-      <p className="mg-help">
+      <p className="hint m-0">
         {job.placements_completed} / {job.placements_total} placements
       </p>
       <ol className="mg-steps">

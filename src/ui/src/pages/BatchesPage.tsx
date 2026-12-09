@@ -118,17 +118,17 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
               <BatchStatusTag status={entry.status} />
               <Failures entry={entry} style={{ marginLeft: 8 }} />
             </td>
-            <td className="bc-muted" style={{ whiteSpace: "nowrap" }}>
+            <td className="text-ink-soft" style={{ whiteSpace: "nowrap" }}>
               {entry.listing_template}
             </td>
             <td>
               {entry.kind === "staging" ? (
-                <span className="bc-muted">{size(entry)}</span>
+                <span className="text-ink-soft">{size(entry)}</span>
               ) : (
                 entry.listings
               )}
             </td>
-            <td className="bc-muted" style={{ whiteSpace: "nowrap" }}>
+            <td className="text-ink-soft" style={{ whiteSpace: "nowrap" }}>
               {created(entry.created_at)}
             </td>
             <td className="listings__actions">
@@ -229,7 +229,7 @@ function EmptyState() {
   return (
     <div className="bc-empty">
       <p className="bc-empty__title">No batches yet</p>
-      <p className="bc-muted bc-small">
+      <p className="text-ink-soft text-sm">
         Start one from a listing template, or upload designs to a new batch.
       </p>
       <Link className="btn btn-primary" to="/batches/new">
@@ -309,7 +309,7 @@ export function BatchesPage() {
           ) : (
             filters.rows.length > 0 && <BatchesTable rows={filters.rows} />
           )}
-          {filters.rows.length === 0 && <p className="text-muted">No batches match.</p>}
+          {filters.rows.length === 0 && <p className="text-ink-soft">No batches match.</p>}
         </>
       )}
 

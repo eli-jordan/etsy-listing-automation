@@ -32,12 +32,12 @@ export function PriceTable({ rows }: { rows: PriceRow[] }) {
           {rows.map((row) => (
             <tr key={row.size}>
               <th scope="row">{row.size}</th>
-              <td className="dv-tnum">{row.before ?? "—"}</td>
-              <td className={`dv-tnum${afterTone(row)}`}>
+              <td className="tabular-nums">{row.before ?? "—"}</td>
+              <td className={`tabular-nums ${afterTone(row)}`}>
                 {row.after ?? "—"}
                 {row.belowCost && " · below cost"}
               </td>
-              <td className="dv-tnum">{difference(row.before, row.after)}</td>
+              <td className="tabular-nums">{difference(row.before, row.after)}</td>
             </tr>
           ))}
         </tbody>

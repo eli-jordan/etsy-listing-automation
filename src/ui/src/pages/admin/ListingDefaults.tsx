@@ -32,9 +32,9 @@ type CommitOptions = { unchanged?: boolean };
 type Commit = (changes: ShopChanges, options?: CommitOptions) => Promise<Answer>;
 type Refusal = (value: string) => number | null;
 
-const LABEL_NAME = "inline-flex items-center gap-[2px] text-[13px] font-semibold";
+const LABEL_NAME = "inline-flex items-center gap-[2px] text-md font-semibold";
 const TIER =
-  "flex cursor-pointer items-center gap-[8px] rounded-sm border px-[14px] py-[8px] font-[inherit] text-[14px] leading-[inherit] font-semibold";
+  "flex cursor-pointer items-center gap-[8px] rounded-sm border px-[14px] py-[8px] font-[inherit] text-md leading-[inherit] font-semibold";
 
 export function ListingDefaults({
   shop: saved,
@@ -118,7 +118,7 @@ export function ListingDefaults({
             />
             {label}
             {id === "pod" && (
-              <span className="rounded-pill bg-accent-2 px-[6px] py-[1px] text-[10.5px] font-bold tracking-[0.04em] text-bg uppercase">
+              <span className="rounded-pill bg-accent-2 px-[6px] py-[1px] text-2xs font-bold tracking-[0.04em] text-bg uppercase">
                 Recommended
               </span>
             )}
@@ -143,11 +143,11 @@ export function ListingDefaults({
               className="grid grid-cols-[220px_minmax(0,1fr)] items-center px-4 py-[6px] not-first:border-t not-first:border-t-divider phone:grid-cols-[minmax(0,1fr)]"
             >
               <dt>
-                <span className="inline-flex items-center gap-[2px] text-[13px] font-medium text-ink-70">
+                <span className="inline-flex items-center gap-[2px] text-md font-medium text-ink-muted">
                   {label} <Info field={field} info={info} />
                 </span>
               </dt>
-              <dd className="m-0 text-[14px] font-semibold">{value}</dd>
+              <dd className="m-0 text-md font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
@@ -194,7 +194,7 @@ export function ListingDefaults({
         </div>
       )}
 
-      <h3 className="mt-6 mb-2 text-[15px]">Fulfilment and policies</h3>
+      <h3 className="mt-6 mb-2 text-base">Fulfilment and policies</h3>
       <div className={DISCOVERY}>
         <span role="status">{lookupStatus(lookups)}</span>
         <button
@@ -213,7 +213,7 @@ export function ListingDefaults({
             Your defaults have not changed. Retry to load available choices. You can still edit
             renewal and how your items are made.
             {lookups.problems.length > 0 && (
-              <details className="mt-1 block text-[12px]">
+              <details className="mt-1 block text-sm">
                 <summary className="cursor-pointer font-semibold">Details</summary>
                 {lookups.problems.map((problem) => (
                   <p key={problem} className="m-0 mt-1 [overflow-wrap:anywhere]">
@@ -291,7 +291,7 @@ export function ListingDefaults({
           />
         </Field>
       </div>
-      <p className="m-0 mt-3 text-[12.5px] text-ink-60">
+      <p className="m-0 mt-3 text-sm text-ink-soft">
         Made something new on Etsy? The lists refresh when you come back to this tab.
       </p>
     </Panel>
@@ -363,7 +363,7 @@ function Field({
         </span>
         {create && (
           <a
-            className="inline-flex items-center gap-[4px] text-[12.5px] font-semibold whitespace-nowrap text-accent-700 no-underline hover:underline"
+            className="inline-flex items-center gap-[4px] text-sm font-semibold whitespace-nowrap text-accent-700 no-underline hover:underline"
             href={CREATE_LINKS[create].href}
             target="_blank"
             rel="noopener noreferrer"
@@ -373,7 +373,7 @@ function Field({
         )}
       </span>
       {children}
-      {error && <p className="text-[12.5px] text-danger">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   );
 }
@@ -427,17 +427,17 @@ function ListField({
     <Field label={label} field={field} info={info} error={fieldErrors[field]} create={field}>
       <DraftSelect label={label} options={options} disabled={locked || !available} draft={draft} />
       {available && missing && (
-        <span className="flex items-center gap-[4px] text-[12px] text-danger-700">
+        <span className="flex items-center gap-[4px] text-sm text-danger-700">
           <WarningIcon size={12} weight="bold" /> {savedLabel} is not in the list {where} returned.
           It stays saved until you choose another.
         </span>
       )}
       {available && found && found.value !== saved && (
-        <span className="mt-[5px] inline-flex items-center gap-[5px] text-[12.5px] font-semibold text-accent-2-700">
+        <span className="mt-[5px] inline-flex items-center gap-[5px] text-sm font-semibold text-accent-2-700">
           <SparkleIcon size={13} weight="fill" /> New from {where}: {found.label}
           <button
             type="button"
-            className="ml-[6px] cursor-pointer rounded-pill px-[8px] py-0 font-[inherit] text-[12px] leading-[inherit] [font-weight:inherit] text-inherit [background:none] [border:1px_solid_currentColor]"
+            className="ml-[6px] cursor-pointer rounded-pill px-[8px] py-0 font-[inherit] text-sm leading-[inherit] [font-weight:inherit] text-inherit [background:none] [border:1px_solid_currentColor]"
             disabled={locked}
             onClick={() => draft.chooseAndSend(found.value, found.label)}
           >

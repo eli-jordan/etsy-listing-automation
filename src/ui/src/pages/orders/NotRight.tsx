@@ -26,7 +26,7 @@ export function NotRightMenu<T extends string>({
     <span className="relative ml-auto inline-block">
       <button
         type="button"
-        className={`${LINK_BASE} text-[12.5px] font-medium text-ink-60`}
+        className={`${LINK_BASE} text-sm font-medium text-ink-soft`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
@@ -46,7 +46,7 @@ export function NotRightMenu<T extends string>({
               key={choice.value}
               type="button"
               role="menuitem"
-              className="flex w-full cursor-pointer items-center gap-[9px] rounded-sm [border:none] [background:transparent] p-[7px_8px] text-left font-body text-[13px] font-semibold text-text no-underline hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
+              className="flex w-full cursor-pointer items-center gap-[9px] rounded-sm [border:none] [background:transparent] p-[7px_8px] text-left font-body text-md font-semibold text-text no-underline hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 onPick(choice.value);
                 setMenu(null);

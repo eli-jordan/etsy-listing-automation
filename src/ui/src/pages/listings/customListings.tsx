@@ -72,13 +72,13 @@ export function OrdersLink({
   return (
     <button
       type="button"
-      className={`btn btn-ghost text-[13px] font-semibold text-accent-700 ${className}`}
+      className={`btn btn-ghost text-md font-semibold text-accent-700 ${className}`}
       aria-label={needs === null ? orders : `${orders} · ${needs}`}
       onClick={() => navigate(`/orders?${new URLSearchParams({ listing }).toString()}`)}
     >
       {orders}
       {needs !== null && (
-        <span className="rounded-pill bg-accent px-[7px] font-body text-[11px] leading-[18px] font-bold text-bg">
+        <span className="rounded-pill bg-accent px-[7px] font-body text-xs leading-[18px] font-bold text-bg">
           {needs}
         </span>
       )}

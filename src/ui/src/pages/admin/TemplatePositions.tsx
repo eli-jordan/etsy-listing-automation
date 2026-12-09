@@ -76,7 +76,7 @@ export function TemplatePositions({
         >
           <div className="grid gap-[2px] font-semibold phone:grid-cols-[auto_minmax(0,1fr)] phone:items-baseline phone:gap-x-2">
             <span>{row.label}</span>
-            <span className="text-[12px] font-normal text-neutral-600">{row.hint}</span>
+            <span className="text-sm font-normal text-neutral-600">{row.hint}</span>
           </div>
           <div className={SLIDER}>
             <span className={SLIDER_VALUE} aria-hidden="true">
@@ -102,7 +102,7 @@ export function TemplatePositions({
       ))}
       <div
         className={
-          changed ? "adm-warn mt-3" : "mt-3 flex items-start gap-2 text-[13px] text-neutral-700"
+          changed ? "adm-warn mt-3" : "mt-3 flex items-start gap-2 text-md text-neutral-700"
         }
         role={changed ? "alert" : undefined}
       >
