@@ -253,6 +253,7 @@
     top: var(--editor-tabs-top);
     z-index: 30;
     display: flex;
+    gap: 0;
     width: 100%;
     height: var(--editor-tabs-h);
     margin-top: var(--space-3);

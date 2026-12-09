@@ -68,7 +68,7 @@ def test_add_two_videos_drag_the_second_and_autosave_the_gallery(
     page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.locator(".tabs .line-tab", has_text="Images").click()
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
 
     # The first video lands at position 2, where Etsy pins the featured one.
     page.get_by_role("button", name="size-guide.mp4").click()
@@ -109,7 +109,7 @@ def test_remove_featured_video_promotes_the_second(
     page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.locator(".tabs .line-tab", has_text="Images").click()
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
     page.get_by_role("button", name="size-guide.mp4").click()
     page.get_by_role("button", name="how-it-fits.mp4").click()
 
