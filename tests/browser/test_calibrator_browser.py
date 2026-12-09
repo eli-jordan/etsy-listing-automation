@@ -313,10 +313,10 @@ class TestTemplateRail:
 
         facts = page.evaluate(
             """() => {
-              const box = document.querySelector('.label-search__box');
-              const pill = box.querySelector('.label-search__pill');
-              const x = pill.querySelector('.label-search__x');
-              const field = box.querySelector('.label-search__field');
+              const field = document.querySelector('[aria-label^="Search templates"]');
+              const box = field.parentElement;
+              const x = box.querySelector('button[aria-label^="Remove"]');
+              const pill = x.parentElement;
               const style = getComputedStyle(box);
               return {
                 box: box.getBoundingClientRect().toJSON(),

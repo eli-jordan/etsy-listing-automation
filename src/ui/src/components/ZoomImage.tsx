@@ -1,7 +1,6 @@
 import { createPortal } from "react-dom";
 import { useState, type ReactNode } from "react";
 import { Lightbox } from "./Lightbox";
-import "./ZoomImage.css";
 
 /** An image that opens full size in the app's Lightbox: `children` is the image as the page
  * shows it, often a thumbnail, and `full` the file the Lightbox shows. */
@@ -23,7 +22,7 @@ export function ZoomImage({
     <>
       <button
         type="button"
-        className={fill ? "zoom-image zoom-image--fill" : "zoom-image"}
+        className={`block flex-none cursor-zoom-in p-0 [border:0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&:hover_img]:brightness-[0.94] ${fill ? "size-full" : ""}`}
         aria-label={`View ${label} full size`}
         title={`View ${label} full size`}
         onClick={() => setOpen(true)}

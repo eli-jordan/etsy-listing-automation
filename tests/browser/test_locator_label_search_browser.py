@@ -167,9 +167,10 @@ def test_the_box_keeps_its_own_styles_over_the_apps_input_and_tag_rules(
     _box(page).click()
     page.get_by_role("option", name="theme:christmas").click()
 
-    box = page.locator(".label-search__box")
+    box = _box(page).locator("xpath=..")
     expect(box).to_have_css("padding-top", "4px")
     expect(box).to_have_css(
         "background-color", page.locator(".loc-tmpl").first.evaluate(_BACKGROUND)
     )
-    expect(page.locator(".label-search__pill")).to_have_css("font-size", "12px")
+    pill = page.get_by_role("button", name="Remove theme:christmas").locator("xpath=..")
+    expect(pill).to_have_css("font-size", "12px")

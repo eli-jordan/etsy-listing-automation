@@ -78,6 +78,22 @@ def _hover(selector: str) -> Action:
     return lambda page: page.locator(selector).first.hover()
 
 
+def _select(label: str, value: str) -> Action:
+    return lambda page: page.get_by_label(label, exact=True).first.select_option(value)
+
+
+def _then(*actions: Action) -> Action:
+    """Each action in turn, each after the screen settles from the last."""
+
+    def act(page: Page) -> None:
+        for i, action in enumerate(actions):
+            if i:
+                _settle(page)
+            action(page)
+
+    return act
+
+
 def _focus_by_tab(presses: int) -> Action:
     def act(page: Page) -> None:
         page.locator("body").click(position={"x": 1, "y": 1})
@@ -150,7 +166,14 @@ def _screens() -> list[Screen]:
         Screen("listing-template-new", "/listing-templates/new"),
         Screen("orders", "/orders", {"messages": _click("tab", "Messages", exact=False)}),
         Screen("order-pick", f"/orders/{orders.PICK}"),
-        Screen("order-revision", f"/orders/{orders.REVISION}"),
+        Screen(
+            "order-revision",
+            f"/orders/{orders.REVISION}",
+            {
+                "mockup-tool": _click("button", "Edit mockup"),
+                "design-tool": _click("button", "Edit design"),
+            },
+        ),
         Screen("order-blocked", f"/orders/{orders.BLOCKED}"),
         Screen("order-printify", f"/orders/{orders.PRINTIFY}"),
         Screen("order-proof-sent", f"/orders/{orders.PROOF_SENT}"),
@@ -182,7 +205,29 @@ def _screens() -> list[Screen]:
         Screen(
             "calibrator",
             "/templates",
-            {"template-sheet": _click("button", "Choose another", exact=False)},
+            {
+                "template-sheet": _click("button", "Choose another", exact=False),
+                "preview": _click("tab", "Preview"),
+                "labels": _click("button", "Add label"),
+                "label-menu": _click("combobox", "Search templates by title or label"),
+                "label-pill": _then(
+                    _click("combobox", "Search templates by title or label"),
+                    lambda page: page.get_by_role("option").first.click(),
+                ),
+                "multiple": _click("button", "colour-chart-01", exact=False),
+                "multiple-preview": _then(
+                    _click("button", "colour-chart-01", exact=False), _click("tab", "Preview")
+                ),
+                # Last: choosing a renderer saves it, and every later load opens on Marigold.
+                "marigold": _select("Renderer", "marigold"),
+                "marigold-info": _then(
+                    _select("Renderer", "marigold"), _click("button", "About", exact=False)
+                ),
+                "marigold-settings": _then(
+                    _select("Renderer", "marigold"),
+                    _click("button", "Advanced settings", exact=False),
+                ),
+            },
         ),
         Screen("deploy", "/listings/take-a-hike/deploy"),
     ]
@@ -214,6 +259,10 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     workspace = Workspace.discover(root_override=workspace_root)
     orders.seed_regular_order(workspace, at=NOW)
     a_listing_template(workspace)
+    # Labels, so the template search has some to offer and the rail some pills to show.
+    chart = workspace_root / "mockup-templates" / "colour-chart-01" / "template.yaml"
+    with chart.open("a", encoding="utf-8") as file:
+        file.write("labels: [theme:christmas, cosy]\n")
     records = BatchRecords(StagingStore(workspace), BatchStore(workspace))
     market = seeded_market()
     queue = AiCoordinator(
