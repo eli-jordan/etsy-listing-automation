@@ -5,7 +5,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from etsy_listings.core.ai.proposals import ProposalStore
-from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.listing_proposals import (
     ProposalResolution,
     read_proposal,
@@ -17,6 +16,7 @@ from etsy_listings.core.application.refusals import (
 )
 from etsy_listings.core.market import snapshot as market_snapshot
 from etsy_listings.core.market.snapshot import MarketSnapshot
+from etsy_listings.server.api import app_state
 from etsy_listings.server.api.listings import Target
 from etsy_listings.server.api.listings import target as listing_target
 from etsy_listings.server.api.schemas import (
@@ -29,8 +29,7 @@ router = APIRouter(prefix="/api/listings", tags=["ai-seo"])
 
 
 def _proposals(request: Request) -> ProposalStore:
-    store: ProposalStore = request.app.state.proposal_store
-    return store
+    return app_state.services(request).proposal_store
 
 
 @router.get("/{name}/ai-seo/readiness", response_model=SeoReadinessResponse)
@@ -43,7 +42,7 @@ def get_seo_readiness(
     empty, so this is ``POST /api/ai/runs`` with ``draft_brief=true``. A lit
     button is one the server will not refuse. Read-only.
     """
-    ai: AiCoordinator = request.app.state.ai
+    ai = app_state.services(request).ai
     refused = ai.blocked(target.name)
     has_design = ai.design_ready(target.name)
     if refused is None:

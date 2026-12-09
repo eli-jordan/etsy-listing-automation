@@ -32,6 +32,7 @@ from etsy_listings.core.application.simulator.workspace_copy import read_record
 from etsy_listings.core.orders.transitions import Deadline
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import from_object
 
 DEADLINES_JOB = "deadlines"
 PAGE_PATHS = (
@@ -53,7 +54,7 @@ class SimulatorMode:
 
 
 def _mode(request: Request) -> SimulatorMode:
-    mode = app_state.simulator(request)
+    mode = app_state.services(request).simulator
     if mode is None:
         raise HTTPException(status_code=404, detail="This server isn't a buyer simulator.")
     return mode
@@ -76,7 +77,7 @@ class AppConfig(BaseModel):
 def app_config(request: Request) -> AppConfig:
     """What the web UI needs to know about the server it runs on. A simulator's Etsy links
     point at the address the page was opened on, so a phone on the network follows them."""
-    mode = app_state.simulator(request)
+    mode = app_state.services(request).simulator
     if mode is None:
         return AppConfig(etsy_url=ETSY_URL, simulator=False)
     return AppConfig(etsy_url=str(request.base_url).rstrip("/"), simulator=True)
@@ -182,7 +183,7 @@ def _state(request: Request) -> SimulatorState:
 def simulator_controls(request: Request) -> Controls:
     """The fakes a tester's order controls act on."""
     workspace = app_state.workspace(request)
-    clients = app_state.clients(request)
+    clients = app_state.services(request).clients
     orders = clients.printify_orders(workspace)
     receipts = clients.etsy_receipts(workspace.root)
     if not isinstance(orders, StoredPrintifyOrderClient) or not isinstance(
@@ -195,7 +196,7 @@ def simulator_controls(request: Request) -> Controls:
 def _order(view: conversations.OrderView | None) -> OrderState | None:
     if view is None:
         return None
-    return OrderState(status=view.status, reminder=view.reminder, print_anyway=view.print_anyway)
+    return from_object(OrderState, view)
 
 
 @router.get("", responses=refusals(_NOT_SIMULATOR))
@@ -210,11 +211,9 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
         status = shown.get(c.receipt)
         last = c.messages[-1] if c.messages else None
         rows.append(
-            ConversationSummary(
-                receipt=c.receipt,
-                buyer=c.buyer,
-                place=c.place,
-                unread=c.unread,
+            from_object(
+                ConversationSummary,
+                c,
                 last_message=last.text if last else c.checkout_note,
                 last_sender=last.sender if last else None,
                 last_at=last.at if last else c.created_at,
@@ -235,21 +234,12 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
 def listings(request: Request, _mode: Mode) -> list[SimListing]:
     """The deployed listings a fake buyer can buy, custom and stock."""
     return [
-        SimListing(
-            name=listing.name,
-            title=listing.title,
-            custom=listing.custom,
+        from_object(
+            SimListing,
+            listing,
             variants=[SimVariant(colour=v.colour, size=v.size) for v in listing.variants],
             questions=[
-                SimQuestion(
-                    id=q.id,
-                    type=q.type,
-                    label=q.label,
-                    required=q.required,
-                    options=list(q.options),
-                    max_length=q.max_length,
-                )
-                for q in listing.questions
+                from_object(SimQuestion, q, options=list(q.options)) for q in listing.questions
             ],
         )
         for listing in shop.shop_listings(app_state.workspace(request))
@@ -305,7 +295,7 @@ async def purchase(  # noqa: PLR0913 -- the checkout form's fields
     if not custom:
         await run_in_threadpool(add_stock_order, simulator_controls(request), receipt)
     jobs = [RECEIPTS_JOB, *(["print_files"] if custom and skip_design else []), FOLLOW_UPS_JOB]
-    known = app_state.scheduler(request).job_names
+    known = app_state.services(request).scheduler.job_names
     taken_in = all([await run_in_threadpool(_run, request, job) for job in jobs if job in known])
     return Purchased(receipt=receipt, taken_in=taken_in)
 
@@ -325,24 +315,15 @@ def conversation(request: Request, receipt: int, _mode: Mode) -> ConversationDet
     if found is None:
         raise conversations.NoConversationError(receipt)
     c = found.conversation
-    return ConversationDetail(
-        receipt=c.receipt,
-        buyer=c.buyer,
-        place=c.place,
-        unread=c.unread,
-        checkout_note=c.checkout_note,
-        created_at=c.created_at,
-        messages=[_message(m) for m in c.messages],
-        order=_order(found.order),
+    return from_object(
+        ConversationDetail, c, messages=[_message(m) for m in c.messages], order=_order(found.order)
     )
 
 
 def _message(message: SimMessage) -> SimMessageOut:
-    return SimMessageOut(
-        id=message.id,
-        sender=message.sender,
-        text=message.text,
-        at=message.at,
+    return from_object(
+        SimMessageOut,
+        message,
         files=[SimFile(name=name, url=f"{UPLOADS_PATH}{name}") for name in message.files],
     )
 
@@ -397,7 +378,7 @@ def skip_deadline(request: Request, receipt: int, _mode: Mode) -> DeadlineSkippe
 
 
 def _run(request: Request, job: str) -> bool:
-    scheduler = app_state.scheduler(request)
+    scheduler = app_state.services(request).scheduler
     return job in scheduler.job_names and scheduler.run_now(job)
 
 

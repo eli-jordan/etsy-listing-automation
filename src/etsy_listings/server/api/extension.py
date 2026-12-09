@@ -39,6 +39,7 @@ from etsy_listings.server.api.schemas import (
     NeedsYouOrder,
     StaleBuild,
     StaleExtension,
+    from_object,
 )
 
 VERSION_HEADER = "X-Extension-Version"
@@ -50,7 +51,7 @@ def _same_build(
     request: Request,
     stamp: Annotated[str | None, Header(alias=VERSION_HEADER)] = None,
 ) -> None:
-    expected = built_version(app_state.extension_dir(request))
+    expected = built_version(app_state.services(request).extension_dir)
     if expected is not None and stamp != expected:
         stale = StaleBuild(message=STALE, expected=expected, got=stamp)
         raise HTTPException(status_code=409, detail=stale.model_dump())
@@ -68,7 +69,7 @@ checked = APIRouter(
 @router.get("/version")
 def extension_version(request: Request) -> ExtensionVersion:
     """The built extension's stamp, which the extension reloads itself to match."""
-    return ExtensionVersion(version=built_version(app_state.extension_dir(request)))
+    return ExtensionVersion(version=built_version(app_state.services(request).extension_dir))
 
 
 @checked.post("/health")
@@ -77,7 +78,7 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
     return report_health(
         app_state.workspace(request),
         report,
-        version=built_version(app_state.extension_dir(request)),
+        version=built_version(app_state.services(request).extension_dir),
         at=_now(),
     )
 
@@ -117,17 +118,11 @@ def extension_order(
     shown = panel.panel(workspace, receipt, message, now=_now())
     if shown is None:
         raise HTTPException(status_code=404, detail=_NO_RECORD)
-    return ExtensionOrder(
-        receipt=shown.receipt,
-        status=shown.status,
-        label=shown.label,
-        group=shown.group,
-        next=shown.next,
+    return from_object(
+        ExtensionOrder,
+        shown,
         order_url=f"/orders/{shown.receipt}",
-        state=shown.state,
-        message=shown.message,
         attachments=_attachments(workspace, shown.proof) if shown.proof else [],
-        reply=shown.reply,
     )
 
 
