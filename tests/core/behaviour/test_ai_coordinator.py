@@ -165,6 +165,35 @@ def test_an_unready_listing_is_refused_with_the_rule_that_failed(
     assert ai.registry.latest(LISTING) is None
 
 
+@pytest.mark.parametrize(
+    ("source", "key"),
+    [
+        (b"ai:\n  step_limit_minutes: 99\n", "ai.step_limit_minutes"),
+        (b"ai:\n  run_limit_minutes: 5\n", "ai.run_limit_minutes"),
+        (b"ai:\n  providers: []\n", "ai.providers"),
+        (b"ai: [\n", "not valid YAML"),
+    ],
+)
+def test_invalid_settings_refuse_a_run_and_block_batches_naming_the_key(
+    ai: AiCoordinator, workspace: Workspace, provider: ChainProvider, source: bytes, key: str
+) -> None:
+    workspace.settings_file().write_bytes(source)
+
+    with pytest.raises(AiNotReadyError) as refused:
+        ai.start_run(LISTING, draft_brief=True)
+
+    assert key in str(refused.value)
+    assert "settings.yaml" in str(refused.value)
+    assert str(ai.blocked(LISTING)) == str(refused.value)
+    blocked = ai.queue.blocked()
+    assert blocked is not None
+    assert key in blocked.message
+    assert "staging is kept" in blocked.remedy
+    assert ai.registry.latest(LISTING) is None
+    assert provider.calls == []
+    assert workspace.settings_file().read_bytes() == source
+
+
 # ---------------------------------------------------------------- batches
 
 
