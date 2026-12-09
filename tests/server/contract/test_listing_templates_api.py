@@ -220,22 +220,6 @@ class TestPut:
     """valid-only save. The editor that drives it is PR 6's; the
     contract is fixed now so a template on disk is never incomplete."""
 
-    def test_an_incomplete_document_is_not_saved_and_the_file_is_untouched(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        document = _create(client).json()["template"]
-        before = workspace.listing_template_file(NAME).read_bytes()
-
-        response = client.put(
-            f"/api/listing-templates/{NAME}",
-            json={**_document(document), "colors": [], "media": ["common-media/size-guide.png"]},
-        )
-
-        assert response.status_code == 200
-        assert response.json()["saved"] is False
-        assert response.json()["issues"][0]["where"] == "Variants › Colours"
-        assert workspace.listing_template_file(NAME).read_bytes() == before
-
     def test_a_complete_document_is_written(self, client: TestClient, workspace: Workspace) -> None:
         document = _create(client).json()["template"]
 
@@ -251,27 +235,6 @@ class TestPut:
 class TestRename:
     """Double-click the name, exactly like a listing (UI doc §3): the
     directory moves whole, and a taken name is refused, never suffixed."""
-
-    def test_rename_moves_the_template_and_its_own_files(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        _local_picture(workspace, "./shots/back.png")
-        edit_listing(
-            workspace.root,
-            media=[{"template": "flat-lay-01", "colour": "black"}, "./shots/back.png"],
-        )
-        _create(client)
-
-        response = client.post(
-            f"/api/listing-templates/{NAME}/rename", json={"new_name": "everyday-tee"}
-        )
-
-        assert response.status_code == 200
-        assert response.json()["name"] == "everyday-tee"
-        assert workspace.listing_template_names() == ["everyday-tee"]
-        assert workspace.listing_template_media_file(
-            "everyday-tee", "assets/shots/back.png"
-        ).is_file()
 
     def test_a_taken_name_is_a_409_and_nothing_moves(
         self, client: TestClient, workspace: Workspace

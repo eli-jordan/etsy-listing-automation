@@ -2,8 +2,9 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
+import { fakeApi, refusal } from "../test/api";
 import type { NextCard, CustomOrderPage as Page } from "../api/orders";
-import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import { renderAt } from "../test/router";
 import { OrderPage } from "./OrderPage";
@@ -125,17 +126,18 @@ describe("the Next card", () => {
       { status: "extra_revision_requested", revisions_used: 3 },
     );
     const back = withCard({ title: "The design agent is working", make_anyway: false });
-    const make = vi
-      .spyOn(ordersApi, "makeExtraRevision")
-      .mockResolvedValue({ kind: "done", page: back });
-    renderOrderPage(extra);
+    const server = renderOrderPage(extra).on(
+      "POST",
+      "/api/orders/{receipt}/extra-revision",
+      () => back,
+    );
 
     const card = await screen.findByRole("region", { name: "Next step" });
     expect(within(card).getByRole("button", { name: "Reply with price" })).toBeEnabled();
     await userEvent.click(within(card).getByRole("button", { name: "Make it anyway" }));
 
     // The server starts the edit on the stored change notes, as an automatic revision does.
-    expect(make).toHaveBeenCalledWith(RECEIPT);
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/extra-revision`)).toHaveLength(1);
     expect(
       await screen.findByRole("heading", { name: "The design agent is working" }),
     ).toBeInTheDocument();
@@ -247,12 +249,11 @@ describe("the Next card", () => {
       title: "Checking the photo",
       primary: { label: "Generating…", does: "wait" },
     });
-    const retry = vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({ kind: "done", page: back });
-    renderOrderPage(blocked);
+    const server = renderOrderPage(blocked).on("POST", "/api/orders/{receipt}/retry", () => back);
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
 
-    expect(retry).toHaveBeenCalledWith(RECEIPT);
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/retry`)).toHaveLength(1);
     expect(await screen.findByRole("heading", { name: "Checking the photo" })).toBeInTheDocument();
   });
 
@@ -268,51 +269,44 @@ describe("the Next card", () => {
       { status: "blocked" },
     );
     const back = withCard({ title: "Creating the Printify order", print_file: null });
-    const supply = vi
-      .spyOn(ordersApi, "supplyPrintFile")
-      .mockResolvedValue({ kind: "refused", message: "still too small" });
-    const session = vi
-      .spyOn(ordersApi, "startPrintFileRun")
-      .mockResolvedValue({ kind: "done", page: blocked });
-    const anyway = vi
-      .spyOn(ordersApi, "printAnyway")
-      .mockResolvedValue({ kind: "done", page: back });
-    renderOrderPage(blocked);
+    const server = renderOrderPage(blocked)
+      .on("POST", "/api/orders/{receipt}/print-file", () => refusal(422, "still too small"))
+      .on("POST", "/api/orders/{receipt}/print-file-run", () => blocked)
+      .on("POST", "/api/orders/{receipt}/print-anyway", () => back);
+    const anyway = () => server.sent("POST", `/api/orders/${RECEIPT}/print-anyway`);
 
     const file = new File(["png"], "print.png", { type: "image/png" });
     await userEvent.upload(await screen.findByLabelText("Print file"), file);
-    expect(supply).toHaveBeenCalledWith(RECEIPT, file);
     expect(await screen.findByRole("alert")).toHaveTextContent("still too small");
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/print-file`)).toHaveLength(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Fix with an agent" }));
-    expect(session).toHaveBeenCalledWith(RECEIPT);
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/print-file-run`)).toHaveLength(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Print anyway" }));
     const dialog = await screen.findByRole("dialog", { name: "Print the file anyway?" });
     expect(within(dialog).getByText(problem)).toBeInTheDocument();
-    expect(anyway).not.toHaveBeenCalled();
+    expect(anyway()).toHaveLength(0);
     await userEvent.click(within(dialog).getByRole("button", { name: "Print anyway" }));
 
-    expect(anyway).toHaveBeenCalledWith(RECEIPT);
+    expect(anyway()).toHaveLength(1);
     expect(
       await screen.findByRole("heading", { name: "Creating the Printify order" }),
     ).toBeInTheDocument();
   });
 
   it("says why a retry was refused", async () => {
-    vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({
-      kind: "refused",
-      message: "order 4271093384 isn't blocked",
-    });
-    renderOrderPage(
+    const server = renderOrderPage(
       withCard({ title: "Start T3 Code", primary: { label: "Retry now", does: "retry" } }),
+    ).on("POST", "/api/orders/{receipt}/retry", () =>
+      refusal(409, "order 4271093384 isn't blocked"),
     );
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("isn't blocked");
     // A refusal means the page was out of date: it loads the order again.
-    await waitFor(() => expect(ordersApi.getOrder).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(orderLoads(server, RECEIPT)).toBe(2));
   });
 
   it("finishes a design run that carried on in its T3 thread after asking", async () => {
@@ -329,14 +323,19 @@ describe("the Next card", () => {
       versions: ["v1"],
       messages: [],
     };
-    const finish = vi
-      .spyOn(ordersApi, "finishDesignRun")
-      .mockResolvedValue({ kind: "done", page: orderPage() });
-    renderOrderPage(orderPage({}, { runs: [run] }));
+    const server = renderOrderPage(orderPage({}, { runs: [run] })).on(
+      "POST",
+      "/api/orders/{receipt}/runs/{run}/finish",
+      () => orderPage(),
+    );
 
     await userEvent.click(await screen.findByRole("button", { name: "Finish the run" }));
 
-    expect(finish).toHaveBeenCalledWith(RECEIPT, `${RECEIPT}-2`);
+    await waitFor(() =>
+      expect(server.sent("POST", `/api/orders/${RECEIPT}/runs/${RECEIPT}-2/finish`)).toHaveLength(
+        1,
+      ),
+    );
   });
 });
 
@@ -378,14 +377,17 @@ describe("design and versions", () => {
 
   it("makes a picked version current while picking a proof", async () => {
     const picked = orderPage({ current_version: "v2" });
-    const pick = vi
-      .spyOn(ordersApi, "pickVersion")
-      .mockResolvedValue({ kind: "done", page: picked });
-    renderOrderPage();
+    const server = renderOrderPage().on(
+      "POST",
+      "/api/orders/{receipt}/current-version",
+      () => picked,
+    );
 
     await userEvent.click(await screen.findByRole("radio", { name: /Candidate B/ }));
 
-    expect(pick).toHaveBeenCalledWith(RECEIPT, "v2");
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/current-version`)[0]?.body).toEqual({
+      version: "v2",
+    });
     expect(await screen.findByRole("img", { name: "Candidate B" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Candidate B/ })).toBeChecked();
   });
@@ -745,16 +747,16 @@ describe("live updates", () => {
   });
 
   it("loads the order again when the window regains focus", async () => {
-    renderOrderPage();
+    const server = renderOrderPage();
     await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
 
     act(() => void window.dispatchEvent(new Event("focus")));
 
-    await waitFor(() => expect(ordersApi.getOrder).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(orderLoads(server, RECEIPT)).toBe(2));
   });
 
   it("updates the page when the order's status changes", async () => {
-    renderOrderPage();
+    const server = renderOrderPage();
     await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
     const sent = orderPage(
       { status: "proof_sent" },
@@ -768,7 +770,7 @@ describe("live updates", () => {
         }),
       },
     );
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(sent);
+    answerOrder(server, sent);
 
     act(() => {
       stream.current?.onEvent({
@@ -785,9 +787,7 @@ describe("live updates", () => {
 });
 
 it("says when the order cannot be loaded", async () => {
-  vi.mocked(ordersApi.getOrder).mockRejectedValue(
-    new ordersApi.OrdersApiError("No such custom order"),
-  );
+  fakeApi().on("GET", "/api/orders/{receipt}", () => refusal(404, "No such custom order"));
   renderAt("/orders/1", { "/orders/:receipt": <OrderPage /> });
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No such custom order");

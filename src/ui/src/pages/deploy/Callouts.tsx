@@ -1,4 +1,5 @@
 import type { Comparison, DriftedField } from "./comparison";
+import { FOCUS_RING } from "./ui";
 import { stageBlocked, stageWillRun, type PlanDTO } from "../../types";
 
 function OkIcon() {
@@ -63,20 +64,23 @@ function DriftWarning({
   const count = drifted.length;
 
   return (
-    <div className="dv-callout dv-callout--drift dv-drift-strip" role="status">
+    <div
+      className="dv-callout dv-callout--drift items-center [&_.dv-callout\_\_icon]:mt-0 [@media(max-width:820px)]:flex-wrap"
+      role="status"
+    >
       <DriftIcon />
-      <div className="dv-drift-strip__text">
+      <div className="min-w-0 flex-1 [@media(max-width:820px)]:basis-[calc(100%-30px)]">
         <strong>This listing has drifted from what&rsquo;s {where}.</strong> {count}{" "}
         {count === 1 ? "field" : "fields"} changed there since your last apply. Apply will set{" "}
         {count === 1 ? "it" : "them"} back.
       </div>
       {onReveal && (
-        <div className="dv-drift-strip__links">
+        <div className="flex flex-wrap justify-end gap-[6px] [@media(max-width:820px)]:basis-full [@media(max-width:820px)]:justify-start">
           {drifted.map((field) => (
             <button
               key={field.key}
               type="button"
-              className="dv-drift-link"
+              className={`cursor-pointer rounded-pill border border-accent-300 [background:var(--color-neutral-100)] px-[10px] py-[3px] font-[inherit] text-sm leading-[inherit] font-semibold [font-variant:inherit] whitespace-nowrap text-accent-800 hover:[background:var(--color-accent-200)] ${FOCUS_RING}`}
               onClick={() => onReveal(field)}
             >
               {field.label}
@@ -181,7 +185,7 @@ export function Callouts({
   }
 
   return (
-    <div className="dv-stack">
+    <div className="grid gap-[14px]">
       {hasWork ? (
         <div className="flex flex-wrap gap-y-[10px] gap-x-[20px] items-center [&_h2]:text-lg [&_h2]:m-0">
           <h2>Apply will change what buyers see</h2>
@@ -208,7 +212,7 @@ export function Callouts({
               <div className="dv-callout__remedy">{lines.slice(1).join(" ")}</div>
             )}
             {lines[0] === DELETED_ON_ETSY && onRelink && (
-              <div className="dv-callout__actions">
+              <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="btn btn-primary"

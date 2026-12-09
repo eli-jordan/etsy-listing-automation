@@ -10,7 +10,7 @@ import type {
   RunningBackup,
 } from "../../../api/backup";
 import type { BackupsOn } from "../../../shell/backupAttention";
-import { timeAgo } from "../../editor/timeAgo";
+import { timeAgo } from "../../../components/ui/timeAgo";
 
 export type SubmitFailure = string | null;
 

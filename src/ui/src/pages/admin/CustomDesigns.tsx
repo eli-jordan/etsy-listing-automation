@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getProviderBalances } from "../../api/providerBalances";
-import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
+import { client, dataOf } from "../../api/client";
+import type { T3ProjectStatus } from "../../types";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { useData } from "../../shell/query";
 import { AgentTab, type T3State } from "./CustomDesignsAgent";
@@ -19,7 +19,8 @@ type Changes = Record<string, unknown>;
 type Tab = "orders" | "agent";
 
 /** The providers' balances, or `null` when they can't be read. */
-const loadBalances = () => getProviderBalances().catch(() => null);
+const loadBalances = () =>
+  dataOf(client.GET("/api/admin/settings/provider-balances")).catch(() => null);
 
 function useT3Project() {
   const [state, setState] = useState<T3State>({ kind: "checking" });
@@ -33,10 +34,10 @@ function useT3Project() {
         }),
     );
   }, []);
-  useEffect(() => shown(getT3ProjectStatus()), [shown]);
+  useEffect(() => shown(dataOf(client.GET("/api/admin/settings/t3-project"))), [shown]);
   const setUp = () => {
     setState((now) => (now.kind === "shown" ? { ...now, busy: true } : now));
-    shown(setUpT3Project());
+    shown(dataOf(client.POST("/api/admin/settings/t3-project/set-up")));
   };
   return { state, setUp };
 }

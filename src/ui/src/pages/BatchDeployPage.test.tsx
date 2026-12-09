@@ -3,11 +3,9 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as batchesApi from "../api/batches";
 import type { BatchDetail } from "../api/batches";
 import * as listingsApi from "../api/listings";
 import type { ListingDetail } from "../types";
-import * as runsApi from "../api/runs";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
 import type {
@@ -35,7 +33,14 @@ import {
 import * as runStreamModule from "./deploy/runStream";
 import { listingSummary } from "../test/listings";
 import { renderAt } from "../test/router";
+import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import { BatchDeployPage } from "./BatchDeployPage";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function summary(name: string): ListingSummary {
   return listingSummary({
@@ -153,19 +158,19 @@ function applyRun(
   });
 }
 
-/** `getRun` answers each run by its id, the first for any other; `listListings` names `listings`. */
-function serve(runs: RunDetail[], listings: string[] = []) {
-  vi.spyOn(runsApi, "getRun").mockImplementation(
-    async (id) => runs.find((r) => r.id === id) ?? (runs[0] as RunDetail),
+/** The server answers each run by its id, the first for any other; `listListings` names
+ * `listings`. */
+function serve(details: RunDetail[], listings: string[] = []) {
+  runs.get.mockImplementation(
+    async (id) => details.find((r) => r.id === id) ?? (details[0] as RunDetail),
   );
   vi.spyOn(listingsApi, "listListings").mockResolvedValue(listings.map(summary));
 }
 
 function planCreated(overrides: RunSummaryOverrides = {}) {
-  return vi.spyOn(runsApi, "createRun").mockResolvedValue({
-    kind: "created",
-    run: makeRunSummary({ id: "plan-2", scope: "workspace", phase: "queued", ...overrides }),
-  });
+  return runs.create.mockResolvedValue(
+    makeRunSummary({ id: "plan-2", scope: "workspace", phase: "queued", ...overrides }),
+  );
 }
 
 function renderPage(path = "/listings/deploy/batch-1", more: Record<string, ReactElement> = {}) {
@@ -194,16 +199,20 @@ function streamStub() {
 
 async function expectPlannedAgain(scope: Record<string, unknown> = { scope: "workspace" }) {
   await waitFor(() =>
-    expect(runsApi.createRun).toHaveBeenCalledWith({ kind: "plan", ...scope, publish: false }),
+    expect(runs.create).toHaveBeenCalledWith({ kind: "plan", ...scope, publish: false }),
   );
 }
+
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
+});
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("BatchDeployPage", () => {
-  beforeEach(() => {
-    vi.spyOn(runsApi, "markRunSeen").mockResolvedValue(undefined);
-  });
+  beforeEach(() => {});
 
   it("replays a completed workspace plan as the authoritative review", async () => {
     serve(
@@ -226,7 +235,7 @@ describe("BatchDeployPage", () => {
     expect(screen.getByRole("button", { name: /take-a-hike: 1 stage/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Apply 1 listing/ })).not.toBeDisabled();
     expect(streams).toHaveLength(0);
-    await waitFor(() => expect(runsApi.markRunSeen).toHaveBeenCalledWith("batch-1"));
+    await waitFor(() => expect(runs.seen).toHaveBeenCalledWith("batch-1"));
   });
 
   it("reattaches an in-progress run after loading its recorded events", async () => {
@@ -295,7 +304,7 @@ describe("BatchDeployPage", () => {
       applied("applying"),
     );
     serve([reviewed, apply], ["alpha", "bravo"]);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "created", run: apply });
+    runs.create.mockResolvedValue(apply);
     streamStub();
 
     renderAt("/listings/deploy/plan-1", {
@@ -313,7 +322,7 @@ describe("BatchDeployPage", () => {
     await userEvent.click(applyButton);
 
     await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
+      expect(runs.create).toHaveBeenCalledWith({
         kind: "apply",
         scope: "workspace",
         listings: ["alpha", "bravo"],
@@ -322,7 +331,7 @@ describe("BatchDeployPage", () => {
         publish: false,
       }),
     );
-    await waitFor(() => expect(runsApi.getRun).toHaveBeenCalledWith("apply-1"));
+    await waitFor(() => expect(runs.get).toHaveBeenCalledWith("apply-1"));
     expect(screen.getByTestId("location")).toHaveTextContent("/listings/deploy/apply-1");
     expect(document.querySelector("dialog")).toHaveAttribute("aria-hidden", "true");
   });
@@ -344,8 +353,8 @@ describe("BatchDeployPage", () => {
 
   it("reviews a listing batch's run on the same page, applying and planning again by batch", async () => {
     serve([review([plan({ listing: "alpha" })], { scope: "batch", batch_id: "b1" })], ["alpha"]);
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
-    const create = vi.spyOn(runsApi, "createRun").mockRejectedValue(new Error("refused"));
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    const create = runs.create.mockRejectedValue(new Error("refused"));
 
     renderPage("/listings/deploy/plan-1", { "/batches/:id": <p>batch page</p> });
 
@@ -380,7 +389,7 @@ describe("BatchDeployPage", () => {
       ],
       ["take-a-hike"],
     );
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
     planCreated({ scope: "batch", batch_id: "b1" });
 
     renderPage();
@@ -427,9 +436,9 @@ describe("BatchDeployPage", () => {
     expect(screen.getByText(/1 listing failed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
     await waitFor(() => expect(listingsApi.listListings).toHaveBeenCalledTimes(2));
-    expect(runsApi.markRunSeen).not.toHaveBeenCalledWith("apply-1");
+    expect(runs.seen).not.toHaveBeenCalledWith("apply-1");
     await clock.advance(MARK_SEEN_GRACE_MS);
-    expect(runsApi.markRunSeen).toHaveBeenCalledWith("apply-1");
+    expect(runs.seen).toHaveBeenCalledWith("apply-1");
 
     await clock.user.click(screen.getByRole("button", { name: "Plan again" }));
     await expectPlannedAgain();
@@ -494,7 +503,7 @@ describe("BatchDeployPage", () => {
   it("leaves an apply without cancelling it", async () => {
     const reviewed = review([]);
     serve([reviewed, applyRun("applying", reviewed, phaseDelta("applying"), applied("applying"))]);
-    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(false);
+    const cancel = runs.cancel.mockResolvedValue(false);
     streamStub();
 
     renderPage("/listings/deploy/apply-1");
@@ -521,7 +530,7 @@ describe("BatchDeployPage", () => {
     await screen.findByText("listings page");
     await clock.advance(MARK_SEEN_GRACE_MS);
 
-    expect(runsApi.markRunSeen).not.toHaveBeenCalledWith("apply-1");
+    expect(runs.seen).not.toHaveBeenCalledWith("apply-1");
   });
 
   it("drops an apply run left while it was still loading", async () => {
@@ -530,9 +539,7 @@ describe("BatchDeployPage", () => {
       releaseApply = resolve;
     });
     const next = review([plan()], { id: "batch-2" });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "apply-1" ? slowApply : next,
-    );
+    runs.get.mockImplementation(async (id) => (id === "apply-1" ? slowApply : next));
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
     const opened = vi.spyOn(runStreamModule, "openRunStream").mockReturnValue({ close: vi.fn() });
 
@@ -550,7 +557,7 @@ describe("BatchDeployPage", () => {
       <GoToNextRun />,
     );
 
-    await waitFor(() => expect(runsApi.getRun).toHaveBeenCalledWith("apply-1"));
+    await waitFor(() => expect(runs.get).toHaveBeenCalledWith("apply-1"));
     await userEvent.click(screen.getByRole("button", { name: "next run" }));
     expect(await screen.findByRole("heading", { name: "Review all changes" })).toBeInTheDocument();
 
@@ -572,9 +579,7 @@ describe("BatchDeployPage", () => {
   }
 
   it("opts in to publishing without planning again, naming what goes live", async () => {
-    const create = vi
-      .spyOn(runsApi, "createRun")
-      .mockResolvedValue({ kind: "created", run: run({ id: "apply-1", kind: "apply" }) });
+    const create = runs.create.mockResolvedValue(run({ id: "apply-1", kind: "apply" }));
     renderReview(
       [
         plan({ listing: "alpha", is_live: false, publishable: true }),
@@ -643,9 +648,7 @@ describe("BatchDeployPage", () => {
 describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
   const PATH = "/listings/deploy/plan-1?listing=take-a-hike";
 
-  beforeEach(() => {
-    vi.spyOn(runsApi, "markRunSeen").mockResolvedValue(undefined);
-  });
+  beforeEach(() => {});
 
   function WhereAmI() {
     const location = useLocation();
@@ -695,9 +698,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     const reviewed = listingReview();
     const apply = listingApply("applying", reviewed, phaseDelta("applying"), applied("applying"));
     serve([reviewed, apply], ["take-a-hike"]);
-    const create = vi
-      .spyOn(runsApi, "createRun")
-      .mockResolvedValue({ kind: "created", run: apply });
+    const create = runs.create.mockResolvedValue(apply);
     streamStub();
 
     renderListing();
@@ -731,7 +732,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
         phaseDelta("queued"),
       ),
     ]);
-    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
+    const cancel = runs.cancel.mockResolvedValue(true);
     streamStub();
 
     renderListing();
@@ -746,13 +747,13 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
   it("waits for an Apply click to register its run before leaving", async () => {
     const reviewed = listingReview();
     serve([reviewed], ["take-a-hike"]);
-    let created: (value: Awaited<ReturnType<typeof runsApi.createRun>>) => void = () => {};
-    vi.spyOn(runsApi, "createRun").mockReturnValue(
+    let created: (value: Awaited<ReturnType<typeof runs.create>>) => void = () => {};
+    runs.create.mockReturnValue(
       new Promise((resolve) => {
         created = resolve;
       }),
     );
-    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
+    const cancel = runs.cancel.mockResolvedValue(true);
     streamStub();
 
     renderListing();
@@ -760,16 +761,14 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     await userEvent.click(screen.getByRole("button", { name: "← Back to editor" }));
     expect(screen.queryByText("editor page")).toBeNull();
 
-    created({ kind: "created", run: makeRunSummary({ id: "apply-1", kind: "apply" }) });
+    created(makeRunSummary({ id: "apply-1", kind: "apply" }));
     expect(await screen.findByText("editor page")).toBeInTheDocument();
     expect(cancel).not.toHaveBeenCalled();
   });
 
   it("plans again from the drawer, following a run already holding the listing", async () => {
     serve([listingReview()], ["take-a-hike"]);
-    const create = vi
-      .spyOn(runsApi, "createRun")
-      .mockResolvedValue({ kind: "conflict", activeRun: "plan-9" });
+    const create = runs.create.mockResolvedValue(conflict("plan-9"));
     streamStub();
 
     renderListing();
@@ -838,7 +837,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     });
     serve([listingReview(moved)], ["take-a-hike"]);
     vi.spyOn(listingsApi, "patchListing").mockRejectedValue(new Error("no"));
-    const create = vi.spyOn(runsApi, "createRun");
+    const create = runs.create;
     streamStub();
 
     renderListing();
@@ -895,7 +894,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
 
   it("says so in the drawer when an apply cannot be started", async () => {
     serve([listingReview()], ["take-a-hike"]);
-    vi.spyOn(runsApi, "createRun").mockRejectedValue(new Error("refused"));
+    runs.create.mockRejectedValue(new Error("refused"));
     streamStub();
 
     renderListing();
@@ -972,6 +971,6 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     errors[0]?.(new Error("dropped"));
 
     await waitFor(() => expect(errors).toHaveLength(2));
-    expect(runsApi.getRun).toHaveBeenCalledTimes(2);
+    expect(runs.get).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,14 +1,11 @@
 """The listing editor's design switch through the built SPA: *One design file* / *Designed per
 order* over the design section of every listing, the Customisation tab coming and going with
 it, the dialog that keeps the setup when it goes off, the switch locked once the listing
-deployed as its kind, and the Variants preview printing a sample's proof. The `capture`
-journey only writes review screenshots at 1280x800 and on a phone, as `design-switch-*.png`
-in `CUSTOM_ORDERS_SCREENSHOT_DIR`, so it is opt-in: `uv run pytest -m capture`."""
+deployed as its kind, and the Variants preview printing a sample's proof."""
 
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -19,8 +16,8 @@ from PIL import Image
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
 
 from tests.support.builders import FIXTURE_LISTING, a_lock, edit_listing
-from tests.support.mobile import PHONE_CONTEXT, assert_mobile_page_fits
-from tests.support.orders import DESIGN_ASSETS, use_folded_shirt_photos
+from tests.support.mobile import assert_mobile_page_fits
+from tests.support.orders import DESIGN_ASSETS
 from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
@@ -247,73 +244,3 @@ def test_the_switch_card_and_samples_fit_a_phone(
     dialog.get_by_role("button", name="Use one design file").click()
     _wait_for(page, workspace_root, lambda d: d.get("kind") == "stock")
     assert _tab(page, "Customisation").count() == 0
-
-
-def _folded_listing(root: Path) -> None:
-    """The fixture listing on the board's folded shirts, crimson first, for review shots."""
-    use_folded_shirt_photos(root)
-    profile = root / "garment-profiles" / "comfort-colors-1717.yaml"
-    text = profile.read_text(encoding="utf-8").replace(
-        "  moss: dark\n", "  moss: dark\n  crimson: dark\n  white: light\n"
-    )
-    profile.write_bytes(text.encode())
-    edit_listing(root, colors=["crimson", "ivory", "white"], media=[])
-
-
-@pytest.mark.capture
-def test_capture_custom_design_switch(
-    browser_type, calibrator_server: str, workspace_root: Path, tmp_path: Path
-) -> None:
-    destination = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
-    destination.mkdir(parents=True, exist_ok=True)
-    loaded = "[...document.images].every((image) => image.complete && image.naturalWidth > 0)"
-    _folded_listing(workspace_root)
-
-    context = browser_type.new_context(viewport={"width": 1280, "height": 800})
-    page = context.new_page()
-    page.goto(f"{calibrator_server}/listings/new")
-    page.locator(".tabs").wait_for()
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(destination / "design-switch-new-listing.png"))
-
-    _make_custom(workspace_root)
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs").wait_for()
-    page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "design-switch-custom-no-samples.png"))
-    page.locator(".variants-preview").screenshot(
-        path=str(destination / "design-switch-no-samples-stage.png")
-    )
-
-    _seed_samples(workspace_root)
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.get_by_role("radio", name="Golden, BISCUIT").click()
-    page.get_by_role("radio", name="GPT Image 2").click()
-    page.wait_for_function(loaded)
-    page.screenshot(
-        path=str(destination / "design-switch-custom-sample-preview.png"), full_page=True
-    )
-
-    page.get_by_role("radio", name="One design file").click()
-    page.get_by_role("dialog").wait_for()
-    page.screenshot(path=str(destination / "design-switch-turn-off-dialog.png"))
-    page.get_by_role("button", name="Cancel").click()
-
-    a_lock(remote={PRODUCT_ID_KEY: "p-1"}).write(_listing_dir(workspace_root) / "state.lock.json")
-    edit_listing(workspace_root, kind="stock")
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".design-source").screenshot(path=str(destination / "design-switch-locked.png"))
-    context.close()
-
-    (_listing_dir(workspace_root) / "state.lock.json").unlink()
-    edit_listing(workspace_root, kind="custom")
-    phone = browser_type.new_context(**PHONE_CONTEXT)
-    page = phone.new_page()
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs").wait_for()
-    page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "design-switch-phone-switch-and-card.png"))
-    page.locator(".preview-with").evaluate("(e) => e.scrollIntoView({ block: 'end' })")
-    page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "design-switch-phone-preview-with.png"))
-    phone.close()

@@ -2,12 +2,13 @@ import { createPortal } from "react-dom";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState, type ReactNode } from "react";
+import { client } from "../../api/client";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
 import {
   orderImageUrl,
-  pickVersion,
+  orderPath,
   type CustomOrderPage,
   type OrderVersion,
 } from "../../api/orders";
@@ -115,7 +116,15 @@ function VersionStrip({
             aria-checked={on}
             disabled={!canPick && !on}
             className={`grid cursor-pointer grid-cols-[40px_auto] grid-rows-[auto_auto] items-center gap-x-[8px] rounded-md pt-[5px] pr-[10px] pb-[5px] pl-[5px] text-left [color:inherit] [font:inherit] disabled:cursor-default disabled:opacity-[0.55] ${on ? "[background:color-mix(in_srgb,var(--color-accent)_8%,var(--color-neutral-100))] [border:1.5px_solid_var(--color-accent)]" : "[background:var(--color-neutral-100)] [border:1.5px_solid_var(--color-divider)]"}`}
-            onClick={() => on || void act(() => pickVersion(order.receipt, version.id))}
+            onClick={() =>
+              on ||
+              void act(() =>
+                client.POST("/api/orders/{receipt}/current-version", {
+                  ...orderPath(order.receipt),
+                  body: { version: version.id },
+                }),
+              )
+            }
           >
             <img
               className="h-[40px] w-[40px] rounded-[3px] bg-neutral-200 object-contain [grid-row:span_2]"
