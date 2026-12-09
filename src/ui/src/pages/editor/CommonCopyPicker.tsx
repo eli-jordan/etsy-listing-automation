@@ -116,7 +116,10 @@ export function CommonCopyPicker({
         />
       </button>
       {open && (
-        <div className="description-source-picker__menu" ref={menu}>
+        <div
+          className="description-source-picker__menu phone:max-h-[60dvh] phone:overflow-y-auto phone:scroll-mb-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:[&_[role=option]]:min-h-[44px]"
+          ref={menu}
+        >
           <input
             className="input"
             type="search"

@@ -42,7 +42,7 @@ export function BackToBatch({
   return (
     <button
       type="button"
-      className="back-crumb"
+      className="back-crumb phone:min-h-[40px] phone:my-[-4px] phone:mr-0 phone:ml-[-6px] phone:py-0 phone:px-[6px] phone:[border:none] phone:text-md"
       title={`Back to batch${label}`}
       onClick={() => onBack(batch)}
     >
@@ -221,11 +221,7 @@ export function ReviewButton({
     <>
       <button
         type="button"
-        className={
-          member.reviewed
-            ? "btn btn-secondary review-btn review-btn--done"
-            : "btn btn-secondary review-btn"
-        }
+        className={`btn btn-secondary review-btn inline-flex items-center justify-center gap-[6px] whitespace-nowrap [&_svg]:flex-none [&_svg]:size-[18px] ${member.reviewed ? "text-accent-2-700" : ""}`}
         aria-label={label}
         aria-pressed={member.reviewed}
         title={reviewTitle(member)}
@@ -233,7 +229,7 @@ export function ReviewButton({
         onClick={() => review(!member.reviewed)}
       >
         <CheckCircleIcon weight={member.reviewed ? "fill" : "regular"} aria-hidden="true" />
-        <span className="review-btn__label">{label}</span>
+        <span className="phone-landscape:hidden">{label}</span>
       </button>
       {error && <HeadAlert>{error}</HeadAlert>}
     </>

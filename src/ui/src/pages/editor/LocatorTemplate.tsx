@@ -126,7 +126,7 @@ function ColourMatrixBody({
   const missing = missingColours(detail.media, detail.colors, template);
   return (
     <>
-      <div className="cchips">
+      <div className="cchips phone:[&_.cchip]:min-h-[36px] phone:[&_.cchip]:px-[12px] phone:[&_.cchip]:text-md">
         {/* The listing's own colours, not `t.colours`: a template whose photos
             share a filename prefix reports each whole stem (`{template}-{colour}`)
             as its colour, while `media[]` stores the listing's bare slug. */}

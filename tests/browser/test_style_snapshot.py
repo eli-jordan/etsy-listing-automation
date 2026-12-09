@@ -245,6 +245,9 @@ def _screens() -> list[Screen]:
                 "images-position": _then(
                     _editor_tab("Images"), _click("switch", "Adjust position")
                 ),
+                # A phone's move bar and its Add media sheet.
+                "images-tile": _then(_editor_tab("Images"), _press(".rtile__face")),
+                "images-add-media": _then(_editor_tab("Images"), _click("button", "Add media")),
                 "details": _editor_tab("Details"),
                 "customisation": _editor_tab("Customisation"),
                 "customisation-not-run": _then(
@@ -270,6 +273,17 @@ def _screens() -> list[Screen]:
                 "delete": _delete,
             },
         ),
+        # A page of its own: the open lightbox is in the page's history, so a reload reopens it.
+        Screen(
+            "editor-lightbox",
+            "/listings/take-a-hike",
+            {
+                "open": _then(
+                    _editor_tab("Images"), _press(".rtile__face"), _click("button", "View")
+                ),
+            },
+            init="// a page of its own",
+        ),
         # A regular listing: the fixture's own is custom here, and the two editors differ.
         Screen(
             "editor-regular",
@@ -279,6 +293,10 @@ def _screens() -> list[Screen]:
                 "artwork-picker": _then(
                     _click("button", "Change design for", exact=False),
                     _click("button", "Find a design…"),
+                ),
+                # A phone's Adjust screen: a custom listing's mockups have no position to adjust.
+                "images-adjust": _then(
+                    _editor_tab("Images"), _press(".rtile__face"), _click("button", "Adjust")
                 ),
                 # Last: the run's proposal stays, and every later load opens on it.
                 "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
