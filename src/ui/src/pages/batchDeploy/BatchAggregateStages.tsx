@@ -144,7 +144,7 @@ export function BatchAggregateStages({
   const stages = aggregateStageOrder(plans);
 
   return (
-    <section className="batch-aggregate" aria-labelledby="batch-aggregate-heading">
+    <section className="grid gap-2" aria-labelledby="batch-aggregate-heading">
       <span id="batch-aggregate-heading" className="dv-eyebrow">
         Overall run stages
       </span>

@@ -207,6 +207,7 @@ def _screens() -> list[Screen]:
             "editor-regular",
             f"/listings/{REGULAR}",
             {
+                "images": _editor_tab("Images"),
                 "artwork-picker": _then(
                     _click("button", "Change design for", exact=False),
                     _click("button", "Find a design…"),
@@ -360,6 +361,11 @@ def _screens() -> list[Screen]:
             },
         ),
         Screen("deploy", "/listings/take-a-hike/deploy"),
+        Screen(
+            "batch-deploy",
+            "/listings/deploy/w1",
+            routes={RUNS: run_answer("w1", "workspace", ["take-a-hike", REGULAR])},
+        ),
         Screen(
             "deploy-drift",
             "/listings/take-a-hike/deploy",

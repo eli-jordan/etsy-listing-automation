@@ -74,6 +74,10 @@ def test_the_head_is_compact_with_the_other_actions_behind_more(phone_page) -> N
 def test_the_tabs_are_one_sticky_row_that_the_content_swipes(phone_page) -> None:
     page = phone_page
     _open_editor(page)
+    # Measured once the row has its final content: the issue badges, in the webfont that
+    # swaps in after the heading shows (a fallback font lays the row out differently).
+    page.locator(".tabs .tab-badge").first.wait_for()
+    page.wait_for_function("document.fonts.status === 'loaded'")
     tabs = page.locator(".tabs .seg-opt")
     boxes = [tabs.nth(i).bounding_box() for i in range(tabs.count())]
     assert len({round(box["y"]) for box in boxes}) == 1
