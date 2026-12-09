@@ -111,17 +111,20 @@ def test_the_page_wears_the_organic_design_system(page) -> None:
     assert stroke == _rgb(ORGANIC_ACCENT), f"overlay still {stroke}"
 
     # `.btn` is deliberately transparent -- the design system expects a
-    # variant class on every button. The calibrator has plain `<button>`s that
-    # never got one, and a transparent button is just text: no edge, no
-    # affordance. "Duplicate" carries no variant class, which is exactly the
-    # case this guards -- the primary actions opt in to `.btn-primary` and
-    # would pass whether or not the fallback exists. It lives in the box's
-    # right-click menu, now that a chart has no side panel.
-    page.locator(".quad-editor__polygon").first.click(button="right")
-    plain = page.get_by_role("menuitem", name="Duplicate")
-    plain.wait_for()
-    assert plain.evaluate("el => getComputedStyle(el).backgroundColor") != "rgba(0, 0, 0, 0)"
-    page.keyboard.press("Escape")
+    # variant class on every button, and a transparent button is just text: no
+    # edge, no affordance. A `<button>` with no class at all gets a fallback
+    # fill; a primary action opts in to `.btn-primary` and would pass whether
+    # or not the fallback exists, so the check makes a bare one.
+    plain = page.evaluate(
+        """() => {
+          const button = document.createElement("button");
+          document.querySelector(".app__preview").append(button);
+          const fill = getComputedStyle(button).backgroundColor;
+          button.remove();
+          return fill;
+        }"""
+    )
+    assert plain != "rgba(0, 0, 0, 0)"
 
     # `.seg-opt` and `.seg-opt--on` have the same specificity, so source order
     # decides -- and with the base rule last, the *active* tab rendered as the

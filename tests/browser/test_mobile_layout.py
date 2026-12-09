@@ -52,7 +52,7 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
     page.locator(".rtile video").wait_for(state="visible")
     # On a phone the locator is a sheet behind Add media.
     page.get_by_role("button", name="Add media").click()
-    page.get_by_role("button", name="Files", exact=True).wait_for(state="visible")
+    page.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     assert_mobile_page_fits(page)
     page.get_by_role("button", name="Done").click()
 
