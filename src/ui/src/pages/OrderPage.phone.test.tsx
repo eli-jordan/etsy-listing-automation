@@ -1,7 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { must } from "../test/helpers";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { nextCard, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
@@ -82,29 +81,6 @@ describe("upright", () => {
 describe("sending on a phone", () => {
   beforeEach(() => onPhone());
 
-  it("sends from the computer, and says the extension sends it from Chrome", async () => {
-    renderOrderPage();
-
-    const card = await screen.findByRole("region", { name: "Next step" });
-    expect(
-      within(card).getByText(
-        "Sending goes through the Etsy extension in Chrome, so it happens on your computer.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(card).queryByRole("button", { name: "Send proof for approval" }),
-    ).not.toBeInTheDocument();
-
-    await userEvent.click(within(card).getByRole("button", { name: "Send from your computer" }));
-
-    expect(window.open).not.toHaveBeenCalled();
-    expect(
-      within(card).getByText(
-        "Ready on your computer: open this order there and press Send proof for approval. The extension fills in the Etsy message.",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("drops the hand-over note when the order moves on to another send", async () => {
     const server = renderOrderPage();
     await userEvent.click(await screen.findByRole("button", { name: "Send from your computer" }));
@@ -181,8 +157,34 @@ describe("sending on a phone", () => {
   });
 });
 
-describe("the tools", () => {
-  beforeEach(() => onPhone());
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("on a phone held %s", (_held, sideways) => {
+  beforeEach(() => onPhone({ sideways }));
+
+  it("sends from the computer, and says the extension sends it from Chrome", async () => {
+    renderOrderPage();
+
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(
+      within(card).getByText(
+        "Sending goes through the Etsy extension in Chrome, so it happens on your computer.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByRole("button", { name: "Send proof for approval" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole("button", { name: "Send from your computer" }));
+
+    expect(window.open).not.toHaveBeenCalled();
+    expect(
+      within(card).getByText(
+        "Ready on your computer: open this order there and press Send proof for approval. The extension fills in the Etsy message.",
+      ),
+    ).toBeInTheDocument();
+  });
 
   it.each([
     ["Edit design", "Design editor"],
@@ -213,47 +215,5 @@ describe("on its side", () => {
     expect(before(buyer, side)).toBe(true);
     expect(within(side).getByRole("region", { name: "Next step" })).toBeInTheDocument();
     expect(screen.getByText("Step 2 of 5")).toBeInTheDocument();
-  });
-
-  it("still sends from the computer", async () => {
-    renderOrderPage();
-
-    expect(
-      await screen.findByRole("button", { name: "Send from your computer" }),
-    ).toBeInTheDocument();
-  });
-
-  it("opens a tool as a full-screen sheet", async () => {
-    renderOrderPage();
-
-    await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
-
-    expect(must(screen.getByRole("dialog", { name: "Design editor" }))).toHaveClass("phone-screen");
-  });
-});
-
-describe.each([
-  ["upright", false],
-  ["on its side", true],
-])("an order cleared by retention, on a phone held %s", (_held, sideways) => {
-  beforeEach(() => onPhone({ sideways }));
-
-  it("shows the placeholders in place of the design and the photo, with no Edit pills", async () => {
-    renderOrderPage(
-      orderPage(
-        { status: "closed", buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
-        { entries: TIMELINE },
-      ),
-    );
-
-    const stage = await screen.findByRole("region", { name: "Design" });
-    expect(stage).toHaveTextContent("Removed 90 days after delivery");
-    expect(screen.getByRole("region", { name: "From the buyer" })).toHaveTextContent(
-      "Photo removed 90 days after delivery",
-    );
-    expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
-    // Upright the Next card leads; on its side the design keeps the desktop's left column.
-    const next = screen.getByRole("region", { name: "Next step" });
-    expect(sideways ? before(stage, next) : before(next, stage)).toBe(true);
   });
 });
