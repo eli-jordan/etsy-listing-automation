@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
 import { fakeCalibrator } from "../../../test/calibrator";
 import * as samplesApi from "../../../api/samples";
+import { fakeSamples } from "../../../test/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { must } from "../../../test/helpers";
 import type { TemplateSummary } from "../../../types";
@@ -116,7 +117,7 @@ function renderPanel(
   colours: string[] = ["ivory"],
   media?: ComponentProps<typeof SamplesPanel>["media"],
 ) {
-  if (page !== null) vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
+  if (page !== null) fakeSamples().listSamples.mockResolvedValue(page);
   const view = render(
     <SamplesPanel
       listing="western-pet-tee"
@@ -319,9 +320,9 @@ describe("the mockup colour", () => {
 
 describe("the run bar", () => {
   it("Generate starts a run with the cap and shows the proofs being made", async () => {
-    const generate = vi
-      .spyOn(samplesApi, "generateSamples")
-      .mockResolvedValue(pageOf([sample("s1", "Golden"), sample("s2", "Calico")], { run: run() }));
+    const generate = fakeSamples().generateSamples.mockResolvedValue(
+      pageOf([sample("s1", "Golden"), sample("s2", "Calico")], { run: run() }),
+    );
     renderPanel(pageOf([sample("s1", "Golden"), sample("s2", "Calico")]));
     const cap = await screen.findByLabelText("Spending cap for this run");
     expect(cap).toHaveValue("0.60");
@@ -356,9 +357,8 @@ describe("the run bar", () => {
   it("Agent session shows once the working run's turn has started the thread", async () => {
     const working = run({ id: "samples-western-pet-tee-1", state: "running", started_at: AT });
     const thread = { thread_id: "t2", link: "https://app.t3.codes/threads/t2", started_at: AT };
-    const list = vi
-      .spyOn(samplesApi, "listSamples")
-      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
+    const list = fakeSamples()
+      .listSamples.mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
       .mockResolvedValue(pageOf([sample("s1", "Golden")], { run: working, thread }));
     renderPanel(null);
 
@@ -378,10 +378,10 @@ describe("removing a sample", () => {
   ];
 
   function renderWithGallery() {
-    vi.spyOn(samplesApi, "listSamples").mockResolvedValue(
+    fakeSamples().listSamples.mockResolvedValue(
       pageOf([sample("s1", "Golden"), sample("s2", "Calico")]),
     );
-    return vi.spyOn(samplesApi, "removeSample").mockResolvedValue(pageOf([sample("s2", "Calico")]));
+    return fakeSamples().removeSample.mockResolvedValue(pageOf([sample("s2", "Calico")]));
   }
 
   it("warns which listing images print it before removing it", async () => {

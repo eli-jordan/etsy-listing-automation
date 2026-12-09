@@ -1,13 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "./client";
-import {
-  SamplesApiError,
-  generateSamples,
-  sampleFileUrl,
-  saveSample,
-  type SamplesPage,
-} from "./samples";
-import { ok } from "../test/api";
+import { ApiError, client } from "./client";
+import { sampleFileUrl, saveSample, type SamplesPage } from "./samples";
+import { fakeApi, ok, refusal } from "../test/api";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -16,7 +10,7 @@ afterEach(() => {
 const PAGE: SamplesPage = { samples: [], run: null, thread: null, max_spend: "0.60" };
 describe("saveSample", () => {
   it("adds a sample with its answers as JSON and its photo as a file", async () => {
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(PAGE));
+    const post = vi.spyOn(client, "POST").mockResolvedValue(ok(PAGE));
     const photo = new File(["x"], "biscuit.jpg", { type: "image/jpeg" });
 
     await saveSample("pet tee", { id: null, label: "Golden", answers: { name: "BISCUIT" }, photo });
@@ -29,7 +23,7 @@ describe("saveSample", () => {
   });
 
   it("edits a sample in place, keeping its photo when none is sent", async () => {
-    const put = vi.spyOn(api, "PUT").mockResolvedValue(ok(PAGE));
+    const put = vi.spyOn(client, "PUT").mockResolvedValue(ok(PAGE));
 
     await saveSample("pet", { id: "s2", label: "Golden", answers: {}, photo: null });
 
@@ -43,27 +37,13 @@ describe("saveSample", () => {
   });
 
   it("says why the server refused the sample", async () => {
-    vi.spyOn(api, "POST").mockResolvedValue({
-      data: undefined,
-      error: { detail: "answer the required question first: Photo" },
-      response: new Response(null, { status: 422 }),
-    } as never);
+    fakeApi().on("POST", "/api/listings/{name}/samples", () =>
+      refusal(422, "answer the required question first: Photo"),
+    );
 
     await expect(
       saveSample("pet", { id: null, label: "", answers: {}, photo: null }),
-    ).rejects.toEqual(new SamplesApiError("answer the required question first: Photo"));
-  });
-});
-
-describe("generateSamples", () => {
-  it("sends the spending cap", async () => {
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(PAGE));
-
-    await generateSamples("pet", "0.45");
-
-    const [path, init] = post.mock.calls[0] as unknown as [string, { body: unknown }];
-    expect(path).toBe("/api/listings/{name}/samples/runs");
-    expect(init.body).toEqual({ max_spend: "0.45" });
+    ).rejects.toEqual(new ApiError(422, "answer the required question first: Photo"));
   });
 });
 

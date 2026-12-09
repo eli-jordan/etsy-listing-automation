@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
-import { listCommonMedia, listListingMediaFiles, listingSceneArtworkUrl } from "../../api/listings";
-import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
+import { listingSceneArtworkUrl } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
@@ -79,7 +79,10 @@ const NO_FILES: MediaFileSummary[] = [];
 
 export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
   const templatesRead = useData(templatesQuery);
-  const sharedRead = useData({ queryKey: ["common-media"], queryFn: () => listCommonMedia() });
+  const sharedRead = useData({
+    queryKey: ["common-media"],
+    queryFn: () => dataOf(client.GET("/api/common-media")),
+  });
   const landscape = useIsPhoneLandscape();
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
@@ -123,8 +126,16 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     queryKey: ["media-files", directoryKind, directoryName],
     queryFn: () =>
       directoryKind === "listing-template"
-        ? listListingTemplateMediaFiles(directoryName ?? "")
-        : listListingMediaFiles(directoryName ?? ""),
+        ? dataOf(
+            client.GET("/api/listing-templates/{template}/media-files", {
+              params: { path: { template: directoryName ?? "" } },
+            }),
+          )
+        : dataOf(
+            client.GET("/api/listings/{listing}/media-files", {
+              params: { path: { listing: directoryName ?? "" } },
+            }),
+          ),
     enabled: directoryName !== null,
   });
   const local = localRead.data ?? NO_FILES;

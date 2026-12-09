@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { styleReferenceUrl } from "../../api/customListings";
-import { listSamples, type Sample } from "../../api/samples";
+import { client, dataOf } from "../../api/client";
+import { listingPath, type Sample } from "../../api/samples";
 import { keepWhile, useData } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { TurnOffDialog } from "./DesignSource";
@@ -28,7 +29,7 @@ function useListingSamples(name: string, custom: boolean, tab: string): Sample[]
   const samples = useData({
     queryKey: ["samples", name, tab],
     queryFn: () =>
-      listSamples(name).then(
+      dataOf(client.GET("/api/listings/{name}/samples", listingPath(name))).then(
         (page) => page.samples,
         (): Sample[] => [],
       ),

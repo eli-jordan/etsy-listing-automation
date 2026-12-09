@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import * as batchesApi from "../api/batches";
-import * as templatesApi from "../api/listingTemplates";
+import { fakeListingTemplates } from "../test/listingTemplates";
 import type { ListingTemplateSummary } from "../types";
 import { NewBatchPage } from "./NewBatchPage";
 import { renderAt } from "../test/router";
@@ -39,7 +39,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("NewBatchPage", () => {
   it("preselects ?template= and takes the size hint from its garment (UI doc §4)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
       card("everyday-tee", "Bella + Canvas 3001", 3000),
     ]);
@@ -58,7 +58,7 @@ describe("NewBatchPage", () => {
   });
 
   it("stages dropped files with the chosen template and opens the review", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
     const stage = vi
@@ -75,7 +75,7 @@ describe("NewBatchPage", () => {
   });
 
   it("shows a refusal with its remedy and stays on the page", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
     fakeApi().on("POST", "/api/staging", () =>
@@ -101,7 +101,7 @@ describe("NewBatchPage", () => {
   it("shows a refusal handed over by a card drop, with that template chosen", async () => {
     /* UI doc, closed question 2: a refused drop on a template card lands
        here with the template preselected and the refusal shown. */
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
       card("everyday-tee", "Bella + Canvas 3001", 3000),
     ]);
@@ -138,7 +138,7 @@ describe("NewBatchPage", () => {
   });
 
   it("says any other failure as a page error", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
     fakeApi().on("POST", "/api/staging", () => refusal(500, "server down"));
@@ -151,7 +151,7 @@ describe("NewBatchPage", () => {
   });
 
   it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     renderPage();
 
     expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
@@ -161,7 +161,7 @@ describe("NewBatchPage", () => {
   });
 
   it("explains how to make a template when there are none", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     renderPage();
 
     expect(await screen.findByText(/There are no listing templates yet/)).toBeInTheDocument();
@@ -197,7 +197,7 @@ function StagingId() {
 describe("NewBatchPage adding to a batch", () => {
   it("names the batch and its template, offers no picker, and stages into the batch", async () => {
     batches.getBatch.mockResolvedValue(aBatch());
-    const listTemplates = vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    const listTemplates = fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     const stage = vi
       .spyOn(batchesApi, "stageIntoBatch")
       .mockResolvedValue({ id: "add1" } as batchesApi.StagingDetail);

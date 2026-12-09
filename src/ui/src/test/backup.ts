@@ -1,4 +1,13 @@
-import type { BackupStatus, BackupWarning, DestinationStatus } from "../api/backup";
+import { type Mock, vi } from "vitest";
+import type {
+  BackupSnapshots,
+  BackupStatus,
+  BackupWarning,
+  DestinationStatus,
+  HistoryEntry,
+  RepairResult,
+} from "../api/backup";
+import { type FakeApi, fakeApi, refusal } from "./api";
 
 /**
  * `GET /api/backup` answers, shaped as `core/application/backup_overview.py`
@@ -83,4 +92,56 @@ export function backupsMissing(passwordStored = true): BackupStatus {
     destinations: [],
     warnings: [backupWarning("repository_missing")],
   });
+}
+
+type Answer<T> = Promise<T | Response>;
+
+export interface FakeBackup {
+  /** `GET /api/backup`. */
+  getBackupStatus: Mock<() => Answer<BackupStatus>>;
+  /** `GET /api/backup/history`: its `runs`, none unless a test gives some. */
+  getBackupHistory: Mock<() => Answer<HistoryEntry[]>>;
+  /** `POST /api/backup/run`: **Back up now**. */
+  runBackup: Mock<() => Answer<BackupStatus>>;
+  /** `POST /api/backup/repair`. */
+  repairDestination: Mock<(destination: string) => Answer<RepairResult>>;
+  /** `GET /api/backup/snapshots`. */
+  getBackupSnapshots: Mock<() => Answer<BackupSnapshots>>;
+  /** `POST /api/backup/restore/stop`. */
+  stopRestore: Mock<() => Answer<BackupStatus>>;
+}
+
+let made: { server: FakeApi; backup: FakeBackup } | null = null;
+
+/**
+ * A stand-in for the backup routes on the test's fake server, each answered by a handle a test
+ * changes or reads; a 404 unless a test says otherwise. One per test: every call in a test
+ * answers with the same handles.
+ */
+export function fakeBackup(): FakeBackup {
+  const server = fakeApi();
+  if (made?.server === server) return made.backup;
+  const gone = async () => refusal(404, "no backup answer given");
+  const backup: FakeBackup = {
+    getBackupStatus: vi.fn(gone),
+    getBackupHistory: vi.fn(async () => []),
+    runBackup: vi.fn(gone),
+    repairDestination: vi.fn(gone),
+    getBackupSnapshots: vi.fn(gone),
+    stopRestore: vi.fn(gone),
+  };
+  server
+    .on("GET", "/api/backup", () => backup.getBackupStatus())
+    .on("GET", "/api/backup/history", async () => {
+      const runs = await backup.getBackupHistory();
+      return runs instanceof Response ? runs : { runs };
+    })
+    .on("POST", "/api/backup/run", () => backup.runBackup())
+    .on("POST", "/api/backup/repair", ({ body }) =>
+      backup.repairDestination((body as { destination: string }).destination),
+    )
+    .on("GET", "/api/backup/snapshots", () => backup.getBackupSnapshots())
+    .on("POST", "/api/backup/restore/stop", () => backup.stopRestore());
+  made = { server, backup };
+  return backup;
 }

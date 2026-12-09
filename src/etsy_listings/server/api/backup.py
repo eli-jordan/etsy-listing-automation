@@ -4,7 +4,7 @@ missing-repository endpoints."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -19,13 +19,12 @@ from etsy_listings.core.application.refusals import InvalidDocumentEditError
 from etsy_listings.core.errors import ConflictError, RefusedError, StaleError
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import refusal_status, refusals
+from etsy_listings.server.api.refusal_status import BackupRefusal, refusal_status, refusals
 from etsy_listings.server.api.schemas import (
     BackupConnected,
     BackupConnectRequest,
     BackupHistoryResponse,
     BackupNewRepositoryRequest,
-    BackupRefusal,
     BackupRepairRequest,
     BackupRepairResponse,
     BackupRestoreRequest,
@@ -217,18 +216,9 @@ def repair(request: Request, body: BackupRepairRequest) -> BackupRepairResponse:
     )
 
 
-_REFUSAL_KINDS: dict[type[Exception], Literal["stale", "conflict", "invalid"]] = {
-    StaleError: "stale",
-    ConflictError: "conflict",
-    RefusedError: "invalid",
-}
-
-
 def _refusal(exc: StaleError | ConflictError | RefusedError) -> JSONResponse:
-    kind = next(kind for category, kind in _REFUSAL_KINDS.items() if isinstance(exc, category))
     refusal = BackupRefusal(
-        kind=kind,
-        message=str(exc),
+        detail=str(exc),
         field_errors=exc.field_errors if isinstance(exc, InvalidDocumentEditError) else {},
         connect_from=(
             str(exc.destination) if isinstance(exc, DestinationHoldsRepositoryError) else None

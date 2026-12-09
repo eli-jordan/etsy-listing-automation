@@ -3,10 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
-import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, Stage } from "../api/orders";
-import { listingDetail } from "../test/listings";
+import { listingDetail, fakeListings } from "../test/listings";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
@@ -175,7 +174,7 @@ describe("a regular order", () => {
   });
 
   it("shows the first workspace listing image when there is no Etsy photo", async () => {
-    const gallery = vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+    const gallery = fakeListings().getListing.mockResolvedValue(
       listingDetail({
         media: ["./intro.mp4", { template: "cover", colour: "white" }, "./second.png"],
       }),
@@ -199,7 +198,7 @@ describe("a regular order", () => {
   });
 
   it("prefers the purchased colour to the Etsy cover photo for each item", async () => {
-    vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+    fakeListings().getListing.mockResolvedValue(
       listingDetail({
         media: [
           { template: "cover", colour: "ivory" },

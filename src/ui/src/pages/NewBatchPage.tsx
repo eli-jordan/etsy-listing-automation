@@ -11,7 +11,7 @@ import {
   stageIntoBatch,
   type StagingDetail,
 } from "../api/batches";
-import { listListingTemplates } from "../api/listingTemplates";
+import { client, dataOf } from "../api/client";
 import { dayMonth } from "../dates";
 import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
@@ -189,7 +189,10 @@ export function NewBatchPage() {
 function NewBatch() {
   const [params] = useSearchParams();
   const handed = (useLocation().state as { refused?: Refused } | null)?.refused ?? null;
-  const read = useData({ queryKey: ["listing-templates"], queryFn: () => listListingTemplates() });
+  const read = useData({
+    queryKey: ["listing-templates"],
+    queryFn: () => dataOf(client.GET("/api/listing-templates")),
+  });
   const templates = read.data ?? null;
   const [picked, setChosen] = useState(params.get("template") ?? "");
   // The first template when the one picked (or named in the address) isn't there.

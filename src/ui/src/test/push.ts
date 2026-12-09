@@ -1,5 +1,6 @@
-import { vi } from "vitest";
-import type { PushDevice } from "../api/push";
+import { type Mock, vi } from "vitest";
+import type { PushDelivery, PushDevice, PushOverview, PushSubscriptionBody } from "../api/push";
+import { type FakeApi, fakeApi } from "./api";
 
 /** What jsdom lacks for push: the Home Screen app's display mode, a service worker, the
  * push manager, `Notification` and the badge. `uninstall` puts jsdom back. */
@@ -132,4 +133,53 @@ export function device(over: Partial<PushDevice> = {}): PushDevice {
     last_reached_at: null,
     ...over,
   };
+}
+
+type Answer<T> = Promise<T | Response>;
+
+/** The push routes on the test's fake server, each answered by a handle a test changes or
+ * reads. */
+export interface PushServer {
+  /** `GET /api/push`: the key and no devices unless a test gives some. */
+  getPush: Mock<() => Answer<PushOverview>>;
+  /** `POST /api/push/devices/lookup`: this browser's device, `null` (a 404) when unknown. */
+  lookupDevice: Mock<(endpoint: string) => Answer<PushDevice | null>>;
+  /** `POST /api/push/devices`. */
+  addDevice: Mock<(subscription: PushSubscriptionBody, name: string) => Answer<PushDevice>>;
+  /** `DELETE /api/push/devices/{id}`: removed (a 204) unless it answers a refusal. */
+  removeDevice: Mock<(id: string) => Promise<Response | undefined>>;
+  /** `POST /api/push/devices/{id}/test`. */
+  sendTest: Mock<(id: string) => Answer<PushDelivery>>;
+}
+
+let served: { server: FakeApi; push: PushServer } | null = null;
+
+/** The test's push routes. One per test: every call in a test answers with the same handles. */
+export function pushServer(): PushServer {
+  const server = fakeApi();
+  if (served?.server === server) return served.push;
+  const push: PushServer = {
+    getPush: vi.fn(async () => ({ public_key: "BKey", devices: [] })),
+    lookupDevice: vi.fn(async () => null),
+    addDevice: vi.fn(async () => device()),
+    removeDevice: vi.fn(async () => undefined),
+    sendTest: vi.fn(async () => ({ ok: true, status: 201, gone: false, reason: "" })),
+  };
+  const id = (params: Record<string, string | undefined>) => params.device_id ?? "";
+  server
+    .on("GET", "/api/push", () => push.getPush())
+    .on("POST", "/api/push/devices/lookup", async ({ body }) => {
+      const found = await push.lookupDevice((body as { endpoint: string }).endpoint);
+      return found ?? Response.json({ detail: "Unknown device" }, { status: 404 });
+    })
+    .on("POST", "/api/push/devices", ({ body }) => {
+      const { subscription, name } = body as { subscription: PushSubscriptionBody; name: string };
+      return push.addDevice(subscription, name);
+    })
+    .on("DELETE", "/api/push/devices/{device_id}", async ({ params }) => {
+      return (await push.removeDevice(id(params))) ?? new Response(null, { status: 204 });
+    })
+    .on("POST", "/api/push/devices/{device_id}/test", ({ params }) => push.sendTest(id(params)));
+  served = { server, push };
+  return push;
 }

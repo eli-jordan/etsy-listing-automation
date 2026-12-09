@@ -2,11 +2,8 @@ import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  deleteListingTemplate,
-  getListingTemplate,
-  getListingTemplateDraft,
-} from "../api/listingTemplates";
+import { client, dataOf } from "../api/client";
+import { getListingTemplateDraft, templatePath } from "../api/listingTemplates";
 import { ActionLink } from "../components/ActionLink";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditableName } from "../components/EditableName";
@@ -62,7 +59,7 @@ export function ListingTemplateEditorPage() {
     ["listing-template-editor", key],
     async (): Promise<Loaded> => {
       const loaded = await (routeName !== null
-        ? getListingTemplate(routeName)
+        ? dataOf(client.GET("/api/listing-templates/{name}", templatePath(routeName)))
         : getListingTemplateDraft(source as ListingTemplateSource));
       return { detail: templateAsListing(loaded), owner: ownerOf(loaded) };
     },
@@ -132,7 +129,8 @@ function ListingTemplateEditor({
   function confirmDelete(template: string) {
     setDeleting(false);
     setActionError("");
-    deleteListingTemplate(template)
+    client
+      .DELETE("/api/listing-templates/{name}", templatePath(template))
       // Replace, not push: Back must not return to a template that is gone,
       // and a replace is not held by the unsaved-edits warning -- the seller
       // has just confirmed they are done with it.

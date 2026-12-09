@@ -1,14 +1,13 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
-import * as listingsApi from "../../api/listings";
 import { fakeRuns } from "../../test/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
 import { must } from "../../test/helpers";
 import { orderRow, serveOrders } from "../../test/orders";
-import { listingSummary } from "../../test/listings";
+import { listingSummary, fakeListings } from "../../test/listings";
 import { renderAt } from "../../test/router";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
@@ -59,7 +58,7 @@ const LISTINGS = [
 ];
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listListings").mockResolvedValue(LISTINGS);
+  fakeListings().listListings.mockResolvedValue(LISTINGS);
 });
 
 afterEach(() => {
@@ -119,7 +118,7 @@ describe("ListingsPage on a phone", () => {
 
   it("tags a custom listing's row Custom", async () => {
     serveOrders();
-    vi.mocked(listingsApi.listListings).mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       ...LISTINGS,
       listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
@@ -139,7 +138,7 @@ describe("ListingsPage on a phone", () => {
         orderRow({ receipt: 2, listing: "pet-portrait", group: "waiting" }),
       ],
     });
-    vi.mocked(listingsApi.listListings).mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       ...LISTINGS,
       listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
@@ -159,7 +158,7 @@ describe("ListingsPage on a phone", () => {
 
   it("filters by kind with an All, Stock, Custom switch kept in the address", async () => {
     serveOrders();
-    vi.mocked(listingsApi.listListings).mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       ...LISTINGS,
       listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
@@ -177,13 +176,13 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("puts a row's actions in a sheet, and an action runs the gesture", async () => {
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as never);
+    const patch = fakeListings().patchListing.mockResolvedValue({} as never);
     openAt("/listings");
     fireEvent.click(await screen.findByRole("button", { name: "More actions for marked-shirt" }));
     const sheet = screen.getByRole("dialog", { name: "marked-shirt" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Undo mark for delete" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(patch).toHaveBeenCalledWith("marked-shirt", { lifecycle: null });
+    await waitFor(() => expect(patch).toHaveBeenCalledWith("marked-shirt", { lifecycle: null }));
   });
 
   it("filters with chips, and New listing is the floating button", async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createEtsySection, listCommonCopy } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
+import { listCommonCopy } from "../../api/listings";
 import { etsySectionsQuery } from "../../api/queries";
 import { queryClient, useData } from "../../shell/query";
 import type { CommonCopySummary, EtsySectionSummary, ListingDetail } from "../../types";
@@ -130,7 +131,7 @@ export function DetailsTab(props: Props) {
     setSectionCreating(true);
     setSectionCreateError(null);
     try {
-      const created = await createEtsySection(title);
+      const created = await dataOf(client.POST("/api/etsy/sections", { body: { title } }));
       queryClient.setQueryData(etsySectionsQuery.queryKey, (current) =>
         current ? { ...current, sections: [...current.sections, created] } : current,
       );

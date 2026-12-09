@@ -6,7 +6,8 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { refusalOf, stageDesigns } from "../api/batches";
-import { deleteListingTemplate, listListingTemplates } from "../api/listingTemplates";
+import { client, dataOf } from "../api/client";
+import { templatePath } from "../api/listingTemplates";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { queryClient, useData } from "../shell/query";
 import { MutedClip } from "../components/MutedClip";
@@ -199,7 +200,10 @@ function TemplateCard({
 }
 
 export function ListingTemplatesPage() {
-  const catalog = useData({ queryKey: ["listing-templates"], queryFn: listListingTemplates });
+  const catalog = useData({
+    queryKey: ["listing-templates"],
+    queryFn: () => dataOf(client.GET("/api/listing-templates")),
+  });
   const templates = catalog.data ?? null;
   const [actionError, setError] = useState("");
   const error = actionError || (catalog.error ? "Could not load listing templates" : "");
@@ -208,7 +212,8 @@ export function ListingTemplatesPage() {
 
   function confirmDelete(name: string) {
     setDeleting(null);
-    deleteListingTemplate(name)
+    client
+      .DELETE("/api/listing-templates/{name}", templatePath(name))
       .then(() => {
         setError("");
         queryClient.setQueryData(["listing-templates"], (rows: ListingTemplateSummary[] = []) =>
