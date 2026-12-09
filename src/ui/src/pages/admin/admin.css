@@ -8,6 +8,12 @@
   animation: adm-spin 0.9s linear infinite;
 }
 
+@keyframes adm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .adm-spin {
     animation: none;
