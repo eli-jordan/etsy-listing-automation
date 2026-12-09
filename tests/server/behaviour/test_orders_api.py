@@ -8,11 +8,12 @@ import io
 import json
 import shutil
 import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
@@ -423,13 +424,6 @@ def test_a_server_without_the_receipts_job_cannot_sync(client: TestClient) -> No
     assert client.post("/api/orders/sync").status_code == 503
 
 
-def test_an_unknown_order_is_404(client: TestClient) -> None:
-    response = client.get(f"/api/orders/{RECEIPT}")
-
-    assert response.status_code == 404
-    assert str(RECEIPT) in response.json()["detail"]
-
-
 def test_picking_a_version_makes_it_current_for_the_proof(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -447,31 +441,6 @@ def test_picking_a_version_makes_it_current_for_the_proof(
         "proof_ready",
     )
     assert store.require_custom(RECEIPT).current_version == "v2"
-
-
-def test_picking_a_version_is_refused_once_the_buyer_approved(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _approved(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
-
-    assert response.status_code == 409
-    assert "approved" in response.json()["detail"]
-    assert store.require_custom(RECEIPT).current_version == "v1"
-
-
-def test_picking_a_version_the_order_does_not_have_is_refused(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _with_versions(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v9"})
-
-    assert response.status_code == 409
-    assert store.require_custom(RECEIPT).current_version is None
 
 
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
@@ -516,31 +485,6 @@ def test_a_mockup_change_signals_other_pages_silently(
 
     changed = [e.payload for e in store.events(RECEIPT) if e.kind == "changed"]
     assert changed == [{"what": "mockup"}, {"what": "mockup"}]
-
-
-def test_a_mockup_template_the_workspace_does_not_have_is_refused(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _with_versions(store)
-
-    response = client.put(f"/api/orders/{RECEIPT}/mockup", json={"template": "no-such-template"})
-
-    assert response.status_code == 422
-    assert store.require_custom(RECEIPT).mockup is None
-
-
-def test_the_mockup_is_locked_once_the_buyer_approved(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _approved(store)
-
-    assert (
-        client.put(f"/api/orders/{RECEIPT}/mockup", json={"template": "flat-lay-01"}).status_code
-        == 409
-    )
-    assert client.delete(f"/api/orders/{RECEIPT}/mockup").status_code == 409
 
 
 def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
@@ -615,33 +559,6 @@ def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_noth
     assert "Nothing changed" in str(note.note)
 
 
-def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: TestClient) -> None:
-    _order(store)
-    _proof_sent(store)
-    message = _message(store, "seller", "Here is your proof!")
-
-    response = client.post(
-        f"/api/orders/{RECEIPT}/messages/{message}/classification",
-        json={"classification": "approval"},
-    )
-
-    assert response.status_code == 409
-    assert store.require_custom(RECEIPT).status == "proof_sent"
-
-
-def test_reclassifying_a_message_the_order_does_not_have_is_404(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _proof_sent(store)
-
-    response = client.post(
-        f"/api/orders/{RECEIPT}/messages/nope/classification", json={"classification": "approval"}
-    )
-
-    assert response.status_code == 404
-
-
 def test_not_right_on_an_approved_order_only_corrects_the_reading(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -706,22 +623,6 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
     assert budget["model_costs"] == {"gpt-image-2": 0.05}
 
 
-def test_a_model_the_listing_does_not_allow_is_refused_before_the_run_queues(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _with_versions(store)
-
-    response = client.post(
-        f"/api/orders/{RECEIPT}/runs", json={"job": "edit", "models": ["gpt-image-2"]}
-    )
-
-    assert response.status_code == 422
-    assert "gpt-image-2" in response.json()["detail"]
-    assert store.require_custom(RECEIPT).status == "awaiting_review"
-    assert order_runs(store.workspace, RECEIPT) == []
-
-
 def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -734,18 +635,6 @@ def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
     assert response.status_code == 201
     assert response.json()["custom"]["runs"][-1]["job"] == "generate"
     assert store.require_custom(RECEIPT).status == "generating"
-
-
-def test_a_design_run_is_refused_once_the_buyer_approved(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _approved(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "notes": "x"})
-
-    assert response.status_code == 409
-    assert store.require_custom(RECEIPT).status == "approved"
 
 
 def _t3_project(root: Path) -> None:
@@ -817,18 +706,6 @@ def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
     assert (queued_budget["max_generations"], queued_budget["max_spend"]) == (2, 0.2)
 
 
-def test_retry_now_is_refused_for_an_order_that_is_not_blocked(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    _with_versions(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/retry")
-
-    assert response.status_code == 409
-    assert store.require_custom(RECEIPT).status == "awaiting_review"
-
-
 def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
@@ -863,53 +740,6 @@ def test_finishing_a_resumed_photo_check_applies_the_sentence_it_saved(
         "needs_photo",
         "The photo is too dark to see her eyes.",
     )
-
-
-def test_a_run_that_has_not_resumed_cannot_be_finished(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
-
-    assert response.status_code == 409
-    assert "resumed" in response.json()["detail"]
-    assert (load_run(store.workspace, run.id).state, store.require_custom(RECEIPT).status) == (
-        "asking",
-        "generating",
-    )
-
-
-def test_a_resumed_generate_run_without_a_version_cannot_be_finished(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-    agent_api.log(workspace, run.id, "Trying a lighter background.")
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
-
-    assert response.status_code == 409
-    assert store.require_custom(RECEIPT).status == "generating"
-
-
-def test_only_a_run_that_stopped_to_ask_can_be_finished(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-    save_run(store.workspace, run.model_copy(update={"state": "running", "ended_at": None}))
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
-
-    assert response.status_code == 409
-    assert load_run(store.workspace, run.id).state == "running"
-
-
-def test_finishing_another_order_s_run_is_404(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-
-    assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404
 
 
 def _frames(raw: str) -> list[dict[str, Any]]:
@@ -1018,10 +848,6 @@ def test_a_cancelled_regular_order_s_stream_replays_its_log_and_ends(
     ]
 
 
-def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:
-    assert client.get(f"/api/orders/{RECEIPT}/events").status_code == 404
-
-
 def _picture(store: OrderStore, path: str) -> bytes:
     image = key_design(size=(64, 64))
     target = store.workspace.order_dir(RECEIPT) / path
@@ -1043,12 +869,6 @@ def test_the_order_serves_its_photo_crop_and_versions(
     assert (full.status_code, full.content) == (200, image)
     assert full.headers["content-type"].startswith("image/")
     assert (thumbnail.status_code, thumbnail.headers["content-type"]) == (200, "image/png")
-
-
-def test_an_image_the_order_does_not_have_is_404(store: OrderStore, client: TestClient) -> None:
-    _order(store)
-
-    assert client.get(f"/api/orders/{RECEIPT}/images/versions/v9.png/file").status_code == 404
 
 
 def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo(
@@ -1171,16 +991,6 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
     assert store.require_custom(RECEIPT).status == "finishing"
 
 
-def test_a_print_file_job_needs_an_order_blocked_on_its_print_file(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/print-file-run")
-
-    assert response.status_code == 409
-
-
 def test_supply_a_print_file_and_print_anyway_over_http(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -1205,3 +1015,167 @@ def test_the_order_list_carries_the_intake_alert(store: OrderStore, client: Test
 
     assert "last 3 order syncs" in alert
     assert "Etsy is down" in alert
+
+
+def _versions(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    _order(store)
+    _with_versions(store)
+    return {}
+
+
+def _approval(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    _order(store)
+    _approved(store)
+    return {}
+
+
+def _ordered(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    _order(store)
+    return {}
+
+
+def _nothing(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    return {}
+
+
+def _seller_said(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    _order(store)
+    _proof_sent(store)
+    return {"message": _message(store, "seller", "Here is your proof!")}
+
+
+def _asked(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    return {"run": _asking(workspace, store, "generate").id}
+
+
+def _asked_and_logged(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    run = _asking(workspace, store, "generate")
+    agent_api.log(workspace, run.id, "Trying a lighter background.")
+    return {"run": run.id}
+
+
+def _running(workspace: Workspace, store: OrderStore) -> dict[str, str]:
+    run = _asking(workspace, store, "generate")
+    save_run(store.workspace, run.model_copy(update={"state": "running", "ended_at": None}))
+    return {"run": run.id}
+
+
+def _state(store: OrderStore) -> tuple[object, ...]:
+    """What a refusal must leave as it was: the order, its runs and its log."""
+    order = store.load(RECEIPT)
+    runs = [r.model_dump(mode="json") for r in order_runs(store.workspace, RECEIPT)]
+    return (order.model_dump(mode="json") if order else None, runs, store.events(RECEIPT))
+
+
+class _Refusal(NamedTuple):
+    setup: Callable[[Workspace, OrderStore], dict[str, str]]
+    method: str
+    path: str
+    body: dict[str, Any] | None
+    status: int
+    detail: str | None
+
+
+_REFUSALS: list[Any] = [
+    pytest.param(_Refusal(_nothing, "GET", "", None, 404, str(RECEIPT)), id="unknown-order"),
+    pytest.param(_Refusal(_nothing, "GET", "/events", None, 404, None), id="stream-unknown-order"),
+    pytest.param(
+        _Refusal(_ordered, "GET", "/images/versions/v9.png/file", None, 404, None),
+        id="missing-image",
+    ),
+    pytest.param(
+        _Refusal(_approval, "POST", "/current-version", {"version": "v2"}, 409, "approved"),
+        id="pick-once-approved",
+    ),
+    pytest.param(
+        _Refusal(_versions, "POST", "/current-version", {"version": "v9"}, 409, None),
+        id="pick-unknown",
+    ),
+    pytest.param(
+        _Refusal(_versions, "PUT", "/mockup", {"template": "no-such-template"}, 422, None),
+        id="mockup-unknown-template",
+    ),
+    pytest.param(
+        _Refusal(_approval, "PUT", "/mockup", {"template": "flat-lay-01"}, 409, None),
+        id="mockup-locked",
+    ),
+    pytest.param(
+        _Refusal(_approval, "DELETE", "/mockup", None, 409, None), id="mockup-reset-locked"
+    ),
+    pytest.param(
+        _Refusal(
+            _seller_said,
+            "POST",
+            "/messages/{message}/classification",
+            {"classification": "approval"},
+            409,
+            None,
+        ),
+        id="reclassify-seller-message",
+    ),
+    pytest.param(
+        _Refusal(
+            _seller_said,
+            "POST",
+            "/messages/nope/classification",
+            {"classification": "approval"},
+            404,
+            None,
+        ),
+        id="reclassify-unknown-message",
+    ),
+    pytest.param(
+        _Refusal(
+            _versions,
+            "POST",
+            "/runs",
+            {"job": "edit", "models": ["gpt-image-2"]},
+            422,
+            "gpt-image-2",
+        ),
+        id="run-model-not-allowed",
+    ),
+    pytest.param(
+        _Refusal(_approval, "POST", "/runs", {"job": "generate", "notes": "x"}, 409, None),
+        id="run-once-approved",
+    ),
+    pytest.param(_Refusal(_versions, "POST", "/retry", None, 409, None), id="retry-not-blocked"),
+    pytest.param(
+        _Refusal(_ordered, "POST", "/print-file-run", None, 409, None), id="print-job-not-blocked"
+    ),
+    pytest.param(
+        _Refusal(_asked, "POST", "/runs/{run}/finish", None, 409, "resumed"),
+        id="finish-not-resumed",
+    ),
+    pytest.param(
+        _Refusal(_asked_and_logged, "POST", "/runs/{run}/finish", None, 409, None),
+        id="finish-without-version",
+    ),
+    pytest.param(
+        _Refusal(_running, "POST", "/runs/{run}/finish", None, 409, None), id="finish-running"
+    ),
+]
+
+
+@pytest.mark.parametrize("case", _REFUSALS)
+def test_a_refused_request_answers_its_status_and_changes_nothing(
+    workspace: Workspace, store: OrderStore, client: TestClient, case: _Refusal
+) -> None:
+    names = case.setup(workspace, store)
+    before = _state(store)
+
+    path = f"/api/orders/{RECEIPT}{case.path.format(**names)}"
+    response = client.request(case.method, path, json=case.body)
+
+    assert response.status_code == case.status, response.text
+    if case.detail is not None:
+        assert case.detail in response.json()["detail"]
+    assert _state(store) == before
+
+
+def test_finishing_another_order_s_run_is_404(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+
+    assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404
