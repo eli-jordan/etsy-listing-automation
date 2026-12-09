@@ -55,7 +55,7 @@ def client(workspace_root: Path) -> Iterator[TestClient]:
 
 
 def _gate(client: TestClient) -> JobGate:
-    gate: JobGate = client.app.state.job_gate  # type: ignore[attr-defined]  # -- TestClient.app is the ASGI app create_app returned
+    gate: JobGate = client.app.state.services.job_gate  # type: ignore[attr-defined]  # -- TestClient.app is the ASGI app create_app returned
     return gate
 
 

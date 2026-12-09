@@ -27,7 +27,7 @@ def client(workspace_root: Path) -> Iterator[TestClient]:
 
 
 def _cached_after_warming(client: TestClient, root: Path) -> set[bytes]:
-    warmer: SceneWarmer = client.app.state.scene_warmer  # type: ignore[attr-defined]
+    warmer: SceneWarmer = client.app.state.services.scene_warmer  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
     assert warmer.wait_idle(timeout=30)
     cache = Workspace.discover(root_override=root).scene_cache_dir()
     return {path.read_bytes() for path in cache.rglob("*") if path.is_file()}

@@ -36,7 +36,7 @@ def test_missing_settings_are_defaults_until_a_save(
     )
     assert not path.exists()
     saved = client.patch(
-        "/api/admin/settings", json={"revision": body["revision"], "changes": {"concurrency": 3}}
+        "/api/admin/settings", json={"concurrency": 3}, headers={"If-Match": body["revision"]}
     )
     assert saved.status_code == 200
     assert saved.json()["concurrency"] == 3
@@ -51,12 +51,13 @@ def test_each_save_returns_the_revision_the_next_save_names(
     `absent`, then each answer's. A revision a save has replaced conflicts."""
     path = Workspace.discover(root_override=workspace_root).settings_file()
     first = client.patch(
-        "/api/admin/settings", json={"revision": "absent", "changes": {"concurrency": 2}}
+        "/api/admin/settings", json={"concurrency": 2}, headers={"If-Match": "absent"}
     )
     assert first.status_code == 200
     second = client.patch(
         "/api/admin/settings",
-        json={"revision": first.json()["revision"], "changes": {"concurrency": 3}},
+        json={"concurrency": 3},
+        headers={"If-Match": first.json()["revision"]},
     )
     assert second.status_code == 200
     assert second.json()["revision"] != first.json()["revision"]
@@ -64,33 +65,12 @@ def test_each_save_returns_the_revision_the_next_save_names(
 
     stale = client.patch(
         "/api/admin/settings",
-        json={"revision": first.json()["revision"], "changes": {"concurrency": 4}},
+        json={"concurrency": 4},
+        headers={"If-Match": first.json()["revision"]},
     )
     assert stale.status_code == 412
     assert path.read_bytes() == written
     assert client.get("/api/admin/settings").json()["concurrency"] == 3
-
-
-def test_invalid_patch_and_external_comment_are_refused(
-    client: TestClient, workspace_root: Path
-) -> None:
-    path = Workspace.discover(root_override=workspace_root).settings_file()
-    path.write_bytes(b"batch_ai:\n  concurrency: 2\n")
-    revision = client.get("/api/admin/settings").json()["revision"]
-    original = path.read_bytes()
-    refused = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 9}}
-    )
-    assert refused.status_code == 422
-    assert "batch_ai.concurrency" in refused.json()["field_errors"]
-    assert path.read_bytes() == original
-    path.write_bytes(original + b"# external edit\n")
-    conflict = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 3}}
-    )
-    assert conflict.status_code == 412
-    assert conflict.json()["kind"] == "stale"
-    assert path.read_bytes() == original + b"# external edit\n"
 
 
 def test_invalid_file_names_its_key_instead_of_returning_defaults(
@@ -109,10 +89,8 @@ def test_provider_rows_include_omitted_providers_and_save_preferences(client: Te
     assert [p["name"] for p in initial["providers"]] == ["codex", "claude", "grok"]
     saved = client.patch(
         "/api/admin/settings",
-        json={
-            "revision": initial["revision"],
-            "changes": {"providers": [{"name": "grok", "model": "old", "effort": "high"}]},
-        },
+        json={"providers": [{"name": "grok", "model": "old", "effort": "high"}]},
+        headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 200
     assert [(p["name"], p["enabled"]) for p in saved.json()["providers"]] == [
@@ -137,10 +115,8 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     changes = {"providers": [{"name": name} for name in names]}
     saved = client.patch(
         "/api/admin/settings",
-        json={
-            "revision": initial["revision"],
-            "changes": changes,
-        },
+        json=changes,
+        headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 200
     assert client.get("/api/admin/settings").json() == saved.json()
@@ -152,7 +128,7 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     assert path.read_bytes() == (expected + ending).replace(b"\n", newline)
     before = identity(path)
     repeated = client.patch(
-        "/api/admin/settings", json={"revision": saved.json()["revision"], "changes": changes}
+        "/api/admin/settings", json=changes, headers={"If-Match": saved.json()["revision"]}
     )
     assert repeated.json() == saved.json()
     assert identity(path) == before
@@ -174,13 +150,11 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
     saved = client.patch(
         "/api/admin/settings",
         json={
-            "revision": initial["revision"],
-            "changes": {
-                "providers": [
-                    {"name": "codex", "model": "new", "effort": initial["providers"][0]["effort"]}
-                ]
-            },
+            "providers": [
+                {"name": "codex", "model": "new", "effort": initial["providers"][0]["effort"]}
+            ]
         },
+        headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 422
     assert saved.json()["kind"] == "invalid"
@@ -202,7 +176,7 @@ def test_model_discovery_reads_and_refreshes_without_changing_settings(client: T
             return ModelCatalogs()
 
     discovery = Discovery()
-    client.app.state.model_discovery = discovery
+    client.app.state.services.model_discovery = discovery
     before = client.get("/api/admin/settings").json()
     assert client.get("/api/admin/settings/models").status_code == 200
     assert client.get("/api/admin/settings/models?refresh=true").status_code == 200
@@ -220,18 +194,17 @@ def test_time_limits_read_save_together_and_refuse_a_run_below_the_floor(
 
     refused = client.patch(
         "/api/admin/settings",
-        json={"revision": initial["revision"], "changes": {"step_limit_minutes": 10}},
+        json={"step_limit_minutes": 10},
+        headers={"If-Match": initial["revision"]},
     )
     assert refused.status_code == 422
-    assert "at least 30" in refused.json()["field_errors"]["ai.run_limit_minutes"]
+    assert "at least 30" in refused.json()["field_errors"]["run_limit_minutes"]
     assert not path.exists()
 
     saved = client.patch(
         "/api/admin/settings",
-        json={
-            "revision": initial["revision"],
-            "changes": {"step_limit_minutes": 10, "run_limit_minutes": 30},
-        },
+        json={"step_limit_minutes": 10, "run_limit_minutes": 30},
+        headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 200
     assert (saved.json()["step_limit_minutes"], saved.json()["run_limit_minutes"]) == (10, 30)

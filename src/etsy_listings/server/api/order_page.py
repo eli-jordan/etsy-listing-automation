@@ -41,6 +41,7 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderNotFoundError
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.schemas import from_object
 
 _CUSTOM_ENDS: Final = frozenset({"closed", "cancelled"})
 
@@ -261,15 +262,13 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         raise OrderNotFoundError(receipt, custom=False)
     store = OrderStore(workspace)
     found = shown.receipt
-    return OrderPage(
+    return from_object(
+        OrderPage,
+        shown,
         receipt=receipt,
         conversation_id=found.conversation_id,
-        phase=shown.phase,
-        stages=shown.stages,
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
         ended=stream_ended(store.require(receipt)),
-        entries=shown.entries,
-        asking=shown.asking,
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),
     )
@@ -293,10 +292,7 @@ def _custom(workspace: Workspace, shown: ReceiptShown) -> CustomPage | None:
     models = dict.fromkeys(proof.model for proof in custom.proofs) if custom else {}
     return CustomPage(
         order=OrderView.of(order, found.follow_up),
-        questions=[
-            OrderQuestion(id=q.id, type=q.type, label=q.label)
-            for q in (custom.questions if custom else [])
-        ],
+        questions=[from_object(OrderQuestion, q) for q in (custom.questions if custom else [])],
         listing_mockup=custom.proof_mockup if custom else None,
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
         presentation=presentation,
@@ -316,15 +312,16 @@ def _follow_up(workspace: Workspace, receipt: ReceiptShown) -> FollowUpRow:
     v = receipt.follow_up
     f, shown = v.follow_up, v.progress
     images = sync_state(workspace).listing_images
-    return FollowUpRow(
+    return from_object(
+        FollowUpRow,
+        shown,
         buyer_first_name=f.buyer_first_name,
         product=product_name(f),
         items=[
-            FollowUpItem(
+            from_object(
+                FollowUpItem,
+                i,
                 title=i.display_title,
-                variant=i.variant,
-                quantity=i.quantity,
-                listing=i.listing,
                 listing_image_url=images.get(i.listing_id) if i.listing_id else None,
             )
             for i in f.items
@@ -333,33 +330,12 @@ def _follow_up(workspace: Workspace, receipt: ReceiptShown) -> FollowUpRow:
         ship_by=f.ship_by,
         shipped_at=f.shipped_at,
         delivered_at=f.delivered_at,
-        parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
-        standing=shown.standing,
-        group=shown.group,
-        label=shown.label,
-        tone=shown.tone,
-        next=shown.next,
+        parcels=f.parcels,
         printify_approval_url=shown.action.url if shown.action else None,
-        due=shown.due,
-        due_since=shown.due_since,
         message=v.message,
         reply=_reply(v),
-        reply_action=shown.reply_action,
-        can_prepare_review_request=shown.can_prepare_review_request,
-        review=FollowUpReview(rating=f.review.rating, text=f.review.text, at=f.review.at)
-        if f.review
-        else None,
-        steps=[
-            FollowUpStep(
-                kind=s.kind,
-                title=FOLLOW_UP_TITLES[s.kind],
-                state=s.state,
-                note=s.note,
-                at=s.at,
-                skipped=s.skipped,
-            )
-            for s in shown.steps
-        ],
+        review=f.review,
+        steps=[from_object(FollowUpStep, s, title=FOLLOW_UP_TITLES[s.kind]) for s in shown.steps],
         thread_link=receipt.thread_link,
     )
 
@@ -368,11 +344,4 @@ def _reply(v: FollowUpView) -> FollowUpReply | None:
     reply = v.reply
     if reply is None:
         return None
-    return FollowUpReply(
-        text=reply.text,
-        at=reply.at,
-        reading=reply.reading,
-        read_by=reply.read_by,
-        note=reply.note,
-        read_error=reply.read_error,
-    )
+    return from_object(FollowUpReply, reply)

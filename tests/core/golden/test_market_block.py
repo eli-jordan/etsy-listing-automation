@@ -17,8 +17,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
 from etsy_listings.core.clients.etsy.models import ShopStats
 from etsy_listings.core.market import (
@@ -32,6 +30,7 @@ from etsy_listings.core.market import (
 )
 
 from tests.support.ai_runs import scored_listing
+from tests.support.goldens import check_text
 
 GOLDEN = Path(__file__).parent / "market" / "market_block.txt"
 TODAY = datetime(2026, 9, 24, tzinfo=UTC)
@@ -81,14 +80,7 @@ def _result() -> MarketResult:
 
 
 def test_the_block_matches_the_golden(*, update_goldens: bool) -> None:
-    actual = market_block(_result())
-    if update_goldens or not GOLDEN.is_file():
-        GOLDEN.parent.mkdir(parents=True, exist_ok=True)
-        GOLDEN.write_text(actual, encoding="utf-8", newline="\n")
-        if not update_goldens:
-            pytest.fail(f"no golden at {GOLDEN} -- wrote one. Review it, then re-run.")
-        return
-    assert actual == GOLDEN.read_text(encoding="utf-8")
+    check_text(GOLDEN, market_block(_result()), update=update_goldens)
 
 
 def _literal(*listings: ScoredListing, phrases: tuple[PhraseScore, ...] = ()) -> MarketResult:

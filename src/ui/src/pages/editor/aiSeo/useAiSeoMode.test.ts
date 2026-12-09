@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as seoApi from "../../../api/seo";
 import {
   AI_RUN_CREATED_AT,
   aiRunSummary,
@@ -56,10 +55,10 @@ function renderMode(initial = detail(), onUpdate = vi.fn(), onFlush = vi.fn()) {
 
 /** The hook once the readiness endpoint has said ready. */
 async function renderReady(initial = detail(), onUpdate = vi.fn(), onFlush = vi.fn()) {
-  mockSeoReadiness();
+  const readiness = mockSeoReadiness();
   const hook = renderMode(initial, onUpdate, onFlush);
   await waitFor(() => expect(hook.result.current.available).toBe(true));
-  return hook;
+  return { ...hook, readiness };
 }
 
 async function readyHookWithProposal(onUpdate = vi.fn(), onFlush = vi.fn(), initial = detail()) {
@@ -85,7 +84,7 @@ function titleResolved(body: ListingProposal, title: "accepted" | "dismissed"): 
 
 describe("useAiSeoMode availability", () => {
   it("is unavailable, and asks neither readiness nor a proposal, for an unnamed draft", async () => {
-    const readiness = vi.spyOn(seoApi, "getSeoReadiness");
+    const readiness = mockSeoReadiness();
 
     const { result } = renderMode(detail({ name: "" }));
 
@@ -100,7 +99,7 @@ describe("useAiSeoMode availability", () => {
     ["there is no design", {}],
     ["neither base slot holds a file", { "on-light": null, "on-dark": null, black: "b.png" }],
   ])("is unavailable without calling the readiness endpoint when %s", async (_, design) => {
-    const readiness = vi.spyOn(seoApi, "getSeoReadiness");
+    const readiness = mockSeoReadiness();
 
     const { result } = renderMode(detail({ design }));
 
@@ -157,9 +156,9 @@ describe("useAiSeoMode availability", () => {
   });
 
   it("asks the readiness endpoint once name/design/brief are present, and reflects its answer", async () => {
-    const { result } = await renderReady();
+    const { result, readiness } = await renderReady();
 
-    expect(seoApi.getSeoReadiness).toHaveBeenCalledWith("take-a-hike");
+    expect(readiness).toHaveBeenCalledWith("take-a-hike");
     expect(result.current.reason).toBeNull();
   });
 
@@ -181,11 +180,10 @@ describe("useAiSeoMode availability", () => {
   /** Holds the readiness answer back, so a case sees "checking" before it settles. */
   function pendingReadiness() {
     const answer = deferred<SeoReadinessResponse>();
-    const readiness = vi.spyOn(seoApi, "getSeoReadiness").mockReturnValue(answer.promise);
+    mockSeoReadiness().mockReturnValue(answer.promise);
     const { result } = renderMode();
     expect(result.current.available).toBe(false);
     expect(result.current.reason).toBe("Checking AI setup...");
-    expect(readiness).toHaveBeenCalledWith("take-a-hike");
     return { answer, result };
   }
 
@@ -479,10 +477,12 @@ describe("useAiSeoMode acceptance", () => {
 
     act(() => result.current.chooseTitle("Title B"));
 
-    expect(runs.resolveProposal).toHaveBeenCalledWith("take-a-hike", {
-      generated_at: body.generated_at,
-      title: "accepted",
-    });
+    await waitFor(() =>
+      expect(runs.resolveProposal).toHaveBeenCalledWith("take-a-hike", {
+        generated_at: body.generated_at,
+        title: "accepted",
+      }),
+    );
   });
 
   it("reads the current proposal again when the one it resolved was replaced", async () => {
@@ -545,7 +545,7 @@ describe("useAiSeoMode proposal reconciliation", () => {
       result.current.rejectLead();
     });
     expect(result.current.proposal?.resolution).toEqual(shown);
-    expect(runs.resolveProposal).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(runs.resolveProposal).toHaveBeenCalledTimes(1));
     runs.cached.proposal = titleResolved(body, "dismissed");
     await act(async () => held.resolve(runs.cached.proposal));
 

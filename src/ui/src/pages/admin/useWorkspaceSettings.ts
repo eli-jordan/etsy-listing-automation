@@ -24,25 +24,6 @@ const send = (revision: string, changes: SettingsChanges) =>
     outcome.kind === "saved" ? { ...outcome, revision: outcome.settings.revision } : outcome,
   );
 
-const CHANGE_FOR_ERROR_PREFIX: Record<string, string> = {
-  batch_ai: "concurrency",
-  "ai.providers": "providers",
-  "ai.step_limit_minutes": "step_limit_minutes",
-  "ai.run_limit_minutes": "run_limit_minutes",
-  market_seo: "weights",
-  template_positions: "template_positions",
-  custom_designs: "custom_designs",
-  follow_ups: "follow_ups",
-  notifications: "notifications",
-};
-
-const answersError = (errorKey: string, changes: SettingsChanges) =>
-  errorKey.startsWith("backup")
-    ? Object.keys(changes).some((change) => change.startsWith("backup"))
-    : Object.entries(CHANGE_FOR_ERROR_PREFIX).some(
-        ([prefix, change]) => errorKey.startsWith(prefix) && change in changes,
-      );
-
 export type RepositoryAction =
   | { kind: "create"; body: Omit<NewRepository, "revision"> }
   | { kind: "connect"; body: Omit<ConnectRepository, "revision"> };
@@ -51,7 +32,6 @@ export function useWorkspaceSettings() {
   const [settings, setSettings] = useState<WorkspaceSettings | null>(null);
   const queue = useSaveQueue({
     send,
-    answersError,
     fallbackMessage: "Could not save settings.yaml",
   });
   const { save: enqueue, writeOutside } = queue;

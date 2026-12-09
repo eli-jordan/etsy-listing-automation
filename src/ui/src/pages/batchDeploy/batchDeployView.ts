@@ -1,17 +1,19 @@
-import type { CreateRunRequest, RunSummary } from "../../types";
-import type { BatchResult } from "./batchDeployPresentation";
+import type {
+  CreateRunRequest,
+  ListingRunView,
+  RunOverview,
+  RunResult,
+  RunSummary,
+} from "../../types";
 
-export type BatchStage = "planning" | "applying" | "applied" | "review";
+export type BatchStage = RunOverview["stage"];
 
-export function batchStage(flags: {
-  planning: boolean;
-  applying: boolean;
-  terminalApply: boolean;
-}): BatchStage {
-  if (flags.planning) return "planning";
-  if (flags.applying) return "applying";
-  return flags.terminalApply ? "applied" : "review";
-}
+export const GROUP_LABELS: Record<ListingRunView["group"], string> = {
+  add: "Add to Etsy",
+  change: "Change on Etsy",
+  remove: "Remove from Etsy",
+  attention: "Needs attention",
+};
 
 export interface ScopeCopy {
   noun: string;
@@ -112,25 +114,25 @@ export function exitPath(run: RunSummary | null, listingGone: boolean): string {
   return listing === null || listingGone ? "/listings" : `/listings/${encodeURIComponent(listing)}`;
 }
 
-export function resultNeedsAttention(result: BatchResult): boolean {
-  return result.partial || result.failed.length > 0 || result.stale.length > 0;
+export function resultNeedsAttention(result: RunResult): boolean {
+  return result.partial || result.failed > 0 || result.stale > 0;
 }
 
-export function resultTone(result: BatchResult): "drift" | "blocked" | "ok" {
+export function resultTone(result: RunResult): "drift" | "blocked" | "ok" {
   if (result.partial) return "drift";
   return resultNeedsAttention(result) ? "blocked" : "ok";
 }
 
-export function resultHeadline(result: BatchResult): string {
+export function resultHeadline(result: RunResult): string {
   if (result.partial) return "Batch partially applied.";
-  if (result.stale.length > 0) return "Some listings became stale.";
-  if (result.failed.length > 0) return "Batch apply failed.";
+  if (result.stale > 0) return "Some listings became stale.";
+  if (result.failed > 0) return "Batch apply failed.";
   return "All planned work finished.";
 }
 
 export interface FooterFacts {
   stage: BatchStage;
-  result: BatchResult;
+  result: RunResult;
   canApply: boolean;
   previewsReady: boolean;
   readyPreviews: number;

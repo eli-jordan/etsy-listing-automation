@@ -1,4 +1,4 @@
-import { ApiError, client, dataOf } from "./client";
+import { client, dataOf, dataOrNull } from "./client";
 import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
 import type { AiRunEvent, AiRunSummary } from "../types";
 
@@ -9,13 +9,8 @@ export function startAiRun(listing: string, draftBrief: boolean): Promise<AiRunS
 }
 
 /** The listing's running or most recent run, or `null` when it has none (a 404). */
-export async function findAiRun(listing: string): Promise<AiRunSummary | null> {
-  try {
-    return await dataOf(client.GET("/api/ai/runs", { params: { query: { listing } } }));
-  } catch (failure) {
-    if (failure instanceof ApiError && failure.status === 404) return null;
-    throw failure;
-  }
+export function findAiRun(listing: string): Promise<AiRunSummary | null> {
+  return dataOrNull(client.GET("/api/ai/runs", { params: { query: { listing } } }));
 }
 
 export type AiRunStreamOptions = Omit<EventStreamOptions<AiRunEvent>, "lastEventId">;

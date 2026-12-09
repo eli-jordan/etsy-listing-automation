@@ -12,7 +12,6 @@ from etsy_listings.core.batches import ConfirmRefusedError
 from etsy_listings.core.config.listing_validation import DELETED_ON_PUBLISHED
 from etsy_listings.core.errors import (
     ConflictError,
-    MissingError,
     RefusedError,
     StaleError,
     UserFacingError,
@@ -49,12 +48,6 @@ def field_errors_of(exc: ValidationError) -> dict[str, str]:
     return result
 
 
-class TemplateMissingError(MissingError):
-    def __init__(self, name: str) -> None:
-        super().__init__(f"no template {name!r}")
-        self.name = name
-
-
 class TemplateAlreadyCalibratedError(ConflictError, ValueError):
     def __init__(self, name: str) -> None:
         super().__init__(f"{name!r} already has a template.yaml; delete it to change kind")
@@ -69,85 +62,15 @@ class TemplateNameTakenError(ConflictError, ValueError):
         self.name = name
 
 
-class TemplateInUseError(ConflictError): ...
-
-
-class TemplateKindRefusedError(RefusedError): ...
-
-
-class TemplatePreviewKindMismatchError(RefusedError):
-    def __init__(self, kind: str) -> None:
-        super().__init__(f"expected a {kind} preview body")
-        self.kind = kind
-
-
-class TemplatePhotoMissingError(MissingError): ...
-
-
-class DesignUploadRefusedError(RefusedError): ...
-
-
-class ListingDesignUploadRefusedError(RefusedError): ...
-
-
-class CalibrationDesignMissingError(MissingError):
-    def __init__(self, design: str) -> None:
-        super().__init__(f"unknown test design {design!r}")
-        self.design = design
-
-
-class ListingTemplateMissingError(MissingError):
-    def __init__(self, name: str) -> None:
-        super().__init__(f"no listing template {name!r}")
-        self.name = name
-
-
 class ReservedListingTemplateNameError(UserFacingError, InvalidNameError):
     def __init__(self, name: str) -> None:
         super().__init__(name, f"{name!r} is reserved; pick another name")
         self.name = name
 
 
-class ListingTemplateSourceRefusedError(RefusedError): ...
-
-
-class StagingMissingError(MissingError):
-    """Also a session confirmed, or swept
-    :data:`~etsy_listings.core.batches.records.STAGING_LIFETIME` after its
-    last edit."""
-
-    def __init__(self, session_id: str) -> None:
-        super().__init__(f"no staging session {session_id!r}")
-        self.session_id = session_id
-
-
-class StagedRowMissingError(MissingError):
-    def __init__(self, row: str) -> None:
-        super().__init__(f"no staged row {row!r}")
-        self.row = row
-
-
 class AddLabelRefusedError(RefusedError):
     def __init__(self) -> None:
         super().__init__("A batch is renamed from its own page, not while designs are added.")
-
-
-class BatchMissingError(MissingError):
-    def __init__(self, batch_id: str) -> None:
-        super().__init__(f"no batch {batch_id!r}")
-        self.batch_id = batch_id
-
-
-class BatchRowMissingError(MissingError):
-    def __init__(self, row: str) -> None:
-        super().__init__(f"no batch row {row!r}")
-        self.row = row
-
-
-class BatchRowUploadMissingError(MissingError):
-    def __init__(self, row: str) -> None:
-        super().__init__(f"batch row {row!r} has no upload kept")
-        self.row = row
 
 
 class NothingToRetryError(ConflictError, ValueError):
@@ -202,12 +125,6 @@ class AiNotReadyError(AiRunRefusedError):
         self.reason = reason
 
 
-class ProposalMissingError(MissingError):
-    def __init__(self, name: str) -> None:
-        super().__init__(f"no proposal for {name!r}")
-        self.name = name
-
-
 class ProposalReplacedError(StaleError, ValueError):
     def __init__(self, name: str) -> None:
         super().__init__("this proposal was replaced by a newer one")
@@ -218,25 +135,16 @@ class ReviewedPlanRefusedError(ConflictError, ValueError):
     pass
 
 
-class ShopRevisionConflictError(StaleError, RuntimeError):
-    def __init__(self) -> None:
-        super().__init__("shop.yaml changed on disk since this page loaded it. Reload to continue.")
-
-
-class InvalidShopEditError(RefusedError):
-    def __init__(self, field_errors: dict[str, str]) -> None:
-        super().__init__("; ".join(f"{key}: {message}" for key, message in field_errors.items()))
-        self.field_errors = field_errors
-
-
-class SettingsRevisionConflictError(StaleError, RuntimeError):
-    def __init__(self) -> None:
+class DocumentRevisionConflictError(StaleError, RuntimeError):
+    def __init__(self, file_name: str) -> None:
         super().__init__(
-            "settings.yaml changed on disk since this page loaded it. Reload to continue."
+            f"{file_name} changed on disk since this page loaded it. Reload to continue."
         )
 
 
-class InvalidSettingsEditError(RefusedError):
+class InvalidDocumentEditError(RefusedError):
+    """``field_errors``: each refused dotted key to its reason, ``__root__`` for the file."""
+
     def __init__(self, field_errors: dict[str, str]) -> None:
         super().__init__("; ".join(f"{key}: {message}" for key, message in field_errors.items()))
         self.field_errors = field_errors

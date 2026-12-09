@@ -16,7 +16,11 @@ import pytest
 
 from etsy_listings.core import connections
 from etsy_listings.core.application import shop_settings
-from etsy_listings.core.application.refusals import InvalidShopEditError, ShopRevisionConflictError
+from etsy_listings.core.application.refusals import (
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
+)
+from etsy_listings.core.application.yaml_documents import DocumentView
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient, FakeEtsyShopClient
 from etsy_listings.core.clients.etsy.models import (
     ProductionPartner,
@@ -29,6 +33,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import FakeCatalogClient, PrintProvider
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
 from etsy_listings.core.clients.printify.models import Shop as PrintifyShop
+from etsy_listings.core.config.defaults import Defaults
 from etsy_listings.core.config.secrets import (
     ETSY_KEYSTRING_VAR,
     ETSY_SHARED_SECRET_VAR,
@@ -84,8 +89,8 @@ def test_a_read_carries_the_exact_file_revision_and_its_values(workspace: Worksp
     view = shop_settings.read_shop(workspace)
 
     assert view.revision == hashlib.sha256(shop_bytes(workspace)).hexdigest()
-    assert view.defaults.etsy.currency == "NOK"
-    assert view.defaults.etsy.listing_defaults.shipping_profile == "Printify standard"
+    assert view.model.etsy.currency == "NOK"
+    assert view.model.etsy.listing_defaults.shipping_profile == "Printify standard"
 
 
 # ------------------------------------------------------------------ editing
@@ -103,7 +108,7 @@ def test_an_edit_changes_only_its_value_and_keeps_the_sellers_text(workspace: Wo
     expected = SHOP_YAML.replace("renewal: manual", "renewal: auto").replace("\n", "\r\n")
     assert shop_bytes(workspace) == expected.encode()
     assert after.revision == hashlib.sha256(expected.encode()).hexdigest()
-    assert after.defaults.etsy.listing_defaults.renewal == "auto"
+    assert after.model.etsy.listing_defaults.renewal == "auto"
     # The running server reads the new defaults without a restart.
     assert workspace.defaults.etsy.listing_defaults.renewal == "auto"
 
@@ -115,7 +120,7 @@ def test_print_on_demand_writes_its_three_values_in_one_save(workspace: Workspac
         workspace, expected_revision=revision, changes=shop_settings.PRINT_ON_DEMAND
     )
 
-    defaults = after.defaults.etsy.listing_defaults
+    defaults = after.model.etsy.listing_defaults
     assert (defaults.who_made, defaults.when_made, defaults.is_supply) == (
         "someone_else",
         "made_to_order",
@@ -144,7 +149,7 @@ def test_a_save_against_a_stale_revision_never_overwrites(workspace: Workspace) 
     edited = shop_bytes(workspace) + b"# added in an editor\r\n"
     (workspace.root / layout.SHOP_FILE).write_bytes(edited)
 
-    with pytest.raises(ShopRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         shop_settings.edit_shop(
             workspace, expected_revision=revision, changes={"etsy.currency": "EUR"}
         )
@@ -171,7 +176,7 @@ def test_an_invalid_value_is_refused_with_its_field_and_never_written(
     original = shop_bytes(workspace)
     revision = shop_settings.read_shop(workspace).revision
 
-    with pytest.raises(InvalidShopEditError) as refused:
+    with pytest.raises(InvalidDocumentEditError) as refused:
         shop_settings.edit_shop(workspace, expected_revision=revision, changes={key: value})
 
     assert set(refused.value.field_errors) == {key}
@@ -211,9 +216,9 @@ def test_successive_saves_publish_defaults_in_the_order_they_were_written(
     published = workspace.arm()
     start_revision = shop_settings.read_shop(workspace).revision
 
-    def save_b() -> shop_settings.ShopView:
+    def save_b() -> DocumentView[Defaults]:
         after_a = shop_settings.read_shop(workspace)
-        assert after_a.defaults.etsy.currency == "EUR"
+        assert after_a.model.etsy.currency == "EUR"
         return shop_settings.edit_shop(
             workspace, expected_revision=after_a.revision, changes={"etsy.currency": "GBP"}
         )
@@ -232,7 +237,7 @@ def test_successive_saves_publish_defaults_in_the_order_they_were_written(
         a.result()
         b.result()
 
-    assert shop_settings.read_shop(workspace).defaults.etsy.currency == "GBP"
+    assert shop_settings.read_shop(workspace).model.etsy.currency == "GBP"
     assert workspace.defaults.etsy.currency == "GBP"
     assert workspace.snapshot().defaults.etsy.currency == "GBP"
     assert running.defaults.etsy.currency == "NOK"
@@ -268,7 +273,7 @@ def test_a_cleared_optional_default_is_removed(workspace: Workspace) -> None:
         changes={"etsy.listing_defaults.shipping_profile": None},
     )
 
-    assert after.defaults.etsy.listing_defaults.shipping_profile is None
+    assert after.model.etsy.listing_defaults.shipping_profile is None
     assert b"shipping_profile" not in shop_bytes(workspace)
 
 

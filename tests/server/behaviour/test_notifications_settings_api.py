@@ -20,7 +20,7 @@ def client(workspace_root: Path) -> TestClient:
 
 def _save(client: TestClient, changes: dict[str, object]) -> Response:
     revision = client.get("/api/admin/settings").json()["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_every_kind_is_on_with_the_roll_up_at_ten(client: TestClient) -> None:

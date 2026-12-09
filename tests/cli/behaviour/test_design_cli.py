@@ -21,7 +21,7 @@ from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReplyTurn
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
-from etsy_listings.core.orders.runs import load_run, new_run, save_run
+from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -29,6 +29,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import order_run
 from tests.support.t3 import key_design
 
 RECEIPT = 4270811257
@@ -64,7 +65,7 @@ def design_run(workspace: Workspace, run: str) -> str:
         store.workspace, load_run(store.workspace, run).model_copy(update={"state": "finished"})
     )
     transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-    record = new_run(store.workspace, RECEIPT, job="generate", notes="", at=NOW, state="running")
+    record = order_run(store.workspace, RECEIPT, job="generate", notes="", at=NOW, state="running")
     return record.id
 
 
@@ -247,8 +248,8 @@ def test_session_prints_the_seller_session_s_run(workspace: Workspace, run: str)
 
 
 def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
-    """A reading turn ends with it, in the vocabulary of the reply's turn; ``reply-reading`` is
-    its old name for one release. ``run`` only points the CLI at this server."""
+    """A reading turn ends with it, in the vocabulary of the reply's turn. ``run`` only points
+    the CLI at this server."""
     store = FollowUps(workspace)
     store.save(
         FollowUp(
@@ -264,7 +265,7 @@ def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: st
 
     wrong = _design("reading", RECEIPT, "m1", "approval")
     result = _design("reading", RECEIPT, "m1", "happy", "--note", "loves it")
-    again = _design("reply-reading", RECEIPT, "--message", "m1", "--reading", "unhappy")
+    again = _design("reading", RECEIPT, "m1", "unhappy")
 
     assert wrong.exit_code == 1
     assert "happy, unhappy, question, unclear" in wrong.output
@@ -272,12 +273,3 @@ def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: st
     assert json.loads(result.output) == {"vocabulary": "follow_up", "value": "happy"}
     assert again.exit_code == 1
     assert "already read" in again.output
-
-
-def test_reply_reading_is_marked_deprecated_in_help() -> None:
-    listed = _design("--help")
-    help_ = _design("reply-reading", "--help")
-
-    assert "reply-reading" in listed.output
-    assert "deprecated" in listed.output.lower()
-    assert "use design reading" in " ".join(help_.output.split()).lower()

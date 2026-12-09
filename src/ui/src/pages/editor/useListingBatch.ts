@@ -1,12 +1,16 @@
 import { useCallback } from "react";
-import { getListingBatch, type ListingBatch } from "../../api/batches";
+import type { ListingBatch } from "../../api/batches";
+import { client, dataOf } from "../../api/client";
 import { showAnswer, useData } from "../../shell/query";
 
 export function useListingBatch(listing: string) {
   const queryKey = ["listing-batch", listing];
   const { data = null } = useData({
     queryKey,
-    queryFn: () => getListingBatch(listing).catch(() => null),
+    queryFn: () =>
+      dataOf(
+        client.GET("/api/listings/{name}/batch", { params: { path: { name: listing } } }),
+      ).catch(() => null),
     enabled: listing !== "",
   });
   const setMember = useCallback(

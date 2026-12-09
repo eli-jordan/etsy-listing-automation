@@ -20,9 +20,6 @@ REFERENCE_TYPES: Final = frozenset({".png", ".jpg", ".jpeg"})
 """What the design agent and the Design editor read: PNG or JPEG."""
 
 
-class StyleReferenceRefusedError(RefusedError): ...
-
-
 def save_style_reference(workspace: Workspace, listing: str, payload: bytes) -> str:
     """Write ``payload`` as ``style-reference.png`` or ``.jpg`` beside ``listing.yaml``,
     replacing the last upload, and answer the ref ``custom.style_reference`` takes. The
@@ -32,10 +29,10 @@ def save_style_reference(workspace: Workspace, listing: str, payload: bytes) -> 
             kind = probe.format
             probe.verify()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise StyleReferenceRefusedError("that file is not a readable image") from exc
+        raise RefusedError("that file is not a readable image") from exc
     suffix = _SUFFIXES.get(kind or "")
     if suffix is None:
-        raise StyleReferenceRefusedError(
+        raise RefusedError(
             f"a style reference must be a PNG or JPEG, and this is a {kind or 'different'} image"
         )
     folder = workspace.listing_dir(listing)

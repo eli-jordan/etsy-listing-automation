@@ -69,6 +69,6 @@ def stop_server(server: uvicorn.Server, thread: threading.Thread) -> None:
         server.force_exit = True
         thread.join(timeout=GRACEFUL_SECONDS)
     if server.force_exit:
-        state = server.config.app.state
+        state = server.config.app.state.services
         state.ai.stop()
         state.deployments.stop()

@@ -137,8 +137,7 @@ sends each open reply as a turn into the order's one T3 Code thread, the same th
 order's design work runs in, started with the order's first turn when it has none. The turn
 quotes the check-in and the buyer's words and asks for one of *happy*, *unhappy*, *question*
 or *unclear*, leaning away from *happy*; the agent records it with `etsy-listings design
-reading <receipt> <message> <reading> --note "<why>"` (`reply-reading` is the deprecated old
-name, kept for one release). A turn that records nothing in 20 minutes, or that T3 Code
+reading <receipt> <message> <reading> --note "<why>"`. A turn that records nothing in 20 minutes, or that T3 Code
 doesn't take, is sent again, three times at most; then the reply waits on the seller. The
 order page's timeline links the reply to the order's thread. The seller's reading always
 wins.

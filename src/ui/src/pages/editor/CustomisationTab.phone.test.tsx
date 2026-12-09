@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../api/calibrator";
-import * as customApi from "../../api/customListings";
+import { fakeApi } from "../../test/api";
 import type { CustomListing } from "../../api/customListings";
 import { must } from "../../test/helpers";
 import { listingDetail } from "../../test/listings";
@@ -68,9 +68,7 @@ const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
 
 beforeEach(() => {
   vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-  vi.spyOn(customApi, "listProofModels").mockResolvedValue([
-    { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
-  ]);
+  fakeApi().on("GET", "/api/proof-models", () => [{ id: "nano-banana-2.1", cost: "0.03" }]);
 });
 
 afterEach(() => {

@@ -1,8 +1,6 @@
 import { act } from "@testing-library/react";
-import { type Mock, type MockInstance, vi } from "vitest";
+import { type Mock, vi } from "vitest";
 import * as aiRunsApi from "../api/aiRuns";
-import * as marketApi from "../api/market";
-import * as seoApi from "../api/seo";
 import type { AiRunStreamOptions } from "../api/aiRuns";
 import type { AiRun } from "../pages/editor/aiSeo/useAiRun";
 import { fakeApi, refusal } from "./api";
@@ -11,6 +9,7 @@ import type {
   AiRunSummary,
   ListingProposal,
   MarketSnapshot,
+  ProposalResolutionPatch,
   WorkflowStep,
 } from "../types";
 
@@ -23,7 +22,7 @@ import type {
  * pushes is what the editor sees -- the same `step`/`brief`/`proposal`/
  * `phase` sequence `core/application/ai/runner.py` writes.
  *
- * It also stands in for the listing's cached proposal at `api/seo.ts`:
+ * It also stands in for the listing's market snapshot and cached proposal routes:
  * a `proposal` event pushed down a stream is cached first, exactly as the
  * runner writes the record before it announces it, and a resolution is
  * recorded on it -- or refused, as the server refuses one for a proposal
@@ -77,14 +76,17 @@ export interface FakeAiRuns {
   /** `DELETE /api/ai/runs/{id}`: false when the run had already finished (a 409). */
   cancel: Mock<(runId: string) => Promise<boolean>>;
   /** `GET …/market`: no snapshot unless a test gives one. */
-  market: MockInstance<typeof marketApi.getMarketSnapshot>;
+  market: Mock<(listing: string) => Promise<MarketSnapshot | null>>;
   /** The server's cached proposal: none unless a test or a `proposal` event
    * puts one there. */
   cached: { proposal: ListingProposal | null };
   /** `GET …/proposal`, answering {@link FakeAiRuns.cached}. */
-  loadProposal: MockInstance<typeof seoApi.getListingProposal>;
-  /** `PATCH …/proposal/resolution`, recorded on {@link FakeAiRuns.cached}. */
-  resolveProposal: MockInstance<typeof seoApi.resolveListingProposal>;
+  loadProposal: Mock<(name: string) => Promise<ListingProposal | null>>;
+  /** `PATCH …/proposal/resolution`, recorded on {@link FakeAiRuns.cached}; `null` refuses it
+   * as replaced (a 412). */
+  resolveProposal: Mock<
+    (name: string, patch: ProposalResolutionPatch) => Promise<ListingProposal | null>
+  >;
 }
 
 export function fakeAiRuns(): FakeAiRuns {
@@ -118,14 +120,11 @@ export function fakeAiRuns(): FakeAiRuns {
         ? new Response(null, { status: 204 })
         : refusal(409, "The run has already finished."),
     );
-  const market = vi.spyOn(marketApi, "getMarketSnapshot").mockResolvedValue(null);
+  const market: FakeAiRuns["market"] = vi.fn(async () => null);
   const cached: FakeAiRuns["cached"] = { proposal: null };
-  const loadProposal = vi
-    .spyOn(seoApi, "getListingProposal")
-    .mockImplementation(async () => cached.proposal);
-  const resolveProposal = vi
-    .spyOn(seoApi, "resolveListingProposal")
-    .mockImplementation(async (_name, { generated_at, ...sections }) => {
+  const loadProposal: FakeAiRuns["loadProposal"] = vi.fn(async () => cached.proposal);
+  const resolveProposal: FakeAiRuns["resolveProposal"] = vi.fn(
+    async (_name, { generated_at, ...sections }) => {
       const current = cached.proposal;
       if (current === null || current.generated_at !== generated_at) return null;
       const resolution = { ...current.resolution };
@@ -136,6 +135,19 @@ export function fakeAiRuns(): FakeAiRuns {
       }
       cached.proposal = { ...current, resolution };
       return cached.proposal;
+    },
+  );
+  const orMissing = (found: unknown) => found ?? refusal(404, "none yet");
+  fakeApi()
+    .on("GET", "/api/listings/{name}/market", async ({ params }) =>
+      orMissing(await market(params.name ?? "")),
+    )
+    .on("GET", "/api/listings/{name}/proposal", async ({ params }) =>
+      orMissing(await loadProposal(params.name ?? "")),
+    )
+    .on("PATCH", "/api/listings/{name}/proposal/resolution", async ({ params, body }) => {
+      const resolved = await resolveProposal(params.name ?? "", body as ProposalResolutionPatch);
+      return resolved ?? refusal(412, "The proposal was replaced.");
     });
   vi.spyOn(aiRunsApi, "openAiRunStream").mockImplementation((runId, options) => {
     const stream: FakeStream = { runId, options, closed: false };

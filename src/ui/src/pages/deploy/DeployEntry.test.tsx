@@ -37,7 +37,10 @@ beforeEach(() => {
 describe("DeployEntry", () => {
   it.each([
     ["still running", runSummary({ id: "live", phase: "planning", seen: true })],
-    ["finished but not yet seen", runSummary({ id: "live", phase: "applied", kind: "apply" })],
+    [
+      "finished but not yet seen",
+      runSummary({ id: "live", phase: "applied", kind: "apply", finished: true }),
+    ],
   ])("opens the listing's current run when it is %s", async (_case, current) => {
     runs.latest.mockResolvedValue(current);
     open();
@@ -48,7 +51,7 @@ describe("DeployEntry", () => {
 
   it("plans the listing afresh when its last run was seen", async () => {
     runs.latest.mockResolvedValue(
-      runSummary({ id: "old", phase: "applied", kind: "apply", seen: true }),
+      runSummary({ id: "old", phase: "applied", kind: "apply", seen: true, finished: true }),
     );
     const create = runs.create.mockResolvedValue(runSummary({ id: "fresh" }));
 

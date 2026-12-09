@@ -13,6 +13,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import (
     CHECKOUT_NOTE,
@@ -28,11 +29,13 @@ from etsy_listings.core.orders import (
     Order,
     OrderStore,
     ReceiptFields,
+    Status,
     Variant,
     Version,
     new_event,
     transitions,
 )
+from etsy_listings.core.orders.runs import RunCaps, RunJob, RunRecord, RunState, new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -488,3 +491,42 @@ def delivered_regular_order(store: OrderStore, receipt: int, *, at: datetime) ->
         delivered_at=at - timedelta(days=1),
     )
     store.save(Order(**dict(fields)))
+
+
+def order_run(
+    workspace: Workspace,
+    receipt: int,
+    *,
+    job: RunJob,
+    at: datetime,
+    notes: str = "",
+    state: RunState = "queued",
+    messages: list[str] | None = None,
+) -> RunRecord:
+    """An order's run queued under the shop's budget, as the app queues one."""
+    order = OrderStore(workspace).require_custom(receipt)
+    caps = RunCaps.of(run_budget(workspace, order))
+    return new_run(
+        workspace, receipt, job=job, notes=notes, at=at, caps=caps, state=state, messages=messages
+    )
+
+
+PRESENTED_AT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
+LENA = ReceiptFields(
+    receipt=PROOF_SENT, ordered_at=PRESENTED_AT - timedelta(days=2), buyer_first_name="Lena"
+)
+"""The order a presented custom part belongs to (``present``'s ``shared``)."""
+
+
+def custom_part(status: Status, **fields: object) -> CustomPart:
+    """A custom part on :data:`LENA`'s order with one version, ``a``, made at
+    :data:`PRESENTED_AT`."""
+    values: dict[str, object] = {
+        "receipt": PROOF_SENT,
+        "listing": "western-pet-portrait-tee",
+        "variant": Variant(colour="Ivory", size="M"),
+        "status": status,
+        "versions": [Version(id="a", model="gpt-image-2", made_at=PRESENTED_AT)],
+        "current_version": "a",
+    }
+    return CustomPart.model_validate(values | fields)

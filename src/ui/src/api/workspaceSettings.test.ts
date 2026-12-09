@@ -41,7 +41,8 @@ it("sends the file revision and changed keys and distinguishes save refusals", a
     settings: { revision: "s2" },
   });
   expect(patch).toHaveBeenCalledWith("/api/admin/settings", {
-    body: { revision: "s1", changes: { concurrency: 2 } },
+    params: { header: { "if-match": "s1" } },
+    body: { concurrency: 2 },
   });
   patch.mockResolvedValueOnce(answer(412, undefined, { kind: "stale", message: "changed" }));
   await expect(saveSettings("s1", {})).resolves.toEqual({ kind: "stale", message: "changed" });
@@ -49,13 +50,13 @@ it("sends the file revision and changed keys and distinguishes save refusals", a
     answer(422, undefined, {
       kind: "invalid",
       message: "bad",
-      field_errors: { "batch_ai.concurrency": "1–8" },
+      field_errors: { concurrency: "1–8" },
     }),
   );
   await expect(saveSettings("s1", {})).resolves.toEqual({
     kind: "refused",
     message: "bad",
-    fieldErrors: { "batch_ai.concurrency": "1–8" },
+    fieldErrors: { concurrency: "1–8" },
   });
   patch.mockResolvedValueOnce(answer(500));
   await expect(saveSettings("s1", {})).rejects.toThrow("Could not save settings.yaml");

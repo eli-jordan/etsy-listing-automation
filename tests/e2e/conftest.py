@@ -120,7 +120,7 @@ def catalog(printify_token: str) -> HttpCatalogClient:
 
     Read-only: every call through *this* client is a GET against
     ``/v1/catalog/*``, so it creates no products and costs no state.
-    ``printify_api`` below is the one that writes -- the Phase 2 product tests
+    ``printify_api`` below is the one that writes -- the product drift checks
     create a throwaway product in ``printify_shop`` and delete it in teardown.
     """
     return HttpCatalogClient(Transport(printify_token))
@@ -149,11 +149,9 @@ def contract_fixtures() -> dict[str, object]:
 def printify_api(printify_token: str) -> Iterator[httpx.Client]:
     """A bare authenticated client against the *shop* API.
 
-    Deliberately not :class:`HttpCatalogClient`: that one is scoped to
-    ``/v1/catalog`` and Phase 2's own client does not exist yet. The write-side
-    tests below are recon -- they establish what the product endpoints require
-    before anything is built on them -- so they talk to the API directly, and
-    move onto ``PrintifyClient`` when there is one.
+    Deliberately not :class:`PrintifyClient`: the product drift checks ask the
+    API what it does with payloads the client would never send, so they talk to
+    it directly.
     """
     with httpx.Client(
         base_url="https://api.printify.com/v1",

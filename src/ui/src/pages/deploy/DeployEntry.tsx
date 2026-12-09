@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { latestRun, startRun } from "../../api/runs";
 import { runReviewUrl } from "../batchDeploy/reviewRunAction";
-import { TERMINAL_PHASES } from "./runPhases";
 
 /** The run a listing's Deploy opens: one still running or with a result not yet seen,
  * otherwise a fresh plan (or the run already holding the listing). */
 async function deployRun(name: string): Promise<string> {
   const run = await latestRun({ listing: name });
-  if (run !== null && (!TERMINAL_PHASES.has(run.phase) || !run.seen)) return run.id;
+  if (run !== null && (!run.finished || !run.seen)) return run.id;
   return startRun({ kind: "plan", scope: "listings", listings: [name], publish: false });
 }
 
