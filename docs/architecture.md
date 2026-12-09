@@ -40,7 +40,7 @@ Versions here describe this checkout, not the latest vendor releases.
 | Web server | FastAPI (0.141.1), python-multipart and uvicorn; `ui` runs the application under uvicorn in the foreground and the user opens the printed URL in any browser |
 | Frontend | React/React DOM 19, React Router 7, Phosphor icons and openapi-fetch; TypeScript 5 and Vite 8 build the SPA; openapi-typescript generates `src/ui/src/api/schema.ts` from `docs/openapi.json` (ADR-0011) |
 | Development | uv/hatchling, ruff, strict mypy, Import Linter, pytest/pytest-cov, Playwright; frontend ESLint, Prettier, Vitest, Testing Library and V8 coverage; marver is a design dependency |
-| AI processes | Installed, signed-in `codex`, `claude` and `grok` CLIs, invoked behind `AiProvider`; these are external executables, not Python SDK dependencies |
+| AI processes | A running T3 Code and its `t3` CLI, invoked behind `AiProvider`: each AI task is a T3 thread on a provider and model T3 Code offers |
 
 There is no native window or GUI toolkit: the module-structure specification
 removed pywebview and the `--browser`/`--debug` flags, and that removal is the
@@ -222,10 +222,9 @@ Local commands are reached through one injected host, `core/ai/host.py`.
 `CommandHost` finds a command (`which`) and runs it to completion (`run`);
 `CliHost` adds `run_managed`, the process-tree owner in `ai/process.py`.
 `LOCAL_CLI_HOST` is the machine itself, through `shutil.which`,
-`subprocess.run` and `run_managed`, adding no policy of its own. The Codex,
-Claude and Grok adapters take it as their `host` field, `default_ai_providers`
-passes one through to every adapter it builds, and `ModelDiscovery` takes one
-at construction. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
+`subprocess.run` and `run_managed`, adding no policy of its own. `t3_providers`
+passes one to the `T3Client` every AI task waits through, and `ModelDiscovery`
+takes one at construction. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
 with the rest of what choosing a backend asks: whether this is Windows,
 whether prompt_toolkit can draw, and how a plain line is read. Its two-step
 fzf lookup (`shutil.which`, then cygwin's `sh.exe` beside `cygpath`) asks
@@ -600,25 +599,29 @@ buffering, retention and the blocking `wait_for_events`; `server/api/runs.py`
 and `server/api/airuns.py` translate requests into commands, frame events as
 SSE, honour `Last-Event-ID` replay and poll for disconnects. Closing an SSE
 connection never cancels work. AI runs have their own registry and thread per
-run, with cancellation propagated to provider subprocess trees. Both registries
+run; cancelling one kills the waiting `t3` process tree and discards the answer,
+while the T3 turn itself may still finish in T3 Code (`t3` cannot interrupt one). Both registries
 live in memory and are lost on process restart; listing state, cached
 proposals and batch records persist on disk. There is no run-history recorder.
 
 The AI runner optionally drafts an empty brief, extracts three buyer queries,
 researches comparable Etsy listings, then generates and validates a proposal.
 `settings.yaml`'s ordered `ai.providers` configures enabled providers and each
-provider's model and effort for all tasks (ADR-0056). Missing AI settings use
-Codex, Claude, Grok and account defaults; omitted providers are off. The factory
-captures adapters before scheduling a run, so edits affect subsequent runs and
-readiness checks, while repairs and fallback keep their captured preferences.
-Availability or rejected saved model/effort permits fallback. There is
-one same-provider repair for invalid output. Time limits come from
+provider's model and effort for all tasks (ADR-0056); each becomes a T3 entry
+(*AI tasks in T3 Code* below). Missing AI settings use Codex, Claude and Grok at
+their default models; omitted providers are off. The factory captures entries
+before scheduling a run, so edits affect subsequent runs and readiness checks,
+while repairs and fallback keep their captured preferences. A turn that fails,
+stops to ask, or finds T3 Code stopped lets the next entry try. There is one
+same-thread repair for invalid output. Time limits come from
 `settings.yaml` and are captured with the providers (ADR-0057): each provider
 tried gets a fresh step (`ai.step_limit_minutes`, default 5) that its repair
 shares, clipped to the whole run (`ai.run_limit_minutes`, default 20). One
 `RunBudget` covers a run's tasks, fallbacks and market research; the runner's
-watchdog reads the same deadline and stops the process tree. Readiness
-(`application/ai/readiness.py`) decides whether a run may start. Market
+watchdog reads the same deadline and stops the waiting `t3`. Readiness
+(`application/ai/readiness.py`) decides whether a run may start: T3 Code must be
+running and hold the workspace's T3 project (`custom_designs.design_runs.t3_project`,
+or the workspace root), the project custom-design runs use, asked once per check. Market
 search/stat caches live for seven days; the latest per-listing evidence
 snapshot is separate. Research is read-only and supplies wording evidence
 rather than new garment facts (ADR-0044). The runner may save an automatically
@@ -648,39 +651,29 @@ remain in that process group on POSIX. Platform details stay inside the
 process owner; discovery and generation use the same public runner
 (ADR-0056, ADR-0057).
 Admin retains stale saved model/effort choices and warns without blocking runs.
-Omitted preferences pass no model/effort flags, preserving CLI account defaults.
 Invalid saved settings become the coordinator's `AiNotReadyError` refusal before a
 run is registered. Listing readiness and run start report the same file/key
 detail; batch readiness carries that detail and a correction remedy while
 keeping staging. Only configuration-loading failures are adapted this way.
 
-### AI provider CLI flags
+### AI tasks in T3 Code
 
-Each adapter checks the flags it depends on against the installed CLI's
-`--help` at readiness time and reports an older CLI unready rather than
-launching it. The adapters' unit tests pin the full command line. The flags
-were checked against Claude Code 2.1.273, codex-cli 0.155.0 and Grok 1.0.41.
+`application/ai/t3_provider.py` runs each task (brief, Etsy searches, SEO copy) as one
+thread in the workspace's T3 project, titled `AI SEO: <listing> · <task>`:
+`t3 thread start <project> - --provider <p> --model <m> [--option k=v] --title <t>
+--output-schema <file> --wait --json`, with the prompt on stdin and the design image's
+absolute path appended for the agent to open (threads run in the project folder, which
+holds the flattened copy under `.cache/`). `--wait --json` prints `threadId`, `status`,
+`reply`, `error` and `output`, the object matching the schema; exit 1 is a failed run
+and 2 an agent waiting for an answer. Validation stays the app's: the one repair is
+`t3 thread send <thread> - --output-schema <file> --wait --json` carrying only the
+reasons, since the thread holds the first answer. The waiting `t3` runs under
+`run_managed`, so a timeout or Stop kills it and its `node` child.
 
-| Provider | Flag | Why |
-|---|---|---|
-| Claude | `-p`, prompt on stdin, no positional prompt | The prompt also echoes the response schema, and an argv element would risk Windows' ~32K command-line limit |
-| Claude | `--output-format json` | One envelope on stdout, `{"type": "result", "is_error": …, "result": "<final text>"}`; `is_error` is checked before `result` is trusted |
-| Claude | `--no-session-persistence` | No durable provider session |
-| Claude | `--tools Read,Grep,Glob` | The read-only guarantee: Write, Edit, NotebookEdit and Bash are never offered, whatever the permission mode |
-| Claude | `--permission-mode dontAsk`, `--permission-prompts none` | Anything that would still prompt is denied instead of hanging a non-interactive process |
-| Claude | `--json-schema <json>` | Inline only; Claude has no file form |
-| Claude | no `--add-dir`, no image flag | The child's cwd is the workspace, which `-p` reads by default; the prompt names the design's absolute path for `Read`, which opens images |
-| Codex | `exec -s read-only` | The documented read-only sandbox |
-| Codex | `--ephemeral` | No session files persisted |
-| Codex | no `-a/--ask-for-approval` | `exec` rejects the option and never asks for approval |
-| Codex | `--output-schema <file>`, `-o <file>` | The schema is a file only; the final message goes to a file rather than being scraped from stdout's transcript |
-| Codex | `-` as the prompt | The prompt goes on stdin, clear of argv-length limits |
-| Codex | `-i <image>` | The design image |
-| Grok | `--prompt-file <file>` | The prompt is too long for Windows' command line |
-| Grok | `--json-schema <json>` | Implies JSON output; the schema-valid object is `structuredOutput`, and `text` is only a rendering of it |
-| Grok | `--tools read_file,grep,list_dir` | The read-only guarantee: `--sandbox read-only` is documented for Linux and macOS only |
-| Grok | no session or image flag | Grok has neither: it writes a session under its home directory although nothing resumes one, and the prompt names the design's path for `read_file` |
-| All | `--model`, and `--effort`, `-c model_reasoning_effort=…` or `--reasoning-effort` | Passed only when set; omitted preferences keep the account defaults (ADR-0056) |
+Each saved provider maps to its T3 entry: `codex` to provider `codex` (default model
+`gpt-6.2-sol`, effort as `reasoningEffort`), `claude` to `claudeAgent`
+(`claude-opus-5-5`, effort as `effort`) and `grok` to `cursor`, T3 Code's Grok Build
+(`grok-4.7`, `reasoningEffort`). A saved model is passed as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on

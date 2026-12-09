@@ -1,6 +1,6 @@
-"""Local AI Mode: SEO proposals, brief drafting and market-query extraction
-through the local Codex, Claude and Grok CLIs behind one ``AiProvider``
-contract, with provider fallback, one repair, and step and run budgets.
+"""AI Mode: SEO proposals, brief drafting and market-query extraction behind one
+``AiProvider`` contract (T3 Code threads, ``application.ai.t3_provider``), with
+provider fallback, one repair, and step and run budgets.
 
 Withheld: ``discovery`` and ``host``, imported directly, and the private
 ``_windows_process`` and ``_posix_process``, behind ``run_managed``."""
@@ -16,20 +16,15 @@ from etsy_listings.core.ai.brief import (
     default_brief_prompt_text,
     validate_brief,
 )
-from etsy_listings.core.ai.claude import ClaudeProvider
-from etsy_listings.core.ai.codex import CodexProvider
 from etsy_listings.core.ai.errors import (
     ProviderCancelledError,
-    ProviderGenerationError,
     ProviderTimeoutError,
     ProviderUnavailableError,
     SeoAllProvidersUnavailableError,
     SeoDeadlineExceededError,
     SeoGenerationError,
     SeoTryAgainError,
-    classify_process_failure,
 )
-from etsy_listings.core.ai.grok import GrokProvider
 from etsy_listings.core.ai.listing_inputs import ListingAiInputs, PreparedSeo
 from etsy_listings.core.ai.market_queries import (
     MARKET_QUERIES_RESPONSE_SCHEMA,
@@ -81,14 +76,11 @@ __all__ = [
     "AiProvider",
     "BriefRequest",
     "BriefValidationError",
-    "ClaudeProvider",
     "CliProcessError",
-    "CodexProvider",
     "Deadline",
     "DesignBrief",
     "FakeAiProvider",
     "GarmentContext",
-    "GrokProvider",
     "ListingAiInputs",
     "MarketQueries",
     "MarketQueriesRequest",
@@ -100,7 +92,6 @@ __all__ = [
     "ProposalValidationError",
     "ProposalWarning",
     "ProviderCancelledError",
-    "ProviderGenerationError",
     "ProviderReadiness",
     "ProviderTask",
     "ProviderTimeoutError",
@@ -120,7 +111,6 @@ __all__ = [
     "build_repair_prompt",
     "build_seo_task",
     "build_task_prompt",
-    "classify_process_failure",
     "default_brief_prompt_text",
     "default_market_queries_prompt_text",
     "default_seo_prompt_text",
