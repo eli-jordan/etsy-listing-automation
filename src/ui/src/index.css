@@ -1655,21 +1655,6 @@ table.listings tbody tr:last-child td {
   font-family: var(--font-body);
 }
 
-/* — dashboard stat cards (reserved for a future pass; kept for parity with
-   the mockup's Dashboard section) — */
-.stat-row {
-  display: flex;
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
-
-.stat-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
 /* ── Form layer ──────────────────────────────────────────────────────────
    The mockup's form-field block, which the first pass skipped as an
    "already-shared primitive" it is not: the calibrator's `.input` carries no
