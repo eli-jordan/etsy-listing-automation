@@ -1,6 +1,18 @@
 import { useState } from "react";
 import { type AskingCard as Asking, type SellerTag, setMessageKind } from "../../api/orders";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
+import {
+  CHIP,
+  NEXT,
+  NEXT_ACTIONS,
+  NEXT_EYEBROW,
+  NEXT_TITLE,
+  READING_ACTION,
+  READING_ROW,
+  QUOTE,
+  QUOTE_TEXT,
+  REFUSED,
+} from "./ui";
 
 const OWN_WORDS = "own_words";
 
@@ -38,19 +50,19 @@ export function AskingCard({
 }) {
   const { busy, refusal, tag } = useTagging(receipt, asking.message_id, onTagged);
   return (
-    <section className="ox-next" aria-label="What was this message?">
+    <section className={NEXT} aria-label="What was this message?">
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">What was this message?</h2>
+        <span className={NEXT_EYEBROW}>Next</span>
+        <h2 className={NEXT_TITLE}>What was this message?</h2>
       </div>
-      <figure className="fu-quote">
-        <blockquote>“{asking.text}”</blockquote>
-        <figcaption className="co-small co-muted">
+      <figure className={QUOTE}>
+        <blockquote className={QUOTE_TEXT}>“{asking.text}”</blockquote>
+        <figcaption className="text-[12.5px] text-ink-60">
           You sent this on Etsy and the app couldn't tell which message it was. The order moves on
           as the one you pick.
         </figcaption>
       </figure>
-      <div className="ox-next__actions">
+      <div className={NEXT_ACTIONS}>
         {asking.kinds.map((choice) => (
           <button
             key={choice.kind}
@@ -64,7 +76,7 @@ export function AskingCard({
         ))}
       </div>
       {refusal && (
-        <p className="ox-refused" role="alert">
+        <p className={REFUSED} role="alert">
           {refusal}
         </p>
       )}
@@ -99,9 +111,9 @@ export function PlacedTag({
   const others = placed.others.map(({ kind, label }) => ({ value: kind, label }));
   const picked = others.find((other) => other.value === chosen);
   return (
-    <div className="ox-tl__class">
-      <span className="ox-chip">{placed.label}</span>
-      {!picked && <span className="ox-tl__action">{BY[placed.by]}</span>}
+    <div className={READING_ROW}>
+      <span className={CHIP.plain}>{placed.label}</span>
+      {!picked && <span className={READING_ACTION}>{BY[placed.by]}</span>}
       {picked && (
         <ConfirmCorrection
           says={`→ Tag as ${picked.label.toLowerCase()}: a follow-up it was taken for is due again; a proof or reminder step it took stays where it moved.`}
@@ -112,7 +124,7 @@ export function PlacedTag({
       )}
       {!picked && others.length > 0 && <NotRightMenu choices={others} onPick={setChosen} />}
       {refusal && (
-        <p className="ox-refused" role="alert">
+        <p className={REFUSED} role="alert">
           {refusal}
         </p>
       )}

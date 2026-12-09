@@ -21,10 +21,14 @@ function TimelineSheet({ onClose, children }: { onClose: () => void; children: R
   }, [onClose]);
 
   return createPortal(
-    <div className="ox-drawer" role="presentation" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-[60] animate-[ox-drawer-fade_0.18s_ease-out] bg-[color-mix(in_srgb,var(--color-text)_35%,transparent)] motion-reduce:animate-none"
+      role="presentation"
+      onClick={onClose}
+    >
       <div
         ref={panel}
-        className="ox-drawer__panel"
+        className="absolute top-0 right-0 bottom-0 flex w-[min(92vw,420px)] animate-[ox-drawer-in_0.22s_ease-out] flex-col gap-2 bg-bg px-3 pt-4 pb-3 [box-shadow:var(--shadow-lg)] motion-reduce:animate-none"
         role="dialog"
         aria-modal="true"
         aria-label="Timeline"
@@ -33,7 +37,7 @@ function TimelineSheet({ onClose, children }: { onClose: () => void; children: R
         <button
           ref={close}
           type="button"
-          className="ox-drawer__close"
+          className="absolute top-3 right-3 grid h-[32px] w-[32px] place-items-center rounded-pill p-0 text-[18px] text-text [background:var(--color-neutral-100)] [border:0]"
           aria-label="Close the timeline"
           onClick={onClose}
         >
@@ -69,14 +73,16 @@ export function TimelineDrawer({
       <button
         ref={trigger}
         type="button"
-        className="btn btn-secondary ox-tl-open"
+        className="btn btn-secondary ox-tl-open gap-1 self-end"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={show}
       >
         <ClockCounterClockwiseIcon aria-hidden="true" />
         Timeline
-        <span className="ox-tl-open__count">{count}</span>
+        <span className="min-w-[20px] rounded-pill bg-neutral-200 px-[6px] py-0 text-[12px] [font-variant-numeric:tabular-nums]">
+          {count}
+        </span>
       </button>
       {open && <TimelineSheet onClose={dismiss}>{children}</TimelineSheet>}
     </>
