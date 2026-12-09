@@ -160,6 +160,22 @@ class Seeded:
 SEEDED = Seeded()
 
 
+# Render done, the product failed: the stages after it are not reached.
+APPLY_FAILED = {
+    "render": {
+        "kind": "applied",
+        "started_at": "2026-11-24T10:01:00Z",
+        "finished_at": "2026-11-24T10:01:07Z",
+    },
+    "printify_product": {
+        "kind": "failed",
+        "message": "Printify refused the price.",
+        "started_at": "2026-11-24T10:01:07Z",
+        "finished_at": "2026-11-24T10:01:09Z",
+    },
+}
+
+
 def _screens() -> list[Screen]:
     return [
         Screen("dashboard", "/", {"hover-nav": _hover("nav a"), "focus": _focus_by_tab(3)}),
@@ -396,6 +412,26 @@ def _screens() -> list[Screen]:
             "/listings/take-a-hike/deploy",
             {"compare": _click("button", "Compare Title")},
             routes={RUNS: run_answer("r1", "listings", ["take-a-hike"])},
+        ),
+        Screen(
+            "deploy-rich",
+            "/listings/deploy/r2?listing=take-a-hike",
+            {
+                "publish": _click("checkbox", "Publish on Etsy", exact=False),
+                "compare": _click("button", "Compare Description"),
+                "unfolded": _then(
+                    _click("button", "Compare Description"),
+                    _click("button", "identical paragraph", exact=False),
+                ),
+                "actions": _press(".dv-step summary"),
+            },
+            routes={RUNS: run_answer("r2", "listings", ["take-a-hike"], rich=True)},
+        ),
+        Screen(
+            "deploy-applied",
+            "/listings/deploy/r3?listing=take-a-hike",
+            {},
+            routes={RUNS: run_answer("r3", "listings", ["take-a-hike"], runtime=APPLY_FAILED)},
         ),
     ]
 

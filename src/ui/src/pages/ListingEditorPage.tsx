@@ -286,7 +286,7 @@ export function EditorHead({
           {activity}
 
           {listing && detail.name !== "" && (
-            <div className="page-head__actions dv-head-actions">
+            <div className="page-head__actions self-center">
               {phoneReview}
               <DeployControl name={detail.name} flush={flush} />
             </div>
