@@ -1,9 +1,8 @@
-import type { Middleware } from "openapi-fetch";
 import { onTestFinished } from "vitest";
-import { api } from "../api/client";
 import type { paths } from "../api/schema";
 
-/** A canned `api` answer, for `vi.spyOn(api, "GET").mockResolvedValue(...)`. */
+/** A canned client answer, for `vi.spyOn(client, "POST").mockResolvedValue(...)` where a
+ * test must read the request itself, such as a `FormData` jsdom cannot send. */
 export function answer(status: number, data?: unknown, error?: unknown): never {
   return { data, error, response: new Response(null, { status }) } as never;
 }
@@ -48,7 +47,8 @@ function compile(path: string): Pick<Route, "pattern" | "names"> {
   const names: string[] = [];
   const source = path.replace(/\{(\w+)\}/g, (_, name: string) => {
     names.push(name);
-    return "(.+?)";
+    // One path segment: the client encodes a `/` inside a parameter.
+    return "([^/]+)";
   });
   return { pattern: new RegExp(`^${source}$`), names };
 }
@@ -106,12 +106,9 @@ function install() {
     if (fallback) return asResponse(await fallback({ ...entry, params: {} }));
     return Response.json({ detail: `unexpected ${request.method} ${path}` }, { status: 500 });
   }
-  const middleware: Middleware = { onRequest: ({ request }) => serve(request) };
-  api.use(middleware);
   const realFetch = globalThis.fetch;
   globalThis.fetch = (input, init) => serve(new Request(input, init));
   onTestFinished(() => {
-    api.eject(middleware);
     globalThis.fetch = realFetch;
     current = null;
   });

@@ -1,7 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as listingsApi from "../api/listings";
-import { listingDetail as detail } from "../test/listings";
+import { listingDetail as detail, fakeListings } from "../test/listings";
 import type { ListingDetail } from "../types";
 import type { AutosaveTransport } from "./listingAutosave";
 import { LISTING_TRANSPORT, useAutosave } from "./useAutosave";
@@ -22,7 +21,7 @@ afterEach(() => {
 describe("useAutosave", () => {
   it("renders an edit at once, and the response once it lands", async () => {
     const server = detail({ colors: ["white"], issues: [] });
-    vi.spyOn(listingsApi, "patchListing").mockResolvedValue(server);
+    fakeListings().patchListing.mockResolvedValue(server);
     const { result } = renderHook(() => useAutosave("take-a-hike", detail()));
 
     act(() => result.current.update({ colors: ["white"] }));
@@ -31,22 +30,23 @@ describe("useAutosave", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AUTOSAVE_DEBOUNCE_MS);
     });
-    expect(result.current.detail).toBe(server);
+    expect(result.current.detail).toEqual(server);
     expect(result.current.save.kind).toBe("saved");
   });
 
-  it("flushes a pending edit on unmount, in the same turn", () => {
-    const spy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+  it("flushes a pending edit on unmount, before its debounce is up", async () => {
+    const spy = fakeListings().patchListing.mockResolvedValue(detail());
     const { result, unmount } = renderHook(() => useAutosave("take-a-hike", detail()));
 
     act(() => result.current.update({ colors: ["white"] }));
     unmount();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(spy).toHaveBeenCalledWith("take-a-hike", { colors: ["white"] });
   });
 
   it("still sends an edit made after it unmounted", async () => {
-    const spy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+    const spy = fakeListings().patchListing.mockResolvedValue(detail());
     const { result, unmount } = renderHook(() => useAutosave("take-a-hike", detail()));
     const { update, flush } = result.current;
 
@@ -58,9 +58,9 @@ describe("useAutosave", () => {
   });
 
   it("does not retry a refused edit when onNamed changes on every render", async () => {
-    const patch = vi
-      .spyOn(listingsApi, "patchListing")
-      .mockResolvedValue(detail({ field_errors: { __root__: "no" } }));
+    const patch = fakeListings().patchListing.mockResolvedValue(
+      detail({ field_errors: { __root__: "no" } }),
+    );
     const { result } = renderHook(() =>
       useAutosave("take-a-hike", detail(), { onNamed: () => undefined }),
     );
@@ -74,7 +74,7 @@ describe("useAutosave", () => {
   });
 
   it("names through the latest onNamed", async () => {
-    vi.spyOn(listingsApi, "renameListing").mockResolvedValue(detail({ name: "hike-away" }));
+    fakeListings().renameListing.mockResolvedValue(detail({ name: "hike-away" }));
     const first = vi.fn();
     const latest = vi.fn();
     const { result, rerender } = renderHook(
@@ -113,7 +113,7 @@ describe("LISTING_TRANSPORT", () => {
   const refusing = (): ListingDetail => detail({ field_errors: { __root__: "no" } });
 
   it("sends a PATCH of the delta alone", async () => {
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
+    const patch = fakeListings().patchListing.mockResolvedValue(detail());
 
     await LISTING_TRANSPORT.save("take-a-hike", { colors: ["white"] }, { colors: ["white"] });
 
@@ -121,7 +121,7 @@ describe("LISTING_TRANSPORT", () => {
   });
 
   it("calls a 200 with field errors not saved", async () => {
-    vi.spyOn(listingsApi, "patchListing").mockResolvedValue(refusing());
+    fakeListings().patchListing.mockResolvedValue(refusing());
 
     await expect(LISTING_TRANSPORT.save("take-a-hike", {}, {})).resolves.toEqual({
       saved: false,
@@ -131,7 +131,7 @@ describe("LISTING_TRANSPORT", () => {
   });
 
   it("calls a create that answers no name not saved, keeping only the errors", async () => {
-    vi.spyOn(listingsApi, "createListing").mockResolvedValue({ ...refusing(), name: "" });
+    fakeListings().createListing.mockResolvedValue({ ...refusing(), name: "" });
 
     await expect(LISTING_TRANSPORT.create("my-shirt", {})).resolves.toEqual({
       saved: false,
@@ -142,7 +142,7 @@ describe("LISTING_TRANSPORT", () => {
 
   it("creates with the name and the whole document", async () => {
     const created = detail({ name: "my-shirt" });
-    const create = vi.spyOn(listingsApi, "createListing").mockResolvedValue(created);
+    const create = fakeListings().createListing.mockResolvedValue(created);
 
     await expect(LISTING_TRANSPORT.create("my-shirt", { colors: ["black"] })).resolves.toEqual({
       saved: true,

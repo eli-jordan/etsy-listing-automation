@@ -147,7 +147,7 @@ def template_positions_impact(
     if isinstance(impact, SettingsProblem):
         return JSONResponse(
             status_code=422,
-            content=SaveRefusal(kind="invalid", message=impact.message).model_dump(),
+            content=SaveRefusal(detail=impact.message).model_dump(),
         )
     return TemplatePositionImpactResponse(
         outside=[

@@ -1,12 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
-import * as listingsApi from "../api/listings";
 import { type FakeRuns, fakeRuns } from "../test/runs";
 import { runSummary } from "../test/helpers";
-import { listingSummary } from "../test/listings";
+import { listingSummary, fakeListings } from "../test/listings";
 import { onPhone } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
-import type { ListingSummary, WorkflowStep } from "../types";
+import type { ListingDetail, ListingSummary, WorkflowStep } from "../types";
 import { BatchSummaryPage, POLL_MS } from "./BatchSummaryPage";
 import { renderAt } from "../test/router";
 import { type FakeBatches, fakeBatches } from "../test/batches";
@@ -142,7 +141,7 @@ describe("BatchSummaryPage", () => {
         status: "in_review",
       }),
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       drafted("night-hike-club", { section: "Outdoors", status: "live" }),
       drafted("lake-loop", { section: null }),
     ]);
@@ -164,20 +163,20 @@ describe("BatchSummaryPage", () => {
         status: "in_review",
       }),
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+    fakeListings().listListings.mockResolvedValue([
       drafted("night-hike-club", { section: "Outdoors" }),
     ]);
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
+    fakeListings().listEtsySections.mockResolvedValue({
       available: true,
       sections: [
         { id: 1, title: "Outdoors" },
         { id: 2, title: "Valentine's Day" },
       ],
     });
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({
+    const patch = fakeListings().patchListing.mockResolvedValue({
       etsy: { section: "Valentine's Day" },
       field_errors: {},
-    } as unknown as Awaited<ReturnType<typeof listingsApi.patchListing>>);
+    } as unknown as ListingDetail);
     renderPage();
 
     const picker = await screen.findByRole("combobox", {
@@ -188,22 +187,22 @@ describe("BatchSummaryPage", () => {
 
     fireEvent.change(picker, { target: { value: "Valentine's Day" } });
 
-    expect(patch).toHaveBeenCalledWith("night-hike-club", {
-      etsy: { section: "Valentine's Day" },
-    });
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("night-hike-club", {
+        etsy: { section: "Valentine's Day" },
+      }),
+    );
     await waitFor(() => expect(picker).toHaveValue("Valentine's Day"));
   });
 
   it("says when a section change was refused", async () => {
     batches.getBatch.mockResolvedValue(batch([row("night-hike-club")], { status: "in_review" }));
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      drafted("night-hike-club", { section: null }),
-    ]);
-    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
+    fakeListings().listListings.mockResolvedValue([drafted("night-hike-club", { section: null })]);
+    fakeListings().listEtsySections.mockResolvedValue({
       available: true,
       sections: [{ id: 1, title: "Outdoors" }],
     });
-    vi.spyOn(listingsApi, "patchListing").mockRejectedValue(new Error("could not save"));
+    fakeListings().patchListing.mockResolvedValue(refusal(422, "could not save"));
     renderPage();
 
     const picker = await screen.findByRole("combobox", {
@@ -483,7 +482,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
       design: "designs/night-hike-club.png",
       gestures: ["delete"],
     });
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary]);
+    fakeListings().listListings.mockResolvedValue([summary]);
     renderPage();
 
     const row = await waitFor(() => rowFor("night-hike-club"));
@@ -495,7 +494,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
   it("asks for the hover cards' summaries once, not on every poll", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     batches.getBatch.mockResolvedValue(batch(MID_RUN));
-    const summaries = vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    const summaries = fakeListings().listListings.mockResolvedValue([]);
     renderPage();
     await waitFor(() => expect(counts()).toContain("1 drafting"));
 
@@ -509,7 +508,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
 
   it("keeps the names as plain links when the summaries will not load", async () => {
     batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
-    const summaries = vi.spyOn(listingsApi, "listListings").mockRejectedValue(new Error("500"));
+    const summaries = fakeListings().listListings.mockResolvedValue(refusal(422, "500"));
     renderPage();
 
     const row = await waitFor(() => rowFor("night-hike-club"));

@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as listingsApi from "../../api/listings";
 import type { SaveState } from "../../hooks/listingAutosave";
 import {
   type FakeAiRuns,
@@ -20,7 +19,7 @@ import { MARKET_QUERIES, marketSnapshot } from "../../test/market";
 import type { ListingDetail, SeoReadinessResponse } from "../../types";
 import { DetailsTab as DetailsTabView } from "./DetailsTab";
 import { useAiSeoMode } from "./aiSeo/useAiSeoMode";
-import { listingDetail, listingEtsy } from "../../test/listings";
+import { listingDetail, listingEtsy, fakeListings } from "../../test/listings";
 
 let runs: FakeAiRuns;
 
@@ -80,7 +79,7 @@ function renderTab(over: Partial<ListingDetail> = {}) {
 }
 
 function mockSections(available: boolean, sections: { id: number; title: string }[] = []) {
-  vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({ available, sections });
+  fakeListings().listEtsySections.mockResolvedValue({ available, sections });
 }
 
 const TEES_AND_HOODIES = [
@@ -91,7 +90,7 @@ const TEES_AND_HOODIES = [
 describe("DetailsTab for a listing template", () => {
   function renderTemplate(over: Partial<ListingDetail> = {}) {
     mockSections(false);
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([]);
+    fakeListings().listCommonCopy.mockResolvedValue([]);
     const onUpdate = vi.fn();
     render(
       <DetailsTabView
@@ -193,7 +192,7 @@ describe("DetailsTab", () => {
   });
 
   it("offers every common-copy file as a body-source option", async () => {
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
+    fakeListings().listCommonCopy.mockResolvedValue([
       { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit" },
       { ref: "common-copy/generic-care.md", title: "Generic care" },
     ]);
@@ -208,7 +207,7 @@ describe("DetailsTab", () => {
   });
 
   it("filters common copy by title and summary", async () => {
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
+    fakeListings().listCommonCopy.mockResolvedValue([
       { ref: "common-copy/comfort.md", title: "Comfort Colors", summary: "Care and fit" },
       { ref: "common-copy/shipping.md", title: "Shipping", summary: "Delivery notes" },
     ]);
@@ -225,7 +224,7 @@ describe("DetailsTab", () => {
   });
 
   it("selecting a common-copy file sets the ref and clears any inline text", async () => {
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
+    fakeListings().listCommonCopy.mockResolvedValue([
       { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit" },
     ]);
     const { onUpdate } = renderTab(described("A relaxed tee.", "Printed to order."));
@@ -256,7 +255,7 @@ describe("DetailsTab", () => {
 
   it("hides the inline body when a common-copy file is selected", async () => {
     const summary = "Care and fit notes shared across every Comfort Colors listing.";
-    vi.spyOn(listingsApi, "listCommonCopy").mockResolvedValue([
+    fakeListings().listCommonCopy.mockResolvedValue([
       { ref: "common-copy/comfort-colors.md", title: "Comfort Colors care and fit", summary },
     ]);
     renderTab(described("", null, "common-copy/comfort-colors.md"));
@@ -352,9 +351,10 @@ describe("DetailsTab", () => {
 
   it("creates and selects a new shop section from the dropdown", async () => {
     mockSections(true, TEES_AND_HOODIES);
-    const create = vi
-      .spyOn(listingsApi, "createEtsySection")
-      .mockResolvedValue({ id: 3, title: "Trail Gear" });
+    const create = fakeListings().createEtsySection.mockResolvedValue({
+      id: 3,
+      title: "Trail Gear",
+    });
     const user = userEvent.setup();
     const { onUpdate, onFlush } = renderTab(etsy({ section: "Tees" }));
 

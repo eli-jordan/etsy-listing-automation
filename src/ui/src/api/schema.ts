@@ -4232,9 +4232,8 @@ export interface components {
     };
     /**
      * BackupRefusal
-     * @description A backup set-up's, create's or connect's refusal: a ``412`` when
-     *     settings.yaml changed since the page read it, a ``409`` for a folder that
-     *     holds files or a repository's copy, a ``422`` for an answer it refuses.
+     * @description A backup set-up's, create's or connect's refusal: a save's, plus a
+     *     ``409`` for a folder that holds files or a repository's copy.
      */
     BackupRefusal: {
       /** Connect From */
@@ -10099,22 +10098,16 @@ export interface components {
     };
     /**
      * SaveRefusal
-     * @description Why a document save wrote nothing: ``stale`` (412: the file changed since the page
-     *     read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
-     *     to its reason).
+     * @description Why a document save wrote nothing: a ``412`` when the file changed since
+     *     the page read it (reload), a ``422`` for an edit it refuses.
      */
     SaveRefusal: {
+      /** Detail */
+      detail: string;
       /** Field Errors */
       field_errors?: {
         [key: string]: string;
       };
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
     };
     /**
      * SceneCheckResponse

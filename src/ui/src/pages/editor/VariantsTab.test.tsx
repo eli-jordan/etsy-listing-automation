@@ -3,9 +3,8 @@ import { type ComponentProps, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
 import { delivered } from "../../test/api";
-import * as listingsApi from "../../api/listings";
 import type { GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
-import { listingDetail } from "../../test/listings";
+import { listingDetail, fakeListings } from "../../test/listings";
 import { deferred } from "../../test/helpers";
 import { VariantsTab as VariantsTabView } from "./VariantsTab";
 
@@ -61,7 +60,7 @@ type TabOptions = {
 function renderTab(over: Partial<ListingDetail> = {}, options: TabOptions = {}) {
   const { profiles, templates, ...props } = options;
   if (profiles !== undefined) {
-    vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue(profiles);
+    fakeListings().listGarmentProfiles.mockResolvedValue(profiles);
   }
   if (templates !== undefined) fakeCalibrator().listTemplates.mockResolvedValue(templates);
   const onUpdate = vi.fn();
@@ -416,7 +415,7 @@ describe("VariantsTab's tone tags and the card under the stage", () => {
 
   it("holds the card back until the garment profile loads, lest every colour read as no tone", async () => {
     const profiles = deferred<GarmentProfileSummary[]>();
-    vi.spyOn(listingsApi, "listGarmentProfiles").mockReturnValue(profiles.promise);
+    fakeListings().listGarmentProfiles.mockReturnValue(profiles.promise);
     const { container } = renderTab({
       garment_profile: "bella-canvas-3001",
       colors: ["black"],
@@ -512,7 +511,7 @@ describe("VariantsTab's colour designs (interactions §5-§7)", () => {
   ];
 
   function renderDesigns(over: Partial<ListingDetail> = {}) {
-    vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(LIBRARY);
+    fakeListings().listListingDesigns.mockResolvedValue(LIBRARY);
     fakeCalibrator().getTemplateSwatch.mockImplementation(async (_t, colour) =>
       colour === "moss" ? "#5b6b3a" : "#101010",
     );
