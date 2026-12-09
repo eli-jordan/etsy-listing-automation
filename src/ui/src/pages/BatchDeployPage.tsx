@@ -490,7 +490,7 @@ export function BatchDeployPage() {
   );
 
   return (
-    <div className="editor batch-deploy-page grid gap-4">
+    <div className="editor batch-deploy-page grid gap-4 phone:overflow-x-clip">
       <div className="page-head">
         <BatchDeployBack
           phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
