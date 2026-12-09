@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import threading
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -9,10 +7,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from etsy_listings.core.config.template_refs import rename_template_refs
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -154,10 +153,6 @@ class Batch(_Record):
     rows: list[BatchRow]
 
 
-_GUARD = threading.Lock()
-_LOCKS: dict[str, threading.Lock] = {}
-
-
 class _Store[R: _Record]:
     def __init__(
         self,
@@ -179,27 +174,15 @@ class _Store[R: _Record]:
     def lock(self, record: str) -> Iterator[None]:
         # Shared by every store over this file (the UI server's, an apply's
         # mark_deployed); like core/workspace/locks.py's, it does not reach a second process.
-        key = str(self._file(record).absolute()).casefold()
-        with _GUARD:
-            lock = _LOCKS.setdefault(key, threading.Lock())
-        with lock:
+        with keyed_lock(str(self._file(record).absolute()).casefold()):
             yield
 
     def load(self, record: str) -> R | None:
-        path = self._file(record)
-        try:
-            raw = json.loads(read_bytes_retrying(path).decode("utf-8"))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
-            return None
-        try:
-            return self._model.model_validate(raw)
-        except ValidationError:
-            return None
+        found = read_model(self._file(record), self._model, None)
+        return found if found is not None and found.schema_version == SCHEMA else None
 
     def save(self, record: R) -> None:
-        write_json_atomic(self._file(record.id), record.model_dump(mode="json", by_alias=True))
+        write_model(self._file(record.id), record, by_alias=True)
 
     def rename_listing_template(self, old: str, new: str) -> None:
         """Every record made from ``old`` now says ``new``, each under its own lock. Only the

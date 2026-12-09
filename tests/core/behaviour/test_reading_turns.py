@@ -20,14 +20,13 @@ from etsy_listings.core.application.receipts.readings import (
     NO_READING,
     READ_WAIT,
     AlreadyReadError,
-    NoSuchReplyError,
-    NotThisVocabularyError,
     record_reading,
     send_readings,
 )
 from etsy_listings.core.application.receipts.reports import SentReport, record_captured, record_sent
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders import (
     OrderStore,
 )
@@ -227,9 +226,9 @@ def test_a_reading_in_the_other_vocabulary_or_twice_is_refused(workspace: Worksp
     _reply(workspace, "m1", "Thanks")
     send_readings(workspace, ScriptedThreads(), now=NOW)
 
-    with pytest.raises(NotThisVocabularyError):
+    with pytest.raises(RefusedError, match="isn't a reading of this message: use"):
         record_reading(workspace, RECEIPT, message="m1", value="happy", note="", at=NOW)
-    with pytest.raises(NoSuchReplyError):
+    with pytest.raises(MissingError, match="has no reply"):
         record_reading(workspace, RECEIPT, message="nope", value="note", note="", at=NOW)
     record_reading(workspace, RECEIPT, message="m1", value="note", note="", at=NOW)
     with pytest.raises(AlreadyReadError):

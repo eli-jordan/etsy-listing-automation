@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import json
 from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from etsy_listings.core.ai.models import RationaleField, RationaleIntent, SeoProposal, WarningKind
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -124,22 +123,15 @@ class ProposalStore:
         one another spelling of the name wrote."""
         try:
             path = self._workspace.proposal_file(listing)
-            raw = json.loads(read_bytes_retrying(path).decode("utf-8"))
-        except (OSError, ValueError):
+        except ValueError:
             return None
-        if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
-            return None
-        try:
-            record = ProposalRecord.model_validate(raw)
-        except ValidationError:
+        record = read_model(path, ProposalRecord, None)
+        if record is None or record.schema_version != SCHEMA:
             return None
         return record if record.listing == listing else None
 
     def _save(self, record: ProposalRecord) -> None:
-        write_json_atomic(
-            self._workspace.proposal_file(record.listing),
-            record.model_dump(mode="json", by_alias=True),
-        )
+        write_model(self._workspace.proposal_file(record.listing), record, by_alias=True)
 
     def put(
         self,

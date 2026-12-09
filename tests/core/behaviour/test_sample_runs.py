@@ -18,8 +18,6 @@ import yaml
 from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
-    ModelNotAllowedError,
-    SampleNotNamedError,
     VersionCapError,
     add_version,
     context,
@@ -28,6 +26,7 @@ from etsy_listings.core.application.orders.agent_api import (
 )
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders.runs import (
     all_listing_runs,
     listing_runs,
@@ -243,7 +242,7 @@ def test_a_proof_is_refused_for_a_sample_saved_since_the_run_read_its_context(
         photo=None,
         at=later,
     )
-    with pytest.raises(samples.SampleEditedError):
+    with pytest.raises(ConflictError, match="last read it"):
         _add(workspace, run, "s1")
 
     context(workspace, run, at=later.replace(minute=5))
@@ -287,11 +286,11 @@ def test_a_samples_proof_must_name_an_allowed_model_its_sample_and_fit_the_cap(
 ) -> None:
     run = _running(workspace)
 
-    with pytest.raises(SampleNotNamedError):
+    with pytest.raises(RefusedError, match="makes samples' proofs: name the sample"):
         _add(workspace, run, None)
-    with pytest.raises(samples.SampleMissingError):
+    with pytest.raises(MissingError, match="has no sample"):
         _add(workspace, run, "s9")
-    with pytest.raises(ModelNotAllowedError):
+    with pytest.raises(RefusedError, match="isn't a model this listing allows; it"):
         _add(workspace, run, "s1", "flux-2")
     for _ in range(4):
         _add(workspace, run, "s1")

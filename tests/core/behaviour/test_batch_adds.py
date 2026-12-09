@@ -41,8 +41,6 @@ from etsy_listings.core.application.listing_template_library import (
 from etsy_listings.core.application.refusals import (
     AddLabelRefusedError,
     AiDraftingBlockedError,
-    BatchMissingError,
-    StagingMissingError,
 )
 from etsy_listings.core.batches import (
     AddPendingError,
@@ -56,6 +54,7 @@ from etsy_listings.core.batches import (
     Upload,
     review,
 )
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
@@ -225,7 +224,7 @@ class TestConfirmingTwice:
         session = stage_batch_upload(records, batch.id, uploads(("b.png", png(2))))
         confirm_batch(workspace, records, session.id, queue=queue)
 
-        with pytest.raises(StagingMissingError):
+        with pytest.raises(MissingError, match="no staging session"):
             confirm_batch(workspace, records, session.id, queue=queue)
 
         assert [row.name for row in _rows(records, batch)] == ["a", "b"]
@@ -388,7 +387,7 @@ class TestOneAddPerBatch:
     def test_an_unknown_batch_is_refused_with_nothing_staged(
         self, workspace: Workspace, records: BatchRecords
     ) -> None:
-        with pytest.raises(BatchMissingError):
+        with pytest.raises(MissingError, match="no batch"):
             stage_batch_upload(records, "0123abcd", uploads(("a.png", png(1))))
         assert workspace.staging_ids() == []
 

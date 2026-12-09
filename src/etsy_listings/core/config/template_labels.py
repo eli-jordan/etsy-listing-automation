@@ -13,9 +13,6 @@ MAX_LABELS = 10
 _ALLOWED = re.compile(r"[a-z0-9 :-]+")
 
 
-class TemplateLabelRefusedError(RefusedError): ...
-
-
 def _tidied(label: str) -> str:
     return " ".join(label.lower().split())
 
@@ -35,7 +32,7 @@ def _new_label(label: str) -> str:
     tidied = _tidied(label)
     refusal = _refusal(tidied)
     if refusal is not None:
-        raise TemplateLabelRefusedError(refusal)
+        raise RefusedError(refusal)
     return tidied
 
 
@@ -44,5 +41,5 @@ def saved_labels(labels: Iterable[str], *, held: Sequence[str]) -> list[str]:
     for label in labels:
         saved[label if label in held else _new_label(label)] = None
     if len(saved) > MAX_LABELS and not saved.keys() <= set(held):
-        raise TemplateLabelRefusedError(f"Templates hold up to {MAX_LABELS} labels")
+        raise RefusedError(f"Templates hold up to {MAX_LABELS} labels")
     return list(saved)

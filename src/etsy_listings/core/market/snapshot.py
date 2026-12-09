@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.market.block import market_block
 from etsy_listings.core.market.models import MarketResult, PhraseScore, ScoredListing
-from etsy_listings.core.workspace.atomic import write_bytes_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_bytes_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -50,8 +50,4 @@ def save(workspace: Workspace, name: str, snapshot: MarketSnapshot) -> None:
 
 def load(workspace: Workspace, name: str) -> MarketSnapshot | None:
     """``name``'s snapshot, or ``None`` when it has none or it is unreadable."""
-    path = workspace.market_snapshot_file(name)
-    try:
-        return MarketSnapshot.model_validate_json(path.read_bytes())
-    except (OSError, ValidationError):
-        return None
+    return read_model(workspace.market_snapshot_file(name), MarketSnapshot, None)

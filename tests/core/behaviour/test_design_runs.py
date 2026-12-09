@@ -25,9 +25,7 @@ from etsy_listings.core.application.orders.agent_api import (
 from etsy_listings.core.application.orders.design_runs import (
     STILL_OPEN,
     DesignRuns,
-    RunNotFinishableError,
     TurnEnd,
-    TurnEndRefusedError,
     request_run,
 )
 from etsy_listings.core.application.orders.t3_project import (
@@ -37,6 +35,7 @@ from etsy_listings.core.application.orders.t3_project import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
     AgentThread,
@@ -552,10 +551,10 @@ def test_finish_is_refused_for_an_ended_run_and_without_a_summary(
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     save_run(workspace, record.model_copy(update={"state": "running"}))
 
-    with pytest.raises(TurnEndRefusedError):
+    with pytest.raises(RefusedError):
         finish(workspace, record.id, TurnEnd(summary=" "))
     finish(workspace, record.id, TurnEnd(summary="Too dark.", photo_problem="Too dark."))
-    with pytest.raises(RunNotFinishableError):
+    with pytest.raises(ConflictError, match="design run"):
         finish(workspace, record.id, TurnEnd(summary="Again."))
     del queue
 

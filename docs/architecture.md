@@ -2116,7 +2116,7 @@ owns backups. `create_app` builds it with the `JobGate`. The lifespan starts it
 after the other coordinators and stops it right after the gate, which stops
 restic part way and records the run as stopped. It runs one backup operation
 at a time, a run or a repair, so a repair never meets a run's copy at a
-destination. A second operation is refused with `BackupBusyError`, a 409. A
+destination. A second operation is refused with a 409 (`ConflictError`). A
 backup is due `interval_hours` after the newest snapshot restic lists, or at
 once when there is none. A failed run is tried again an hour later, not at
 every check. The scheduler checks at start-up and then every five minutes. Each
@@ -2240,7 +2240,7 @@ the first backup. `POST /api/backup/connect` copies an existing one, usually a
 destination. Connect holds the backup slot while it copies. The status's
 `repository.password_stored` tells the page whether to ask for a password.
 `repair_destination` refuses a destination whose `config` differs or is
-missing while restic files remain (`ForeignCopyError`). The ordinary copy also
+missing while restic files remain (a `ConflictError`). The ordinary copy also
 stops in these cases.
 
 First-time set-up connects too. `backup_setup.prepare_set_up` refuses what

@@ -45,9 +45,9 @@ def test_copies_the_workspace_and_serves_a_simulator_on_it(
     assert (copy / "shop.yaml").is_file()
     server = served["app"]
     assert isinstance(server, FastAPI)
-    assert server.state.workspace.root == copy.resolve()
-    assert server.state.simulator == SimulatorMode(
-        base_url="http://localhost:8123", page=server.state.simulator.page
+    assert server.state.services.workspace.root == copy.resolve()
+    assert server.state.services.simulator == SimulatorMode(
+        base_url="http://localhost:8123", page=server.state.services.simulator.page
     )
     assert (served["host"], served["port"]) == ("127.0.0.1", 8123)
 
@@ -101,9 +101,11 @@ def test_sends_no_push_unless_started_with_push(
 
     quiet = runner.invoke(app, command)
     assert quiet.exit_code == 0, quiet.output
-    assert isinstance(served["app"].state.push_sender, NoSender)
-    assert PUSH_JOB in served["app"].state.scheduler.job_names, "checks, but reaches no phone"
+    assert isinstance(served["app"].state.services.push_sender, NoSender)
+    assert PUSH_JOB in served["app"].state.services.scheduler.job_names, (
+        "checks, but reaches no phone"
+    )
 
     pushing = runner.invoke(app, [*command, "--push"])
     assert pushing.exit_code == 0, pushing.output
-    assert isinstance(served["app"].state.push_sender, WebPushSender)
+    assert isinstance(served["app"].state.services.push_sender, WebPushSender)

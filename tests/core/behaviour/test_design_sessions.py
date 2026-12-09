@@ -18,7 +18,6 @@ import pytest
 
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
-    SessionClosedError,
     add_version,
     log,
     open_session,
@@ -29,11 +28,10 @@ from etsy_listings.core.application.orders.design_sessions import (
     CLOSED_BY_APPROVAL,
     CLOSED_BY_JOB,
     CLOSED_IDLE,
-    SessionRefusedError,
-    SessionSpentError,
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import load_run, order_runs, run_dir
 from etsy_listings.core.orders.transitions import TransitionRefusedError
@@ -176,7 +174,7 @@ def test_the_app_s_next_job_closes_the_session_with_its_cost(
     assert (closed.state, closed.summary, closed.spend) == ("finished", CLOSED_BY_JOB, 0.03)
     [entry] = [e for e in _agent_runs(workspace) if e["run"] == record.id]
     assert (entry["job"], entry["versions"], entry["spend"]) == ("session", ["v1"], 0.03)
-    with pytest.raises(SessionClosedError):
+    with pytest.raises(ConflictError, match="open a new one with `etsy-listings"):
         _add(workspace, record.id)
 
 
@@ -195,7 +193,7 @@ def test_a_session_closes_an_hour_after_its_last_write(
     queue.tick()
 
     assert load_run(workspace, record.id).summary == CLOSED_IDLE
-    with pytest.raises(SessionClosedError):
+    with pytest.raises(ConflictError, match="open a new one with `etsy-listings"):
         _add(workspace, record.id, at=wall[0])
     assert open_session(workspace, str(RECEIPT), at=wall[0]).id != record.id
 
@@ -217,7 +215,7 @@ def test_the_buyer_s_approval_closes_the_session(
     queue.tick()
 
     assert load_run(workspace, record.id).summary == CLOSED_BY_APPROVAL
-    with pytest.raises(SessionRefusedError):
+    with pytest.raises(ConflictError):
         open_session(workspace, str(RECEIPT), at=NOW)
 
 
@@ -230,7 +228,7 @@ def test_a_session_past_its_spend_cap_takes_no_writes(
     lines = "".join(f"{json.dumps(entry)}\n" for entry in entries)
     (run_dir(workspace, record) / "ledger.jsonl").write_bytes(lines.encode())
 
-    with pytest.raises(SessionSpentError):
+    with pytest.raises(ConflictError, match="budget: tell the seller, and open a"):
         _add(workspace, record.id)
 
     fresh = open_session(workspace, str(RECEIPT), at=NOW)

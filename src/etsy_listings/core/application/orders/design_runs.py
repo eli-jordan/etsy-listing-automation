@@ -75,6 +75,7 @@ from etsy_listings.core.orders.transitions import RunJob as DesignJob
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -126,21 +127,16 @@ def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
         )
 
 
-class ModelNotOnListingError(RefusedError):
-    def __init__(self, models: list[str], allowed: list[str]) -> None:
-        super().__init__(
-            f"the listing doesn't allow {', '.join(models)}; its models are "
-            f"{', '.join(allowed) or 'none'}"
-        )
-
-
 def _chosen_models(workspace: Workspace, order: CustomPart, models: list[str] | None) -> list[str]:
     """The listing's models the run may use: those the seller ticked, in the listing's order."""
     allowed = allowed_models(workspace, order.listing)
     if models is None:
         return allowed
     if unknown := [m for m in models if m not in allowed]:
-        raise ModelNotOnListingError(unknown, allowed)
+        raise RefusedError(
+            f"the listing doesn't allow {', '.join(unknown)}; its models are "
+            f"{', '.join(allowed) or 'none'}"
+        )
     return [m for m in allowed if m in models]
 
 
@@ -634,16 +630,11 @@ class DesignRuns:
         )
 
 
-_OWNER_LOCKS: dict[tuple[str, str], threading.Lock] = {}
-_OWNER_LOCKS_GUARD = threading.Lock()
-
-
-def owner_lock(workspace: Workspace, owner: str) -> threading.Lock:
+def owner_lock(workspace: Workspace, owner: str) -> threading.RLock:
     """The process's lock on one owner's T3 thread (``owner_of``): whoever finds the owner
     without a thread starts it under this lock, so a design run and a reading turn never start
     two (ADR-0070). Held across the ``t3`` call only, never across a file lock's wait."""
-    with _OWNER_LOCKS_GUARD:
-        return _OWNER_LOCKS.setdefault((str(workspace.root), owner), threading.Lock())
+    return keyed_lock(f"{workspace.root}|t3-thread|{owner}")
 
 
 def owner_of(run_id: str) -> str:
@@ -695,9 +686,6 @@ class TurnEnd:
     asking: str | None = None
 
 
-class TurnEndRefusedError(RefusedError): ...
-
-
 def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) -> RunRecord:
     """``design finish``: end the app's turn. ``asking`` leaves the run waiting on the
     seller's answer in the thread, which continues it; anything else ends it as a finished
@@ -730,15 +718,15 @@ def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) 
 
 def _check_turn_end(record: RunRecord, said: TurnEnd) -> None:
     if record.state == "interactive":
-        raise RunNotFinishableError(record, "is a seller session: it closes by itself")
+        raise ConflictError(f"design run {record.id} is a seller session: it closes by itself")
     if record.state not in _RUNNING | _ASKING:
-        raise RunNotFinishableError(record, f"is {record.state}: it has ended already")
+        raise ConflictError(f"design run {record.id} is {record.state}: it has ended already")
     if said.asking is not None:
         if not said.asking.strip():
-            raise TurnEndRefusedError("--asking needs the question to ask the seller")
+            raise RefusedError("--asking needs the question to ask the seller")
         return
     if not (said.summary or "").strip():
-        raise TurnEndRefusedError("finish needs a --summary for the timeline")
+        raise RefusedError("finish needs a --summary for the timeline")
 
 
 def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunRecord:
@@ -768,20 +756,17 @@ def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> CustomPar
     with store.lock(receipt):
         record = load_run(workspace, run)
         if record.state != "asking":
-            raise RunNotFinishableError(record, f"is {record.state}, not stopped to ask")
+            raise ConflictError(f"design run {record.id} is {record.state}, not stopped to ask")
         if record.resumed_at is None:
-            raise RunNotFinishableError(record, "hasn't resumed: answer it in its T3 thread first")
+            raise ConflictError(
+                f"design run {record.id} hasn't resumed: answer it in its T3 thread first"
+            )
         if record.job != "photo-check" and not record.versions:
-            raise RunNotFinishableError(record, "has added no versions yet")
+            raise ConflictError(f"design run {record.id} has added no versions yet")
         summary = "Finished from the order page after it resumed in its T3 thread."
         result = ThreadRun("completed", output={"summary": summary})
         _end_run(store, record, result, at, ending=_ASKING)
         return store.require_custom(receipt)
-
-
-class RunNotFinishableError(ConflictError):
-    def __init__(self, record: RunRecord, why: str) -> None:
-        super().__init__(f"design run {record.id} {why}")
 
 
 def _end_run(

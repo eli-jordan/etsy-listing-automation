@@ -23,13 +23,13 @@ from etsy_listings.core.backup.destinations import (
     CopyHooks,
     CopyStep,
     DestinationNotFoundError,
-    ForeignCopyError,
     check_destination,
     copy_repository,
     create_destination,
     planned_set_aside,
     repair_destination,
 )
+from etsy_listings.core.errors import ConflictError
 
 from tests.support.repository_files import (
     FakeRepository,
@@ -162,7 +162,7 @@ def test_a_copy_without_config_keeps_old_backups(
     before = identities(old.root)
 
     if repair:
-        with pytest.raises(ForeignCopyError, match="config"):
+        with pytest.raises(ConflictError, match="config"):
             repair_destination(local.root, old.root, today=date(2026, 11, 23))
     else:
         result = copy_repository(local.root, old.root)
@@ -323,7 +323,7 @@ def test_an_unreachable_destination_is_skipped_and_reported(
 def test_a_missing_destination_folder_is_unreachable_even_when_its_parent_exists(
     local: FakeRepository, tmp_path: Path
 ) -> None:
-    # iCloud signed out leaves iCloudDrive\ behind: creating the folder there
+    # iCloud signed out leaves iCloudDrive behind: creating the folder there
     # would copy everything into a folder nothing syncs.
     missing = tmp_path / "iCloudDrive" / "backups"
     missing.parent.mkdir()
@@ -586,7 +586,7 @@ def test_repair_refuses_a_copy_whose_config_differs_and_moves_nothing(
     (destination / "config").write_bytes(b'{"version": 2, "id": "another repository"}')
     before = identities(destination)
 
-    with pytest.raises(ForeignCopyError, match="another repository") as refused:
+    with pytest.raises(ConflictError, match="another repository") as refused:
         repair_destination(local.root, destination, today=date(2026, 11, 23))
 
     assert str(destination) in str(refused.value)

@@ -13,7 +13,6 @@ from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.message_files import (
     MessageFamily,
-    MessageFileError,
     MessageFileMissingError,
     MessageFileStaleError,
     create_file,
@@ -22,6 +21,7 @@ from etsy_listings.core.application.message_files import (
     save_file,
     write_missing_defaults,
 )
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.revisions import ABSENT_REVISION, read_revisioned
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -119,11 +119,11 @@ class TestSaving:
     def test_an_unknown_placeholder_is_refused(self, family: Family, workspace: Workspace) -> None:
         made = create_file(family, workspace, family.kinds[0], body="Hi")
 
-        with pytest.raises(MessageFileError, match=r"\{pet_colour\}"):
+        with pytest.raises(RefusedError, match=r"\{pet_colour\}"):
             save_file(
                 family, workspace, made.ref, body="{pet_colour}", expected_revision=made.revision
             )
-        with pytest.raises(MessageFileError, match=r"\{pet_colour\}"):
+        with pytest.raises(RefusedError, match=r"\{pet_colour\}"):
             create_file(family, workspace, family.kinds[0], body="{pet_colour}")
 
         assert not (workspace.root / family.directory / f"{family.kinds[0]}-3.md").exists()
@@ -134,7 +134,7 @@ class TestSaving:
         ref = _description(workspace)
         revision = read_revisioned(workspace.root / ref)[1]
 
-        with pytest.raises(MessageFileError, match=f"not a {family.name}"):
+        with pytest.raises(RefusedError, match=f"not a {family.name}"):
             save_file(family, workspace, ref, body="Hi", expected_revision=revision)
 
     def test_a_file_that_isnt_there_is_missing(self, family: Family, workspace: Workspace) -> None:
@@ -148,7 +148,7 @@ class TestSaving:
     def test_a_ref_outside_common_copy_is_refused(
         self, family: Family, workspace: Workspace
     ) -> None:
-        with pytest.raises(MessageFileError, match="common-copy"):
+        with pytest.raises(RefusedError, match="common-copy"):
             save_file(
                 family, workspace, "common-copy/../shop.yaml", body="Hi", expected_revision="x"
             )

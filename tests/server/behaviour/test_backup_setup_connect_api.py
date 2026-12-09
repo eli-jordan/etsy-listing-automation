@@ -184,7 +184,7 @@ def test_while_it_copies_the_status_says_it_is_connecting_from_the_destination(
 ) -> None:
     cloud = _copy(tmp_path / "cloud", "first").root
     seen: list[dict[str, Any] | None] = []
-    coordinator: BackupCoordinator = app.state.backups
+    coordinator: BackupCoordinator = app.state.services.backups
 
     def started(operation: str) -> None:
         if operation == "verify_password":

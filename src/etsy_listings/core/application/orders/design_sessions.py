@@ -55,9 +55,6 @@ _ORDER_SESSION: Final = (
 )
 
 
-class SessionRefusedError(ConflictError): ...
-
-
 def open_session(workspace: Workspace, owner: str, *, at: datetime) -> RunRecord:
     """``design session <receipt|listing>``: the owner's open session, or a new one."""
     if owner.isdigit():
@@ -70,7 +67,7 @@ def _open_order_session(workspace: Workspace, receipt: int, at: datetime) -> Run
     with store.lock(receipt):
         order = store.require_custom(receipt)
         if _settled_for_session(order):
-            raise SessionRefusedError(
+            raise ConflictError(
                 f"order {receipt} is settled (approved or cancelled), so it takes no more design "
                 "work"
             )
@@ -162,20 +159,15 @@ def _settled_for_session(order: CustomPart) -> bool:
     return transitions.design_settled(order) and transitions.blocked_on(order) != "print_file"
 
 
-class SessionSpentError(ConflictError):
-    def __init__(self, record: RunRecord, spent: float, cap: float) -> None:
-        super().__init__(
-            f"seller session {record.id} has spent ${spent:.2f} of its ${cap:.2f} budget: tell "
-            "the seller, and open a fresh session with `etsy-listings design session` if they "
-            "say to carry on"
-        )
-
-
 def require_budget(workspace: Workspace, record: RunRecord) -> None:
     """Refuse a write once the session's ledger is past its spend cap."""
     spent = _spent(workspace, record)
     if spent is not None:
-        raise SessionSpentError(record, spent, record.caps.max_spend)
+        raise ConflictError(
+            f"seller session {record.id} has spent ${spent:.2f} of its "
+            f"${record.caps.max_spend:.2f} budget: tell the seller, and open a fresh session "
+            "with `etsy-listings design session` if they say to carry on"
+        )
 
 
 def _spent(workspace: Workspace, record: RunRecord) -> float | None:
