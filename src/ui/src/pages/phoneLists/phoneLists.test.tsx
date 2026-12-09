@@ -8,28 +8,16 @@ import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
 import { resetLoadedListingsForTests } from "../loadedListings";
-import { PHONE_QUERY } from "../../phone/usePhone";
 import { must } from "../../test/helpers";
 import { orderRow } from "../../test/orders";
 import { listingSummary } from "../../test/listings";
 import { renderAt } from "../../test/router";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
+import { onPhone } from "../../test/touch";
 
 /* The phone branches of the lists pages. jsdom has no matchMedia, which
    `useIsPhone` reads as "not a phone"; these tests stub it to match. */
-
-function stubPhone(matches: boolean) {
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn((query: string) => ({
-      matches: matches && query === PHONE_QUERY,
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })),
-  );
-}
 
 function EditorStub() {
   const { name } = useParams();
@@ -120,7 +108,7 @@ describe("PhoneStatusChips", () => {
 });
 
 describe("ListingsPage on a phone", () => {
-  beforeEach(() => stubPhone(true));
+  beforeEach(() => onPhone());
 
   it("lists rows instead of a table, and a row opens its listing", async () => {
     openAt("/listings");
@@ -265,7 +253,7 @@ describe("ListingsPage on the desktop", () => {
 
 describe("EditableName on a phone", () => {
   it("opens on a single tap and says so", () => {
-    stubPhone(true);
+    onPhone();
     render(<EditableName value="take-a-hike" onCommit={vi.fn()} />);
     const heading = screen.getByRole("heading");
     expect(heading.getAttribute("title")).toBe("Tap to rename");

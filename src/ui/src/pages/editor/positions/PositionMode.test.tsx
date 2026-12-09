@@ -8,7 +8,6 @@ import { listingDetail } from "../../../test/listings";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import { must } from "../../../test/helpers";
 import { onPhone } from "../../../test/touch";
-import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../../../phone/usePhone";
 import { ImagesTab } from "../ImagesTab";
 import { type LiveRenderer, createLiveRenderer } from "./liveRenderer";
 import { type Pose, type Quad, compose, decompose } from "./pose";
@@ -777,13 +776,7 @@ describe("on a phone held upright", () => {
 });
 
 describe("on a phone held sideways", () => {
-  beforeEach(() => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === PHONE_QUERY || query === PHONE_LANDSCAPE_QUERY,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-  });
+  beforeEach(() => onPhone({ sideways: true }));
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the preview pane beside the gallery, and no Adjust", async () => {

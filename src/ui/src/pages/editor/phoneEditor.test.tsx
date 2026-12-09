@@ -2,26 +2,20 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionLink } from "../../components/ActionLink";
-import { PHONE_QUERY } from "../../phone/usePhone";
 import type { Issue, MediaEntry } from "../../types";
 import { HeadAlert } from "./HeadAlert";
 import { HeadAlertSlot } from "./headAlertSlot";
 import { HeadMore } from "./HeadMore";
 import { IssuesBanner } from "./IssuesBanner";
 import { MediaReel } from "./MediaReel";
+import { onPhone } from "../../test/touch";
 
 /**
  * The editor's phone-only branches. jsdom has no `matchMedia`, so every
  * other test sees the desktop editor; here the phone query matches.
  */
 
-beforeEach(() => {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === PHONE_QUERY,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  }));
-});
+beforeEach(() => onPhone());
 
 afterEach(() => {
   vi.unstubAllGlobals();
