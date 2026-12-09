@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ZoomImage } from "../../components/ZoomImage";
 import type { ListingDetail } from "../../types";
 import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
+import { CARD, ROW_NAME, ROW_TITLE } from "./designRow";
 
 const OPT =
   "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px] phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center phone:px-2 phone:py-0 phone-landscape:min-h-[40px] phone-landscape:flex-none";
@@ -106,7 +107,9 @@ export function CustomSummary({
   const styled = styleReference !== null;
   const started = styled || counts.questions > 0;
   return (
-    <div className="design-strip__card design-source__summary flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap">
+    <div
+      className={`${CARD} design-source__summary border-divider flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap`}
+    >
       <span
         className={
           styleUrl === null
@@ -123,8 +126,8 @@ export function CustomSummary({
         )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <div className="design-row__title">For every order</div>
-        <div className="design-row__name">A design made from the buyer&rsquo;s photo</div>
+        <div className={ROW_TITLE}>For every order</div>
+        <div className={ROW_NAME}>A design made from the buyer&rsquo;s photo</div>
         <ul className="mx-0 mt-[2px] mb-0 flex list-none flex-wrap gap-x-3 gap-y-[4px] p-0 text-[12.5px] text-ink-68 [&_li+li]:before:mr-3 [&_li+li]:before:text-ink-40 [&_li+li]:before:content-['·']">
           <li className={styled ? "" : TODO}>
             {styled ? `Style: ${styleReference.split("/").pop() ?? ""}` : "Style not set"}
