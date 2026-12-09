@@ -146,7 +146,7 @@ def test_switching_to_files_keeps_the_pill_and_clears_the_text(page, workspace_r
     page.get_by_role("option", name="theme:christmas").click()
     _box(page).fill("flat")
 
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
     expect(_box(page)).to_have_count(0)
     page.get_by_role("button", name="Mockup templates").click()
 

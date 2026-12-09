@@ -109,11 +109,11 @@ def test_the_gallery_stands_alone_and_a_tap_reorders_it(phone_page, workspace_ro
     page.locator(".reel").wait_for(state="visible")
     # No preview pane a scroll below the gallery: Adjust opens it in a sheet.
     assert page.locator(".preview-pane").count() == 0
-    assert not page.get_by_role("button", name="Files", exact=True).is_visible()
+    assert not page.get_by_role("tab", name="Files", exact=True).is_visible()
 
     page.get_by_role("button", name="Add media").tap()
     sheet = page.get_by_role("dialog", name="Add media")
-    sheet.get_by_role("button", name="Files", exact=True).wait_for(state="visible")
+    sheet.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
 

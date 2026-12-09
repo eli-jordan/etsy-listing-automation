@@ -594,7 +594,7 @@ def test_a_changed_input_marks_the_proposal_out_of_date_and_it_stays_usable(
         # A submitted generation input changes: the Section field feeds
         # `etsy_category`. The server judges staleness against the saved
         # listing, so the heading changes once autosave lands.
-        section = page.get_by_label("Section")
+        section = page.get_by_label("Section", exact=True)
         section.fill("Trail Gear")
         page.locator("#details-title").click()  # blur Section, flush autosave
 
