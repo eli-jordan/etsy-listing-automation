@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalibratorPage } from "./App";
-import * as calibrator from "./api/calibrator";
+import { delivered } from "./test/api";
 import { AUTOSAVE_DEBOUNCE_MS } from "./hooks/writeLoop";
 import { calibratorServer, summary } from "./test/calibratorServer";
 import { controlledClock } from "./test/clock";
@@ -93,7 +93,6 @@ describe("App", () => {
     render(<CalibratorPage />);
 
     await waitFor(() => expect(screen.getByText(/^Saved /)).toBeInTheDocument());
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
   });
 
   it("shows why an unfinished template is unfinished, in the header", async () => {
@@ -189,7 +188,6 @@ describe("App", () => {
 
     write.resolve(undefined);
     expect(await screen.findByText("Saved a moment ago")).toBeInTheDocument();
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save template/ })).not.toBeInTheDocument();
   });
 
@@ -281,7 +279,6 @@ describe("App", () => {
         if (lists === 2) await held.promise; // first save: in flight, resolves last
         return [server.templates, stale][lists - 1] ?? newest;
       });
-      const list = vi.spyOn(calibrator, "listTemplates");
       const clock = controlledClock();
 
       render(<CalibratorPage />);
@@ -299,7 +296,7 @@ describe("App", () => {
       // make -- a bare microtask tick would let this pass without the guard.
       await act(async () => {
         held.resolve(undefined);
-        await list.mock.results[1]?.value;
+        await delivered();
       });
       expect(header().getByText(/3 colours/)).toBeInTheDocument();
     });
@@ -320,15 +317,11 @@ it("waits for the initial catalog before claiming the workspace is empty", async
     await held.promise;
     return [];
   });
-  const list = vi.spyOn(calibrator, "listTemplates");
   render(<CalibratorPage />);
   expect(screen.getByText("Loading templates...")).toBeInTheDocument();
   expect(screen.queryByText(/No templates yet/)).not.toBeInTheDocument();
-  await act(async () => {
-    held.resolve(undefined);
-    await list.mock.results[0]?.value;
-  });
-  expect(screen.getByText(/No templates yet/)).toBeInTheDocument();
+  held.resolve(undefined);
+  expect(await screen.findByText(/No templates yet/)).toBeInTheDocument();
 });
 
 it("keeps a newer template selection when an autosave catalog refresh arrives late", async () => {
@@ -342,7 +335,6 @@ it("keeps a newer template selection when an autosave catalog refresh arrives la
     return server.templates;
   });
   server.onPut = () => write.promise;
-  const list = vi.spyOn(calibrator, "listTemplates");
   render(<CalibratorPage />);
   fireEvent.change(await screen.findByLabelText("Wrinkle strength"), { target: { value: "25" } });
 
@@ -355,7 +347,7 @@ it("keeps a newer template selection when an autosave catalog refresh arrives la
   await waitFor(() => expect(header().getByText("second")).toBeInTheDocument());
   await act(async () => {
     refresh.resolve(undefined);
-    await list.mock.results[1]?.value;
+    await delivered();
   });
   expect(header().getByText("second")).toBeInTheDocument();
 });

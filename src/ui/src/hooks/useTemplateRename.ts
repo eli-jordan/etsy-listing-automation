@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { renameTemplate, type TemplateRenameResult } from "../api/calibrator";
+import { templatePath, type TemplateRenameResult } from "../api/calibrator";
+import { client, dataOf } from "../api/client";
 import type { NameRefusal } from "../components/EditableName";
 import type { Settled } from "./writeLoop";
 import { errorMessage } from "../errors";
@@ -41,7 +42,12 @@ export function useTemplateRename(
         setRefusal({ name: next, message: settled.message });
         return;
       }
-      const result = await renameTemplate(templateName, next);
+      const result = await dataOf(
+        client.POST("/api/templates/{name}/rename", {
+          ...templatePath(templateName),
+          body: { new_name: next },
+        }),
+      );
       setNote({ template: result.name, message: noteFor(result) });
       onRenamed(result.name);
     } catch (e) {

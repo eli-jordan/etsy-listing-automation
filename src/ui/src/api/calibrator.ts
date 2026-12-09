@@ -1,26 +1,17 @@
 import type { MaskEdit } from "./preparation";
-import { api, dataOr, detailMessage, formBody, withTuples } from "./client";
+import { api, ApiError, client, dataOf, detailMessage, formBody, withTuples } from "./client";
 import type { components } from "./schema";
 import type {
   BoundingBox,
-  ColourReportRow,
   DesignSummary,
   Renderer,
   Placement,
   TemplateConfigState,
   TemplateKind,
-  TemplateSummary,
 } from "../types";
 
+/** A template.yaml save's failure; the save path moves onto `ApiError` with the save engine. */
 export class CalibratorApiError extends Error {}
-
-const dataOf = dataOr(CalibratorApiError);
-
-export async function listTemplates(): Promise<TemplateSummary[]> {
-  const { data, error } = await api.GET("/api/templates");
-  if (error) throw new CalibratorApiError("could not load templates");
-  return data;
-}
 
 /** `revision` is the bare id preparation reports as `config_revision` and a
  * preview takes as `calibration_revision`, not the quoted ETag; `""` without one. */
@@ -40,25 +31,25 @@ function revisionOf(response: Response | undefined): string {
   return (response?.headers.get("ETag") ?? "").replace(/^"|"$/g, "");
 }
 
+/** `null` before the template has a template.yaml (a 404). */
 export async function getTemplateConfig(name: string): Promise<TemplateConfigDocument | null> {
-  const { data, error, response } = await api.GET("/api/templates/{name}/config", {
-    cache: "no-store",
-    params: { path: { name } },
-  });
-  if (error) {
-    if (response.status === 404) return null;
-    const fallback = `could not read the config for ${name}`;
-    throw new CalibratorApiError(
-      response.status === 409 ? detailMessage(error, fallback) : fallback,
-    );
+  try {
+    const { data, response } = await client.GET("/api/templates/{name}/config", {
+      cache: "no-store",
+      params: { path: { name } },
+    });
+    const modifiedAt = response.headers.get("Last-Modified");
+    if (data === undefined || modifiedAt === null)
+      throw new Error("The template's config came back without its save time.");
+    return {
+      config: withTuples<TemplateConfigState>(data),
+      modifiedAt,
+      revision: revisionOf(response),
+    };
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.status === 404) return null;
+    throw failure;
   }
-  const modifiedAt = response.headers.get("Last-Modified");
-  if (modifiedAt === null) throw new CalibratorApiError("template config has no modification time");
-  return {
-    config: withTuples<TemplateConfigState>(data),
-    modifiedAt,
-    revision: revisionOf(response),
-  };
 }
 
 export interface SavedTemplateConfig {
@@ -88,43 +79,20 @@ export async function saveTemplateConfig(
 
 export type TemplateRenameResult = components["schemas"]["TemplateRenameResponse"];
 
-export async function renameTemplate(name: string, newName: string): Promise<TemplateRenameResult> {
-  const { data, error } = await api.POST("/api/templates/{name}/rename", {
-    params: { path: { name } },
-    body: { new_name: newName },
-  });
-  if (data) return data;
-  throw new CalibratorApiError(detailMessage(error, `could not rename ${name}`));
-}
-
-export async function getColourReport(name: string): Promise<ColourReportRow[]> {
-  return dataOf(
-    await api.GET("/api/templates/{name}/colour-report", {
-      params: { path: { name } },
-    }),
-    `could not read the colour report for ${name}`,
-  );
-}
+/** The template's path params, for a direct `client` call. */
+export const templatePath = (name: string) => ({ params: { path: { name } } });
 
 export async function assignKind(name: string, kind: TemplateKind): Promise<TemplateConfigState> {
-  const { data, error } = await api.POST("/api/templates/{name}/kind", {
-    params: { path: { name } },
-    body: { kind },
-  });
-  if (error) throw new CalibratorApiError(`could not set the kind for ${name}`);
+  const data = await dataOf(
+    client.POST("/api/templates/{name}/kind", { ...templatePath(name), body: { kind } }),
+  );
   return withTuples<TemplateConfigState>(data);
 }
 
-export async function listDesigns(): Promise<DesignSummary[]> {
-  return dataOf(await api.GET("/api/designs"), "failed to list test designs");
-}
-
-export async function uploadDesign(file: File): Promise<DesignSummary> {
+export function uploadDesign(file: File): Promise<DesignSummary> {
   const form = new FormData();
   form.append("file", file);
-  const { data } = await api.POST("/api/designs", { body: formBody(form) });
-  if (!data) throw new CalibratorApiError("failed to upload test design");
-  return data;
+  return dataOf(client.POST("/api/designs", { body: formBody(form) }));
 }
 
 /** A plain URL, so the browser caches it and there is no object URL to revoke.
@@ -156,26 +124,7 @@ export function templateDesignPreviewUrl(
   return `/api/templates/${encodeURIComponent(name)}/design-preview?${params.toString()}`;
 }
 
-export async function getTemplateSwatch(name: string, colour: string): Promise<string> {
-  const data = dataOf(
-    await api.GET("/api/templates/{name}/swatch", {
-      params: { path: { name }, query: { colour } },
-    }),
-    `no swatch for ${name} colour ${colour}`,
-  );
-  return data.hex;
-}
-
 export type PositionedListing = components["schemas"]["PositionedListingResponse"];
-
-export async function getPositionedListings(name: string): Promise<PositionedListing[]> {
-  return dataOf(
-    await api.GET("/api/templates/{name}/positioned-listings", {
-      params: { path: { name } },
-    }),
-    `could not read listings positioned on ${name}`,
-  );
-}
 
 type PreviewBody = {
   calibration_revision?: string;
@@ -205,8 +154,6 @@ export async function renderPreview(
       body: JSON.stringify({ ...body, design }),
     },
   );
-  if (!response.ok) {
-    throw new CalibratorApiError(`preview failed for ${name}`);
-  }
+  if (!response.ok) throw await ApiError.of(response);
   return URL.createObjectURL(await response.blob());
 }

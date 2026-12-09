@@ -1,6 +1,6 @@
-import { expect, vi } from "vitest";
+import { expect, type Mock, vi } from "vitest";
 import { waitFor } from "@testing-library/react";
-import * as seoApi from "../api/seo";
+import { fakeApi } from "./api";
 import type { ListingProposal, SeoReadinessResponse } from "../types";
 import { type FakeAiRuns, phaseEvent, proposalEvent } from "./aiRuns";
 
@@ -18,8 +18,16 @@ export function seoNotReady(
   return seoReadiness({ ready: false, reason, ...over });
 }
 
-export function mockSeoReadiness(answer: SeoReadinessResponse = seoReadiness()) {
-  return vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue(answer);
+/** The readiness route answering `answer`; the returned handler is called with each listing
+ * asked about, and a test can make it answer something else. */
+export function mockSeoReadiness(
+  answer: SeoReadinessResponse = seoReadiness(),
+): Mock<(name: string) => Promise<SeoReadinessResponse>> {
+  const readiness = vi.fn<(name: string) => Promise<SeoReadinessResponse>>(async () => answer);
+  fakeApi().on("GET", "/api/listings/{name}/ai-seo/readiness", ({ params }) =>
+    readiness(params.name ?? ""),
+  );
+  return readiness;
 }
 
 /** The run behind AI Mode delivers `body` and ends. */

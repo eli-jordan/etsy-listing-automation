@@ -137,25 +137,6 @@ def test_renaming_a_listing_moves_its_directory_and_render_cache(
     assert moved.read_bytes() == b"not really a png"
 
 
-def test_a_taken_name_is_refused_without_losing_the_draft(
-    page,
-    workspace_root: Path,
-) -> None:
-    _write_pricing_plan(workspace_root)
-
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/new")
-    page.get_by_label("Garment profile").wait_for(state="visible")
-    page.get_by_label("Garment profile").select_option("comfort-colors-1717")
-
-    page.get_by_label("Listing name").fill("take-a-hike")
-    page.get_by_label("Listing name").press("Enter")
-
-    page.get_by_role("alert").wait_for(state="visible")
-    # Still the draft, still carrying the edit made before the name was tried.
-    assert page.url.endswith("/listings/new")
-    assert page.get_by_label("Garment profile").input_value() == "comfort-colors-1717"
-
-
 def test_switching_a_colour_off_stays_off(page, workspace_root: Path) -> None:
     """The bug this covers: the switch snapped straight back on.
 

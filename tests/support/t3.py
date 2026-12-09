@@ -19,6 +19,7 @@ import io
 import json
 import re
 import subprocess
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -151,6 +152,10 @@ class DesignAgent:
     _pending: list[str] = field(default_factory=list)
     _busy: bool = False
     _host: ScriptedCliHost | None = None
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+    """Each run's watcher thread polls ``thread show``: one of them takes each turn."""
+    _taking: int = 0
+    """Turns a watcher has claimed and is still taking: the thread stays busy meanwhile."""
 
     def host(
         self, *, managed: Mapping[tuple[str, ...], ManagedAnswer] | None = None
@@ -195,7 +200,8 @@ class DesignAgent:
         self.sent.append(sent)
         named = re.search(r"etsy-listings design reading (\d+) (\S+) ", brief)
         if named is None:
-            self._pending.append(brief)
+            with self._lock:
+                self._pending.append(brief)
             return
         if self.reading is None:
             raise AssertionError("the agent was not scripted for a reading turn")
@@ -206,13 +212,19 @@ class DesignAgent:
 
     def _show(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         del argv
-        for brief in list(self._pending):
-            run = _line(brief, "Run")
-            if load_run(self.workspace, run).sent_at is None:
-                continue
-            self._pending.remove(brief)
-            self._take(brief, run)
-        busy = self._busy or bool(self._pending)
+        with self._lock:
+            sent = [b for b in self._pending if load_run(self.workspace, _line(b, "Run")).sent_at]
+            for brief in sent:
+                self._pending.remove(brief)
+            self._taking += len(sent)
+        try:
+            for brief in sent:
+                self._take(brief, _line(brief, "Run"))
+        finally:
+            with self._lock:
+                self._taking -= len(sent)
+        with self._lock:
+            busy = self._busy or bool(self._pending) or self._taking > 0
         return t3_shown(thread=self.thread, link=self.link, busy=busy)
 
     def _take(self, brief: str, run: str) -> None:
