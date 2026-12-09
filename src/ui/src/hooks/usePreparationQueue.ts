@@ -1,4 +1,5 @@
-import { listPreparationJobs, type PreparationJob } from "../api/preparation";
+import type { PreparationJob } from "../api/preparation";
+import { $api, apiQuery } from "../api/client";
 import { useData } from "../shell/query";
 
 const NO_JOBS: PreparationJob[] = [];
@@ -11,8 +12,7 @@ const unfinished = (jobs: PreparationJob[]) =>
 export function usePreparationQueue(): PreparationJob[] {
   return (
     useData({
-      queryKey: ["preparation-jobs"],
-      queryFn: listPreparationJobs,
+      ...apiQuery($api.queryOptions("get", "/api/preparation/jobs")),
       select: unfinished,
       refetchInterval: 3000,
     }).data ?? NO_JOBS

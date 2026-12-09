@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
-import { NOW, orderRow } from "../test/orders";
+import { NOW, orderRow, serveOrders } from "../test/orders";
 import { listingDetail, listingEtsy } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
+import { type FakeApi, refusal } from "../test/api";
 
 /** A regular order with its shipped note due. */
 const REGULAR = orderRow({
@@ -79,13 +79,17 @@ function renderPage(path = "/orders") {
   });
 }
 
+let server: FakeApi;
+
+const listLoads = () => server.sent("GET", "/api/orders").length;
+
 function group(name: string) {
   return screen.getByRole("region", { name });
 }
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "listOrders").mockResolvedValue(LIST);
+  server = serveOrders(LIST);
   vi.spyOn(listingsApi, "getListing").mockResolvedValue(
     listingDetail({ media: ["common-media/cover.png"] }),
   );
@@ -99,7 +103,7 @@ afterEach(() => {
 describe("OrdersPage", () => {
   it("uses the first Etsy listing image for a regular order", async () => {
     const image = "https://i.etsystatic.com/il_570xN.123.jpg";
-    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+    serveOrders({
       ...LIST,
       orders: [{ ...REGULAR, listing_image_url: image }],
     });
@@ -257,20 +261,18 @@ describe("OrdersPage", () => {
     const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue({} as never);
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
+    const loads = listLoads();
 
     await userEvent.click(within(row).getByRole("button", { name: "Mark as sent" }));
 
     expect(sent).toHaveBeenCalledWith(4238047463, "shipped");
-    await waitFor(() =>
-      expect(vi.mocked(ordersApi.listOrders).mock.calls.length).toBeGreaterThan(loads),
-    );
+    await waitFor(() => expect(listLoads()).toBeGreaterThan(loads));
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("asks whether a reply the app couldn't read is happy, right in the row", async () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         {
@@ -297,7 +299,7 @@ describe("OrdersPage", () => {
 
   it("can prepare a review request from the order row", async () => {
     const prepare = vi.spyOn(followUpsApi, "prepareReviewRequest").mockResolvedValue({} as never);
-    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+    serveOrders({
       ...LIST,
       orders: [
         {
@@ -325,7 +327,7 @@ describe("OrdersPage", () => {
 
   it("presses a custom order's Next card button from the row", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         orderRow({
@@ -350,7 +352,7 @@ describe("OrdersPage", () => {
     const done = Array.from({ length: 10 }, (_, i) =>
       orderRow({ receipt: 4260000000 + i, group: "done", label: "Reviewed", next: "Left 5 stars" }),
     );
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, orders: done });
+    serveOrders({ ...LIST, orders: done });
     renderPage();
     const finished = await screen.findByRole("region", { name: "Done" });
     expect(within(finished).getAllByRole("row")).toHaveLength(9);
@@ -375,7 +377,7 @@ describe("OrdersPage", () => {
   });
 
   it("says when the last follow-ups sync couldn't finish", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       sync_error: "Printify deliveries: down",
     });
@@ -400,24 +402,22 @@ describe("OrdersPage", () => {
       synced_at: NOW.toISOString(),
       orders: [...LIST.orders, orderRow({ receipt: 4272000000, buyer_first_name: "Sam" })],
     };
-    const sync = vi.spyOn(ordersApi, "syncOrders").mockResolvedValue(synced);
+    server.on("POST", "/api/orders/sync", () => synced);
     renderPage();
     await screen.findByRole("button", { name: "Sync orders" });
-    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
+    const loads = listLoads();
 
     await userEvent.click(screen.getByRole("button", { name: "Sync orders" }));
 
-    expect(sync).toHaveBeenCalledOnce();
+    expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1);
     expect(await screen.findByText("#4272000000")).toBeInTheDocument();
     // The synced list is the one every list reads, the nav's count included: none loads again.
-    expect(ordersApi.listOrders).toHaveBeenCalledTimes(loads);
+    expect(listLoads()).toBe(loads);
     expect(screen.getByText("Synced with Etsy a moment ago")).toBeInTheDocument();
   });
 
   it("says why a sync failed", async () => {
-    vi.spyOn(ordersApi, "syncOrders").mockRejectedValue(
-      new ordersApi.OrdersApiError("The sync with Etsy didn't finish."),
-    );
+    server.on("POST", "/api/orders/sync", () => refusal(502, "The sync with Etsy didn't finish."));
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
@@ -426,10 +426,9 @@ describe("OrdersPage", () => {
   });
 
   it("loads the orders again when the window regains focus", async () => {
-    const list = vi.mocked(ordersApi.listOrders);
     renderPage();
     await screen.findByText("#4271093384");
-    list.mockResolvedValue({ ...LIST, orders: [orderRow({ receipt: 4273000000 })] });
+    serveOrders({ ...LIST, orders: [orderRow({ receipt: 4273000000 })] });
 
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -441,7 +440,7 @@ describe("OrdersPage", () => {
   it("shows the extension's capture alert", async () => {
     const alert =
       "The extension found no messages on an Etsy conversation. Etsy may have changed its page; buyer replies aren't reaching the app.";
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, extension_alert: alert });
+    serveOrders({ ...LIST, extension_alert: alert });
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(alert);
@@ -450,12 +449,11 @@ describe("OrdersPage", () => {
   it("shows the intake alert with Sync now, which clears it once a sync works", async () => {
     const alert =
       "The last 3 order syncs with Etsy failed, so new orders and cancellations may be missing: Etsy is down";
-    vi.mocked(ordersApi.listOrders)
-      .mockResolvedValueOnce({ ...LIST, intake_alert: alert })
-      .mockResolvedValue({ ...LIST, intake_alert: null });
-    const sync = vi
-      .spyOn(ordersApi, "syncOrders")
-      .mockResolvedValue({ ...LIST, intake_alert: null });
+    serveOrders({ ...LIST, intake_alert: alert });
+    server.on("POST", "/api/orders/sync", () => {
+      serveOrders({ ...LIST, intake_alert: null });
+      return { ...LIST, intake_alert: null };
+    });
     renderPage();
 
     const banner = await screen.findByText(alert);
@@ -465,12 +463,12 @@ describe("OrdersPage", () => {
       }),
     );
 
-    expect(sync).toHaveBeenCalledOnce();
+    expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByText(alert)).toBeNull());
   });
 
   it("explains an empty page", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       orders: [],
       needs_you: 0,
       synced_at: null,

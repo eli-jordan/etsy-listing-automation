@@ -23,7 +23,6 @@ from etsy_listings.core.batches import (
     BatchRecords,
     BatchRow,
     BatchStore,
-    StagingRefusedError,
     StagingSession,
     Upload,
     review,
@@ -33,6 +32,7 @@ from etsy_listings.core.batches import (
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import StagingRefusal
 from etsy_listings.server.api.schemas import (
     BatchDetail,
     BatchIndexEntry,
@@ -42,7 +42,6 @@ from etsy_listings.server.api.schemas import (
     ReviewedRequest,
     StagingDetail,
     StagingPatch,
-    StagingRefusal,
     WorkflowStep,
     from_object,
 )
@@ -170,9 +169,6 @@ def _uploads(files: list[UploadFile] | None) -> list[Upload]:
 def _refusals() -> Iterator[None]:
     try:
         yield
-    except StagingRefusedError as exc:
-        refusal = StagingRefusal(message=exc.message, remedy=exc.remedy)
-        raise HTTPException(status_code=422, detail=refusal.model_dump()) from exc
     except ConfigLoadError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { api } from "./client";
+import { client } from "./client";
 import type { components } from "./schema";
 
 export type AppConfig = components["schemas"]["AppConfig"];
@@ -33,7 +33,7 @@ export function useAppConfig(): AppConfig {
 /** Asks the server once at start-up; until it answers, and if it can't, links go to Etsy. */
 export async function loadAppConfig(): Promise<void> {
   try {
-    const { data } = await api.GET("/api/app-config");
+    const { data } = await client.GET("/api/app-config");
     if (data) {
       const url = data.etsy_url.endsWith("/") ? data.etsy_url.slice(0, -1) : data.etsy_url;
       set({ ...data, etsy_url: url });

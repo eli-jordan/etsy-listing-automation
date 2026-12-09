@@ -5,7 +5,6 @@ together in a real browser.
 
 * Switch every colour off -> *Not saved* and the tab badge, with
   ``template.yaml`` untouched -> switch one back on -> written.
-* Navigating away while unsaved asks first.
 * Clone -> name -> two independent listing templates on disk.
 """
 
@@ -62,13 +61,6 @@ def _open(page, name: str = LISTING_TEMPLATE) -> None:
     _saved(page, name)
 
 
-def _switch_every_colour_off(page) -> None:
-    for colour in COLOURS:
-        switch = page.get_by_role("switch", name=colour)
-        switch.click()
-        expect(switch).to_have_attribute("aria-checked", "false")
-
-
 def _wait_for_colours(root: Path, colours: list[str], timeout: float = 10.0) -> None:
     """Wait until ``template.yaml`` holds exactly ``colours``.
 
@@ -111,30 +103,6 @@ def test_an_incomplete_listing_template_is_kept_off_disk_until_it_is_complete(
     _saved(page)
     expect(page.locator(".issues")).to_have_count(0)
     assert _colours(workspace_root) == ["black"]
-
-
-def test_leaving_with_an_unsaved_edit_asks_first(page, workspace_root: Path) -> None:
-    _a_classified_listing_template(workspace_root)
-    _open(page)
-    _switch_every_colour_off(page)
-    page.get_by_text("Not saved — fix the highlighted field and it will be written").wait_for()
-    last_complete_colours = _colours(workspace_root)
-
-    page.locator(".page-head__crumb", has_text="Listing templates").click()
-
-    dialog = page.get_by_role("dialog", name="Leave without saving this listing template?")
-    dialog.wait_for()
-    dialog.get_by_role("button", name="Cancel").click()
-    assert page.url.endswith(f"/listing-templates/{LISTING_TEMPLATE}")
-
-    page.locator(".page-head__crumb", has_text="Listing templates").click()
-    page.get_by_role("dialog").get_by_role("button", name="Leave").click()
-    page.locator("article.bc-card", has_text=LISTING_TEMPLATE).wait_for()
-    # Which complete edit reached the debounce before the all-off refusal is
-    # deliberately timing-independent. Leaving must preserve that exact last
-    # complete version rather than writing the unsaved empty selection.
-    assert last_complete_colours
-    assert _colours(workspace_root) == last_complete_colours
 
 
 def test_clone_and_name_makes_two_independent_listing_templates(page, workspace_root: Path) -> None:

@@ -10,7 +10,7 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle"
 import { useState } from "react";
 import type { MarketSnapshot, PhraseScore, ScoredListing, ProposalChoices } from "../../../types";
 import { useNow } from "../../../hooks/useNow";
-import { timeAgo } from "../timeAgo";
+import { timeAgo } from "../../../components/ui/timeAgo";
 import { Segmented } from "../../../components/ui/Segmented";
 
 export type MarketPanelState =

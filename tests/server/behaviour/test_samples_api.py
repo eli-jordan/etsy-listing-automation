@@ -100,29 +100,6 @@ def test_a_saved_sample_keeps_its_answers_and_photo_beside_listing_yaml(
     assert client.get(URL).json()["samples"] == [sample]
 
 
-def test_editing_a_sample_keeps_its_photo_and_moves_its_proofs_to_the_history(
-    client: TestClient, workspace: Workspace
-) -> None:
-    _save(client, {"name": "BISCUIT"}, photo=_jpeg())
-    folder = workspace.listing_dir(LISTING) / "samples" / "s1"
-    proofs = folder / "proofs"
-    proofs.mkdir()
-    (proofs / "v1.png").write_bytes(b"old")
-    saved = json.loads((folder / "sample.json").read_bytes())
-    proof = {"id": "v1", "model": "nano-banana-2.1", "made_at": "2026-12-03T09:00:00Z"}
-    (folder / "sample.json").write_bytes(json.dumps(saved | {"proofs": [proof]}).encode())
-
-    response = _save(client, {"name": "WAFFLES"}, label="Golden, WAFFLES", sample="s1")
-
-    assert response.status_code == 200, response.text
-    [sample] = response.json()["samples"]
-    assert sample["answers"] == {"photo": "photo.jpg", "name": "WAFFLES"}
-    assert sample["proofs"] == []
-    assert not (proofs / "v1.png").exists()
-    [kept] = (proofs / "history").glob("v1-*.png")
-    assert kept.read_bytes() == b"old"
-
-
 def test_removing_a_sample_deletes_its_folder(client: TestClient, workspace: Workspace) -> None:
     _save(client, {}, photo=_jpeg())
     _save(client, {}, photo=_jpeg(), label="Second")

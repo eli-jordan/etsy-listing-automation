@@ -1,4 +1,4 @@
-import { api, dataOr, detailMessage, formBody } from "./client";
+import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
 /** A custom listing's `custom:` block. The Customisation tab saves it whole through the
@@ -16,10 +16,6 @@ export interface ProofModel {
   cost: number | null;
 }
 
-export class CustomListingsApiError extends Error {}
-
-const dataOf = dataOr(CustomListingsApiError);
-
 const MODELS: Record<string, { label: string; why: string }> = {
   "nano-banana-2.1": { label: "Nano Banana 2.1", why: "Follows the style reference closely" },
   "gpt-image-2": { label: "GPT Image 2", why: "Keeps the subject's likeness best" },
@@ -31,7 +27,7 @@ export function modelInfo(id: string): { label: string; why: string } {
 
 /** Every model a proof may name, in the app's order. */
 export async function listProofModels(): Promise<ProofModel[]> {
-  const data = dataOf(await api.GET("/api/proof-models"), "Could not load the proof models");
+  const data = await dataOf(client.GET("/api/proof-models"));
   return data.map((m) => ({
     id: m.id,
     ...modelInfo(m.id),
@@ -44,13 +40,13 @@ export async function listProofModels(): Promise<ProofModel[]> {
 export async function uploadStyleReference(listing: string, file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const { data, error } = await api.PUT("/api/listings/{name}/style-reference", {
-    params: { path: { name: listing } },
-    body: formBody(form),
-  });
-  if (!data)
-    throw new CustomListingsApiError(detailMessage(error, `Could not upload ${file.name}`));
-  return data.ref;
+  const { ref } = await dataOf(
+    client.PUT("/api/listings/{name}/style-reference", {
+      params: { path: { name: listing } },
+      body: formBody(form),
+    }),
+  );
+  return ref;
 }
 
 /** The image `ref` names, the listing's style reference. The server reads `ref` itself, so a
