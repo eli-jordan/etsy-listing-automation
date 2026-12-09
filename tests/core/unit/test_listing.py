@@ -26,6 +26,17 @@ BASE: dict[str, object] = {
 }
 
 
+def _load(**fields: object) -> Listing:
+    """``BASE`` with ``fields`` over it, validated in NOK."""
+    return Listing.model_validate({**BASE, **fields}, context={"currency": "NOK"})
+
+
+def _without(*keys: str, **fields: object) -> Listing:
+    """``BASE`` without ``keys``, with ``fields`` over it."""
+    kept = {key: value for key, value in BASE.items() if key not in keys}
+    return Listing.model_validate({**kept, **fields}, context={"currency": "NOK"})
+
+
 def test_loads_valid_listing(workspace_root: Path) -> None:
     path = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
     listing = Listing.load(path, currency="NOK")
@@ -45,15 +56,13 @@ def test_etsy_overrides_default_to_unset() -> None:
 
 
 def test_a_listing_can_override_section_shipping_profile_and_variation_images() -> None:
-    data = {
-        **BASE,
-        "etsy": {
+    listing = _load(
+        etsy={
             "section": "Retro Tees",
             "shipping_profile": "NOK heavy tee",
             "variation_images": "flat-lay-01",
-        },
-    }
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+        }
+    )
 
     assert listing.etsy.section == "Retro Tees"
     assert listing.etsy.shipping_profile == "NOK heavy tee"
@@ -61,42 +70,31 @@ def test_a_listing_can_override_section_shipping_profile_and_variation_images() 
 
 
 def test_design_map_is_kept_as_is() -> None:
-    data = {
-        **BASE,
-        "design": {
+    listing = _load(
+        design={
             "on-light": "designs/take-a-hike-dark-ink.png",
             "on-dark": "designs/take-a-hike-light-ink.png",
-        },
-    }
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+        }
+    )
     assert listing.design == {
         "on-light": "designs/take-a-hike-dark-ink.png",
         "on-dark": "designs/take-a-hike-light-ink.png",
     }
 
 
-def test_no_design_loads_as_an_empty_map() -> None:
-    data = {key: value for key, value in BASE.items() if key != "design"}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    assert listing.design == {}
-
-
 def test_an_absent_design_loads_as_an_empty_map() -> None:
-    data = {key: value for key, value in BASE.items() if key != "design"}
-    assert Listing.model_validate(data, context={"currency": "NOK"}).design == {}
+    assert _without("design").design == {}
 
 
 def test_a_light_dark_pair_may_have_empty_slots() -> None:
     """The editor saves each choice as it is made, so even a pair with
     nothing chosen yet survives a reload (spec: *A partial light/dark pair*)."""
-    data = {**BASE, "design": {"on-light": None, "on-dark": None}}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(design={"on-light": None, "on-dark": None})
     assert listing.design == {"on-light": None, "on-dark": None}
 
 
 def test_a_colour_may_have_its_own_design() -> None:
-    data = {**BASE, "design": {"default": "designs/a.png", "black": "designs/b.png"}}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(design={"default": "designs/a.png", "black": "designs/b.png"})
     assert listing.design == {"default": "designs/a.png", "black": "designs/b.png"}
 
 
@@ -119,30 +117,28 @@ def test_a_malformed_design_map_is_a_field_error(design: object, message: str) -
     warnings*): each refuses the write, against the ``design`` field, so the
     editor can show it inline."""
     with pytest.raises(ValidationError) as exc:
-        Listing.model_validate({**BASE, "design": design}, context={"currency": "NOK"})
+        _load(design=design)
     [error] = exc.value.errors()
     assert error["loc"] == ("design",)
     assert message in error["msg"]
 
 
 def test_a_design_map_always_serialises_as_a_map() -> None:
-    listing = Listing.model_validate(BASE, context={"currency": "NOK"})
+    listing = _load()
     assert listing.model_dump(mode="json")["design"] == {"default": "designs/take-a-hike.png"}
 
 
 def test_rejects_bare_number_price_naming_the_field() -> None:
-    data = {**BASE, "prices": {"S": 349}}
     with pytest.raises(ValidationError) as exc_info:
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(prices={"S": 349})
     message = str(exc_info.value)
     assert "prices" in message
     assert "S" in message
 
 
 def test_rejects_currency_mismatch_naming_field_and_expected_currency() -> None:
-    data = {**BASE, "prices": {"S": "349 USD"}}
     with pytest.raises(ValidationError) as exc_info:
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(prices={"S": "349 USD"})
     message = str(exc_info.value)
     assert "prices.S" in message
     assert "USD" in message
@@ -150,40 +146,31 @@ def test_rejects_currency_mismatch_naming_field_and_expected_currency() -> None:
 
 
 def test_rejects_price_override_currency_mismatch() -> None:
-    data = {
-        **BASE,
-        "colors": ["black", "ice-blue"],
-        "price_overrides": {"ice-blue": {"XXL": "379 USD"}},
-    }
     with pytest.raises(ValidationError) as exc_info:
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(colors=["black", "ice-blue"], price_overrides={"ice-blue": {"XXL": "379 USD"}})
     assert "price_overrides.ice-blue.XXL" in str(exc_info.value)
 
 
 def test_rejects_media_referencing_unlisted_colour() -> None:
-    data = {**BASE, "media": [{"template": "flat-lay-01", "colour": "not-a-listed-colour"}]}
     with pytest.raises(ValidationError, match="not-a-listed-colour"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(media=[{"template": "flat-lay-01", "colour": "not-a-listed-colour"}])
 
 
 def test_media_entry_without_colour_is_valid_for_non_colour_matrix_templates() -> None:
-    data = {**BASE, "media": [{"template": "colour-chart-01"}]}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(media=[{"template": "colour-chart-01"}])
     entry = listing.media[0]
     assert isinstance(entry, TemplateMediaEntry)
     assert entry.colour is None
 
 
 def test_media_shared_asset_path_still_works() -> None:
-    data = {**BASE, "media": [*BASE["media"], "common-media/sizing-chart.png"]}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(media=[*BASE["media"], "common-media/sizing-chart.png"])
     assert listing.media[1] == "common-media/sizing-chart.png"
 
 
 def test_rejects_more_than_twenty_images() -> None:
-    data = {**BASE, "media": [f"common-media/asset-{i}.png" for i in range(21)]}
     with pytest.raises(ValidationError, match="21 images, over Etsy's 20-image limit"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(media=[f"common-media/asset-{i}.png" for i in range(21)])
 
 
 # ------------------------------------------------ the gallery's rules
@@ -194,7 +181,7 @@ SECOND = "./close-up.mov"
 
 
 def _media(*entries: object) -> Listing:
-    return Listing.model_validate({**BASE, "media": list(entries)}, context={"currency": "NOK"})
+    return _load(media=list(entries))
 
 
 def test_a_file_ref_with_an_unknown_extension_is_malformed() -> None:
@@ -255,34 +242,24 @@ def test_etsy_defaults_to_empty_ordinary_values_not_a_sentinel() -> None:
 
 
 def test_a_listing_can_set_a_structured_description() -> None:
-    data = {
-        **BASE,
-        "etsy": {"description": {"lead": "A relaxed tee.", "text": "Printed to order."}},
-    }
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(etsy={"description": {"lead": "A relaxed tee.", "text": "Printed to order."}})
     assert listing.etsy.description.lead == "A relaxed tee."
     assert listing.etsy.description.text == "Printed to order."
 
 
 def test_a_listing_can_set_a_common_copy_ref() -> None:
-    data = {**BASE, "etsy": {"description": {"lead": "", "ref": "common-copy/comfort-colors.md"}}}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(etsy={"description": {"lead": "", "ref": "common-copy/comfort-colors.md"}})
     assert listing.etsy.description.ref == "common-copy/comfort-colors.md"
 
 
 def test_a_listing_rejects_text_and_ref_together() -> None:
-    data = {
-        **BASE,
-        "etsy": {"description": {"lead": "x", "text": "inline", "ref": "common-copy/x.md"}},
-    }
     with pytest.raises(ValidationError, match="text and ref"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(etsy={"description": {"lead": "x", "text": "inline", "ref": "common-copy/x.md"}})
 
 
 def test_rejects_more_than_thirteen_tags() -> None:
-    data = {**BASE, "etsy": {"tags": [f"tag{i}" for i in range(14)]}}
     with pytest.raises(ValidationError, match="13-tag limit"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(etsy={"tags": [f"tag{i}" for i in range(14)]})
 
 
 def test_load_missing_file_raises_actionable_error(tmp_path: Path) -> None:
@@ -306,7 +283,7 @@ def test_load_wraps_validation_error_with_path(tmp_path: Path) -> None:
 
 
 def test_pricing_plan_defaults_to_none() -> None:
-    listing = Listing.model_validate(BASE, context={"currency": "NOK"})
+    listing = _load()
     assert listing.pricing_plan is None
 
 
@@ -316,76 +293,60 @@ def test_a_listing_with_neither_pricing_plan_nor_prices_still_parses() -> None:
     `gates.check_price_source` refusal -- the same two places every other
     incompleteness is reported from -- so the file is written and the deploy
     is what stops."""
-    data = {**BASE}
-    del data["prices"]
-
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _without("prices")
 
     assert listing.pricing_plan is None
     assert listing.prices == {}
 
 
+PLAN = PricingPlan(garment_profile="comfort-colors-1717", prices={"S": Money.parse("100 NOK")})
+
+
+def _planned() -> Listing:
+    """A listing priced by a pricing plan alone."""
+    return _without("prices", pricing_plan="pricing-plans/launch-low.yaml")
+
+
 def test_a_pricing_plan_reference_alone_leaves_prices_empty() -> None:
-    data = {**BASE}
-    del data["prices"]
-    data["pricing_plan"] = "pricing-plans/launch-low.yaml"
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    assert listing.prices == {}
+    assert _planned().prices == {}
 
 
-def test_resolved_price_prefers_listing_price_overrides_over_everything() -> None:
-    data = {
-        **BASE,
-        "colors": ["black"],
-        "prices": {"S": "349 NOK"},
-        "price_overrides": {"black": {"S": "300 NOK"}},
-    }
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    plan = PricingPlan(garment_profile="comfort-colors-1717", prices={"S": Money.parse("100 NOK")})
-    assert listing.resolved_price("black", "S", pricing_plan=plan) == Money.parse("300 NOK")
-
-
-def test_resolved_price_prefers_listing_prices_over_the_plan() -> None:
-    data = {**BASE, "prices": {"S": "349 NOK"}}
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    plan = PricingPlan(garment_profile="comfort-colors-1717", prices={"S": Money.parse("100 NOK")})
-    assert listing.resolved_price("black", "S", pricing_plan=plan) == Money.parse("349 NOK")
-
-
-def test_resolved_price_falls_back_to_the_plan_when_listing_has_no_price() -> None:
-    data = {**BASE}
-    del data["prices"]
-    data["pricing_plan"] = "pricing-plans/launch-low.yaml"
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    plan = PricingPlan(garment_profile="comfort-colors-1717", prices={"S": Money.parse("100 NOK")})
-    assert listing.resolved_price("black", "S", pricing_plan=plan) == Money.parse("100 NOK")
-
-
-def test_resolved_price_uses_the_plans_own_colour_override() -> None:
-    data = {**BASE}
-    del data["prices"]
-    data["pricing_plan"] = "pricing-plans/launch-low.yaml"
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    plan = PricingPlan(
-        garment_profile="comfort-colors-1717",
-        prices={"S": Money.parse("100 NOK")},
-        price_overrides={"black": {"S": "120 NOK"}},
-    )
-    assert listing.resolved_price("black", "S", pricing_plan=plan) == Money.parse("120 NOK")
+@pytest.mark.parametrize(
+    ("listing", "plan", "expected"),
+    [
+        (_load(price_overrides={"black": {"S": "300 NOK"}}), PLAN, "300 NOK"),
+        (_load(), PLAN, "349 NOK"),
+        (_planned(), PLAN, "100 NOK"),
+        (
+            _planned(),
+            PricingPlan(
+                garment_profile="comfort-colors-1717",
+                prices={"S": Money.parse("100 NOK")},
+                price_overrides={"black": {"S": "120 NOK"}},
+            ),
+            "120 NOK",
+        ),
+    ],
+    ids=[
+        "listing-override-beats-everything",
+        "listing-price-beats-the-plan",
+        "plan-when-the-listing-has-none",
+        "the-plans-own-colour-override",
+    ],
+)
+def test_resolved_price_takes_the_first_tier_that_names_the_size(
+    listing: Listing, plan: PricingPlan, expected: str
+) -> None:
+    assert listing.resolved_price("black", "S", pricing_plan=plan) == Money.parse(expected)
 
 
 def test_resolved_price_raises_when_nothing_covers_the_size() -> None:
-    data = {**BASE}
-    del data["prices"]
-    data["pricing_plan"] = "pricing-plans/launch-low.yaml"
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
-    plan = PricingPlan(garment_profile="comfort-colors-1717", prices={"S": Money.parse("100 NOK")})
     with pytest.raises(KeyError):
-        listing.resolved_price("black", "XXXL", pricing_plan=plan)
+        _planned().resolved_price("black", "XXXL", pricing_plan=PLAN)
 
 
 def test_resolved_price_raises_without_a_plan_when_the_size_is_missing() -> None:
-    listing = Listing.model_validate(BASE, context={"currency": "NOK"})
+    listing = _load()
     with pytest.raises(KeyError):
         listing.resolved_price("black", "XXXL")
 
@@ -396,20 +357,20 @@ def test_resolved_price_raises_without_a_plan_when_the_size_is_missing() -> None
 def test_lifecycle_is_omitted_on_a_working_listing() -> None:
     """Named `lifecycle`, not `status`: the table already has a Status column.
     Working listings do not carry a third value."""
-    listing = Listing.model_validate(BASE, context={"currency": "NOK"})
+    listing = _load()
     assert listing.lifecycle is None
 
 
 @pytest.mark.parametrize("value", ["retired", "deleted", "renew"])
 def test_lifecycle_accepts_the_three_marks(value: str) -> None:
-    listing = Listing.model_validate({**BASE, "lifecycle": value}, context={"currency": "NOK"})
+    listing = _load(lifecycle=value)
     assert listing.lifecycle == value
 
 
 def test_lifecycle_rejects_a_working_state_written_as_a_value() -> None:
     """Un-retire is deleting the key, not writing `active`."""
     with pytest.raises(ValidationError):
-        Listing.model_validate({**BASE, "lifecycle": "active"}, context={"currency": "NOK"})
+        _load(lifecycle="active")
 
 
 def test_an_empty_draft_builds_with_nothing_chosen() -> None:
@@ -458,7 +419,7 @@ def test_an_incomplete_listing_still_cannot_contradict_itself(
     field that caused them, and they still refuse the write.
     """
     with pytest.raises(ValidationError) as exc:
-        Listing.model_validate({**BASE, **over}, context={"currency": "NOK"})
+        _load(**over)
     assert expected_in_message in str(exc.value)
 
 
@@ -466,22 +427,16 @@ def test_an_incomplete_listing_still_cannot_contradict_itself(
 
 
 def test_a_printify_placement_is_keyed_like_design() -> None:
-    data = {**BASE, "printify_placement": {"default": {"x": 0.5, "y": 0.4, "scale": 0.85}}}
-
-    listing = Listing.model_validate(data, context={"currency": "NOK"})
+    listing = _load(printify_placement={"default": {"x": 0.5, "y": 0.4, "scale": 0.85}})
 
     assert listing.printify_placement["default"].y == 0.4
 
 
 def test_a_printify_placement_for_no_design_is_refused() -> None:
-    data = {**BASE, "printify_placement": {"on-dark": {"x": 0.5, "y": 0.4, "scale": 0.85}}}
-
     with pytest.raises(ValidationError, match=r"printify_placement\.on-dark names no design"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(printify_placement={"on-dark": {"x": 0.5, "y": 0.4, "scale": 0.85}})
 
 
 def test_a_printify_placement_needs_a_positive_scale() -> None:
-    data = {**BASE, "printify_placement": {"default": {"x": 0.5, "y": 0.4, "scale": 0}}}
-
     with pytest.raises(ValidationError, match="scale"):
-        Listing.model_validate(data, context={"currency": "NOK"})
+        _load(printify_placement={"default": {"x": 0.5, "y": 0.4, "scale": 0}})
