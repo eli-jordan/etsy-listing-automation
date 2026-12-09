@@ -340,7 +340,7 @@ export function History({
       title="Backup history"
       lede={`Every backup from the last ${retention.keep_within_days} days, then the latest of each week for ${retention.weekly} weeks and of each month for ${retention.monthly} months.`}
     >
-      <table className="bk-table w-full table-fixed border-collapse text-md [&_th]:px-3 [&_th]:pt-0 [&_th]:pb-2 [&_th]:text-left [&_th]:text-sm [&_th]:font-semibold [&_th]:text-neutral-600 [&_th]:border-b [&_th]:border-b-divider [&_td]:py-2 [&_td]:px-3 [&_td]:align-top [&_td]:border-b [&_td]:border-b-divider [&_tr:last-child_td]:border-b-0 [&_.bk-num]:text-right [&_.bk-num]:[font-variant-numeric:tabular-nums] [&_.bk-num]:whitespace-nowrap phone:block phone:[&_tbody]:block phone:[&_colgroup]:hidden phone:[&_thead]:absolute phone:[&_thead]:w-[1px] phone:[&_thead]:h-[1px] phone:[&_thead]:overflow-hidden phone:[&_thead]:[clip-path:inset(50%)] phone:[&_thead]:whitespace-nowrap phone:[&_td]:block phone:[&_td]:p-0 phone:[&_td]:[border:0]">
+      <table className="bk-table w-full table-fixed border-collapse text-md [&_th]:px-3 [&_th]:pt-0 [&_th]:pb-2 [&_th]:text-left [&_th]:text-sm [&_th]:font-semibold [&_th]:text-neutral-600 [&_th]:border-b [&_th]:border-b-divider [&_td]:py-2 [&_td]:px-3 [&_td]:align-top [&_td]:border-b [&_td]:border-b-divider [&_tr:last-child_td]:[border-bottom:0] [&_.bk-num]:text-right [&_.bk-num]:[font-variant-numeric:tabular-nums] [&_.bk-num]:whitespace-nowrap phone:block phone:[&_tbody]:block phone:[&_colgroup]:hidden phone:[&_thead]:absolute phone:[&_thead]:w-[1px] phone:[&_thead]:h-[1px] phone:[&_thead]:overflow-hidden phone:[&_thead]:[clip-path:inset(50%)] phone:[&_thead]:whitespace-nowrap phone:[&_td]:block phone:[&_td]:p-0 phone:[&_td]:[border:0]">
         <colgroup>
           <col className="w-[200px]" />
           <col />
@@ -368,7 +368,7 @@ export function History({
             return (
               <tr
                 key={run.started_at}
-                className={`bk-run bk-run--${result}${fade} hover:[&>td]:[background:color-mix(in_srgb,var(--color-text)_3%,transparent)] phone:grid phone:grid-cols-[minmax(0,1fr)_auto] phone:gap-x-3 phone:gap-y-1 phone:py-3 phone:px-0 phone:border-b phone:border-b-divider phone:last:border-b-0 phone:hover:[&>td]:[background:none]`}
+                className={`bk-run bk-run--${result}${fade} hover:[&>td]:[background:color-mix(in_srgb,var(--color-text)_3%,transparent)] phone:grid phone:grid-cols-[minmax(0,1fr)_auto] phone:gap-x-3 phone:gap-y-1 phone:py-3 phone:px-0 phone:border-b phone:border-b-divider phone:last:[border-bottom:0] phone:hover:[&>td]:[background:none]`}
               >
                 <td className="phone:[grid-area:1/1]">
                   <span className="block font-semibold whitespace-nowrap phone:whitespace-normal">
