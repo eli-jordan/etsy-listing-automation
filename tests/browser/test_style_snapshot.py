@@ -177,7 +177,12 @@ def _screens() -> list[Screen]:
         ),
         *(
             Screen(f"admin-{section}", f"/admin?section={section}")
-            for section in ("defaults", "notifications", "ai", "rendering", "custom", "backup")
+            for section in ("defaults", "notifications", "ai", "rendering", "backup")
+        ),
+        Screen(
+            "admin-custom",
+            "/admin?section=custom",
+            {"agent": _click("tab", "Design agent", exact=False)},
         ),
         Screen(
             "calibrator",

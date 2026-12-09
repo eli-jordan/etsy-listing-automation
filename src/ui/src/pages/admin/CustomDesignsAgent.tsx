@@ -5,7 +5,21 @@ import type { ProviderBalances } from "../../api/providerBalances";
 import type { T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { timeAgo } from "../editor/timeAgo";
-import { ReserveMeter, Row, Seg, ToneIcon, UnitInput } from "./customDesignsParts";
+import {
+  Card,
+  Columns,
+  HINT,
+  ReserveMeter,
+  Row,
+  STATUS,
+  STRONG,
+  Seg,
+  ToneIcon,
+  UnitInput,
+} from "./customDesignsParts";
+
+const BALANCE = "grid gap-2 rounded-sm bg-bg p-3";
+const NUMBER = "text-[14px] tabular-nums";
 import {
   kittlPerDay,
   kittlUnderReserve,
@@ -47,17 +61,11 @@ export function AgentTab({
   onSave: (changes: Changes) => void;
 }) {
   return (
-    <div className="cds-grid">
+    <Columns>
       <div>
-        <section className="cds-card" aria-labelledby="cds-t3">
-          <div className="cds-card__head">
-            <h3 className="cds-card__title" id="cds-t3">
-              T3 project
-            </h3>
-            <span className="cds-card__aside">Where design runs start</span>
-          </div>
+        <Card title="T3 project" aside="Where design runs start">
           <T3Card state={t3} onSetUp={onSetUp} />
-        </section>
+        </Card>
         <RunLimits settings={settings} onSave={onSave} />
       </div>
       <Providers
@@ -67,13 +75,13 @@ export function AgentTab({
         now={now}
         onSave={onSave}
       />
-    </div>
+    </Columns>
   );
 }
 
 /** The workspace's T3 project: ready, or what it lacks with Set up for what the app can do. */
 function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
-  if (state.kind === "checking") return <p className="cds-row__hint">Checking…</p>;
+  if (state.kind === "checking") return <p className={HINT}>Checking…</p>;
   if (state.kind === "failed")
     return (
       <p className="adm-error-text" role="alert">
@@ -83,14 +91,14 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
   const { status, busy } = state;
   const fixable = status.gaps.some((gap) => gap.fixable);
   return (
-    <div className="cds-t3">
-      <div className="cds-t3__project">
+    <div className="my-2 grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div className="flex items-center gap-3 rounded-sm border border-divider bg-bg px-3 py-2">
         <FolderSimpleIcon size={20} />
-        <div>
-          <span className="cds-t3__name">{status.project ?? status.title}</span>
-          <span className="cds-t3__root">{status.root}</span>
+        <div className="min-w-0 flex-1">
+          <span className={`block truncate ${STRONG}`}>{status.project ?? status.title}</span>
+          <span className="block truncate text-[12.5px] text-ink-58">{status.root}</span>
         </div>
-        <span className="cds-status" role="status">
+        <span className={STATUS} role="status">
           {busy ? (
             <>
               <CircleNotchIcon size={16} className="adm-spin" /> Setting up…
@@ -104,21 +112,26 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
         </span>
       </div>
       {status.ready ? (
-        <span className="cds-row__hint">
+        <span className={HINT}>
           Design runs find the skill, the repo, etsy-listings, t3 and this app.
         </span>
       ) : (
-        <div className="cds-t3__gaps">
-          <ul className="cds-gaps" aria-label="Still needed">
+        <div className="flex items-end justify-between gap-4 phone:flex-col phone:items-stretch">
+          <ul className="m-0 grid list-none gap-[4px] p-0 text-[13.5px]" aria-label="Still needed">
             {status.gaps.map((gap) => (
-              <li key={`${gap.key}:${gap.message}`}>
+              <li className="flex items-center gap-[8px]" key={`${gap.key}:${gap.message}`}>
                 <ToneIcon tone={gap.fixable ? "warn" : "bad"} size={14} />
                 {gap.message}
               </li>
             ))}
           </ul>
           {fixable && (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={onSetUp}>
+            <button
+              type="button"
+              className="btn btn-primary flex-none whitespace-nowrap"
+              disabled={busy}
+              onClick={onSetUp}
+            >
               Set up
             </button>
           )}
@@ -194,13 +207,8 @@ function RunLimits({
     onSave({ budget: { max_spend: amount } });
   };
   return (
-    <section className="cds-card" aria-labelledby="cds-runs">
-      <div className="cds-card__head">
-        <h3 className="cds-card__title" id="cds-runs">
-          Each design run
-        </h3>
-      </div>
-      <div className="cds-rows">
+    <Card title="Each design run">
+      <div>
         <LimitRow
           name="Runs at once"
           hint="Raise it once parallel T3 runs are proven."
@@ -246,7 +254,7 @@ function RunLimits({
           />
         </Row>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -292,28 +300,23 @@ function Providers({
     : null;
   const kittl = balances?.kittl;
   return (
-    <section className="cds-card" aria-labelledby="cds-providers">
-      <div className="cds-card__head">
-        <h3 className="cds-card__title" id="cds-providers">
-          Image providers
-        </h3>
-      </div>
-      <div className="cds-rows">
+    <Card title="Image providers">
+      <div>
         <Row name="Order" hint="The next is tried when one runs out of credits." stack>
           <Seg label="Provider order" value={order} options={PROVIDER_ORDERS} onChange={pick} />
         </Row>
       </div>
-      <div className="cds-balance">
+      <div className="mt-2 grid gap-2">
         {order !== "kie" && (
-          <div className="cds-balance__item" role="group" aria-label="Kittl">
-            <div className="cds-balance__top">
-              <span className="cds-provider__name">Kittl</span>
-              <span className="cds-status">
+          <div className={BALANCE} role="group" aria-label="Kittl">
+            <div className="flex items-center justify-between">
+              <span className={STRONG}>Kittl</span>
+              <span className={STATUS}>
                 <ToneIcon tone={low ? "warn" : "ok"} size={14} />
                 {low ? "Kie goes first today" : kittlRank(order)}
               </span>
             </div>
-            <span className="cds-num">
+            <span className={NUMBER}>
               {kittl ? (
                 <>
                   <strong>{kittl.remaining.toLocaleString("en-US")}</strong> credits left
@@ -324,11 +327,11 @@ function Providers({
                 "Credits not seen yet: the next design run reads them from Kittl."
               )}
             </span>
-            {kittl && seen && <span className="cds-row__hint">{`Kittl ${seen}.`}</span>}
+            {kittl && seen && <span className={HINT}>{`Kittl ${seen}.`}</span>}
             {kittlFirst && (
               <>
                 {perDay !== null && <ReserveMeter perDay={perDay} reserve={reserve} />}
-                <span className="cds-inline">
+                <span className="inline-flex flex-wrap items-center gap-2 text-[14px]">
                   Keep
                   <UnitInput
                     label="Kittl credits kept a day"
@@ -350,22 +353,22 @@ function Providers({
           </div>
         )}
         {order !== "kittl" && (
-          <div className="cds-balance__item" role="group" aria-label="Kie">
-            <div className="cds-balance__top">
-              <span className="cds-provider__name">Kie</span>
-              <span className="cds-status">
+          <div className={BALANCE} role="group" aria-label="Kie">
+            <div className="flex items-center justify-between">
+              <span className={STRONG}>Kie</span>
+              <span className={STATUS}>
                 <ToneIcon tone={kieConnected(balances) ? "ok" : "bad"} size={14} />
                 {kieConnected(balances) ? "Connected" : "No key"}
               </span>
             </div>
-            <span className="cds-num">{kieLine(balances)}</span>
+            <span className={NUMBER}>{kieLine(balances)}</span>
             {balances?.kie_credits != null && seen && (
-              <span className="cds-row__hint">{`Kie ${seen}.`}</span>
+              <span className={HINT}>{`Kie ${seen}.`}</span>
             )}
           </div>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 
