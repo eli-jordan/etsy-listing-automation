@@ -79,7 +79,14 @@ class InvalidNameError(ValueError):
     onto the workspace root."""
 
     def __init__(self, name: str, message: str | None = None) -> None:
-        super().__init__(message or f"{name!r} is not a valid name: expected a single path segment")
+        super().__init__(message or _why_not(name))
+
+
+def _why_not(name: str) -> str:
+    """The refusal in the seller's words: what to leave out, not the path rule behind it."""
+    if not name.strip(" ."):
+        return "A name needs at least one letter or number."
+    return f"{name!r} can't be a name: leave out slashes, colons, and a space or dot at either end."
 
 
 def _segment(name: str) -> str:

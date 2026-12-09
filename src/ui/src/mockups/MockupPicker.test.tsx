@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import { serveSettings } from "../test/settings";
 import { must } from "../test/helpers";
 import type { TemplateConfigState, TemplateSummary } from "../types";
@@ -65,7 +66,7 @@ const TEMPLATES = [
 
 beforeEach(() => {
   vi.mocked(createLiveRenderer).mockReturnValue(null);
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue(TEMPLATES);
+  fakeCalibrator().listTemplates.mockResolvedValue(TEMPLATES);
   vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue({
     config: { kind: "colour-matrix", labels: [], bounding_box: BOX, renderer: photoWarp },
     modifiedAt: "",

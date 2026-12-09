@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import type { CustomOrderPage as Page, OrderRun } from "../api/orders";
 import { refusal } from "../test/api";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
@@ -105,7 +105,7 @@ async function openDesignEditor(page: Page = revision()) {
 
 beforeEach(() => {
   vi.mocked(createLiveRenderer).mockReturnValue(null);
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue(TEMPLATES);
+  fakeCalibrator().listTemplates.mockResolvedValue(TEMPLATES);
   serveSettings();
 });
 

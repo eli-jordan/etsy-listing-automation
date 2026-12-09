@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../../api/calibrator";
+import { fakeCalibrator } from "../../test/calibrator";
 import { fakeApi, refusal } from "../../test/api";
 import type { CustomListing, CustomQuestion } from "../../api/customListings";
 import type { Sample } from "../../api/samples";
@@ -88,7 +88,7 @@ function renderTab(
 }
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
   fakeApi().on("GET", "/api/proof-models", () => [
     { id: "nano-banana-2.1", cost: "0.03" },
     { id: "gpt-image-2", cost: "0.05" },

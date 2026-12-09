@@ -3,7 +3,7 @@ import type userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
-import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import { fakeApi } from "../test/api";
 import * as listingsApi from "../api/listings";
 import * as samplesApi from "../api/samples";
@@ -106,7 +106,7 @@ let runs: FakeAiRuns;
 
 beforeEach(() => {
   runs = fakeAiRuns();
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
   vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([]);
   vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue([]);
   // The editor asks these as soon as a saved listing has a design, brief or

@@ -1,10 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  CalibratorApiError,
-  getTemplateConfig,
-  saveTemplateConfig,
-  TemplateConflictError,
-} from "../api/calibrator";
+import { getTemplateConfig, saveTemplateConfig, TemplateConflictError } from "../api/calibrator";
 import {
   cancelPreparation,
   getPreparation,
@@ -341,7 +336,7 @@ class Session {
         (e: unknown) => {
           if (this.doc !== doc) return;
           doc.load = "error";
-          doc.loadError = e instanceof CalibratorApiError ? e.message : null;
+          doc.loadError = e instanceof Error ? e.message : null;
           this.emit();
         },
       );

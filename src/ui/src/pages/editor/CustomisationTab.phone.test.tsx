@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../../api/calibrator";
+import { fakeCalibrator } from "../../test/calibrator";
 import { fakeApi } from "../../test/api";
 import type { CustomListing } from "../../api/customListings";
 import { must } from "../../test/helpers";
@@ -67,7 +67,7 @@ function renderTab(over: Partial<CustomListing> = {}, colors = ["ivory", "black"
 const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+  fakeCalibrator().listTemplates.mockResolvedValue([]);
   fakeApi().on("GET", "/api/proof-models", () => [{ id: "nano-banana-2.1", cost: "0.03" }]);
 });
 
@@ -94,7 +94,7 @@ describe.each([
   });
 
   it("shows it in the first listing colour the template has a photo for, as samples are", async () => {
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([
+    fakeCalibrator().listTemplates.mockResolvedValue([
       {
         name: "folded",
         kind: "colour-matrix",
