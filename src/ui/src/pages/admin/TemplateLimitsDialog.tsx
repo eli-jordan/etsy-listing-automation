@@ -5,7 +5,7 @@ import {
 } from "../../api/workspaceSettings";
 import { useResource } from "../../hooks/useResource";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
-import { AlarmDialog } from "./AlarmDialog";
+import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
 import type { SubmitFailure } from "./backup/backupText";
 
 type Impact =
@@ -73,8 +73,8 @@ export function TemplateLimitsDialog({
       }
       onCancel={onCancel}
     >
-      <div className="sa-modal__body">
-        <ul className="sp-modal__facts">
+      <div className={DIALOG_BODY}>
+        <ul className={DIALOG_FACTS}>
           <li>
             <strong>{changes.join("; ")}.</strong>
             {inference.length > 0 && (
@@ -91,18 +91,23 @@ export function TemplateLimitsDialog({
           </li>
         </ul>
         {error !== null && (
-          <p className="adm-error-text" role="alert">
+          <p className="text-[12.5px] text-danger" role="alert">
             {error}
           </p>
         )}
       </div>
-      <div className="sa-modal__foot sd-foot">
-        <button ref={keep} type="button" className="btn btn-ghost" onClick={onCancel}>
+      <div className={DIALOG_FOOT}>
+        <button
+          ref={keep}
+          type="button"
+          className={`btn btn-ghost ${DIALOG_BUTTON}`}
+          onClick={onCancel}
+        >
           Keep current limits
         </button>
         <button
           type="button"
-          className="btn btn-primary"
+          className={`btn btn-primary ${DIALOG_BUTTON}`}
           disabled={busy || impact.kind === "loading"}
           onClick={() => void confirm()}
         >

@@ -177,13 +177,11 @@
   /* A thumb a finger can find. */
 
   /* — dialogs: bottom sheets over the tab bar — */
-  .sa-scrim,
   .bk-scrim {
     z-index: 70;
     place-items: end stretch;
   }
 
-  .sa-modal,
   .bk-dialog {
     width: 100%;
     max-width: 100%;
@@ -191,10 +189,6 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 18px 18px 0 0;
-  }
-
-  .sa-modal {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .sa-modal .sheet-grabber {
@@ -213,14 +207,12 @@
     margin-bottom: calc(-1 * var(--space-4));
   }
 
-  .bk-dialog__foot,
-  .sa-modal__foot {
+  .bk-dialog__foot {
     flex-direction: column-reverse;
     align-items: stretch;
   }
 
-  .bk-dialog__foot .btn,
-  .sa-modal__foot .btn {
+  .bk-dialog__foot .btn {
     width: 100%;
     min-height: 46px;
     justify-content: center;
@@ -255,7 +247,6 @@
 /* — A phone on its side: the dialogs rise at a readable width in the
    middle, like every other sheet (phone/base.css). — */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .sa-scrim,
   .bk-scrim {
     place-items: end center;
   }
@@ -267,7 +258,6 @@
     max-width: 600px;
   }
 
-  .sa-modal,
   .bk-dialog {
     width: min(100%, 600px);
     max-height: calc(100dvh - 12px);
