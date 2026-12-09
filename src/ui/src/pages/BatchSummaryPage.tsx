@@ -26,6 +26,19 @@ import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../she
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
+import {
+  BUTTON_ICON,
+  CELL,
+  COUNTS,
+  Count,
+  END,
+  ICON,
+  LINK,
+  MUTED_ROW,
+  QUIET,
+  QUIET_ON,
+  ROW,
+} from "./batches/ui";
 
 export const POLL_MS = 2000;
 
@@ -117,20 +130,17 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
     return (
       <button
         type="button"
-        className="bc-quiet bc-quiet--on"
+        className={QUIET_ON}
         title="Mark needs review"
         onClick={() => onReview(false)}
       >
-        <CheckIcon
-          className="bc-icon"
-          style={{ width: 12, height: 12, verticalAlign: -2, marginRight: 4 }}
-        />
+        <CheckIcon className={BUTTON_ICON} />
         Reviewed
       </button>
     );
   }
   return (
-    <button type="button" className="bc-quiet" onClick={() => onReview(true)}>
+    <button type="button" className={QUIET} onClick={() => onReview(true)}>
       Mark reviewed
     </button>
   );
@@ -276,7 +286,7 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
   return (
     <p className="text-sm" style={{ margin: "0 0 var(--space-3)" }}>
       <strong>Add designs in progress</strong> ·{" "}
-      <Link className="bc-link" to={addDesignsPath(batch.id, batch.pending_add)}>
+      <Link className={LINK} to={addDesignsPath(batch.id, batch.pending_add)}>
         Continue
       </Link>
     </p>
@@ -440,45 +450,41 @@ export function BatchSummaryPage() {
             ))}
           </div>
 
-          <div className="bc-counts">
-            <span className="bc-count">
-              <span className="bc-dot bc-dot--ok" />
+          <div className={COUNTS}>
+            <Count dot="ok">
               <strong>{count("drafted")}</strong> drafted
-            </span>
-            <span className="bc-count">
-              <span className="bc-dot bc-dot--busy" />
+            </Count>
+            <Count dot="busy">
               <strong>{count("drafting")}</strong> drafting
-            </span>
-            <span className="bc-count">
-              <span className="bc-dot" />
+            </Count>
+            <Count dot="idle">
               <strong>{count("queued")}</strong> queued
-            </span>
-            <span className="bc-count">
-              <span className="bc-dot bc-dot--error" />
+            </Count>
+            <Count dot="error">
               <strong>{needRetry}</strong> need retry
-            </span>
+            </Count>
             {count("stopped") > 0 && (
-              <span className="bc-count text-ink-soft">
+              <Count className="text-ink-soft">
                 <strong>{count("stopped")}</strong> stopped
-              </span>
+              </Count>
             )}
             {count("deployed") > 0 && (
-              <span className="bc-count text-ink-soft">
+              <Count className="text-ink-soft">
                 <strong>{count("deployed")}</strong> cancelled for deploy
-              </span>
+              </Count>
             )}
             {count("deleted") > 0 && (
-              <span className="bc-count text-ink-soft">
+              <Count className="text-ink-soft">
                 <strong>{count("deleted")}</strong> deleted
-              </span>
+              </Count>
             )}
-            <span className="bc-spacer" />
-            <span className="bc-count">
+            <span className="flex-1" />
+            <Count>
               <strong>
                 {reviewed} of {listings.length}
               </strong>{" "}
               reviewed
-            </span>
+            </Count>
             <BatchDeployReviewedButton
               batchId={id}
               deployable={rows.filter((row) => row.deployable).length}
@@ -490,10 +496,7 @@ export function BatchSummaryPage() {
                 className="btn btn-secondary"
                 onClick={() => act(controlBatch(id, "retry"))}
               >
-                <ArrowClockwiseIcon
-                  className="bc-icon"
-                  style={{ verticalAlign: -3, marginRight: 6 }}
-                />
+                <ArrowClockwiseIcon className={`${ICON} align-[-3px] mr-[6px]`} />
                 Retry {needRetry} failed
               </button>
             )}
@@ -529,7 +532,7 @@ export function BatchSummaryPage() {
                   <th>Status</th>
                   <th style={{ width: "20%" }}>Shop section</th>
                   <th style={{ width: "14%" }}>Reviewed</th>
-                  <th className="bc-end"> </th>
+                  <th className={END}> </th>
                 </tr>
               </thead>
               <tbody>
@@ -537,9 +540,9 @@ export function BatchSummaryPage() {
                   const open = row.creation === "created" && !row.deleted;
                   const retryable = isRetryable(kinds[index]);
                   return (
-                    <tr key={row.id} className={open ? undefined : "bc-tr--muted"}>
+                    <tr key={row.id} className={open ? undefined : MUTED_ROW}>
                       <td>
-                        <span className="bc-cell">
+                        <span className={CELL}>
                           {open ? (
                             <ListingHover
                               listing={summaries.get(row.name) ?? null}
@@ -589,7 +592,7 @@ export function BatchSummaryPage() {
                       <td>
                         <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
                       </td>
-                      <td className="bc-end">
+                      <td className={END}>
                         {retryable && (
                           <button
                             type="button"
@@ -607,15 +610,16 @@ export function BatchSummaryPage() {
             </table>
           )}
 
-          <div className="bc-row bc-delete-record" style={{ marginTop: "var(--space-4)" }}>
+          <div className={`${ROW} mt-4 phone:flex-col phone:[align-items:stretch] phone:gap-2`}>
             <span className="text-sm text-ink-soft">
               Deleting the batch record keeps every listing, design and brief it created.
             </span>
-            <button type="button" className="bc-quiet" onClick={() => setDeleting(true)}>
-              <TrashIcon
-                className="bc-icon"
-                style={{ width: 12, height: 12, verticalAlign: -2, marginRight: 4 }}
-              />
+            <button
+              type="button"
+              className={`${QUIET} phone:min-h-[44px] phone:text-md`}
+              onClick={() => setDeleting(true)}
+            >
+              <TrashIcon className={BUTTON_ICON} />
               Delete batch record
             </button>
           </div>
