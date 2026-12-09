@@ -1,7 +1,7 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import * as runsApi from "../../api/runs";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { type FakeRuns, fakeRuns } from "../../test/runs";
 import type { RunSummary } from "../../types";
 import { runSummary, type RunSummaryOverrides } from "../../test/helpers";
 import { DeployControl } from "./DeployControl";
@@ -33,25 +33,28 @@ function renderControl(flush = vi.fn().mockResolvedValue({ written: true })) {
 
 afterEach(() => vi.restoreAllMocks());
 
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
+});
+
 describe("DeployControl", () => {
   it("offers to deploy when this listing has no run", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(null);
     renderControl();
 
     expect(await screen.findByRole("button", { name: /Deploy changes/ })).toBeInTheDocument();
   });
 
   it("offers to deploy again once a finished run has been seen", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(summary({ phase: "applied", seen: true }));
+    runs.latest.mockResolvedValue(summary({ phase: "applied", seen: true }));
     renderControl();
 
     expect(await screen.findByRole("button", { name: /Deploy changes/ })).toBeInTheDocument();
   });
 
   it("treats a cancelled run as nothing to reattach to", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(
-      summary({ kind: "plan", phase: "cancelled" }),
-    );
+    runs.latest.mockResolvedValue(summary({ kind: "plan", phase: "cancelled" }));
     renderControl();
 
     expect(await screen.findByRole("button", { name: /Deploy changes/ })).toBeInTheDocument();
@@ -60,7 +63,7 @@ describe("DeployControl", () => {
   it.each(["queued", "planning", "previewing", "applying", "ready"] as const)(
     "offers to view progress while a run is under way (%s)",
     async (phase) => {
-      vi.spyOn(runsApi, "currentRun").mockResolvedValue(
+      runs.latest.mockResolvedValue(
         summary({ kind: phase === "applying" ? "apply" : "plan", phase }),
       );
       renderControl();
@@ -72,7 +75,7 @@ describe("DeployControl", () => {
   );
 
   it("reads Deployed for an unseen successful apply", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(summary({ phase: "applied", seen: false }));
+    runs.latest.mockResolvedValue(summary({ phase: "applied", seen: false }));
     renderControl();
 
     expect(
@@ -83,7 +86,7 @@ describe("DeployControl", () => {
   it.each(["failed", "stale"] as const)(
     "reads Deploy failed for an unseen %s apply",
     async (phase) => {
-      vi.spyOn(runsApi, "currentRun").mockResolvedValue(summary({ phase, seen: false }));
+      runs.latest.mockResolvedValue(summary({ phase, seen: false }));
       renderControl();
 
       expect(await screen.findByRole("button", { name: /Deploy failed/ })).toBeInTheDocument();
@@ -91,7 +94,6 @@ describe("DeployControl", () => {
   );
 
   it("saves the pending edit before navigating to the deploy route", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(null);
     const { flush } = renderControl();
 
     await userEvent.click(await screen.findByRole("button", { name: /Deploy changes/ }));
@@ -101,7 +103,6 @@ describe("DeployControl", () => {
   });
 
   it("stays on the listing when the edit could not be written", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(null);
     const flush = vi.fn().mockResolvedValue({ written: false, message: "no" });
     renderControl(flush);
 

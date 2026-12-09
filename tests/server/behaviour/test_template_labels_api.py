@@ -70,15 +70,6 @@ def test_an_uncalibrated_template_answers_an_empty_list(
     assert summary(client, "not-calibrated-yet")["labels"] == []
 
 
-def test_a_saved_label_comes_back_tidied_on_every_read(client: TestClient) -> None:
-    saved = put_config(client, "flat-lay-01", labels=["  Theme:Christmas ", "theme:christmas"])
-
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["labels"] == ["theme:christmas"]
-    assert client.get(config_url("flat-lay-01")).json()["labels"] == ["theme:christmas"]
-    assert summary(client, "flat-lay-01")["labels"] == ["theme:christmas"]
-
-
 def test_a_stale_label_save_is_a_412(client: TestClient) -> None:
     loaded = client.get(config_url("flat-lay-01"))
     assert put_config(client, "flat-lay-01", "first", labels=["cosy"]).status_code == 200

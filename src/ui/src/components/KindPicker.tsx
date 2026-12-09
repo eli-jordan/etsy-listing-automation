@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { assignKind, getColourReport } from "../api/calibrator";
+import { assignKind, templatePath } from "../api/calibrator";
+import { client, dataOf } from "../api/client";
 import { useData } from "../shell/query";
 import type { TemplateKind } from "../types";
 
@@ -25,7 +26,10 @@ export function KindPicker({ templateName, onAssigned }: Props) {
   const report =
     useData({
       queryKey: ["colour-report", templateName],
-      queryFn: () => getColourReport(templateName).catch(() => []),
+      queryFn: () =>
+        dataOf(client.GET("/api/templates/{name}/colour-report", templatePath(templateName))).catch(
+          () => [],
+        ),
     }).data ?? [];
 
   const photos = report.length;

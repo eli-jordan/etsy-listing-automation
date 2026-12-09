@@ -3,6 +3,11 @@ import type { BatchListingState } from "./batchDeployState";
 import { GROUP_LABELS } from "./batchDeployView";
 import { Spinner } from "../../components/ui/Spinner";
 
+const ROW =
+  "batch-listing-row flex w-full items-center justify-between gap-3 rounded-sm border border-divider p-3 text-left font-body hover:border-accent hover:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] focus-visible:border-accent focus-visible:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] phone:min-h-[56px]";
+/** A listing that needs a look or goes away wears a red wash. */
+const WASHED = new Set<BatchListingState["group"]>(["attention", "remove"]);
+
 function ListingRow({
   listing,
   onOpenListing,
@@ -18,13 +23,15 @@ function ListingRow({
   return (
     <button
       type="button"
-      className={`batch-listing-row batch-listing-row--${group}`}
+      className={`${ROW} ${WASHED.has(group) ? "[background:color-mix(in_srgb,var(--color-danger)_4%,var(--color-neutral-100))]" : "[background:var(--color-neutral-100)]"}`}
       aria-label={`${listing.listing}: ${status}`}
       onClick={() => onOpenListing(listing.listing)}
     >
-      <span className="batch-listing-row__copy">
+      <span className="flex min-w-0 items-baseline gap-2 phone:block [&_strong]:[overflow-wrap:anywhere]">
         <strong>{listing.listing}</strong>
-        <span className="batch-listing-row__summary">{summary}</span>
+        <span className="text-sm font-normal text-ink-soft [overflow-wrap:anywhere] phone:mt-1 phone:block">
+          {summary}
+        </span>
       </span>
       <span className="inline-flex flex-none items-center gap-2 text-ink-soft text-sm [font-variant-numeric:tabular-nums] whitespace-nowrap">
         {listing.checkingStage !== null && <Spinner />}
@@ -48,7 +55,7 @@ export function BatchListingGroups({
   }));
 
   return (
-    <div className="batch-listing-groups">
+    <div className="grid gap-6">
       {groups.map(({ group, listings: groupListings }) => (
         <section
           key={group}
@@ -65,7 +72,7 @@ export function BatchListingGroups({
               ))}
             </div>
           ) : (
-            <p className="batch-listing-group__empty">None</p>
+            <p className="m-0 text-md text-ink-soft">None</p>
           )}
         </section>
       ))}

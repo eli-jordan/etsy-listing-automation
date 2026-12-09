@@ -2,6 +2,10 @@ import type { components } from "./api/schema";
 import type { PhotoPx, PhotoQuad } from "./pixels";
 
 export type Point = components["schemas"]["Point"];
+/** Kittl's and Kie's balances as the newest design run saw them. */
+export type ProviderBalances = components["schemas"]["ProviderBalances"];
+/** What the design runs' T3 project still needs. */
+export type T3ProjectStatus = components["schemas"]["T3ProjectStatus"];
 export type BoundingBox = PhotoQuad;
 
 /** From the API, never measured off the editor's downscaled image. `null`

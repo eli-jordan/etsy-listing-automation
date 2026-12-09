@@ -19,7 +19,6 @@ from etsy_listings.core.application.preparation.coordinator import (
 )
 from etsy_listings.core.application.preparation.models import TERMINAL, Event, Job
 from etsy_listings.core.application.preparation_views import preparation_view, read_mask
-from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.preparation.artifacts import ArtifactError
 from etsy_listings.core.workspace.calibration import CalibrationStore, SavedMask
 from etsy_listings.core.workspace.template_state import (
@@ -176,10 +175,6 @@ def submit(request: Request, body: CreatePreparationRequest) -> PreparationJobRe
                 reset_masks_for_photo=body.reset_masks_for_photo,
             ),
         )
-    except ConflictError as exc:
-        raise HTTPException(
-            status_code=409, detail={"reason": "preparation_refused", "message": str(exc)}
-        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ArtifactError, TemplateConfigMissingError, TemplateConfigUnreadableError) as exc:
@@ -282,7 +277,7 @@ def events(request: Request, identity: str) -> StreamingResponse:
         after = int(cursor) if cursor is not None else 0
         preparations.events(identity, after=after)
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail={"resync": True, "message": str(exc)}) from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return StreamingResponse(
         event_stream(request, preparations, identity, after, job if cursor is None else None),
         media_type="text/event-stream",

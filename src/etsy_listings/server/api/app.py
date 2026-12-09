@@ -31,7 +31,7 @@ from etsy_listings.core.application.preparation.dependencies import PreparationR
 from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
-from etsy_listings.core.batches import BatchStore, StagingStore
+from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
@@ -57,7 +57,7 @@ from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
-from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
+from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, StagingRefusal
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -244,6 +244,7 @@ API_ROUTERS = (
 def register_refusals(app: FastAPI) -> None:
     for category, status in REFUSAL_STATUS.items():
         app.add_exception_handler(category, _refusal_handler(status))
+    app.add_exception_handler(StagingRefusedError, _staging_refusal)
 
 
 def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Response]]:
@@ -251,6 +252,13 @@ def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Re
         return JSONResponse(status_code=status, content={"detail": str(exc)})
 
     return answer
+
+
+async def _staging_refusal(_request: Request, exc: Exception) -> Response:
+    """An upload refused before staging: its sentence and, beside it, the remedy."""
+    assert isinstance(exc, StagingRefusedError)
+    refusal = StagingRefusal(detail=exc.message, remedy=exc.remedy)
+    return JSONResponse(status_code=422, content=refusal.model_dump())
 
 
 _ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}

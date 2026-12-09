@@ -229,7 +229,7 @@ uv run pytest tests/core/unit/test_money.py                      # one file
 uv run pytest tests/core/unit/test_money.py::test_parses_amount_and_currency  # one test
 uv run pytest -k "currency"                                   # by keyword
 uv run pytest -m browser                                       # only the browser tests
-uv run pytest -m capture                                       # opt-in: write the calibrator, Marigold and custom orders review screenshots
+STYLE_SNAPSHOT_DIR=<dir> uv run pytest -m capture              # opt-in: computed-style snapshot (compare with scripts/style_diff.py)
 uv run pytest -m "not browser and not e2e"                     # hermetic layers
 uv run pytest --update-goldens                                 # regenerate render goldens
 uv run pytest -m e2e                                           # real Printify/Etsy; see below
@@ -244,20 +244,10 @@ uv run playwright install chromium
 cd src/ui && npm run build
 ```
 
-The seven **capture** scenes write review screenshots rather than asserting
-anything, so no selection runs them unless `-m` names `capture`. The five
-calibrator scenes in `tests/browser/test_calibrator_design.py` write to
-`tests/browser/_screenshots/` (gitignored), or to `CALIBRATOR_SCREENSHOT_DIR`.
-The Marigold journey in `tests/browser/test_marigold_screenshots.py` writes its
-nine states to `MARIGOLD_SCREENSHOT_DIR`, or to a pytest temporary directory.
-The custom orders journey in `tests/browser/test_custom_orders_browser.py`
-writes the Custom orders page and four order pages at 1280×800 to
-`CUSTOM_ORDERS_SCREENSHOT_DIR`, or to a pytest temporary directory.
-The Admin journeys (`tests/browser/test_admin_*_browser.py`) run once, in the
-light theme; their dark pass repeats the light pass's assertions and only
-adds screenshots, so it is a `capture` case too. Set `ADMIN_SHOP_SCREENSHOT_DIR`,
-`ADMIN_SETTINGS_SCREENSHOT_DIR` or `ADMIN_PROVIDERS_SCREENSHOT_DIR` and run
-`-m "browser or capture"` to write both themes.
+The **capture** style snapshot (`tests/browser/test_style_snapshot.py`) records
+every element's computed style rather than asserting anything, so no selection
+runs it unless `-m` names `capture`. Set `STYLE_SNAPSHOT_DIR`, run it before and
+after a stylesheet change, and compare the two with `scripts/style_diff.py`.
 
 The **e2e layer** talks to the real Printify and Etsy shops and is never part of
 a default run. It needs `PRINTIFY_API_TOKEN`, or `ETSY_LISTINGS_ROOT` pointing at
