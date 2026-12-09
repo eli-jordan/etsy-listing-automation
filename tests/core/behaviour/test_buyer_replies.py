@@ -14,13 +14,12 @@ from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import (
     AgentReading,
     CapturedMessage,
-    MessageMissingError,
-    NotABuyerMessageError,
     Reading,
     SellerReading,
 )
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead
+from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import (
     OrderStore,
     Status,
@@ -210,11 +209,11 @@ def test_not_right_names_a_buyer_message_on_the_order(
     seller = CapturedMessage(id="s1", sender="seller", text="An answer.")
     reports.record_captured(workspace, RECEIPT, [seller], at=NOW)
 
-    with pytest.raises(MessageMissingError):
+    with pytest.raises(MissingError, match="has no message"):
         buyer_replies.apply_reading(
             workspace, RECEIPT, SellerReading("nope", "approval"), RecordedRuns(), at=NOW
         )
-    with pytest.raises(NotABuyerMessageError):
+    with pytest.raises(ConflictError, match="is the seller's, not the buyer's"):
         buyer_replies.apply_reading(
             workspace, RECEIPT, SellerReading("s1", "approval"), RecordedRuns(), at=NOW
         )

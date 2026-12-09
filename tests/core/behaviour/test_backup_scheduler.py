@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.backup_coordinator import (
-    BackupBusyError,
     BackupCoordinator,
     BackupEnvironment,
 )
@@ -134,7 +133,7 @@ def test_nothing_starts_while_a_run_is_in_progress(
 
     clock.now = NOW + timedelta(days=3)
     assert not coordinator.start_if_due()
-    with pytest.raises(BackupBusyError) as refused:
+    with pytest.raises(ConflictError, match="is already running; try again when it") as refused:
         coordinator.run_now()
     assert isinstance(refused.value, ConflictError)
     assert coordinator.overview().running is not None

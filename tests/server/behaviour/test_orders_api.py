@@ -25,6 +25,7 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import (
     CustomPart,
@@ -982,7 +983,7 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
     assert "approved design (v1)" in brief
     assert "semi-transparent" in brief
     save_run(workspace, load_run(workspace, run["id"]).model_copy(update={"state": "running"}))
-    with pytest.raises(agent_api.NotADesignRunError):
+    with pytest.raises(ConflictError, match="it makes no designs"):
         agent_api.add_version(workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""))
 
     agent_api.print_file(workspace, run["id"], _print_png())
