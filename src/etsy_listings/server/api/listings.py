@@ -21,6 +21,7 @@ from PIL import Image
 from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import EtsyStates
+from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -69,7 +70,7 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
 from etsy_listings.server.api.etsystate import etsy_states
@@ -156,7 +157,18 @@ def _representative_name(listing: Listing) -> str | None:
     return None if ref is None else Path(ref).stem
 
 
-def _summary(row: ListingRow) -> ListingSummary:
+def _backdrop(workspace: Workspace, name: str, listing: Listing | None) -> Backdrop | None:
+    ref = None if listing is None else representative(listing.design)
+    if ref is None:
+        return None
+    try:
+        path = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(name))
+    except InvalidRefError:
+        return None
+    return design_backdrop(workspace, path)
+
+
+def _summary(workspace: Workspace, row: ListingRow) -> ListingSummary:
     listing = row.listing
     return from_object(
         ListingSummary,
@@ -172,6 +184,7 @@ def _summary(row: ListingRow) -> ListingSummary:
         section=listing.etsy.section if listing is not None else None,
         kind=listing.kind if listing is not None else "stock",
         deploy=deploy_change(row.status, row.etsy_listing_id),
+        design_backdrop=_backdrop(workspace, row.name, listing),
     )
 
 
@@ -225,7 +238,7 @@ def list_listings(request: Request, response: Response) -> list[ListingSummary]:
     timer = PhaseTimer()
     with timer.phase("total"):
         rows = listing_rows(workspace, etsy_states=_etsy_states_to_draw(request), timer=timer)
-        summaries = [_summary(row) for row in rows]
+        summaries = [_summary(workspace, row) for row in rows]
     response.headers["Server-Timing"] = server_timing(timer.seconds)
     return summaries
 
@@ -288,7 +301,7 @@ def delete_listing(
     )
     if deletion.wiped:
         return Response(status_code=204)
-    return _summary(listing_row(workspace, name, etsy_state=deletion.etsy_state))
+    return _summary(workspace, listing_row(workspace, name, etsy_state=deletion.etsy_state))
 
 
 @router.post(

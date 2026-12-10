@@ -2123,6 +2123,27 @@
         "title": "BatchRowDetail",
         "type": "object"
       },
+      "BatchSectionRequest": {
+        "description": "One shop section, by name, for every listing the batch made; ``None`` for none.",
+        "properties": {
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "BatchSectionRequest",
+        "type": "object"
+      },
       "BelowCostRow": {
         "description": "One variant priced under what Printify charges to make it -- the\nrow `plan()` already refuses over, named for the before/after review\nrather than left as a bare variant id.",
         "properties": {
@@ -8284,6 +8305,22 @@
             ],
             "description": "The representative artwork's name, as\n`GET /api/files/designs/shop/{name}` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
             "title": "Design"
+          },
+          "design_backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backdrop ``design`` reads against in a list: ``light`` behind a dark design;\n``None`` with no readable design.",
+            "title": "Design Backdrop"
           },
           "etsy_listing_id": {
             "anyOf": [
@@ -18948,6 +18985,62 @@
           }
         },
         "summary": "Set Reviewed",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/section": {
+      "put": {
+        "description": "Move every listing the batch made into one shop section, in their ``listing.yaml``\nonly: Etsy hears of it on the next deploy.",
+        "operationId": "set_batch_section_api_batches__batch_id__section_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "A listing refused the section; the others moved"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Batch Section",
         "tags": [
           "batches"
         ]

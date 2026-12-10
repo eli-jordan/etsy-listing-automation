@@ -257,6 +257,9 @@ class ListingSummary(ApiModel):
     """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
     deploy: DeployChange | None = None
     """What deploying every listing would do to this one on Etsy; ``None`` for nothing."""
+    design_backdrop: Literal["light", "dark"] | None = None
+    """The backdrop ``design`` reads against in a list: ``light`` behind a dark design;
+    ``None`` with no readable design."""
 
 
 class ResolvedPrice(ApiModel):
@@ -634,6 +637,12 @@ class BatchPatch(ApiModel):
     """Rename the batch: its label only, never its identity."""
 
     label: str
+
+
+class BatchSectionRequest(ApiModel):
+    """One shop section, by name, for every listing the batch made; ``None`` for none."""
+
+    section: str | None
 
 
 class ReviewedRequest(ApiModel):

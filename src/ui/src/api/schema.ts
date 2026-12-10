@@ -613,6 +613,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/section": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Batch Section
+     * @description Move every listing the batch made into one shop section, in their ``listing.yaml``
+     *     only: Etsy hears of it on the next deploy.
+     */
+    put: operations["set_batch_section_api_batches__batch_id__section_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/staging": {
     parameters: {
       query?: never;
@@ -4409,6 +4430,14 @@ export interface components {
       waiting_for_backup: boolean;
     };
     /**
+     * BatchSectionRequest
+     * @description One shop section, by name, for every listing the batch made; ``None`` for none.
+     */
+    BatchSectionRequest: {
+      /** Section */
+      section: string | null;
+    };
+    /**
      * BelowCostRow
      * @description One variant priced under what Printify charges to make it -- the
      *     row `plan()` already refuses over, named for the before/after review
@@ -7074,6 +7103,12 @@ export interface components {
        *     ``None`` with no base file chosen.
        */
       design: string | null;
+      /**
+       * Design Backdrop
+       * @description The backdrop ``design`` reads against in a list: ``light`` behind a dark design;
+       *     ``None`` with no readable design.
+       */
+      design_backdrop?: ("light" | "dark") | null;
       /** Etsy Listing Id */
       etsy_listing_id?: number | null;
       /** Garment Profile */
@@ -12191,6 +12226,48 @@ export interface operations {
         };
       };
       /** @description The row is still queued or drafting, deleted, or never created */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_batch_section_api_batches__batch_id__section_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BatchSectionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetail"];
+        };
+      };
+      /** @description A listing refused the section; the others moved */
       409: {
         headers: {
           [name: string]: unknown;

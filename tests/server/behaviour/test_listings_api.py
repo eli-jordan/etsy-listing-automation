@@ -187,6 +187,7 @@ class TestListListings:
         assert listed["section"] is None
         # The stem `GET /api/files/designs/shop/{name}` takes, not the ref.
         assert listed["design"] == "take-a-hike"
+        assert listed["design_backdrop"] in {"light", "dark"}
         # A draft row has no remote ids.
         assert (listed["etsy_listing_id"], listed["printify_product_id"]) == (None, None)
         # The fixture design (360x432) is far short of the garment's print

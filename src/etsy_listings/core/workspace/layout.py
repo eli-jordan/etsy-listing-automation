@@ -163,6 +163,9 @@ means a mockup template (spec, *Terms*)."""
 # Inside CACHE_DIR: derived data, safe to wipe (ADR-0071). Losing any of it costs only the
 # time or credits to make it again; a record the app or the seller relies on goes in STATE_DIR.
 CATALOG_DIR = "catalog"
+DESIGN_BACKDROPS_DIR = "design-backdrops"
+"""One ``<sha256>.txt`` per design file's bytes: ``light`` or ``dark``, the backdrop a list
+draws it on."""
 RENDERS_DIR = "renders"
 PREVIEWS_DIR = "previews"
 """ADR-0040: full-size renders `plan` produces ahead of `apply`, content-addressed

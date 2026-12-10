@@ -11,9 +11,11 @@ from pydantic import ValidationError
 from etsy_listings.core.ai.listing_inputs import ListingAiInputs
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
+from etsy_listings.core.application.listing_edits import edit_listing
 from etsy_listings.core.application.refusals import (
     AiDraftingBlockedError,
     BatchRowNotReviewableError,
+    BatchSectionRefusedError,
     NothingToDeployError,
     NothingToRetryError,
 )
@@ -146,6 +148,20 @@ def rename_batch(workspace: Workspace, batches: BatchStore, batch_id: str, label
         if label and label != batch.label:
             batch = batch.model_copy(update={"label": label})
             batches.save(batch)
+    return batch
+
+
+def set_batch_section(
+    workspace: Workspace, batches: BatchStore, batch_id: str, section: str | None
+) -> Batch:
+    """Every listing the batch made into ``section``, locally; the rest still move when one
+    refuses."""
+    batch = read_batch(workspace, batches, batch_id)
+    names = dict.fromkeys(row.name for row in batch.rows if has_listing(row))
+    patch = {"etsy": {"section": section}}
+    refused = [name for name in names if edit_listing(workspace, name, patch, batches=batches)]
+    if refused:
+        raise BatchSectionRefusedError(refused)
     return batch
 
 

@@ -73,6 +73,15 @@ class AddLabelRefusedError(RefusedError):
         super().__init__("A batch is renamed from its own page, not while designs are added.")
 
 
+class BatchSectionRefusedError(ConflictError, ValueError):
+    def __init__(self, names: list[str]) -> None:
+        super().__init__(
+            f"Couldn't move {', '.join(names)} to the section: fix the errors in "
+            f"{'its' if len(names) == 1 else 'their'} editor first."
+        )
+        self.names = names
+
+
 class NothingToRetryError(ConflictError, ValueError):
     def __init__(self, name: str) -> None:
         super().__init__(f"{name} has nothing to retry")
