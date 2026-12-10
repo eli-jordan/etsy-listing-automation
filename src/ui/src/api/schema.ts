@@ -1178,8 +1178,9 @@ export interface paths {
     /**
      * Workspace File
      * @description The file as it is on disk -- exactly what Etsy would receive -- or with
-     *     ``thumbnail`` a picture small enough to pick it out of a list. A video answers
-     *     ``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.
+     *     ``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big
+     *     enough for a phone page's hero. A video answers ``415`` to either, because the page draws
+     *     its own poster with ``<video>``.
      */
     get: operations["workspace_file_api_files__scope___owner___path__get"];
     put?: never;
@@ -13445,6 +13446,7 @@ export interface operations {
     parameters: {
       query?: {
         thumbnail?: boolean;
+        preview?: boolean;
       };
       header?: never;
       path: {

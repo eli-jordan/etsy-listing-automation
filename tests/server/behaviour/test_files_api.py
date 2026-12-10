@@ -75,6 +75,22 @@ def test_serves_the_file_as_it_is_on_disk_and_a_small_thumbnail(
         assert img.mode == "RGBA"
 
 
+def test_a_preview_is_bigger_than_a_thumbnail_but_capped(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """A phone hero draws a design ~390 CSS px wide on a 3x screen: the 160 px thumbnail blurs
+    there, and the print file is megabytes."""
+    source = workspace.root / "designs" / "big.png"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (3000, 3600), (200, 30, 30, 255)).save(source)
+
+    preview = client.get(f"{FILES}/designs/shop/big", params={"preview": 1})
+
+    assert (preview.status_code, preview.headers["content-type"]) == (200, "image/png")
+    with Image.open(BytesIO(preview.content)) as img:
+        assert img.size == (1000, 1200)
+
+
 @pytest.mark.parametrize(
     ("name", "media_type"),
     [

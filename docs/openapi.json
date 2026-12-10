@@ -20652,7 +20652,7 @@
     },
     "/api/files/{scope}/{owner}/{path}": {
       "get": {
-        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list. A video answers\n``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.",
+        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big\nenough for a phone page's hero. A video answers ``415`` to either, because the page draws\nits own poster with ``<video>``.",
         "operationId": "workspace_file_api_files__scope___owner___path__get",
         "parameters": [
           {
@@ -20688,6 +20688,16 @@
             "schema": {
               "default": false,
               "title": "Thumbnail",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
               "type": "boolean"
             }
           }

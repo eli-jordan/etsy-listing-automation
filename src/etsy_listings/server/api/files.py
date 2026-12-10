@@ -36,6 +36,10 @@ at ~26x30 CSS px (wireframe 2a) and the listings table at 30x30, so this
 leaves headroom for a HiDPI screen without turning either list into a
 megabyte of PNG."""
 
+PREVIEW_MAX = 1200
+"""Longest edge of a preview, in px: a phone page's hero draws a design up to ~390 CSS px wide
+on a 3x screen, sharp where a thumbnail blurs, at a fraction of a print file's bytes."""
+
 _MEDIA_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -145,20 +149,27 @@ _SCOPES: Mapping[FileScope, Resolver] = {
         }
     ),
 )
-def workspace_file(
-    request: Request, scope: FileScope, owner: str, path: str, *, thumbnail: bool = False
+def workspace_file(  # noqa: PLR0913 -- the path's three parts and two sizes
+    request: Request,
+    scope: FileScope,
+    owner: str,
+    path: str,
+    *,
+    thumbnail: bool = False,
+    preview: bool = False,
 ) -> Response:
     """The file as it is on disk -- exactly what Etsy would receive -- or with
-    ``thumbnail`` a picture small enough to pick it out of a list. A video answers
-    ``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``."""
+    ``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big
+    enough for a phone page's hero. A video answers ``415`` to either, because the page draws
+    its own poster with ``<video>``."""
     found = _SCOPES[scope](request, owner, path)
     if not found.is_file():
         raise HTTPException(status_code=404, detail=f"no file {path!r}")
-    if not thumbnail:
+    if not (thumbnail or preview):
         return serve_file(found)
     if media_kind(found.name) == "video":
         raise HTTPException(status_code=415, detail="a video has no thumbnail")
-    return thumbnail_response(found)
+    return thumbnail_response(found, PREVIEW_MAX if preview else THUMBNAIL_MAX)
 
 
 def serve_file(path: Path) -> FileResponse:
@@ -170,8 +181,8 @@ def serve_file(path: Path) -> FileResponse:
     )
 
 
-def thumbnail_response(source: Path) -> Response:
-    """``source`` downscaled to :data:`THUMBNAIL_MAX`, as a PNG response.
+def thumbnail_response(source: Path, longest: int = THUMBNAIL_MAX) -> Response:
+    """``source`` downscaled to fit ``longest`` px, as a PNG response.
 
     Rendered per request: the resize is cheap next to the response, and a disk
     cache would be one more derived directory to invalidate.
@@ -179,7 +190,7 @@ def thumbnail_response(source: Path) -> Response:
     buffer = BytesIO()
     with Image.open(source) as img:
         small = img.convert("RGBA")
-        small.thumbnail((THUMBNAIL_MAX, THUMBNAIL_MAX))
+        small.thumbnail((longest, longest))
         small.save(buffer, format="PNG")
     return Response(
         content=buffer.getvalue(),

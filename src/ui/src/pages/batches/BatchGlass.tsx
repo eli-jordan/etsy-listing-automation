@@ -8,7 +8,11 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { batchRowThumbnailUrl, type BatchDetail, type BatchRow } from "../../api/batches";
-import { deleteListing, listingDesignThumbnailUrl } from "../../api/listings";
+import {
+  deleteListing,
+  listingDesignPreviewUrl,
+  listingDesignThumbnailUrl,
+} from "../../api/listings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { StatusTag } from "../../components/StatusTag";
 import { HeadMore } from "../../components/ui/HeadMore";
@@ -53,7 +57,7 @@ function Mosaic({ rows }: { rows: BatchRow[] }) {
         <img
           key={row.id}
           className="size-full min-h-0 object-contain"
-          src={listingDesignThumbnailUrl(row.design)}
+          src={listingDesignPreviewUrl(row.design)}
           alt=""
         />
       ))}
