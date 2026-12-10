@@ -415,6 +415,10 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     expect(reviewed).to_have_attribute("aria-checked", "true")
     expect(page.locator(".bc-counts")).to_contain_text("1 of 2 reviewed")
     assert reviewed.bounding_box()["height"] >= 44
+    # The track sits whole inside the card, before its label.
+    track, box = reviewed.locator(".switch__track").bounding_box(), card.bounding_box()
+    assert track["x"] >= box["x"]
+    assert track["width"] >= 40
 
     # The Batches page is a list whose rows open the batch.
     page.goto(f"{_origin(page).split('/batches', 1)[0]}/batches")
