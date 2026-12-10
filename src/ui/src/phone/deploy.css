@@ -1,22 +1,9 @@
-/* — Phone: Deploy (one listing) and Deploy reviewed (a batch) —
+/* — Phone: Deploy reviewed (a batch or one listing) —
    All rules inside the phone query (phone/usePhone.ts). */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .dv-cell {
     padding-inline: var(--space-3);
-  }
-
-  /* — page head: one back link (DeployHead), then the title — */
-  .dv-back-link {
-    flex-basis: 100%;
-    min-height: 40px;
-    margin: -8px 0 -6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    justify-content: flex-start;
-    text-align: left;
   }
 
   /* A blocked step's remedy can carry a long path or a variable name. */
@@ -39,19 +26,6 @@
   .dv-compare:not(.dv-compare--single) > .dv-row--head .dv-cell + .dv-cell {
     border-top: 0;
     border-left: 1px solid var(--color-divider);
-  }
-
-  .dv-row--head .dv-col__head {
-    display: grid;
-    gap: 2px;
-  }
-
-  .dv-row--head .dv-col__head h3 {
-    font-size: var(--text-base);
-  }
-
-  .dv-row--head .dv-col__head .eyebrow {
-    overflow-wrap: anywhere;
   }
 
   .dv-compare:not(.dv-compare--single) > .dv-row:not(.dv-row--head) .dv-block__label {
@@ -100,107 +74,5 @@
   .dv-row--text:not(.dv-row--quiet) > .dv-cell + .dv-cell::before {
     content: "After apply";
     color: var(--color-accent-2-800);
-  }
-
-  .dv-drift-toggle {
-    min-height: 40px;
-  }
-
-  /* — Apply: a bar on the tab bar, always in thumb reach —
-     Sticky rather than fixed, so it rests in place at the end of the page
-     and nothing below it is ever covered. */
-  .dv-foot {
-    position: sticky;
-    bottom: var(--phone-tabbar-h);
-    z-index: 20;
-    flex-wrap: nowrap;
-    gap: var(--space-3);
-    margin: 0 calc(-1 * var(--space-3));
-    padding: 10px var(--space-3);
-    border-top: 1px solid var(--color-divider);
-    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-    -webkit-backdrop-filter: saturate(1.4) blur(14px);
-    backdrop-filter: saturate(1.4) blur(14px);
-  }
-
-  .dv-foot p {
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: var(--text-sm);
-    line-height: 1.35;
-  }
-
-  .dv-foot .btn {
-    flex: none;
-    min-height: 46px;
-    justify-content: center;
-  }
-
-  /* Two actions (after apply: Back and Open on Etsy) share the bar's
-     width under the sentence. */
-  .dv-foot:has(> .btn + .btn) {
-    flex-wrap: wrap;
-  }
-
-  .dv-foot:has(> .btn + .btn) p {
-    flex-basis: 100%;
-  }
-
-  .dv-foot:has(> .btn + .btn) .btn {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-inline: var(--space-2);
-  }
-
-  /* — Deploy reviewed (a workspace or batch run) — */
-
-  /* Back reads as a link above the title, like every phone page head. */
-  .batch-deploy-page .dv-back {
-    flex-basis: 100%;
-    justify-content: flex-start;
-    min-height: 40px;
-    margin: -8px 0 -6px;
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--ink-muted);
-    font-family: var(--font-body);
-    font-size: var(--text-md);
-    font-weight: 600;
-  }
-
-  /* Stage tiles: the count beside the name, two to a row, so six stages
-     take half the height. */
-  .batch-aggregate__steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* The listing drawer is a bottom sheet (useDrawerSwipe): the handle reads
-     as its grab bar, and the sheet clears the home indicator. */
-  .batch-drawer-panel {
-    border-radius: 18px 18px 0 0;
-  }
-
-  .batch-drawer__handle {
-    width: 100%;
-    height: 22px;
-    margin: 0;
-  }
-
-  .batch-drawer__handle span {
-    width: 40px;
-    height: 5px;
-    background: color-mix(in srgb, var(--color-text) 22%, transparent);
-  }
-
-  .batch-drawer__foot > .dv-foot {
-    position: static;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
