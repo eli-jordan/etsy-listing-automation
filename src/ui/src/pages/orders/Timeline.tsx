@@ -44,7 +44,7 @@ const ICON_OTHER = "bg-neutral-200 text-base text-ink-muted";
 
 /** Where the timeline sits: the desktop's side panel (a fixed height once a narrow window
  * stacks it), or a phone's page, at its full length. */
-export type TimelinePlace = "desktop" | "phone";
+type TimelinePlace = "desktop" | "phone";
 
 const SCROLL: Record<TimelinePlace, string> = {
   desktop:
@@ -304,7 +304,7 @@ export function Timeline({
 
   return (
     <>
-      <div className={`flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]`}>
+      <div className="flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]">
         <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>

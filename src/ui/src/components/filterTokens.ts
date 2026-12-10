@@ -1,4 +1,4 @@
-export type FilterOption = { value: string; label: string; count?: number };
+type FilterOption = { value: string; label: string; count?: number };
 
 /** One filter: its token (`status`), heading, the chosen value (`"all"` for none) and choices. */
 export type FilterGroup = {

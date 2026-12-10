@@ -5,7 +5,6 @@ import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
-import { type FilterGroup, optionsOf } from "../components/filterTokens";
 import { errorMessage } from "../errors";
 import { useAddressFilters } from "../hooks/useAddressFilters";
 import { type CardTint, ListCard, ListCards } from "../phone/ListCard";
@@ -281,52 +280,34 @@ function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boole
  * page's orders link). A bare address shows what needs the seller on a phone, when anything
  * does, and every order on the desktop, which groups them. */
 function useOrderFilters(orders: OrderRow[]) {
-  const { param, set, query, setQuery } = useAddressFilters();
+  const { filter, query, setQuery } = useAddressFilters();
   const phone = useIsPhone();
   const fallback = phone && orders.some(needsYou) ? "needs_you" : "all";
-  const status = param("status") || fallback;
-  const type = param("type") in TYPE_LABELS ? param("type") : "all";
-  const listing = param("listing") || "all";
-  const listings = [
-    ...new Set(orders.filter((row) => row.custom).map((row) => row.listing)),
-  ].sort();
-  const groups: FilterGroup[] = [
-    {
-      key: "status",
-      title: "Status",
-      value: status,
-      options: optionsOf(orders, (row) => row.group, GROUP_LABELS, status),
-      onChange: (value) => set("status", value === fallback ? "" : value),
-    },
-    {
-      key: "type",
-      title: "Type",
-      value: type,
-      options: optionsOf(orders, (row) => (row.custom ? "custom" : "regular"), TYPE_LABELS, type),
-      onChange: (value) => set("type", value === "all" ? "" : value),
-    },
-    {
-      key: "listing",
-      title: "Custom listing",
-      value: listing,
-      options: optionsOf(
-        orders.filter((row) => row.custom),
-        (row) => row.listing,
-        Object.fromEntries(listings.map((name) => [name, name])),
-        listing,
-      ),
-      onChange: (value) => set("listing", value === "all" ? "" : value),
-    },
+  const custom = orders.filter((row) => row.custom);
+  const listings = [...new Set(custom.map((row) => row.listing))].sort();
+  const groups = [
+    filter("status", "Status", orders, (row) => row.group, GROUP_LABELS, fallback),
+    filter("type", "Type", orders, typeOf, TYPE_LABELS),
+    filter(
+      "listing",
+      "Custom listing",
+      custom,
+      (row) => row.listing,
+      Object.fromEntries(listings.map((name) => [name, name])),
+    ),
   ];
+  const [status, type, listing] = groups.map((group) => group.value);
   const shown = (row: OrderRow) =>
     matches(row, query) &&
     (status === "all" || row.group === status) &&
-    (type === "all" || row.custom === (type === "custom")) &&
+    (type === "all" || typeOf(row) === type) &&
     (listing === "all" || (row.custom && row.listing === listing));
-  const filtering = query.trim() !== "" || type !== "all" || listing !== "all" || status !== "all";
+  const filtering = query.trim() !== "" || groups.some((group) => group.value !== "all");
   const label = `${status === "all" ? "All" : (GROUP_LABELS[status as Group] ?? status)} orders`;
   return { groups, query, setQuery, shown, filtering, label };
 }
+
+const typeOf = (row: OrderRow) => (row.custom ? "custom" : "regular");
 
 const needsYou = (row: OrderRow) => row.group === "needs_you";
 

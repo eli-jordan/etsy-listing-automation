@@ -13,11 +13,10 @@ import { Tip } from "../components/ui/Tip";
 import { hasOpenTargets } from "../components/openOn";
 import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { FilterSearch } from "../components/FilterSearch";
-import { optionsOf } from "../components/filterTokens";
 import { useAddressFilters } from "../hooks/useAddressFilters";
 import { ListCards } from "../phone/ListCard";
 import { useIsPhone } from "../phone/usePhone";
-import type { ListingStatus, ListingSummary } from "../types";
+import type { ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
 import { candidateNames } from "./batchDeploy/batchDeployPresentation";
 import {
@@ -30,18 +29,8 @@ import {
 } from "./listingLifecycle";
 import { CustomTag, OrdersLink } from "./listings/customListings";
 import { ListingCard } from "./listings/ListingCard";
-import {
-  isKind,
-  KIND_LABELS,
-  KINDS,
-  type OrderCount,
-  useOrderCounts,
-} from "./listings/listingKinds";
+import { KIND_LABELS, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useData } from "../shell/query";
-
-type Filter = "all" | ListingStatus;
-
-const FILTERS: Filter[] = ["all", ...(Object.keys(STATUS_LABELS) as ListingStatus[])];
 
 function gestureLabel(row: ListingSummary, gesture: Gesture): string {
   return gesture === "delete" ? deleteLabel(row) : GESTURE_LABELS[gesture];
@@ -156,33 +145,18 @@ function ListingsTable({
   );
 }
 
+const kindOf = (row: ListingSummary) => (row.kind === "custom" ? "custom" : "stock");
+
 /** Status and type, in the address (`?status=`, `?type=`), as chips in the search field. */
-function useListFilters() {
-  const { param, set, query, setQuery } = useAddressFilters();
-  const filter = FILTERS.find((f) => f === param("status")) ?? "all";
-  const kind = KINDS.find((k) => k === param("type")) ?? "all";
-  const groups = (listings: ListingSummary[]) => [
-    {
-      key: "status",
-      title: "Status",
-      value: filter,
-      options: optionsOf(listings, (row) => row.status, STATUS_LABELS, filter),
-      onChange: (value: string) => set("status", value === "all" ? "" : value),
-    },
-    {
-      key: "type",
-      title: "Type",
-      value: kind,
-      options: optionsOf(
-        listings,
-        (row) => (row.kind === "custom" ? "custom" : "stock"),
-        KIND_LABELS,
-        kind,
-      ),
-      onChange: (value: string) => set("type", value === "all" ? "" : value),
-    },
-  ];
-  return { filter, kind, query, setQuery, groups };
+function useListFilters(listings: ListingSummary[]) {
+  const { filter, query, setQuery } = useAddressFilters();
+  const status = filter("status", "Status", listings, (row) => row.status, STATUS_LABELS);
+  const type = filter("type", "Type", listings, kindOf, KIND_LABELS);
+  const shown = (row: ListingSummary) =>
+    (status.value === "all" || row.status === status.value) &&
+    (type.value === "all" || kindOf(row) === type.value) &&
+    row.name.toLowerCase().includes(query.toLowerCase());
+  return { groups: [status, type], query, setQuery, shown };
 }
 
 interface Loaded {
@@ -223,7 +197,7 @@ export function ListingsPage() {
   const listings = loaded.data ?? null;
   const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
-  const { filter, kind, query, setQuery, groups } = useListFilters();
+  const { groups, query, setQuery, shown } = useListFilters(listings ?? []);
   const orders = useOrderCounts(listings);
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
@@ -274,14 +248,7 @@ export function ListingsPage() {
     }
   }, [pendingDelete, refresh, setStatus]);
 
-  const rows = useMemo(
-    () =>
-      (listings ?? [])
-        .filter((l) => filter === "all" || l.status === filter)
-        .filter((l) => isKind(kind, l))
-        .filter((l) => l.name.toLowerCase().includes(query.toLowerCase())),
-    [listings, filter, kind, query],
-  );
+  const rows = (listings ?? []).filter(shown);
 
   return (
     <div>
@@ -326,7 +293,7 @@ export function ListingsPage() {
 
       {listings !== null && (
         <FilterSearch
-          groups={groups(listings)}
+          groups={groups}
           query={query}
           onQuery={setQuery}
           label="listings"

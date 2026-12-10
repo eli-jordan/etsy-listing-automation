@@ -84,7 +84,7 @@ export function MoreTab({ warning }: { warning: boolean }) {
                 key={entry.to}
                 to={entry.to}
                 role="menuitem"
-                className={`menu__item relative flex min-h-[54px] items-center gap-3 rounded-[20px] px-3 text-text no-underline active:bg-[color-mix(in_srgb,#fff_72%,transparent)] [&_svg]:size-[22px] ${pathname.startsWith(entry.to) ? "bg-[color-mix(in_srgb,#fff_72%,transparent)]" : ""}`}
+                className={`menu__item relative flex min-h-[54px] items-center gap-3 rounded-[20px] px-3 text-text no-underline active:bg-(--glass-fill-strong) [&_svg]:size-[22px] ${pathname.startsWith(entry.to) ? "bg-(--glass-fill-strong)" : ""}`}
                 onClick={close}
               >
                 <span className="relative grid flex-none place-items-center [&_.bk-nav-dot]:absolute [&_.bk-nav-dot]:top-[-1px] [&_.bk-nav-dot]:right-[-1px]">

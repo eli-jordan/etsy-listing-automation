@@ -7,7 +7,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   batchPath,
   batchQuery,
-  batchRowThumbnailUrl,
   controlBatch,
   rowPath,
   type BatchDetail,
@@ -28,7 +27,15 @@ import { useIsPhone } from "../phone/usePhone";
 import { BackLink } from "../components/ui/PageHead";
 import { BatchGlass } from "./batches/BatchGlass";
 import { KindCounts, ProgressBar } from "./batches/BatchProgress";
-import { counter, drafting, isRetryable, kindOf } from "./batches/rowKinds";
+import {
+  counter,
+  drafting,
+  editorUrl,
+  isOpen,
+  isRetryable,
+  kindOf,
+  rowThumbnail,
+} from "./batches/rowKinds";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
@@ -136,10 +143,6 @@ function useEtsySections(): EtsySectionSummary[] | null {
   return useData({ ...etsySectionsQuery, select: availableSections }).data ?? null;
 }
 
-function editorUrl(batch: string, row: BatchRow): string {
-  return `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}`;
-}
-
 function AddDesignsLink({ batch }: { batch: BatchDetail }) {
   return (
     <Link className="btn btn-secondary" to={addDesignsPath(batch.id, batch.pending_add)}>
@@ -189,14 +192,13 @@ export function BatchSummaryPage() {
   const kinds = rows.map(kindOf);
   const count = counter(kinds);
   const busy = count("drafting") + count("queued") > 0;
-  const listings = rows.filter((row) => row.creation === "created" && !row.deleted);
+  const listings = rows.filter(isOpen);
   const reviewed = listings.filter((row) => row.reviewed).length;
   const [summaries, setSection, reloadSummaries] = useListingSummaries(
     listings.map((row) => row.name),
   );
   const sections = useEtsySections();
-  const listingOf = (row: BatchRow) =>
-    row.creation === "created" && !row.deleted ? summaries.get(row.name) : undefined;
+  const listingOf = (row: BatchRow) => (isOpen(row) ? summaries.get(row.name) : undefined);
 
   function act(request: Promise<BatchDetail>) {
     request
@@ -388,91 +390,81 @@ export function BatchSummaryPage() {
             each listing.
           </p>
 
-          {
-            <table className="listings bc-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "22%" }}>Listing</th>
-                  <th>Status</th>
-                  <th style={{ width: "20%" }}>Shop section</th>
-                  <th style={{ width: "14%" }}>Reviewed</th>
-                  <th className={END}> </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => {
-                  const open = row.creation === "created" && !row.deleted;
-                  const retryable = isRetryable(kinds[index]);
-                  return (
-                    <tr key={row.id} className={open ? undefined : MUTED_ROW}>
-                      <td>
-                        <span className={CELL}>
-                          {open ? (
-                            <ListingHover
-                              listing={summaries.get(row.name) ?? null}
-                              thumb={
-                                <img
-                                  className="listing-thumb"
-                                  src={listingDesignThumbnailUrl(row.design)}
-                                  alt=""
-                                />
-                              }
-                            >
-                              <Link className="listing-row__link" to={editorUrl(id, row)}>
-                                {row.name}
-                              </Link>
-                            </ListingHover>
-                          ) : (
-                            <img
-                              className="listing-thumb"
-                              src={
-                                row.creation === "created"
-                                  ? listingDesignThumbnailUrl(row.design)
-                                  : batchRowThumbnailUrl(id, row.id)
-                              }
-                              alt=""
-                            />
-                          )}
-                          {!open && (
-                            <span
-                              className={row.deleted ? "text-ink-soft" : undefined}
-                              style={{ fontWeight: 600 }}
-                            >
-                              {row.deleted ? <s>{row.name}</s> : row.name}
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      <td>
-                        <StatusCell listing={listingOf(row)} />
-                      </td>
-                      <td>
-                        <SectionCell
-                          listing={listingOf(row)}
-                          sections={sections}
-                          onChange={(section) => changeSection(row.name, section)}
-                        />
-                      </td>
-                      <td>
-                        <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
-                      </td>
-                      <td className={END}>
-                        {retryable && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={() => retry(row.id)}
+          <table className="listings bc-table">
+            <thead>
+              <tr>
+                <th style={{ width: "22%" }}>Listing</th>
+                <th>Status</th>
+                <th style={{ width: "20%" }}>Shop section</th>
+                <th style={{ width: "14%" }}>Reviewed</th>
+                <th className={END}> </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => {
+                const open = isOpen(row);
+                const retryable = isRetryable(kinds[index]);
+                return (
+                  <tr key={row.id} className={open ? undefined : MUTED_ROW}>
+                    <td>
+                      <span className={CELL}>
+                        {open ? (
+                          <ListingHover
+                            listing={summaries.get(row.name) ?? null}
+                            thumb={
+                              <img
+                                className="listing-thumb"
+                                src={listingDesignThumbnailUrl(row.design)}
+                                alt=""
+                              />
+                            }
                           >
-                            Retry
-                          </button>
+                            <Link className="listing-row__link" to={editorUrl(id, row)}>
+                              {row.name}
+                            </Link>
+                          </ListingHover>
+                        ) : (
+                          <img className="listing-thumb" src={rowThumbnail(id, row)} alt="" />
                         )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          }
+                        {!open && (
+                          <span
+                            className={row.deleted ? "text-ink-soft" : undefined}
+                            style={{ fontWeight: 600 }}
+                          >
+                            {row.deleted ? <s>{row.name}</s> : row.name}
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td>
+                      <StatusCell listing={listingOf(row)} />
+                    </td>
+                    <td>
+                      <SectionCell
+                        listing={listingOf(row)}
+                        sections={sections}
+                        onChange={(section) => changeSection(row.name, section)}
+                      />
+                    </td>
+                    <td>
+                      <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
+                    </td>
+                    <td className={END}>
+                      {retryable && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => retry(row.id)}
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
 
           <div className={`${ROW} mt-4 phone:flex-col phone:[align-items:stretch] phone:gap-2`}>
             <span className="text-sm text-ink-soft">

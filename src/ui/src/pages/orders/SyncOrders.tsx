@@ -5,9 +5,9 @@ import type { OrderList } from "../../api/orders";
 import "./orders.css";
 import { errorMessage } from "../../errors";
 import { Alert } from "../../components/ui/Alert";
+import { PIN_BUTTON } from "../../components/ui/HeadMore";
 
-const PINNED =
-  "phone-pin phone-pin-right glass-clear glass-press inline-flex size-[40px] items-center justify-center rounded-pill p-0 text-text [border:none] [&>svg]:size-[20px]";
+const PINNED = `${PIN_BUTTON} [&>svg]:size-[20px]`;
 
 /** **Sync orders**: takes in new receipts and cancellations from Etsy now. `pinned`, the
  * phone's round glass icon at the top right, which spins while it syncs. */

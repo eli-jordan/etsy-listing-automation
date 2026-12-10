@@ -184,8 +184,16 @@
     0 2px 10px rgb(32 30 29 / 14%);
 }
 
-/* What a phone pins over the page top right: ⋯, or Orders' sync. Above the page,
-   under a PhoneScreen (z 65) and dialogs. */
+/* What a phone pins over the page: Back top left; ⋯, or Orders' sync, top right. Above the
+   page, under a PhoneScreen (z 65) and dialogs. */
+@utility phone-pin-left {
+  position: fixed;
+  top: var(--phone-pin-top);
+  left: var(--phone-pin-left);
+  z-index: 62;
+  margin: 0;
+}
+
 @utility phone-pin-right {
   position: fixed;
   top: var(--phone-pin-top);

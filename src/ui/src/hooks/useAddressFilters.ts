@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { type FilterGroup, optionsOf } from "../components/filterTokens";
 
 /** A list page's search (`?q=`) and filters (`?status=` and the like) in the address, replaced
  * rather than pushed, so Back from an item comes back to the same list and a link (a Dashboard
@@ -30,6 +31,25 @@ export function useAddressFilters() {
     },
     [addressQuery, query, set],
   );
-  const param = (name: string) => params.get(name) ?? "";
-  return { param, set, query, setQuery };
+  /** The filter `?key=` holds: one of `labels`, or `"all"`; `fallback` for a bare address. Its
+   * choices count `items` by `of`. */
+  function filter<T>(
+    key: string,
+    title: string,
+    items: T[],
+    of: (item: T) => string,
+    labels: Record<string, string>,
+    fallback = "all",
+  ): FilterGroup {
+    const named = params.get(key) ?? "";
+    const value = named === "all" || Object.hasOwn(labels, named) ? named : fallback;
+    return {
+      key,
+      title,
+      value,
+      options: optionsOf(items, of, labels, value),
+      onChange: (chosen) => set(key, chosen === fallback ? "" : chosen),
+    };
+  }
+  return { filter, query, setQuery };
 }

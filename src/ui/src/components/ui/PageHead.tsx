@@ -10,7 +10,7 @@ export type Crumb = { label: ReactNode; title?: string } & (
 
 /** A page's way back on a phone: a clear glass capsule pinned top left over the page. */
 const PINNED =
-  "glass-press phone:fixed phone:top-(--phone-pin-top) phone:left-(--phone-pin-left) phone:z-[62] phone:m-0 phone:min-h-[36px] phone:rounded-pill phone:pr-[14px] phone:pl-3 phone:text-text phone:glass-clear";
+  "glass-press phone:phone-pin-left phone:min-h-[36px] phone:rounded-pill phone:pr-[14px] phone:pl-3 phone:text-text phone:glass-clear";
 
 /** The one back link: muted text that turns accent on hover; `pinned` for the page's own. */
 export function BackLink({

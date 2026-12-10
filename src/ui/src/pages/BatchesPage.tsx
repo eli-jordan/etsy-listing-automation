@@ -2,9 +2,8 @@ import { PageHead } from "../components/ui/PageHead";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { Link, useNavigate } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
-import { type FilterGroup, optionsOf } from "../components/filterTokens";
 import { useAddressFilters } from "../hooks/useAddressFilters";
-import type { BatchIndexEntry, BatchStatus } from "../api/batches";
+import type { BatchIndexEntry } from "../api/batches";
 import { $api, apiQuery } from "../api/client";
 import { useIsPhone } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
@@ -12,8 +11,6 @@ import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { LIST, ROW, ROW_MAIN, ROW_NAME, ROW_SUB, ROW_TEXT } from "./phoneLists/styles";
 import { useData } from "../shell/query";
 import { EmptyState } from "../components/ui/EmptyState";
-
-const STATUSES = Object.keys(STATUS_LABELS) as BatchStatus[];
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -33,42 +30,30 @@ function matches(entry: BatchIndexEntry, query: string): boolean {
   );
 }
 
-const TEMPLATE = "template";
-
 /** Search, Status and Template live in the address (`?q=`, `?status=`, `?template=`), where
  * a template card's Used by N batches sets the template. */
 function useBatchFilters(entries: BatchIndexEntry[]) {
-  const { param, set, query, setQuery } = useAddressFilters();
-  const status = STATUSES.find((s) => s === param("status")) ?? "all";
-  const template = param(TEMPLATE) || "all";
+  const { filter, query, setQuery } = useAddressFilters();
   const templates = Object.fromEntries(
     [...new Set(entries.map((entry) => entry.listing_template))]
       .sort((x, y) => x.localeCompare(y))
       .map((name) => [name, name]),
   );
-  const groups: FilterGroup[] = [
-    {
-      key: "status",
-      title: "Status",
-      value: status,
-      options: optionsOf(entries, (entry) => entry.status, STATUS_LABELS, status),
-      onChange: (value) => set("status", value === "all" ? "" : value),
-    },
-    {
-      key: TEMPLATE,
-      title: "Listing template",
-      value: template,
-      options: optionsOf(entries, (entry) => entry.listing_template, templates, template),
-      onChange: (value) => set(TEMPLATE, value === "all" ? "" : value),
-    },
-  ];
+  const status = filter("status", "Status", entries, (entry) => entry.status, STATUS_LABELS);
+  const template = filter(
+    "template",
+    "Listing template",
+    entries,
+    (entry) => entry.listing_template,
+    templates,
+  );
   const rows = entries.filter(
     (entry) =>
       matches(entry, query) &&
-      (status === "all" || entry.status === status) &&
-      (template === "all" || entry.listing_template === template),
+      (status.value === "all" || entry.status === status.value) &&
+      (template.value === "all" || entry.listing_template === template.value),
   );
-  return { query, setQuery, groups, rows };
+  return { query, setQuery, groups: [status, template], rows };
 }
 
 function RowAction({ entry }: { entry: BatchIndexEntry }) {

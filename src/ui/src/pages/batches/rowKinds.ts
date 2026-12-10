@@ -1,4 +1,16 @@
-import type { BatchDetail, BatchRow } from "../../api/batches";
+import { batchRowThumbnailUrl, type BatchDetail, type BatchRow } from "../../api/batches";
+import { listingDesignThumbnailUrl } from "../../api/listings";
+
+/** A row whose listing exists and opens in the editor. */
+export const isOpen = (row: BatchRow) => row.creation === "created" && !row.deleted;
+
+export const rowThumbnail = (batch: string, row: BatchRow) =>
+  row.creation === "created"
+    ? listingDesignThumbnailUrl(row.design)
+    : batchRowThumbnailUrl(batch, row.id);
+
+export const editorUrl = (batch: string, row: BatchRow) =>
+  `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}`;
 
 /** A batch row's state, as its progress counts it. */
 export type Kind =

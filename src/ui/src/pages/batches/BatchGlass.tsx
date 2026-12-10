@@ -7,12 +7,8 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
-import { batchRowThumbnailUrl, type BatchDetail, type BatchRow } from "../../api/batches";
-import {
-  deleteListing,
-  listingDesignPreviewUrl,
-  listingDesignThumbnailUrl,
-} from "../../api/listings";
+import type { BatchDetail, BatchRow } from "../../api/batches";
+import { deleteListing, listingDesignPreviewUrl } from "../../api/listings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { StatusTag } from "../../components/StatusTag";
 import { HeadMore } from "../../components/ui/HeadMore";
@@ -26,17 +22,10 @@ import { CARD_NAME, CARD_TEXT, DesignPicture, ListingIssues } from "../listings/
 import { OrderStatusTag } from "../orders/OrderStatusTag";
 import { addDesignsPath } from "./batchIndex";
 import { KindCounts, ProgressBar } from "./BatchProgress";
-import { counter, isRetryable, type Kind } from "./rowKinds";
+import { counter, editorUrl, isOpen, isRetryable, type Kind, rowThumbnail } from "./rowKinds";
 import { Count } from "./ui";
 
 type Control = "cancel" | "resume" | "retry";
-
-const isOpen = (row: BatchRow) => row.creation === "created" && !row.deleted;
-
-const thumbnail = (batch: string, row: BatchRow) =>
-  row.creation === "created"
-    ? listingDesignThumbnailUrl(row.design)
-    : batchRowThumbnailUrl(batch, row.id);
 
 const MOSAIC: Record<number, string> = {
   1: "grid-cols-1",
@@ -240,13 +229,11 @@ function BatchCard({
       aside={<ReviewPill row={row} />}
       tint={tintOf(row, listing)}
       muted={!open}
-      {...(open
-        ? { open: `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}` }
-        : {})}
+      {...(open ? { open: editorUrl(batch, row) } : {})}
       actions={rowActions(row, handlers)}
     >
       <DesignPicture
-        src={thumbnail(batch, row)}
+        src={rowThumbnail(batch, row)}
         backdrop={listing?.design_backdrop ?? null}
         name={open ? row.name : null}
         large
@@ -301,7 +288,7 @@ function DeleteListing({
   );
 }
 
-export type BatchGlassProps = {
+type BatchGlassProps = {
   batch: BatchDetail;
   kinds: Kind[];
   title: ReactNode;

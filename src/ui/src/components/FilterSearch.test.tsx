@@ -16,24 +16,10 @@ const ITEMS = [
 
 /** A list page's search, its filters in the address, and the address beside it. */
 function Harness() {
-  const { param, set, query, setQuery } = useAddressFilters();
-  const status = param("status") || "all";
-  const type = param("type") || "all";
+  const { filter, query, setQuery } = useAddressFilters();
   const groups = [
-    {
-      key: "status",
-      title: "Status",
-      value: status,
-      options: optionsOf(ITEMS, (item) => item.status, { draft: "Draft", live: "Live" }, status),
-      onChange: (value: string) => set("status", value === "all" ? "" : value),
-    },
-    {
-      key: "type",
-      title: "Type",
-      value: type,
-      options: optionsOf(ITEMS, (item) => item.type, { stock: "Stock", custom: "Custom" }, type),
-      onChange: (value: string) => set("type", value === "all" ? "" : value),
-    },
+    filter("status", "Status", ITEMS, (item) => item.status, { draft: "Draft", live: "Live" }),
+    filter("type", "Type", ITEMS, (item) => item.type, { stock: "Stock", custom: "Custom" }),
   ];
   const { search } = useLocation();
   return (
