@@ -32,6 +32,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import erank_mcp
 from PIL import Image
 
 from etsy_listings.core.clients.etsy.transport import Transport
@@ -57,8 +58,8 @@ SUGGESTION_ROW_FIELDS = 4
 HIGH_SEARCHES = 100
 TAG_LIMIT, TITLE_LIMIT, TAG_COUNT, LEAD_WINDOW = 20, 140, 13, 160
 MIN_SHARED_LISTINGS = 6
-AUDIT_ROW_FIELDS = 6
-AUDIT_HEADER_FIELDS = 3
+KEYWORD_MAX_AGE_DAYS = 45
+BULK_SIZE = 20
 GOOD_TIERS = ("sweet", "small", "busy")
 SHIRT_WORDS = re.compile(r"\b(t-?shirts?|tees?|tshirts?|shirts?)\b", re.IGNORECASE)
 # Suggestions a tee shop can't serve: digital files, other products, other garments.
@@ -316,40 +317,139 @@ def cmd_niche(args: argparse.Namespace) -> None:
     audit_picks(seen, unknown, args.picks)
 
 
-def audit_header_month(line: str, month: str | None) -> str | None:
-    parts = [p.strip() for p in line.split("|")]
-    return parts[2] if len(parts) >= AUDIT_HEADER_FIELDS and parts[2] else month
-
-
-def audit_row(fields: list[str], month: str | None) -> Json:
-    searches = number(fields[2])
-    if searches is None:
-        searches = "<20" if "<" in fields[2] else 0
+def erank_row(searches: Json | None, competition: Any, trend: list[Json], src: str) -> Json:
+    """One keyword-store entry from an eRank MCP keyword. eRank's "Unknown" is stored as 0."""
+    text = str((searches or {}).get("value") or "")
+    count = number(text)
+    if count is None:
+        count = "<20" if "<" in text else 0
+    months = [m for m in trend if m.get("value") is not None]
+    latest = next((m for m in months if m.get("highlight")), months[-1] if months else {})
+    top = max(months, key=lambda m: m["value"], default={})
     return {
-        "s": searches,
-        "comp": number(fields[5]),
-        "last": number(fields[1]),
-        "lastMonth": month,
+        "s": count,
+        "comp": number(str(competition)) if competition is not None else None,
+        "last": latest.get("value"),
+        "lastMonth": latest.get("date"),
+        "peak": top.get("value"),
+        "peakMonth": top.get("date"),
         "seen": str(current_date()),
-        "src": "audit",
+        "src": src,
     }
 
 
-def cmd_ingest(args: argparse.Namespace) -> None:
-    """Merge audits.txt rows from extract_audit_rows.js into the keyword store."""
-    text = (run_dir(args.run) / "audits.txt").read_text(encoding="utf8")
+def save_raw(run: Path, kind: str, body: Any) -> None:
+    """Keep eRank's reply beside the run, so a figure can be traced or re-read without quota."""
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+    save(run / "erank" / f"{kind}-{stamp}.json", body)
+
+
+def say_quota(session: erank_mcp.Session) -> None:
+    caps = session.call("get_account_limits", {})["capabilities"]
+    for name, key in (("keyword searches", "keyword_research"), ("shop searches", "shop_research")):
+        day = caps[key]["limits"]["searches_per_day"]
+        say(
+            f"eRank {name}: {day['remaining']}/{day['limit']} left today, resets {day['resets_at']}"
+        )
+    say("Listing audits (tag analysis) have their own allowance, which eRank doesn't report.")
+
+
+def cmd_erank_login(_: argparse.Namespace) -> None:
+    """Sign in to eRank's MCP once; the refresh token is kept for later runs."""
+    erank_mcp.login()
+
+
+def cmd_quota(_: argparse.Namespace) -> None:
+    """Show today's eRank allowances without spending any."""
+    with erank_mcp.Session() as session:
+        say_quota(session)
+
+
+def unpriced(terms: set[str], words: Json, *, force: bool) -> list[str]:
+    fresh = {t for t in terms if t in words and is_fresh(words[t], KEYWORD_MAX_AGE_DAYS)}
+    return sorted(t for t in terms if t and (force or t not in fresh))
+
+
+def merge_bulk(body: Json, batch: list[str], words: Json) -> tuple[int, int]:
+    found = {k.lower(): v for k, v in (body.get("keywords") or {}).items()}
+    priced = limited = 0
+    for term in batch:
+        row = found.get(term)
+        if row is not None and not isinstance(row.get("avg_searches"), dict):
+            limited += 1
+            continue
+        row = row or {}
+        entry = erank_row(
+            row.get("avg_searches"),
+            row.get("competition_raw"),
+            row.get("search_trend") or [],
+            "bulk",
+        )
+        words[term] = (words.get(term) or {}) | entry
+        priced += 1
+    return priced, limited
+
+
+def cmd_price(args: argparse.Namespace) -> None:
+    """Price unpriced terms with eRank's bulk keyword tool, 20 per search."""
+    run = run_dir(args.run)
     words = load(KEYWORDS, {})
-    month, added = None, 0
-    for line in text.splitlines():
-        fields = line.split("|")
-        if line.startswith("#"):
-            month = audit_header_month(line, month)
-        elif len(fields) >= AUDIT_ROW_FIELDS:
-            key = fields[0].strip().lower()
-            words[key] = (words.get(key) or {}) | audit_row(fields, month)
-            added += 1
+    terms = set(read_terms(args.file)) if args.file else wanted_terms(run, None)
+    todo = unpriced(terms, words, force=args.force)
+    batches = [todo[i : i + BULK_SIZE] for i in range(0, len(todo), BULK_SIZE)]
+    say(f"{len(terms)} terms, {len(todo)} to price in {len(batches)} eRank searches")
+    if args.dry_run or not batches:
+        return
+    with erank_mcp.Session() as session:
+        for batch in batches:
+            try:
+                body = session.call("get_bulk_keyword_stats", {"keywords": batch})
+            except erank_mcp.ErankError as problem:
+                say(f"Stopped: {problem}")
+                break
+            save_raw(run, "bulk", body)
+            priced, limited = merge_bulk(body, batch, words)
+            save(KEYWORDS, words)
+            say(f"priced {priced}: {', '.join(batch[:3])}...")
+            if limited:
+                say(f"{limited} terms came back restricted: the quota is likely spent. Stopping.")
+                break
+        say_quota(session)
+    say(f"{len(words)} terms in the store")
+
+
+def live_ids(run: Path) -> list[int]:
+    return [r["id"] for r in scoped(run) if r["state"] == "Live"]
+
+
+def cmd_audit(args: argparse.Namespace) -> None:
+    """Audit listings' 13 tags with eRank (one Listing Audit each); --live audits the scope."""
+    run = run_dir(args.run)
+    ids = list(args.ids) + (live_ids(run) if args.live else [])
+    if not ids:
+        sys.exit("name listing ids or pass --live")
+    words = load(KEYWORDS, {})
+    with erank_mcp.Session() as session:
+        for listing_id in ids:
+            try:
+                body = session.call("get_listing_tag_analysis", {"listing_id": listing_id})
+            except erank_mcp.ErankError as problem:
+                say(f"{listing_id}: {problem}")
+                if re.search(r"allowance|limit", str(problem), re.IGNORECASE):
+                    break
+                continue
+            save_raw(run, f"audit-{listing_id}", body)
+            merge_audit(listing_id, body.get("tags_analysis") or [], words)
+    say(f"{len(words)} terms in the store")
+
+
+def merge_audit(listing_id: int, tags: list[Json], words: Json) -> None:
+    for tag in tags:
+        comp = (tag.get("competition") or {}).get("value")
+        entry = erank_row(tag.get("searches"), comp, tag.get("search_trend") or [], "audit")
+        words[str(tag["keyword"]).lower()] = (words.get(str(tag["keyword"]).lower()) or {}) | entry
     save(KEYWORDS, words)
-    say(f"{added} rows merged, {len(words)} terms in the store")
+    say(f"{listing_id}: {len(tags)} tags" + ("" if tags else " (couldn't load the listing)"))
 
 
 def read_terms(file: str) -> list[str]:
@@ -988,7 +1088,15 @@ def parser() -> argparse.ArgumentParser:
     niche.add_argument("queries", nargs="+")
     niche.add_argument("--picks", type=int, default=14)
     niche.add_argument("--skip", default="custom|personali[sz]ed|disney")
-    command("ingest", cmd_ingest)
+    price = command("price", cmd_price)
+    price.add_argument("file", nargs="?")
+    price.add_argument("--force", action="store_true", help="re-price fresh terms too")
+    price.add_argument("--dry-run", action="store_true", help="count searches, spend none")
+    audit = command("audit", cmd_audit)
+    audit.add_argument("ids", nargs="*", type=int)
+    audit.add_argument("--live", action="store_true", help="audit the scope's live listings")
+    for name, handler in (("erank-login", cmd_erank_login), ("quota", cmd_quota)):
+        commands.add_parser(name, help=handler.__doc__).set_defaults(handler=handler)
     command("competition", cmd_competition).add_argument("file", nargs="?")
     command("suggest", cmd_suggest).add_argument("file", nargs="?")
     command("ingest-suggestions", cmd_ingest_suggestions)

@@ -23,9 +23,9 @@ uv run python .claude/skills/etsy-listings-optimize-seo/seo_review.py COMMAND RU
 
 `own` lists tags allowed without eRank data, usually the printed phrase. Pass `check`, then write `RUN/leads.json` as in step 10 and run `seo_review.py draft RUN`, then `draft RUN --write`. The seller reviews new listings in the app before planning, so no report is built.
 
-New listings have no tags for `suggest`, `competition` or `signals` to start from. Keep your candidate list in `RUN/terms.txt`, because `discover` overwrites `candidates.txt`, and pass it to `suggest`, `competition` and `score`. `competition` takes about 4 seconds a term, so run a long list in the background. `signals` has nothing to compare until the tags are written. eRank's "Unknown" is stored as 0, so a looked-up term with 0 passes `check` without real data, and the plan should name it in `why`.
+New listings have no tags for `suggest`, `competition` or `signals` to start from. Keep your candidate list in `RUN/terms.txt`, because `discover` overwrites `candidates.txt`, and pass it to `price`, `suggest`, `competition` and `score`. `competition` takes about 4 seconds a term, so run a long list in the background. `signals` has nothing to compare until the tags are written. eRank's "Unknown" is stored as 0, so a looked-up term with 0 passes `check` without real data, and the plan should name it in `why`.
 
-`RUN` is `<scope>-<YYYY-MM-DD>`, a folder under `C:\Users\Admin\Downloads\etsy-seo-review\`. That home also holds `keyword-store.json` and `competition-store.json`, shared by every run. Follow [etsy-research](../etsy-research/SKILL.md) for loading the Chrome tools, pacing on etsy.com and the Etsy API.
+`RUN` is `<scope>-<YYYY-MM-DD>`, a folder under `C:\Users\Admin\Downloads\etsy-seo-review\`. That home also holds `keyword-store.json` and `competition-store.json`, shared by every run. Chrome is needed only for etsy.com in step 5. Follow [etsy-research](../etsy-research/SKILL.md) for loading the Chrome tools, pacing on etsy.com and the Etsy API.
 
 ## 1. Scope
 
@@ -39,27 +39,27 @@ Done when `listings.json` exists and you know each listing's design from its bri
 
 ## 2. eRank access and quota
 
-Open a new tab in the seller's main Chrome on `https://members.erank.com/listing-audit`, then `/bulk-keyword-tool`, and read both allowances. eRank pages can take a minute to draw, so wait and read again before deciding a page is blank.
+`seo_review.py` talks to eRank's official MCP server itself, so eRank needs no browser and its figures never pass through your context. Check today's allowances:
 
-- A redirect to `/login` or `/signed-out` means the seller must sign in. Ask them with AskUserQuestion, and leave the password to them. eRank signs a browser out when another computer logs in, so have them close it elsewhere.
-- `32/50 left today` counts what remains, and `Quota 19/50` on an audit counts what's used. Quotas are per day and shared with every other session.
-- The Keyword Tool and Bulk Keyword Tool share the search allowance. When eRank shows "You've Reached Your Search Quota", those tools are finished for the day. Close the dialog and work from the audits and the keyword store. Read eRank through its pages only, and leave upgrades to the seller.
+```bash
+seo_review.py quota
+```
 
-Done when you've written down the audits and bulk lookups left today.
+- "Not signed in" or "refused the sign-in" means the saved token is gone or revoked. Run `seo_review.py erank-login` in the background, tell the seller to approve access in the eRank tab it opens, and wait for it to finish. It waits five minutes.
+- One keyword allowance (100 a day on Basic) covers every `price` search. Listing audits have their own allowance (50 a day when last seen), which eRank doesn't report, so `audit` stops when it runs out. Both are shared with the eRank web app and every other session, and reset at midnight US Eastern.
+- When an allowance is spent, work from the keyword store until it resets. Leave upgrades to the seller.
+
+Done when you've written down the keyword searches left today.
 
 ## 3. Audit the live listings
 
-Audit each live listing at `https://members.erank.com/listing-audit/LISTING_ID`, one credit each. eRank can't audit drafts, so their tags get looked up in the store instead.
-
-Issue `navigate`, two or three `wait` calls totalling about 25 seconds, and then `javascript_tool` with [extract_audit_rows.js](extract_audit_rows.js), as separate calls. Long `browser_batch` calls time out and lose their output. An empty result means the page is still drawing: wait and read it again. Reopening an audited listing costs no credit, so a lost read can be recovered free.
-
-Append each output, unchanged, to `RUN/audits.txt`, then merge it:
-
 ```bash
-seo_review.py ingest RUN
+seo_review.py audit RUN --live
 ```
 
-Done when `audits.txt` has 13 rows for every live listing.
+This audits every live listing in the scope, one Listing Audit each, and merges its 13 tags into the keyword store. eRank audits drafts only once they exist on Etsy in the current shop, so local drafts get their tags priced in step 4 instead. Auditing a listing again the same day costs nothing.
+
+Done when every live listing printed 13 tags.
 
 ## 4. Fill the gaps
 
@@ -71,9 +71,11 @@ seo_review.py niche RUN "krampus shirt" "bug christmas shirt" ...
 
 It lists the tags top tees share, marks unpriced ones with `?`, and names the listings to audit to price the most tags. Then, cheapest source first:
 
-1. The keyword store answers many terms for free. Treat a figure as current for 45 days.
-2. The Bulk Keyword Tool prices 20 terms a run, and its daily allowance of 100 counts runs, not terms. Enter 20 comma-separated terms, press Analyze, wait about 10 seconds, run [extract_bulk_rows.js](extract_bulk_rows.js), and append its output to `audits.txt`. Reload the tool page before each run.
-3. A competitor audit prices 13 tags for one credit, and eRank offers audits for this purpose. Skip picks whose tags are stuffed filler. Keep 3 credits spare.
+1. The keyword store answers many terms for free, and `price` skips any term priced in the last 45 days.
+2. `seo_review.py price RUN FILE` prices the terms in `FILE`, one per line, 20 to a keyword search. Without `FILE` it prices the scope's tags and the plan's terms. Add `--dry-run` first to see how many searches it will spend.
+3. `seo_review.py audit RUN ID ...` audits the competitor listings `niche` picked, 13 tags for one Listing Audit, from a separate allowance. Skip picks whose tags are stuffed filler. Keep 3 audits spare.
+
+eRank's raw replies are saved under `RUN/erank/`.
 
 Done when every theme has been priced and each listing has candidates, or you can say that its niche has none.
 
