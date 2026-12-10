@@ -39,7 +39,7 @@ import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
-import { metaFor } from "./editor/saveMeta";
+import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
@@ -225,7 +225,7 @@ function ListingEditorPageContent({
               busy={save.kind === "saving"}
             />
           }
-          meta={metaFor(save, name, "listing", phone)}
+          meta={<SaveMeta save={save} name={name} phone={phone} />}
         />
       }
     />
@@ -306,7 +306,7 @@ export function EditorHead({
               </>
             )
           }
-          actionsClassName="dv-head-actions"
+          actionsClassName="self-center"
         />
         {isPhone && <div className="head-alerts" ref={setAlertSlot} />}
         {inlineActions && (

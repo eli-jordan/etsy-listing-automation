@@ -1,10 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
 import { must } from "../test/helpers";
-import { NOW, orderRow } from "../test/orders";
+import { NOW, orderRow, serveOrders } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
@@ -48,7 +47,7 @@ function renderPage(path = "/orders") {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "listOrders").mockResolvedValue(LIST);
+  serveOrders(LIST);
   onPhone();
 });
 
@@ -76,7 +75,7 @@ describe("Orders on a phone", () => {
   });
 
   it("heads a card with its status, not the name of a stage still to come", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         orderRow({
@@ -104,7 +103,7 @@ describe("Orders on a phone", () => {
   });
 
   it("sends a due message from the order its card's Send button opens", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         orderRow({
@@ -150,7 +149,7 @@ describe("Orders on a phone", () => {
   });
 
   it("opens all orders when none needs you", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: LIST.orders.filter((row) => row.group !== "needs_you"),
     });
@@ -168,12 +167,12 @@ describe("Orders on a phone", () => {
   });
 
   it("syncs orders", async () => {
-    vi.spyOn(ordersApi, "syncOrders").mockResolvedValue(LIST);
+    const server = serveOrders(LIST).on("POST", "/api/orders/sync", () => LIST);
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
 
-    expect(ordersApi.syncOrders).toHaveBeenCalled();
+    await waitFor(() => expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1));
   });
 
   it("shows the listing the Listings page opened it on, which can be cleared", async () => {

@@ -8,7 +8,8 @@ import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
-import { setReviewed, type ListingBatch } from "../../api/batches";
+import { rowPath, type ListingBatch } from "../../api/batches";
+import { client, dataOf } from "../../api/client";
 import { deleteListing } from "../../api/listings";
 import { ActionDivider, ActionLink } from "../../components/ActionLink";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -168,7 +169,12 @@ function useReview(
 ) {
   return (next: boolean) => {
     if (member === null) return;
-    setReviewed(member.batch_id, member.row_id, next)
+    dataOf(
+      client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
+        ...rowPath(member.batch_id, member.row_id),
+        body: { reviewed: next },
+      }),
+    )
       .then((batch) => {
         setError("");
         const row = batch.rows.find((r) => r.id === member.row_id);

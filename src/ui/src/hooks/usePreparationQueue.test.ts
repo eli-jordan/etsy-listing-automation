@@ -1,5 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { refusal } from "../test/api";
+import { fakeCalibrator } from "../test/calibrator";
 import * as api from "../api/preparation";
 import { preparationJob } from "../test/calibratorServer";
 import { usePreparationQueue } from "./usePreparationQueue";
@@ -12,10 +14,12 @@ afterEach(() => {
 it("keeps the queued, running and cancelling jobs, reading again every 3 seconds", async () => {
   vi.useFakeTimers();
   const waiting = preparationJob({ id: "waiting", phase: "queued" });
-  const list = vi
-    .spyOn(api, "listPreparationJobs")
-    .mockResolvedValueOnce([waiting, preparationJob({ id: "done", phase: "completed" })])
-    .mockRejectedValueOnce(new Error("offline"))
+  const list = fakeCalibrator()
+    .listPreparationJobs.mockResolvedValueOnce([
+      waiting,
+      preparationJob({ id: "done", phase: "completed" }),
+    ])
+    .mockResolvedValueOnce(refusal(500, "offline"))
     .mockResolvedValue([preparationJob({ id: "stopping", phase: "cancelling" })]);
   const { result } = renderHook(() => usePreparationQueue());
   await act(async () => {});
@@ -37,9 +41,8 @@ it("keeps the queued, running and cancelling jobs, reading again every 3 seconds
 it("stops reading once unmounted, even with a read in flight", async () => {
   vi.useFakeTimers();
   let answer!: (jobs: api.PreparationJob[]) => void;
-  const list = vi
-    .spyOn(api, "listPreparationJobs")
-    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  const list = fakeCalibrator()
+    .listPreparationJobs.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     .mockResolvedValue([]);
   const { result, unmount } = renderHook(() => usePreparationQueue());
   unmount();

@@ -1,6 +1,6 @@
 import { BackLink } from "../../../components/ui/PageHead";
 import type { ReactNode } from "react";
-import type { Mode } from "./MessageDetail";
+import type { Mode } from "./MessageEditor";
 import { MUTED } from "./ui";
 import { Segmented } from "../../../components/ui/Segmented";
 

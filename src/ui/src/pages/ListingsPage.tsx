@@ -3,7 +3,7 @@ import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
-import { createRun, currentWorkspaceRun, runIdOf } from "../api/runs";
+import { latestRun, startRun } from "../api/runs";
 import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
@@ -233,9 +233,9 @@ function statusNow(failure: { text: string; at: number }, loaded: Loaded): strin
   return loaded.error ? "failed to load listings" : "";
 }
 
-type WorkspaceRun = Awaited<ReturnType<typeof currentWorkspaceRun>>;
+type WorkspaceRun = Awaited<ReturnType<typeof latestRun>>;
 
-const loadWorkspaceRun = () => currentWorkspaceRun().catch(() => null);
+const loadWorkspaceRun = () => latestRun({ scope: "workspace" }).catch(() => null);
 
 /** While a plan of every listing runs, the rows show its progress. */
 const pollWhileRunning = (run: WorkspaceRun | undefined) => (run && !run.finished ? 500 : false);
@@ -277,8 +277,7 @@ export function ListingsPage() {
   const startBatchPlan = useCallback(async () => {
     setStatus("");
     try {
-      const result = await createRun({ kind: "plan", scope: "workspace", publish: false });
-      navigate(runReviewUrl(runIdOf(result)));
+      navigate(runReviewUrl(await startRun({ kind: "plan", scope: "workspace", publish: false })));
     } catch {
       setStatus("could not start a workspace plan");
     }

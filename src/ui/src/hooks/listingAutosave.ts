@@ -3,7 +3,7 @@ import { type Clock, type Settled, WRITTEN, WriteLoop } from "./writeLoop";
 
 export type Patch = Record<string, unknown>;
 
-export type SaveState =
+export type ListingSave =
   | { kind: "unnamed" }
   | { kind: "saving" }
   | { kind: "saved"; savedAt: number }
@@ -27,18 +27,18 @@ export interface AutosaveTransport {
 
 export interface AutosaveView {
   detail: ListingDetail;
-  save: SaveState;
+  save: ListingSave;
 }
 
-const SAVING: SaveState = { kind: "saving" };
+const SAVING: ListingSave = { kind: "saving" };
 
 const NOT_ON_DISK: Settled = { written: false, message: "This listing has no name yet" };
 
-function saved(savedAt = Date.now()): SaveState {
+function saved(savedAt = Date.now()): ListingSave {
   return { kind: "saved", savedAt };
 }
 
-function initialSave(name: string | null, modifiedAt: string | null): SaveState {
+function initialSave(name: string | null, modifiedAt: string | null): ListingSave {
   if (name === null) return { kind: "unnamed" };
   return saved(modifiedAt === null ? Date.now() : Date.parse(modifiedAt));
 }

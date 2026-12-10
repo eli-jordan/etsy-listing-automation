@@ -6,8 +6,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { stageDesigns, StagingRefused } from "../api/batches";
-import type { Refused } from "./NewBatchPage";
+import { refusalOf, stageDesigns } from "../api/batches";
 import { deleteListingTemplate, listListingTemplates } from "../api/listingTemplates";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { queryClient, useData } from "../shell/query";
@@ -16,6 +15,20 @@ import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateD
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
 import { errorMessage } from "../errors";
+import { ICON, ROW } from "./batches/ui";
+
+/** The gallery as a fanned stack of prints: the first whole in front (and first in the DOM, so
+ * a screen reader meets them in order), the next two fanned behind it. */
+const DECK = [
+  "z-3",
+  "z-2 [transform:translateX(-34px)_rotate(-9deg)_scale(0.92)]",
+  "z-1 [transform:translateX(34px)_rotate(9deg)_scale(0.92)]",
+];
+
+const CARD =
+  "bc-card relative flex flex-col border-solid rounded-sm bg-neutral-100 overflow-hidden [transition:border-color_0.12s_ease,box-shadow_0.12s_ease] hover:border-ink-40 hover:[box-shadow:var(--shadow-sm)]";
+
+const FOOT_SVG = "flex-none w-[14px] h-[14px] phone:w-[18px] phone:h-[18px]";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -78,7 +91,7 @@ function TemplateCard({
 
   return (
     <article
-      className={over === null ? "bc-card" : "bc-card bc-card--over"}
+      className={`${CARD} ${over === null ? "border border-divider" : "border-[1.5px] border-dashed border-accent [box-shadow:var(--shadow-md)]"}`}
       onDragEnter={enter}
       onDragOver={(event) => {
         if (over !== null) event.preventDefault();
@@ -86,21 +99,24 @@ function TemplateCard({
       onDragLeave={leave}
       onDrop={drop}
     >
-      <div className="bc-card__gallery">
+      <div className="bc-card__gallery relative flex items-center justify-center h-[176px] overflow-hidden [background:radial-gradient(circle_at_50%_60%,var(--color-neutral-100),transparent_70%),var(--color-neutral-200)]">
         {template.media.length === 0 ? (
-          <span className="bc-card__no-gallery">No gallery images</span>
+          <span className="text-sm text-ink-soft">No gallery images</span>
         ) : (
           <div className="relative size-[132px]">
             {template.media.slice(0, 3).map((entry, index) => (
               <span
                 key={`${mediaLabel(entry)}-${index}`}
-                className={`bc-deck__print bc-deck__print--${index}`}
+                className={`bc-deck__print absolute inset-0 overflow-hidden bg-neutral-200 border-[3px] border-solid border-[#fff] rounded-sm [box-shadow:var(--shadow-md)] [transform-origin:50%_90%] [&>:is(img,video)]:block [&>:is(img,video)]:w-full [&>:is(img,video)]:h-full [&>:is(img,video)]:object-cover ${DECK[index]}`}
               >
                 {mediaKind(entry) === "video" ? (
                   <>
                     {/* Videos have no tile; the clip's first frames are its poster. */}
                     <MutedClip src={pictureFor(entry, null, "full", owner)} />
-                    <span className="bc-deck__play" aria-label="Video">
+                    <span
+                      className="absolute left-[6px] bottom-[6px] inline-flex items-center justify-center w-[22px] h-[22px] text-[#fff] bg-ink-72 rounded-pill [&>svg]:w-[11px] [&>svg]:h-[11px]"
+                      aria-label="Video"
+                    >
                       <PlayIcon weight="fill" aria-hidden="true" />
                     </span>
                   </>
@@ -112,7 +128,9 @@ function TemplateCard({
           </div>
         )}
         {template.media.length > 1 && (
-          <span className="bc-deck__count">{plural(template.media.length, "item", "items")}</span>
+          <span className="absolute right-[8px] bottom-[8px] py-[2px] px-[8px] text-xs font-semibold text-text bg-[color-mix(in_srgb,var(--color-neutral-100)_88%,transparent)] border border-solid border-divider rounded-pill">
+            {plural(template.media.length, "item", "items")}
+          </span>
         )}
       </div>
       <div className="p-3 flex flex-col gap-[2px]">
@@ -137,21 +155,24 @@ function TemplateCard({
           Drop PNGs or a ZIP here to start a batch
         </span>
       </div>
-      <div className="bc-card__foot">
-        <Link className="btn btn-secondary" to={`/batches/new?template=${encoded}`}>
+      <div className="flex items-center gap-1 py-2 px-3 border-t border-t-divider">
+        <Link
+          className="btn btn-secondary phone:min-h-[44px]"
+          to={`/batches/new?template=${encoded}`}
+        >
           Start batch
         </Link>
-        <Link className="btn btn-ghost" to={`/listing-templates/${encoded}`}>
+        <Link className="btn btn-ghost phone:min-h-[44px]" to={`/listing-templates/${encoded}`}>
           Edit
         </Link>
-        <span className="bc-spacer" />
+        <span className="flex-1" />
         <Link
           className="btn-icon inline-grid place-items-center"
           title="Clone listing template"
           aria-label={`Clone ${template.name}`}
           to={`/listing-templates/new?from_template=${encoded}`}
         >
-          <CopySimpleIcon className="bc-icon" style={{ width: 14, height: 14 }} />
+          <CopySimpleIcon className={FOOT_SVG} />
         </Link>
         <button
           type="button"
@@ -160,13 +181,13 @@ function TemplateCard({
           aria-label={`Delete ${template.name}`}
           onClick={onDelete}
         >
-          <TrashIcon className="bc-icon" style={{ width: 14, height: 14 }} />
+          <TrashIcon className={FOOT_SVG} />
         </button>
       </div>
       {over !== null && (
-        <div className="bc-card__overlay">
-          <UploadSimpleIcon className="bc-icon" />
-          <strong>Drop to stage {what}</strong>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center p-4 bg-[color-mix(in_srgb,var(--color-accent-100)_92%,transparent)] text-accent-800 cursor-copy">
+          <UploadSimpleIcon className="flex-none w-[28px] h-[28px]" />
+          <strong className="text-base">Drop to stage {what}</strong>
           <span className="text-sm">
             with {template.name}. You review everything before any listing is created.
           </span>
@@ -201,15 +222,9 @@ export function ListingTemplatesPage() {
     stageDesigns(name, files)
       .then((session) => navigate(`/batches/staging/${session.id}`))
       .catch((exc: unknown) => {
-        if (exc instanceof StagingRefused) {
-          navigate(`/batches/new?template=${encodeURIComponent(name)}`, {
-            state: {
-              refused: {
-                ...exc.refusal,
-                fileNames: files.map((file) => file.name),
-              } satisfies Refused,
-            },
-          });
+        const refused = refusalOf(exc, files);
+        if (refused) {
+          navigate(`/batches/new?template=${encodeURIComponent(name)}`, { state: { refused } });
           return;
         }
         setError(errorMessage(exc, "The designs could not be staged."));
@@ -245,8 +260,8 @@ export function ListingTemplatesPage() {
       )}
 
       {templates !== null && (
-        <p className="text-sm text-ink-soft bc-row" style={{ marginTop: "var(--space-3)" }}>
-          <InfoIcon className="bc-icon" />
+        <p className={`text-sm text-ink-soft ${ROW} mt-3`}>
+          <InfoIcon className={ICON} />
           To make another template, open a finished listing and choose Create listing template.
         </p>
       )}

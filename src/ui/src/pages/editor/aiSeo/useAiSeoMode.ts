@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SaveState } from "../../../hooks/listingAutosave";
-import { getSeoReadiness } from "../../../api/seo";
+import type { ListingSave } from "../../../hooks/listingAutosave";
+import { client, dataOf } from "../../../api/client";
 import type { ListingDetail, ListingProposal } from "../../../types";
 import { representative } from "../artwork";
 import { useProposalReview } from "./useProposalReview";
@@ -80,7 +80,7 @@ export function useAiSeoMode(
   detail: ListingDetail,
   onUpdate: (patch: Record<string, unknown>) => void,
   onFlush: () => void,
-  save?: SaveState,
+  save?: ListingSave,
   onAdopt?: (patch: Record<string, unknown>) => void,
 ): AiSeoMode {
   // Only what the endpoint answered. The prerequisites below come straight
@@ -117,7 +117,7 @@ export function useAiSeoMode(
   useEffect(() => {
     if (!canCheck) return;
     let current = true;
-    getSeoReadiness(name)
+    dataOf(client.GET("/api/listings/{name}/ai-seo/readiness", { params: { path: { name } } }))
       .then((response) => {
         if (current) {
           setRemote({
