@@ -1,4 +1,5 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useMemo, useState } from "react";
@@ -18,9 +19,9 @@ import { CompactStageChain, StageChain } from "./orders/StageChain";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
-import { NAV_COUNT } from "./orders/ui";
+import { DONE, NAV_COUNT } from "./orders/ui";
 import { announceOrdersChanged, useOrderList } from "./orders/useOrderList";
-import { orderActions, type Run } from "./orders/orderSwipe";
+import { orderActions, type ListActs, type Run } from "./orders/orderSwipe";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
@@ -168,7 +169,7 @@ function cardTint(row: OrderRow): CardTint {
  * and what's next. The status, not the current stage's name: that names the step still to
  * come, so "Shipped" would head an order Printify hasn't shipped yet. Swiped, it offers what
  * its Next step can do from the list. */
-function OrderCard({ row, run }: { row: OrderRow; run: Run }) {
+function OrderCard({ row, acts }: { row: OrderRow; acts: Omit<ListActs, "open"> }) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
   const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
@@ -179,7 +180,7 @@ function OrderCard({ row, run }: { row: OrderRow; run: Run }) {
       tint={cardTint(row)}
       open={`/orders/${row.receipt}`}
       openLabel={`${who}: ${row.label}`}
-      actions={orderActions(row, run, open)}
+      actions={orderActions(row, { ...acts, open })}
     >
       <span className="relative flex flex-none self-start">
         <Thumb row={row} size="h-[52px] w-[52px]" />
@@ -210,11 +211,17 @@ function OrderCard({ row, run }: { row: OrderRow; run: Run }) {
 /** The phone's list (interactions, *Phone*): one swipeable card per order. */
 function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const run: Run = (action) => {
     setError("");
+    setNote("");
     action()
       .then(announceOrdersChanged)
       .catch((failure: unknown) => setError(errorMessage(failure, "That didn't work.")));
+  };
+  const notify = (text: string) => {
+    setError("");
+    setNote(text);
   };
   return (
     <>
@@ -223,9 +230,14 @@ function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
           {error}
         </p>
       )}
+      {note && (
+        <p className={DONE} role="status">
+          <CheckIcon weight="bold" aria-hidden="true" /> {note}
+        </p>
+      )}
       <ListCards label={label}>
         {rows.map((row) => (
-          <OrderCard key={row.receipt} row={row} run={run} />
+          <OrderCard key={row.receipt} row={row} acts={{ run, notify }} />
         ))}
       </ListCards>
     </>

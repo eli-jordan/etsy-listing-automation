@@ -2,7 +2,8 @@ import { type ReactNode, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useSwipeReveal } from "./useSwipeReveal";
 
-/** One round action behind a card: a button, or a link that opens a new tab. */
+/** One round action behind a card: a button, or a link (in a new tab unless `newTab` is false,
+ * as for an app's own URL scheme) that also runs `onPress` as it opens. */
 export type SwipeAction = {
   label: string;
   /** The word under the button, when `label` is too long for it. */
@@ -11,6 +12,7 @@ export type SwipeAction = {
   tone: "ok" | "undo" | "bad" | "link" | "plain";
   onPress?: () => void;
   href?: string;
+  newTab?: boolean;
 };
 
 export type CardTint = "needs" | "warn" | "quiet";
@@ -57,9 +59,12 @@ function RoundAction({ action, onDone }: { action: SwipeAction; onDone: () => vo
         className={SLOT_CLASS}
         aria-label={action.label}
         href={action.href}
-        target="_blank"
+        target={action.newTab === false ? undefined : "_blank"}
         rel="noreferrer"
-        onClick={onDone}
+        onClick={() => {
+          onDone();
+          action.onPress?.();
+        }}
       >
         {face}
       </a>

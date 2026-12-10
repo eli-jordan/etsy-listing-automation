@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
+import * as clipboard from "../clipboard";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow, serveOrders } from "../test/orders";
 import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
@@ -535,15 +536,40 @@ describe("Orders on a phone", () => {
     expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
   });
 
-  it("swipes a due message's card to Send, which opens the order", async () => {
+  it("swipes a due message's card to Send, which copies it and opens Etsy as the order page does", async () => {
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
     serveOrders({ ...LIST, orders: [REGULAR] });
     renderPage();
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
-    await userEvent.click(screen.getByRole("button", { name: "Send the message" }));
+    const send = screen.getByRole("link", { name: "Copy & open in Etsy" });
+    expect(send).toHaveAttribute("href", expect.stringMatching(/\/messages/));
+    expect(send).toHaveAttribute("target", "_blank");
+    fireEvent.click(send);
 
-    expect(screen.getByText("order page")).toBeInTheDocument();
+    expect(copy).toHaveBeenCalledWith("Hi Meagan,");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Copied. Paste it into your conversation with Meagan and send it.",
+    );
+  });
+
+  it("swipes a proof to send to the hand-over the order page's phone button makes", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [
+        orderRow({ action: { does: "etsy", label: "Send proof for approval", message: "proof" } }),
+      ],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    await userEvent.click(screen.getByRole("button", { name: "Send from your computer" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Ready on your computer: open this order there and press Send proof for approval.",
+    );
   });
 
   it("swipes an unread reply's card to Happy or Not happy", async () => {

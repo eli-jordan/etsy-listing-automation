@@ -19,7 +19,7 @@ import type { OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
-import { etsyAppUrl, openOnEtsy } from "./send";
+import { etsyAppUrl, openOnEtsy, sendHint } from "./send";
 import { type Run, useRun } from "./useRun";
 import {
   FOLLOW_UP_NEXT,
@@ -32,32 +32,6 @@ import {
   QUOTE_TEXT,
 } from "../orders/ui";
 import { ErrorText } from "../../components/ui/ErrorText";
-
-function hint({
-  phone,
-  opened,
-  copied,
-  name,
-  linked,
-}: {
-  phone: boolean;
-  opened: boolean;
-  copied: boolean;
-  name: string;
-  linked: boolean;
-}): string {
-  if (phone && copied)
-    return `Copied. Paste it into your conversation with ${name} and send it. This moves on once the app reads the conversation.`;
-  if (phone)
-    return linked
-      ? `Copies the message and opens your conversation with ${name}. Paste it and send it; this moves on once the app reads the conversation.`
-      : `Copies the message and opens Etsy Messages. Find ${name}, then paste and send it.`;
-  if (opened)
-    return linked
-      ? `Opened the conversation with ${name}. Use Studio assist to insert the message, then press Send.`
-      : `Opened the order on Etsy. Open the conversation with ${name} and use Studio assist to insert the message.`;
-  return "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.";
-}
 
 const LOOKS = {
   primary: "btn btn-primary",
@@ -221,7 +195,7 @@ function DueMessage({
         className="m-0 text-md leading-[1.45] text-ink-muted"
         role={opened || copied ? "status" : undefined}
       >
-        {hint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
+        {sendHint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
       </p>
       <div className={QUIET}>
         <Act

@@ -1,18 +1,25 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import { client, dataOf } from "../../api/client";
+import { dataOf } from "../../api/client";
 import { prepareReviewRequest, readAs } from "../../api/followUps";
-import { orderPath, type OrderRow } from "../../api/orders";
+import type { OrderRow } from "../../api/orders";
+import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
-import { PRINTIFY_ORDERS_URL } from "./links";
+import { etsyAppUrl, sendHint } from "../followUps/send";
+import { handedOverNote, printifyApproval, retryOrder } from "./nextPress";
 
 /** Runs an action the card offers, then refreshes the list or says what went wrong. */
 export type Run = (action: () => Promise<unknown>) => void;
+
+/** What a swiped card's actions need from the list: run a request, open the order, or say
+ * what just happened where the order page's Next card would. */
+export type ListActs = { run: Run; open: () => void; notify: (text: string) => void };
 
 function openAction(label: string, open: () => void): SwipeAction {
   return {
@@ -24,54 +31,76 @@ function openAction(label: string, open: () => void): SwipeAction {
   };
 }
 
-/** The custom part's Next button, where the list can press it: retry a failed design run,
- * approve in Printify. A step done on the order page (send, pick a proof, track) opens it. */
+/** The custom order's Next button on a phone, pressed from the list: retry, approve in
+ * Printify, or an Etsy send handed over to the computer, exactly as the order page does. */
 function nextAction(
   action: NonNullable<OrderRow["action"]>,
   row: OrderRow,
-  run: Run,
-  open: () => void,
-) {
+  { run, open, notify }: ListActs,
+): SwipeAction[] {
   if (action.does === "wait") return [];
-  if (action.does === "retry") {
-    const retry = () => dataOf(client.POST("/api/orders/{receipt}/retry", orderPath(row.receipt)));
+  if (action.does === "retry")
     return [
       {
         label: action.label,
         short: "Retry",
         icon: <ArrowsClockwiseIcon weight="bold" />,
-        tone: "ok" as const,
-        onPress: () => run(retry),
+        tone: "ok",
+        onPress: () => run(() => dataOf(retryOrder(row.receipt))),
       },
     ];
-  }
-  if (action.does === "printify")
+  if (action.does === "printify") {
+    const { href, newTab } = printifyApproval(action.url, row.receipt, true);
     return [
       {
         label: action.label,
         short: "Printify",
         icon: <ArrowSquareOutIcon weight="bold" />,
-        tone: "link" as const,
-        href: action.url ?? PRINTIFY_ORDERS_URL,
+        tone: "link",
+        href,
+        newTab,
       },
     ];
+  }
+  if (action.does === "etsy")
+    return [
+      {
+        label: "Send from your computer",
+        short: "Send",
+        icon: <DesktopIcon weight="bold" />,
+        tone: "ok",
+        onPress: () => notify(handedOverNote(action.label)),
+      },
+    ];
+  // Tracking needs the parcels, which only the order page has; a shipped order is past its
+  // custom phase anyway, so the list never offers it.
   return [openAction(action.label, open)];
 }
 
-/** The follow-up's Next: send a message due (on the order page), read an unclear reply as
- * happy or not, prepare a review request. */
-function followUpActions(row: OrderRow, run: Run, open: () => void): SwipeAction[] {
+/** The follow-up's Next on a phone: copy the due message and open the Etsy conversation, read
+ * an unclear reply as happy or not, prepare a review request. */
+function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[] {
   const followUp = row.follow_up;
-  if (followUp?.due)
+  if (followUp?.due && followUp.message) {
+    const { message, conversation_id: conversation } = followUp;
+    const name = row.buyer_first_name ?? `Order #${row.receipt}`;
+    const copy = () =>
+      void copyText(message).then((copied) =>
+        notify(
+          sendHint({ phone: true, opened: false, copied, name, linked: conversation !== null }),
+        ),
+      );
     return [
       {
-        label: "Send the message",
+        label: "Copy & open in Etsy",
         short: "Send",
         icon: <PaperPlaneTiltIcon weight="fill" />,
         tone: "ok",
-        onPress: open,
+        href: etsyAppUrl(conversation),
+        onPress: copy,
       },
     ];
+  }
   if (followUp?.reply_action)
     return [
       {
@@ -101,12 +130,10 @@ function followUpActions(row: OrderRow, run: Run, open: () => void): SwipeAction
   return [];
 }
 
-/** An order card's swipe actions: what its Next step offers. Any other step that needs the
- * seller opens the order; nothing to do, no swipe. */
-export function orderActions(row: OrderRow, run: Run, open: () => void): SwipeAction[] {
-  const actions = row.action
-    ? nextAction(row.action, row, run, open)
-    : followUpActions(row, run, open);
+/** An order card's swipe actions: its Next card's buttons, doing what they do on the order
+ * page. Any other step that needs the seller opens the order; nothing to do, no swipe. */
+export function orderActions(row: OrderRow, acts: ListActs): SwipeAction[] {
+  const actions = row.action ? nextAction(row.action, row, acts) : followUpActions(row, acts);
   if (actions.length > 0 || row.group !== "needs_you") return actions;
-  return [openAction(row.next, open)];
+  return [openAction(row.next, acts.open)];
 }

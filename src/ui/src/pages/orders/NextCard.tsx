@@ -14,7 +14,7 @@ import {
   type CustomOrderPage,
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
+import { handedOverNote, nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
@@ -38,10 +38,6 @@ const OPENED: Partial<Record<Does, string>> = {
     "Opened Printify in a new tab. The status moves to In production when Printify reports it approved.",
   track: "Opened the tracking in a new tab.",
 };
-
-function openIn(url: string) {
-  window.open(url, "_blank", "noopener");
-}
 
 function PrimaryAction({
   action,
@@ -107,9 +103,7 @@ export function NextCard({
   function retry() {
     if (retrying) return;
     setRetrying(true);
-    void act(() => client.POST("/api/orders/{receipt}/retry", orderPath(order.receipt))).finally(
-      () => setRetrying(false),
-    );
+    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
   }
 
   const [making, setMaking] = useState(false);
@@ -121,13 +115,12 @@ export function NextCard({
     ).finally(() => setMaking(false));
   }
 
-  function press({ does, message, url }: NextAction) {
+  function press(action: NextAction) {
     if (fromComputer) return setHandedOverOn(title);
-    if (does === "retry") return retry();
-    if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
-    if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);
-    if (does === "track") openIn(trackingUrl(order.receipt, order.parcels));
-    setOpened({ does, on: title });
+    if (action.does === "retry") return retry();
+    const url = nextUrl(action, order.receipt, order.parcels);
+    if (url) window.open(url, "_blank", "noopener");
+    setOpened({ does: action.does, on: title });
   }
 
   const note = opened?.on === title && OPENED[opened.does];
@@ -174,8 +167,7 @@ export function NextCard({
       )}
       {fromComputer && handedOver && (
         <p className={DONE}>
-          <CheckIcon weight="bold" aria-hidden="true" />{" "}
-          {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
+          <CheckIcon weight="bold" aria-hidden="true" /> {handedOverNote(primary.label)}
         </p>
       )}
       {note && (
