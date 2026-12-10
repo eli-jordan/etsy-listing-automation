@@ -1,7 +1,6 @@
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
@@ -12,7 +11,7 @@ import type { OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
 import { etsyAppUrl, sendHint } from "../followUps/send";
-import { handedOverNote, printifyApproval, retryOrder } from "./nextPress";
+import { printifyApproval, retryOrder } from "./nextPress";
 
 /** Runs an action the card offers, then refreshes the list or says what went wrong. */
 export type Run = (action: () => Promise<unknown>) => void;
@@ -31,12 +30,12 @@ function openAction(label: string, open: () => void): SwipeAction {
   };
 }
 
-/** The custom order's Next button on a phone, pressed from the list: retry, approve in
- * Printify, or an Etsy send handed over to the computer, exactly as the order page does. */
+/** The custom order's Next button on a phone, pressed from the list: retry or approve in
+ * Printify exactly as the order page does; anything else opens the order. */
 function nextAction(
   action: NonNullable<OrderRow["action"]>,
   row: OrderRow,
-  { run, open, notify }: ListActs,
+  { run, open }: ListActs,
 ): SwipeAction[] {
   if (action.does === "wait") return [];
   if (action.does === "retry")
@@ -62,18 +61,9 @@ function nextAction(
       },
     ];
   }
-  if (action.does === "etsy")
-    return [
-      {
-        label: "Send from your computer",
-        short: "Send",
-        icon: <DesktopIcon weight="bold" />,
-        tone: "ok",
-        onPress: () => notify(handedOverNote(action.label)),
-      },
-    ];
-  // Tracking needs the parcels, which only the order page has; a shipped order is past its
-  // custom phase anyway, so the list never offers it.
+  // A proof, reminder or answer goes out only after the seller has looked at the order, which
+  // the list doesn't show; tracking needs the parcels, which only the order page has (and a
+  // shipped order is past its custom phase anyway). Both open the order.
   return [openAction(action.label, open)];
 }
 

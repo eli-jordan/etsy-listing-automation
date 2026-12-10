@@ -22,12 +22,6 @@ export function nextUrl(
   return null;
 }
 
-/** On a phone an Etsy send waits for the computer, where the Chrome extension fills in the
- * message (interactions, *Phone*): what the button says once pressed. */
-export function handedOverNote(label: string): string {
-  return `Ready on your computer: open this order there and press ${label}. The extension fills in the Etsy message.`;
-}
-
 /** Where **Approve in Printify** goes: on an iPhone the OpenPrintifyOrder shortcut (with the
  * web page as `browser`), on Android Printify's app with the web page as its fallback, else the
  * web page in a new tab. The order page's button and the phone list's swipe both use it. */

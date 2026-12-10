@@ -554,7 +554,7 @@ describe("Orders on a phone", () => {
     );
   });
 
-  it("swipes a proof to send to the hand-over the order page's phone button makes", async () => {
+  it("swipes a proof to send to Open, since the seller looks at a proof before sending it", async () => {
     serveOrders({
       ...LIST,
       orders: [
@@ -565,11 +565,9 @@ describe("Orders on a phone", () => {
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
-    await userEvent.click(screen.getByRole("button", { name: "Send from your computer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Ready on your computer: open this order there and press Send proof for approval.",
-    );
+    expect(screen.getByText("order page")).toBeInTheDocument();
   });
 
   it("swipes an unread reply's card to Happy or Not happy", async () => {

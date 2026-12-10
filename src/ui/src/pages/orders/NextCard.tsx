@@ -14,7 +14,7 @@ import {
   type CustomOrderPage,
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { handedOverNote, nextUrl, retryOrder } from "./nextPress";
+import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
@@ -167,7 +167,8 @@ export function NextCard({
       )}
       {fromComputer && handedOver && (
         <p className={DONE}>
-          <CheckIcon weight="bold" aria-hidden="true" /> {handedOverNote(primary.label)}
+          <CheckIcon weight="bold" aria-hidden="true" />{" "}
+          {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
         </p>
       )}
       {note && (
