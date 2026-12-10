@@ -46,8 +46,13 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
     assert_mobile_page_fits(page)
     # On a phone New listing is behind the head's pinned "⋯".
     page.get_by_role("button", name="More actions").click()
-    page.get_by_role("dialog", name="Listings").get_by_text("New listing").wait_for(state="visible")
+    sheet = page.get_by_role("dialog", name="Listings")
+    sheet.get_by_text("New listing").wait_for(state="visible")
     page.keyboard.press("Escape")
+    # Closing a phone sheet goes back off its history entry a tick later; a goto before that
+    # lands is aborted by it.
+    sheet.wait_for(state="hidden")
+    page.wait_for_function("!(window.history.state && window.history.state.phoneSheet)")
 
     page.goto(f"{origin}/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
