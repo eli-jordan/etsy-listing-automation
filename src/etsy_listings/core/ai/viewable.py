@@ -59,13 +59,20 @@ def _has_transparency(image: Image.Image) -> bool:
     return bool(low < _OPAQUE)
 
 
-def _background_for(rgba: Image.Image) -> tuple[int, int, int]:
-    """Contrast with the artwork's mean luminance, weighted by opacity."""
+def mean_luminance(rgba: Image.Image) -> float | None:
+    """The artwork's mean luminance (0 to 255) weighted by opacity; ``None`` when it is
+    wholly transparent."""
     alpha = rgba.getchannel("A")
     coverage = ImageStat.Stat(alpha).mean[0]
     if coverage == 0:
-        return LIGHT_BACKGROUND
+        return None
     luminance = rgba.convert("L")
     weighted = ImageStat.Stat(Image.composite(luminance, Image.new("L", rgba.size, 0), alpha))
-    mean = weighted.mean[0] * 255 / coverage
-    return LIGHT_BACKGROUND if mean < _DARK_ARTWORK_LUMINANCE else DARK_BACKGROUND
+    return float(weighted.mean[0] * 255 / coverage)
+
+
+def _background_for(rgba: Image.Image) -> tuple[int, int, int]:
+    mean = mean_luminance(rgba)
+    if mean is None or mean < _DARK_ARTWORK_LUMINANCE:
+        return LIGHT_BACKGROUND
+    return DARK_BACKGROUND

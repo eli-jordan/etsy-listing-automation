@@ -252,7 +252,16 @@ APPLY_FAILED = {
 
 def _screens() -> list[Screen]:
     return [
-        Screen("dashboard", "/", {"hover-nav": _hover("nav a"), "focus": _focus_by_tab(3)}),
+        Screen(
+            "dashboard",
+            "/",
+            {
+                "hover-nav": _hover("nav a"),
+                "focus": _focus_by_tab(3),
+                # A phone's tab bar keeps the rarer pages behind More.
+                "more-tab": _click("button", "More"),
+            },
+        ),
         Screen(
             "dashboard-home-screen",
             "/",
@@ -277,7 +286,8 @@ def _screens() -> list[Screen]:
             {
                 "hover-row": _hover("table.listings tbody tr"),
                 "hover-button": _hover(".btn-primary"),
-                "row-sheet": _click("button", "More actions for", exact=False),
+                "filters": _click("button", "Filters"),
+                "more": _click("button", "More actions"),
                 "hover-card": _hover(".listing-hover"),
                 "hover-status": _hover(".status-tag:visible"),
             },
@@ -373,6 +383,7 @@ def _screens() -> list[Screen]:
                 ),
                 "hover-row": _hover(".co-row"),
                 "stage-tip": _hover(".stage-chain__node"),
+                "filters": _click("button", "Filters", exact=False),
             },
         ),
         Screen("order-pick", f"/orders/{orders.PICK}"),
@@ -384,9 +395,7 @@ def _screens() -> list[Screen]:
                 "design-tool": _click("button", "Edit design"),
                 "stage-tip": _hover(".stage-chain__node"),
                 "not-right": _click("button", "Not right?"),
-                # A phone keeps the timeline in a sheet.
-                "timeline": _press(".ox-tl-open"),
-                "timeline-not-right": _then(_press(".ox-tl-open"), _click("button", "Not right?")),
+                "more": _click("button", "More actions"),
             },
         ),
         Screen("order-blocked", f"/orders/{orders.BLOCKED}"),
@@ -398,7 +407,7 @@ def _screens() -> list[Screen]:
             "/batches",
             {
                 "hover-row": _hover("table.listings tbody tr"),
-                "row-sheet": _click("button", "More actions for", exact=False),
+                "filters": _click("button", "Filters"),
             },
         ),
         Screen("batch-new", "/batches/new", {"refused": _refuse_drop}),
@@ -418,6 +427,7 @@ def _screens() -> list[Screen]:
             {
                 "hover-review": _hover("td button"),
                 "hover-delete": _hover('button:has-text("Delete batch record")'),
+                "more": _click("button", "More actions"),
             },
         ),
         Screen("batch-add", f"/batches/{SEEDED.batch}/add"),

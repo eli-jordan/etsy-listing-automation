@@ -7,9 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 
-import numpy as np
 from PIL import Image
 
+from etsy_listings.core.ai.viewable import mean_luminance
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -18,9 +18,9 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 Backdrop = Literal["light", "dark"]
 
-LIGHT_BELOW = 0.42
-"""Mean luminance (0 black to 1 white) of a design's visible pixels under which it reads
-better on a light backdrop."""
+LIGHT_BELOW = 0.42 * 255
+"""Mean luminance of a design's visible pixels under which it reads better on a light
+backdrop."""
 
 SAMPLE_EDGE = 32
 """The design is measured from a copy this many px square."""
@@ -34,9 +34,6 @@ _MEASURING: set[tuple[str | int, ...]] = set()
 _MEASURER = ThreadPoolExecutor(max_workers=1, thread_name_prefix="design-backdrop")
 """A design is measured once, off the request: a print file can be 100M pixels, and a
 shop's first list would otherwise wait on every one of them."""
-
-# Rec. 709 luma weights for R, G and B.
-_LUMA = np.array([0.2126, 0.7152, 0.0722])
 
 
 def design_backdrop(workspace: Workspace, path: Path) -> Backdrop | None:
@@ -84,9 +81,5 @@ def wait_for_measuring() -> None:
 def measure_backdrop(path: Path) -> Backdrop:
     with Image.open(path) as image:
         small = image.convert("RGBA").resize((SAMPLE_EDGE, SAMPLE_EDGE))
-    pixels = np.asarray(small, dtype=np.float64) / 255
-    alpha = pixels[..., 3]
-    if alpha.sum() == 0:
-        return "dark"
-    luma = (pixels[..., :3] @ _LUMA * alpha).sum() / alpha.sum()
-    return "light" if luma < LIGHT_BELOW else "dark"
+    luma = mean_luminance(small)
+    return "light" if luma is not None and luma < LIGHT_BELOW else "dark"
