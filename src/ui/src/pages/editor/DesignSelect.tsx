@@ -5,6 +5,7 @@ import { designLibraryQuery, NO_DESIGNS, testDesignsQuery } from "../../api/quer
 import { queryClient, useData } from "../../shell/query";
 import type { DesignSummary } from "../../types";
 import { type PreviewDesign, samePreview } from "./previewDesign";
+import { ROW, ROW_CHANGE, ROW_NAME, ROW_TEXT, SELECT } from "./designRow";
 
 interface Props {
   preview: PreviewDesign;
@@ -48,8 +49,8 @@ export function DesignSelect({ preview, onPreview }: Props) {
   const isOn = (candidate: PreviewDesign) => samePreview(candidate, preview);
 
   return (
-    <div className="design-select">
-      <div className="design-row">
+    <div className={SELECT}>
+      <div className={ROW}>
         <img
           className="design-thumb"
           src={
@@ -60,15 +61,15 @@ export function DesignSelect({ preview, onPreview }: Props) {
           alt=""
           loading="lazy"
         />
-        <div className="design-row__text">
-          <div className="design-row__name">Preview design: {label}</div>
+        <div className={ROW_TEXT}>
+          <div className={ROW_NAME}>Preview design: {label}</div>
           <div className="text-xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere]">
             Only for previewing this template — each listing in a batch gets its own design
           </div>
         </div>
         <button
           type="button"
-          className="design-row__change"
+          className={`${ROW_CHANGE} ml-auto`}
           aria-label="Change preview design"
           aria-expanded={picking}
           onClick={() => setPicking((open) => !open)}

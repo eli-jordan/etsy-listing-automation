@@ -80,7 +80,7 @@ export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: num
         onClick={() => setOpen((current) => !current)}
       >
         <span
-          className="page-head__dot phone-landscape:[.page-head--editor_&]:inline-block phone-landscape:[.page-head--editor_&]:mr-[5px]"
+          className="size-[6px] flex-none rounded-pill bg-accent-2 phone-landscape:[.page-head--editor_&]:inline-block phone-landscape:[.page-head--editor_&]:mr-[5px]"
           aria-hidden="true"
         />
         <SavedAgo savedAt={savedAt} />
