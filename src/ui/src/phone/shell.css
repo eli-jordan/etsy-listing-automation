@@ -6,7 +6,20 @@
    hides the bar: its way out is Back, pinned top left over the page, with
    its ⋯ menu pinned top right.
 
-   Everything here is inside the phone query; see phone/usePhone.ts. */
+   Everything but the glass tokens is inside the phone query; see phone/usePhone.ts. */
+
+:root {
+  /* The glass recipe on the app's cream page (the `glass` utility): a milky
+     fill, a blur that picks up the colour underneath, a bright rim on top
+     and a soft drop shadow so it floats. */
+  --glass-fill: color-mix(in srgb, #fff 46%, transparent);
+  --glass-fill-strong: color-mix(in srgb, #fff 72%, transparent);
+  --glass-blur: blur(18px) saturate(1.8);
+  --glass-rim:
+    inset 0 1px 0 rgb(255 255 255 / 85%), inset 0 -1px 0 rgb(32 30 29 / 5%),
+    inset 0 0 0 1px rgb(255 255 255 / 35%);
+  --glass-drop: 0 10px 30px rgb(32 30 29 / 16%), 0 1px 3px rgb(32 30 29 / 10%);
+}
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   :root {
@@ -17,17 +30,6 @@
     --phone-pin-top: calc(12px + env(safe-area-inset-top, 0px));
     --phone-pin-left: 12px;
     --phone-pin-right: 12px;
-
-    /* The glass recipe on the app's cream page (the `glass` utility): a milky
-       fill, a blur that picks up the colour underneath, a bright rim on top
-       and a soft drop shadow so it floats. */
-    --glass-fill: color-mix(in srgb, #fff 46%, transparent);
-    --glass-fill-strong: color-mix(in srgb, #fff 72%, transparent);
-    --glass-blur: blur(18px) saturate(1.8);
-    --glass-rim:
-      inset 0 1px 0 rgb(255 255 255 / 85%), inset 0 -1px 0 rgb(32 30 29 / 5%),
-      inset 0 0 0 1px rgb(255 255 255 / 35%);
-    --glass-drop: 0 10px 30px rgb(32 30 29 / 16%), 0 1px 3px rgb(32 30 29 / 10%);
   }
 
   .shell {

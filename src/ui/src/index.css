@@ -666,30 +666,6 @@ fieldset label {
   min-height: 100vh;
 }
 
-/* — buyer simulator banner — */
-.sim-banner {
-  position: sticky;
-  top: 0;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-accent-2-700) 35%, transparent);
-  background: color-mix(in srgb, var(--color-accent-2-500) 14%, var(--color-bg));
-  color: var(--color-accent-2-800);
-  font-size: var(--text-md);
-}
-.sim-banner > span {
-  flex: 1;
-  min-width: 0;
-}
-.sim-banner__link {
-  color: var(--color-accent-2-800);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 /* — sidebar — */
 .sidebar {
   width: var(--shell-sidebar-width);

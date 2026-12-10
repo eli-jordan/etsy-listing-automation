@@ -111,7 +111,10 @@ export function ItemStage({ row }: { row: FollowUpRow }) {
                 />
                 <figcaption className={CAPTION}>
                   {item.listing ? (
-                    <Link className={LINK} to={`/listings/${encodeURIComponent(item.listing)}`}>
+                    <Link
+                      className={`${LINK} whitespace-normal [overflow-wrap:anywhere]`}
+                      to={`/listings/${encodeURIComponent(item.listing)}`}
+                    >
                       <strong>{item.title}</strong>
                     </Link>
                   ) : (
