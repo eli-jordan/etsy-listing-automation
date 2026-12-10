@@ -5,8 +5,21 @@ import { $api, apiQuery } from "../api/client";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
+import { Fab } from "./phoneLists/Fab";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
+import {
+  CHIPS,
+  chip,
+  LIST,
+  ROW,
+  ROW_MAIN,
+  ROW_NAME,
+  ROW_SUB,
+  ROW_TEXT,
+  SEARCH,
+  TOOLBAR,
+} from "./phoneLists/styles";
 import { useData } from "../shell/query";
 
 type Filter = "all" | BatchStatus;
@@ -144,17 +157,17 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
 
 function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
   return (
-    <ul className="m-list" aria-label="Batches">
+    <ul className={LIST} aria-label="Batches">
       {rows.map((entry) => (
-        <li key={`${entry.kind}-${entry.id}`} className="m-row">
-          <Link className="m-row__main m-row__main--stack" to={destination(entry)}>
-            <span className="m-row__text">
-              <span className="m-row__top">
-                <span className="m-row__name">{entry.label}</span>
+        <li key={`${entry.kind}-${entry.id}`} className={ROW}>
+          <Link className={`${ROW_MAIN} after:chevron`} to={destination(entry)}>
+            <span className={ROW_TEXT}>
+              <span className="flex items-start justify-between gap-2">
+                <span className={ROW_NAME}>{entry.label}</span>
                 <BatchStatusTag status={entry.status} />
               </span>
               <Failures entry={entry} />
-              <span className="m-row__sub">
+              <span className={ROW_SUB}>
                 {entry.listing_template} · {size(entry)} · {created(entry.created_at)}
               </span>
             </span>
@@ -169,10 +182,10 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
  * card still filters; this chip names that template and clears it. */
 function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
   return (
-    <div className="m-chips">
+    <div className={CHIPS}>
       <button
         type="button"
-        className="m-chip m-chip--on"
+        className={chip(true)}
         aria-label={`Clear template ${template}`}
         onClick={onClear}
       >
@@ -285,9 +298,9 @@ export function BatchesPage() {
 
       {entries !== null && !empty && (
         <>
-          <div className="toolbar">
+          <div className={TOOLBAR}>
             <input
-              className="input toolbar__search"
+              className={SEARCH}
               type="text"
               placeholder="Search batches…"
               value={filters.query}
@@ -318,14 +331,7 @@ export function BatchesPage() {
       )}
 
       {floatingNew && !empty && (
-        <button
-          type="button"
-          className={fabHidden ? "m-fab m-fab--hidden" : "m-fab"}
-          aria-label="New batch"
-          onClick={() => navigate("/batches/new")}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        <Fab label="New batch" hidden={fabHidden} onClick={() => navigate("/batches/new")} />
       )}
     </>
   );

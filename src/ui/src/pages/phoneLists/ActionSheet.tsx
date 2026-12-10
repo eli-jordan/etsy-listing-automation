@@ -19,7 +19,12 @@ export function ActionSheet({
   onClose: () => void;
 }) {
   return (
-    <PhoneSheet title={title} onClose={onClose} done={false} className="m-sheet">
+    <PhoneSheet
+      title={title}
+      onClose={onClose}
+      done={false}
+      className="m-sheet [&_.phone-sheet\_\_head]:justify-center [&_.phone-sheet\_\_head]:mb-3 [&_.phone-sheet\_\_title]:m-0 [&_.phone-sheet\_\_title]:font-body [&_.phone-sheet\_\_title]:text-base [&_.phone-sheet\_\_title]:font-semibold [&_.phone-sheet\_\_title]:text-center [&_.phone-sheet\_\_title]:[overflow-wrap:anywhere] [&_.phone-sheet\_\_title]:text-ink-muted"
+    >
       <div className="m-sheet__actions flex flex-col overflow-hidden rounded-md border border-divider [&>*+*]:[border-top:1px_solid_var(--color-divider)]">
         {actions.map((action) =>
           action.kind === "link" ? (

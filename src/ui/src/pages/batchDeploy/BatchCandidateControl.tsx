@@ -49,10 +49,10 @@ function PhoneBatchCandidateControl({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="batch-candidate-control">
+    <div className="batch-candidate-control flex w-full gap-2 phone-landscape:w-auto">
       <button
         type="button"
-        className="btn btn-primary batch-candidate-control__button"
+        className={`btn btn-primary batch-candidate-control__button min-h-[44px] ${description === "" ? "w-full phone-landscape:w-auto" : "flex-[1_1_auto] w-auto min-w-0"}`}
         disabled={disabled}
         onClick={onDeploy}
       >
@@ -62,7 +62,7 @@ function PhoneBatchCandidateControl({
       {description !== "" && (
         <button
           type="button"
-          className="btn btn-secondary m-candidates"
+          className="btn btn-secondary flex-none min-h-[44px] py-0 px-3 [&_.batch-candidate-control\_\_counts]:pl-0 [&_.batch-candidate-control\_\_counts]:[border-left:0] [&_.tag]:text-sm"
           aria-label={`Candidate changes: ${description}`}
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -73,7 +73,7 @@ function PhoneBatchCandidateControl({
       )}
       {open && (
         <PhoneSheet title="Candidate changes" onClose={() => setOpen(false)}>
-          <div className="batch-candidate-popover m-candidates__sheet">
+          <div className="batch-candidate-popover static w-auto p-0 [border:0] [background:none] [box-shadow:none] [&_strong]:text-md [&_.batch-candidate-popover\_\_group_span]:text-md [&_p]:text-md">
             <CandidateGroup label="Add" names={names.add} />
             <CandidateGroup label="Edit" names={names.edit} />
             <CandidateGroup label="Remove" names={names.remove} />

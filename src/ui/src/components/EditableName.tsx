@@ -73,7 +73,12 @@ export function EditableName({
         }}
       >
         {value}
-        {isPhone && <span className="editable-name__pencil" aria-hidden="true" />}
+        {isPhone && (
+          <span
+            className="inline-block size-[14px] ml-[8px] align-[0.05em] bg-ink-45 pencil-mask"
+            aria-hidden="true"
+          />
+        )}
       </Title>
     );
   }
