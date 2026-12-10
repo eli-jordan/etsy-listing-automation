@@ -33,7 +33,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - An on/off setting is `<Switch>` (children for a visible label, `unavailable` to explain instead of toggling); it grows to a finger's size on a phone. A checkbox stays for consent and multi-pick lists.
 - A small rounded value is `<Chip>`: static, a filter or toggle (`on`, filled while on), or removable (`onRemove`). Several sit in a `.chips` row.
 - Nothing to show is `<EmptyState>` (one muted line, or with `title` a heading block and an action); a missing picture is `<EmptyThumb>`; waiting is `<LoadingLine>`.
-- Where a save stands is `<SaveState status>` (unsaved with a note, saving, saved with a note, or the failure as an alert with Retry); the phone's admin toast places it.
+- Where a save stands is `<SaveState status>` (pending with a message, saving, saved with how long ago or a note, or the failure as an alert with Retry; `file` names where it saved); the phone's admin toast places it.
 - A choice of a few options is `<Segmented>` (a radio group, or `tabs` when it swaps a panel); the views of a page are `<Tabs>`, underlined over a divider. The editor's section tabs are `<Tabs className="tabs">`.
 - A dropdown is `<Menu>` with `<MenuItem>`/`<MenuLink>` rows, closed by `useMenuDismiss` (a press outside or Escape); a hover card is `<Tip>`, or `.tip` on a block element. Callers only place them.
 - A modal is `<Dialog title onClose>` (or `labelledBy` for its own heading; `onClose={null}` while work runs); its keys are `useModal`: Escape closes the newest one only and Tab stays inside. A confirm is `<ConfirmDialog>`, Cancel first, `danger` for what cannot be undone.
