@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
@@ -9,7 +8,8 @@ import { StackPlusIcon } from "@phosphor-icons/react/dist/csr/StackPlus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
-import { setReviewed, type ListingBatch } from "../../api/batches";
+import { rowPath, type ListingBatch } from "../../api/batches";
+import { client, dataOf } from "../../api/client";
 import { deleteListing } from "../../api/listings";
 import { ActionDivider, ActionLink } from "../../components/ActionLink";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -27,29 +27,6 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "../listingLifecycle";
-
-export function BackToBatch({
-  batch,
-  member,
-  onBack,
-}: {
-  batch: string;
-  member: ListingBatch | null;
-  onBack: (batch: string) => void;
-}) {
-  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
-  return (
-    <button
-      type="button"
-      className="back-crumb"
-      title={`Back to batch${label}`}
-      onClick={() => onBack(batch)}
-    >
-      <ArrowLeftIcon aria-hidden="true" />
-      Back to batch
-    </button>
-  );
-}
 
 const GESTURES: Record<Exclude<Gesture, "delete">, { label: string; icon: ReactNode }> = {
   cancel: {
@@ -174,6 +151,7 @@ export function ListingActions({
           <ConfirmDialog
             title={deleteTitle(detail)}
             confirmLabel={deleteLabel(detail)}
+            danger
             details={deleteDetails(detail)}
             onConfirm={() => void confirmDelete()}
             onCancel={() => setConfirming(false)}
@@ -191,7 +169,12 @@ function useReview(
 ) {
   return (next: boolean) => {
     if (member === null) return;
-    setReviewed(member.batch_id, member.row_id, next)
+    dataOf(
+      client.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
+        ...rowPath(member.batch_id, member.row_id),
+        body: { reviewed: next },
+      }),
+    )
       .then((batch) => {
         setError("");
         const row = batch.rows.find((r) => r.id === member.row_id);
@@ -215,11 +198,7 @@ export function ReviewButton({
     <>
       <button
         type="button"
-        className={
-          member.reviewed
-            ? "btn btn-secondary review-btn review-btn--done"
-            : "btn btn-secondary review-btn"
-        }
+        className={`btn btn-secondary review-btn inline-flex items-center justify-center gap-[6px] whitespace-nowrap [&_svg]:flex-none [&_svg]:size-[18px] ${member.reviewed ? "text-accent-2-700" : ""}`}
         aria-label={label}
         aria-pressed={member.reviewed}
         title={reviewTitle(member)}
@@ -227,7 +206,7 @@ export function ReviewButton({
         onClick={() => review(!member.reviewed)}
       >
         <CheckCircleIcon weight={member.reviewed ? "fill" : "regular"} aria-hidden="true" />
-        <span className="review-btn__label">{label}</span>
+        <span className="phone-landscape:hidden">{label}</span>
       </button>
       {error && <HeadAlert>{error}</HeadAlert>}
     </>
@@ -249,7 +228,7 @@ function OpenInLinks({
     <>
       {etsyListingId !== null && etsyListingId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={etsyListingUrl(etsyListingId)}
           target="_blank"
           rel="noreferrer"
@@ -260,7 +239,7 @@ function OpenInLinks({
       )}
       {printifyProductId !== null && printifyProductId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={printifyProductUrl(printifyProductId)}
           target="_blank"
           rel="noreferrer"

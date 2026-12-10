@@ -5,27 +5,31 @@ import { StatusTag } from "./StatusTag";
 
 /** Decorative: the row's name beside it is what a screen reader reads. */
 export function DesignThumb({ design }: { design: string | null }) {
-  if (design === null) return <span className="listing-thumb listing-thumb--empty" />;
+  if (design === null)
+    return (
+      <span className="listing-thumb block [background:linear-gradient(135deg,var(--color-neutral-200),var(--color-neutral-300))]" />
+    );
   return (
     <img className="listing-thumb" src={listingDesignThumbnailUrl(design)} alt="" loading="lazy" />
   );
 }
 
-/** Shown by CSS on hover (`.listing-hover:hover .listing-popup`). */
+/** Shown on the row's hover or focus, with nothing to fetch: it shows what the row already has.
+ * A touch screen has no hover to wait for, so a tap would flash it: the phone hides it. */
 function ListingCard({ listing }: { listing: ListingSummary }) {
   return (
-    <span className="listing-popup">
+    <span className="listing-popup pointer-events-none invisible absolute top-[calc(100%+8px)] left-0 z-20 flex w-[220px] cursor-default flex-col rounded-md border border-divider bg-neutral-100 p-3 opacity-0 [box-shadow:var(--shadow-md)] [transform:translateY(-4px)] [transition:opacity_0.12s_ease,transform_0.12s_ease] group-focus-within/card:pointer-events-auto group-focus-within/card:visible group-focus-within/card:opacity-100 group-focus-within/card:[transform:translateY(0)] group-hover/card:pointer-events-auto group-hover/card:visible group-hover/card:opacity-100 group-hover/card:[transform:translateY(0)] phone:hidden">
       {listing.design !== null && (
         <img
-          className="listing-popup__thumb"
+          className="w-full h-[100px] object-contain rounded-sm mb-2 bg-neutral-200"
           src={listingDesignThumbnailUrl(listing.design)}
           alt=""
           loading="lazy"
         />
       )}
-      <span className="listing-popup__name">{listing.name}</span>
-      <span className="listing-popup__garment">{listing.garment_profile}</span>
-      <span className="listing-popup__meta">
+      <span className="font-bold text-md mb-[2px]">{listing.name}</span>
+      <span className="text-xs text-ink-soft mb-[8px]">{listing.garment_profile}</span>
+      <span className="flex items-center justify-between text-xs text-ink-soft">
         <StatusTag status={listing.status} />
         <span>
           {listing.colour_count} {listing.colour_count === 1 ? "colour" : "colours"}
@@ -45,7 +49,7 @@ export function ListingHover({
   children: ReactNode;
 }) {
   return (
-    <span className="listing-hover">
+    <span className="listing-hover group/card relative inline-flex cursor-pointer items-center gap-[10px] [&:hover_.listing-row\_\_link]:text-accent-700">
       {listing !== null ? <DesignThumb design={listing.design} /> : thumb}
       {children}
       {listing !== null && <ListingCard listing={listing} />}

@@ -3,6 +3,9 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 import { ZoomImage } from "../../../components/ZoomImage";
+import { errorMessage } from "../../../errors";
+import { DROP, FIELD, LABEL, OVER, VAR } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
@@ -36,7 +39,7 @@ export function StyleReference({
       onChange(await uploadStyleReference(listing, file));
       setVersion((v) => v + 1);
     } catch (exc) {
-      setError(exc instanceof Error ? exc.message : "The upload failed");
+      setError(errorMessage(exc, "The upload failed"));
     } finally {
       setBusy(false);
     }
@@ -79,8 +82,8 @@ export function StyleReference({
   };
 
   return (
-    <div className={over ? "le-ref le-ref--sm le-ref--over" : "le-ref le-ref--sm"} {...dropTarget}>
-      <span className="le-label">Style reference</span>
+    <div className={over ? OVER : undefined} {...dropTarget}>
+      <span className={LABEL}>Style reference</span>
       <input
         ref={input}
         type="file"
@@ -93,16 +96,16 @@ export function StyleReference({
         }}
       />
       {value !== null && named ? (
-        <div className="le-ref__filled">
+        <div className="flex items-start gap-3 [&_img]:h-[84px] [&_img]:w-[84px] [&_img]:flex-none [&_img]:rounded-sm [&_img]:bg-[#fd01fc] [&_img]:object-contain">
           <ZoomImage full={styleReferenceUrl(listing, value, version)} label="the style reference">
             <img src={styleReferenceUrl(listing, value, version)} alt="Style reference" />
           </ZoomImage>
-          <div className="le-ref__side">
-            <span className="le-ref__file">{value.split("/").pop()}</span>
-            <span className="le-help">
+          <div className="flex min-w-0 flex-col gap-[6px]">
+            <span className="text-md font-semibold">{value.split("/").pop()}</span>
+            <span className="hint block">
               No lettering in the image. Describe lettering in the brief.
             </span>
-            <div className="le-ref__btns">
+            <div className="flex flex-wrap gap-[6px]">
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -120,7 +123,7 @@ export function StyleReference({
       ) : (
         <button
           type="button"
-          className="le-drop"
+          className={`${DROP} p-4`}
           disabled={!named || busy}
           onClick={() => input.current?.click()}
         >
@@ -133,11 +136,7 @@ export function StyleReference({
           </span>
         </button>
       )}
-      {error && (
-        <p className="le-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
     </div>
   );
 }
@@ -152,21 +151,21 @@ export function BriefField({
   onBlur: () => void;
 }) {
   return (
-    <div className="field le-field">
+    <div className={FIELD}>
       <label htmlFor="le-brief">Style brief</label>
       <textarea
         id="le-brief"
-        className="input le-brief"
+        className="input resize-y"
         rows={5}
         value={value}
         spellCheck={false}
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
       />
-      <span className="le-help">
-        Describe how this style looks. Use <code className="le-var">{"{subject}"}</code> for
-        what&apos;s in the buyer&apos;s photo and <code className="le-var">{"{name}"}</code> for
-        their text.
+      <span className="hint block">
+        Describe how this style looks. Use <code className={VAR}>{"{subject}"}</code> for
+        what&apos;s in the buyer&apos;s photo and <code className={VAR}>{"{name}"}</code> for their
+        text.
       </span>
     </div>
   );

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import * as preparation from "../api/preparation";
 import { PREVIEW_DEBOUNCE_MS } from "../hooks/usePreview";
 import { BOX, MARIGOLD, READY, SINGLE } from "../test/marigold";
@@ -10,7 +11,7 @@ import type { Renderer, TemplateConfigState } from "../types";
 import { MarigoldEditor } from "./MarigoldEditor";
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
+  fakeCalibrator().listDesigns.mockResolvedValue([]);
   vi.spyOn(preparation, "getMaskHistory").mockResolvedValue({
     checksum: "mask",
     undo_count: 0,
@@ -214,7 +215,7 @@ describe("MarigoldEditor", () => {
     expect(screen.queryByText(/Main photo/)).not.toBeInTheDocument();
     expect(screen.getByAltText("Rendered preview")).toHaveAttribute(
       "src",
-      "/api/templates/tee/photo?colour=black",
+      "/api/files/templates/tee/black",
     );
     fireEvent.change(screen.getByRole("combobox", { name: "Colour" }), {
       target: { value: "white" },
@@ -229,7 +230,7 @@ describe("MarigoldEditor", () => {
     );
     expect(screen.getByAltText("Rendered preview")).toHaveAttribute(
       "src",
-      "/api/templates/tee/photo?colour=white",
+      "/api/files/templates/tee/white",
     );
     expect(view.config()).toEqual(config);
     expect(view.edits()).toEqual([]);

@@ -193,7 +193,7 @@ def test_a_requested_rewrite_takes_an_order_s_photos_out_of_every_snapshot(
     """The retention job's patterns name the order's folders relative to the workspace, so they
     match in snapshots taken before the workspace moved (customizable designs technical design,
     *Retention and backups*), and named from ``.state/`` so they match an order's files on
-    either side of their move there (``records_move.record_name``). The order's record
+    either side of their move there (``retention.record_name``). The order's record
     stays."""
     order = workspace.orders_dir() / "4630158848"
     (order / "photo").mkdir(parents=True)

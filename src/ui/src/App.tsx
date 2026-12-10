@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { listTemplates } from "./api/calibrator";
+import { templatesQuery } from "./api/queries";
 import { EditableName } from "./components/EditableName";
 import { useTemplateRename, type TemplateRename } from "./hooks/useTemplateRename";
 import type { Preparation, Runtime } from "./api/preparation";
@@ -8,11 +8,12 @@ import { KindPicker } from "./components/KindPicker";
 import { LabelsBar } from "./components/LabelsBar";
 import { PositionedListingsNote } from "./components/PositionedListingsNote";
 import { preparationLabel, marigoldMapsReady } from "./components/preparationLabel";
+import { STATUS_CHIP } from "./components/preparationPresentation";
 import { RendererPanel } from "./components/RendererPanel";
 import { TemplateRail } from "./components/TemplateRail";
 import { TemplateSheet, TemplateSwitcher } from "./components/TemplateSwitcher";
 import { ColourMatrixEditor } from "./editors/ColourMatrixEditor";
-import { MARIGOLD_DEFAULTS } from "./editors/marigoldDefaults";
+import { MARIGOLD_DEFAULTS, PHOTO_WARP_DEFAULTS } from "./editors/rendererDefaults";
 import { MarigoldEditor } from "./editors/MarigoldEditor";
 import { MultipleEditor } from "./editors/MultipleEditor";
 import { SingleEditor } from "./editors/SingleEditor";
@@ -21,11 +22,11 @@ import { useTemplateReadiness } from "./hooks/useTemplateReadiness";
 import {
   useTemplateSession,
   type TemplateLoad,
-  type TemplateSaveState,
   type TemplateSession,
 } from "./hooks/useTemplateSession";
-import { SavedAgo } from "./pages/editor/SavedAgo";
+import { SaveState, type SaveStatus } from "./components/ui/SaveState";
 import { useIsPhone } from "./phone/usePhone";
+import { queryClient, useData } from "./shell/query";
 import type {
   PhotoSpace,
   Renderer,
@@ -33,6 +34,7 @@ import type {
   TemplateKind,
   TemplateSummary,
 } from "./types";
+import { EmptyState, LoadingLine } from "./components/ui/EmptyState";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -42,13 +44,18 @@ const KIND_LABELS: Record<TemplateKind, string> = {
 
 type CatalogState = "loading" | "ready" | "error";
 
-const PHOTO_WARP_DEFAULTS: Renderer = {
-  type: "photo-warp",
-  config: {
-    displace: { enabled: false, strength: 0 },
-    shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-  },
-};
+const NO_TEMPLATES: TemplateSummary[] = [];
+
+function catalogStateOf({
+  data,
+  error,
+}: {
+  data: TemplateSummary[] | undefined;
+  error: Error | null;
+}): CatalogState {
+  if (error) return "error";
+  return data ? "ready" : "loading";
+}
 
 function initialRendererFor(
   type: Renderer["type"],
@@ -69,8 +76,8 @@ function runtimeLimits(runtime: Runtime | null) {
 }
 
 function marigoldStatusClass(preparing: boolean, preparation: Preparation | null): string {
-  if (!preparing && marigoldMapsReady(preparation?.maps)) return " mg-status--ready";
-  return preparation?.latest_job?.phase === "failed" ? " mg-status--failed" : "";
+  if (!preparing && marigoldMapsReady(preparation?.maps)) return STATUS_CHIP.ready;
+  return preparation?.latest_job?.phase === "failed" ? STATUS_CHIP.failed : STATUS_CHIP.working;
 }
 
 function crumbSummary(selected: TemplateSummary, config: TemplateConfigState | null): string {
@@ -80,6 +87,11 @@ function crumbSummary(selected: TemplateSummary, config: TemplateConfigState | n
   const colours = selected.colours.length;
   return `${kindLabel ?? "Unknown"} · ${colours} colour${colours === 1 ? "" : "s"}`;
 }
+
+const META = "text-md text-ink-soft";
+
+/** `app__header`: the Marigold screenshots find the header by it. */
+const HEADER = "app__header flex flex-wrap border-b border-b-divider";
 
 function StatusChip({
   selected,
@@ -93,7 +105,7 @@ function StatusChip({
   statusClass: string;
 }) {
   if (config?.renderer.type === "marigold") {
-    return <span className={"tag mg-status" + statusClass}>{preparationStatus}</span>;
+    return <span className={statusClass}>{preparationStatus}</span>;
   }
   if (!config) return null;
   return (
@@ -118,7 +130,7 @@ function TemplateCrumb({
 }) {
   return (
     <>
-      <span className="app__crumb-sep">/</span>
+      <span className="text-ink-faint">/</span>
       <EditableName
         value={selected.name}
         onCommit={(next) => void rename.commit(next)}
@@ -126,8 +138,8 @@ function TemplateCrumb({
         busy={rename.busy}
         label="Template name"
         as="span"
-        titleClassName="app__crumb"
-        inputClassName="app__crumb-name"
+        titleClassName="app__crumb text-base font-semibold"
+        inputClassName="min-w-[20ch] px-[8px] py-[2px] text-base font-semibold"
       />
       <StatusChip
         selected={selected}
@@ -135,9 +147,9 @@ function TemplateCrumb({
         preparationStatus={preparationStatus}
         statusClass={statusClass}
       />
-      <span className="app__meta">{crumbSummary(selected, config)}</span>
+      <span className={META}>{crumbSummary(selected, config)}</span>
       {rename.note && (
-        <span className="app__meta" role="status">
+        <span className={META} role="status">
           {rename.note}
         </span>
       )}
@@ -145,27 +157,29 @@ function TemplateCrumb({
   );
 }
 
-function SaveStatus({
+/** The template's save indicator; a conflict shows its message beside the Reload button. */
+function TemplateSave({
   save,
   load,
   catalogState,
 }: {
-  save: TemplateSaveState;
+  save: SaveStatus;
   load: TemplateLoad;
   catalogState: CatalogState;
-}): ReactNode {
-  if (save.kind === "saved") {
-    return (
-      <span className="page-head__saved">
-        <span className="page-head__dot" aria-hidden="true" />
-        <SavedAgo savedAt={save.savedAt} />
-      </span>
-    );
-  }
-  if (save.kind === "saving") return "Saving…";
-  if (save.kind === "failed" || save.kind === "conflict") return save.message;
-  if (load === "error") return "failed to load template config";
-  return catalogState === "error" ? "failed to load templates" : "";
+}) {
+  return <SaveState status={templateStatus(save, load, catalogState)} />;
+}
+
+function templateStatus(
+  save: SaveStatus,
+  load: TemplateLoad,
+  catalogState: CatalogState,
+): SaveStatus {
+  if (save.kind === "conflict") return { kind: "error", message: save.message };
+  if (save.kind !== "idle") return save;
+  if (load === "error") return { kind: "error", message: "failed to load template config" };
+  if (catalogState === "error") return { kind: "error", message: "failed to load templates" };
+  return save;
 }
 
 interface ChipState {
@@ -197,7 +211,7 @@ function PhoneHeader({
   rename,
 }: HeaderProps & { selected: TemplateSummary }) {
   return (
-    <header className="app__header app__header--phone">
+    <header className={`${HEADER} mb-3 flex-col items-stretch gap-1 pb-2 phone-landscape:m-0`}>
       <TemplateSwitcher
         names={names}
         selected={selected.name}
@@ -206,15 +220,17 @@ function PhoneHeader({
         statusChip={<StatusChip selected={selected} {...chip} />}
         contentsAndSaveState={
           <>
-            <span className="app__meta">{crumbSummary(selected, chip.config)}</span>
-            <span className="app__status" role="status">
-              <SaveStatus save={session.save} load={session.load} catalogState={catalogState} />
+            <span className="m-0 min-h-0 text-sm text-ink-soft">
+              {crumbSummary(selected, chip.config)}
+            </span>
+            <span className="app__status m-0 min-h-0 text-sm">
+              <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
             </span>
           </>
         }
       />
       {rename.note && (
-        <span className="app__meta" role="status">
+        <span className={META} role="status">
           {rename.note}
         </span>
       )}
@@ -229,13 +245,13 @@ function CalibratorHeader(props: HeaderProps) {
   const { phone, selected, chip, session, catalogState, rename } = props;
   if (phone && selected) return <PhoneHeader {...props} selected={selected} />;
   return (
-    <header className="app__header">
-      <h1 className="app__title">Mockup Templates</h1>
+    <header className={`${HEADER} mb-4 items-baseline gap-3 pb-3`}>
+      <h1 className="text-xl m-0">Mockup Templates</h1>
       {selected && <TemplateCrumb selected={selected} {...chip} rename={rename} />}
 
-      <div className="app__actions">
-        <p className="app__status" role="status">
-          <SaveStatus save={session.save} load={session.load} catalogState={catalogState} />
+      <div className="ml-auto flex items-center gap-2 text-xs [@media(max-width:600px)]:ml-0">
+        <p className="app__status">
+          <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
         </p>
         {session.save.kind === "conflict" && (
           <button onClick={session.reload}>Reload template</button>
@@ -246,17 +262,17 @@ function CalibratorHeader(props: HeaderProps) {
 }
 
 function unsavedLabelsFailure({ save, config, saved }: TemplateSession): string | null {
-  if (save.kind !== "failed" && save.kind !== "conflict") return null;
+  if (save.kind !== "error" && save.kind !== "conflict") return null;
   const waiting = JSON.stringify(config?.labels) !== JSON.stringify(saved?.labels);
   return waiting ? save.message : null;
 }
 
 function CatalogStatus({ catalogState }: { catalogState: CatalogState }) {
-  if (catalogState === "loading") return <p role="status">Loading templates...</p>;
+  if (catalogState === "loading") return <LoadingLine>Loading templates…</LoadingLine>;
   if (catalogState === "error") {
     return <p role="alert">Could not load templates. Reload to try again.</p>;
   }
-  return <p>No templates yet -- add a folder of photos under mockup-templates/.</p>;
+  return <EmptyState>No templates yet: add a folder of photos under mockup-templates/.</EmptyState>;
 }
 
 interface TemplateEditorProps {
@@ -325,47 +341,32 @@ function TemplateEditor({
 export function CalibratorPage() {
   const preparationJobs = usePreparationQueue();
   const rendererCache = useRef<Record<string, Partial<Record<Renderer["type"], Renderer>>>>({});
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [catalogState, setCatalogState] = useState<CatalogState>("loading");
-  const [templateName, setTemplateName] = useState<string | null>(null);
+  const [chosen, setTemplateName] = useState<string | null>(null);
   const [design, setDesign] = useState("bundled-grid");
   const isPhone = useIsPhone();
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
-  const refreshSeq = useRef(0);
-  const refreshTemplates = useCallback(() => {
-    const seq = ++refreshSeq.current;
-    listTemplates()
-      .then((loaded) => {
-        if (seq !== refreshSeq.current) return;
-        setCatalogState("ready");
-        setTemplates(loaded);
-        setTemplateName((current) => current ?? loaded[0]?.name ?? null);
-      })
-      .catch(() => {
-        if (seq !== refreshSeq.current) return;
-        setCatalogState("error");
-      });
-  }, []);
-
-  useEffect(() => {
-    refreshTemplates();
-  }, [refreshTemplates]);
+  const catalog = useData(templatesQuery);
+  const templates = catalog.data ?? NO_TEMPLATES;
+  // The first template until the seller picks one.
+  const templateName = chosen ?? templates[0]?.name ?? null;
+  const { refetch: refreshTemplates } = catalog;
+  const catalogState = catalogStateOf(catalog);
 
   const session = useTemplateSession(templateName, { onCatalogChanged: refreshTemplates });
   const { config, preparation, preparing, save, update: setConfig, reloadPreparation } = session;
   const rename = useTemplateRename(templateName, session.flush, (newName) => {
-    setTemplates((current) =>
+    queryClient.setQueryData(templatesQuery.queryKey, (current = NO_TEMPLATES) =>
       current.map((t) => (t.name === templateName ? { ...t, name: newName } : t)),
     );
     setTemplateName(newName);
-    refreshTemplates();
+    void refreshTemplates();
   });
 
   const mapState = preparation?.maps.state;
   useEffect(() => {
-    if (mapState) refreshTemplates();
+    if (mapState) void refreshTemplates();
   }, [mapState, refreshTemplates]);
 
   const switchRenderer = (type: Renderer["type"]) => {
@@ -456,7 +457,9 @@ export function CalibratorPage() {
     selected?.width && selected.height ? [selected.width, selected.height] : null;
 
   return (
-    <div className={isMarigold ? "app mg-frame mg-app" : "app mg-frame"}>
+    <div
+      className={`app mg-frame min-h-[100vh] max-[600px]:flex-col ${isMarigold ? "mg-app" : ""}`}
+    >
       <CalibratorHeader
         phone={isPhone}
         selected={selected}
@@ -503,7 +506,7 @@ export function CalibratorPage() {
           {templateName && session.load === "ready" && config && (
             <PositionedListingsNote
               templateName={templateName}
-              savedAt={save.kind === "saved" ? save.savedAt : null}
+              savedAt={save.kind === "saved" ? (save.savedAt ?? null) : null}
             />
           )}
           {templateName && session.load === "ready" && config && (

@@ -1,33 +1,22 @@
 """The Customisation tab's samples through the built SPA: **Add sample** saves a pretend
 order and **Generate** runs the design agent over it against the scripted T3 host, whose
-proofs land on the sample. The `capture` journey only writes the Add sample and lightbox
-review screenshots at 1280x800 (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in:
-`uv run pytest -m capture` runs it."""
+proofs land on the sample."""
 
 from __future__ import annotations
 
-import io
-import itertools
-import os
 import threading
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 from PIL import Image
 
-from etsy_listings.core.application.dependencies import ClientFactories
-from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
-from etsy_listings.core.application.orders.design_runs import DesignRuns
-from etsy_listings.core.application.scheduler import TimedJob
-from etsy_listings.core.clients.t3 import T3Client
-from etsy_listings.core.orders.runs import listing_runs, load_run
+from etsy_listings.core.orders.runs import listing_runs
 from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support.browser import open_listing
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.clients import FakeClients
 from tests.support.orders import (
@@ -37,7 +26,16 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
-from tests.support.t3 import LINK, DesignAgent, key_design, turn_finished
+from tests.support.t3 import (
+    LINK,
+    JobAnswer,
+    Turn,
+    design_run_queue,
+    key_design,
+    name_t3_project,
+    nothing_saved,
+    turn_finished,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -80,12 +78,7 @@ def workspace_root(workspace_root: Path) -> Path:
             "proof_mockup": {"template": TEMPLATE},
         },
     )
-    settings = workspace_root / "settings.yaml"
-    document = (
-        (yaml.safe_load(settings.read_text(encoding="utf-8")) or {}) if settings.exists() else {}
-    )
-    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
-    settings.write_bytes(yaml.safe_dump(document).encode())
+    name_t3_project(workspace_root)
     return workspace_root
 
 
@@ -100,8 +93,8 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
     """The design-run queue on a short interval, over a ``t3`` whose samples run saves one
     proof per model for each sample through the agent API, as the skill would."""
 
-    def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
-        def make_samples(run: str) -> Any:
+    def jobs(workspace: Workspace) -> dict[str, JobAnswer]:
+        def make_samples(run: str) -> Turn:
             agent_may_finish.wait(AGENT_WAIT_SECONDS)
             for sample in list_samples(workspace, FIXTURE_LISTING):
                 for model in ("nano-banana-2.1", "gpt-image-2"):
@@ -109,28 +102,15 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
                     add_version(workspace, run, key_design(), said, sample=sample.id)
             return turn_finished({"summary": "Proofs for the sample.", "spend": 0.08})
 
-        def untouched(_run: str) -> Any:
-            """The seeded orders' runs, which this test leaves alone."""
-            return turn_finished({"summary": "Nothing saved."})
+        return {"samples": make_samples, "generate": nothing_saved, "photo-check": nothing_saved}
 
-        jobs = {"samples": make_samples, "generate": untouched, "photo-check": untouched}
-        agent = DesignAgent(workspace, jobs)
-        runs = DesignRuns(
-            workspace,
-            T3Client(agent.host()),
-            delays=lambda: itertools.repeat(0.05),
-            idle_grace=0,
-        )
-        return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
-
-    return {"clients": FakeClients().factories(), "timed_jobs": timed_jobs}
+    return {"clients": FakeClients().factories(), "timed_jobs": design_run_queue(jobs)}
 
 
 def test_a_sample_added_then_generated_shows_its_proofs(
-    page, calibrator_server: str, workspace_root: Path, agent_may_finish: threading.Event
+    page, workspace_root: Path, agent_may_finish: threading.Event
 ) -> None:
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
+    open_listing(page, tab="Customisation")
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("button", name="Add sample").click()
 
@@ -162,106 +142,3 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     assert [proof.model for proof in sample.proofs] == ["nano-banana-2.1", "gpt-image-2"]
     [run] = listing_runs(workspace, FIXTURE_LISTING)
     assert (run.state, run.summary) == ("finished", "Proofs for the sample.")
-
-
-_BOARD_SAMPLES = [
-    ("Frenchie, no name", "", "pet-french-bulldog.jpg", "french-bulldog", None),
-    ("Golden, BISCUIT", "BISCUIT", "pet-golden-retriever.jpg", "golden-retriever", None),
-    (
-        "Calico, SIR WAFFLES",
-        "SIR WAFFLES",
-        "pet-calico-cat.jpg",
-        "calico-cat-waffles",
-        "Stray letters in the corner after 2 tries",
-    ),
-]
-
-
-def _png(name: str) -> bytes:
-    buffer = io.BytesIO()
-    Image.open(PETS / name).save(buffer, "PNG")
-    return buffer.getvalue()
-
-
-def _board_samples(workspace_root: Path) -> None:
-    """The board's three samples, each with a Nano Banana and a GPT Image proof."""
-    workspace = Workspace.discover(root_override=workspace_root)
-    at = datetime.now(UTC)
-    for label, name, photo, _pet, _warning in _BOARD_SAMPLES:
-        samples.save_sample(
-            workspace,
-            FIXTURE_LISTING,
-            sample=None,
-            label=label,
-            answers={"name": name} if name else {},
-            photo=(PETS / photo).read_bytes(),
-            at=at,
-        )
-    run = samples.request_run(workspace, FIXTURE_LISTING, max_spend=None, at=at)
-    for (_label, _name, _photo, pet, warning), sample in zip(
-        _BOARD_SAMPLES, list_samples(workspace, FIXTURE_LISTING), strict=True
-    ):
-        nb = f"design-western-nb-{pet}-v2.webp"
-        designs = {
-            "nano-banana-2.1": nb if (PETS / nb).exists() else f"design-western-gpt-{pet}.webp",
-            "gpt-image-2": f"design-western-gpt-{pet}.webp",
-        }
-        for model, design in designs.items():
-            record = load_run(workspace, run.id)
-            samples.add_proof(
-                workspace,
-                record,
-                sample.id,
-                _png(design),
-                model=model,
-                verdict="Likeness kept",
-                warning=warning if model == "nano-banana-2.1" else None,
-                at=at,
-            )
-    samples.end_run(
-        workspace,
-        run.id,
-        state="finished",
-        at=at,
-        thread_id="mcp:board",
-        link="https://app.t3.codes/threads/board",
-        summary=None,
-        spend=0.24,
-        error=None,
-    )
-
-
-@pytest.mark.capture
-def test_capture_samples_add_sample_and_lightbox(
-    browser_type, calibrator_server: str, workspace_root: Path, tmp_path: Path
-) -> None:
-    _board_samples(workspace_root)
-    destination = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
-    destination.mkdir(parents=True, exist_ok=True)
-    context = browser_type.new_context(viewport={"width": 1280, "height": 800})
-    page = context.new_page()
-    loaded = "[...document.images].every((image) => image.complete)"
-    # The fixture listing's issues banner sits above the tabs; start the shot at the tabs.
-    to_top = "document.querySelector('.tabs').scrollIntoView({ block: 'start' })"
-
-    page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
-    dock = page.get_by_role("complementary", name="Samples")
-    dock.get_by_role("option", name="Golden, BISCUIT").click()
-    dock.get_by_role("button", name="Open GPT Image 2 mockup").wait_for()
-    page.wait_for_function(loaded)
-    page.evaluate(to_top)
-    page.screenshot(path=str(destination / "customisation-samples.png"))
-
-    dock.get_by_role("button", name="Add sample").click()
-    dock.get_by_role("dialog", name="Add sample").wait_for()
-    page.evaluate(to_top)
-    page.screenshot(path=str(destination / "customisation-add-sample.png"))
-
-    dock.get_by_role("button", name="Cancel").click()
-    dock.get_by_role("option", name="Frenchie, no name").click()
-    dock.get_by_role("button", name="Open GPT Image 2 mockup").click()
-    page.get_by_text("Frenchie, no name · GPT Image 2 · mockup on Ivory").wait_for()
-    page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "sample-lightbox.png"))
-    context.close()

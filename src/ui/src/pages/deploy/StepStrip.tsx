@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { StageRuntimeStatus } from "./deployState";
 import type { PlanDTO, StagePlanDTO } from "../../types";
 import { STAGE_LABELS, stageActions, stageBlocked, stageReason, stageWillRun } from "../../types";
+import { StateIcon, type StepState } from "../../components/ui/StateIcon";
+import { MONO, STEP, STEP_TOP, STEPS, stepName, stepWhy } from "./ui";
 
 type CellState =
   "run" | "skip" | "blocked" | "running" | "applying-log" | "done" | "failed" | "not-reached";
@@ -19,45 +21,27 @@ function cellState(
   return stageWillRun(stagePlan) ? "run" : "skip";
 }
 
-function Icon({ state }: { state: CellState }) {
-  if (state === "running") return <span className="dv-spinner" aria-hidden="true" />;
-  if (state === "run") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-accent)" />
-        <path d="M6.5 5.2 10.5 8l-4 2.8Z" fill="var(--color-bg)" />
-      </svg>
-    );
-  }
-  if (state === "blocked" || state === "failed") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-danger)" />
-        <path d="M5 11 11 5" stroke="var(--color-bg)" strokeWidth="1.8" />
-      </svg>
-    );
-  }
-  if (state === "done") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-accent-2)" />
-        <path
-          d="m5 8.2 2 2 4-4.2"
-          stroke="var(--color-bg)"
-          strokeWidth="1.8"
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--color-neutral-400)" strokeWidth="2" />
-    </svg>
-  );
-}
+const ICON: Record<CellState, StepState> = {
+  run: "todo",
+  skip: "idle",
+  blocked: "failed",
+  running: "running",
+  "applying-log": "idle",
+  done: "done",
+  failed: "failed",
+  "not-reached": "idle",
+};
+/** Each state's tint; the `dv-step--<state>` class stays as the cell's hook. */
+const CELL_TONE: Record<CellState, string> = {
+  run: "",
+  "applying-log": "",
+  skip: "bg-neutral-200",
+  blocked: "bg-[var(--dv-danger-bg)]",
+  failed: "bg-[var(--dv-danger-bg)]",
+  done: "bg-accent-2-100",
+  running: "bg-accent-100",
+  "not-reached": "bg-accent-100",
+};
 
 function whyText(
   state: CellState,
@@ -101,7 +85,7 @@ function StageTimer({ runtime }: { runtime: StageRuntimeStatus }) {
   const end = runtime.kind === "applying" ? now : runtime.finishedAt;
   return (
     <span
-      className="dv-step__timer"
+      className={`ml-auto ${MONO} text-xs text-ink-soft tabular-nums`}
       aria-label={`Elapsed ${formatElapsed(end - runtime.startedAt)}`}
     >
       {formatElapsed(end - runtime.startedAt)}
@@ -125,27 +109,37 @@ function StepCell({
   const actions = stageActions(stagePlan);
 
   return (
-    <div className={`dv-step dv-step--${state}`}>
-      <div className="dv-step__top">
-        <Icon state={state} />
-        <span className="dv-step__name">{label}</span>
+    <div className={`${STEP} dv-step--${state} ${CELL_TONE[state]}`}>
+      <div className={STEP_TOP}>
+        <StateIcon state={ICON[state]} />
+        <span className={stepName(state === "skip" || state === "not-reached")}>{label}</span>
         {runtime && <StageTimer runtime={runtime} />}
       </div>
-      <div className="dv-step__why">{whyText(state, stagePlan, runtime)}</div>
-      {log !== null && <div className="dv-step__log">&rsaquo; {log}</div>}
+      <div className={stepWhy(state === "blocked" || state === "failed")}>
+        {whyText(state, stagePlan, runtime)}
+      </div>
+      {log !== null && (
+        <div className={`${MONO} text-xs text-accent-700 [overflow-wrap:anywhere]`}>
+          &rsaquo; {log}
+        </div>
+      )}
       {(state === "run" || state === "done") && actions.length > 0 && (
-        <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-          <summary>
+        <details
+          className="text-sm"
+          open={open}
+          onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
+        >
+          <summary className="cursor-pointer font-semibold text-accent-700 phone:flex phone:min-h-[32px] phone:items-center">
             {actions.length} action{actions.length > 1 ? "s" : ""}
           </summary>
-          <ul>
+          <ul className="[margin:4px_0_0] pl-[16px] text-ink-soft">
             {actions.map((action, index) => (
-              <li key={index}>
+              <li key={index} className="[overflow-wrap:anywhere]">
                 {action.description}
                 {action.outputs.length > 0 && (
                   <>
                     {" → "}
-                    <span className="dv-mono">{action.outputs[0]?.split("/").pop()}</span>
+                    <span className="font-mono text-sm">{action.outputs[0]?.split("/").pop()}</span>
                   </>
                 )}
               </li>
@@ -190,9 +184,9 @@ export function StepStrip({
   );
 
   return (
-    <div className="dv-stack" style={{ gap: 8 }}>
-      <span className="dv-eyebrow">{heading}</span>
-      <div className="dv-steps">
+    <div className="grid gap-[8px]">
+      <span className="eyebrow">{heading}</span>
+      <div className={`${STEPS} grid-cols-[repeat(auto-fit,minmax(150px,1fr))]`}>
         {nest(plan.stage_plans).map((row) => {
           const head = row[0] as StagePlanDTO;
           if (row.length === 1) return cell(head);
@@ -200,7 +194,7 @@ export function StepStrip({
           return (
             <div
               key={head.stage}
-              className="dv-step-group"
+              className="grid [border-left:1px_solid_var(--color-divider)] [box-shadow:inset_0_2px_0_var(--color-accent-2-400)] first:[border-left:0] [&>.dv-step+.dv-step]:[border-left-style:dashed]"
               role="group"
               aria-label={label}
               style={{

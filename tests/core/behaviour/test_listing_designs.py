@@ -8,19 +8,13 @@ The route's status codes stay in ``tests/server/behaviour/test_listings_api.py``
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from etsy_listings.core.application.listing_designs import save_listing_design
-from etsy_listings.core.application.refusals import ListingDesignUploadRefusedError
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _image(colour: tuple[int, int, int, int], image_format: str = "PNG") -> bytes:
@@ -73,20 +67,20 @@ def test_a_name_that_cannot_be_saved_under_is_refused_and_nothing_written(
     workspace: Workspace, filename: str
 ) -> None:
     before = _designs(workspace)
-    with pytest.raises(ListingDesignUploadRefusedError):
+    with pytest.raises(RefusedError):
         save_listing_design(workspace, filename, _image(RED))
     assert _designs(workspace) == before
 
 
 def test_bytes_that_are_not_an_image_are_refused(workspace: Workspace) -> None:
     before = _designs(workspace)
-    with pytest.raises(ListingDesignUploadRefusedError, match="not a readable image"):
+    with pytest.raises(RefusedError, match="not a readable image"):
         save_listing_design(workspace, "notes.png", b"not a png")
     assert _designs(workspace) == before
 
 
 def test_an_image_that_is_not_a_png_is_refused(workspace: Workspace) -> None:
     before = _designs(workspace)
-    with pytest.raises(ListingDesignUploadRefusedError, match="must be PNG files"):
+    with pytest.raises(RefusedError, match="must be PNG files"):
         save_listing_design(workspace, "photo.jpg", _image(RED, image_format="JPEG"))
     assert _designs(workspace) == before

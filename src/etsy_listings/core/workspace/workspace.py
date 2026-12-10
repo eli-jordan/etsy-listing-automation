@@ -9,7 +9,7 @@ import hashlib
 import json
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Literal, NamedTuple
@@ -79,7 +79,14 @@ class InvalidNameError(ValueError):
     onto the workspace root."""
 
     def __init__(self, name: str, message: str | None = None) -> None:
-        super().__init__(message or f"{name!r} is not a valid name: expected a single path segment")
+        super().__init__(message or _why_not(name))
+
+
+def _why_not(name: str) -> str:
+    """The refusal in the seller's words: what to leave out, not the path rule behind it."""
+    if not name.strip(" ."):
+        return "A name needs at least one letter or number."
+    return f"{name!r} can't be a name: leave out slashes, colons, and a space or dot at either end."
 
 
 def _segment(name: str) -> str:
@@ -88,13 +95,16 @@ def _segment(name: str) -> str:
     return name
 
 
+def _listed(directory: Path, pattern: str = "*") -> list[Path]:
+    """``directory``'s entries matching ``pattern``; none when it is not a folder."""
+    return list(directory.glob(pattern)) if directory.is_dir() else []
+
+
 def _entries(parent: Path, *, directories: bool) -> list[str]:
     """The names of ``parent``'s folders, or the stems of its ``.json`` files."""
-    if not parent.is_dir():
-        return []
     if directories:
-        return sorted(p.name for p in parent.iterdir() if p.is_dir())
-    return sorted(p.stem for p in parent.glob("*.json") if p.is_file())
+        return sorted(p.name for p in _listed(parent) if p.is_dir())
+    return sorted(p.stem for p in _listed(parent, "*.json") if p.is_file())
 
 
 def _placement_segment(placement_id: str) -> str:
@@ -191,6 +201,15 @@ class TemplateCaches(NamedTuple):
     previews: Path
 
 
+def _at(*parts: str) -> Callable[[Workspace], Path]:
+    """An accessor for a fixed path under the workspace root."""
+
+    def path(self: Workspace) -> Path:
+        return self.root.joinpath(*parts)
+
+    return path
+
+
 class Workspace:
     def __init__(self, root: Path, defaults: Defaults) -> None:
         self.root = root
@@ -280,22 +299,15 @@ class Workspace:
         return self.root.joinpath(layout.CACHE_DIR, *parts)
 
     def listing_names(self) -> list[str]:
-        listings = self.root / layout.LISTINGS_DIR
-        if not listings.is_dir():
-            return []
-        names: list[str] = []
-        for path in listings.iterdir():
-            if not path.is_dir():
-                continue
-            if (path / layout.LISTING_FILE).is_file() or (path / layout.LOCK_FILE).is_file():
-                names.append(path.name)
-        return sorted(names)
+        return sorted(
+            path.name
+            for path in _listed(self.root / layout.LISTINGS_DIR)
+            if path.is_dir()
+            and ((path / layout.LISTING_FILE).is_file() or (path / layout.LOCK_FILE).is_file())
+        )
 
     def listing_directory_names(self) -> list[str]:
-        listings = self.root / layout.LISTINGS_DIR
-        if not listings.is_dir():
-            return []
-        return sorted(path.name for path in listings.iterdir() if path.is_dir())
+        return sorted(p.name for p in _listed(self.root / layout.LISTINGS_DIR) if p.is_dir())
 
     def listing_dir(self, listing: str) -> Path:
         return self.root / layout.LISTINGS_DIR / _segment(listing)
@@ -306,16 +318,12 @@ class Workspace:
     def listing_file(self, listing: str) -> Path:
         return self.listing_dir(listing) / layout.LISTING_FILE
 
-    def listing_templates_dir(self) -> Path:
-        return self.root / layout.LISTING_TEMPLATES_DIR
+    listing_templates_dir = _at(layout.LISTING_TEMPLATES_DIR)
 
     def listing_template_names(self) -> list[str]:
-        directory = self.listing_templates_dir()
-        if not directory.is_dir():
-            return []
         return sorted(
             path.name
-            for path in directory.iterdir()
+            for path in _listed(self.listing_templates_dir())
             if path.is_dir() and (path / layout.TEMPLATE_FILE).is_file()
         )
 
@@ -387,8 +395,7 @@ class Workspace:
     def staging_template_dir(self, session: str) -> Path:
         return self.staging_dir(session) / layout.FROZEN_TEMPLATE_DIR
 
-    def batches_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.BATCHES_DIR
+    batches_dir = _at(layout.STATE_DIR, layout.BATCHES_DIR)
 
     def batch_ids(self) -> list[str]:
         return _entries(self.batches_dir(), directories=False)
@@ -407,8 +414,7 @@ class Workspace:
 
     # Orders (ADR-0063, ADR-0070): the app's records, one folder per Etsy receipt id.
 
-    def orders_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.ORDERS_DIR
+    orders_dir = _at(layout.STATE_DIR, layout.ORDERS_DIR)
 
     def order_dir(self, receipt: int) -> Path:
         return self.orders_dir() / str(receipt)
@@ -448,43 +454,22 @@ class Workspace:
         return found
 
     def order_receipts(self) -> list[int]:
-        parent = self.orders_dir()
-        if not parent.is_dir():
-            return []
-        return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
+        found = _listed(self.orders_dir())
+        return sorted(int(p.name) for p in found if p.is_dir() and p.name.isdigit())
 
-    def conversations_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.CONVERSATIONS_DIR
+    conversations_dir = _at(layout.STATE_DIR, layout.CONVERSATIONS_DIR)
 
     def conversation_file(self, receipt: int | str) -> Path:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
 
-    def migrations_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
-
-    def push_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.PUSH_DIR
-
-    def follow_ups_sync_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
-
-    def schedule_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.SCHEDULE_FILE
-
-    def receipts_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.RECEIPTS_FILE
-
-    def old_receipts_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.OLD_RECEIPTS_FILE
-
-    def intake_health_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.INTAKE_HEALTH_FILE
-
-    def extension_health_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.EXTENSION_HEALTH_FILE
-
-    def backup_rewrites_file(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.BACKUP_REWRITES_FILE
+    migrations_dir = _at(layout.STATE_DIR, layout.MIGRATIONS_DIR)
+    push_dir = _at(layout.STATE_DIR, layout.PUSH_DIR)
+    follow_ups_sync_file = _at(layout.STATE_DIR, layout.FOLLOW_UPS_SYNC_FILE)
+    schedule_file = _at(layout.STATE_DIR, layout.SCHEDULE_FILE)
+    receipts_file = _at(layout.STATE_DIR, layout.RECEIPTS_FILE)
+    intake_health_file = _at(layout.STATE_DIR, layout.INTAKE_HEALTH_FILE)
+    extension_health_file = _at(layout.STATE_DIR, layout.EXTENSION_HEALTH_FILE)
+    backup_rewrites_file = _at(layout.STATE_DIR, layout.BACKUP_REWRITES_FILE)
 
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         return _entries(self.cache(directory), directories=directories)
@@ -570,20 +555,15 @@ class Workspace:
         personalization question texts Etsy has had under each id (ADR-0064)."""
         return self.listing_dir(listing) / layout.GENERATED_FILE
 
-    def designs_dir(self) -> Path:
-        return self.root / layout.DESIGNS_DIR
+    designs_dir = _at(layout.DESIGNS_DIR)
 
     def design_file(self, design: str) -> Path:
         return self.designs_dir() / f"{_segment(design)}.png"
 
     def design_files(self) -> list[Path]:
-        designs = self.designs_dir()
-        if not designs.is_dir():
-            return []
-        return sorted(p for p in designs.glob("*.png") if p.is_file())
+        return sorted(p for p in _listed(self.designs_dir(), "*.png") if p.is_file())
 
-    def common_media_dir(self) -> Path:
-        return self.root / layout.COMMON_MEDIA_DIR
+    common_media_dir = _at(layout.COMMON_MEDIA_DIR)
 
     def common_media_file(self, path: str) -> Path:
         return self._media_file_in(self.common_media_dir(), path)
@@ -631,17 +611,10 @@ class Workspace:
             key=lambda p: p.relative_to(directory).as_posix(),
         )
 
-    def seo_prompt_file(self) -> Path:
-        return self.root / layout.PROMPTS_DIR / layout.SEO_PROMPT_FILE
-
-    def brief_prompt_file(self) -> Path:
-        return self.root / layout.PROMPTS_DIR / layout.BRIEF_PROMPT_FILE
-
-    def market_queries_prompt_file(self) -> Path:
-        return self.root / layout.PROMPTS_DIR / layout.MARKET_QUERIES_PROMPT_FILE
-
-    def common_copy_dir(self) -> Path:
-        return self.root / layout.COMMON_COPY_DIR
+    seo_prompt_file = _at(layout.PROMPTS_DIR, layout.SEO_PROMPT_FILE)
+    brief_prompt_file = _at(layout.PROMPTS_DIR, layout.BRIEF_PROMPT_FILE)
+    market_queries_prompt_file = _at(layout.PROMPTS_DIR, layout.MARKET_QUERIES_PROMPT_FILE)
+    common_copy_dir = _at(layout.COMMON_COPY_DIR)
 
     def common_copy_file(self, ref: str) -> Path:
         """Narrower than :meth:`resolve_ref`: the result must land inside
@@ -658,10 +631,7 @@ class Workspace:
 
     def common_copy_files(self, folder: str = layout.COMMON_COPY_DIR) -> list[Path]:
         """The ``.md`` files directly in ``folder``: ``common-copy/`` or one of its folders."""
-        directory = self.root / folder
-        if not directory.is_dir():
-            return []
-        return sorted(p for p in directory.glob("*.md") if p.is_file())
+        return sorted(p for p in _listed(self.root / folder, "*.md") if p.is_file())
 
     def load_common_copy(
         self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET
@@ -691,39 +661,25 @@ class Workspace:
         return resolved.composed
 
     def garment_profile_names(self) -> list[str]:
-        garment_profiles = self.root / layout.GARMENT_PROFILES_DIR
-        if not garment_profiles.is_dir():
-            return []
-        return sorted(p.stem for p in garment_profiles.glob("*.yaml") if p.is_file())
+        found = _listed(self.root / layout.GARMENT_PROFILES_DIR, "*.yaml")
+        return sorted(p.stem for p in found if p.is_file())
 
     def garment_profile_file(self, garment_profile: str) -> Path:
         return self.root / layout.GARMENT_PROFILES_DIR / f"{_segment(garment_profile)}.yaml"
 
-    def pricing_plans_dir(self) -> Path:
-        return self.root / layout.PRICING_PLANS_DIR
+    pricing_plans_dir = _at(layout.PRICING_PLANS_DIR)
 
     def pricing_plan_files(self) -> list[Path]:
-        root = self.pricing_plans_dir()
-        if not root.is_dir():
-            return []
-        return sorted(p for p in root.rglob("*.yaml") if p.is_file())
+        return sorted(p for p in _listed(self.pricing_plans_dir(), "**/*.yaml") if p.is_file())
 
-    def settings_file(self) -> Path:
-        return self.root / layout.SETTINGS_FILE
-
-    def exceptions_file(self) -> Path:
-        return self.root / layout.EXCEPTIONS_FILE
-
-    def templates_dir(self) -> Path:
-        return self.root / layout.MOCKUP_TEMPLATES_DIR
+    settings_file = _at(layout.SETTINGS_FILE)
+    exceptions_file = _at(layout.EXCEPTIONS_FILE)
+    templates_dir = _at(layout.MOCKUP_TEMPLATES_DIR)
 
     def template_names(self, *, include_uncalibrated: bool = False) -> list[str]:
-        templates = self.templates_dir()
-        if not templates.is_dir():
-            return []
         return sorted(
             p.name
-            for p in templates.iterdir()
+            for p in _listed(self.templates_dir())
             if p.is_dir() and (include_uncalibrated or (p / layout.TEMPLATE_FILE).is_file())
         )
 
@@ -734,10 +690,9 @@ class Workspace:
         return self.template_dir(template).is_dir()
 
     def template_photos(self, template: str) -> list[Path]:
-        directory = self.template_dir(template)
-        if not directory.is_dir():
-            return []
-        return sorted(p for p in directory.glob("*.png") if p.stem != _SCENE_STEM)
+        return sorted(
+            p for p in _listed(self.template_dir(template), "*.png") if p.stem != _SCENE_STEM
+        )
 
     def template_colours(self, template: str) -> list[str]:
         return [photo.stem for photo in self.template_photos(template)]
@@ -859,17 +814,13 @@ class Workspace:
             return ScenePhoto(path=self.template_base_image(template, colour), map_key=colour)
         return ScenePhoto(path=self.template_scene_image(template), map_key=template)
 
-    def test_designs_dir(self) -> Path:
-        return self.root / layout.TEST_DESIGNS_DIR
+    test_designs_dir = _at(layout.TEST_DESIGNS_DIR)
 
     def test_design_file(self, name: str) -> Path:
         return self.test_designs_dir() / f"{_segment(name)}.png"
 
     def test_design_names(self) -> list[str]:
-        directory = self.test_designs_dir()
-        if not directory.is_dir():
-            return []
-        return sorted(p.stem for p in directory.glob("*.png") if p.is_file())
+        return sorted(p.stem for p in _listed(self.test_designs_dir(), "*.png") if p.is_file())
 
     def renders_dir(self, listing: str) -> Path:
         return self.cache(layout.RENDERS_DIR, _segment(listing))
@@ -884,25 +835,17 @@ class Workspace:
             self.preview_dir(listing) / _segment(template),
         )
 
-    def mockup_cutouts_dir(self) -> Path:
-        return self.cache(layout.MOCKUP_CUTOUTS_DIR)
-
-    def catalog_cache_dir(self) -> Path:
-        return self.cache(layout.CATALOG_DIR)
-
-    def market_search_cache_dir(self) -> Path:
-        return self.cache(layout.MARKET_DIR, layout.MARKET_SEARCH_DIR)
-
-    def market_stats_cache_dir(self) -> Path:
-        return self.cache(layout.MARKET_DIR, layout.MARKET_STATS_DIR)
+    mockup_cutouts_dir = _at(layout.CACHE_DIR, layout.MOCKUP_CUTOUTS_DIR)
+    catalog_cache_dir = _at(layout.CACHE_DIR, layout.CATALOG_DIR)
+    market_search_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_SEARCH_DIR)
+    market_stats_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_STATS_DIR)
 
     def market_snapshot_file(self, listing: str) -> Path:
         return self.cache(
             layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR, f"{_segment(listing)}.json"
         )
 
-    def proposals_dir(self) -> Path:
-        return self.root / layout.STATE_DIR / layout.PROPOSALS_DIR
+    proposals_dir = _at(layout.STATE_DIR, layout.PROPOSALS_DIR)
 
     def proposal_file(self, listing: str) -> Path:
         return self.proposals_dir() / f"{_segment(listing)}.json"
@@ -910,20 +853,14 @@ class Workspace:
     def preview_dir(self, listing: str) -> Path:
         return self.cache(layout.PREVIEWS_DIR, _segment(listing))
 
-    def scene_cache_dir(self) -> Path:
-        return self.cache(layout.SCENES_DIR)
-
-    def ai_image_cache_dir(self) -> Path:
-        return self.cache(layout.AI_IMAGES_DIR)
+    scene_cache_dir = _at(layout.CACHE_DIR, layout.SCENES_DIR)
+    ai_image_cache_dir = _at(layout.CACHE_DIR, layout.AI_IMAGES_DIR)
 
     def relative_path(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
     def prune_previews(self, listing: str, valid: dict[str, set[str]]) -> None:
-        root = self.preview_dir(listing)
-        if not root.is_dir():
-            return
-        for directory in root.iterdir():
+        for directory in _listed(self.preview_dir(listing)):
             if directory.is_dir():
                 _prune_template_previews(directory, valid.get(directory.name))
 

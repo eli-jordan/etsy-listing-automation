@@ -25,8 +25,6 @@ from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
-from etsy_listings.core.application.order_migration import migration_copies
-from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
@@ -40,6 +38,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
+OLD_FOLLOW_UPS_DIR: Final = "follow-ups"
 KEEP_FOR: Final = timedelta(days=90)
 """design.md, *Data retention*: covers the return and case window."""
 CLOSE_UNREPORTED_AFTER: Final = timedelta(days=60)
@@ -223,3 +222,32 @@ def _printify_orders(
     if live is None:
         logger.info("order %s: Printify has no order %s", receipt, printify_order)
     return [] if live is None else [live]
+
+
+def record_name(workspace: Workspace, path: Path) -> str:
+    """A path under ``.state/`` named from ``.state/``, any other from the workspace root: how
+    backup rewrites and the retired migrations' copies name an order's or conversation's file,
+    so one name matches it on either side of the 2026-12-08 move (restic matches a relative
+    pattern at any depth)."""
+    state = workspace.root / layout.STATE_DIR
+    return path.relative_to(state if path.is_relative_to(state) else workspace.root).as_posix()
+
+
+def migration_copies(workspace: Workspace, receipt: int) -> list[tuple[Path, Path]]:
+    """Each copy the retired conversations and orders migrations kept of this receipt's files
+    (ADR-0069, ADR-0070, ADR-0073), with the file it copied."""
+    originals = (
+        workspace.order_file(receipt),
+        workspace.order_events_file(receipt),
+        workspace.root / OLD_FOLLOW_UPS_DIR / f"{receipt}.json",
+        workspace.conversation_file(receipt),
+    )
+    migrations = workspace.migrations_dir()
+    folders = sorted([*migrations.glob("conversations-*"), *migrations.glob("orders-*")])
+    return [
+        (source, copy)
+        for source in originals
+        for folder in folders
+        if (copy := folder / record_name(workspace, source)).is_file()
+        and copy.resolve().is_relative_to(migrations)
+    ]

@@ -22,7 +22,6 @@ from etsy_listings.core.application.backup_provisioning import (
     Created,
     DestinationCopy,
     DestinationHoldsRepositoryError,
-    ExistingCopiesError,
     NewBlock,
     NewRepository,
     PasswordSource,
@@ -34,21 +33,18 @@ from etsy_listings.core.application.backup_provisioning import (
 )
 from etsy_listings.core.application.backup_repository import (
     SEVERAL_WORKSPACES,
-    BackupOffError,
-    PasswordTooShortError,
-    RepositoryNotEmptyError,
     backup_settings,
 )
 from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
 )
 from etsy_listings.core.application.workspace_settings import read_settings
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.backup.repository import ResticError
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.config.settings import RetentionSettings
-from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -66,11 +62,6 @@ HOLDS_FILES = "{} already holds files. Choose an empty or new folder."
 def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
     monkeypatch.setenv(RESTIC_BINARY_ENV_VAR, str(tmp_path / "restic"))
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture
@@ -186,7 +177,7 @@ def test_a_storage_folder_that_holds_files_is_refused_in_one_wording(
     before = _state(workspace, storage)
     asked = _Asked()
 
-    with pytest.raises(RepositoryNotEmptyError) as refused:
+    with pytest.raises(ConflictError) as refused:
         _replace(workspace, restic, storage, chosen, ask=asked)
 
     assert str(refused.value) == HOLDS_FILES.format(storage)
@@ -252,7 +243,7 @@ def test_a_copy_that_is_not_a_repository_or_overlaps_the_folder_is_refused(
 def test_backups_off_or_already_set_up_are_refused(
     workspace: Workspace, restic: InMemoryRestic, storage: Path, tmp_path: Path
 ) -> None:
-    with pytest.raises(BackupOffError):
+    with pytest.raises(ConflictError, match="has no backup: block\\. Add one naming"):
         _replace(workspace, restic, storage)
     _saved(workspace, tmp_path / "old")
     with pytest.raises(BackupsSetUpError, match="already set up"):
@@ -272,7 +263,7 @@ def test_a_stale_revision_is_refused_before_restic_runs(
         settings.write("  interval_hours: 6\n")
     before = _state(workspace, storage)
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         _replace(workspace, restic, storage, expected_revision=old)
 
     assert restic.operations == []
@@ -282,7 +273,7 @@ def test_a_stale_revision_is_refused_before_restic_runs(
 def test_an_invalid_block_is_refused_by_field_before_restic_runs(
     workspace: Workspace, restic: InMemoryRestic, storage: Path
 ) -> None:
-    with pytest.raises(InvalidSettingsEditError) as invalid:
+    with pytest.raises(InvalidDocumentEditError) as invalid:
         _set_up(workspace, restic, storage, interval_hours=5)
 
     assert "backup.interval_hours" in invalid.value.field_errors
@@ -294,8 +285,8 @@ def test_an_invalid_block_is_refused_by_field_before_restic_runs(
 @pytest.mark.parametrize(
     ("source", "answer", "refusal", "words"),
     [
-        ("new", None, PasswordTooShortError, "Enter a password"),
-        ("new", "short", PasswordTooShortError, "12 characters"),
+        ("new", None, RefusedError, "Enter a password"),
+        ("new", "short", RefusedError, "12 characters"),
         ("copy", None, ConnectPasswordError, "Enter the password"),
     ],
 )
@@ -466,7 +457,7 @@ def test_a_save_refused_after_the_copy_takes_the_copy_and_the_password_back(
 
     restic.on_start = edited_meanwhile
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         _replace(workspace, restic, storage, DestinationCopy((cloud,)))
 
     after = _state(workspace, storage)
@@ -572,11 +563,11 @@ def test_destinations_set_up_must_not_choose_between_are_refused(tmp_path: Path)
     FakeRepository.backup(_as_fake(lacking[0]), "only in a")
     FakeRepository.backup(_as_fake(lacking[1]), "only in b")
 
-    with pytest.raises(ExistingCopiesError, match="no config file"):
+    with pytest.raises(RefusedError, match="no config file"):
         source_for((partial.root,))
-    with pytest.raises(ExistingCopiesError, match="two different backup repositories"):
+    with pytest.raises(RefusedError, match="two different backup repositories"):
         source_for((icloud, nas))
-    with pytest.raises(ExistingCopiesError, match="each has files the other lacks"):
+    with pytest.raises(RefusedError, match="each has files the other lacks"):
         source_for(lacking)
 
 

@@ -1,7 +1,7 @@
 """A custom listing's samples on the Customisation tab (interactions, *Samples*; plan PR 19):
 save a sample's answers, remove it, **Generate** over all of them, and **Agent session**, the
 link to the listing's T3 thread.
-The pictures are served as the listing's own files (``/media-files/samples/…``)."""
+The pictures are served as the listing's own files (``/api/files/listings/<listing>/samples/…``)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Form, UploadFile
 from pydantic import Field
 
 from etsy_listings.core.application.orders import samples
-from etsy_listings.core.application.orders.samples import SampleRefusedError
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.orders import samples as sample_records
 from etsy_listings.core.orders.runs import (
     AgentThread,
@@ -98,9 +98,9 @@ def _answers(raw: str) -> dict[str, str]:
     try:
         parsed = json.loads(raw)
     except ValueError as exc:
-        raise SampleRefusedError("answers must be a JSON object of question id → text") from exc
+        raise RefusedError("answers must be a JSON object of question id → text") from exc
     if not isinstance(parsed, dict) or not all(isinstance(v, str) for v in parsed.values()):
-        raise SampleRefusedError("answers must be a JSON object of question id → text")
+        raise RefusedError("answers must be a JSON object of question id → text")
     return {str(k): v for k, v in parsed.items()}
 
 

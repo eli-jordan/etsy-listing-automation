@@ -5,7 +5,6 @@ together in a real browser.
 
 * Switch every colour off -> *Not saved* and the tab badge, with
   ``template.yaml`` untouched -> switch one back on -> written.
-* Navigating away while unsaved asks first.
 * Clone -> name -> two independent listing templates on disk.
 """
 
@@ -21,6 +20,7 @@ from playwright.sync_api import expect
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import GARMENT_PROFILE, LISTING_TEMPLATE, a_listing_template
+from tests.support.browser import eventually, origin
 from tests.support.builders import edit_garment_profile
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -57,16 +57,8 @@ def _saved(page, name: str = LISTING_TEMPLATE) -> None:
 
 
 def _open(page, name: str = LISTING_TEMPLATE) -> None:
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates/{name}")
+    page.goto(f"{origin(page)}/listing-templates/{name}")
     _saved(page, name)
-
-
-def _switch_every_colour_off(page) -> None:
-    for colour in COLOURS:
-        switch = page.get_by_role("switch", name=colour)
-        switch.click()
-        expect(switch).to_have_attribute("aria-checked", "false")
 
 
 def _wait_for_colours(root: Path, colours: list[str], timeout: float = 10.0) -> None:
@@ -101,7 +93,7 @@ def test_an_incomplete_listing_template_is_kept_off_disk_until_it_is_complete(
 
     page.get_by_text("Not saved — fix the highlighted field and it will be written").wait_for()
     assert page.get_by_text("Last complete version is kept until then").is_visible()
-    assert page.locator(".seg-opt", has_text="Variants").locator(".tab-badge").is_visible()
+    assert page.locator(".line-tab", has_text="Variants").locator(".tab-badge").is_visible()
     # The last switch left no colour at all, which is not written: the file
     # is still the last complete version.
     assert _colours(workspace_root) == ["moss"]
@@ -113,34 +105,9 @@ def test_an_incomplete_listing_template_is_kept_off_disk_until_it_is_complete(
     assert _colours(workspace_root) == ["black"]
 
 
-def test_leaving_with_an_unsaved_edit_asks_first(page, workspace_root: Path) -> None:
-    _a_classified_listing_template(workspace_root)
-    _open(page)
-    _switch_every_colour_off(page)
-    page.get_by_text("Not saved — fix the highlighted field and it will be written").wait_for()
-    last_complete_colours = _colours(workspace_root)
-
-    page.locator(".page-head__crumb", has_text="Listing templates").click()
-
-    dialog = page.get_by_role("dialog", name="Leave without saving this listing template?")
-    dialog.wait_for()
-    dialog.get_by_role("button", name="Cancel").click()
-    assert page.url.endswith(f"/listing-templates/{LISTING_TEMPLATE}")
-
-    page.locator(".page-head__crumb", has_text="Listing templates").click()
-    page.get_by_role("dialog").get_by_role("button", name="Leave").click()
-    page.locator("article.bc-card", has_text=LISTING_TEMPLATE).wait_for()
-    # Which complete edit reached the debounce before the all-off refusal is
-    # deliberately timing-independent. Leaving must preserve that exact last
-    # complete version rather than writing the unsaved empty selection.
-    assert last_complete_colours
-    assert _colours(workspace_root) == last_complete_colours
-
-
 def test_clone_and_name_makes_two_independent_listing_templates(page, workspace_root: Path) -> None:
     _a_classified_listing_template(workspace_root)
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates")
+    page.goto(f"{origin(page)}/listing-templates")
 
     page.get_by_role("link", name=f"Clone {LISTING_TEMPLATE}").click()
     name = page.get_by_label("Template name")
@@ -155,18 +122,11 @@ def test_clone_and_name_makes_two_independent_listing_templates(page, workspace_
     switch = page.get_by_role("switch", name="moss")
     switch.click()
     expect(switch).to_have_attribute("aria-checked", "false")
-    _eventually(page, lambda: _colours(workspace_root, "everyday-tee") == COLOURS[:3])
+    eventually(
+        page, lambda: _colours(workspace_root, "everyday-tee") == COLOURS[:3], "the clone's edit"
+    )
 
     assert _colours(workspace_root) == COLOURS
     for name in (LISTING_TEMPLATE, "everyday-tee"):
         own = workspace_root / "listing-templates" / name / "assets" / "shots" / "size-chart.png"
         assert own.is_file()
-
-
-def _eventually(page, condition) -> None:
-    """Wait out the autosave debounce for a file the browser writes."""
-    for _ in range(100):
-        if condition():
-            return
-        page.wait_for_timeout(100)
-    assert condition()

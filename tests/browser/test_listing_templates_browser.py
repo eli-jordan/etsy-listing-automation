@@ -22,13 +22,13 @@ import yaml
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png
+from tests.support.browser import origin
 
 pytestmark = pytest.mark.browser
 
 
 def test_create_a_listing_template_from_a_listing(page, workspace_root: Path) -> None:
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listings/take-a-hike")
+    page.goto(f"{origin(page)}/listings/take-a-hike")
 
     page.get_by_role("button", name="Create listing template").click()
 
@@ -64,26 +64,13 @@ def test_create_a_listing_template_from_a_listing(page, workspace_root: Path) ->
     assert "brief" not in written
 
 
-def test_delete_a_listing_template_from_its_editor(page, workspace_root: Path) -> None:
-    a_listing_template(Workspace.discover(root_override=workspace_root))
-    folder = workspace_root / "listing-templates" / LISTING_TEMPLATE
-    assert folder.is_dir()
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates/{LISTING_TEMPLATE}")
-
-    page.get_by_role("group", name="Actions").get_by_role("button", name="Delete").click()
-    page.get_by_role("dialog").get_by_role("button", name="Delete").click()
-
-    page.wait_for_url("**/listing-templates")
-    assert not folder.exists()
-
-
-def test_dropping_pngs_on_a_card_lands_on_staging_with_that_template(
+def test_dropping_pngs_on_a_card_stages_them_and_the_editor_deletes_the_template(
     page, workspace_root: Path
 ) -> None:
     a_listing_template(Workspace.discover(root_override=workspace_root))
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates")
+    folder = workspace_root / "listing-templates" / LISTING_TEMPLATE
+    assert folder.is_dir()
+    page.goto(f"{origin(page)}/listing-templates")
     card = page.locator("article.bc-card", has_text=LISTING_TEMPLATE)
     card.wait_for()
 
@@ -105,3 +92,10 @@ def test_dropping_pngs_on_a_card_lands_on_staging_with_that_template(
     page.wait_for_url("**/batches/staging/*")
     page.get_by_role("heading", name="Review 2 designs").wait_for()
     assert page.locator("strong", has_text=LISTING_TEMPLATE).is_visible()
+
+    page.goto(f"{origin(page)}/listing-templates/{LISTING_TEMPLATE}")
+    page.get_by_role("group", name="Actions").get_by_role("button", name="Delete").click()
+    page.get_by_role("dialog").get_by_role("button", name="Delete").click()
+
+    page.wait_for_url("**/listing-templates")
+    assert not folder.exists()

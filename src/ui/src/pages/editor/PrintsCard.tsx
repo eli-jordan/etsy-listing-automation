@@ -10,6 +10,7 @@ import {
   wouldPrintAutomatically,
   type Tone,
 } from "./artwork";
+import { EmptyThumb } from "../../components/ui/EmptyState";
 
 interface Props {
   colour: string;
@@ -89,12 +90,16 @@ function PrintsActions({
   if (own) {
     return (
       <>
-        <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm color-prints__btn"
+          onClick={onPickColour}
+        >
           Change
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onUseAutomatic}
         >
           Use automatic design
@@ -107,14 +112,14 @@ function PrintsActions({
       <>
         <button
           type="button"
-          className="btn-like btn-like--primary btn-sm color-prints__btn"
+          className="btn btn-primary btn-sm color-prints__btn"
           onClick={() => onChooseSlot(emptySlot)}
         >
           Choose design for {toneLabel(emptySlot)}
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onPickColour}
         >
           Select different design for {name}
@@ -123,7 +128,11 @@ function PrintsActions({
     );
   }
   return (
-    <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm color-prints__btn"
+      onClick={onPickColour}
+    >
       Select different design
     </button>
   );
@@ -147,7 +156,7 @@ export function PrintsCard({
   const name = cap(colour);
   if (!enabled) {
     return (
-      <p className="variants-preview__hint">
+      <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
         {name} isn’t sold on this listing. Switch it on to choose what it prints.
       </p>
     );
@@ -160,29 +169,29 @@ export function PrintsCard({
   const own = resolution.kind === "resolved" && resolution.source === "colour";
   return (
     <div
-      className={
-        resolution.kind === "unclassified" ? "color-prints color-prints--blocked" : "color-prints"
-      }
+      className={`color-prints ${resolution.kind === "unclassified" ? "color-prints--blocked" : ""} phone-landscape:flex-none phone-landscape:flex-wrap phone-landscape:gap-2 phone-landscape:p-2`}
     >
       {file !== null ? (
         <span
-          className="color-prints__thumb"
+          className="color-prints__thumb phone-landscape:size-[40px]"
           style={{ background: clothFor(colour, swatch, design, tones) }}
         >
           <img src={listingDesignThumbnailUrl(refName(file))} alt="" />
         </span>
       ) : (
-        <span className="color-prints__thumb design-tile--empty" />
+        <EmptyThumb className="color-prints__thumb phone-landscape:size-[40px]" />
       )}
-      <div className="color-prints__text">
-        <div className="color-prints__title">{title}</div>
-        <div className="color-prints__why">{why}</div>
+      <div className="flex-1 min-w-0">
+        <div className="font-bold text-md">{title}</div>
+        <div className="text-sm leading-[1.45] text-ink-muted max-w-[62ch]">{why}</div>
         {file !== null && (
-          <div className="color-prints__note">Listing Images and Printify use this same file.</div>
+          <div className="mt-[4px] text-xs text-ink-soft">
+            Listing Images and Printify use this same file.
+          </div>
         )}
       </div>
       {resolution.kind !== "unclassified" && canHaveOwnDesign(design) && (
-        <div className="color-prints__actions">
+        <div className="flex flex-col items-stretch gap-[6px] flex-none phone-landscape:[&_.color-prints\_\_btn]:min-h-[36px] phone-landscape:[.layout--variants_&]:flex-row phone-landscape:[.layout--variants_&]:flex-wrap phone-landscape:[.layout--variants_&]:[flex-basis:100%]">
           <PrintsActions
             own={own}
             emptySlot={resolution.kind === "slot-empty" ? resolution.tone : null}

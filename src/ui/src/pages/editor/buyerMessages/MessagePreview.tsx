@@ -6,6 +6,12 @@ import {
   type SampleOrder,
 } from "../../../api/listingMessages";
 import { type Shown, useFilled } from "./useFilled";
+import { MUTED, PREVIEW, PREVIEW_HEAD } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { Segmented } from "../../../components/ui/Segmented";
+
+const BUBBLE =
+  "rounded-[14px_14px_14px_4px] bg-neutral-100 px-4 py-3 [box-shadow:var(--shadow-sm)]";
 
 /** The text filled by the server as one of the listing's samples would read it, by the rule
  * drafts use, with each filled value marked. */
@@ -32,28 +38,20 @@ export function MessagePreview({
   );
   const shown = useFilled(fill, text);
   return (
-    <div className="bm-preview">
-      <div className="bm-preview__head">
+    <div className={PREVIEW}>
+      <div className={PREVIEW_HEAD}>
         <span>{label}</span>
         {samples.length > 0 && (
-          <div className="seg bm-seg" role="radiogroup" aria-label="Sample order">
-            {samples.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={s.id === sample}
-                className={`seg-opt${s.id === sample ? " seg-opt--on" : ""}`}
-                onClick={() => onSample(s.id)}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Sample order"
+            value={sample}
+            options={samples.map((s) => ({ value: s.id, label: s.label }))}
+            onChange={onSample}
+          />
         )}
       </div>
       {samples.length === 0 && (
-        <span className="bm-muted">
+        <span className={MUTED}>
           This listing has no samples yet, so each placeholder shows its name.
         </span>
       )}
@@ -63,13 +61,8 @@ export function MessagePreview({
 }
 
 export function FilledBody({ shown }: { shown: Shown }) {
-  if (shown === null) return <div className="bm-bubble" aria-busy="true" />;
-  if (shown.kind === "refused")
-    return (
-      <p className="bm-preview__error" role="alert">
-        {shown.message}
-      </p>
-    );
+  if (shown === null) return <div className={BUBBLE} aria-busy="true" />;
+  if (shown.kind === "refused") return <ErrorText>{shown.message}</ErrorText>;
   return <FilledText filled={shown.filled} />;
 }
 
@@ -79,14 +72,18 @@ function FilledText({ filled }: { filled: Filled }) {
   const { lines, dropped } = filled;
   return (
     <>
-      <div className="bm-bubble">
-        <p className="bm-filled">
+      <div className={BUBBLE}>
+        <p className="m-0 whitespace-pre-line text-md leading-[1.55]">
           {lines.map((line, row) => (
             <span key={row}>
               {row > 0 && "\n"}
               {line.map((segment, index) =>
                 segment.placeholder ? (
-                  <mark key={index} className="bm-fill" title={`{${segment.placeholder}}`}>
+                  <mark
+                    key={index}
+                    className="bm-fill rounded-[3px] bg-[color-mix(in_srgb,var(--color-accent)_16%,transparent)] px-[2px] py-0 text-inherit"
+                    title={`{${segment.placeholder}}`}
+                  >
                     {segment.text}
                   </mark>
                 ) : (
@@ -97,7 +94,7 @@ function FilledText({ filled }: { filled: Filled }) {
           ))}
         </p>
       </div>
-      {dropped > 0 && <span className="bm-muted">{droppedText(dropped)}</span>}
+      {dropped > 0 && <span className={MUTED}>{droppedText(dropped)}</span>}
     </>
   );
 }

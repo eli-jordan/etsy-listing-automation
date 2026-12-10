@@ -30,11 +30,6 @@ from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 from tests.support.builders import FIXTURE_LISTING
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def a_document(**over: Any) -> dict[str, Any]:
     document: dict[str, Any] = {
         "garment_profile": "comfort-colors-1717",

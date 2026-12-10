@@ -6,9 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
-from tests.support.clients import FakeClients
 from tests.support.source_files import identity
 
 SOURCE = """# The seller's notes: café.
@@ -26,15 +24,6 @@ BOX = [
     {"x": 134.4, "y": 403.2},
 ]
 URL = "/api/listings/take-a-hike"
-
-
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    return TestClient(
-        create_app(
-            Workspace.discover(root_override=workspace_root), clients=fake_clients.factories()
-        )
-    )
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])

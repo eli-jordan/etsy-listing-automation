@@ -14,15 +14,13 @@ from typing import Literal
 
 import yaml
 from PIL import Image
+from pydantic import with_config
 
 from etsy_listings.core.application.refusals import (
     TemplateAlreadyCalibratedError,
-    TemplateKindRefusedError,
-    TemplateMissingError,
-    TemplatePhotoMissingError,
-    TemplatePreviewKindMismatchError,
 )
 from etsy_listings.core.config.slug import slug_map
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.render.config import (
     AnyRenderer,
     AnyTemplate,
@@ -42,6 +40,7 @@ from etsy_listings.core.render.config import (
 from etsy_listings.core.render.pipeline import Layer, render_scene
 from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.template_state import (
@@ -88,7 +87,7 @@ class TemplateOverview:
 
 def require_template(workspace: Workspace, name: str) -> None:
     if not workspace.has_template(name):
-        raise TemplateMissingError(name)
+        raise MissingError(f"no template {name!r}")
 
 
 def list_templates(workspace: Workspace) -> list[TemplateOverview]:
@@ -202,11 +201,12 @@ def template_photo(workspace: Workspace, name: str, colour: str | None) -> Path:
             source = None
     if source is None or not source.is_file():
         wanted = f"{name!r}" if colour is None else f"{name!r} colour {colour!r}"
-        raise TemplatePhotoMissingError(f"no photo for {wanted}")
+        raise MissingError(f"no photo for {wanted}")
     return source
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ColourAssignment:
     """``clean`` is false when assigning the kind will rename the photo
     (ADR-0004: the filename *is* the slugified colour)."""
@@ -234,7 +234,7 @@ def assign_kind(workspace: Workspace, name: str, kind: TemplateKind) -> AnyTempl
         raise TemplateAlreadyCalibratedError(name)
     photos = workspace.template_photos(name)
     if not photos:
-        raise TemplateKindRefusedError(f"no photos in {name!r}")
+        raise RefusedError(f"no photos in {name!r}")
 
     config: AnyTemplate
     if kind == "colour-matrix":
@@ -246,7 +246,7 @@ def assign_kind(workspace: Workspace, name: str, kind: TemplateKind) -> AnyTempl
         )
     else:
         if len(photos) != 1:
-            raise TemplateKindRefusedError(f"{kind} kind expects one photo, found {len(photos)}")
+            raise RefusedError(f"{kind} kind expects one photo, found {len(photos)}")
         scene = workspace.template_scene_image(name)
         photos[0].replace(scene)
         with Image.open(scene) as img:
@@ -313,11 +313,6 @@ def read_config(workspace: Workspace, name: str) -> SavedConfig:
         return SavedConfig(config=saved.config, modified_at=modified_at, revision=saved.revision)
 
 
-def save_config(workspace: Workspace, name: str, config: AnyTemplate) -> None:
-    require_template(workspace, name)
-    CalibrationStore(workspace).write_config(name, config)
-
-
 @dataclass(frozen=True)
 class CalibrationSave:
     config: AnyTemplate
@@ -351,7 +346,7 @@ def save_calibration(workspace: Workspace, name: str, save: CalibrationSave) -> 
     with store.lock(name):
         before = store.read(name).config
         if before.kind != save.config.kind:
-            raise TemplateKindRefusedError("Template kind cannot be changed after calibration")
+            raise RefusedError("Template kind cannot be changed after calibration")
         saved = store.save(
             name,
             save.config,
@@ -445,7 +440,7 @@ def unsaved_preview(
         raise PreparationRequiredError("Prepare the template first: Marigold maps are required")
     kind = config.kind
     if geometry.kind != kind:
-        raise TemplatePreviewKindMismatchError(kind)
+        raise RefusedError(f"expected a {kind} preview body")
     settings = (
         geometry.renderer.config if isinstance(geometry.renderer, PhotoWarpRenderer) else None
     )
@@ -486,7 +481,7 @@ def _scene(
     photo = workspace.scene_photo(name, colour)
     if not photo.path.is_file():
         missing = f"colour {colour!r}" if colour is not None else f"{name!r}"
-        raise TemplatePhotoMissingError(f"no mockup photo for {missing}")
+        raise MissingError(f"no mockup photo for {missing}")
     return PreviewScene(
         photo=photo,
         derived_dir=workspace.template_derived_dir(name),
@@ -542,9 +537,9 @@ def template_swatch(
 ) -> str:
     config = _load_config(workspace, name)
     if not isinstance(config, ColourMatrixTemplate):
-        raise TemplatePhotoMissingError(f"{name!r} is not a colour-matrix template")
+        raise MissingError(f"{name!r} is not a colour-matrix template")
     scene = workspace.scene_photo(name, colour)
     if not scene.path.is_file():
-        raise TemplatePhotoMissingError(f"no photo for {name!r} colour {colour!r}")
+        raise MissingError(f"no photo for {name!r} colour {colour!r}")
     red, green, blue = sample_swatch(photo(scene.path), config.bounding_box)
     return f"#{red:02x}{green:02x}{blue:02x}"

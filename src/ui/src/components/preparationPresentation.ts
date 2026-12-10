@@ -26,7 +26,17 @@ export function prepareButtonLabel(
   return action === "prepare_again" ? "Prepare again" : "Prepare template";
 }
 
+const CHIP =
+  "tag mg-status inline-flex items-center gap-1 text-2xs whitespace-nowrap [&_svg]:size-[12px]";
+
+/** The Marigold maps' status chip: green once ready, darker when preparation failed. */
+export const STATUS_CHIP = {
+  ready: `${CHIP} bg-accent-2-200 text-accent-2-800`,
+  failed: `${CHIP} bg-accent-200 text-accent-900`,
+  working: `${CHIP} bg-accent-100 text-accent-800`,
+} as const;
+
 export function mapStatusClass(label: string): string {
-  if (label === "Ready") return " mg-status--ready";
-  return label === "Failed" ? " mg-status--failed" : "";
+  if (label === "Ready") return STATUS_CHIP.ready;
+  return label === "Failed" ? STATUS_CHIP.failed : STATUS_CHIP.working;
 }

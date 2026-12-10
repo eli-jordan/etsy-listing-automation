@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 
@@ -21,11 +20,6 @@ from etsy_listings.core.market.snapshot import MarketSnapshot
 from etsy_listings.core.workspace.workspace import Workspace
 
 SEARCHED_AT = datetime(2026, 9, 24, 12, 30, tzinfo=UTC)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _listing(listing_id: int, rank: int) -> ScoredListing:

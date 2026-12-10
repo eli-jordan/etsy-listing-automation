@@ -7,7 +7,6 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -44,11 +43,6 @@ class Probe:
     def wait_for(self, runs: int, *, timeout: float = GATE_TIMEOUT) -> bool:
         with self._ran:
             return self._ran.wait_for(lambda: self.runs >= runs, timeout)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @contextmanager

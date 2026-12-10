@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -257,8 +259,6 @@ def test_cached_catalog_client_serves_from_cache_without_hitting_inner(tmp_path:
 
 
 def test_cached_catalog_client_refetches_after_ttl_expiry(tmp_path: Path) -> None:
-    from datetime import timedelta
-
     clock = {"t": 1000.0}
     cache_dir = tmp_path / "catalog"
     cached = CachedCatalogClient(
@@ -277,8 +277,6 @@ def test_an_entry_from_an_older_schema_is_ignored_not_decoded(tmp_path: Path) ->
     one under the fixed models still yields none -- the bug would look unfixed
     until the TTL expired. The cache is derivable, so a stale generation of it
     is discarded rather than trusted."""
-    import json
-
     cache_dir = tmp_path / "catalog"
     cache_dir.mkdir(parents=True)
     (cache_dir / "6-29.json").write_text(
@@ -325,8 +323,6 @@ def test_cached_shipping_serves_from_cache_without_hitting_inner(tmp_path: Path)
 
 
 def test_cached_shipping_refetches_after_ttl_expiry(tmp_path: Path) -> None:
-    from datetime import timedelta
-
     clock = {"t": 1000.0}
     cache_dir = tmp_path / "catalog"
     cached = CachedCatalogClient(

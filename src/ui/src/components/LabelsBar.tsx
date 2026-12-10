@@ -1,7 +1,8 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { LABEL_CAP_MESSAGE, MAX_LABELS, labelRefusal, tidiedLabel } from "./labelRules";
+import { ErrorText } from "./ui/ErrorText";
+import { Chip } from "./ui/Chip";
 
 const MAX_SUGGESTIONS = 6;
 
@@ -17,7 +18,7 @@ function Option({ onPick, children }: { onPick: () => void; children: React.Reac
       type="button"
       role="option"
       aria-selected={false}
-      className="label-bar__option"
+      className="flex w-full cursor-pointer items-center justify-start gap-2 rounded-sm [border:none] [background:transparent] px-2 py-[6px] text-left font-body text-[13px] [line-height:normal] font-normal text-text hover:[background:color-mix(in_srgb,var(--color-accent)_12%,transparent)]"
       onClick={onPick}
     >
       {children}
@@ -50,9 +51,9 @@ function AddLabel({
   };
 
   return (
-    <div className="label-bar__combo">
+    <div className="relative">
       <input
-        className="input label-bar__input"
+        className="input w-[200px] py-[4px] text-md"
         autoFocus
         aria-label="Add a label"
         placeholder="Add a label…"
@@ -66,7 +67,7 @@ function AddLabel({
         }}
       />
       {(shown.length > 0 || isNew) && (
-        <div className="label-bar__menu">
+        <div className="absolute top-[calc(100%+4px)] left-0 z-20 w-[220px] p-1 rounded-md bg-neutral-100 [box-shadow:var(--shadow-lg)]">
           <div role="listbox" aria-label="Label suggestions">
             {shown.map((label) => (
               <Option key={label} onPick={() => onAdd(label)}>
@@ -75,11 +76,11 @@ function AddLabel({
             ))}
             {creatable && (
               <Option onPick={() => onAdd(term)}>
-                <PlusIcon className="label-bar__icon" /> Create “{term}”
+                <PlusIcon className="size-[14px] flex-none" /> Create “{term}”
               </Option>
             )}
           </div>
-          {reason && <p className="label-bar__reason">{reason}</p>}
+          {reason && <p className="m-0 px-2 py-[6px] text-sm text-danger-700">{reason}</p>}
         </div>
       )}
     </div>
@@ -116,20 +117,20 @@ export function LabelsBar({
   };
 
   return (
-    <div className="label-bar" role="group" aria-label="Labels">
-      <span className="label-bar__title">Labels</span>
+    <div
+      className="flex flex-wrap items-center gap-2 min-h-[34px] mb-3 phone:flex-wrap phone:gap-y-2"
+      role="group"
+      aria-label="Labels"
+    >
+      <span className="text-md font-semibold">Labels</span>
       {saved.map((label) => (
-        <span key={label} className="tag tag-neutral label-bar__chip">
+        <Chip
+          key={label}
+          onRemove={() => onChange(draft.filter((held) => held !== label))}
+          removeLabel={`Remove ${label}`}
+        >
           {label}
-          <button
-            type="button"
-            className="label-bar__remove"
-            aria-label={`Remove ${label}`}
-            onClick={() => onChange(draft.filter((held) => held !== label))}
-          >
-            <XIcon weight="bold" />
-          </button>
-        </span>
+        </Chip>
       ))}
       {adding ? (
         <AddLabel
@@ -145,20 +146,16 @@ export function LabelsBar({
         <button
           ref={addButton}
           type="button"
-          className="label-bar__add"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-dashed border-neutral-500 [background:transparent] px-[10px] py-[3px] font-body text-[12px] [line-height:normal] font-medium text-text hover:not-disabled:border-accent hover:not-disabled:text-accent-700 disabled:cursor-not-allowed disabled:opacity-55 phone:min-h-[40px]"
           disabled={full}
           title={full ? LABEL_CAP_MESSAGE : undefined}
           onClick={() => setAdding(true)}
         >
-          <PlusIcon className="label-bar__icon" /> Add label
+          <PlusIcon className="size-[14px] flex-none" /> Add label
         </button>
       )}
-      {full && <span className="app__meta">{LABEL_CAP_MESSAGE}</span>}
-      {failure && (
-        <p className="label-bar__failure" role="alert">
-          {failure}
-        </p>
-      )}
+      {full && <span className="text-md text-ink-soft">{LABEL_CAP_MESSAGE}</span>}
+      {failure && <ErrorText className="text-md">{failure}</ErrorText>}
     </div>
   );
 }

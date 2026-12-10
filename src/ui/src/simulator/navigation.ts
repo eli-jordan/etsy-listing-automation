@@ -50,18 +50,3 @@ export function onLink(path: string) {
 }
 
 /** Calls `load` now and every `ms`, and again whenever `deps` change. */
-export function usePolling(load: () => Promise<void>, ms: number, deps: unknown[]) {
-  useEffect(() => {
-    let alive = true;
-    const tick = () => {
-      if (alive) void load();
-    };
-    tick();
-    const timer = setInterval(tick, ms);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller lists what reloads it
-  }, deps);
-}

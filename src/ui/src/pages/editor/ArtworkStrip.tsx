@@ -1,15 +1,12 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useEffect, useRef, useState, type DragEvent } from "react";
-import {
-  listGarmentProfiles,
-  listingDesignThumbnailUrl,
-  listListingDesigns,
-  uploadListingDesign,
-} from "../../api/listings";
+import { useCallback, useRef, useState, type DragEvent } from "react";
+import { useLatest } from "../../hooks/useLatest";
+import { listingDesignThumbnailUrl, uploadListingDesign } from "../../api/listings";
+import { designLibraryQuery, garmentProfilesQuery, NO_DESIGNS } from "../../api/queries";
+import { queryClient, useData } from "../../shell/query";
 import { refName } from "../../media";
-import type { DesignMap, ListingDesignSummary } from "../../types";
+import type { DesignMap, GarmentProfileSummary, ListingDesignSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
 import {
   cap,
@@ -28,6 +25,10 @@ import {
 } from "./artwork";
 import { ChooseBaseDialog } from "./ChooseBaseDialog";
 import { ShirtThumb } from "./ShirtThumb";
+import { CARD, LINK_BUTTON, ROW_TEXT, ROW_TITLE, SELECT, slotBorder } from "./designRow";
+import { errorMessage } from "../../errors";
+import { Spinner } from "../../components/ui/Spinner";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 interface Props {
   design: DesignMap;
@@ -87,6 +88,8 @@ function finderHint(target: SlotTarget, users: ReturnType<typeof slotUsers>): st
     : "No colour you sell uses it right now.";
 }
 
+const NO_TONES: Record<string, Tone> = {};
+
 export function ArtworkStrip({
   design,
   colours,
@@ -96,36 +99,20 @@ export function ArtworkStrip({
   onChange,
   onPreview,
 }: Props) {
-  const [library, setLibrary] = useState<ListingDesignSummary[]>([]);
-  const [tones, setTones] = useState<Record<string, Tone>>({});
+  const { data: library = NO_DESIGNS } = useData(designLibraryQuery);
+  const tonesOf = useCallback(
+    (profiles: GarmentProfileSummary[]) =>
+      profiles.find((p) => p.name === garmentProfile)?.colors ?? {},
+    [garmentProfile],
+  );
+  const tones = useData({ ...garmentProfilesQuery, select: tonesOf }).data ?? NO_TONES;
   const [finding, setFinding] = useState<SlotTarget | null>(null);
   const [choosing, setChoosing] = useState<{ light: string; dark: string } | null>(null);
   const [holding, setHolding] = useState(false);
   const [uploading, setUploading] = useState<{ target: SlotTarget; name: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const hold = useDragDepth(setHolding);
-  const latest = useRef(design);
-  useEffect(() => {
-    latest.current = design;
-  }, [design]);
-
-  useEffect(() => {
-    listListingDesigns()
-      .then(setLibrary)
-      .catch(() => setLibrary([]));
-  }, []);
-
-  useEffect(() => {
-    let current = true;
-    listGarmentProfiles()
-      .then((profiles) => {
-        if (current) setTones(profiles.find((p) => p.name === garmentProfile)?.colors ?? {});
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [garmentProfile]);
+  const latest = useLatest(design);
 
   const split = !isLinked(design);
   const users = slotUsers(design, colours, tones);
@@ -142,10 +129,16 @@ export function ArtworkStrip({
     setUploading({ target, name: file.name });
     try {
       const added = await uploadListingDesign(file);
-      setLibrary((designs) => [added, ...designs.filter((d) => d.file !== added.file)]);
+      queryClient.setQueryData(
+        designLibraryQuery.queryKey,
+        (designs: ListingDesignSummary[] = []) => [
+          added,
+          ...designs.filter((d) => d.file !== added.file),
+        ],
+      );
       onChange(pickFor(latest.current, target, added.file));
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "the upload failed";
+      const reason = errorMessage(error, "the upload failed");
       setFailed(`Couldn't upload ${file.name}: ${reason}`);
     } finally {
       setUploading(null);
@@ -188,17 +181,17 @@ export function ArtworkStrip({
     : [ONE];
 
   return (
-    <div className="design-select design-strip">
+    <div className={`${SELECT} design-strip flex flex-col gap-2`}>
       {own.length > 0 && (
-        <div className="design-select__head">
-          <span className="design-select__own">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="design-select__own text-sm text-ink-muted">
             Also printing their own design:{" "}
             {own.map((colour, i) => (
               <span key={colour}>
                 {i > 0 && ", "}
                 <button
                   type="button"
-                  className="design-select__colour"
+                  className="p-0 [border:none] [background:none] [font-family:inherit] text-[length:inherit] leading-[inherit] font-semibold text-accent-700 cursor-pointer hover:underline"
                   onClick={() => onPreview(colour)}
                 >
                   {cap(colour)}
@@ -210,9 +203,7 @@ export function ArtworkStrip({
       )}
 
       <div
-        className={
-          holding ? "design-strip__card design-strip__card--holding" : "design-strip__card"
-        }
+        className={`${CARD} flex-col gap-[6px] p-[6px] ${holding ? "design-strip__card--holding border-accent" : "border-divider"} phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center`}
         onDragEnter={(e) => hold.enter(e)}
         onDragLeave={() => hold.leave()}
         // A drop nobody takes, the browser opens as a page.
@@ -225,9 +216,7 @@ export function ArtworkStrip({
         }}
       >
         <div
-          className={
-            split ? "design-strip__slots design-strip__slots--split" : "design-strip__slots"
-          }
+          className={`grid gap-[6px] ${split ? "grid-cols-[repeat(2,minmax(0,1fr))] phone:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[repeat(2,minmax(0,1fr))]" : "grid-cols-[minmax(0,1fr)]"} phone-landscape:flex-[1_1_360px] phone-landscape:min-w-0`}
         >
           {targets.map((target) => (
             <Slot
@@ -238,10 +227,10 @@ export function ArtworkStrip({
             />
           ))}
         </div>
-        <div className="design-strip__foot">
+        <div className="design-strip__foot flex items-center justify-between gap-3 pt-[6px] px-[8px] pb-[2px] [border-top:1px_solid_var(--color-divider)] phone:justify-start phone:p-[2px_6px_0] phone-landscape:flex-[0_1_auto] phone-landscape:p-[0_8px] phone-landscape:[border-top:none]">
           <button
             type="button"
-            className="design-strip__mode"
+            className={`${LINK_BUTTON} text-sm phone:min-h-[36px] phone:text-left`}
             onClick={() => {
               onOpen(null);
               if (split) link();
@@ -253,11 +242,9 @@ export function ArtworkStrip({
               : "Use different designs on light & dark shirts"}
           </button>
           {failed !== null ? (
-            <span className="design-strip__failed" role="alert">
-              {failed}
-            </span>
+            <ErrorText inline>{failed}</ErrorText>
           ) : (
-            <span className="design-strip__hint">
+            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -266,9 +253,9 @@ export function ArtworkStrip({
       </div>
 
       {open !== null && (
-        <div className="add-panel">
-          <span className="section-label">Recent designs for {targetLabel(open)}</span>
-          <div className="template-grid">
+        <div className="add-panel mt-0">
+          <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
+          <div className="template-grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]">
             {library.slice(0, RECENT).map((d) => (
               <button
                 key={d.file}
@@ -285,10 +272,10 @@ export function ArtworkStrip({
               </button>
             ))}
           </div>
-          <div className="design-strip__panel-actions">
+          <div className="flex gap-2 phone:[&_.btn-like]:min-h-[40px]">
             <button
               type="button"
-              className="btn-like btn-like--ghost btn-sm"
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 setFinding(open);
                 onOpen(null);
@@ -296,7 +283,7 @@ export function ArtworkStrip({
             >
               Find a design…
             </button>
-            <label className="btn-like btn-like--ghost btn-sm">
+            <label className="btn btn-secondary btn-sm">
               Upload a PNG…
               <input
                 type="file"
@@ -354,13 +341,22 @@ function SlotName({
 }) {
   if (uploading !== null) {
     return (
-      <div className="design-row__name" role="status">
+      <div className="design-row__name text-base max-w-full truncate font-bold" role="status">
         Uploading {uploading}…
       </div>
     );
   }
-  if (file !== null) return <div className="design-row__name">{refName(file)}</div>;
-  return <div className="design-row__name design-row__name--empty">{emptyText}</div>;
+  if (file !== null)
+    return (
+      <div className="design-row__name max-w-full truncate text-base font-bold">
+        {refName(file)}
+      </div>
+    );
+  return (
+    <div className="design-row__name max-w-full truncate text-base font-semibold text-ink-soft italic">
+      {emptyText}
+    </div>
+  );
 }
 
 function Slot({
@@ -395,12 +391,11 @@ function Slot({
   const label = targetLabel(target);
   const artwork = file === null ? null : listingDesignThumbnailUrl(refName(file));
   const cls = [
-    "design-row",
-    "design-row--slot",
+    "design-row design-row--slot relative flex items-center gap-3 py-[6px] pr-[12px] pl-[6px] rounded-md phone:gap-2 phone:p-[4px_8px_4px_4px]",
+    slotBorder({ missing: neededButEmpty, open, target: holding, over }),
     neededButEmpty ? "design-row--missing" : "",
     open ? "design-row--open" : "",
     holding ? "design-row--target" : "",
-    over ? "design-row--over" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -420,27 +415,23 @@ function Slot({
         if (dropped !== undefined) onFile(dropped);
       }}
     >
-      <div className="design-strip__shirts">
+      <div className="relative flex-none flex gap-[4px] py-[4px] px-[8px] rounded-sm bg-neutral-200 phone:p-[4px]">
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}
-        {uploading !== null && (
-          <CircleNotchIcon className="design-strip__spin" weight="bold" aria-hidden="true" />
-        )}
+        {uploading !== null && <Spinner size={22} className="absolute inset-0 m-auto" />}
       </div>
-      <div className="design-row__text">
-        <div className="design-row__title">{title}</div>
+      <div className={`${ROW_TEXT} flex flex-col items-start gap-[1px]`}>
+        <div className={ROW_TITLE}>{title}</div>
         <SlotName uploading={uploading} file={file} emptyText={emptyText} />
         <div
-          className={
-            usedBy === null ? "design-row__users design-row__users--idle" : "design-row__users"
-          }
+          className={`max-w-full text-xs text-ink-soft truncate ${usedBy === null ? "italic" : ""}`}
         >
           {usedBy ?? "Not used — no colour you sell needs it"}
         </div>
         <button
           type="button"
-          className="design-row__change"
+          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}
@@ -449,7 +440,10 @@ function Slot({
         </button>
       </div>
       {over && (
-        <div className="design-strip__veil" aria-hidden="true">
+        <div
+          className="absolute inset-0 flex items-center justify-center gap-[8px] rounded-[inherit] [background:color-mix(in_srgb,var(--color-accent-100)_90%,transparent)] text-accent-700 text-md font-bold pointer-events-none [&_svg]:size-[18px]"
+          aria-hidden="true"
+        >
           <UploadSimpleIcon weight="bold" />
           Drop to upload and use on {label}
         </div>

@@ -25,7 +25,7 @@ def test_it_seeds_a_proof_ready_order_and_a_captured_reply(tmp_path: Path) -> No
     )
     app = extension_dev_server.make_app(workspace, extension)
 
-    assert app.state.scheduler.job_names == frozenset()
+    assert app.state.services.scheduler.job_names == frozenset()
     with TestClient(app) as client:
         proof = client.get(f"/api/extension/orders/{PROOF}").json()
         reply = client.get(f"/api/extension/orders/{REPLY}").json()

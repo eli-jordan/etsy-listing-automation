@@ -18,8 +18,6 @@ import yaml
 from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
-    ModelNotAllowedError,
-    SampleNotNamedError,
     VersionCapError,
     add_version,
     context,
@@ -28,6 +26,7 @@ from etsy_listings.core.application.orders.agent_api import (
 )
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders.runs import (
     all_listing_runs,
     listing_runs,
@@ -72,6 +71,79 @@ def workspace(workspace_root: Path) -> Workspace:
             at=NOW,
         )
     return workspace
+
+
+@pytest.mark.parametrize(
+    ("answers", "photo", "refusal"),
+    [
+        ({"name": "BISCUIT"}, False, "Photo"),
+        ({"name": "THIRTEEN LETTERS"}, True, "'Name' takes up to 12"),
+        ({"size": "Square"}, True, "isn't one of the options for 'Badge'"),
+        ({"colour": "red"}, True, "no question 'colour'"),
+        ({"photo": "photo.jpg"}, True, "takes a photo file"),
+    ],
+)
+def test_a_sample_s_answers_must_fit_the_listing_s_questions(
+    workspace: Workspace, answers: dict[str, str], *, photo: bool, refusal: str
+) -> None:
+    size = {
+        "id": "size",
+        "type": "choice",
+        "label": "Badge",
+        "options": ["Round", "Oval"],
+        "fills": "shape",
+    }
+    name = {**NAME, "max_length": 12}
+    edit_listing(workspace.root, custom={"questions": [PHOTO, name, size], "proofs": []})
+    before = list_samples(workspace, LISTING)
+
+    with pytest.raises(RefusedError, match=refusal):
+        samples.save_sample(
+            workspace,
+            LISTING,
+            sample=None,
+            label="Golden",
+            answers=answers,
+            photo=key_design((40, 40)) if photo else None,
+            at=NOW,
+        )
+
+    assert list_samples(workspace, LISTING) == before
+
+
+def test_a_text_answer_is_cut_at_the_256_etsy_takes_when_the_question_sets_no_limit(
+    workspace: Workspace,
+) -> None:
+    with pytest.raises(RefusedError, match="takes up to 256"):
+        samples.save_sample(
+            workspace,
+            LISTING,
+            sample=None,
+            label="Long",
+            answers={"name": "X" * 257},
+            photo=key_design((40, 40)),
+            at=NOW,
+        )
+
+
+def test_a_stock_listing_has_no_samples_and_generate_needs_one(workspace: Workspace) -> None:
+    for sample in list_samples(workspace, LISTING):
+        samples.remove_sample(workspace, LISTING, sample.id)
+    with pytest.raises(ConflictError, match="add a sample first"):
+        samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+
+    edit_listing(workspace.root, kind="stock", custom=None)
+    with pytest.raises(ConflictError, match="isn't a custom listing"):
+        samples.save_sample(
+            workspace, LISTING, sample=None, label="x", answers={}, photo=None, at=NOW
+        )
+
+
+def test_generate_is_refused_while_a_samples_run_is_queued(workspace: Workspace) -> None:
+    queued = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+
+    with pytest.raises(ConflictError, match=f"samples run {queued.id} is still queued"):
+        samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
 
 
 def _running(workspace: Workspace) -> str:
@@ -243,7 +315,7 @@ def test_a_proof_is_refused_for_a_sample_saved_since_the_run_read_its_context(
         photo=None,
         at=later,
     )
-    with pytest.raises(samples.SampleEditedError):
+    with pytest.raises(ConflictError, match="last read it"):
         _add(workspace, run, "s1")
 
     context(workspace, run, at=later.replace(minute=5))
@@ -287,11 +359,11 @@ def test_a_samples_proof_must_name_an_allowed_model_its_sample_and_fit_the_cap(
 ) -> None:
     run = _running(workspace)
 
-    with pytest.raises(SampleNotNamedError):
+    with pytest.raises(RefusedError, match="makes samples' proofs: name the sample"):
         _add(workspace, run, None)
-    with pytest.raises(samples.SampleMissingError):
+    with pytest.raises(MissingError, match="has no sample"):
         _add(workspace, run, "s9")
-    with pytest.raises(ModelNotAllowedError):
+    with pytest.raises(RefusedError, match="isn't a model this listing allows; it"):
         _add(workspace, run, "s1", "flux-2")
     for _ in range(4):
         _add(workspace, run, "s1")

@@ -1,0 +1,17 @@
+/** The Customisation tab's own looks, shared by its sheet and samples dock (interactions,
+ * *Customisation tab*). */
+
+export const LABEL = "mb-[6px] block text-md font-semibold";
+export const FIELD = "field m-0 [&>label]:font-semibold";
+export const VAR =
+  "rounded-[4px] bg-accent-100 px-[5px] py-0 font-[ui-monospace,Consolas,monospace] text-sm text-accent-800";
+
+/** A text button; add the font size it takes, `text-[length:inherit]` for its parent's. */
+export const LINK = "btn-link";
+
+/** A dashed drop zone; add its padding. */
+export const DROP =
+  "flex w-full cursor-pointer flex-col items-center gap-[4px] rounded-md border-[1.5px] border-dashed border-ink-30 [background:var(--color-neutral-100)] text-center font-[inherit] text-md leading-[inherit] [font-weight:inherit] text-inherit hover:not-disabled:border-accent disabled:cursor-not-allowed disabled:opacity-70 [&_span]:text-sm [&_span]:text-ink-soft [&_svg]:text-xl [&_svg]:text-accent";
+
+/** A drop zone with a file dragged over it. */
+export const OVER = "[outline:2px_dashed_var(--color-accent)] [outline-offset:2px]";

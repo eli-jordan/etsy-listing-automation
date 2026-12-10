@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useIsPhone } from "../phone/usePhone";
+import { ErrorText } from "./ui/ErrorText";
 
 export interface NameRefusal {
   name: string;
@@ -30,7 +31,7 @@ export function EditableName({
   onDraftChange,
   as: Title = "h1",
   titleClassName = "page-head__title",
-  inputClassName = "page-head__name",
+  inputClassName = "text-xl font-bold py-[2px] px-[10px] min-w-[20ch] phone:w-full phone:min-w-0 phone:text-lg",
 }: EditableNameProps) {
   const [opened, setOpened] = useState(false);
   const [text, setText] = useState(value);
@@ -73,7 +74,12 @@ export function EditableName({
         }}
       >
         {value}
-        {isPhone && <span className="editable-name__pencil" aria-hidden="true" />}
+        {isPhone && (
+          <span
+            className="inline-block size-[14px] ml-[8px] align-[0.05em] bg-ink-45 pencil-mask"
+            aria-hidden="true"
+          />
+        )}
       </Title>
     );
   }
@@ -109,11 +115,7 @@ export function EditableName({
           }
         }}
       />
-      {refused && (
-        <span className="page-head__name-error" role="alert">
-          {error.message}
-        </span>
-      )}
+      {refused && <ErrorText inline>{error.message}</ErrorText>}
     </span>
   );
 }

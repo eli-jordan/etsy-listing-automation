@@ -14,16 +14,21 @@ import { openOnEtsy } from "../followUps/send";
 import { useRun } from "../followUps/useRun";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
+import { ErrorText } from "../../components/ui/ErrorText";
+
+const KIND =
+  "inline-flex items-center gap-[3px] px-[6px] py-0 align-[2px] text-xs [&_svg]:h-[12px] [&_svg]:w-[12px]";
+const MINI_BODY = "overflow-hidden whitespace-normal text-ink-muted line-clamp-2 [line-clamp:2]";
 
 /** Which kind of order a row is, at a glance: a design made per order, or a stock design. */
 export function OrderKind({ custom }: { custom: boolean }) {
   return custom ? (
-    <span className="tag tag-accent-2 fu-kind" title="Designed per order from the buyer's photo">
+    <span className={`tag tag-accent-2 ${KIND}`} title="Designed per order from the buyer's photo">
       <PaintBrushIcon aria-hidden="true" />
       Custom
     </span>
   ) : (
-    <span className="tag tag-neutral fu-kind" title="A stock design, followed up after it ships">
+    <span className={`tag tag-neutral ${KIND}`} title="A stock design, followed up after it ships">
       <TShirtIcon aria-hidden="true" />
       Regular
     </span>
@@ -52,19 +57,23 @@ function Mini({
   children?: ReactNode;
 }) {
   return (
-    <span className="fu-mini">
-      <span className="fu-mini__title">{title}</span>
+    <span className="grid min-w-0 gap-[4px]">
+      <span className="font-semibold text-text">{title}</span>
       {body && (
-        <span className={quote ? "fu-mini__body fu-mini__body--quote" : "fu-mini__body"}>
+        <span
+          className={
+            quote ? `${MINI_BODY} pl-2 [border-left:2px_solid_var(--color-divider)]` : MINI_BODY
+          }
+        >
           {body}
         </span>
       )}
-      {children && <span className="fu-mini__actions">{children}</span>}
-      {error && (
-        <span className="fu-mini__error" role="alert">
-          {error}
+      {children && (
+        <span className="mt-[2px] flex flex-wrap items-center gap-[6px] [&_.btn]:gap-[5px]">
+          {children}
         </span>
       )}
+      {error && <ErrorText inline>{error}</ErrorText>}
     </span>
   );
 }

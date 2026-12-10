@@ -88,9 +88,9 @@ function ProgressCount({
   colours: number;
   done: number;
 }) {
-  if (asked !== null) return <span className="preview-grid__count">{`${done} / ${asked}`}</span>;
+  if (asked !== null) return <span className="font-semibold">{`${done} / ${asked}`}</span>;
   return (
-    <span className="preview-grid__status">
+    <span className="text-accent-700">
       {colours === 1 ? "not rendered yet" : `${colours} colours, not rendered yet`}
     </span>
   );
@@ -106,8 +106,10 @@ function BlockedNotice({
   onPrepare: (() => void) | undefined;
 }) {
   return (
-    <div className="mg-empty-preview">
-      <p role="status">{blocked}</p>
+    <div className="flex min-h-[320px] flex-col items-start justify-center gap-3 p-4">
+      <p className="m-0 text-md" role="status">
+        {blocked}
+      </p>
       {onPrepare && (
         <button type="button" className="btn btn-primary" onClick={onPrepare}>
           {prepareLabel}
@@ -127,18 +129,18 @@ function PreviewTile({
   onOpen: () => void;
 }) {
   return (
-    <figure className="gallery__item preview-grid__tile">
+    <figure className="m-0 w-[140px] text-center [&_img]:w-full [&_img]:rounded-md [&_img]:block [.preview-grid--single_&]:w-auto phone:[.preview-grid\_\_tiles_&]:w-auto preview-grid__tile">
       {url ? (
         <button
           type="button"
-          className="preview-grid__open"
+          className="preview-grid__open relative block w-full cursor-zoom-in overflow-hidden rounded-md [border:none] [background:none] p-0 [&_img]:block [&_img]:w-full [&_img]:rounded-md"
           onClick={onOpen}
           title="Open at full size"
         >
           <img src={url} alt={label} />
         </button>
       ) : (
-        <div className="gallery__placeholder" />
+        <div className="aspect-square w-full rounded-md bg-neutral-200" />
       )}
       <figcaption>{label}</figcaption>
     </figure>
@@ -146,9 +148,12 @@ function PreviewTile({
 }
 
 /** `.btn` alone is transparent in this design system, so the quiet button is `btn-secondary`. */
+/** The head's buttons; a phone gives them the row, a finger's height each. */
+const ACTION = "phone:min-h-[44px] phone:flex-1";
+
 function renderButtonClass(stale: boolean, approvable: boolean): string {
-  if (stale) return "btn btn-danger";
-  return approvable ? "btn btn-secondary" : "btn btn-primary";
+  if (stale) return `btn btn-danger ${ACTION}`;
+  return approvable ? `btn btn-secondary ${ACTION}` : `btn btn-primary ${ACTION}`;
 }
 
 export function PreviewPanel({
@@ -218,24 +223,24 @@ export function PreviewPanel({
 
   return (
     <section
-      className={jobs.length === 1 ? "preview-grid preview-grid--single" : "preview-grid"}
+      className={`preview-grid flex flex-col gap-3 p-3 [&[hidden]]:hidden ${jobs.length === 1 ? "preview-grid--single" : ""}`}
       hidden={!active}
     >
       {blocked && (
         <BlockedNotice blocked={blocked} prepareLabel={prepareLabel} onPrepare={onPrepare} />
       )}
-      <div className="preview-grid__head">
+      <div className="preview-grid__head flex flex-wrap items-center gap-2 text-xs">
         <ProgressCount asked={request?.jobs.length ?? null} colours={jobs.length} done={done} />
         {request !== null && !complete && !stale && !blocked && (
-          <span className="preview-grid__status">rendering at full size…</span>
+          <span className="text-accent-700">rendering at full size…</span>
         )}
-        {fullQuality && complete && <span className="preview-grid__status">Full quality</span>}
+        {fullQuality && complete && <span className="text-accent-700">Full quality</span>}
         {failed > 0 && (
-          <span className="preview-grid__failed">
+          <span className="text-accent-700">
             {`${failed} ${failed === 1 ? "preview" : "previews"} failed to render`}
           </span>
         )}
-        <div className="preview-grid__actions">
+        <div className="preview-grid__actions ml-auto flex gap-2 phone:flex-[1_1_100%]">
           <button
             type="button"
             className={renderButtonClass(stale, approvable)}
@@ -247,7 +252,7 @@ export function PreviewPanel({
           {onApprove && (
             <button
               type="button"
-              className={approvable ? "btn btn-primary" : "btn btn-secondary"}
+              className={`btn ${approvable ? "btn-primary" : "btn-secondary"} ${ACTION}`}
               onClick={onApprove}
             >
               Approve &amp; mark calibrated
@@ -257,12 +262,12 @@ export function PreviewPanel({
       </div>
 
       {request === null ? (
-        <p className="preview-grid__empty">
+        <p className="m-0 max-w-[60ch] text-sm leading-[1.5] text-ink-soft">
           Full-size renders, through the same pipeline <code>apply</code>
           {` uses — a few seconds each, which is why they are asked for rather than assumed. ${verb} one to see it large.`}
         </p>
       ) : (
-        <div className="preview-grid__tiles">
+        <div className="[.preview-grid--single_&]:grid-cols-[1fr] grid grid-cols-[repeat(4,_1fr)] gap-2 phone:grid phone:grid-cols-[repeat(2,_minmax(0,_1fr))] phone:gap-2 phone:[.preview-grid--single_&]:grid-cols-[minmax(0,_1fr)] phone:[&_figcaption]:wrap-anywhere phone:[&_figcaption]:text-sm">
           {request.jobs.map((job) => (
             <PreviewTile
               key={job.id}
@@ -276,8 +281,8 @@ export function PreviewPanel({
 
       {fullQuality && request !== null && (
         <>
-          <p className="mg-help">{`Full-size renders. ${verb} an image to see it large.`}</p>
-          {reference && <p className="mg-help">{reference}</p>}
+          <p className="hint m-0 [.mg-app_&]:mt-3">{`Full-size renders. ${verb} an image to see it large.`}</p>
+          {reference && <p className="hint m-0 [.mg-app_&]:mt-3">{reference}</p>}
         </>
       )}
 

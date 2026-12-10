@@ -4,7 +4,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -44,6 +44,7 @@ from etsy_listings.core.backup.state import (
     RunOutcome,
     RunRecord,
 )
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.settings import BackupSettings
 from etsy_listings.core.errors import ConflictError, MissingError, UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -91,17 +92,13 @@ EXCLUDES: tuple[str, ...] = (
 """Temporary names the app's own writers use (spec, *Backup run* step 3)."""
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(frozen=True)
 class BackupRunner:
     workspace: Workspace
     binaries: ResticBinaries
     home: Path | None = None
     restic: OpenRepository | None = None
-    now: Clock = _utc_now
+    now: Clock = utc_now
     sample: float = SAMPLE_FRACTION
     """The share of a destination's files its monthly check reads."""
 

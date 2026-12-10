@@ -123,13 +123,12 @@ def update_goldens(request: pytest.FixtureRequest) -> bool:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Leave the opt-in `capture` scenes out unless `-m` asks for them, then
+    """Leave the opt-in `capture` style snapshot out unless `-m` asks for it, then
     keep only this run's `--shard`, when one is given.
 
-    The capture scenes are browser tests by location, so a plain `-m browser`
-    would otherwise run them; but they only write review screenshots and
-    assert nothing a regression could break (T11). Naming the marker --
-    `-m capture` -- is the one way in.
+    The snapshot is a browser test by location, so a plain `-m browser` would
+    otherwise run it; but it only records computed styles and asserts nothing
+    a regression could break. Naming the marker -- `-m capture` -- is the one way in.
     """
     if "capture" not in (config.getoption("markexpr") or ""):
         _keep(config, items, lambda item: item.get_closest_marker("capture") is None)
@@ -146,18 +145,3 @@ def _keep(
     if len(kept) != len(items):
         config.hook.pytest_deselected(items=[i for i in items if not wanted(i)])
         items[:] = kept
-
-
-@pytest.fixture(autouse=True)
-def advisory_models_in_host_tests(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Host tests replace external discovery processes, leaving the owner's
-    lifecycle real. A server/browser test must never probe signed-in CLIs."""
-    if not {"server", "browser"}.intersection(request.path.parts):
-        return
-    from tests.support.ai_processes import ModelCli
-
-    # Process-wide on purpose: every app a host test builds constructs its own
-    # `ModelDiscovery()`, which reads this default when it is constructed.
-    monkeypatch.setattr("etsy_listings.core.ai.discovery.LOCAL_CLI_HOST", ModelCli().host)

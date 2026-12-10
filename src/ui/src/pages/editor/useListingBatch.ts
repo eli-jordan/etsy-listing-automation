@@ -1,17 +1,21 @@
-import { useEffect, useState } from "react";
-import { getListingBatch, type ListingBatch } from "../../api/batches";
+import { useCallback } from "react";
+import type { ListingBatch } from "../../api/batches";
+import { client, dataOf } from "../../api/client";
+import { showAnswer, useData } from "../../shell/query";
 
 export function useListingBatch(listing: string) {
-  const [member, setMember] = useState<ListingBatch | null>(null);
-  useEffect(() => {
-    if (listing === "") return;
-    let current = true;
-    getListingBatch(listing)
-      .then((found) => current && setMember(found))
-      .catch(() => current && setMember(null));
-    return () => {
-      current = false;
-    };
-  }, [listing]);
-  return [member, setMember] as const;
+  const queryKey = ["listing-batch", listing];
+  const { data = null } = useData({
+    queryKey,
+    queryFn: () =>
+      dataOf(
+        client.GET("/api/listings/{name}/batch", { params: { path: { name: listing } } }),
+      ).catch(() => null),
+    enabled: listing !== "",
+  });
+  const setMember = useCallback(
+    (member: ListingBatch) => showAnswer(["listing-batch", listing], member),
+    [listing],
+  );
+  return [data, setMember] as const;
 }

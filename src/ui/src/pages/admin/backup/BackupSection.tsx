@@ -1,17 +1,15 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   type BackupConnected,
   type BackupSettings,
   type DestinationStatus,
-  getBackupHistory,
   type HistoryEntry,
   type RetentionSettings,
-  repairDestination,
-  runBackup,
   type SetUpOutcome,
 } from "../../../api/backup";
+import { client, dataOf } from "../../../api/client";
+import { useData } from "../../../shell/query";
 import type { Refusal } from "../../../api/refusal";
 import type { SettingsChanges } from "../../../api/workspaceSettings";
 import type { BackupsOn } from "../../../shell/backupAttention";
@@ -32,7 +30,7 @@ import {
   type RepositoryMode,
   RepositoryDialog,
 } from "./MissingRepository";
-import { RestoreDialogs, RestoreStrip } from "./Restore";
+import { RestoreDialogs, RestoreStrip, Strip } from "./Restore";
 import { useRestore } from "./useRestore";
 import {
   type BackupAnswers,
@@ -44,6 +42,11 @@ import {
   summary,
 } from "./backupText";
 import "./backup.css";
+import { BANNER, BANNER_TEXT } from "./ui";
+import { errorMessage } from "../../../errors";
+import { Alert } from "../../../components/ui/Alert";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { LoadingLine } from "../../../components/ui/EmptyState";
 
 export type BackupPage = "status" | "setup";
 
@@ -59,10 +62,6 @@ function refusal(outcome: Refusal): string {
     (text) => !outcome.message.includes(text),
   );
   return [outcome.message, ...fields].filter(Boolean).join(" ");
-}
-
-function failure(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export function BackupSection({
@@ -89,13 +88,13 @@ export function BackupSection({
   const { view, readAt, refresh } = useBackupStatus();
   const [creating, setCreating] = useState(false);
 
-  if (view.state === "loading") return <p role="status">Loading backups…</p>;
+  if (view.state === "loading") return <LoadingLine>Loading backups…</LoadingLine>;
   if (view.state === "error")
     return (
-      <div className="adm-warn" role="alert">
-        <WarningIcon size={18} />
+      <Alert tone="warn">
+        {" "}
         <span>{view.error}</span>
-      </div>
+      </Alert>
     );
 
   if (view.state === "off") {
@@ -112,7 +111,7 @@ export function BackupSection({
         onPage("status");
         return null;
       } catch (e) {
-        return failure(e, "Could not set up backups");
+        return errorMessage(e, "Could not set up backups");
       } finally {
         clearInterval(polling);
       }
@@ -129,7 +128,7 @@ export function BackupSection({
   }
 
   if (page === "setup") {
-    if (!saved) return <p role="status">Loading settings…</p>;
+    if (!saved) return <LoadingLine>Loading settings…</LoadingLine>;
     const edit = async (answers: BackupAnswers, base: BackupAnswers): Promise<SubmitFailure> => {
       try {
         const answer = await save(changes(answers, base));
@@ -138,7 +137,7 @@ export function BackupSection({
         void refresh();
         return null;
       } catch (e) {
-        return failure(e, "Could not save settings.yaml");
+        return errorMessage(e, "Could not save settings.yaml");
       }
     };
     return <BackupForm mode="edit" initial={answersOf(saved)} status={view.status} onSave={edit} />;
@@ -213,7 +212,9 @@ function StatusPage({
 
   const backUp = () => {
     setNote(null);
-    runBackup().then(refresh, (e: unknown) => setNote(failure(e, "Could not start a backup")));
+    dataOf(client.POST("/api/backup/run")).then(refresh, (e: unknown) =>
+      setNote(errorMessage(e, "Could not start a backup")),
+    );
   };
   const replace = async (action: RepositoryAction): Promise<Refused | null> => {
     try {
@@ -228,18 +229,24 @@ function StatusPage({
       void refresh();
       return null;
     } catch (e) {
-      return { message: failure(e, "Could not reach the server") };
+      return { message: errorMessage(e, "Could not reach the server") };
     }
   };
   const runRepair = async (destination: DestinationStatus) => {
     setRepair({ destination, working: true, error: null });
     try {
-      const result = await repairDestination(destination.path);
+      const result = await dataOf(
+        client.POST("/api/backup/repair", { body: { destination: destination.path } }),
+      );
       setRepair(null);
       setNote(repairNote(destination, result));
       void refresh();
     } catch (e) {
-      setRepair({ destination, working: false, error: failure(e, "Could not repair the copy") });
+      setRepair({
+        destination,
+        working: false,
+        error: errorMessage(e, "Could not repair the copy"),
+      });
     }
   };
 
@@ -262,20 +269,19 @@ function StatusPage({
         }
         const [first, ...rest] = item.warnings;
         return (
-          <div key="retry" className="adm-warn bk-banner" role="alert">
-            <WarningIcon size={18} />
-            <span>
+          <Alert key="retry" tone="warn" className={BANNER}>
+            <span className={BANNER_TEXT}>
               <strong>{first?.message}</strong> {rest.map((w) => w.message).join(" ")}
             </span>
             <button
               type="button"
-              className="btn btn-secondary bk-banner__btn"
+              className="btn btn-secondary ml-auto flex-none phone:ml-0"
               disabled={view.running}
               onClick={backUp}
             >
               Try again
             </button>
-          </div>
+          </Alert>
         );
       })}
       <StatusPanel
@@ -291,36 +297,29 @@ function StatusPage({
         onBackup={backUp}
       >
         <RestoreStrip flow={restore} />
-        {restore.error && (
-          <p className="adm-error-text" role="alert">
-            {restore.error}
-          </p>
-        )}
+        {restore.error && <ErrorText>{restore.error}</ErrorText>}
         {note && (
-          <div className="bk-strip" role="status">
-            <span className="bk-strip__text">
-              <strong>{note}</strong>
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-label="Dismiss"
-              onClick={() => {
-                setNote(null);
-                onSetUpNoteSeen();
-              }}
-            >
-              <XIcon size={16} />
-            </button>
-          </div>
+          <Strip
+            actions={
+              <button
+                type="button"
+                className="btn btn-ghost"
+                aria-label="Dismiss"
+                onClick={() => {
+                  setNote(null);
+                  onSetUpNoteSeen();
+                }}
+              >
+                <XIcon size={16} />
+              </button>
+            }
+          >
+            <strong>{note}</strong>
+          </Strip>
         )}
       </StatusPanel>
       <StoragePipeline view={view} now={now} onSetup={onSetup} />
-      {history.error && (
-        <p className="adm-error-text" role="alert">
-          {history.error}
-        </p>
-      )}
+      {history.error && <ErrorText>{history.error}</ErrorText>}
       <History
         entries={history.entries}
         retention={retention}
@@ -355,31 +354,20 @@ function StatusPage({
 
 /** The history, read again whenever a run starts or ends. The newest run,
  * when it finished after the page opened, is `fresh`: briefly highlighted. */
+const NO_ENTRIES: HistoryEntry[] = [];
+
 function useHistory({ status, running }: BackupsOn) {
-  const [entries, setEntries] = useState<HistoryEntry[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<string | undefined>();
-  const opened = useRef<number | null>(null);
+  const [opened] = useState(Date.now);
   const key = `${running ? "running" : "idle"} ${status.last_success ?? ""}`;
-  useEffect(() => {
-    opened.current ??= Date.now();
-    const since = opened.current;
-    let active = true;
-    getBackupHistory().then(
-      (list) => {
-        if (!active) return;
-        const top = list[0]?.run;
-        if (top && Date.parse(top.finished_at) > since) setFresh(top.started_at);
-        setEntries(list);
-        setError(null);
-      },
-      (e: unknown) => {
-        if (active) setError(failure(e, "Could not read the backup history"));
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [key]);
+  const read = useData({
+    queryKey: ["backup-history", key],
+    queryFn: () => dataOf(client.GET("/api/backup/history")),
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
+  const entries = read.data?.runs ?? NO_ENTRIES;
+  const top = entries[0]?.run;
+  const fresh = top && Date.parse(top.finished_at) > opened ? top.started_at : undefined;
+  const error = read.error && errorMessage(read.error, "Could not read the backup history");
   return { entries, error, fresh };
 }

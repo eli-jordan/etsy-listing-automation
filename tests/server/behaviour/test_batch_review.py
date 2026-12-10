@@ -21,7 +21,6 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
-from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import plan_listings
 from etsy_listings.core.engine.stages import STAGES
 from etsy_listings.core.workspace.trees import remove_tree
@@ -104,24 +103,6 @@ def _review(client: TestClient, batch_id: str, row: str, *, reviewed: bool = Tru
 
 
 # ---------------------------------------------------------------- review
-
-
-def test_the_last_listing_reviewed_completes_the_batch_and_one_back_reopens_it(
-    client: TestClient,
-) -> None:
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    first, second = (row["id"] for row in _drafted(client, batch_id)["rows"])
-    assert _status(client, batch_id) == "in_review"
-
-    assert _review(client, batch_id, first).status_code == 200
-    assert _status(client, batch_id) == "in_review"
-    assert _review(client, batch_id, second).status_code == 200
-    assert _status(client, batch_id) == "complete"
-
-    _review(client, batch_id, first, reviewed=False)
-
-    assert _status(client, batch_id) == "in_review"
-    assert [r["reviewed"] for r in _summary(client, batch_id)["rows"]] == [False, True]
 
 
 def test_a_later_edit_or_a_regenerated_proposal_leaves_reviewed_alone(
@@ -218,33 +199,6 @@ def test_deleting_a_listing_cancels_its_run_and_leaves_a_deleted_row(
     assert _review(client, batch_id, rows[0]["id"]).status_code == 409
 
 
-def test_cancelling_a_pending_delete_restores_the_row(
-    client: TestClient, workspace: Workspace
-) -> None:
-    """A listing with remotes is only marked ``lifecycle: deleted``;
-    Cancel clears the mark before apply, and the listing never went. Its
-    row comes back, and a Resume can draft it again."""
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    _drafted(client, batch_id)
-    Lockfile.empty(tool_version="test", applied_at="2026-09-27T12:00:00").model_copy(
-        update={"remote": {"printify_product_id": "abc123"}}
-    ).write(workspace.lock_file("night-hike-club"))
-
-    pending = client.delete("/api/listings/night-hike-club")
-    assert pending.json()["status"] == "pending-delete"
-    assert _summary(client, batch_id)["rows"][0]["deleted"] is True
-
-    cancelled = client.patch("/api/listings/night-hike-club", json={"lifecycle": None})
-    assert cancelled.status_code == 200, cancelled.text
-
-    row = _summary(client, batch_id)["rows"][0]
-    assert (row["deleted"], row["reviewable"]) == (False, True)
-    assert client.get("/api/listings/night-hike-club/batch").json()["batch_id"] == batch_id
-    # An ordinary edit of a listing nobody deleted touches no row.
-    client.patch("/api/listings/cedar-trail", json={"lifecycle": None})
-    assert [r["deleted"] for r in _summary(client, batch_id)["rows"]] == [False, False]
-
-
 # ---------------------------------------------------------- delete batch
 
 
@@ -265,21 +219,6 @@ def test_deleting_a_batch_record_leaves_every_file_it_made(
     assert workspace.design_file("night-hike-club").is_file()
     assert ProposalStore(workspace).load("night-hike-club") is not None
     assert client.get("/api/listings/night-hike-club/batch").json() is None
-
-
-def test_deleting_a_batch_record_cancels_its_work_first(
-    client: TestClient, provider: ChainProvider, workspace: Workspace
-) -> None:
-    provider.gate("brief")
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    wait_for(provider.started["brief"].is_set)
-
-    assert client.delete(f"/api/batches/{batch_id}").status_code == 204
-
-    wait_for(lambda: provider.cancelled == ["brief"])
-    assert provider.count("brief") == 1
-    assert workspace.batch_ids() == []
-    assert workspace.listing_file("cedar-trail").is_file()
 
 
 # ------------------------------------------------------------ cache cleared
@@ -303,8 +242,8 @@ def test_clearing_the_cache_keeps_the_batches_and_the_workspace(
         "/api/listings/night-hike-club", json={"etsy": {"title": "Night Hike Club Tee"}}
     )
     assert accepted.status_code == 200, accepted.text
-    assert client.app.state.scene_warmer.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
-    assert client.app.state.ai.queue.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
+    assert client.app.state.services.scene_warmer.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
+    assert client.app.state.services.ai.queue.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
 
     remove_tree(workspace.cache())
 

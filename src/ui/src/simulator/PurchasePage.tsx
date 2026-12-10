@@ -1,19 +1,16 @@
 // The fake checkout: one of the workspace's deployed listings, custom or stock, a variant, a
 // custom listing's own questions, and a note to the seller.
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { errorMessage } from "../errors";
+import { useData } from "../shell/query";
 import { getListings, purchase, type Listing, type Question } from "./api";
 import type { Say } from "./events";
 import { onLink } from "./navigation";
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export function PurchasePage({ say }: { say: Say }) {
-  const [listings, setListings] = useState<Listing[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-
-  useEffect(() => {
-    getListings().then(setListings, (error: unknown) => setFailed(errorText(error)));
-  }, []);
+  const read = useData({ queryKey: ["sim-listings"], queryFn: getListings });
+  const listings = read.data;
+  const failed = read.error ? errorMessage(read.error) : "";
 
   return (
     <div className="sim-page">
@@ -95,7 +92,7 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
       // A full load: Chrome injects the extension's content script only when a page loads.
       setTimeout(() => location.assign(`/messages/${bought.receipt}`), 1200);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setBusy(false);
     }

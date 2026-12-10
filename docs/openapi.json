@@ -77,35 +77,6 @@
         "title": "ActionDone",
         "type": "object"
       },
-      "AgentReadingBody": {
-        "properties": {
-          "message_id": {
-            "title": "Message Id",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "title": "Note",
-            "type": "string"
-          },
-          "reading": {
-            "enum": [
-              "happy",
-              "unhappy",
-              "question",
-              "unclear"
-            ],
-            "title": "Reading",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message_id",
-          "reading"
-        ],
-        "title": "AgentReadingBody",
-        "type": "object"
-      },
       "AgentThread": {
         "additionalProperties": false,
         "description": "The owner's one T3 thread, which every design run of its is sent into.",
@@ -292,49 +263,34 @@
       },
       "AiProviderSettings": {
         "additionalProperties": false,
-        "description": "One provider's preferences for every task.",
+        "description": "One fallback entry for every task: a T3 Code provider instance, its model and the\nmodel's options.",
         "properties": {
-          "effort": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effort"
-          },
           "enabled": {
             "default": true,
             "title": "Enabled",
             "type": "boolean"
           },
           "model": {
-            "anyOf": [
-              {
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
           },
           "name": {
-            "enum": [
-              "codex",
-              "claude",
-              "grok"
-            ],
+            "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "object"
           }
         },
         "required": [
-          "name"
+          "name",
+          "model"
         ],
         "title": "AiProviderSettings",
         "type": "object"
@@ -517,35 +473,6 @@
         "title": "AiRunDetail",
         "type": "object"
       },
-      "AiRunRefusal": {
-        "description": "A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.\n``active_run`` names the run to reattach to; ``reason`` says which\nreadiness rule failed.",
-        "properties": {
-          "active_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Run"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "title": "AiRunRefusal",
-        "type": "object"
-      },
       "AiRunSummary": {
         "properties": {
           "created_at": {
@@ -709,6 +636,33 @@
         "title": "AppConfig",
         "type": "object"
       },
+      "Applied": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "applied",
+            "default": "applied",
+            "title": "Kind",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Applied",
+        "type": "object"
+      },
       "ApplyRunDetail": {
         "properties": {
           "batch_id": {
@@ -728,58 +682,11 @@
             "title": "Created At",
             "type": "string"
           },
-          "events": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "listing_failed": "#/components/schemas/ListingFailedEvent",
-                  "listing_planned": "#/components/schemas/ListingPlannedEvent",
-                  "phase": "#/components/schemas/PhaseEvent",
-                  "preview_rendered": "#/components/schemas/PreviewRenderedEvent",
-                  "progress": "#/components/schemas/ProgressEvent",
-                  "stage_applied": "#/components/schemas/StageAppliedEvent",
-                  "stage_applying": "#/components/schemas/StageApplyingEvent",
-                  "stage_checking": "#/components/schemas/StageCheckingEvent",
-                  "stage_failed": "#/components/schemas/StageFailedEvent",
-                  "stage_planned": "#/components/schemas/StagePlannedEvent"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PhaseEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageCheckingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StagePlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingPlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/PreviewRenderedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageApplyingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ProgressEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageAppliedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageFailedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingFailedEvent"
-                }
-              ]
-            },
-            "title": "Events",
-            "type": "array"
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -838,6 +745,9 @@
             "title": "Seen",
             "type": "boolean"
           },
+          "view": {
+            "$ref": "#/components/schemas/RunView"
+          },
           "waiting_for_backup": {
             "default": false,
             "description": "Held by a backup's pause: accepted and queued, starting once the backup\nstep ends. Never stored.",
@@ -854,7 +764,7 @@
           "created_at",
           "kind",
           "phase",
-          "events"
+          "view"
         ],
         "title": "ApplyRunDetail",
         "type": "object"
@@ -877,6 +787,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -953,6 +869,39 @@
           "phase"
         ],
         "title": "ApplyRunSummary",
+        "type": "object"
+      },
+      "Applying": {
+        "properties": {
+          "kind": {
+            "const": "applying",
+            "default": "applying",
+            "title": "Kind",
+            "type": "string"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "log",
+          "started_at"
+        ],
+        "title": "Applying",
         "type": "object"
       },
       "AskingCard": {
@@ -1261,7 +1210,7 @@
         "type": "object"
       },
       "BackupRefusal": {
-        "description": "Set-up's, create's and connect's refusals.",
+        "description": "A backup set-up's, create's or connect's refusal: a save's, plus a\n``409`` for a folder that holds files or a repository's copy.",
         "properties": {
           "connect_from": {
             "anyOf": [
@@ -1272,8 +1221,11 @@
                 "type": "null"
               }
             ],
-            "description": "Create refused because this destination holds a repository's copy:\nconnect it instead.",
             "title": "Connect From"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
           },
           "field_errors": {
             "additionalProperties": {
@@ -1281,25 +1233,10 @@
             },
             "title": "Field Errors",
             "type": "object"
-          },
-          "kind": {
-            "description": "As a settings save's, plus ``conflict`` (409): a folder that holds\nfiles or a repository's copy.",
-            "enum": [
-              "stale",
-              "conflict",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
           }
         },
         "required": [
-          "kind",
-          "message"
+          "detail"
         ],
         "title": "BackupRefusal",
         "type": "object"
@@ -2018,6 +1955,7 @@
         "type": "object"
       },
       "BatchRowDetail": {
+        "description": "A batch row as the Batches page shows it: the stored row less its bookkeeping, and\nwhat the queue and the listing say about it now.",
         "properties": {
           "ai": {
             "anyOf": [
@@ -2037,7 +1975,6 @@
                 "type": "null"
               }
             ],
-            "description": "The row's AI work; ``None`` until its listing exists.",
             "title": "Ai"
           },
           "ai_error": {
@@ -2052,7 +1989,6 @@
             "title": "Ai Error"
           },
           "ai_steps": {
-            "default": [],
             "description": "The live run's nodes while running, else the last run's as it ended.",
             "items": {
               "$ref": "#/components/schemas/WorkflowStep"
@@ -2061,6 +1997,7 @@
             "type": "array"
           },
           "creation": {
+            "default": "pending",
             "enum": [
               "pending",
               "created",
@@ -2071,7 +2008,6 @@
           },
           "deleted": {
             "default": false,
-            "description": "The listing was deleted; the row stays, struck through.",
             "title": "Deleted",
             "type": "boolean"
           },
@@ -2101,7 +2037,6 @@
             "type": "string"
           },
           "name": {
-            "description": "The name actually created, which confirm may have suffixed.",
             "title": "Name",
             "type": "string"
           },
@@ -2142,7 +2077,6 @@
           },
           "reviewed": {
             "default": false,
-            "description": "The seller's own judgement.",
             "title": "Reviewed",
             "type": "boolean"
           },
@@ -2154,7 +2088,6 @@
             "type": "array"
           },
           "stale_reasons": {
-            "default": [],
             "items": {
               "type": "string"
             },
@@ -2174,7 +2107,18 @@
           "name",
           "design",
           "creation",
-          "error"
+          "error",
+          "ai",
+          "ai_error",
+          "ai_steps",
+          "reviewed",
+          "deleted",
+          "queue_position",
+          "waiting_for_backup",
+          "proposal",
+          "stale_reasons",
+          "reviewable",
+          "deployable"
         ],
         "title": "BatchRowDetail",
         "type": "object"
@@ -3047,6 +2991,30 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ColourAssignment": {
+        "description": "``clean`` is false when assigning the kind will rename the photo\n(ADR-0004: the filename *is* the slugified colour).",
+        "properties": {
+          "clean": {
+            "title": "Clean",
+            "type": "boolean"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "colour",
+          "clean"
+        ],
+        "title": "ColourAssignment",
+        "type": "object"
+      },
       "ColourMatrixPreviewRequest": {
         "additionalProperties": false,
         "description": "A colour-matrix template's preview body. All three preview shapes take\n``labels``: an editor preview names the labels of its\n``calibration_revision`` with them. None draws them.",
@@ -3204,31 +3172,6 @@
         "title": "ColourMatrixTemplate",
         "type": "object"
       },
-      "ColourReportRow": {
-        "description": "What one photo in a candidate ``colour-matrix`` set will be taken as.\n\nReporting only: the filename is the source of truth, so nothing here\nchanges a name.",
-        "properties": {
-          "clean": {
-            "description": "False when the filename is not already the slug: ``Heather Grey.png``\nyields ``heather-grey``.",
-            "title": "Clean",
-            "type": "boolean"
-          },
-          "colour": {
-            "title": "Colour",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          }
-        },
-        "required": [
-          "filename",
-          "colour",
-          "clean"
-        ],
-        "title": "ColourReportRow",
-        "type": "object"
-      },
       "CommonCopySummary": {
         "description": "One `common-copy/*.md` file, for the Description tab's body-source\nselector. ``ref`` is workspace-relative, exactly what `description.ref`\nstores.",
         "properties": {
@@ -3261,10 +3204,11 @@
         "title": "CommonCopySummary",
         "type": "object"
       },
-      "ConnectionRowBody": {
+      "ConnectionRow": {
         "properties": {
           "commands": {
-            "description": "What to run in a terminal, in order, when ``not_connected``.",
+            "default": [],
+            "description": "What to run when ``not_connected``, in order. The page shows them;\nit never runs them.",
             "items": {
               "type": "string"
             },
@@ -3280,6 +3224,7 @@
                 "type": "null"
               }
             ],
+            "description": "Why a lookup failed or disagreed.",
             "title": "Problem"
           },
           "sales_channel": {
@@ -3291,6 +3236,7 @@
                 "type": "null"
               }
             ],
+            "description": "Printify only: where the shop publishes, as Printify reports it.",
             "title": "Sales Channel"
           },
           "shop_currency": {
@@ -3302,7 +3248,7 @@
                 "type": "null"
               }
             ],
-            "description": "The live Etsy shop's own currency, when a lookup read it.",
+            "description": "Etsy only: the currency the live shop sells in, so the page can warn\nwhen ``etsy.currency`` is changed away from it.",
             "title": "Shop Currency"
           },
           "shop_id": {
@@ -3325,6 +3271,7 @@
                 "type": "null"
               }
             ],
+            "description": "As configured; kept whatever a lookup says, so a service that is down\nnever makes a configured shop look absent.",
             "title": "Shop Name"
           },
           "sign_in_ending_in_days": {
@@ -3336,7 +3283,7 @@
                 "type": "null"
               }
             ],
-            "description": "Etsy only, within two weeks of that end: the days left, for the warning.",
+            "description": "Etsy only, and only within ``RENEW_WARNING`` of the end: the days left, for the\nConnected shops warning (interactions, *The Etsy sign-in warning*).",
             "title": "Sign In Ending In Days"
           },
           "sign_in_ends_at": {
@@ -3349,7 +3296,7 @@
                 "type": "null"
               }
             ],
-            "description": "Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.",
+            "description": "Etsy only: when the stored sign-in (the refresh token) ends.",
             "title": "Sign In Ends At"
           },
           "signed_in_user_id": {
@@ -3361,6 +3308,7 @@
                 "type": "null"
               }
             ],
+            "description": "Etsy only: whose consent the tokens carry.",
             "title": "Signed In User Id"
           },
           "state": {
@@ -3385,7 +3333,7 @@
           "sign_in_ends_at",
           "sign_in_ending_in_days"
         ],
-        "title": "ConnectionRowBody",
+        "title": "ConnectionRow",
         "type": "object"
       },
       "ContextBuyerMessage": {
@@ -4034,6 +3982,75 @@
           }
         },
         "title": "CustomListing",
+        "type": "object"
+      },
+      "CustomPage": {
+        "description": "A custom order's part of the page: the snapshot with its versions, how its status reads\nand the order's design runs (oldest first), with what its tools need.",
+        "properties": {
+          "change_request": {
+            "title": "Change Request",
+            "type": "string"
+          },
+          "colour_slug": {
+            "title": "Colour Slug",
+            "type": "string"
+          },
+          "editor": {
+            "$ref": "#/components/schemas/DesignEditorFacts"
+          },
+          "listing_mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "$ref": "#/components/schemas/OrderView"
+          },
+          "presentation": {
+            "$ref": "#/components/schemas/Presentation"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentThread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order",
+          "questions",
+          "listing_mockup",
+          "colour_slug",
+          "presentation",
+          "change_request",
+          "runs",
+          "thread",
+          "editor"
+        ],
+        "title": "CustomPage",
         "type": "object"
       },
       "CustomPart": {
@@ -5362,6 +5379,80 @@
         "title": "EtsyListingConfig",
         "type": "object"
       },
+      "EtsyListingDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "is_supply": {
+            "default": false,
+            "title": "Is Supply",
+            "type": "boolean"
+          },
+          "production_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By name; omit when the shop has exactly one, as most shops can.",
+            "title": "Production Partner"
+          },
+          "renewal": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Renewal",
+            "type": "string"
+          },
+          "return_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shipping_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By name, not id -- resolved against the shop's shipping\nprofiles at plan time (`EtsyShopCatalog`), since a stale id would fail\nthe whole `updateListing` PATCH.",
+            "title": "Shipping Profile"
+          },
+          "when_made": {
+            "default": "made_to_order",
+            "title": "When Made",
+            "type": "string"
+          },
+          "who_made": {
+            "default": "someone_else",
+            "title": "Who Made",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who_made",
+          "when_made",
+          "is_supply",
+          "renewal",
+          "shipping_profile",
+          "return_policy",
+          "production_partner"
+        ],
+        "title": "EtsyListingDefaults",
+        "type": "object"
+      },
       "EtsyListingFacts": {
         "description": "One side of the review, its section and shipping profile named rather than left as ids.",
         "properties": {
@@ -5520,7 +5611,7 @@
         "title": "EtsyListingStagePlanDTO",
         "type": "object"
       },
-      "EtsyLookupsBody": {
+      "EtsyLookups": {
         "properties": {
           "available": {
             "title": "Available",
@@ -5538,6 +5629,7 @@
             "title": "Problem"
           },
           "production_partners": {
+            "default": [],
             "items": {
               "type": "string"
             },
@@ -5545,13 +5637,15 @@
             "type": "array"
           },
           "return_policies": {
+            "default": [],
             "items": {
-              "$ref": "#/components/schemas/ReturnPolicyChoiceBody"
+              "$ref": "#/components/schemas/ReturnPolicyChoice"
             },
             "title": "Return Policies",
             "type": "array"
           },
           "shipping_profiles": {
+            "default": [],
             "items": {
               "type": "string"
             },
@@ -5566,7 +5660,7 @@
           "shipping_profiles",
           "return_policies"
         ],
-        "title": "EtsyLookupsBody",
+        "title": "EtsyLookups",
         "type": "object"
       },
       "EtsyMediaSnapshot": {
@@ -5781,6 +5875,69 @@
           "outcome"
         ],
         "title": "EtsyPropertiesStagePlanDTO",
+        "type": "object"
+      },
+      "EtsyReturnPolicyDefaults-Input": {
+        "additionalProperties": false,
+        "description": "Etsy return policies have no title: `getShopReturnPolicies` is matched\non these three terms exactly.",
+        "properties": {
+          "accepts_exchanges": {
+            "title": "Accepts Exchanges",
+            "type": "boolean"
+          },
+          "accepts_returns": {
+            "title": "Accepts Returns",
+            "type": "boolean"
+          },
+          "within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Days"
+          }
+        },
+        "required": [
+          "accepts_returns",
+          "accepts_exchanges"
+        ],
+        "title": "EtsyReturnPolicyDefaults",
+        "type": "object"
+      },
+      "EtsyReturnPolicyDefaults-Output": {
+        "additionalProperties": false,
+        "description": "Etsy return policies have no title: `getShopReturnPolicies` is matched\non these three terms exactly.",
+        "properties": {
+          "accepts_exchanges": {
+            "title": "Accepts Exchanges",
+            "type": "boolean"
+          },
+          "accepts_returns": {
+            "title": "Accepts Returns",
+            "type": "boolean"
+          },
+          "within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Days"
+          }
+        },
+        "required": [
+          "accepts_returns",
+          "accepts_exchanges",
+          "within_days"
+        ],
+        "title": "EtsyReturnPolicyDefaults",
         "type": "object"
       },
       "EtsySectionSummary": {
@@ -6164,6 +6321,38 @@
         "title": "ExtensionVersion",
         "type": "object"
       },
+      "Failed": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "failed",
+            "default": "failed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Failed",
+        "type": "object"
+      },
       "FieldChangeDTO": {
         "properties": {
           "after": {
@@ -6190,6 +6379,23 @@
         ],
         "title": "FieldChangeDTO",
         "type": "object"
+      },
+      "FileScope": {
+        "description": "Where a file lives, and so what ``owner`` and ``path`` name.\n\n* ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a\n  calibration design's id): owner ``shop``.\n* ``listings``, ``listing-templates``: a media file under that folder.\n* ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.\n* ``staging``, ``batches``: a session's or batch's row id, its uploaded design.\n* ``templates``: a mockup template's photo of a colour, or with no path the photo\n  that stands for the whole template.\n* ``style-references``: the image a ref names for a listing, or with no path the one\n  its ``custom.style_reference`` names.",
+        "enum": [
+          "common-media",
+          "designs",
+          "test-designs",
+          "listings",
+          "listing-templates",
+          "orders",
+          "staging",
+          "batches",
+          "templates",
+          "style-references"
+        ],
+        "title": "FileScope",
+        "type": "string"
       },
       "FilledSegment": {
         "properties": {
@@ -6317,7 +6523,7 @@
         "properties": {
           "files": {
             "items": {
-              "$ref": "#/components/schemas/FollowUpTemplateFile"
+              "$ref": "#/components/schemas/MessageFileBody"
             },
             "title": "Files",
             "type": "array"
@@ -6515,18 +6721,8 @@
         "type": "object"
       },
       "FollowUpRow": {
-        "description": "One order's follow-ups, as its order page shows them.",
+        "description": "The order's follow-up part of the page: what was bought, the dates, and its shipped\nmessage, delivered check-in and review request.",
         "properties": {
-          "asking": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AskingCard"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "buyer_first_name": {
             "anyOf": [
               {
@@ -6541,21 +6737,6 @@
           "can_prepare_review_request": {
             "default": false,
             "title": "Can Prepare Review Request",
-            "type": "boolean"
-          },
-          "conversation_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Conversation Id"
-          },
-          "custom": {
-            "title": "Custom",
             "type": "boolean"
           },
           "delivered_at": {
@@ -6598,13 +6779,6 @@
             ],
             "title": "Due Since"
           },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/TimelineEntry"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
           "group": {
             "enum": [
               "needs_you",
@@ -6624,10 +6798,6 @@
           "label": {
             "title": "Label",
             "type": "string"
-          },
-          "logged": {
-            "title": "Logged",
-            "type": "integer"
           },
           "message": {
             "anyOf": [
@@ -6677,10 +6847,6 @@
               }
             ],
             "title": "Product"
-          },
-          "receipt": {
-            "title": "Receipt",
-            "type": "integer"
           },
           "reply": {
             "anyOf": [
@@ -6738,13 +6904,6 @@
             ],
             "title": "Shipped At"
           },
-          "stages": {
-            "items": {
-              "$ref": "#/components/schemas/Stage"
-            },
-            "title": "Stages",
-            "type": "array"
-          },
           "standing": {
             "enum": [
               "due",
@@ -6800,7 +6959,6 @@
           }
         },
         "required": [
-          "receipt",
           "buyer_first_name",
           "product",
           "items",
@@ -6809,8 +6967,6 @@
           "shipped_at",
           "delivered_at",
           "parcels",
-          "custom",
-          "conversation_id",
           "standing",
           "group",
           "label",
@@ -6823,10 +6979,7 @@
           "reply_action",
           "review",
           "steps",
-          "stages",
-          "entries",
-          "thread_link",
-          "logged"
+          "thread_link"
         ],
         "title": "FollowUpRow",
         "type": "object"
@@ -6937,60 +7090,6 @@
         "title": "FollowUpTemplate",
         "type": "object"
       },
-      "FollowUpTemplateFile": {
-        "description": "A common-copy file a follow-up can take its text from.",
-        "properties": {
-          "kinds": {
-            "items": {
-              "enum": [
-                "shipped",
-                "delivered",
-                "review-request"
-              ],
-              "type": "string"
-            },
-            "title": "Kinds",
-            "type": "array"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "title",
-          "summary",
-          "kinds",
-          "text",
-          "revision"
-        ],
-        "title": "FollowUpTemplateFile",
-        "type": "object"
-      },
       "FollowUpsSettings": {
         "additionalProperties": false,
         "properties": {
@@ -7076,6 +7175,32 @@
           "colors"
         ],
         "title": "GarmentProfileSummary",
+        "type": "object"
+      },
+      "GroupCounts": {
+        "properties": {
+          "add": {
+            "default": 0,
+            "title": "Add",
+            "type": "integer"
+          },
+          "edit": {
+            "default": 0,
+            "title": "Edit",
+            "type": "integer"
+          },
+          "remove": {
+            "default": 0,
+            "title": "Remove",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "add",
+          "edit",
+          "remove"
+        ],
+        "title": "GroupCounts",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -7809,46 +7934,6 @@
         "title": "ListingDetail",
         "type": "object"
       },
-      "ListingFailedEvent": {
-        "description": "The engine's ``EngineListingFailed`` wire twin. ``message`` is the\n:class:`~etsy_listings.core.errors.UserFacingError`'s own text, word for\nword, or the generic internal-error text for a defect, which also fails\nthe run. ``stale_plan`` is set only when the error was a\n:class:`~etsy_listings.core.engine.run.StalePlanError`.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "stale_plan": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlanDTO"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "const": "listing_failed",
-            "default": "listing_failed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "message"
-        ],
-        "title": "ListingFailedEvent",
-        "type": "object"
-      },
       "ListingMessage": {
         "properties": {
           "kind": {
@@ -7974,39 +8059,6 @@
         "title": "ListingPlanRequest",
         "type": "object"
       },
-      "ListingPlannedEvent": {
-        "properties": {
-          "fingerprint": {
-            "title": "Fingerprint",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "plan": {
-            "$ref": "#/components/schemas/PlanDTO"
-          },
-          "type": {
-            "const": "listing_planned",
-            "default": "listing_planned",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "plan",
-          "fingerprint"
-        ],
-        "title": "ListingPlannedEvent",
-        "type": "object"
-      },
       "ListingProposal": {
         "description": "A listing's kept proposal, with ``stale`` computed on every read.",
         "properties": {
@@ -8047,11 +8099,179 @@
         "title": "ListingProposal",
         "type": "object"
       },
+      "ListingRunView": {
+        "properties": {
+          "checking_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checking Stage"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "group": {
+            "description": "Which list the review shows this listing under.",
+            "enum": [
+              "add",
+              "change",
+              "remove",
+              "attention"
+            ],
+            "readOnly": true,
+            "title": "Group",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the listing could not be planned, kept only while it has no plan to show.",
+            "title": "Plan Failure"
+          },
+          "previews_rendered": {
+            "default": [],
+            "description": "``template|colour`` of each scene a ``preview_rendered`` event named.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Previews Rendered",
+            "type": "array"
+          },
+          "previews_waiting": {
+            "description": "``template|colour`` of each scene the shown plan re-renders with no preview yet.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "title": "Previews Waiting",
+            "type": "array"
+          },
+          "reviewed_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage_runtime": {
+            "additionalProperties": {
+              "discriminator": {
+                "mapping": {
+                  "applied": "#/components/schemas/Applied",
+                  "applying": "#/components/schemas/Applying",
+                  "failed": "#/components/schemas/Failed"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Applying"
+                },
+                {
+                  "$ref": "#/components/schemas/Applied"
+                },
+                {
+                  "$ref": "#/components/schemas/Failed"
+                }
+              ]
+            },
+            "title": "Stage Runtime",
+            "type": "object"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "The listing's row status: its failure, its stage progress, or why nothing runs.",
+            "readOnly": true,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reviewed_plan",
+          "plan",
+          "fingerprint",
+          "plan_failure",
+          "failure_message",
+          "stale",
+          "checking_stage",
+          "stage_runtime",
+          "previews_rendered",
+          "group",
+          "status",
+          "previews_waiting"
+        ],
+        "title": "ListingRunView",
+        "type": "object"
+      },
       "ListingSummary": {
         "properties": {
           "colour_count": {
             "title": "Colour Count",
             "type": "integer"
+          },
+          "deploy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "add",
+                  "edit",
+                  "remove"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deploying every listing would do to this one on Etsy; ``None`` for nothing.",
+            "title": "Deploy"
           },
           "design": {
             "anyOf": [
@@ -8062,7 +8282,7 @@
                 "type": "null"
               }
             ],
-            "description": "The representative artwork's name, as\n`GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
+            "description": "The representative artwork's name, as\n`GET /api/files/designs/shop/{name}` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
             "title": "Design"
           },
           "etsy_listing_id": {
@@ -9135,16 +9355,28 @@
           },
           "kinds": {
             "items": {
-              "enum": [
-                "proof",
-                "revised-proof",
-                "extra-revised-proof",
-                "extra-revision-price",
-                "photo-request",
-                "reminder",
-                "printing-notice"
-              ],
-              "type": "string"
+              "anyOf": [
+                {
+                  "enum": [
+                    "shipped",
+                    "delivered",
+                    "review-request"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "proof",
+                    "revised-proof",
+                    "extra-revised-proof",
+                    "extra-revision-price",
+                    "photo-request",
+                    "reminder",
+                    "printing-notice"
+                  ],
+                  "type": "string"
+                }
+              ]
             },
             "title": "Kinds",
             "type": "array"
@@ -9197,6 +9429,63 @@
           "used_by_others"
         ],
         "title": "MessageFileBody",
+        "type": "object"
+      },
+      "MessageFileCreate": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Kind"
+          }
+        },
+        "required": [
+          "kind",
+          "body"
+        ],
+        "title": "MessageFileCreate",
+        "type": "object"
+      },
+      "MessageFileSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "body"
+        ],
+        "title": "MessageFileSave",
         "type": "object"
       },
       "MessageKind": {
@@ -9318,57 +9607,6 @@
           }
         },
         "title": "MessageSource",
-        "type": "object"
-      },
-      "ModelCatalogs": {
-        "properties": {
-          "cache_seconds": {
-            "default": 1800,
-            "title": "Cache Seconds",
-            "type": "integer"
-          },
-          "providers": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/ProviderCatalog"
-            },
-            "propertyNames": {
-              "enum": [
-                "codex",
-                "claude",
-                "grok"
-              ]
-            },
-            "title": "Providers",
-            "type": "object"
-          }
-        },
-        "title": "ModelCatalogs",
-        "type": "object"
-      },
-      "ModelChoice": {
-        "properties": {
-          "efforts": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Efforts",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "label"
-        ],
-        "title": "ModelChoice",
         "type": "object"
       },
       "MultiplePreviewRequest": {
@@ -10025,7 +10263,7 @@
         "type": "object"
       },
       "OrderPage": {
-        "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
+        "description": "The order page, for every order: the receipt's phase, stepper and timeline, its custom\npart while it is a custom order, and its follow-up.",
         "properties": {
           "asking": {
             "anyOf": [
@@ -10036,14 +10274,6 @@
                 "type": "null"
               }
             ]
-          },
-          "change_request": {
-            "title": "Change Request",
-            "type": "string"
-          },
-          "colour_slug": {
-            "title": "Colour Slug",
-            "type": "string"
           },
           "conversation_id": {
             "anyOf": [
@@ -10056,8 +10286,19 @@
             ],
             "title": "Conversation Id"
           },
-          "editor": {
-            "$ref": "#/components/schemas/DesignEditorFacts"
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomPage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
           },
           "entries": {
             "items": {
@@ -10066,18 +10307,8 @@
             "title": "Entries",
             "type": "array"
           },
-          "listing_mockup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ProofMockup"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "order": {
-            "$ref": "#/components/schemas/OrderView"
+          "follow_up": {
+            "$ref": "#/components/schemas/FollowUpRow"
           },
           "phase": {
             "enum": [
@@ -10087,22 +10318,9 @@
             "title": "Phase",
             "type": "string"
           },
-          "presentation": {
-            "$ref": "#/components/schemas/Presentation"
-          },
-          "questions": {
-            "items": {
-              "$ref": "#/components/schemas/OrderQuestion"
-            },
-            "title": "Questions",
-            "type": "array"
-          },
-          "runs": {
-            "items": {
-              "$ref": "#/components/schemas/OrderRun"
-            },
-            "title": "Runs",
-            "type": "array"
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
           },
           "stages": {
             "items": {
@@ -10110,16 +10328,6 @@
             },
             "title": "Stages",
             "type": "array"
-          },
-          "thread": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AgentThread"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "timeline": {
             "items": {
@@ -10130,19 +10338,16 @@
           }
         },
         "required": [
-          "order",
-          "questions",
-          "listing_mockup",
-          "colour_slug",
-          "presentation",
+          "receipt",
+          "conversation_id",
           "phase",
           "stages",
           "timeline",
+          "ended",
           "entries",
-          "change_request",
-          "runs",
-          "thread",
-          "editor"
+          "asking",
+          "custom",
+          "follow_up"
         ],
         "title": "OrderPage",
         "type": "object"
@@ -10968,59 +11173,6 @@
         "title": "Parcel",
         "type": "object"
       },
-      "PhaseEvent": {
-        "description": "The run (or one of the two run kinds) moved to a new phase. Always the\nfirst event of a run and always its last, whichever phase that turns out\nto be.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "phase": {
-            "anyOf": [
-              {
-                "enum": [
-                  "queued",
-                  "planning",
-                  "planned",
-                  "previewing",
-                  "ready",
-                  "failed",
-                  "cancelled"
-                ],
-                "type": "string"
-              },
-              {
-                "enum": [
-                  "queued",
-                  "applying",
-                  "applied",
-                  "failed",
-                  "stale"
-                ],
-                "type": "string"
-              }
-            ],
-            "title": "Phase"
-          },
-          "type": {
-            "const": "phase",
-            "default": "phase",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "phase"
-        ],
-        "title": "PhaseEvent",
-        "type": "object"
-      },
       "PhotoCheckSaved": {
         "properties": {
           "crop": {
@@ -11260,6 +11412,48 @@
         "title": "PlacementPositions",
         "type": "object"
       },
+      "PlacementState": {
+        "properties": {
+          "mask_available": {
+            "title": "Mask Available",
+            "type": "boolean"
+          },
+          "mask_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Reason"
+          },
+          "placement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placement Id"
+          },
+          "undo_count": {
+            "title": "Undo Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "placement_id",
+          "mask_available",
+          "mask_reason",
+          "undo_count"
+        ],
+        "title": "PlacementState",
+        "type": "object"
+      },
       "PlanDTO": {
         "properties": {
           "etsy_listing_id": {
@@ -11377,59 +11571,11 @@
             "title": "Created At",
             "type": "string"
           },
-          "events": {
-            "description": "Every event this run has produced so far, in order: what a client\nreattaching to the run replays.",
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "listing_failed": "#/components/schemas/ListingFailedEvent",
-                  "listing_planned": "#/components/schemas/ListingPlannedEvent",
-                  "phase": "#/components/schemas/PhaseEvent",
-                  "preview_rendered": "#/components/schemas/PreviewRenderedEvent",
-                  "progress": "#/components/schemas/ProgressEvent",
-                  "stage_applied": "#/components/schemas/StageAppliedEvent",
-                  "stage_applying": "#/components/schemas/StageApplyingEvent",
-                  "stage_checking": "#/components/schemas/StageCheckingEvent",
-                  "stage_failed": "#/components/schemas/StageFailedEvent",
-                  "stage_planned": "#/components/schemas/StagePlannedEvent"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PhaseEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageCheckingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StagePlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingPlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/PreviewRenderedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageApplyingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ProgressEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageAppliedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageFailedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingFailedEvent"
-                }
-              ]
-            },
-            "title": "Events",
-            "type": "array"
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -11483,6 +11629,10 @@
             "title": "Seen",
             "type": "boolean"
           },
+          "view": {
+            "$ref": "#/components/schemas/RunView",
+            "description": "What the deploy page shows of this run so far; its event stream sends what each\nlater event changes, from ``view.version`` on."
+          },
           "waiting_for_backup": {
             "default": false,
             "description": "Held by a backup's pause: accepted and queued, starting once the backup\nstep ends. Never stored.",
@@ -11498,7 +11648,7 @@
           "created_at",
           "kind",
           "phase",
-          "events"
+          "view"
         ],
         "title": "PlanRunDetail",
         "type": "object"
@@ -11521,6 +11671,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -11788,48 +11944,6 @@
         "title": "PreparationJobResponse",
         "type": "object"
       },
-      "PreparationPlacementResponse": {
-        "properties": {
-          "mask_available": {
-            "title": "Mask Available",
-            "type": "boolean"
-          },
-          "mask_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mask Reason"
-          },
-          "placement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Placement Id"
-          },
-          "undo_count": {
-            "title": "Undo Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "placement_id",
-          "mask_available",
-          "mask_reason",
-          "undo_count"
-        ],
-        "title": "PreparationPlacementResponse",
-        "type": "object"
-      },
       "PreparationResponse": {
         "properties": {
           "active_job": {
@@ -11865,7 +11979,7 @@
           },
           "placements": {
             "items": {
-              "$ref": "#/components/schemas/PreparationPlacementResponse"
+              "$ref": "#/components/schemas/PlacementState"
             },
             "title": "Placements",
             "type": "array"
@@ -12018,45 +12132,25 @@
         "title": "PreviewBody",
         "type": "object"
       },
-      "PreviewRenderedEvent": {
+      "PreviewCounts": {
         "properties": {
-          "colour": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Colour"
-          },
-          "id": {
-            "title": "Id",
+          "ready": {
+            "default": 0,
+            "title": "Ready",
             "type": "integer"
           },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "template": {
-            "title": "Template",
-            "type": "string"
-          },
-          "type": {
-            "const": "preview_rendered",
-            "default": "preview_rendered",
-            "title": "Type",
-            "type": "string"
+          "required": {
+            "default": 0,
+            "description": "Scenes the reviewed plans re-render that had no preview when planned.",
+            "title": "Required",
+            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "listing",
-          "template",
-          "colour"
+          "required",
+          "ready"
         ],
-        "title": "PreviewRenderedEvent",
+        "title": "PreviewCounts",
         "type": "object"
       },
       "PriceChangeDTO": {
@@ -12166,13 +12260,15 @@
         "title": "PrintFileSaved",
         "type": "object"
       },
-      "PrintifyLookupsBody": {
+      "PrintifyLookups": {
         "properties": {
           "available": {
             "title": "Available",
             "type": "boolean"
           },
           "print_providers": {
+            "default": [],
+            "description": "Every provider by name, the saved preference first.",
             "items": {
               "type": "string"
             },
@@ -12196,7 +12292,7 @@
           "problem",
           "print_providers"
         ],
-        "title": "PrintifyLookupsBody",
+        "title": "PrintifyLookups",
         "type": "object"
       },
       "PrintifyPlacement": {
@@ -12366,62 +12462,6 @@
           "price"
         ],
         "title": "ProductVariantSnapshot",
-        "type": "object"
-      },
-      "ProgressEvent": {
-        "description": "Stage progress after the engine has attached its run identity.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "swatches": {
-            "default": [],
-            "items": {
-              "maxItems": 3,
-              "minItems": 3,
-              "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "integer"
-                }
-              ],
-              "type": "array"
-            },
-            "title": "Swatches",
-            "type": "array"
-          },
-          "type": {
-            "const": "progress",
-            "default": "progress",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage",
-          "message"
-        ],
-        "title": "ProgressEvent",
         "type": "object"
       },
       "ProofMockup": {
@@ -12737,39 +12777,6 @@
           "kie_key_set"
         ],
         "title": "ProviderBalances",
-        "type": "object"
-      },
-      "ProviderCatalog": {
-        "properties": {
-          "efforts": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Efforts",
-            "type": "array"
-          },
-          "models": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ModelChoice"
-            },
-            "title": "Models",
-            "type": "array"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Problem"
-          }
-        },
-        "title": "ProviderCatalog",
         "type": "object"
       },
       "PublishSnapshot": {
@@ -13546,51 +13553,23 @@
         "title": "RetractStagePlanDTO",
         "type": "object"
       },
-      "ReturnPolicyChoiceBody": {
+      "ReturnPolicyChoice": {
         "properties": {
           "label": {
+            "description": "``ReturnPolicy.describe()``: Etsy gives a policy no title.",
             "title": "Label",
             "type": "string"
           },
           "terms": {
-            "$ref": "#/components/schemas/ReturnPolicyTermsBody"
+            "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Output",
+            "description": "What ``etsy.listing_defaults.return_policy`` stores."
           }
         },
         "required": [
           "terms",
           "label"
         ],
-        "title": "ReturnPolicyChoiceBody",
-        "type": "object"
-      },
-      "ReturnPolicyTermsBody": {
-        "description": "``etsy.listing_defaults.return_policy``: a policy by its terms.",
-        "properties": {
-          "accepts_exchanges": {
-            "title": "Accepts Exchanges",
-            "type": "boolean"
-          },
-          "accepts_returns": {
-            "title": "Accepts Returns",
-            "type": "boolean"
-          },
-          "within_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Within Days"
-          }
-        },
-        "required": [
-          "accepts_returns",
-          "accepts_exchanges"
-        ],
-        "title": "ReturnPolicyTermsBody",
+        "title": "ReturnPolicyChoice",
         "type": "object"
       },
       "ReviewedRequest": {
@@ -13606,15 +13585,126 @@
         "title": "ReviewedRequest",
         "type": "object"
       },
+      "RowReview": {
+        "description": "One unique design on the staging page.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
+            "title": "In Batch"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
+            "title": "Reuse"
+          },
+          "sources": {
+            "description": "Every uploaded file with these bytes; more than one is a merge.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
+            "enum": [
+              "ready",
+              "name",
+              "invalid"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "typed": {
+            "title": "Typed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sources",
+          "name",
+          "typed",
+          "state",
+          "message",
+          "note",
+          "suggestion",
+          "reuse",
+          "in_batch"
+        ],
+        "title": "RowReview",
+        "type": "object"
+      },
       "RunConflict": {
-        "description": "The run already holding one of the listings: reattach to it with\n``GET /api/runs/{active_run}`` rather than retrying.",
+        "description": "A ``409`` from starting a run: ``active_run`` already holds what it\nasked for, so the client reattaches to it rather than retrying.",
         "properties": {
           "active_run": {
             "title": "Active Run",
             "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
           }
         },
         "required": [
+          "detail",
           "active_run"
         ],
         "title": "RunConflict",
@@ -13719,6 +13809,73 @@
           "text"
         ],
         "title": "RunLogLine",
+        "type": "object"
+      },
+      "RunOverview": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "going_live": {
+            "default": [],
+            "description": "Reviewed listings an apply that publishes would make live.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Going Live",
+            "type": "array"
+          },
+          "previews": {
+            "$ref": "#/components/schemas/PreviewCounts"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RunResult"
+          },
+          "stage": {
+            "default": "planning",
+            "enum": [
+              "planning",
+              "applying",
+              "applied",
+              "review"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StageOverview"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work"
+          },
+          "work_publishing": {
+            "$ref": "#/components/schemas/Work",
+            "description": "``work`` for an apply that also publishes the listings going live."
+          }
+        },
+        "required": [
+          "stage",
+          "finished",
+          "counts",
+          "previews",
+          "stages",
+          "result",
+          "work",
+          "work_publishing",
+          "going_live"
+        ],
+        "title": "RunOverview",
         "type": "object"
       },
       "RunRecord": {
@@ -13830,6 +13987,177 @@
           "outcome"
         ],
         "title": "RunRecord",
+        "type": "object"
+      },
+      "RunResult": {
+        "properties": {
+          "blocked": {
+            "default": 0,
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "partial": {
+            "default": false,
+            "description": "A finished apply that changed some listings and failed or went stale on others.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "stale": {
+            "default": 0,
+            "title": "Stale",
+            "type": "integer"
+          },
+          "succeeded": {
+            "default": 0,
+            "title": "Succeeded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "succeeded",
+          "failed",
+          "stale",
+          "blocked",
+          "partial"
+        ],
+        "title": "RunResult",
+        "type": "object"
+      },
+      "RunView": {
+        "properties": {
+          "apply_started": {
+            "default": false,
+            "title": "Apply Started",
+            "type": "boolean"
+          },
+          "current_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Listing"
+          },
+          "current_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Stage"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "listings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ListingRunView"
+            },
+            "title": "Listings",
+            "type": "object"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/RunOverview",
+            "description": "What the page reads off the rest of the view, refolded with every event."
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "planning",
+                  "planned",
+                  "previewing",
+                  "ready",
+                  "failed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "queued",
+                  "applying",
+                  "applied",
+                  "failed",
+                  "stale"
+                ],
+                "type": "string"
+              }
+            ],
+            "default": "queued",
+            "title": "Phase"
+          },
+          "phase_times": {
+            "additionalProperties": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Phase Times",
+            "type": "object"
+          },
+          "result_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result At"
+          },
+          "reviewed_listing_order": {
+            "default": [],
+            "description": "The order listings were first reviewed in, which a JSON object's keys do not keep\nin JavaScript for integer-like names.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reviewed Listing Order",
+            "type": "array"
+          },
+          "version": {
+            "default": 0,
+            "description": "The id of the last event folded in: the ``Last-Event-ID`` to stream on from.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "phase",
+          "apply_started",
+          "phase_times",
+          "generated_at",
+          "result_at",
+          "reviewed_listing_order",
+          "listings",
+          "current_listing",
+          "current_stage",
+          "overview"
+        ],
+        "title": "RunView",
         "type": "object"
       },
       "RunningBackup": {
@@ -14203,6 +14531,27 @@
           "max_spend"
         ],
         "title": "SamplesPage",
+        "type": "object"
+      },
+      "SaveRefusal": {
+        "description": "Why a document save wrote nothing: a ``412`` when the file changed since\nthe page read it (reload), a ``422`` for an edit it refuses.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "field_errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Field Errors",
+            "type": "object"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "SaveRefusal",
         "type": "object"
       },
       "SceneCheckResponse": {
@@ -14719,36 +15068,6 @@
         "title": "SeoWarningEntry",
         "type": "object"
       },
-      "SettingsSaveRefusal": {
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "description": "``stale`` (412): settings.yaml changed since the page read it, so\nreload; ``invalid`` (422): ``field_errors`` say what to change.",
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "SettingsSaveRefusal",
-        "type": "object"
-      },
       "ShadeConfig": {
         "additionalProperties": false,
         "description": "Blends the base mockup photo's own greyscale lighting over the printed\ndesign. On by default: almost every mockup needs it.",
@@ -14841,7 +15160,7 @@
           "return_policy": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReturnPolicyTermsBody"
+                "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Input"
               },
               {
                 "type": "null"
@@ -14885,146 +15204,36 @@
         "title": "ShopChanges",
         "type": "object"
       },
-      "ShopConnectionsResponse": {
+      "ShopConnections": {
         "properties": {
           "etsy": {
-            "$ref": "#/components/schemas/ConnectionRowBody"
+            "$ref": "#/components/schemas/ConnectionRow"
           },
           "printify": {
-            "$ref": "#/components/schemas/ConnectionRowBody"
+            "$ref": "#/components/schemas/ConnectionRow"
           }
         },
         "required": [
           "etsy",
           "printify"
         ],
-        "title": "ShopConnectionsResponse",
+        "title": "ShopConnections",
         "type": "object"
       },
-      "ShopListingDefaults": {
-        "properties": {
-          "is_supply": {
-            "title": "Is Supply",
-            "type": "boolean"
-          },
-          "production_partner": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Production Partner"
-          },
-          "renewal": {
-            "title": "Renewal",
-            "type": "string"
-          },
-          "return_policy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReturnPolicyTermsBody"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "shipping_profile": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shipping Profile"
-          },
-          "when_made": {
-            "title": "When Made",
-            "type": "string"
-          },
-          "who_made": {
-            "title": "Who Made",
-            "type": "string"
-          }
-        },
-        "required": [
-          "who_made",
-          "when_made",
-          "is_supply",
-          "production_partner",
-          "shipping_profile",
-          "return_policy",
-          "renewal"
-        ],
-        "title": "ShopListingDefaults",
-        "type": "object"
-      },
-      "ShopLookupsResponse": {
+      "ShopLookups": {
         "properties": {
           "etsy": {
-            "$ref": "#/components/schemas/EtsyLookupsBody"
+            "$ref": "#/components/schemas/EtsyLookups"
           },
           "printify": {
-            "$ref": "#/components/schemas/PrintifyLookupsBody"
+            "$ref": "#/components/schemas/PrintifyLookups"
           }
         },
         "required": [
           "etsy",
           "printify"
         ],
-        "title": "ShopLookupsResponse",
-        "type": "object"
-      },
-      "ShopPatchRequest": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/ShopChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "ShopPatchRequest",
-        "type": "object"
-      },
-      "ShopSaveRefusal": {
-        "description": "A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:\neach refused dotted shop.yaml key to its reason). Nothing was written.",
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "ShopSaveRefusal",
+        "title": "ShopLookups",
         "type": "object"
       },
       "ShopSettingsResponse": {
@@ -15034,7 +15243,7 @@
             "type": "string"
           },
           "listing_defaults": {
-            "$ref": "#/components/schemas/ShopListingDefaults"
+            "$ref": "#/components/schemas/EtsyListingDefaults"
           },
           "preferred_print_provider": {
             "anyOf": [
@@ -15606,223 +15815,65 @@
         "title": "Stage",
         "type": "object"
       },
-      "StageAppliedEvent": {
+      "StageOverview": {
+        "description": "One stage across the reviewed listings.",
         "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_applied",
-            "default": "stage_applied",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageAppliedEvent",
-        "type": "object"
-      },
-      "StageApplyingEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_applying",
-            "default": "stage_applying",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageApplyingEvent",
-        "type": "object"
-      },
-      "StageCheckingEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_checking",
-            "default": "stage_checking",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageCheckingEvent",
-        "type": "object"
-      },
-      "StageFailedEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_failed",
-            "default": "stage_failed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage",
-          "message"
-        ],
-        "title": "StageFailedEvent",
-        "type": "object"
-      },
-      "StagePlannedEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "stage_plan": {
-            "discriminator": {
-              "mapping": {
-                "etsy_activate": "#/components/schemas/EtsyActivateStagePlanDTO",
-                "etsy_draft": "#/components/schemas/EtsyDraftStagePlanDTO",
-                "etsy_inventory": "#/components/schemas/EtsyInventoryStagePlanDTO",
-                "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
-                "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
-                "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
-                "etsy_properties": "#/components/schemas/EtsyPropertiesStagePlanDTO",
-                "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
-                "printify_product": "#/components/schemas/ProductStagePlanDTO",
-                "publish": "#/components/schemas/PublishStagePlanDTO",
-                "render": "#/components/schemas/RenderStagePlanDTO",
-                "retract": "#/components/schemas/RetractStagePlanDTO"
-              },
-              "propertyName": "stage"
-            },
-            "oneOf": [
+          "attention_listing": {
+            "anyOf": [
               {
-                "$ref": "#/components/schemas/RenderStagePlanDTO"
+                "type": "string"
               },
               {
-                "$ref": "#/components/schemas/ProductStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/PublishStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyListingStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyMediaStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyVideosStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/RetractStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyActivateStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyDraftStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyPropertiesStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
+                "type": "null"
               }
             ],
-            "title": "Stage Plan"
+            "description": "The first listing this stage failed or went stale for, while none is running.",
+            "title": "Attention Listing"
           },
-          "type": {
-            "const": "stage_planned",
-            "default": "stage_planned",
-            "title": "Type",
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "running_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Listing"
+          },
+          "stage": {
+            "title": "Stage",
             "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "Reviewed listings this stage will run for.",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "listing",
-          "stage_plan"
+          "stage",
+          "total",
+          "completed",
+          "state",
+          "running_listing",
+          "attention_listing"
         ],
-        "title": "StagePlannedEvent",
+        "title": "StageOverview",
         "type": "object"
       },
       "StagingDetail": {
@@ -15889,7 +15940,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/StagingRowDetail"
+              "$ref": "#/components/schemas/RowReview"
             },
             "title": "Rows",
             "type": "array"
@@ -15948,10 +15999,10 @@
         "type": "object"
       },
       "StagingRefusal": {
-        "description": "A ``422``'s ``detail`` for an upload refused before staging.",
+        "description": "A ``422`` for an upload refused before staging: ``detail`` says what was\nwrong, ``remedy`` what to do about it.",
         "properties": {
-          "message": {
-            "title": "Message",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
           "remedy": {
@@ -15960,115 +16011,10 @@
           }
         },
         "required": [
-          "message",
+          "detail",
           "remedy"
         ],
         "title": "StagingRefusal",
-        "type": "object"
-      },
-      "StagingRowDetail": {
-        "description": "One unique design on the staging page.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "in_batch": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
-            "title": "In Batch"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "reuse": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
-            "title": "Reuse"
-          },
-          "sources": {
-            "description": "Every uploaded file with these bytes; more than one is a merge.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "state": {
-            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
-            "enum": [
-              "ready",
-              "name",
-              "invalid"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "suggestion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggestion"
-          },
-          "typed": {
-            "title": "Typed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "sources",
-          "name",
-          "typed",
-          "state",
-          "message",
-          "note",
-          "suggestion",
-          "reuse"
-        ],
-        "title": "StagingRowDetail",
         "type": "object"
       },
       "StaleBuild": {
@@ -17088,6 +17034,28 @@
         "title": "WantedAttachment",
         "type": "object"
       },
+      "Work": {
+        "properties": {
+          "listings": {
+            "default": 0,
+            "description": "Reviewed listings an apply would change.",
+            "title": "Listings",
+            "type": "integer"
+          },
+          "nothing_to_do": {
+            "default": false,
+            "description": "A finished review that planned no change and no failure.",
+            "title": "Nothing To Do",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "listings",
+          "nothing_to_do"
+        ],
+        "title": "Work",
+        "type": "object"
+      },
       "WorkOutcomeDTO": {
         "additionalProperties": false,
         "properties": {
@@ -17439,23 +17407,6 @@
         "title": "WorkspaceSettingsChanges",
         "type": "object"
       },
-      "WorkspaceSettingsPatch": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/WorkspaceSettingsChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "WorkspaceSettingsPatch",
-        "type": "object"
-      },
       "WorkspaceSettingsResponse": {
         "properties": {
           "backup": {
@@ -17572,102 +17523,6 @@
         ],
         "title": "WorkspaceSummary",
         "type": "object"
-      },
-      "etsy_listings__server__api__follow_ups__FileCreate": {
-        "properties": {
-          "kind": {
-            "enum": [
-              "shipped",
-              "delivered",
-              "review-request"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "text"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "etsy_listings__server__api__follow_ups__FileSave": {
-        "properties": {
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "text",
-          "revision"
-        ],
-        "title": "FileSave",
-        "type": "object"
-      },
-      "etsy_listings__server__api__listing_messages__FileCreate": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "body"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "etsy_listings__server__api__listing_messages__FileSave": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision",
-          "body"
-        ],
-        "title": "FileSave",
-        "type": "object"
       }
     }
   },
@@ -17698,13 +17553,24 @@
         ]
       },
       "patch": {
-        "description": "Save ``changes`` against ``revision``. Coverage jobs the save queues\nrun after the response.",
+        "description": "Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``\nwhile there is no file). Coverage jobs the save queues run after the response.",
         "operationId": "edit_settings_api_admin_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkspaceSettingsPatch"
+                "$ref": "#/components/schemas/WorkspaceSettingsChanges"
               }
             }
           },
@@ -17725,17 +17591,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "settings.yaml changed since `revision`"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
@@ -17743,49 +17609,6 @@
           }
         },
         "summary": "Edit Settings",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/settings/models": {
-      "get": {
-        "operationId": "model_catalogs_api_admin_settings_models_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelCatalogs"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Model Catalogs",
         "tags": [
           "admin"
         ]
@@ -17886,11 +17709,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Template Positions Impact",
@@ -17920,12 +17743,24 @@
         ]
       },
       "patch": {
+        "description": "Merge the fields sent into shop.yaml against the ``If-Match`` revision.",
         "operationId": "edit_shop_api_admin_shop_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShopPatchRequest"
+                "$ref": "#/components/schemas/ShopChanges"
               }
             }
           },
@@ -17946,21 +17781,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Precondition Failed"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Edit Shop",
@@ -17977,7 +17812,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopConnectionsResponse"
+                  "$ref": "#/components/schemas/ShopConnections"
                 }
               }
             },
@@ -17999,7 +17834,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopLookupsResponse"
+                  "$ref": "#/components/schemas/ShopLookups"
                 }
               }
             },
@@ -18102,7 +17937,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiRunRefusal"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ],
+                  "title": "Response 409 Create Ai Run Api Ai Runs Post"
                 }
               }
             },
@@ -18863,7 +18706,7 @@
     },
     "/api/batches/{batch_id}/cancel": {
       "post": {
-        "description": "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are\nstopped and running ones asked to stop. Everything written stays.",
+        "description": "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and running ones asked to stop. Everything written stays.",
         "operationId": "cancel_batch_api_batches__batch_id__cancel_post",
         "parameters": [
           {
@@ -19110,56 +18953,6 @@
         ]
       }
     },
-    "/api/batches/{batch_id}/rows/{row}/thumbnail": {
-      "get": {
-        "description": "A row that was never created has no listing design to show, so the\nsummary shows the upload it was made from, kept beside the batch for\nRetry.",
-        "operationId": "batch_row_thumbnail_api_batches__batch_id__rows__row__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "batch_id",
-            "required": true,
-            "schema": {
-              "title": "Batch Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "row",
-            "required": true,
-            "schema": {
-              "title": "Row",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Batch Row Thumbnail",
-        "tags": [
-          "batches"
-        ]
-      }
-    },
     "/api/batches/{batch_id}/staging": {
       "post": {
         "description": "Stage designs to add to the batch, against its frozen template. Refused\nwhile the batch has an unfinished add, which ``pending_add`` names.",
@@ -19262,87 +19055,6 @@
           }
         },
         "summary": "List Common Media",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/common-media/{name}/file": {
-      "get": {
-        "description": "The shared file at its own size, for the preview pane and the\nlightbox -- the bytes as they sit on disk, which are exactly what Etsy\nwould receive.",
-        "operationId": "common_media_file_api_common_media__name__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Common Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/common-media/{name}/thumbnail": {
-      "get": {
-        "operationId": "common_media_thumbnail_api_common_media__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Common Media Thumbnail",
         "tags": [
           "media-files"
         ]
@@ -20279,47 +19991,6 @@
         ]
       }
     },
-    "/api/designs/{design}/thumbnail": {
-      "get": {
-        "description": "A test design, small: what the listing-template editor's\npreview-design row shows beside *Preview design: \u2026* (UI doc \u00a73).",
-        "operationId": "design_thumbnail_api_designs__design__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "design",
-            "required": true,
-            "schema": {
-              "title": "Design",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Design Thumbnail",
-        "tags": [
-          "designs"
-        ]
-      }
-    },
     "/api/etsy/sections": {
       "get": {
         "description": "The live shop's sections, for the Details tab's Section dropdown.\nUnavailable (not a 500) for a workspace with no `shop_id` yet or no Etsy\napp key pair -- both ordinary states short of `setup`/`auth etsy`, where\nthe frontend falls back to a plain text field. An available empty list is\ndifferent: it lets a configured shop create its first section.",
@@ -20886,32 +20557,58 @@
         ]
       }
     },
-    "/api/follow-ups/files": {
-      "post": {
-        "description": "A new common-copy file for the message, holding ``text``; choosing it is a settings\nchange.",
-        "operationId": "create_follow_up_file_api_follow_ups_files_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileCreate"
-              }
+    "/api/files/{scope}/{owner}/{path}": {
+      "get": {
+        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list. A video answers\n``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.",
+        "operationId": "workspace_file_api_files__scope___owner___path__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/FileScope"
             }
           },
-          "required": true
-        },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thumbnail",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Thumbnail",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpTemplateFile"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
           },
-          "422": {
+          "400": {
             "content": {
               "application/json": {
                 "schema": {
@@ -20919,37 +20616,7 @@
                 }
               }
             },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Create Follow Up File",
-        "tags": [
-          "follow-ups"
-        ]
-      },
-      "put": {
-        "description": "A follow-up file's text, its front matter kept.",
-        "operationId": "save_follow_up_file_api_follow_ups_files_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileSave"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpTemplateFile"
-                }
-              }
-            },
-            "description": "Successful Response"
+            "description": "A path that is not a media file inside its folder, or leaves it"
           },
           "404": {
             "content": {
@@ -20959,9 +20626,9 @@
                 }
               }
             },
-            "description": "No such file"
+            "description": "No such owner or file"
           },
-          "412": {
+          "415": {
             "content": {
               "application/json": {
                 "schema": {
@@ -20969,22 +20636,22 @@
                 }
               }
             },
-            "description": "Changed on disk since it was read"
+            "description": "A thumbnail of a video"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refusal"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             },
-            "description": "Refused, with the reason"
+            "description": "Validation Error"
           }
         },
-        "summary": "Save Follow Up File",
+        "summary": "Workspace File",
         "tags": [
-          "follow-ups"
+          "files"
         ]
       }
     },
@@ -21051,121 +20718,6 @@
         ]
       }
     },
-    "/api/follow-ups/{receipt}": {
-      "get": {
-        "operationId": "get_follow_up_api_follow_ups__receipt__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Follow Up",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
-    "/api/follow-ups/{receipt}/agent-reading": {
-      "post": {
-        "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
-        "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentReadingBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Agent Reading",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
     "/api/follow-ups/{receipt}/prepare-review-request": {
       "post": {
         "description": "Prepare the review request while an order is waiting for a reply.",
@@ -21186,7 +20738,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21249,7 +20801,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21312,7 +20864,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21374,7 +20926,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21437,7 +20989,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
+                  "$ref": "#/components/schemas/OrderPage"
                 }
               }
             },
@@ -21577,47 +21129,6 @@
           }
         },
         "summary": "Upload Listing Design",
-        "tags": [
-          "listings-support"
-        ]
-      }
-    },
-    "/api/listing-designs/{name}/thumbnail": {
-      "get": {
-        "description": "The artwork itself, downscaled -- what the listings table, its hover\ncard and the editor's design strip all show.\n\nServed from ``designs/``, never the calibrator's ``test-designs/``.",
-        "operationId": "listing_design_thumbnail_api_listing_designs__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Design Thumbnail",
         "tags": [
           "listings-support"
         ]
@@ -22092,105 +21603,6 @@
         ]
       }
     },
-    "/api/listing-templates/{template}/media-files/{path}/file": {
-      "get": {
-        "operationId": "listing_template_media_file_api_listing_templates__template__media_files__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template",
-            "required": true,
-            "schema": {
-              "title": "Template",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Template Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listing-templates/{template}/media-files/{path}/thumbnail": {
-      "get": {
-        "description": "A listing template's own file (its ``./`` root, ADR-0047) -- the pictures on\nits card. The same boundary as a listing's: the directory also holds\n``template.yaml``.",
-        "operationId": "listing_template_media_thumbnail_api_listing_templates__template__media_files__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "template",
-            "required": true,
-            "schema": {
-              "title": "Template",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Template Media Thumbnail",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
     "/api/listings": {
       "get": {
         "description": "Every listing, with its status resolved in **one** Etsy round trip for\nthe whole table rather than one per row.\n\nAnswers with a ``Server-Timing`` header saying where the time went, so a\nslow table can be read off the browser's network panel.",
@@ -22329,104 +21741,6 @@
           }
         },
         "summary": "List Listing Media Files",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listings/{listing}/media-files/{path}/file": {
-      "get": {
-        "operationId": "listing_media_file_api_listings__listing__media_files__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "listing",
-            "required": true,
-            "schema": {
-              "title": "Listing",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Media File",
-        "tags": [
-          "media-files"
-        ]
-      }
-    },
-    "/api/listings/{listing}/media-files/{path}/thumbnail": {
-      "get": {
-        "operationId": "listing_media_thumbnail_api_listings__listing__media_files__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "listing",
-            "required": true,
-            "schema": {
-              "title": "Listing",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Listing Media Thumbnail",
         "tags": [
           "media-files"
         ]
@@ -22723,152 +22037,6 @@
           }
         },
         "summary": "Read Listing Messages",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files": {
-      "post": {
-        "description": "A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
-        "operationId": "create_message_file_api_listings__name__buyer_messages_files_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Create Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/save": {
-      "post": {
-        "description": "The file's text, its front matter kept. Every listing using the file gets the new text.",
-        "operationId": "save_message_file_api_listings__name__buyer_messages_files_save_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileSave"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Save Message File",
         "tags": [
           "listing-messages"
         ]
@@ -23979,71 +23147,6 @@
       }
     },
     "/api/listings/{name}/style-reference": {
-      "get": {
-        "description": "The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the\nworkspace it is. The editor passes the ref an upload answered, since it shows the image\nbefore its autosave writes that ref into ``listing.yaml``.",
-        "operationId": "get_style_reference_api_listings__name__style_reference_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "ref",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ref"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing, or it has no style reference"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Style Reference",
-        "tags": [
-          "custom-listings"
-        ]
-      },
       "put": {
         "description": "**Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the\nlast upload. The editor then saves the answered ref into ``custom.style_reference``.",
         "operationId": "upload_style_reference_api_listings__name__style_reference_put",
@@ -24124,6 +23227,199 @@
         "summary": "Runtime Status",
         "tags": [
           "preparation"
+        ]
+      }
+    },
+    "/api/message-files/{family}": {
+      "patch": {
+        "description": "The file's text. ``listing``: the buyer messages as that listing edits them.",
+        "operationId": "save_message_file_api_message_files__family__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "enum": [
+                "follow-ups",
+                "buyer-messages"
+              ],
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageFileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since the `If-Match` revision; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder the messages don't have, or a file or kind the family doesn't hold"
+          }
+        },
+        "summary": "Save Message File",
+        "tags": [
+          "message-files"
+        ]
+      },
+      "post": {
+        "description": "A new ``<kind>-<n>.md`` in the family's folder holding ``body``; pointing a message at\nit is the page's next save.",
+        "operationId": "create_message_file_api_message_files__family__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "enum": [
+                "follow-ups",
+                "buyer-messages"
+              ],
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageFileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since the `If-Match` revision; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder the messages don't have, or a file or kind the family doesn't hold"
+          }
+        },
+        "summary": "Create Message File",
+        "tags": [
+          "message-files"
         ]
       }
     },
@@ -24461,7 +23757,7 @@
                 }
               }
             },
-            "description": "No such custom order"
+            "description": "No such order"
           },
           "422": {
             "content": {
@@ -24662,145 +23958,6 @@
           }
         },
         "summary": "Make Extra Revision",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/images/{path}/file": {
-      "get": {
-        "description": "The buyer's photo and crop (``photo/\u2026``, as the order's answers name them) and the\nversions (``versions/<id>.png``).",
-        "operationId": "order_image_api_orders__receipt__images__path__file_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Not a picture in the order's photo/ or versions/ folder"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such picture"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Order Image",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/images/{path}/thumbnail": {
-      "get": {
-        "operationId": "order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "path",
-            "required": true,
-            "schema": {
-              "title": "Path",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Not a picture in the order's photo/ or versions/ folder"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such picture"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Order Image Thumbnail",
         "tags": [
           "orders"
         ]
@@ -25631,57 +24788,6 @@
           }
         },
         "summary": "Finish Run",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/style-reference": {
-      "get": {
-        "description": "The listing's style reference, which the Design editor shows beside the buyer's photo.",
-        "operationId": "style_reference_api_orders__receipt__style_reference_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such custom order, or its listing has no style reference"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Style Reference",
         "tags": [
           "orders"
         ]
@@ -26605,7 +25711,7 @@
     },
     "/api/runs/{run_id}/events": {
       "get": {
-        "description": "``text/event-stream`` over this run's own event buffer -- every event\nalready recorded past ``Last-Event-ID``, then whatever the worker thread\nappends next, until the run reaches a terminal phase.",
+        "description": "``text/event-stream`` of what each event past ``Last-Event-ID`` changed in the\nrun's view, then each one the worker appends next, until the run reaches a terminal\nphase.",
         "operationId": "stream_events_api_runs__run_id__events_get",
         "parameters": [
           {
@@ -27395,55 +26501,6 @@
         ]
       }
     },
-    "/api/staging/{session_id}/rows/{row}/thumbnail": {
-      "get": {
-        "operationId": "staging_row_thumbnail_api_staging__session_id__rows__row__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "row",
-            "required": true,
-            "schema": {
-              "title": "Row",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Staging Row Thumbnail",
-        "tags": [
-          "batches"
-        ]
-      }
-    },
     "/api/templates": {
       "get": {
         "operationId": "list_templates_api_templates_get",
@@ -27490,7 +26547,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ColourReportRow"
+                    "$ref": "#/components/schemas/ColourAssignment"
                   },
                   "title": "Response Colour Report Api Templates  Name  Colour Report Get",
                   "type": "array"
@@ -28028,63 +27085,6 @@
         ]
       }
     },
-    "/api/templates/{name}/photo": {
-      "get": {
-        "description": "The same photo at its own resolution, for the listing editors' large\npreview stage when no design is picked yet.",
-        "operationId": "photo_api_templates__name__photo_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "colour",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Colour"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Photo",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
     "/api/templates/{name}/placements/{placement_id}/mask": {
       "get": {
         "operationId": "placement_mask_api_templates__name__placements__placement_id__mask_get",
@@ -28484,63 +27484,6 @@
           }
         },
         "summary": "Swatch",
-        "tags": [
-          "templates"
-        ]
-      }
-    },
-    "/api/templates/{name}/thumbnail": {
-      "get": {
-        "description": "The template's own photo, downscaled, for the rail -- not a render, so\nopening the calibrator stays cheap. ``colour`` narrows it to one photo of\na colour-matrix set, for the listings editor's reel.",
-        "operationId": "thumbnail_api_templates__name__thumbnail_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "colour",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Colour"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Thumbnail",
         "tags": [
           "templates"
         ]

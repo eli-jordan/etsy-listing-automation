@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+from pydantic import BaseModel, ValidationError
+
 from etsy_listings.core.workspace.yaml_source import UNSET, edit_yaml_bytes
+
+_log = logging.getLogger(__name__)
 
 
 def write_bytes_atomic(path: Path, data: bytes, *, durable: bool = False) -> None:
@@ -22,7 +27,7 @@ def write_bytes_atomic(path: Path, data: bytes, *, durable: bool = False) -> Non
             if durable:
                 stream.flush()
                 os.fsync(stream.fileno())
-        _replace(temporary, path)
+        retrying(lambda: Path(temporary).replace(path))
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise
@@ -32,34 +37,42 @@ REPLACE_ATTEMPTS = 40
 REPLACE_BACKOFF_SECONDS = 0.025
 
 
-def _replace(temporary: str, path: Path) -> None:
-    """Windows refuses to replace a file another thread has open (CPython opens
-    without ``FILE_SHARE_DELETE``) with a bare ``PermissionError``. A read
-    lasts milliseconds, so about a second of retries outlasts one."""
+def retrying[T](action: Callable[[], T]) -> T:
+    """``action``, waiting out a read. Windows refuses to replace, rename or open a file
+    another thread has open or is replacing (CPython opens without ``FILE_SHARE_DELETE``)
+    with a bare ``PermissionError``. A read lasts milliseconds, so about a second of
+    retries outlasts one."""
     for _ in range(REPLACE_ATTEMPTS - 1):
         try:
-            Path(temporary).replace(path)
+            return action()
         except PermissionError:
             time.sleep(REPLACE_BACKOFF_SECONDS)
-        else:
-            return
-    Path(temporary).replace(path)
+    return action()
 
 
 def read_bytes_retrying(path: Path) -> bytes:
-    """Windows also refuses to open a file while another thread replaces it,
-    with the same bare ``PermissionError``."""
-    for _ in range(REPLACE_ATTEMPTS - 1):
-        try:
-            return path.read_bytes()
-        except PermissionError:
-            time.sleep(REPLACE_BACKOFF_SECONDS)
-    return path.read_bytes()
+    return retrying(path.read_bytes)
 
 
 def write_json_atomic(path: Path, document: object) -> None:
     text = json.dumps(document, indent=2, ensure_ascii=False, sort_keys=False)
     write_bytes_atomic(path, (text + "\n").encode("utf-8"))
+
+
+def read_model[M: BaseModel, D](path: Path, model: type[M], default: D, *, warn: str = "") -> M | D:
+    """``path``'s record, or ``default`` when it is absent or unreadable (logged, with ``warn``:
+    what the caller does instead)."""
+    try:
+        return model.model_validate_json(read_bytes_retrying(path))
+    except FileNotFoundError:
+        return default
+    except (OSError, ValidationError) as exc:
+        _log.warning("%s is unreadable%s: %s", path, f"; {warn}" if warn else "", exc)
+        return default
+
+
+def write_model(path: Path, record: BaseModel, *, by_alias: bool = False) -> None:
+    write_json_atomic(path, record.model_dump(mode="json", by_alias=by_alias))
 
 
 def write_yaml_atomic(

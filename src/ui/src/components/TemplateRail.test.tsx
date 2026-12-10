@@ -173,7 +173,7 @@ describe("TemplateRail", () => {
     const img = screen.getByRole("presentation", { hidden: true });
     fireEvent.error(img);
     expect(screen.queryByRole("presentation", { hidden: true })).not.toBeInTheDocument();
-    expect(document.querySelector(".template-rail__thumb--empty")).toBeInTheDocument();
+    expect(document.querySelector(".template-rail__thumb.thumb-empty")).toBeInTheDocument();
   });
 
   it("says so when a search matches nothing, rather than showing an empty rail", () => {

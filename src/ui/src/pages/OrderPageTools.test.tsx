@@ -1,17 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../api/calibrator";
-import * as followUpsApi from "../api/followUps";
-import * as ordersApi from "../api/orders";
-import type { OrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
-import type { EventStreamOptions } from "../api/sse";
-import * as settingsApi from "../api/workspaceSettings";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeCalibrator } from "../test/calibrator";
+import type { CustomOrderPage as Page, OrderRun } from "../api/orders";
+import { refusal } from "../test/api";
+import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
+import { serveSettings } from "../test/settings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import { orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import type { TemplateSummary } from "../types";
-import { OrderPage } from "./OrderPage";
 
 // jsdom has no WebGL; the Mockup dialog's picker previews through it.
 vi.mock("./editor/positions/liveRenderer", () => ({ createLiveRenderer: vi.fn() }));
@@ -28,20 +25,9 @@ const T3_DOWN = {
   cause: "t3_not_running",
   detail: "T3 Code isn't running.",
   resume: "generating",
-} as NonNullable<Page["order"]["blocked_reason"]>;
+} as NonNullable<Page["custom"]["order"]["blocked_reason"]>;
 
-let stream: EventStreamOptions<OrderStreamEvent> | null = null;
-
-function renderOrder(page: Page = orderPage()) {
-  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
-  return render(
-    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
+const stream = fakeOrderPage();
 
 function run(over: Partial<OrderRun> = {}): OrderRun {
   return {
@@ -64,7 +50,7 @@ function run(over: Partial<OrderRun> = {}): OrderRun {
   } as OrderRun;
 }
 
-type Tools = Partial<Page["presentation"]["tools"]>;
+type Tools = Partial<Page["custom"]["presentation"]["tools"]>;
 
 /** Marco's order at Review revision: revision 0 sent, the buyer asked for greener eyes. The
  * server presents the versions' names, the reading of the request and the tools (`tools`). */
@@ -112,35 +98,20 @@ function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {})
 }
 
 async function openDesignEditor(page: Page = revision()) {
-  renderOrder(page);
+  const server = renderOrderPage(page);
   await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
-  return screen.getByRole("dialog", { name: "Design editor" });
+  return { editor: screen.getByRole("dialog", { name: "Design editor" }), server };
 }
 
 beforeEach(() => {
-  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
-    stream = options;
-    return { close: vi.fn() };
-  });
   vi.mocked(createLiveRenderer).mockReturnValue(null);
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue(TEMPLATES);
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  } as unknown as settingsApi.WorkspaceSettings);
-});
-
-afterEach(() => {
-  stream = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
+  fakeCalibrator().listTemplates.mockResolvedValue(TEMPLATES);
+  serveSettings();
 });
 
 describe("the Edit pills", () => {
   it("open the Design editor and the Mockup dialogs, which Done closes", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
     const editor = screen.getByRole("dialog", { name: "Design editor" });
@@ -155,7 +126,7 @@ describe("the Edit pills", () => {
   });
 
   it("moves focus into the dialog it opens", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
 
@@ -164,7 +135,7 @@ describe("the Edit pills", () => {
   });
 
   it("are hidden once the server says the design is settled", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage(
         { status: "on_hold_in_printify" },
         { presentation: presentation({ tools: { edit_pills: false } }) },
@@ -182,7 +153,7 @@ describe("the Next card's tools", () => {
     ["Refine design", "Design editor"],
     ["Adjust mockup", "Mockup"],
   ])("%s opens the %s", async (tool, dialog) => {
-    renderOrder();
+    renderOrderPage();
 
     const card = await screen.findByRole("region", { name: "Next step" });
     await userEvent.click(within(card).getByRole("button", { name: tool }));
@@ -195,8 +166,8 @@ describe("the Next card's tools", () => {
       { status: "needs_photo", versions: [], current_version: null },
       { presentation: presentation({ tools: { can_edit: false } }) },
     );
-    page.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
-    renderOrder(page);
+    page.custom.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
+    renderOrderPage(page);
 
     await userEvent.click(await screen.findByRole("button", { name: "Generate anyway" }));
 
@@ -209,16 +180,16 @@ describe("the Next card's tools", () => {
 describe("the Design editor", () => {
   it("shows the buyer's photo, the listing's style reference and what the buyer said", async () => {
     const page = revision();
-    page.editor.style_reference = true;
-    const editor = await openDesignEditor(page);
+    page.custom.editor.style_reference = true;
+    const { editor } = await openDesignEditor(page);
 
     expect(within(editor).getByRole("img", { name: "The buyer's photo" })).toHaveAttribute(
       "src",
-      `/api/orders/${RECEIPT}/images/photo/1.jpg/file`,
+      `/api/files/orders/${RECEIPT}/photo%2F1.jpg`,
     );
     expect(
       within(editor).getByRole("img", { name: "The listing's style reference" }),
-    ).toHaveAttribute("src", `/api/orders/${RECEIPT}/style-reference`);
+    ).toHaveAttribute("src", "/api/files/style-references/Western%20Pet%20Portrait%20Tee/");
     expect(within(editor).getByRole("link", { name: "set on the listing" })).toHaveAttribute(
       "href",
       "/listings/Western%20Pet%20Portrait%20Tee",
@@ -229,14 +200,14 @@ describe("the Design editor", () => {
   });
 
   it("says when the listing has no style reference", async () => {
-    const editor = await openDesignEditor();
+    const { editor } = await openDesignEditor();
 
     expect(within(editor).queryByRole("img", { name: "The listing's style reference" })).toBeNull();
     expect(within(editor).getByText("No style reference yet")).toBeInTheDocument();
   });
 
   it("starts on an edit of the current version with the buyer's change request as notes", async () => {
-    const editor = await openDesignEditor();
+    const { editor } = await openDesignEditor();
 
     expect(within(editor).getByRole("radio", { name: "Edit Revision 1" })).toBeChecked();
     expect(within(editor).getByLabelText("Notes for the agent")).toHaveValue(
@@ -251,7 +222,7 @@ describe("the Design editor", () => {
   });
 
   it("prices the budget by the dearest model ticked", async () => {
-    const editor = await openDesignEditor();
+    const { editor } = await openDesignEditor();
 
     await userEvent.click(within(editor).getByRole("radio", { name: "Generate new" }));
 
@@ -262,15 +233,13 @@ describe("the Design editor", () => {
 
   it("runs the design agent with the job, notes, models and budget, then shows it working", async () => {
     const queued = revision({ status: "generating" }, { can_edit: false, can_generate: false });
-    queued.runs = [run({ state: "queued", started_at: null })];
-    const start = vi
-      .spyOn(ordersApi, "startDesignRun")
-      .mockResolvedValue({ kind: "done", page: queued });
-    const editor = await openDesignEditor();
+    queued.custom.runs = [run({ state: "queued", started_at: null })];
+    const { editor, server } = await openDesignEditor();
+    server.on("POST", "/api/orders/{receipt}/runs", () => queued);
 
     await userEvent.click(within(editor).getByRole("button", { name: "Run design agent" }));
 
-    expect(start).toHaveBeenCalledWith(RECEIPT, {
+    expect(server.sent("POST", `/api/orders/${RECEIPT}/runs`)[0]?.body).toEqual({
       job: "edit",
       notes: "Can her eyes be greener like the photo?",
       models: ["nano-banana-2.1"],
@@ -283,32 +252,32 @@ describe("the Design editor", () => {
 
   it("follows the run's steps on the order's stream, then shows the new version current", async () => {
     const working = revision({ status: "generating" });
-    working.runs = [run()];
-    const editor = await openDesignEditor(working);
+    working.custom.runs = [run()];
+    const { editor, server } = await openDesignEditor(working);
     expect(
       await within(editor).findByRole("status", { name: "Design agent working" }),
     ).toHaveTextContent("Starting");
 
     const stepped = revision({ status: "generating" });
-    stepped.runs = [
+    stepped.custom.runs = [
       run({ log: [{ at: "2026-12-02T14:31:00Z", text: "Editing with Nano Banana 2.1" }] }),
     ];
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(stepped);
+    answerOrder(server, stepped);
     act(() =>
-      stream?.onEvent({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }),
+      stream.current?.onEvent({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }),
     );
     expect(await within(editor).findByText("Editing with Nano Banana 2.1")).toBeInTheDocument();
 
     const done = revision({
       versions: [
-        ...revision().order.versions,
+        ...revision().custom.order.versions,
         { id: "v3", model: "nano-banana-2.1", made_at: "2026-12-02T14:35:00Z", role: "candidate" },
       ],
       current_version: "v3",
     });
-    done.runs = [run({ state: "finished", versions: ["v3"] })];
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(done);
-    act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
+    done.custom.runs = [run({ state: "finished", versions: ["v3"] })];
+    answerOrder(server, done);
+    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
 
     await waitFor(() =>
       expect(within(editor).queryByRole("status", { name: "Design agent working" })).toBeNull(),
@@ -318,11 +287,10 @@ describe("the Design editor", () => {
   });
 
   it("says why the order refused the run", async () => {
-    vi.spyOn(ordersApi, "startDesignRun").mockResolvedValue({
-      kind: "refused",
-      message: "the listing doesn't allow gpt-image-2",
-    });
-    const editor = await openDesignEditor();
+    const { editor, server } = await openDesignEditor();
+    server.on("POST", "/api/orders/{receipt}/runs", () =>
+      refusal(422, "the listing doesn't allow gpt-image-2"),
+    );
 
     await userEvent.click(within(editor).getByRole("button", { name: "Run design agent" }));
 
@@ -333,8 +301,8 @@ describe("the Design editor", () => {
 
   it("links the order's T3 thread once it has one, and starts nothing itself", async () => {
     const linked = revision();
-    linked.thread = { thread_id: "mcp:7a1c", link: LINK, started_at: null };
-    const editor = await openDesignEditor(linked);
+    linked.custom.thread = { thread_id: "mcp:7a1c", link: LINK, started_at: null };
+    const { editor } = await openDesignEditor(linked);
 
     expect(within(editor).getByRole("link", { name: "Open agent session" })).toHaveAttribute(
       "href",
@@ -346,14 +314,16 @@ describe("the Design editor", () => {
   });
 
   it("offers no agent session before the order has a thread", async () => {
-    const editor = await openDesignEditor();
+    const { editor } = await openDesignEditor();
 
     expect(within(editor).queryByRole("link", { name: "Open agent session" })).toBeNull();
   });
 
   it("counts revisions in its footer as the server words it", async () => {
     const line = "Sending the result uses revision 3, the first past the 2 free, at no extra cost.";
-    const editor = await openDesignEditor(revision({ revisions_used: 2 }, { revision_line: line }));
+    const { editor } = await openDesignEditor(
+      revision({ revisions_used: 2 }, { revision_line: line }),
+    );
 
     expect(within(editor).getByText(line)).toBeInTheDocument();
   });
@@ -362,7 +332,7 @@ describe("the Design editor", () => {
     const reason =
       "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry the order.";
     const locked = { design_lock: reason, can_edit: false, can_generate: false };
-    const editor = await openDesignEditor(
+    const { editor } = await openDesignEditor(
       revision({ status: "blocked", blocked_reason: T3_DOWN }, locked),
     );
 
@@ -371,7 +341,7 @@ describe("the Design editor", () => {
   });
 
   it("locks when the buyer approves while it is open", async () => {
-    const editor = await openDesignEditor();
+    const { editor, server } = await openDesignEditor();
 
     const approved = revision(
       { status: "approved" },
@@ -382,8 +352,8 @@ describe("the Design editor", () => {
         can_generate: false,
       },
     );
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(approved);
-    act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
+    answerOrder(server, approved);
+    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
 
     expect(
       await within(editor).findByText(
@@ -428,15 +398,21 @@ const TEMPLATES = [
 
 describe("the Mockup dialog", () => {
   async function openMockup(page: Page = orderPage()) {
-    renderOrder(page);
+    const server = renderOrderPage(page);
     await userEvent.click(await screen.findByRole("button", { name: "Edit mockup" }));
     const dialog = screen.getByRole("dialog", { name: "Mockup" });
     await within(dialog).findByText("porch", { selector: ".loc-tmpl__name" });
-    return dialog;
+    return { dialog, server };
   }
 
+  /** What each mockup save sent: the template and position, or `null` for a reset. */
+  const mockupSaves = (server: ReturnType<typeof renderOrderPage>) =>
+    server.taken
+      .filter((t) => t.path === `/api/orders/${RECEIPT}/mockup`)
+      .map((t) => (t.method === "DELETE" ? null : t.body));
+
   it("previews the current design on the listing's mockup in the ordered colour", async () => {
-    const dialog = await openMockup();
+    const { dialog } = await openMockup();
 
     await waitFor(() => {
       const img = dialog.querySelector(".preview-stage img");
@@ -450,30 +426,28 @@ describe("the Mockup dialog", () => {
 
   it("saves a template for this order, and resets to the listing's", async () => {
     const own = orderPage({ mockup: { template: "porch", position: null } });
-    const set = vi
-      .spyOn(ordersApi, "setOrderMockup")
-      .mockResolvedValueOnce({ kind: "done", page: own })
-      .mockResolvedValueOnce({ kind: "done", page: orderPage() });
-    const dialog = await openMockup();
+    const { dialog, server } = await openMockup();
+    server
+      .on("PUT", "/api/orders/{receipt}/mockup", () => own)
+      .on("DELETE", "/api/orders/{receipt}/mockup", () => orderPage());
 
     const porch = within(dialog).getByText("porch", { selector: ".loc-tmpl__name" });
     fireEvent.click(porch.closest(".loc-tmpl")?.querySelector(".loc-tmpl__head") as Element);
     const row = within(porch.closest(".loc-tmpl") as HTMLElement);
     await userEvent.click(row.getByRole("button", { name: "Use for this order" }));
-    expect(set).toHaveBeenLastCalledWith(RECEIPT, { template: "porch", position: null });
+    expect(mockupSaves(server)).toEqual([{ template: "porch", position: null }]);
     expect(await within(dialog).findByText("This order")).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Reset to listing" }));
-    expect(set).toHaveBeenLastCalledWith(RECEIPT, null);
+    await waitFor(() => expect(mockupSaves(server)).toEqual([expect.anything(), null]));
   });
 
   it("keeps the seller's choice while it saves, and sends a second change after the first", async () => {
-    let land: (answer: ordersApi.OrderActionResult) => void = () => {};
-    const set = vi
-      .spyOn(ordersApi, "setOrderMockup")
-      .mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
-      .mockResolvedValueOnce({ kind: "done", page: orderPage() });
-    const dialog = await openMockup();
+    let land: (page: Page) => void = () => {};
+    const { dialog, server } = await openMockup();
+    server
+      .on("PUT", "/api/orders/{receipt}/mockup", () => new Promise((resolve) => (land = resolve)))
+      .on("DELETE", "/api/orders/{receipt}/mockup", () => orderPage());
 
     const porch = within(dialog).getByText("porch", { selector: ".loc-tmpl__name" });
     fireEvent.click(porch.closest(".loc-tmpl")?.querySelector(".loc-tmpl__head") as Element);
@@ -482,12 +456,11 @@ describe("the Mockup dialog", () => {
     expect(await within(dialog).findByText("This order")).toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Reset to listing" }));
-    expect(set).toHaveBeenCalledTimes(1);
+    expect(mockupSaves(server)).toHaveLength(1);
     expect(within(dialog).getByText("Listing default")).toBeInTheDocument();
 
-    land({ kind: "done", page: orderPage({ mockup: { template: "porch", position: null } }) });
-    await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
-    expect(set).toHaveBeenLastCalledWith(RECEIPT, null);
+    land(orderPage({ mockup: { template: "porch", position: null } }));
+    await waitFor(() => expect(mockupSaves(server)).toEqual([expect.anything(), null]));
     expect(within(dialog).getByText("Listing default")).toBeInTheDocument();
   });
 
@@ -497,7 +470,7 @@ describe("the Mockup dialog", () => {
       { status: "blocked", blocked_reason: T3_DOWN },
       { presentation: presentation({ tools: { mockup_lock: reason } }) },
     );
-    renderOrder(page);
+    renderOrderPage(page);
     await screen.findByRole("region", { name: "Design" });
     await userEvent.click(screen.getByRole("button", { name: "Edit mockup" }));
 
@@ -522,10 +495,13 @@ describe("Not right?", () => {
       ),
       timelineEntry("app", { title: "Re-run as Question." }, "2026-12-02T14:50:00Z"),
     ];
-    const reclassify = vi
-      .spyOn(ordersApi, "reclassifyMessage")
-      .mockResolvedValue({ kind: "done", page: rerun });
-    renderOrder(page);
+    const server = renderOrderPage(page).on(
+      "POST",
+      "/api/orders/{receipt}/messages/{message}/classification",
+      () => rerun,
+    );
+    const reclassify = () =>
+      server.sent("POST", `/api/orders/${RECEIPT}/messages/ask/classification`);
     const message = (await screen.findByText("Can her eyes be greener like the photo?")).closest(
       "li",
     );
@@ -537,17 +513,16 @@ describe("Not right?", () => {
     expect(
       item.getByText(/Re-run as question: the order updates when you confirm\./),
     ).toBeInTheDocument();
-    expect(reclassify).not.toHaveBeenCalled();
+    expect(reclassify()).toHaveLength(0);
     await userEvent.click(item.getByRole("button", { name: "Confirm" }));
 
-    expect(reclassify).toHaveBeenCalledWith(RECEIPT, "ask", "question");
+    expect(reclassify()[0]?.body).toEqual({ classification: "question" });
     await waitFor(() => expect(item.getByText("Question")).toBeInTheDocument());
     expect(screen.getByText("Re-run as Question.")).toBeInTheDocument();
   });
 
   it("can be cancelled before it changes anything", async () => {
-    const reclassify = vi.spyOn(ordersApi, "reclassifyMessage");
-    renderOrder(revision());
+    const server = renderOrderPage(revision());
     const message = (await screen.findByText("Can her eyes be greener like the photo?")).closest(
       "li",
     );
@@ -562,12 +537,12 @@ describe("Not right?", () => {
     await userEvent.click(item.getByRole("menuitem", { name: "Mark as approval" }));
     await userEvent.click(item.getByRole("button", { name: "Cancel" }));
 
-    expect(reclassify).not.toHaveBeenCalled();
+    expect(server.taken.filter((t) => t.method === "POST")).toHaveLength(0);
     expect(item.getByText("Changes requested")).toBeInTheDocument();
   });
 
   it("is only on a classified buyer message", async () => {
-    renderOrder(revision());
+    renderOrderPage(revision());
 
     await screen.findByText("Just ordered! That's Pepper.");
     expect(screen.getAllByRole("button", { name: "Not right?" })).toHaveLength(1);

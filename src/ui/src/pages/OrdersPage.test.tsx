@@ -1,14 +1,15 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
-import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
-import { NOW, orderRow } from "../test/orders";
-import { listingDetail, listingEtsy } from "../test/listings";
+import { NOW, orderRow, serveOrders } from "../test/orders";
+import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
+import { renderAt } from "../test/router";
+import { type FakeApi, refusal } from "../test/api";
+import { must } from "../test/helpers";
+import { onPhone } from "../test/touch";
 
 /** A regular order with its shipped note due. */
 const REGULAR = orderRow({
@@ -73,15 +74,15 @@ const LIST: OrderList = {
 };
 
 function renderPage(path = "/orders") {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/orders/:receipt" element={<p>order page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(path, {
+    "/orders": <OrdersPage />,
+    "/orders/:receipt": <p>order page</p>,
+  });
 }
+
+let server: FakeApi;
+
+const listLoads = () => server.sent("GET", "/api/orders").length;
 
 function group(name: string) {
   return screen.getByRole("region", { name });
@@ -89,21 +90,20 @@ function group(name: string) {
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "listOrders").mockResolvedValue(LIST);
-  vi.spyOn(listingsApi, "getListing").mockResolvedValue(
-    listingDetail({ media: ["common-media/cover.png"] }),
-  );
+  server = serveOrders(LIST);
+  fakeListings().getListing.mockResolvedValue(listingDetail({ media: ["common-media/cover.png"] }));
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("OrdersPage", () => {
   it("uses the first Etsy listing image for a regular order", async () => {
     const image = "https://i.etsystatic.com/il_570xN.123.jpg";
-    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+    serveOrders({
       ...LIST,
       orders: [{ ...REGULAR, listing_image_url: image }],
     });
@@ -124,7 +124,7 @@ describe("OrdersPage", () => {
   });
 
   it("uses the purchased colour from the listing's variation mockups", async () => {
-    vi.mocked(listingsApi.getListing).mockResolvedValueOnce(
+    fakeListings().getListing.mockResolvedValueOnce(
       listingDetail({
         etsy: listingEtsy({ variation_images: "folded" }),
         media: [
@@ -234,7 +234,7 @@ describe("OrdersPage", () => {
     await waitFor(() =>
       expect(regular.querySelector("img")).toHaveAttribute(
         "src",
-        "/api/common-media/cover.png/file",
+        "/api/files/common-media/shop/cover.png",
       ),
     );
   });
@@ -261,20 +261,18 @@ describe("OrdersPage", () => {
     const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue({} as never);
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
+    const loads = listLoads();
 
     await userEvent.click(within(row).getByRole("button", { name: "Mark as sent" }));
 
     expect(sent).toHaveBeenCalledWith(4238047463, "shipped");
-    await waitFor(() =>
-      expect(vi.mocked(ordersApi.listOrders).mock.calls.length).toBeGreaterThan(loads),
-    );
+    await waitFor(() => expect(listLoads()).toBeGreaterThan(loads));
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("asks whether a reply the app couldn't read is happy, right in the row", async () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         {
@@ -301,7 +299,7 @@ describe("OrdersPage", () => {
 
   it("can prepare a review request from the order row", async () => {
     const prepare = vi.spyOn(followUpsApi, "prepareReviewRequest").mockResolvedValue({} as never);
-    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+    serveOrders({
       ...LIST,
       orders: [
         {
@@ -329,7 +327,7 @@ describe("OrdersPage", () => {
 
   it("presses a custom order's Next card button from the row", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       orders: [
         orderRow({
@@ -354,7 +352,7 @@ describe("OrdersPage", () => {
     const done = Array.from({ length: 10 }, (_, i) =>
       orderRow({ receipt: 4260000000 + i, group: "done", label: "Reviewed", next: "Left 5 stars" }),
     );
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, orders: done });
+    serveOrders({ ...LIST, orders: done });
     renderPage();
     const finished = await screen.findByRole("region", { name: "Done" });
     expect(within(finished).getAllByRole("row")).toHaveLength(9);
@@ -379,7 +377,7 @@ describe("OrdersPage", () => {
   });
 
   it("says when the last follow-ups sync couldn't finish", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       ...LIST,
       sync_error: "Printify deliveries: down",
     });
@@ -404,27 +402,22 @@ describe("OrdersPage", () => {
       synced_at: NOW.toISOString(),
       orders: [...LIST.orders, orderRow({ receipt: 4272000000, buyer_first_name: "Sam" })],
     };
-    const sync = vi.spyOn(ordersApi, "syncOrders").mockResolvedValue(synced);
+    server.on("POST", "/api/orders/sync", () => synced);
     renderPage();
     await screen.findByRole("button", { name: "Sync orders" });
-    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
-    vi.mocked(ordersApi.listOrders).mockResolvedValue(synced);
+    const loads = listLoads();
 
     await userEvent.click(screen.getByRole("button", { name: "Sync orders" }));
 
-    expect(sync).toHaveBeenCalledOnce();
-    // Every list loads again, the nav's count of orders that need the seller included.
-    await waitFor(() =>
-      expect(vi.mocked(ordersApi.listOrders).mock.calls.length).toBeGreaterThan(loads),
-    );
+    expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1);
     expect(await screen.findByText("#4272000000")).toBeInTheDocument();
+    // The synced list is the one every list reads, the nav's count included: none loads again.
+    expect(listLoads()).toBe(loads);
     expect(screen.getByText("Synced with Etsy a moment ago")).toBeInTheDocument();
   });
 
   it("says why a sync failed", async () => {
-    vi.spyOn(ordersApi, "syncOrders").mockRejectedValue(
-      new ordersApi.OrdersApiError("The sync with Etsy didn't finish."),
-    );
+    server.on("POST", "/api/orders/sync", () => refusal(502, "The sync with Etsy didn't finish."));
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
@@ -433,10 +426,9 @@ describe("OrdersPage", () => {
   });
 
   it("loads the orders again when the window regains focus", async () => {
-    const list = vi.mocked(ordersApi.listOrders);
     renderPage();
     await screen.findByText("#4271093384");
-    list.mockResolvedValue({ ...LIST, orders: [orderRow({ receipt: 4273000000 })] });
+    serveOrders({ ...LIST, orders: [orderRow({ receipt: 4273000000 })] });
 
     act(() => {
       window.dispatchEvent(new Event("focus"));
@@ -448,7 +440,7 @@ describe("OrdersPage", () => {
   it("shows the extension's capture alert", async () => {
     const alert =
       "The extension found no messages on an Etsy conversation. Etsy may have changed its page; buyer replies aren't reaching the app.";
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, extension_alert: alert });
+    serveOrders({ ...LIST, extension_alert: alert });
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(alert);
@@ -457,12 +449,11 @@ describe("OrdersPage", () => {
   it("shows the intake alert with Sync now, which clears it once a sync works", async () => {
     const alert =
       "The last 3 order syncs with Etsy failed, so new orders and cancellations may be missing: Etsy is down";
-    vi.mocked(ordersApi.listOrders)
-      .mockResolvedValueOnce({ ...LIST, intake_alert: alert })
-      .mockResolvedValue({ ...LIST, intake_alert: null });
-    const sync = vi
-      .spyOn(ordersApi, "syncOrders")
-      .mockResolvedValue({ ...LIST, intake_alert: null });
+    serveOrders({ ...LIST, intake_alert: alert });
+    server.on("POST", "/api/orders/sync", () => {
+      serveOrders({ ...LIST, intake_alert: null });
+      return { ...LIST, intake_alert: null };
+    });
     renderPage();
 
     const banner = await screen.findByText(alert);
@@ -472,12 +463,12 @@ describe("OrdersPage", () => {
       }),
     );
 
-    expect(sync).toHaveBeenCalledOnce();
+    expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1);
     await waitFor(() => expect(screen.queryByText(alert)).toBeNull());
   });
 
   it("explains an empty page", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+    serveOrders({
       orders: [],
       needs_you: 0,
       synced_at: null,
@@ -487,5 +478,114 @@ describe("OrdersPage", () => {
 
     expect(await screen.findByText("No orders yet")).toBeInTheDocument();
     expect(screen.getByText("Not synced with Etsy yet")).toBeInTheDocument();
+  });
+});
+
+/** Orders on a phone (interactions, *Phone*): one card per order, filtered by the status
+ * chips. */
+describe("Orders on a phone", () => {
+  beforeEach(() => onPhone());
+
+  it("opens on what needs you, one card per order with its status, item, next step and ship-by", async () => {
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    const row = must(rows.find((r) => within(r).queryByText("Hannah") !== null));
+    expect(within(row).getAllByText("Pick a proof")).toHaveLength(1);
+    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
+    expect(within(row).getByText("Ship by 9 Dec")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("heads a card with its status, not the name of a stage still to come", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [
+        orderRow({
+          custom: false,
+          phase: "follow_ups",
+          label: "Waiting to ship",
+          group: "waiting",
+          next: "Printify ships it by 12 Dec",
+          stages: [
+            { name: "Ordered", state: "done" },
+            { name: "Shipped", state: "now" },
+            { name: "Delivered", state: "todo" },
+            { name: "Check-in", state: "todo" },
+            { name: "Review", state: "todo" },
+          ],
+        }),
+      ],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "All orders" });
+    const card = must(within(list).getAllByRole("listitem")[0]);
+    expect(within(card).getAllByText("Waiting to ship")).toHaveLength(1);
+    expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
+  });
+
+  it("sends a due message from the order its card's Send button opens", async () => {
+    serveOrders({ ...LIST, orders: [REGULAR] });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
+
+    expect(screen.getByText("order page")).toBeInTheDocument();
+  });
+
+  it("filters by the status chips, each with its count", async () => {
+    renderPage();
+
+    const chips = await screen.findByRole("radiogroup", { name: "Status" });
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toBeChecked();
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toHaveTextContent(
+      "Needs you3",
+    );
+    await userEvent.click(within(chips).getByRole("radio", { name: /^All/ }));
+    expect(
+      within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
+    ).toHaveLength(5);
+    await userEvent.click(within(chips).getByRole("radio", { name: /^Waiting/ }));
+    expect(screen.getByText("Lena")).toBeInTheDocument();
+    expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
+  });
+
+  it("opens all orders when none needs you", async () => {
+    serveOrders({ ...LIST, orders: LIST.orders.filter((row) => row.group !== "needs_you") });
+    renderPage();
+
+    expect(await screen.findByRole("list", { name: "All orders" })).toBeInTheDocument();
+  });
+
+  it("opens an order from its row", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Hannah/ }));
+
+    expect(screen.getByText("order page")).toBeInTheDocument();
+  });
+
+  it("syncs orders", async () => {
+    server.on("POST", "/api/orders/sync", () => LIST);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
+
+    await waitFor(() => expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1));
+  });
+
+  it("shows the listing the Listings page opened it on, which can be cleared", async () => {
+    renderPage("/orders?listing=Metal%20Pet%20Tee");
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Noor")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Metal Pet Tee: show every order" }));
+    expect(screen.getByText("Hannah")).toBeInTheDocument();
   });
 });

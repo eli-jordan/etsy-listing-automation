@@ -1,3 +1,4 @@
+import { Tip } from "../../../components/ui/Tip";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { NotePencilIcon } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { SkipForwardIcon } from "@phosphor-icons/react/dist/csr/SkipForward";
@@ -137,7 +138,7 @@ export function AiWorkflowIndicator({
       aria-live="polite"
       aria-label={`AI Mode: ${line.text}`}
     >
-      <ol className="aiflow__nodes">
+      <ol className="flex items-center m-0 p-0 list-none">
         {steps.map((step, index) => {
           const meta = STEPS[step.id];
           const tipId = `${idBase}-${step.id}`;
@@ -153,23 +154,23 @@ export function AiWorkflowIndicator({
                 />
               )}
               <span
-                className={`aiflow__node aiflow__node--${step.state}`}
+                className={`aiflow__node aiflow__node--${step.state} phone:after:absolute phone:after:inset-[-12px_-8px] phone:after:content-['']`}
                 tabIndex={0}
                 aria-describedby={tipId}
                 aria-label={`${meta.name}: ${STATE_WORD[step.state]}`}
               >
                 {meta.icon}
                 <Badge state={step.state} />
-                <span className="aiflow__tip" id={tipId} role="tooltip">
-                  <span className="aiflow__tip-head">
+                <Tip className="aiflow__tip" id={tipId}>
+                  <span className="flex items-baseline justify-between gap-[8px]">
                     <strong>{meta.name}</strong>
                     <span className={`aiflow__tip-state aiflow__tip-state--${step.state}`}>
                       {STATE_WORD[step.state]}
                     </span>
                   </span>
-                  <span className="aiflow__tip-about">{meta.about}</span>
+                  <span className="text-ink-muted">{meta.about}</span>
                   {step.detail && <span className="aiflow__tip-detail">{step.detail}</span>}
-                </span>
+                </Tip>
               </span>
             </li>
           );

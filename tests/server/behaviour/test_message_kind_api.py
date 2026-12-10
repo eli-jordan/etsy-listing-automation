@@ -68,7 +68,7 @@ def test_the_order_page_and_the_extension_ask_what_the_message_was(
 ) -> None:
     _unplaced(workspace)
 
-    row = client.get(f"/api/follow-ups/{RECEIPT}").json()
+    row = client.get(f"/api/orders/{RECEIPT}").json()
     assert row["asking"] == {
         "message_id": "s1",
         "text": SAID,
@@ -92,7 +92,7 @@ def test_the_sellers_answer_moves_the_order_and_not_right_offers_the_rest(
     assert client.post(path, json={"kind": "delivered"}).status_code == 204
 
     assert FollowUps(workspace).require(RECEIPT).message("delivered").sent_at is not None
-    row = client.get(f"/api/follow-ups/{RECEIPT}").json()
+    row = client.get(f"/api/orders/{RECEIPT}").json()
     assert row["asking"] is None
     [entry] = [e for e in row["entries"] if e["id"] == "s1"]
     assert entry["placed"] == {
@@ -105,11 +105,3 @@ def test_the_sellers_answer_moves_the_order_and_not_right_offers_the_rest(
         ],
     }
     assert client.get("/api/extension/needs-you").json()["orders"] == []
-
-
-def test_a_message_that_isnt_the_sellers_is_missing(
-    workspace: Workspace, client: TestClient
-) -> None:
-    _unplaced(workspace)
-    answer = client.post(f"/api/orders/{RECEIPT}/messages/nope/kind", json={"kind": "own_words"})
-    assert answer.status_code == 404

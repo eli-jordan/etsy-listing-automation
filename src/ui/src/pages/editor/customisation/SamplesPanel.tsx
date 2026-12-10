@@ -4,7 +4,10 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { errorMessage } from "../../../errors";
+import { loadFailure, showAnswer, useData } from "../../../shell/query";
+import { client, dataOf } from "../../../api/client";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -12,10 +15,8 @@ import {
   type SampleDraft,
   type SampleProof,
   type SamplesPage,
-  generateSamples,
   isWorking,
-  listSamples,
-  removeSample,
+  listingPath,
   sampleFileUrl,
   saveSample,
 } from "../../../api/samples";
@@ -29,6 +30,22 @@ import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
+import { LINK } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
+
+/** A proof's check failure, or the run's error. */
+const WARN =
+  "mx-0 mt-[2px] mb-0 block rounded-[4px] bg-[color-mix(in_srgb,var(--color-warning)_22%,transparent)] px-[6px] py-[2px] text-sm text-warning-ink";
+/** A proof that opens the lightbox: the design on checks, or its mockup. */
+const PROOF =
+  "grid aspect-square w-full cursor-zoom-in place-items-center overflow-hidden rounded-sm [border:0] p-0 [font:inherit] hover:[outline:2px_solid_var(--color-accent)] hover:[outline-offset:1px]";
+/** The selected sample's proofs, one per row on an upright phone. */
+const PROOFS =
+  "grid grid-cols-[1fr_1fr] gap-3 phone:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[1fr_1fr]";
+const THUMB =
+  "flex w-[60px] min-w-0 flex-none cursor-pointer flex-col gap-[3px] [border:0] [background:none] p-0 text-left [font:inherit] text-inherit";
+const FACE = "relative grid h-[60px] w-[60px] place-items-center overflow-hidden rounded-sm";
+const THUMB_LABEL = "block w-full truncate text-xs leading-[1.25]";
 
 /** What max $ takes: dollars, with at most two places of cents. */
 const SPEND = /^\d+(\.\d{1,2})?$/;
@@ -57,8 +74,18 @@ export function SamplesPanel({
    * mockup previews the first proof. */
   onSamples?: (samples: readonly Sample[]) => void;
 }) {
-  const [page, setPage] = useState<SamplesPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryKey = ["samples-page", listing];
+  // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
+  // leaving any error on show.
+  const read = useData<SamplesPage>({
+    queryKey,
+    queryFn: () => dataOf(client.GET("/api/listings/{name}/samples", listingPath(listing))),
+    refetchInterval: (query) => (isWorking(query.state.data?.run ?? null) ? POLL_MS : false),
+  });
+  const page = read.data ?? null;
+  const setPage = (next: SamplesPage) => showAnswer(["samples-page", listing], next);
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError ?? (loadFailure(read) || null);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<SampleDraft | null>(null);
   const [maxSpend, setMaxSpend] = useState<string | null>(null);
@@ -70,48 +97,33 @@ export function SamplesPanel({
   const working = isWorking(page?.run ?? null);
   const phone = useIsPhone();
 
-  const act = useCallback(async (call: () => Promise<SamplesPage>) => {
-    setError(null);
-    try {
-      setPage(await call());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, []);
-
-  useEffect(() => {
-    let live = true;
-    listSamples(listing).then(
-      (loaded) => {
-        if (!live) return;
-        setPage(loaded);
-      },
-      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+  const act = useCallback(
+    async (call: () => Promise<SamplesPage>) => {
+      setError(null);
+      try {
+        showAnswer(["samples-page", listing], await call());
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    },
+    [listing],
+  );
+  const remove = (sample: string) =>
+    act(() =>
+      dataOf(
+        client.DELETE("/api/listings/{name}/samples/{sample}", {
+          params: { path: { name: listing, sample } },
+        }),
+      ),
     );
-    return () => {
-      live = false;
-    };
-  }, [listing]);
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
-  const report = useRef(onSamples);
-  useEffect(() => {
-    report.current = onSamples;
-  }, [onSamples]);
+  const report = useEffectEvent((samples: readonly Sample[]) => onSamples?.(samples));
   const loadedSamples = page?.samples;
   useEffect(() => {
-    if (loadedSamples !== undefined) report.current?.(loadedSamples);
+    if (loadedSamples !== undefined) report(loadedSamples);
   }, [loadedSamples]);
-
-  // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
-  // leaving any error on show.
-  useEffect(() => {
-    if (!working) return;
-    const look = () => void listSamples(listing).then(setPage, () => undefined);
-    const timer = window.setInterval(look, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [listing, working]);
 
   function generate(cap: string) {
     if (starting) return;
@@ -120,11 +132,15 @@ export function SamplesPanel({
       return;
     }
     setStarting(true);
-    void act(() => generateSamples(listing, cap.trim())).finally(() => setStarting(false));
+    // **Generate**: one design run over every sample, spending at most `cap` dollars.
+    const body = { max_spend: cap.trim() };
+    void act(() =>
+      dataOf(client.POST("/api/listings/{name}/samples/runs", { ...listingPath(listing), body })),
+    ).finally(() => setStarting(false));
   }
 
   const head = (busyBar: boolean) => (
-    <div className="lse-dock__head">
+    <div className="flex items-center gap-[10px] phone:flex-wrap [&_h2]:m-0 [&_h2]:text-lg">
       <h2>Samples</h2>
       {busyBar && page && (
         <RunBar
@@ -143,7 +159,7 @@ export function SamplesPanel({
     return (
       <>
         {head(false)}
-        <p className="le-help">Save the listing first, then add samples to try its setup on.</p>
+        <p className="hint block">Save the listing first, then add samples to try its setup on.</p>
       </>
     );
   }
@@ -193,12 +209,8 @@ export function SamplesPanel({
   return (
     <>
       {head(true)}
-      {error && (
-        <p className="le-error" role="alert">
-          {error}
-        </p>
-      )}
-      {page?.run?.error && !working && <p className="le-warn">{page.run.error}</p>}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
+      {page?.run?.error && !working && <p className={WARN}>{page.run.error}</p>}
       {current ? (
         <SampleDetail
           listing={listing}
@@ -216,14 +228,14 @@ export function SamplesPanel({
           }
           onRemove={() => {
             const images = imagesUsing(media, current.id);
-            if (images.length === 0) void act(() => removeSample(listing, current.id));
+            if (images.length === 0) void remove(current.id);
             else setRemoving({ sample: current, images });
           }}
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
         />
       ) : (
         page && (
-          <p className="le-help">No samples yet. Add one to see what orders will look like.</p>
+          <p className="hint block">No samples yet. Add one to see what orders will look like.</p>
         )
       )}
       {page && (
@@ -263,7 +275,7 @@ export function SamplesPanel({
           images={removing.images}
           onConfirm={() => {
             setRemoving(null);
-            void act(() => removeSample(listing, removing.sample.id));
+            void remove(removing.sample.id);
           }}
           onCancel={() => setRemoving(null)}
         />
@@ -290,7 +302,7 @@ function RunBar({
   const working = isWorking(page.run);
   const count = page.samples.length;
   return (
-    <div className="ls-runbar">
+    <div className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap phone:basis-full phone:flex-wrap [&_.btn]:whitespace-nowrap">
       <button
         type="button"
         className="btn btn-secondary btn-sm"
@@ -302,14 +314,17 @@ function RunBar({
         {working ? "Generating…" : "Generate"}
       </button>
       {working && (
-        <span className="ls-busy" role="status">
-          <span className="ls-busy__dot" aria-hidden="true" />
+        <span className="inline-flex items-center gap-[6px] text-sm text-neutral-700" role="status">
+          <span
+            className="h-[8px] w-[8px] animate-[ls-pulse_1.4s_ease-in-out_infinite] rounded-[99px] bg-accent-400"
+            aria-hidden="true"
+          />
           {count} × {proofs} proofs
         </span>
       )}
       {page.thread?.link && (
         <a
-          className="le-link"
+          className={`${LINK} text-md no-underline`}
           href={page.thread.link}
           target="_blank"
           rel="noreferrer"
@@ -318,10 +333,13 @@ function RunBar({
           Agent session <ArrowSquareOutIcon aria-hidden="true" />
         </a>
       )}
-      <label className="le-budget" title="The run stops here, retries for failed checks included">
+      <label
+        className="ml-auto inline-flex items-center gap-[6px] text-sm text-ink-muted"
+        title="The run stops here, retries for failed checks included"
+      >
         max $
         <input
-          className="input"
+          className="input w-[44px] p-[3px_6px] text-sm tabular-nums phone:w-[58px]"
           inputMode="decimal"
           value={maxSpend}
           onChange={(e) => onMaxSpend(e.target.value)}
@@ -343,7 +361,9 @@ function Answer({
 }) {
   const value = sample.answers[question.id];
   if (!value)
-    return <span className="le-help">{question.type === "photo" ? "No photo" : "Left blank"}</span>;
+    return (
+      <span className="hint block">{question.type === "photo" ? "No photo" : "Left blank"}</span>
+    );
   if (question.type !== "photo") return <strong>{value}</strong>;
   return (
     <ZoomImage
@@ -378,36 +398,46 @@ function SampleDetail({
   onOpen: (proof: SampleProof, kind: "design" | "mockup") => void;
 }) {
   return (
-    <div className="ls-detail ls-detail--dock">
-      <dl className="ls-answers">
+    <div className="flex flex-col gap-3">
+      <dl className="m-0 flex flex-col gap-[6px] border-b border-b-divider pb-2 text-md [&_dd]:[margin:1px_0_0] [&_dd_img]:block [&_dd_img]:h-[48px] [&_dd_img]:w-[48px] [&_dd_img]:rounded-[4px] [&_dd_img]:object-cover [&_dt]:text-xs [&_dt]:text-ink-soft">
         {custom.questions.map((q) => (
-          <div key={q.id} className="ls-answer">
+          <div key={q.id}>
             <dt>{q.label}</dt>
             <dd>
               <Answer listing={listing} sample={sample} question={q} />
             </dd>
           </div>
         ))}
-        <div className="ls-answer__btns">
-          <button type="button" className="le-link" onClick={onEdit} disabled={working}>
+        <div className="flex gap-3 text-sm">
+          <button
+            type="button"
+            className={`${LINK} text-[length:inherit]`}
+            onClick={onEdit}
+            disabled={working}
+          >
             <PencilSimpleIcon aria-hidden="true" /> Edit inputs
           </button>
-          <button type="button" className="le-link ls-danger" onClick={onRemove} disabled={working}>
+          <button
+            type="button"
+            className={`${LINK} text-[length:inherit] text-ink-soft`}
+            onClick={onRemove}
+            disabled={working}
+          >
             <TrashIcon aria-hidden="true" /> Remove
           </button>
         </div>
       </dl>
-      <div className={working ? "ls-detail__proofs ls-detail__proofs--busy" : "ls-detail__proofs"}>
+      <div className={working ? `${PROOFS} [&_img]:opacity-30` : PROOFS}>
         {sample.proofs.length ? (
           sample.proofs.map((proof) => {
             const label = modelInfo(proof.model).label;
             const mockup = mockupOf(listing, sample, proof, custom, colour);
             return (
-              <figure key={proof.id} className="ls-proof ls-proof--dock">
-                <span className="ls-proof__pair">
+              <figure key={proof.id} className="m-0 flex flex-col gap-[4px] text-sm text-ink-muted">
+                <span className="grid grid-cols-[1fr_1fr] gap-[4px]">
                   <button
                     type="button"
-                    className="ls-proof__art ls-open"
+                    className={`${PROOF} [background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/12px_12px] [&_img]:max-h-[92%] [&_img]:max-w-[88%] [&_img]:object-contain [&_img]:[transition:opacity_160ms]`}
                     onClick={() => onOpen(proof, "design")}
                     aria-label={`Open ${label} design`}
                   >
@@ -416,7 +446,7 @@ function SampleDetail({
                   {mockup && (
                     <button
                       type="button"
-                      className="ls-proof__mock ls-open"
+                      className={`${PROOF} [&_img]:h-full [&_img]:w-full [&_img]:object-cover`}
                       onClick={() => onOpen(proof, "mockup")}
                       aria-label={`Open ${label} mockup`}
                     >
@@ -426,13 +456,15 @@ function SampleDetail({
                 </span>
                 <figcaption>
                   {label}
-                  {proof.warning && !working && <span className="le-warn">{proof.warning}</span>}
+                  {proof.warning && !working && <span className={WARN}>{proof.warning}</span>}
                 </figcaption>
               </figure>
             );
           })
         ) : (
-          <p className="ls-detail__empty">Not generated yet. Press Generate to see its proofs.</p>
+          <p className="col-span-full m-0 rounded-sm bg-neutral-200 p-3 text-md">
+            Not generated yet. Press Generate to see its proofs.
+          </p>
         )}
       </div>
     </div>
@@ -457,7 +489,11 @@ function SampleStrip({
   onAdd: () => void;
 }) {
   return (
-    <div className="ls-strip" role="listbox" aria-label="Samples">
+    <div
+      className="flex gap-[8px] overflow-x-auto border-t border-t-divider px-[2px] pt-2 pb-[4px]"
+      role="listbox"
+      aria-label="Samples"
+    >
       {samples.map((s) => {
         const first = s.proofs[0];
         const photo = photoOf(s, custom);
@@ -468,11 +504,21 @@ function SampleStrip({
             type="button"
             role="option"
             aria-selected={s.id === selected}
-            className={s.id === selected ? "ls-thumb ls-thumb--on" : "ls-thumb"}
+            className={THUMB}
             onClick={() => onSelect(s.id)}
             title={s.label}
           >
-            <span className={working ? "ls-thumb__face ls-thumb__face--busy" : "ls-thumb__face"}>
+            <span
+              className={[
+                FACE,
+                "border-2 [background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/10px_10px]",
+                s.id === selected ? "border-accent" : "border-transparent",
+                first && "[&_img]:max-h-[90%] [&_img]:max-w-[86%] [&_img]:object-contain",
+                first && working && "[&_img]:opacity-30",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
               {first ? (
                 <img
                   src={sampleFileUrl(
@@ -487,28 +533,43 @@ function SampleStrip({
               ) : (
                 photo && (
                   <img
-                    className="ls-thumb__photo-only"
+                    className="h-full max-h-none w-full max-w-none object-cover opacity-55"
                     src={sampleFileUrl(listing, s.id, photo, s.saved_at, "thumbnail")}
                     alt=""
                   />
                 )
               )}
-              {!first && <span className="ls-thumb__badge">Not run</span>}
+              {!first && (
+                <span className="absolute right-[3px] bottom-[3px] left-[3px] rounded-[3px] bg-[color-mix(in_srgb,var(--color-bg)_88%,transparent)] py-[1px] text-center text-2xs font-bold">
+                  Not run
+                </span>
+              )}
               {warned && !working && (
-                <span className="ls-thumb__warn" aria-label="A proof failed a check" role="img">
+                <span
+                  className="absolute top-[2px] right-[2px] text-md text-warning [filter:drop-shadow(0_0_1px_var(--color-bg))]"
+                  aria-label="A proof failed a check"
+                  role="img"
+                >
                   <WarningIcon weight="fill" />
                 </span>
               )}
             </span>
-            <span className="ls-thumb__label">{s.label}</span>
+            <span
+              className={`${THUMB_LABEL} ${s.id === selected ? "font-semibold text-text" : "text-ink-muted"}`}
+            >
+              {s.label}
+            </span>
           </button>
         );
       })}
-      <button type="button" className="ls-thumb ls-thumb--add" onClick={onAdd} disabled={working}>
-        <span className="ls-thumb__face" aria-hidden="true">
+      <button type="button" className={`group ${THUMB}`} onClick={onAdd} disabled={working}>
+        <span
+          className={`${FACE} border-[1.5px] border-dashed border-ink-30 [background:none] text-lg text-ink-soft group-hover:border-accent group-hover:text-accent-700`}
+          aria-hidden="true"
+        >
           <PlusIcon weight="bold" />
         </span>
-        <span className="ls-thumb__label">Add sample</span>
+        <span className={`${THUMB_LABEL} text-ink-muted`}>Add sample</span>
       </button>
     </div>
   );
@@ -605,6 +666,7 @@ export function RemoveUsedSampleDialog({
     <ConfirmDialog
       title={`Remove ${sample.label}?`}
       confirmLabel="Remove sample"
+      danger
       onConfirm={onConfirm}
       onCancel={onCancel}
     >

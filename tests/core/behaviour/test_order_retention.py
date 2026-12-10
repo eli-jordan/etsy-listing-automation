@@ -8,6 +8,7 @@ it prunes."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -15,14 +16,14 @@ import pytest
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
-from etsy_listings.core.application.conversation_migration import follow_up_file
 from etsy_listings.core.application.orders.retention import (
     CLOSE_UNREPORTED_AFTER,
     KEEP_FOR,
+    OLD_FOLLOW_UPS_DIR,
     clear_finished_orders,
+    record_name,
 )
-from etsy_listings.core.application.records_move import record_name
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.clients.printify import (
     OrderCreateUncertainError,
     OrderLineItemSpec,
@@ -31,7 +32,6 @@ from etsy_listings.core.clients.printify import (
     ShippingAddress,
 )
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
 from etsy_listings.core.orders import OrderStore, Parcel, transitions
 from etsy_listings.core.workspace import layout
@@ -54,10 +54,7 @@ DELETED = (
 )
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture
@@ -102,6 +99,17 @@ def store(workspace: Workspace, printify: FakePrintifyOrderClient) -> OrderStore
     return store
 
 
+Clear = Callable[[datetime], None]
+
+
+@pytest.fixture
+def clear(
+    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+) -> Clear:
+    """The retention job at a given time, against the fakes."""
+    return lambda now: clear_finished_orders(workspace, printify, products, now=now)
+
+
 def _spec(*, receipt: int = RECEIPT) -> OrderSpec:
     address = ShippingAddress(
         first_name="Sam", last_name="Buyer", country="US", address1="1 Elm", city="c", zip="z"
@@ -115,12 +123,9 @@ def _files(folder: Path) -> set[str]:
 
 
 def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     folder = workspace.root / ".state" / "orders" / str(RECEIPT)
     assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
@@ -132,10 +137,7 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
 
 
 def test_the_design_runs_lose_the_crops_and_candidates_but_keep_their_records(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     """The skill writes the photo crop and every candidate into the run folder, and a classify
     run's brief quotes the buyer."""
@@ -144,21 +146,18 @@ def test_the_design_runs_lose_the_crops_and_candidates_but_keep_their_records(
     for name in ("run.json", "budget.json", "ledger.jsonl", "brief.txt", "crop.png", "nb-1.png"):
         (run / name).write_bytes(b"{}")
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     assert sorted(p.name for p in run.iterdir()) == ["budget.json", "ledger.jsonl", "run.json"]
     assert f"orders/{RECEIPT}/runs/{RECEIPT}-1/crop.png" in BackupRewrites(workspace).pending()
 
 
 def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, products: FakePrintifyClient, clear: Clear
 ) -> None:
     before = _files(workspace.order_dir(RECEIPT))
 
-    clear_finished_orders(workspace, printify, products, now=DUE - timedelta(minutes=1))
+    clear(DUE - timedelta(minutes=1))
 
     assert _files(workspace.order_dir(RECEIPT)) == before
     assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
@@ -166,28 +165,23 @@ def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
     assert products.deleted == []
 
 
-def test_orders_not_yet_delivered_are_left_alone(
-    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
-) -> None:
+def test_orders_not_yet_delivered_are_left_alone(workspace: Workspace, clear: Clear) -> None:
     store = OrderStore(workspace)
     finishing_order(store, 1, key_design())
 
-    clear_finished_orders(workspace, printify, products, now=AT + timedelta(days=365))
+    clear(AT + timedelta(days=365))
 
     assert (workspace.order_dir(1) / layout.ORDER_VERSIONS_DIR / "v1.png").is_file()
     assert store.require_custom(1).buyer_data_deleted_at is None
 
 
 def test_the_one_off_printify_product_is_deleted_once(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    store: OrderStore, products: FakePrintifyClient, clear: Clear
 ) -> None:
     [product] = list(products.products)
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
-    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear(DUE)
+    clear(DUE + timedelta(days=1))
 
     assert products.deleted == [product]
     assert products.products == {}
@@ -196,9 +190,9 @@ def test_the_one_off_printify_product_is_deleted_once(
 def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_next_day(
     workspace: Workspace,
     store: OrderStore,
-    printify: FakePrintifyOrderClient,
     products: FakePrintifyClient,
     monkeypatch: pytest.MonkeyPatch,
+    clear: Clear,
 ) -> None:
     [product] = list(products.products)
     working = products.delete_product
@@ -207,25 +201,21 @@ def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_
         raise PrintifyApiError(503, code=None, reason="Service Unavailable")
 
     monkeypatch.setattr(products, "delete_product", unavailable)
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     assert _files(workspace.order_dir(RECEIPT)) == {"order.json", "events.jsonl", "print/print.png"}
     assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
     monkeypatch.setattr(products, "delete_product", working)
-    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear(DUE + timedelta(days=1))
 
     assert products.deleted == [product]
     assert store.require_custom(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
 
 
 def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
-    tmp_path: Path,
+    workspace: Workspace, store: OrderStore, tmp_path: Path, clear: Clear
 ) -> None:
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
     restic = InMemoryRestic(lambda: DUE)
     home = tmp_path / "home"
 
@@ -248,14 +238,11 @@ def _converse(workspace: Workspace) -> None:
 
 
 def test_the_conversation_keeps_who_wrote_when_but_no_words(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     _converse(workspace)
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     conversation = ConversationStore(workspace).load(RECEIPT)
     assert conversation.redacted
@@ -268,14 +255,10 @@ def test_the_conversation_keeps_who_wrote_when_but_no_words(
 
 
 def test_the_backup_rewrites_the_conversation_out_of_every_snapshot(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
-    tmp_path: Path,
+    workspace: Workspace, store: OrderStore, tmp_path: Path, clear: Clear
 ) -> None:
     _converse(workspace)
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
     restic = InMemoryRestic(lambda: DUE)
     home = tmp_path / "home"
 
@@ -288,27 +271,21 @@ def test_the_backup_rewrites_the_conversation_out_of_every_snapshot(
 
 
 def test_a_second_sweep_asks_for_no_second_rewrite(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     _converse(workspace)
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
     BackupRewrites(workspace).done(BackupRewrites(workspace).pending())
 
-    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear(DUE + timedelta(days=1))
 
     assert BackupRewrites(workspace).pending() == ()
 
 
 def test_a_migration_after_retention_clears_only_this_receipts_copies(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
     _converse(workspace)
     folder = workspace.migrations_dir() / "conversations-20261206T120000Z"
     # Named as the copies were before orders moved under .state/, and still are.
@@ -321,7 +298,7 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
     other.parent.mkdir(parents=True)
     other.write_text("keep", encoding="utf-8")
 
-    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear(DUE + timedelta(days=1))
 
     assert not copied.exists()
     assert other.read_text(encoding="utf-8") == "keep"
@@ -330,22 +307,22 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
 
 
 def test_the_orders_migration_copies_of_a_cleared_order_go_too(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     """``migrate orders`` copied the old ``order.json`` (the buyer's answers) and follow-up
     (ADR-0070); the live ``order.json`` stays, so only its copy goes, not its backups."""
     folder = workspace.migrations_dir() / "orders-20261208T120000Z"
     copies = []
-    for original in (workspace.order_file(RECEIPT), follow_up_file(workspace, RECEIPT)):
+    for original in (
+        workspace.order_file(RECEIPT),
+        workspace.root / OLD_FOLLOW_UPS_DIR / f"{RECEIPT}.json",
+    ):
         copy = folder / record_name(workspace, original)
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text("Biscuit, my late dog", encoding="utf-8")
         copies.append(copy)
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     assert [copy.exists() for copy in copies] == [False, False]
     pending = BackupRewrites(workspace).pending()
@@ -366,7 +343,7 @@ def _cancelled_with_printify(store: OrderStore, printify: FakePrintifyOrderClien
 
 
 def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
-    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+    workspace: Workspace, products: FakePrintifyClient, clear: Clear
 ) -> None:
     """A cancelled order never delivers, so its clock starts at cancellation; design.md,
     *Data retention*, keeps no buyer data for good. Without a Printify order, Printify is
@@ -376,10 +353,10 @@ def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
     transitions.cancelled(store, 2, at=CANCELLED)
     versions = workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR
 
-    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR - DAY)
+    clear(CANCELLED + KEEP_FOR - DAY)
     assert versions.is_dir()
 
-    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
+    clear(CANCELLED + KEEP_FOR)
     assert not versions.exists()
     assert store.require_custom(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
     assert products.deleted == []
@@ -387,7 +364,10 @@ def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
 
 
 def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_cancelled(
-    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+    workspace: Workspace,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+    clear: Clear,
 ) -> None:
     """Fulfilment cancels the on-hold Printify order (plan PR 17). Until it has, the product
     stays and the order is tried again; the buyer's files go regardless."""
@@ -396,18 +376,21 @@ def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_ca
     [product] = list(products.products)
     due = CANCELLED + KEEP_FOR
 
-    clear_finished_orders(workspace, printify, products, now=due)
+    clear(due)
     assert not (workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR).exists()
     assert (products.deleted, store.require_custom(2).buyer_data_deleted_at) == ([], None)
 
     store.update_custom(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
-    clear_finished_orders(workspace, printify, products, now=due + DAY)
+    clear(due + DAY)
     assert products.deleted == [product]
     assert store.require_custom(2).buyer_data_deleted_at == due + DAY
 
 
 def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_product(
-    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+    workspace: Workspace,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+    clear: Clear,
 ) -> None:
     """The create landed but its answer never came, so the order has no Printify id
     (*Idempotency*); its product is found by the receipt as external id."""
@@ -421,16 +404,13 @@ def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_produc
     store.update_custom(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
     [product] = list(products.products)
 
-    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
+    clear(CANCELLED + KEEP_FOR)
 
     assert products.deleted == [product]
 
 
 def test_a_listing_s_samples_are_not_buyer_data_and_stay(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     sample = (
         workspace.listing_samples_dir(store.require_custom(RECEIPT).listing) / "s1" / "photo.png"
@@ -438,7 +418,7 @@ def test_a_listing_s_samples_are_not_buyer_data_and_stay(
     sample.parent.mkdir(parents=True)
     sample.write_bytes(b"the seller's sample")
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     assert sample.is_file()
     assert not any("samples" in pattern for pattern in BackupRewrites(workspace).pending())
@@ -456,18 +436,15 @@ def _shipped_never_delivered(store: OrderStore, printify: FakePrintifyOrderClien
 
 
 def test_a_shipped_order_with_no_delivery_report_closes_60_days_after_its_last_shipment(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    store: OrderStore, printify: FakePrintifyOrderClient, clear: Clear
 ) -> None:
     shipped = _shipped_never_delivered(store, printify)
 
-    clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=59))
+    clear(shipped + timedelta(days=59))
     assert store.require_custom(2).status == "shipped"
 
     closed_at = shipped + CLOSE_UNREPORTED_AFTER
-    clear_finished_orders(workspace, printify, products, now=closed_at)
+    clear(closed_at)
 
     assert store.require_custom(2).status == "closed"
     [closing] = [e.payload for e in store.events(2) if e.payload.get("to") == "closed"]
@@ -475,37 +452,31 @@ def test_a_shipped_order_with_no_delivery_report_closes_60_days_after_its_last_s
     notes = [str(e.payload.get("note")) for e in store.events(2) if e.kind == "app"]
     assert "Closed: no delivery was reported in the 60 days after the last shipment." in notes
 
-    clear_finished_orders(workspace, printify, products, now=closed_at + KEEP_FOR)
+    clear(closed_at + KEEP_FOR)
 
     assert store.require_custom(2).buyer_data_deleted_at == closed_at + KEEP_FOR
 
 
 def test_a_later_shipment_restarts_the_60_days(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    store: OrderStore, printify: FakePrintifyOrderClient, clear: Clear
 ) -> None:
     shipped = _shipped_never_delivered(store, printify)
     later = shipped + timedelta(days=30)
     tracking = Parcel(number="9400333", carrier="USPS", pushed_at=later)
     transitions.shipment(store, 2, parcel=tracking, at=later)
 
-    clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=61))
+    clear(shipped + timedelta(days=61))
 
     assert store.require_custom(2).status == "shipped"
 
 
 def test_a_regular_order_is_never_cleared(
-    workspace: Workspace,
-    store: OrderStore,
-    printify: FakePrintifyOrderClient,
-    products: FakePrintifyClient,
+    workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     """Retention clears only a custom order's buyer data (ADR-0070, *Consequences*)."""
     before = seed_regular_order(workspace, at=DUE)
 
-    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear(DUE)
 
     assert store.require_custom(RECEIPT).buyer_data_deleted_at == DUE
     assert_regular_order_untouched(workspace, before)

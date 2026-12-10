@@ -1,0 +1,13 @@
+/* Market SEO: a divider's grip follows its parent's hover, drag and focus. */
+.sp-weights__divider:hover .sp-weights__grip,
+.sp-weights__divider.is-active .sp-weights__grip {
+  transform: scaleX(1.4);
+  box-shadow:
+    0 0 0 2px var(--color-accent-600),
+    0 1px 3px rgb(40 30 20 / 0.25);
+}
+.sp-weights__divider:focus-visible .sp-weights__grip {
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    0 0 0 4px color-mix(in srgb, var(--color-accent) 30%, transparent);
+}

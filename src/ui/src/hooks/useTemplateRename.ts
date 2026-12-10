@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { renameTemplate, type TemplateRenameResult } from "../api/calibrator";
+import { templatePath, type TemplateRenameResult } from "../api/calibrator";
+import { client, dataOf } from "../api/client";
 import type { NameRefusal } from "../components/EditableName";
 import type { Settled } from "./writeLoop";
+import { errorMessage } from "../errors";
 
 function noteFor(result: TemplateRenameResult): string {
   if (result.unresolved.length > 0) {
@@ -40,11 +42,16 @@ export function useTemplateRename(
         setRefusal({ name: next, message: settled.message });
         return;
       }
-      const result = await renameTemplate(templateName, next);
+      const result = await dataOf(
+        client.POST("/api/templates/{name}/rename", {
+          ...templatePath(templateName),
+          body: { new_name: next },
+        }),
+      );
       setNote({ template: result.name, message: noteFor(result) });
       onRenamed(result.name);
     } catch (e) {
-      setRefusal({ name: next, message: e instanceof Error ? e.message : "Rename failed" });
+      setRefusal({ name: next, message: errorMessage(e, "Rename failed") });
     } finally {
       setBusy(false);
     }

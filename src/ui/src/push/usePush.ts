@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { client, dataOf } from "../api/client";
 import {
-  addDevice,
-  getPush,
+  devicePath,
   lookupDevice,
   type PushDelivery,
   type PushDevice,
   type PushSubscriptionBody,
   removeDevice,
-  sendTest,
 } from "../api/push";
 import {
   announcePushChanged,
@@ -17,13 +16,12 @@ import {
   readyRegistration,
   showBadge,
 } from "./support";
+import { errorMessage } from "../errors";
 
 export type PushState = "loading" | "unsupported" | "browser" | "denied" | "off" | "on";
 
 /** What the server calls a device turned on from here (interactions, *Admin → Notifications*). */
 const DEVICE_NAME = "iPhone";
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** This device's subscription as the server knows it: its id, or null after dropping a
  * subscription the server has forgotten (technical design, *Push module*). */
@@ -42,7 +40,8 @@ async function subscribeAndSave(publicKey: Promise<string>): Promise<PushDevice>
     userVisibleOnly: true,
     applicationServerKey: keyBytes(await publicKey),
   });
-  return addDevice(subscription.toJSON() as PushSubscriptionBody, DEVICE_NAME);
+  const body = { subscription: subscription.toJSON() as PushSubscriptionBody, name: DEVICE_NAME };
+  return dataOf(client.POST("/api/push/devices", { body }));
 }
 
 /** Push on this device, and the devices the server has. `devices: false` (the Dashboard's
@@ -59,7 +58,7 @@ export function usePush({ devices: listDevices = true } = {}) {
   const publicKey = useRef<Promise<string> | null>(null);
 
   const overview = useCallback(() => {
-    const loaded = getPush();
+    const loaded = dataOf(client.GET("/api/push"));
     publicKey.current = loaded.then((push) => push.public_key);
     publicKey.current.catch(() => (publicKey.current = null));
     return loaded;
@@ -97,7 +96,7 @@ export function usePush({ devices: listDevices = true } = {}) {
       return true;
     } catch (failure) {
       setState("off");
-      setError(`Couldn't turn on notifications: ${messageOf(failure)}`);
+      setError(`Couldn't turn on notifications: ${errorMessage(failure)}`);
       return false;
     }
   }, [overview]);
@@ -145,7 +144,7 @@ export function usePush({ devices: listDevices = true } = {}) {
       setState("off");
       announcePushChanged();
     } catch (failure) {
-      setError(`Couldn't turn off notifications: ${messageOf(failure)}`);
+      setError(`Couldn't turn off notifications: ${errorMessage(failure)}`);
     } finally {
       setBusy(false);
     }
@@ -153,7 +152,9 @@ export function usePush({ devices: listDevices = true } = {}) {
 
   const test = useCallback(async (): Promise<PushDelivery | null> => {
     if (!thisDevice) return null;
-    const delivery = await sendTest(thisDevice);
+    const delivery = await dataOf(
+      client.POST("/api/push/devices/{device_id}/test", devicePath(thisDevice)),
+    );
     if (delivery.gone) {
       forget(thisDevice);
       setThisDevice(null);

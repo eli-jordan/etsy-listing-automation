@@ -4,13 +4,24 @@ import { useMemo, useState } from "react";
 import { templateThumbnailUrl } from "../api/calibrator";
 import { LabelSearch } from "./LabelSearch";
 import { holdsLabels } from "./labelRules";
+import { HEADING } from "./calibratorUi";
 import type { TemplateKind, TemplateSummary } from "../types";
+import { Chip } from "./ui/Chip";
+import { EmptyState, EmptyThumb } from "./ui/EmptyState";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
   multiple: "Multiple",
   single: "Single",
 };
+
+const THUMB = `h-[30px] w-[26px] flex-none rounded-sm bg-neutral-200 object-cover [.mg-frame_&]:h-[58px] [.mg-frame_&]:w-[48px] [.tsheet_&]:size-[52px] phone-landscape:[.tsheet_&]:size-[44px]`;
+
+const ITEM = `flex w-full items-center gap-2 rounded-md border p-2 text-left font-body hover:border-accent [.mg-frame_&]:[align-items:start] [.tsheet_&]:min-h-[64px] [.tsheet_&]:justify-start phone-landscape:[.tsheet_&]:min-h-[56px] phone-landscape:[.tsheet_&]:py-[4px]`;
+const ACTIVE = "border-accent [box-shadow:inset_0_0_0_1px_var(--color-accent)]";
+
+/** The rail's meta lines, larger in the phone's sheet. */
+const TSHEET_SMALL = "[.tsheet_&]:text-sm";
 
 /** Rows per group before "+ N more", so a big workspace keeps the calibrate button on screen. */
 const VISIBLE_LIMIT = 5;
@@ -57,10 +68,10 @@ function jobLabel(job: PreparationJob): string {
  * stops the browser drawing its broken-image icon. */
 function Thumb({ name }: { name: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <span className="template-rail__thumb template-rail__thumb--empty" />;
+  if (failed) return <EmptyThumb className={`template-rail__thumb ${THUMB}`} />;
   return (
     <img
-      className="template-rail__thumb"
+      className={`template-rail__thumb ${THUMB}`}
       src={templateThumbnailUrl(name)}
       alt=""
       loading="lazy"
@@ -77,9 +88,18 @@ interface RowProps {
 }
 
 function Row({ template, selected, onSelect, preparationStatus }: RowProps) {
-  const classes = ["template-rail__item"];
-  if (selected) classes.push("template-rail__item--active");
-  if (needsCalibration(template)) classes.push("template-rail__item--needs");
+  const needs = needsCalibration(template);
+  const classes = ["template-rail__item", ITEM];
+  if (selected) classes.push("template-rail__item--active", ACTIVE);
+  else
+    classes.push(
+      needs ? "border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)]" : "border-divider",
+    );
+  classes.push(
+    needs
+      ? "[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))]"
+      : "[background:var(--color-neutral-100)]",
+  );
   return (
     <button
       type="button"
@@ -89,17 +109,21 @@ function Row({ template, selected, onSelect, preparationStatus }: RowProps) {
       onClick={() => onSelect(template.name)}
     >
       <Thumb name={template.name} />
-      <span className="template-rail__text">
-        <span className="template-rail__name">{template.name}</span>
-        <span className="template-rail__meta">{describe(template)}</span>
+      <span className="flex flex-col min-w-0 phone:[.tsheet_&]:flex-1">
+        <span className="[.mg-frame_&]:text-sm text-sm font-semibold overflow-hidden text-ellipsis whitespace-nowrap phone:[.tsheet_&]:text-md phone:[.tsheet_&]:whitespace-normal phone:[.tsheet_&]:wrap-anywhere">
+          {template.name}
+        </span>
+        <span className={`truncate text-2xs text-ink-soft ${TSHEET_SMALL}`}>
+          {describe(template)}
+        </span>
         <span
-          className={`template-rail__labels${template.labels.length === 0 ? " template-rail__labels--none" : ""}`}
+          className={`truncate text-2xs ${TSHEET_SMALL} ${template.labels.length === 0 ? "text-ink-faint italic" : "text-accent-700"}`}
         >
           {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
         </span>
         {template.renderer === "marigold" && (
           <span
-            className={`mg-rail-state${marigoldMapsReady(template.maps) ? " mg-rail-state--ready" : ""}`}
+            className={`mg-rail-state mt-1 block text-xs font-semibold ${marigoldMapsReady(template.maps) ? "text-accent-2-800" : "text-accent-800"}`}
           >
             {preparationStatus || mapsLabel(template.maps)}
           </span>
@@ -133,8 +157,8 @@ function Group({
   const visible = expanded ? templates : templates.slice(0, VISIBLE_LIMIT);
 
   return (
-    <section className="template-rail__group">
-      <h2 className="template-rail__heading">{`${heading} · ${templates.length}`}</h2>
+    <section className="template-rail__group mt-2 flex flex-col gap-1">
+      <h2 className={`template-rail__heading ${HEADING}`}>{`${heading} · ${templates.length}`}</h2>
       {visible.map((t) => (
         <Row
           key={t.name}
@@ -147,7 +171,11 @@ function Group({
         />
       ))}
       {hidden > 0 && (
-        <button type="button" className="template-rail__more" onClick={() => setExpanded(true)}>
+        <button
+          type="button"
+          className="text-center font-body text-xs text-ink-soft [background:transparent] [border:none] hover:text-accent [.tsheet_&]:min-h-[44px] [.tsheet_&]:text-md"
+          onClick={() => setExpanded(true)}
+        >
           {`+ ${hidden} more`}
         </button>
       )}
@@ -170,7 +198,7 @@ function RailGroups({
   jobs: PreparationJob[];
   selectedPreparationStatus: string | null;
 }) {
-  if (shown.length === 0) return <p className="template-rail__empty">No templates match.</p>;
+  if (shown.length === 0) return <EmptyState>No templates match.</EmptyState>;
   if (marigold) {
     return (
       <Group
@@ -246,17 +274,20 @@ export function TemplateRail({
   }, [filtered, pills, search]);
 
   return (
-    <nav className="template-rail" aria-label="Templates">
+    <nav
+      className="template-rail sticky top-4 flex flex-col gap-2 [.tsheet_&]:static"
+      aria-label="Templates"
+    >
       {nextToCalibrate && (
-        <div className="template-rail__banner">
-          <p className="template-rail__banner-text">
+        <div className="template-rail__banner flex flex-col items-start gap-2 rounded-md border border-accent bg-[color-mix(in_srgb,var(--color-accent)_9%,transparent)] p-3">
+          <p className="m-0 text-sm font-semibold text-accent-700">
             {`${countLabel(outstanding.length, "template")} need${
               outstanding.length === 1 ? "s" : ""
             } calibration`}
           </p>
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-primary [.tsheet_&]:min-h-[44px]"
             onClick={() => onSelect(nextToCalibrate.name)}
           >
             Calibrate next →
@@ -272,7 +303,7 @@ export function TemplateRail({
         onQuery={setSearch}
       />
 
-      <div className="template-rail__filters">
+      <div className="template-rail__filters flex flex-wrap gap-1 [.tsheet_&]:gap-2">
         {(
           [
             ["all", `All ${templates.length}`],
@@ -280,29 +311,21 @@ export function TemplateRail({
             ["done", `${marigold ? "Ready" : "Done"} ${doneCount}`],
           ] as const
         ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={`tag template-rail__pill${status === value ? " template-rail__pill--on" : ""}`}
-            aria-pressed={status === value}
-            onClick={() => setStatus(value)}
-          >
+          <Chip key={value} on={status === value} onClick={() => setStatus(value)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 
-      <div className="template-rail__filters">
+      <div className="template-rail__filters flex flex-wrap gap-1 [.tsheet_&]:gap-2">
         {(Object.keys(KIND_LABELS) as TemplateKind[]).map((value) => (
-          <button
+          <Chip
             key={value}
-            type="button"
-            className={`tag template-rail__pill${kind === value ? " template-rail__pill--on" : ""}`}
-            aria-pressed={kind === value}
+            on={kind === value}
             onClick={() => setKind((current) => (current === value ? null : value))}
           >
             {KIND_LABELS[value]}
-          </button>
+          </Chip>
         ))}
       </div>
 
@@ -315,11 +338,11 @@ export function TemplateRail({
         selectedPreparationStatus={selectedPreparationStatus ?? null}
       />
       {jobs.length > 0 && (
-        <section className="mg-queue">
-          <h2 className="template-rail__heading">Preparation queue</h2>
+        <section className="mg-queue mt-2 border-t border-t-divider pt-3">
+          <h2 className={`template-rail__heading ${HEADING}`}>Preparation queue</h2>
           {jobs.map((job) => (
             <button
-              className="mg-queue-entry"
+              className="mg-queue-entry flex w-full justify-between gap-2 rounded-none [border-color:currentcolor_currentcolor_var(--color-divider)] [border-style:none_none_solid] [border-width:0_0_1px] [background:transparent] px-0 py-2 text-left font-body text-xs [.tsheet_&]:min-h-[44px] [.tsheet_&]:text-md"
               type="button"
               key={job.id}
               onClick={() => onSelect(job.template)}

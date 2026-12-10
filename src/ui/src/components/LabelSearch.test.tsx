@@ -172,7 +172,7 @@ describe("what the dropdown offers", () => {
     render(<Box items={[["cosy", "zebra:a"], ["alpha:b"], ["theme:c"]]} />);
     clickBox();
     const list = within(screen.getByRole("listbox")).getAllByText(/./, {
-      selector: ".label-search__group, [role=option] > span:first-child",
+      selector: "[role=presentation], [role=option] > span:first-child",
     });
     expect(list.map((el) => el.textContent)).toEqual([
       "alpha",
@@ -190,7 +190,7 @@ describe("what the dropdown offers", () => {
     render(<Box items={[["Theme:Xmas"], ["theme:xmas", "theme:summer"]]} />);
     clickBox();
     const list = within(screen.getByRole("listbox")).getAllByText(/./, {
-      selector: ".label-search__group, [role=option] > span:first-child",
+      selector: "[role=presentation], [role=option] > span:first-child",
     });
     expect(list.map((el) => el.textContent)).toEqual(["theme", "Theme:Xmas", "theme:summer"]);
   });

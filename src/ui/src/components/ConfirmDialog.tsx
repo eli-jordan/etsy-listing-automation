@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
-import { SheetGrabber } from "../phone/SheetGrabber";
+import type { ReactNode } from "react";
+import { Dialog } from "./ui/Dialog";
 
-/** An in-app confirm: `window.confirm` is browser chrome that cannot be
- * styled like the shell. */
+/** An in-app confirm: `window.confirm` is browser chrome that cannot be styled like the shell.
+ * Cancel comes first; `danger` makes the confirm red, for what cannot be undone. */
 
 interface Props {
   title: string;
@@ -10,6 +10,7 @@ interface Props {
   details?: string;
   children?: ReactNode;
   confirmDisabled?: boolean;
+  danger?: boolean;
   className?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -21,58 +22,34 @@ export function ConfirmDialog({
   details,
   children,
   confirmDisabled = false,
-  className,
+  danger = false,
+  className = "",
   onConfirm,
   onCancel,
 }: Props) {
-  const titleId = useId();
-  const sheet = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
-
   return (
-    <div className="modal-root" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <div className="modal-backdrop" onClick={onCancel} aria-hidden="true" />
-      <div
-        ref={sheet}
-        className={["modal-dialog confirm-dialog", className].filter(Boolean).join(" ")}
-      >
-        <SheetGrabber sheetRef={sheet} onDismiss={onCancel} head={head} />
-        <h2 ref={head} id={titleId} className="confirm-dialog__title">
-          {title}
-        </h2>
-        {children}
-        {details !== undefined && (
-          <details className="confirm-dialog__details">
-            <summary>Details</summary>
-            <p>{details}</p>
-          </details>
-        )}
-        <div className="confirm-dialog__actions">
-          <button type="button" className="btn btn-ghost" onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={onConfirm}
-            disabled={confirmDisabled}
-            autoFocus
-          >
-            {confirmLabel}
-          </button>
-        </div>
+    <Dialog title={title} onClose={onCancel} className={`confirm-dialog gap-4 ${className}`}>
+      {children}
+      {details !== undefined && (
+        <details className="border-t border-t-divider pt-2 text-md text-ink-muted [&_summary]:cursor-pointer [&_summary]:text-sm [&_summary]:font-semibold [&_summary]:text-ink-soft [&_p]:m-0 [&_p]:mt-2 [&_p]:leading-[1.45]">
+          <summary>Details</summary>
+          <p>{details}</p>
+        </details>
+      )}
+      <div className="confirm-dialog__actions">
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className={danger ? "btn btn-danger" : "btn btn-secondary"}
+          onClick={onConfirm}
+          disabled={confirmDisabled}
+          autoFocus
+        >
+          {confirmLabel}
+        </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

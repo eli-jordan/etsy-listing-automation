@@ -19,13 +19,13 @@ from etsy_listings.core.application.preparation.coordinator import (
 )
 from etsy_listings.core.application.preparation.models import TERMINAL, Event, Job
 from etsy_listings.core.application.preparation_views import preparation_view, read_mask
-from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.preparation.artifacts import ArtifactError
 from etsy_listings.core.workspace.calibration import CalibrationStore, SavedMask
 from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
     TemplateConfigUnreadableError,
 )
+from etsy_listings.server.api import app_state
 from etsy_listings.server.api.schemas import (
     CreatePreparationRequest,
     MapReadinessResponse,
@@ -34,35 +34,26 @@ from etsy_listings.server.api.schemas import (
     MaskHistoryStroke,
     PositionReadinessResponse,
     PreparationJobResponse,
-    PreparationPlacementResponse,
     PreparationResponse,
     PreparationResyncResponse,
+    from_object,
 )
 
 router = APIRouter(prefix="/api", tags=["preparation"])
 
 
 def coordinator(request: Request) -> Preparations:
-    value: Preparations = request.app.state.preparations
-    return value
+    return app_state.services(request).preparations
 
 
 def job_response(preparations: Preparations, job: Job) -> PreparationJobResponse:
     queued = [item.id for item in preparations.list_jobs(limit=1000) if item.phase == "queued"]
-    return PreparationJobResponse(
-        config_revision=job.config_revision,
-        id=job.id,
-        template=job.template,
-        kind=job.kind,
-        phase=job.phase,
-        step=job.step,
+    return from_object(
+        PreparationJobResponse,
+        job,
         elapsed=max(0, (job.updated if job.phase in TERMINAL else time.time()) - job.created),
-        placements_completed=job.placements_completed,
         placements_total=len(job.snapshot.placements),
-        error=job.error,
-        last_event_sequence=job.last_event_sequence,
         queue_position=queued.index(job.id) + 1 if job.id in queued else None,
-        engine_version=job.engine_version,
         waiting_for_backup=preparations.waiting_for_backup(job),
     )
 
@@ -76,16 +67,12 @@ def status(request: Request, name: str, response: Response) -> PreparationRespon
     except (TemplateConfigMissingError, TemplateConfigUnreadableError) as exc:
         # A template.yaml that does not load has no preparation to describe.
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return PreparationResponse(
-        template=view.template,
-        config_revision=view.config_revision,
-        main_photo=view.main_photo,
+    return from_object(
+        PreparationResponse,
+        view,
         maps=MapReadinessResponse(**asdict(view.maps), can_render=view.maps.can_render),
-        placements=[PreparationPlacementResponse(**asdict(item)) for item in view.placements],
         active_job=job_response(preparations, view.active_job) if view.active_job else None,
         latest_job=job_response(preparations, view.latest_job) if view.latest_job else None,
-        renderer_settings=view.renderer_settings,
-        prepared_engine=view.prepared_engine,
     )
 
 
@@ -171,17 +158,7 @@ def placement_history(
 @router.get("/marigold/runtime")
 def runtime_status(request: Request) -> MarigoldRuntimeResponse:
     capability = coordinator(request).runtime.inspect()
-    return MarigoldRuntimeResponse(
-        available=capability.available,
-        problem=capability.problem,
-        engine_version=capability.engine_version,
-        required_engine=capability.required_engine,
-        installation_id=capability.installation_id,
-        update_available=capability.update_available,
-        max_num_inference_steps=capability.max_num_inference_steps,
-        max_ensemble_size=capability.max_ensemble_size,
-        max_image_dimension=capability.max_image_dimension,
-    )
+    return from_object(MarigoldRuntimeResponse, capability)
 
 
 @router.post("/preparation/jobs", status_code=202)
@@ -198,10 +175,6 @@ def submit(request: Request, body: CreatePreparationRequest) -> PreparationJobRe
                 reset_masks_for_photo=body.reset_masks_for_photo,
             ),
         )
-    except ConflictError as exc:
-        raise HTTPException(
-            status_code=409, detail={"reason": "preparation_refused", "message": str(exc)}
-        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except (ArtifactError, TemplateConfigMissingError, TemplateConfigUnreadableError) as exc:
@@ -304,7 +277,7 @@ def events(request: Request, identity: str) -> StreamingResponse:
         after = int(cursor) if cursor is not None else 0
         preparations.events(identity, after=after)
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail={"resync": True, "message": str(exc)}) from exc
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return StreamingResponse(
         event_stream(request, preparations, identity, after, job if cursor is None else None),
         media_type="text/event-stream",

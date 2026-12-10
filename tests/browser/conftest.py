@@ -71,19 +71,18 @@ def browser_type(prerequisite_missing):
 
 
 @pytest.fixture
+def expect(browser_type):
+    """Playwright's ``expect``, imported only once ``browser_type`` has found playwright."""
+    from playwright.sync_api import expect as playwright_expect
+
+    return playwright_expect
+
+
+@pytest.fixture
 def app_options() -> dict[str, Any]:
     """``create_app``'s keyword arguments. A module overrides this fixture to
     serve the app with doubles -- fake AI providers, the in-memory market."""
     return {}
-
-
-@pytest.fixture(params=["light", pytest.param("dark", marks=pytest.mark.capture)])
-def theme(request: pytest.FixtureRequest) -> str:
-    """The Admin journeys' colour scheme. The theme changes nothing a journey
-    asserts, so required runs prove the wiring once, in light. The dark pass
-    exists only for the review screenshots `ADMIN_*_SCREENSHOT_DIR` asks for,
-    so it is opt-in under `capture`; `-m "browser or capture"` runs both."""
-    return str(request.param)
 
 
 @pytest.fixture

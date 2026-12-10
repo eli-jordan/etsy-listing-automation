@@ -22,6 +22,7 @@ ListingStatus = Literal[
     "expired",
 ]
 ListingGesture = Literal["delete", "retire", "un-retire", "cancel", "renew"]
+DeployChange = Literal["add", "edit", "remove"]
 
 
 def remote_ids(workspace: Workspace, name: str) -> tuple[int | None, str | None]:
@@ -133,6 +134,15 @@ def _deploy_status(inputs: StatusInputs) -> ListingStatus:
     if not inputs.applied or dirty:
         return "draft"
     return "deployed"
+
+
+def deploy_change(status: ListingStatus, etsy_listing_id: int | None) -> DeployChange | None:
+    """What a deploy of every listing would do to this one on Etsy, if anything."""
+    if status == "pending-delete":
+        return "remove"
+    if status == "draft":
+        return "add" if etsy_listing_id is None else "edit"
+    return "edit" if status in {"dirty", "pending-retire"} else None
 
 
 def listing_gestures(

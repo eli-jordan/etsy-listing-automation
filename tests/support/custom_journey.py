@@ -219,11 +219,11 @@ class CustomOrderApp:
     @contextmanager
     def deploying(self) -> Iterator[CustomOrderApp]:
         """The deploy worker runs; the scheduler doesn't, so only the test runs the timed jobs."""
-        self.app.state.deployments.start()
+        self.app.state.services.deployments.start()
         try:
             yield self
         finally:
-            self.app.state.deployments.stop()
+            self.app.state.services.deployments.stop()
 
     def create_listing(self, listing: EditorListing) -> None:
         """The listing editor: *Custom design listing* opens a draft with a ``custom:`` block,
@@ -287,7 +287,7 @@ class CustomOrderApp:
         listing id the deploy recorded."""
         planned = self.deploy("plan", listing)
         assert planned["phase"] == "ready", planned
-        plan = [e for e in planned["events"] if e["type"] == "listing_planned"][-1]
+        plan = planned["view"]["listings"][listing]
         stages = plan["plan"]["stage_plans"]
         assert [s["stage"] for s in stages] == CUSTOM_STAGES
         assert [s["stage"] for s in stages if s["outcome"]["type"] == "blocked"] == [], stages
@@ -336,7 +336,7 @@ class CustomOrderApp:
 
     def shown(self) -> tuple[str, str]:
         page = self.api.get(f"/api/orders/{self.receipt}").json()
-        return page["order"]["status"], page["presentation"]["label"]
+        return page["custom"]["order"]["status"], page["custom"]["presentation"]["label"]
 
     def buy(
         self, shop_id: int, listing_id: int, *, cell: tuple[str, str], quantity: int, **buyer: Any

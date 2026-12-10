@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { METRICS, sharesOf, weightsOf } from "./marketShares";
+import { Panel } from "./Panel";
+import "./marketWeights.css";
 
 const SEG = [
   "var(--color-accent-600)",
@@ -95,23 +97,19 @@ export function MarketWeights({
   };
 
   return (
-    <section className="b-panel" aria-labelledby="settings-market">
-      <div className="b-panel__head">
-        <div>
-          <h2 className="b-panel__title" id="settings-market">
-            Market SEO scoring
-          </h2>
-          <p className="b-panel__lede">
-            How much each signal counts when ranking comparable Etsy listings. Drag the dividers to
-            share out 100%; the arrow keys move a focused divider by 1 (Shift for 5).
-          </p>
-        </div>
-      </div>
-      <div className="sp-weights" ref={bar}>
+    <Panel
+      id="settings-market"
+      title="Market SEO scoring"
+      lede="How much each signal counts when ranking comparable Etsy listings. Drag the dividers to share out 100%; the arrow keys move a focused divider by 1 (Shift for 5)."
+    >
+      <div
+        className={`sp-weights relative mt-2 mb-4 flex h-[40px] touch-none rounded-sm bg-bg select-none ${locked ? "pointer-events-none" : ""}`}
+        ref={bar}
+      >
         {shares.map((share, i) => (
           <span
             key={METRICS[i]?.key}
-            className="sp-weights__seg"
+            className="flex items-center justify-center overflow-hidden text-sm font-bold whitespace-nowrap text-bg first:rounded-l-sm nth-6:rounded-r-sm"
             style={{ width: `${share}%`, background: SEG[i] }}
             title={`${METRICS[i]?.label}: ${share}%`}
           >
@@ -130,7 +128,7 @@ export function MarketWeights({
             aria-valuemin={edges[i - 1] ?? 0}
             aria-valuemax={edges[i + 1] ?? 100}
             aria-valuetext={`${METRICS[i]?.label} ${shares[i]}%, ${METRICS[i + 1]?.label} ${shares[i + 1]}%`}
-            className={`sp-weights__divider${active === i ? " is-active" : ""}`}
+            className={`sp-weights__divider absolute top-[-6px] bottom-[-6px] grid w-[18px] cursor-col-resize place-items-center outline-none [transform:translateX(-50%)] focus-visible:z-30! phone:before:absolute phone:before:inset-x-[-13px] phone:before:inset-y-0 ${active === i ? "is-active" : ""}`}
             style={{ left: `${edge}%`, zIndex: active === i ? 20 : 10 + i }}
             onPointerDown={(event) => onDown(event, i)}
             onPointerMove={onMove}
@@ -148,29 +146,34 @@ export function MarketWeights({
               commit();
             }}
           >
-            <span className="sp-weights__grip" />
+            <span className="sp-weights__grip h-full w-[6px] rounded-[3px] bg-bg [box-shadow:0_0_0_1px_color-mix(in_srgb,var(--color-text)_30%,transparent),0_1px_3px_rgb(40_30_20/0.25)] [transition:transform_0.1s] motion-reduce:[transition:none]" />
           </span>
         ))}
       </div>
-      <ul className="sp-legend">
+      <ul className="m-0 grid list-none grid-cols-3 gap-x-6 gap-y-0 p-0 [@media(max-width:950px)_and_(not_(max-width:580px))]:grid-cols-2 [@media(max-width:580px)]:grid-cols-[1fr]">
         {METRICS.map((metric, i) => (
-          <li key={metric.key} className={shares[i] === 0 ? "is-zero" : undefined}>
+          <li
+            key={metric.key}
+            className={`grid grid-cols-[14px_minmax(0,1fr)_auto] items-center gap-[6px] border-b border-b-divider py-2 ${shares[i] === 0 ? "opacity-60" : ""}`}
+          >
             <span
-              className="b-share__key"
+              className="h-[10px] w-[10px] rounded-[2px] [outline:1px_solid_var(--color-divider)]"
               style={{ background: shares[i] ? SEG[i] : "transparent" }}
             />
-            <span className="sp-legend__text">
-              <span className="b-weight__label">{metric.label}</span>
-              <span className="b-weight__pct">{metric.hint}</span>
+            <span className="flex flex-col">
+              <span className="text-md font-semibold">{metric.label}</span>
+              <span className="text-xs text-ink-soft">{metric.hint}</span>
             </span>
-            <span className="sp-legend__pct">
+            <span
+              className={`sp-legend__pct ${shares[i] === 0 ? "text-sm font-medium" : "text-md font-bold"}`}
+            >
               {shares[i] === 0 ? "Not counted" : `${shares[i]}%`}
             </span>
           </li>
         ))}
       </ul>
-      <div className="sp-market-foot">
-        <span className="s-muted">
+      <div className="mt-3 flex items-center justify-between text-sm [@media(max-width:950px)]:flex-wrap [@media(max-width:950px)]:gap-3">
+        <span className="text-ink-soft">
           A signal at 0% is not counted. Drag its divider out to bring it back.
         </span>
         <button
@@ -185,6 +188,6 @@ export function MarketWeights({
           <ArrowCounterClockwiseIcon size={15} /> Reset to defaults
         </button>
       </div>
-    </section>
+    </Panel>
   );
 }

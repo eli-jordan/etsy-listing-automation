@@ -7,7 +7,7 @@ from typing import Any, Final
 
 from etsy_listings.core.ai import errors
 from etsy_listings.core.ai.models import CustomListingNote, ProviderTask
-from etsy_listings.core.ai.prompt import build_task_prompt
+from etsy_listings.core.ai.prompt import build_task_prompt, task_title
 
 QUERY_COUNT: Final = 3
 
@@ -18,6 +18,7 @@ class MarketQueriesRequest:
     garment_title: str
     design_image: Path
     custom: CustomListingNote | None = None
+    listing: str = ""
 
 
 @dataclass(frozen=True)
@@ -38,8 +39,8 @@ MARKET_QUERIES_RESPONSE_SCHEMA: Final[dict[str, Any]] = {
         }
     },
 }
-"""Handed to a CLI's structured-output option, and hard-validated again by
-:func:`validate_market_queries` whatever the CLI enforced -- the rule every
+"""The T3 thread's output schema, hard-validated again by
+:func:`validate_market_queries` whatever T3 enforced -- the rule every
 task's schema follows (`ai/prompt.py.RESPONSE_SCHEMA`)."""
 
 
@@ -62,6 +63,7 @@ def build_market_queries_task(seller_prompt: str, request: MarketQueriesRequest)
         ),
         response_schema=MARKET_QUERIES_RESPONSE_SCHEMA,
         design_image=request.design_image,
+        title=task_title(request.listing, "Etsy searches"),
     )
 
 

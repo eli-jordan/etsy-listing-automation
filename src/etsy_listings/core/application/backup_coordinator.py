@@ -5,7 +5,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +50,7 @@ from etsy_listings.core.backup.repository import (
     Snapshot,
 )
 from etsy_listings.core.backup.state import BackupState, BackupStateStore, RunRecord
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.settings import BackupSettings
 from etsy_listings.core.errors import ConflictError, MissingError, UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -61,30 +62,16 @@ CHECK_EVERY = 300.0
 backup starts at most five minutes after it falls due."""
 
 
-class BackupBusyError(ConflictError):
-    def __init__(self, running: RunningBackup) -> None:
-        super().__init__(f"A {running.operation} is already running; try again when it ends.")
-
-
 class RestoreBusyError(ConflictError):
     def __init__(self) -> None:
         super().__init__("A restore is already running; stop it or wait for it to end.")
-
-
-class RepositoryMissingError(ConflictError):
-    def __init__(self, repository: Path) -> None:
-        super().__init__(f"Backup repository not found at {repository}.")
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
 class BackupEnvironment:
     home: Path | None = None
     restic: OpenRepository | None = None
-    now: Callable[[], datetime] = _utc_now
+    now: Callable[[], datetime] = utc_now
 
 
 class BackupCoordinator:
@@ -174,7 +161,7 @@ class BackupCoordinator:
     def run_now(self) -> None:
         settings = backup_settings(self._workspace)
         if self._refresh(settings).missing:
-            raise RepositoryMissingError(settings.repository)
+            raise ConflictError(f"Backup repository not found at {settings.repository}.")
         self._start_backup()
 
     def set_up(self, answers: BackupSetUp, *, expected_revision: str) -> Connected | None:
@@ -246,7 +233,9 @@ class BackupCoordinator:
         if self._stopping.is_set():
             raise ConflictError("The app is shutting down.")
         if self._running is not None:
-            raise BackupBusyError(self._running)
+            raise ConflictError(
+                f"A {self._running.operation} is already running; try again when it ends."
+            )
         self._running = RunningBackup(
             operation=operation,
             started_at=self._env.now(),

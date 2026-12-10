@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
+import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
 import { useAutosave } from "../hooks/useAutosave";
@@ -34,12 +35,13 @@ import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
 import { withoutPosition } from "./editor/positions/document";
-import { BackToBatch, ListingActions, ReviewButton } from "./editor/ListingActions";
+import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
-import { HeadMore } from "./editor/HeadMore";
+import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
-import { metaFor } from "./editor/saveMeta";
+import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
+import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
   isNullableString,
@@ -48,6 +50,8 @@ import {
   type ViewScope,
   viewScope,
 } from "./editor/editorView";
+import { LoadingLine } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 /** The issue tabs, and Buyer messages, which no issue points at. */
 type Tab = IssueTab | "messages";
@@ -83,6 +87,9 @@ function issueCount(issues: Issue[], tab: Tab): number {
   return issues.filter((i) => i.tab === tab && i.severity !== "info").length;
 }
 
+const listingKey = (name: string | null, kind: string) =>
+  name === null ? ["listing-draft", kind] : ["listing-editor", name];
+
 function forRoute(doc: ListingDetail | null, routeName: string | null): ListingDetail | null {
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
@@ -94,62 +101,32 @@ export function ListingEditorPage() {
   // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
   const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
 
-  // The listing as the editor that just named it had it. Naming crosses from
-  // `/listings/new` to `/listings/:name`, a different route pattern, which React
-  // Router remounts across; the written document rides along in the navigation
-  // so no GET can answer older than the save the unmounting editor flushed.
-  const handed = (useLocation().state as { listing?: ListingDetail } | null)?.listing ?? null;
-  // Used once, then dropped from the history entry, which a reload keeps.
-  // Through `window.history`, which React Router does not watch, so this page
-  // does not re-render and remount the editor over it.
-  useEffect(() => {
-    if (handed === null) return;
-    const entry = window.history.state as Record<string, unknown> | null;
-    if (entry !== null && typeof entry === "object" && "usr" in entry) {
-      window.history.replaceState({ ...entry, usr: null }, "");
-    }
-  }, [handed]);
-  const [fetched, setFetched] = useState<ListingDetail | null>(null);
+  // Naming crosses from `/listings/new` to `/listings/:name`, a route React Router remounts
+  // across, so the editor seeds the new address with the document it just saved.
+  const read = useEditorDoc(listingKey(routeName, draftKind), () =>
+    routeName === null ? getListingDraft(draftKind) : getListing(routeName),
+  );
+  const initial = forRoute(read.data ?? null, routeName);
+  const failure =
+    routeName === null ? "could not start a new listing" : `failed to load listing ${routeName}`;
+  // A failure stays up until another listing has loaded.
   const [loadError, setLoadError] = useState("");
-
-  const initial = forRoute(handed, routeName) ?? forRoute(fetched, routeName);
-
-  useEffect(() => {
-    if (initial !== null) return;
-    let current = true;
-    (routeName === null ? getListingDraft(draftKind) : getListing(routeName))
-      .then((loaded) => {
-        if (!current) return;
-        setLoadError("");
-        setFetched(loaded);
-      })
-      .catch(() => {
-        if (!current) return;
-        setLoadError(
-          routeName === null
-            ? "could not start a new listing"
-            : `failed to load listing ${routeName}`,
-        );
-      });
-    return () => {
-      current = false;
-    };
-  }, [routeName, initial, draftKind]);
+  const kept = initial === null ? loadError : "";
+  const shown = read.error === null ? kept : failure;
+  if (shown !== loadError) setLoadError(shown);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
-  if (initial === null) return <p className="app__status">Loading…</p>;
+  if (initial === null) return <LoadingLine />;
 
   return (
     <ListingEditorPageContent
       name={routeName}
       initial={initial}
       onBack={() => navigate("/listings")}
-      onNamed={(next, fresh) =>
-        navigate(`/listings/${encodeURIComponent(next)}`, {
-          replace: true,
-          state: { listing: fresh },
-        })
-      }
+      onNamed={(next, fresh) => {
+        queryClient.setQueryData(listingKey(next, draftKind), fresh);
+        navigate(`/listings/${encodeURIComponent(next)}`, { replace: true });
+      }}
     />
   );
 }
@@ -208,14 +185,12 @@ function ListingEditorPageContent({
           detail={detail}
           onBack={onBack}
           flush={flush}
-          crumb={
-            fromBatch !== null && (
-              <BackToBatch
-                batch={fromBatch}
-                member={member}
-                onBack={(batch) => navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`)}
-              />
-            )
+          back={
+            fromBatch === null
+              ? null
+              : backToBatch(fromBatch, member, (batch) =>
+                  navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
+                )
           }
           actions={
             detail.name !== "" && (
@@ -250,7 +225,7 @@ function ListingEditorPageContent({
               busy={save.kind === "saving"}
             />
           }
-          meta={metaFor(save, name, "listing", phone)}
+          meta={<SaveMeta save={save} name={name} phone={phone} />}
         />
       }
     />
@@ -259,6 +234,16 @@ function ListingEditorPageContent({
 
 function afterDelete(fromBatch: string | null): string {
   return fromBatch === null ? "/listings" : `/batches/${encodeURIComponent(fromBatch)}`;
+}
+
+/** The editor's way back when it was opened from a batch: to that batch, saving first. */
+function backToBatch(
+  batch: string,
+  member: ListingBatch | null,
+  onBack: (batch: string) => void,
+): Crumb {
+  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
+  return { label: "Back to batch", title: `Back to batch${label}`, onClick: () => onBack(batch) };
 }
 
 function newTemplateFromListingUrl(listing: string): string {
@@ -272,7 +257,7 @@ export function EditorHead({
   meta,
   flush,
   activity,
-  crumb,
+  back = null,
   actions,
   phoneReview,
   kind = "listing",
@@ -283,7 +268,7 @@ export function EditorHead({
   meta: ReactNode;
   flush: () => Promise<Settled>;
   activity?: ReactNode;
-  crumb?: ReactNode;
+  back?: Crumb | null;
   actions?: ReactNode;
   phoneReview?: ReactNode;
   kind?: "listing" | "listing-template";
@@ -295,32 +280,51 @@ export function EditorHead({
 
   return (
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
-      <div className={inlineActions ? "editor-head editor-head--actions" : "editor-head"}>
-        <div className="page-head page-head--editor">
-          {crumb || (
-            <span className="page-head__crumb" onClick={onBack}>
-              {listing ? "Listings" : "Listing templates"}
-            </span>
-          )}
-          <span className="page-head__sep">/</span>
-          {title}
-          {listing && detail.kind === "custom" && <span className="tag tag-accent">Custom</span>}
-          {isPhone && actions && <HeadMore title={detail.name || "Actions"}>{actions}</HeadMore>}
-
-          {listing && <StatusTag status={detail.status} />}
-          <span className="page-head__meta">{meta}</span>
-          {activity}
-
-          {listing && detail.name !== "" && (
-            <div className="page-head__actions dv-head-actions">
-              {phoneReview}
-              <DeployControl name={detail.name} flush={flush} />
-            </div>
-          )}
-        </div>
-        {isPhone && <div className="head-alerts" ref={setAlertSlot} />}
+      <div className={inlineActions ? "editor-head--actions" : undefined}>
+        {/* One line on the desktop. The AI workflow indicator joins it while a run goes, so a
+            wrapping head would jump every drawer below under the pointer: the meta gives way
+            first (ellipsis, a million times the title's shrink), then the title. Once saved,
+            the meta is the save chip, whose card must not be clipped. With inline actions the
+            rule under the head moves to the action row. */}
+        <PageHead
+          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_crumb]:-order-3 phone:[&>.head-more]:-order-2 phone:[&>.head-more]:ml-auto phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone:[&>.page-head\_\_actions]:order-2 phone:[&>.page-head\_\_actions]:w-auto phone:[&>.page-head\_\_actions]:ml-auto phone:[&>.page-head\_\_actions]:flex-nowrap phone:[&>.page-head\_\_actions_.btn]:min-h-[38px] phone:[&>.page-head\_\_actions_.btn]:py-[6px] phone:[&>.page-head\_\_actions_.btn]:px-[14px] phone:[&>.page-head\_\_actions_.btn]:text-md phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:[&>.page-head\_\_actions]:ml-0 phone-landscape:[&>.page-head\_\_actions_.review-btn]:px-[10px] phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.page-head\_\_crumb]:flex-none phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap phone-landscape:[&>.head-more]:order-3 phone-landscape:[&>.head-more]:ml-0"
+          crumbs={[back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack }]}
+          title={title}
+          badges={
+            <>
+              {listing && detail.kind === "custom" && (
+                <span className="tag tag-accent">Custom</span>
+              )}
+              {listing && <StatusTag status={detail.status} />}
+            </>
+          }
+          more={actions}
+          moreTitle={detail.name || "Actions"}
+          meta={meta}
+          after={activity}
+          actions={
+            listing &&
+            detail.name !== "" && (
+              <>
+                {phoneReview}
+                <DeployControl name={detail.name} flush={flush} />
+              </>
+            )
+          }
+          actionsClassName="self-center"
+        />
+        {isPhone && (
+          <div
+            className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"
+            ref={setAlertSlot}
+          />
+        )}
         {inlineActions && (
-          <div className="action-row" role="group" aria-label="Actions">
+          <div
+            className="flex items-center flex-wrap gap-y-1 gap-x-4 mb-4 pb-3 border-b border-b-divider text-md"
+            role="group"
+            aria-label="Actions"
+          >
             {inlineActions}
           </div>
         )}
@@ -459,12 +463,15 @@ export function ListingEditorShell(props: ShellProps) {
   });
 
   return (
-    <div className="editor">
+    <div className="editor phone:overflow-x-clip">
       {aiSeo !== null &&
         aiSeo.run.autoNotice &&
         aiSeo.run.busy &&
         createPortal(
-          <div className="ai-auto-toast" role="status">
+          <div
+            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="status"
+          >
             <p>AI Mode is writing a title, tags and a description from this design.</p>
             <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
               ×
@@ -502,22 +509,30 @@ export function ListingEditorShell(props: ShellProps) {
         />
       )}
 
-      <div className="tabs seg" ref={tabStrip}>
-        {tabs.map((t) => {
+      <Tabs
+        label="Listing sections"
+        className="tabs phone:sticky phone:top-(--editor-tabs-top) phone:z-30 phone:flex phone:gap-0 phone:w-full phone:h-(--editor-tabs-h) phone:mt-3 phone:bg-surface phone:[box-shadow:0_0_0_var(--space-3)_var(--color-bg)] phone-landscape:mt-2 phone:[&_.line-tab]:flex-[1_1_auto] phone:[&_.line-tab]:justify-center phone:[&_.line-tab]:min-w-0 phone:[&_.line-tab]:gap-[2px] phone:[&_.line-tab]:px-[clamp(2px,calc((100vw-320px)/10+2px),6px)] phone:[&_.line-tab]:text-[length:clamp(13px,3.6vw,14px)] phone:[&_.line-tab]:whitespace-nowrap"
+        listRef={tabStrip}
+        value={tab}
+        onChange={pickTab}
+        tabs={tabs.map((t) => {
           const count = issueCount(detail.issues, t.id);
-          return (
-            <div
-              key={t.id}
-              className={tab === t.id ? "seg-opt seg-opt--on" : "seg-opt"}
-              onClick={() => pickTab(t.id)}
-            >
-              <TabLabel tab={t} phone={isPhone} />
-              {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-              {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
-            </div>
-          );
+          return {
+            id: t.id,
+            label: (
+              <>
+                <TabLabel tab={t} phone={isPhone} />
+                {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                {count > 0 && (
+                  <span className="tab-badge tab-badge--warn phone:flex-none phone:ml-[3px]">
+                    {count}
+                  </span>
+                )}
+              </>
+            ),
+          };
         })}
-      </div>
+      />
 
       <TabPanel phone={isPhone} pager={pager}>
         {tab === "variants" && (
@@ -623,7 +638,10 @@ function TabPanel({
 }) {
   if (!phone) return children;
   return (
-    <div ref={pager} className="editor-pager">
+    <div
+      ref={pager}
+      className="editor-pager min-h-[calc(100dvh-var(--phone-tabbar-h)-var(--editor-under-tabs))]"
+    >
       {children}
     </div>
   );
@@ -635,7 +653,7 @@ function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }
   if (!phone) return `${tab.desktopPrefix}${tab.label}`;
   return (
     <>
-      <span className="seg-opt__lead">{tab.desktopPrefix}</span>
+      <span className="phone:hidden">{tab.desktopPrefix}</span>
       {tab.label}
     </>
   );

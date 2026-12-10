@@ -19,13 +19,12 @@ transition and its run.
 from __future__ import annotations
 
 import itertools
-import json
 import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Final
 
@@ -36,12 +35,13 @@ from etsy_listings.core.application.orders import design_sessions, samples
 from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
     DesignBudgetSettings,
     DesignRunSettings,
 )
-from etsy_listings.core.errors import ConflictError, RefusedError
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
 from etsy_listings.core.orders.model import CustomPart, Status, new_event
@@ -55,12 +55,10 @@ from etsy_listings.core.orders.runs import (
     RunLogLine,
     RunRecord,
     RunState,
-    adopted_thread,
     all_listing_runs,
     is_samples_run,
     ledger_spend,
     listing_of,
-    listing_runs,
     load_run,
     new_run,
     order_runs,
@@ -78,6 +76,7 @@ from etsy_listings.core.orders.transitions import RunJob as DesignJob
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -103,10 +102,6 @@ _RUNNING: Final[frozenset[RunState]] = frozenset({"running"})
 _ASKING: Final[frozenset[RunState]] = frozenset({"asking"})
 
 
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
 def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
     workspace: Workspace,
     receipt: int,
@@ -129,21 +124,16 @@ def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
         )
 
 
-class ModelNotOnListingError(RefusedError):
-    def __init__(self, models: list[str], allowed: list[str]) -> None:
-        super().__init__(
-            f"the listing doesn't allow {', '.join(models)}; its models are "
-            f"{', '.join(allowed) or 'none'}"
-        )
-
-
 def _chosen_models(workspace: Workspace, order: CustomPart, models: list[str] | None) -> list[str]:
     """The listing's models the run may use: those the seller ticked, in the listing's order."""
     allowed = allowed_models(workspace, order.listing)
     if models is None:
         return allowed
     if unknown := [m for m in models if m not in allowed]:
-        raise ModelNotOnListingError(unknown, allowed)
+        raise RefusedError(
+            f"the listing doesn't allow {', '.join(unknown)}; its models are "
+            f"{', '.join(allowed) or 'none'}"
+        )
     return [m for m in allowed if m in models]
 
 
@@ -189,33 +179,20 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
         if last.state == "blocked":
             save_run(workspace, last.model_copy(update={"state": "queued", "ended_at": None}))
         elif last.state in _STOPPED:
-            budget, models = _budget_of(store, last)
+            caps = last.caps
+            budget = DesignBudgetSettings(
+                max_generations=caps.max_generations, max_spend=Decimal(str(caps.max_spend))
+            )
             _queue_run(
-                store, receipt, job=last.job, notes=last.notes, at=at, budget=budget, models=models
+                store,
+                receipt,
+                job=last.job,
+                notes=last.notes,
+                at=at,
+                budget=budget,
+                models=[*caps.allowed_models],
             )
         return order
-
-
-def _budget_of(
-    store: OrderStore, record: RunRecord
-) -> tuple[DesignBudgetSettings | None, list[str] | None]:
-    """The budget and models the run was queued with, for the run that takes its place: its
-    caps in ``run.json``, else the ``budget.json`` a run saved before caps moved there."""
-    if record.caps is not None:
-        caps = record.caps
-        budget = DesignBudgetSettings(
-            max_generations=caps.max_generations, max_spend=Decimal(str(caps.max_spend))
-        )
-        return budget, [*caps.allowed_models]
-    try:
-        saved = json.loads(read_bytes_retrying(run_dir(store.workspace, record) / BUDGET_FILE))
-        budget = DesignBudgetSettings.model_validate(
-            {key: saved[key] for key in ("max_generations", "max_spend")}
-        )
-    except (OSError, ValueError, KeyError, TypeError):
-        return None, None
-    models = saved.get("allowed_models")
-    return budget, [m for m in models if isinstance(m, str)] if isinstance(models, list) else None
 
 
 def t3_project_of(workspace: Workspace, settings: DesignRunSettings) -> str:
@@ -336,7 +313,7 @@ class DesignRuns:
         workspace: Workspace,
         t3: T3Client,
         *,
-        clock: Callable[[], datetime] = _utc_now,
+        clock: Callable[[], datetime] = utc_now,
         monotonic: Callable[[], float] = time.monotonic,
         delays: Callable[[], Iterator[float]] = watch_delays,
         idle_grace: float = IDLE_GRACE_SECONDS,
@@ -536,7 +513,7 @@ class DesignRuns:
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         message = brief + run_host_words()
         with owner_lock(self._workspace, owner_of(record.id)):
-            thread = self._owner_thread(record)
+            thread = saved_thread(self._workspace, record.id)
             if thread is None:
                 start = ThreadStart(
                     project=t3_project_of(self._workspace, settings),
@@ -557,26 +534,11 @@ class DesignRuns:
                 sent = self._t3.send(thread.thread_id, message)
             if sent.outcome != "started" or thread is None:
                 return ThreadRun(sent.outcome, error=sent.error)
+            # Close the owner's open sessions before the run shows as sent, so a session
+            # opened once it shows (in reply to this turn) is never closed by it.
+            design_sessions.close_open(self._workspace, record.id, at=self._clock())
             self._sent(record, thread)
-        design_sessions.close_open(self._workspace, record.id, at=self._clock())
         return None
-
-    def _owner_thread(self, record: RunRecord) -> AgentThread | None:
-        """The owner's saved thread, or the one an owner from before 2026-12-04 adopts from
-        its newest run, which is saved now."""
-        with run_lock(self._workspace, record.id):
-            saved = saved_thread(self._workspace, record.id)
-            if saved is not None:
-                return saved
-            runs = (
-                order_runs(self._workspace, record.receipt)
-                if record.receipt is not None
-                else listing_runs(self._workspace, record.listing or "")
-            )
-            adopted = adopted_thread(runs)
-            if adopted is not None:
-                save_thread(self._workspace, record.id, adopted)
-            return adopted
 
     def _sent(self, record: RunRecord, thread: AgentThread) -> None:
         """T3 took the turn: the run names the thread, so its timeline entry links it. The
@@ -667,16 +629,11 @@ class DesignRuns:
         )
 
 
-_OWNER_LOCKS: dict[tuple[str, str], threading.Lock] = {}
-_OWNER_LOCKS_GUARD = threading.Lock()
-
-
-def owner_lock(workspace: Workspace, owner: str) -> threading.Lock:
+def owner_lock(workspace: Workspace, owner: str) -> threading.RLock:
     """The process's lock on one owner's T3 thread (``owner_of``): whoever finds the owner
     without a thread starts it under this lock, so a design run and a reading turn never start
     two (ADR-0070). Held across the ``t3`` call only, never across a file lock's wait."""
-    with _OWNER_LOCKS_GUARD:
-        return _OWNER_LOCKS.setdefault((str(workspace.root), owner), threading.Lock())
+    return keyed_lock(f"{workspace.root}|t3-thread|{owner}")
 
 
 def owner_of(run_id: str) -> str:
@@ -728,9 +685,6 @@ class TurnEnd:
     asking: str | None = None
 
 
-class TurnEndRefusedError(RefusedError): ...
-
-
 def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) -> RunRecord:
     """``design finish``: end the app's turn. ``asking`` leaves the run waiting on the
     seller's answer in the thread, which continues it; anything else ends it as a finished
@@ -763,15 +717,15 @@ def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) 
 
 def _check_turn_end(record: RunRecord, said: TurnEnd) -> None:
     if record.state == "interactive":
-        raise RunNotFinishableError(record, "is a seller session: it closes by itself")
+        raise ConflictError(f"design run {record.id} is a seller session: it closes by itself")
     if record.state not in _RUNNING | _ASKING:
-        raise RunNotFinishableError(record, f"is {record.state}: it has ended already")
+        raise ConflictError(f"design run {record.id} is {record.state}: it has ended already")
     if said.asking is not None:
         if not said.asking.strip():
-            raise TurnEndRefusedError("--asking needs the question to ask the seller")
+            raise RefusedError("--asking needs the question to ask the seller")
         return
     if not (said.summary or "").strip():
-        raise TurnEndRefusedError("finish needs a --summary for the timeline")
+        raise RefusedError("finish needs a --summary for the timeline")
 
 
 def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunRecord:
@@ -791,30 +745,28 @@ def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunReco
         return record
 
 
-def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> CustomPart:
-    """The seller finishes a run that stopped to ask and then carried on in the thread
-    without ``design finish``. The run ends on what it saved through ``etsy-listings
+def finish_resumed(workspace: Workspace, receipt: int, run: str, *, at: datetime) -> CustomPart:
+    """The seller finishes ``receipt``'s run that stopped to ask and then carried on in the
+    thread without ``design finish``. The run ends on what it saved through ``etsy-listings
     design`` (its versions, or the photo check's sentence), the way a finished run's end
     applies them."""
+    if receipt_of(run) != receipt:
+        raise MissingError(f"no design run {run!r}")
     store = OrderStore(workspace)
-    receipt = receipt_of(run)
     with store.lock(receipt):
         record = load_run(workspace, run)
         if record.state != "asking":
-            raise RunNotFinishableError(record, f"is {record.state}, not stopped to ask")
+            raise ConflictError(f"design run {record.id} is {record.state}, not stopped to ask")
         if record.resumed_at is None:
-            raise RunNotFinishableError(record, "hasn't resumed: answer it in its T3 thread first")
+            raise ConflictError(
+                f"design run {record.id} hasn't resumed: answer it in its T3 thread first"
+            )
         if record.job != "photo-check" and not record.versions:
-            raise RunNotFinishableError(record, "has added no versions yet")
+            raise ConflictError(f"design run {record.id} has added no versions yet")
         summary = "Finished from the order page after it resumed in its T3 thread."
         result = ThreadRun("completed", output={"summary": summary})
         _end_run(store, record, result, at, ending=_ASKING)
         return store.require_custom(receipt)
-
-
-class RunNotFinishableError(ConflictError):
-    def __init__(self, record: RunRecord, why: str) -> None:
-        super().__init__(f"design run {record.id} {why}")
 
 
 def _end_run(

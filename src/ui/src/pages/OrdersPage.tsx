@@ -14,10 +14,13 @@ import { CompactStageChain, StageChain } from "./orders/StageChain";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
+import { NAV_COUNT } from "./orders/ui";
 import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
-import "./followUps/followUps.css";
+import { SEARCH, TOOLBAR } from "./phoneLists/styles";
 import "./orders/orders.css";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 const GROUPS = [
   { key: "needs_you", title: "Needs you", hint: "" },
@@ -51,10 +54,18 @@ function showLabel(show: Show): string {
   return show === "custom" ? "Custom orders" : "Regular orders";
 }
 
-function Thumb({ row }: { row: OrderRow }) {
+const THUMB = "flex-none rounded-sm";
+const PHOTO = `${THUMB} bg-neutral-200 object-cover`;
+
+/** `size` is the picture's width and height. */
+function Thumb({ row, size }: { row: OrderRow; size: string }) {
   if (row.photo)
     return (
-      <img className="co-thumb" src={orderImageUrl(row.receipt, row.photo, "thumbnail")} alt="" />
+      <img
+        className={`${PHOTO} ${size}`}
+        src={orderImageUrl(row.receipt, row.photo, "thumbnail")}
+        alt=""
+      />
     );
   if (!row.custom)
     return (
@@ -62,17 +73,20 @@ function Thumb({ row }: { row: OrderRow }) {
         listing={row.design}
         variant={row.variant}
         imageUrl={row.listing_image_url}
-        className="co-thumb fu-thumb"
+        className={`${THUMB} bg-neutral-100 object-contain ${size}`}
       />
     );
-  return <span className="co-thumb" aria-hidden="true" />;
+  return <span className={`${PHOTO} ${size}`} aria-hidden="true" />;
 }
+
+const CELL = "[overflow-wrap:anywhere]";
+const HEAD = "whitespace-nowrap";
 
 function OrderRows({ rows }: { rows: OrderRow[] }) {
   const navigate = useNavigate();
   const now = useNow();
   return (
-    <table className="listings co-table">
+    <table className="listings co-table w-full table-fixed">
       <colgroup>
         <col style={{ width: "25%" }} />
         <col style={{ width: "30%" }} />
@@ -81,25 +95,25 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
       </colgroup>
       <thead>
         <tr>
-          <th>Order</th>
-          <th>Status</th>
-          <th>Next</th>
-          <th>Ship by</th>
+          <th className={HEAD}>Order</th>
+          <th className={HEAD}>Status</th>
+          <th className={HEAD}>Next</th>
+          <th className={HEAD}>Ship by</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr
             key={row.receipt}
-            className="co-row"
+            className="co-row cursor-pointer [&:hover>td]:bg-[color-mix(in_srgb,var(--color-surface)_55%,transparent)]"
             onClick={() => navigate(`/orders/${row.receipt}`)}
           >
-            <td>
-              <span className="co-order-cell">
-                <Thumb row={row} />
-                <span>
+            <td className={CELL}>
+              <span className="flex items-center gap-3">
+                <Thumb row={row} size="h-[44px] w-[44px] [@media(max-width:1100px)]:hidden" />
+                <span className="min-w-0">
                   <Link
-                    className="co-order-cell__id co-num"
+                    className="font-semibold no-underline [color:inherit] [font-variant-numeric:tabular-nums]"
                     to={`/orders/${row.receipt}`}
                     onClick={(event) => event.stopPropagation()}
                   >
@@ -107,25 +121,27 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                   </Link>{" "}
                   <OrderKind custom={row.custom} />
                   <br />
-                  <span className="co-muted co-small">
+                  <span className="text-ink-soft text-sm">
                     {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
                   </span>
-                  <span className="co-muted co-small co-order-cell__item">
+                  <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
                     {[row.listing, row.variant].filter(Boolean).join(" · ")}
                   </span>
                 </span>
               </span>
             </td>
-            <td>
-              <span className="co-status">
-                <OrderStatusTag tone={row.tone} label={row.label} />
+            <td className={CELL}>
+              <span className="flex flex-col items-start gap-[7px]">
+                <OrderStatusTag tone={row.tone} label={row.label} wrap />
                 <StageChain stages={row.stages} waiting={row.group === "waiting"} />
               </span>
             </td>
-            <td className="co-small">
+            <td className={`text-sm ${CELL}`}>
               <NextCell row={row} />
             </td>
-            <td className="co-num co-nowrap">{row.ship_by ? monthDay(row.ship_by) : ""}</td>
+            <td className={`whitespace-nowrap [font-variant-numeric:tabular-nums] ${CELL}`}>
+              {row.ship_by ? monthDay(row.ship_by) : ""}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -144,7 +160,7 @@ const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ key, title }) => [key, tit
 function KindBadge({ custom }: { custom: boolean }) {
   return (
     <span
-      className={custom ? "co-card__kind co-card__kind--custom" : "co-card__kind"}
+      className={`absolute right-[-5px] bottom-[-5px] grid h-[20px] w-[20px] place-items-center rounded-[50%] [border:2px_solid_var(--color-surface)] [&>svg]:h-[11px] [&>svg]:w-[11px] ${custom ? "bg-[color-mix(in_srgb,var(--color-accent-2)_25%,var(--color-bg))] text-accent-2-800" : "bg-neutral-200 text-text"}`}
       title={custom ? "Custom" : "Regular"}
     >
       {custom ? <PaintBrushIcon weight="bold" /> : <TShirtIcon weight="bold" />}
@@ -156,49 +172,64 @@ function KindBadge({ custom }: { custom: boolean }) {
  * and what's next. The status, not the current stage's name: that names the step still to
  * come, so "Shipped" would head an order Printify hasn't shipped yet. A message due now has its own Send button,
  * which opens the order, where the message is copied and opened in the Sell on Etsy app. */
-function cardTint(row: OrderRow): "warn" | "now" | "quiet" {
-  if (row.tone === "warn") return "warn";
-  return row.group === "needs_you" ? "now" : "quiet";
+function cardTint(row: OrderRow): string {
+  if (row.tone === "warn")
+    return "bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))]";
+  return row.group === "needs_you"
+    ? "bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-bg))]"
+    : "bg-ink-4";
 }
 
 function OrderCard({ row }: { row: OrderRow }) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
   return (
-    <li className={`co-card co-card--${cardTint(row)}`}>
-      <button type="button" className="co-card__open" onClick={open}>
-        <span className="co-card__head">
+    <li className="relative overflow-hidden rounded-[12px] border border-divider bg-surface">
+      <button
+        type="button"
+        className="block w-full cursor-pointer rounded-none p-0 text-left [border:0] [background:transparent] [color:inherit] [font:inherit] [-webkit-tap-highlight-color:transparent] active:[background:color-mix(in_srgb,var(--color-text)_4%,transparent)]"
+        onClick={open}
+      >
+        <span
+          className={`flex items-center justify-between gap-[8px] px-[12px] py-[8px] [border-bottom:1px_solid_var(--color-divider)] ${cardTint(row)}`}
+        >
           <CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />
-          <OrderStatusTag tone={row.tone} label={row.label} />
+          <OrderStatusTag tone={row.tone} label={row.label} className="flex-none" />
         </span>
-        <span className="co-card__body">
-          <span className="co-card__thumb">
-            <Thumb row={row} />
+        <span className="flex gap-[12px] px-[12px] pt-[10px] pb-[4px]">
+          <span className="relative flex flex-none self-start">
+            <Thumb row={row} size="h-[52px] w-[52px]" />
             <KindBadge custom={row.custom} />
           </span>
-          <span className="co-card__text">
-            <span className="co-card__top">
+          <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
+            <span className="flex items-baseline justify-between gap-[8px]">
               <strong>{buyerName(row.buyer_first_name) || `#${row.receipt}`}</strong>
               {row.ship_by && (
-                <span className="co-card__ship co-num">Ship by {monthDay(row.ship_by)}</span>
+                <span className="flex-none text-sm font-semibold text-ink-muted [font-variant-numeric:tabular-nums]">
+                  Ship by {monthDay(row.ship_by)}
+                </span>
               )}
             </span>
-            <span className="co-card__item">
+            <span className="text-md text-ink-soft">
               {[row.listing, row.variant].filter(Boolean).join(" · ")}
             </span>
             <span
-              className={
-                row.tone === "warn" ? "co-card__next co-card__next--quote" : "co-card__next"
-              }
+              className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
             >
               {row.next}
             </span>
           </span>
         </span>
-        {row.follow_up?.due && <span className="co-card__foot" aria-hidden="true" />}
+        {row.follow_up?.due && ( // Room under the body for the Send button, which can't sit inside the card's own button.
+          <span className="block min-h-[44px]" aria-hidden="true" />
+        )}
       </button>
       {row.follow_up?.due && (
-        <button type="button" className="btn btn-primary btn-sm co-card__send" onClick={open}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm absolute right-[12px] bottom-[8px]"
+          onClick={open}
+        >
           <PaperPlaneTiltIcon aria-hidden="true" />
           Send
         </button>
@@ -215,7 +246,7 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
   const listed = rows.filter((row) => filter === "all" || row.group === filter);
   return (
     <>
-      <div className="co-phone-filters">
+      <div className="mb-2">
         <StatusChips
           statuses={rows.map((row) => row.group)}
           labels={GROUP_LABELS}
@@ -224,7 +255,7 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
         />
       </div>
       <ul
-        className="co-cards"
+        className="m-0 flex list-none flex-col gap-[10px] px-0 pt-[4px] pb-[12px]"
         aria-label={`${filter === "all" ? "All" : GROUP_LABELS[filter]} orders`}
       >
         {listed.map((row) => (
@@ -244,19 +275,19 @@ function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boole
         if (inGroup.length === 0) return null;
         const folded = key === "done" && !allDone && !searching && inGroup.length > DONE_SHOWN;
         return (
-          <section key={key} className="co-group" aria-label={title}>
-            <div className="co-group__head">
-              <h2 className="co-group__title">{title}</h2>
-              <span className="co-muted co-num">{inGroup.length}</span>
-              {hint && <span className="co-muted co-small fu-group__hint">{hint}</span>}
+          <section key={key} className="mt-6 first-of-type:mt-0" aria-label={title}>
+            <div className="mb-2 flex items-baseline gap-2">
+              <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
+                {title}
+              </h2>
+              <span className="text-ink-soft [font-variant-numeric:tabular-nums]">
+                {inGroup.length}
+              </span>
+              {hint && <span className="ml-1 text-sm text-ink-soft">{hint}</span>}
             </div>
             <OrderRows rows={folded ? inGroup.slice(0, DONE_SHOWN) : inGroup} />
             {folded && (
-              <button
-                type="button"
-                className="btn btn-ghost fu-more"
-                onClick={() => setAllDone(true)}
-              >
+              <button type="button" className="btn btn-ghost mt-2" onClick={() => setAllDone(true)}>
                 <CaretDownIcon aria-hidden="true" />
                 Show all {inGroup.length} finished
               </button>
@@ -291,32 +322,29 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
       )}
       <IntakeAlert list={list} onSynced={setList} />
       {list?.sync_error && (
-        <p className="app__status co-sync-error" role="alert">
+        <p className="app__status m-0" role="alert">
           The last sync couldn't finish everything: {list.sync_error}
         </p>
       )}
       {list?.extension_alert && (
-        <p className="app__status co-sync-error" role="alert">
+        <p className="app__status m-0" role="alert">
           {list.extension_alert}
         </p>
       )}
 
       {list && orders.length === 0 && (
-        <div className="bc-empty">
-          <p className="bc-empty__title">No orders yet</p>
-          <p className="co-muted co-small">
-            Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
-            note when it ships, a check-in once it arrives, and a review request if the buyer is
-            happy.
-          </p>
-        </div>
+        <EmptyState title="No orders yet">
+          Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
+          note when it ships, a check-in once it arrives, and a review request if the buyer is
+          happy.
+        </EmptyState>
       )}
 
       {orders.length > 0 && (
         <>
-          <div className="toolbar">
+          <div className={TOOLBAR}>
             <input
-              className="input toolbar__search"
+              className={SEARCH}
               type="text"
               placeholder="Search by order, buyer, item or pet…"
               aria-label="Search orders"
@@ -338,7 +366,7 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
               <label className="toolbar__filter">
                 <span className="toolbar__filter-label">Show</span>
                 <select
-                  className="input fu-show"
+                  className="input min-w-[180px]"
                   value={show}
                   onChange={(event) => setShow(event.target.value as Show)}
                 >
@@ -363,7 +391,7 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
           ) : (
             <DesktopGroups rows={rows} searching={query.trim() !== "" || show !== "all"} />
           )}
-          {rows.length === 0 && <p className="text-muted">No orders match.</p>}
+          {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
         </>
       )}
     </>
@@ -395,33 +423,26 @@ export function OrdersPage() {
         </div>
       </div>
 
-      <div className="line-tabs" role="tablist" aria-label="Orders">
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-orders"
-          aria-controls="orders-panel-orders"
-          aria-selected={tab === "orders"}
-          className="line-tab"
-          onClick={() => pick("orders")}
-        >
-          Orders
-          {list && list.needs_you > 0 && (
-            <span className="co-nav-count fu-tab-count">{list.needs_you}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-messages"
-          aria-controls="orders-panel-messages"
-          aria-selected={tab === "messages"}
-          className="line-tab"
-          onClick={() => pick("messages")}
-        >
-          Follow-up messages
-        </button>
-      </div>
+      <Tabs
+        label="Orders"
+        idPrefix="orders"
+        value={tab}
+        onChange={pick}
+        tabs={[
+          {
+            id: "orders",
+            label: (
+              <>
+                Orders
+                {list && list.needs_you > 0 && (
+                  <span className={`ml-0 ${NAV_COUNT}`}>{list.needs_you}</span>
+                )}
+              </>
+            ),
+          },
+          { id: "messages", label: "Follow-up messages" },
+        ]}
+      />
 
       {tab === "orders" ? (
         <div role="tabpanel" id="orders-panel-orders" aria-labelledby="orders-tab-orders">

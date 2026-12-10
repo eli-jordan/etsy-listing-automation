@@ -2,25 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { StepStrip } from "./StepStrip";
 import type { StageRuntimeStatus } from "./deployState";
-import type { PlanDTO, StagePlanDTO } from "../../types";
-import { stagePlan, type StagePlanOverrides } from "../../test/helpers";
-
-function stage<Name extends StagePlanDTO["stage"]>(
-  overrides: StagePlanOverrides<Name> & { stage: Name },
-): Extract<StagePlanDTO, { stage: Name }> {
-  const { stage: stageName, ...fields } = overrides;
-  return stagePlan(stageName, fields as StagePlanOverrides<Name>);
-}
-
-function plan(stagePlans: StagePlanDTO[]): PlanDTO {
-  return {
-    listing: "x",
-    is_live: true,
-    etsy_listing_id: 1,
-    publishable: false,
-    stage_plans: stagePlans,
-  };
-}
+import { plan, stage } from "../../test/plans";
 
 describe("StepStrip", () => {
   it("draws exactly the stages the plan returned, in order -- one for a retract-only plan", () => {
@@ -86,7 +68,7 @@ describe("StepStrip", () => {
     expect(screen.getByText("Not reached")).toBeInTheDocument();
     expect(screen.getByLabelText("Elapsed 2s")).toBeInTheDocument();
     expect(screen.getByLabelText("Elapsed 12s")).toBeInTheDocument();
-    expect(document.querySelector(".dv-step--running .dv-spinner")).toBeInTheDocument();
+    expect(document.querySelector(".dv-step--running .spinner")).toBeInTheDocument();
   });
 
   it("updates a running stage's elapsed time and stops at the recorded finish time", () => {

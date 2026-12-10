@@ -1,63 +1,35 @@
-import { api } from "./client";
-import { refusalOf } from "./refusal";
+import { client, dataOf } from "./client";
+import { orRefusal, type Refusal } from "./refusal";
 import type { components } from "./schema";
 
 export type ShopSettings = components["schemas"]["ShopSettingsResponse"];
 export type ShopChanges = components["schemas"]["ShopChanges"];
-export type ShopConnections = components["schemas"]["ShopConnectionsResponse"];
-export type ConnectionRow = components["schemas"]["ConnectionRowBody"];
-export type ShopLookups = components["schemas"]["ShopLookupsResponse"];
-export type ReturnPolicyTerms = components["schemas"]["ReturnPolicyTermsBody"];
+export type ShopConnections = components["schemas"]["ShopConnections"];
+export type ConnectionRow = components["schemas"]["ConnectionRow"];
+export type ShopLookups = components["schemas"]["ShopLookups"];
+export type ReturnPolicyTerms = components["schemas"]["EtsyReturnPolicyDefaults-Input"];
 
 export type ShopField = keyof ShopChanges;
 
-export type SaveOutcome =
-  | { kind: "saved"; shop: ShopSettings }
-  | { kind: "stale"; message: string }
-  | { kind: "refused"; message: string; fieldErrors: Partial<Record<ShopField, string>> };
+export type SaveOutcome = { kind: "saved"; shop: ShopSettings } | Refusal;
 
-export class ShopApiError extends Error {}
-
-/** shop.yaml's dotted keys back to the change names the page edits. */
-function fieldOf(key: string): string {
-  return key.replace(/^etsy\.listing_defaults\./, "").replace(/^(etsy|printify)\./, "");
+export function getShop(): Promise<ShopSettings> {
+  return dataOf(client.GET("/api/admin/shop"));
 }
 
-function detailOf(error: unknown, fallback: string): string {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  return typeof detail === "string" ? detail : fallback;
-}
-
-export async function getShop(): Promise<ShopSettings> {
-  const { data, error } = await api.GET("/api/admin/shop");
-  if (error || !data) throw new ShopApiError(detailOf(error, "could not read shop.yaml"));
-  return data;
-}
-
-export async function saveShop(revision: string, changes: ShopChanges): Promise<SaveOutcome> {
-  const { data, error } = await api.PATCH("/api/admin/shop", {
-    body: { revision, changes },
+/** `changes` written over shop.yaml as it was at `revision`. */
+export function saveShop(revision: string, changes: ShopChanges): Promise<SaveOutcome> {
+  const write = client.PATCH("/api/admin/shop", {
+    params: { header: { "if-match": revision } },
+    body: changes,
   });
-  if (data) return { kind: "saved", shop: data };
-  const refusal = refusalOf(error);
-  if (refusal?.kind === "stale") return refusal;
-  if (refusal) {
-    const fieldErrors = Object.fromEntries(
-      Object.entries(refusal.fieldErrors).map(([key, message]) => [fieldOf(key), message]),
-    );
-    return { kind: "refused", message: refusal.message, fieldErrors };
-  }
-  throw new ShopApiError("could not save shop.yaml");
+  return orRefusal(dataOf(write).then((shop) => ({ kind: "saved", shop }) as const));
 }
 
-export async function getShopConnections(): Promise<ShopConnections> {
-  const { data, error } = await api.GET("/api/admin/shop/connections");
-  if (error || !data) throw new ShopApiError("could not read the connected shops");
-  return data;
+export function getShopConnections(): Promise<ShopConnections> {
+  return dataOf(client.GET("/api/admin/shop/connections"));
 }
 
-export async function getShopLookups(): Promise<ShopLookups> {
-  const { data, error } = await api.GET("/api/admin/shop/lookups");
-  if (error || !data) throw new ShopApiError("could not look up the shop's lists");
-  return data;
+export function getShopLookups(): Promise<ShopLookups> {
+  return dataOf(client.GET("/api/admin/shop/lookups"));
 }

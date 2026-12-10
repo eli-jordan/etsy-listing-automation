@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { listPricingPlans } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
 import { useIsPhone } from "../../phone/usePhone";
+import { useData } from "../../shell/query";
 import type { ListingDetail, PricingPlanSummary } from "../../types";
 
 /** A `PriceField`'s `"<amount> <CURRENCY>"`, split into an editable amount and
@@ -16,15 +16,20 @@ interface Props {
   onFlush: () => void;
 }
 
-export function PricingTab({ detail, onUpdate, onFlush }: Props) {
-  const [plans, setPlans] = useState<PricingPlanSummary[]>([]);
-  const phone = useIsPhone();
+const NO_PLANS: PricingPlanSummary[] = [];
 
-  useEffect(() => {
-    listPricingPlans(detail.garment_profile)
-      .then(setPlans)
-      .catch(() => setPlans([]));
-  }, [detail.garment_profile]);
+export function PricingTab({ detail, onUpdate, onFlush }: Props) {
+  const plans =
+    useData({
+      queryKey: ["pricing-plans", detail.garment_profile],
+      queryFn: () =>
+        dataOf(
+          client.GET("/api/pricing-plans", {
+            params: { query: { garment_profile: detail.garment_profile } },
+          }),
+        ).catch(() => NO_PLANS),
+    }).data ?? NO_PLANS;
+  const phone = useIsPhone();
 
   return (
     <div className="pricing-tab">
@@ -58,15 +63,18 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
         </div>
 
         {detail.resolved_prices.length > 0 ? (
-          <div className="price-table">
+          <div className="grid grid-cols-[repeat(auto-fit,_minmax(76px,_1fr))] gap-[5px]">
             {detail.resolved_prices.map((price) => {
               const override = detail.prices[price.size];
               const { amount, currency } = splitAmount(override ?? price.amount);
               return (
-                <div key={price.size} className="price-table__cell">
-                  <span className="price-table__size">{price.size}</span>
+                <div
+                  key={price.size}
+                  className="text-center py-[6px] px-[2px] rounded-sm bg-neutral-100"
+                >
+                  <span className="block text-2xs font-bold text-ink-soft">{price.size}</span>
                   <input
-                    className="input price-table__input"
+                    className="input w-full mt-[2px] py-[3px] px-[4px] text-center text-sm font-semibold phone:min-h-[44px]"
                     type="number"
                     {...(phone ? { inputMode: "decimal" as const } : {})}
                     step="0.01"
@@ -82,13 +90,13 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
                     }
                     onBlur={onFlush}
                   />
-                  <span className="price-table__currency">{currency}</span>
+                  <span className="block text-2xs text-ink-soft mt-[2px]">{currency}</span>
                 </div>
               );
             })}
           </div>
         ) : (
-          <p className="text-muted">No resolved prices.</p>
+          <p className="text-ink-soft">No resolved prices.</p>
         )}
       </fieldset>
     </div>

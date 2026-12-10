@@ -4,7 +4,7 @@ import logging
 import threading
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from functools import singledispatch
 
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
@@ -212,21 +212,6 @@ def _public_event(event: EngineRunEvent) -> _EventFactory:
     raise TypeError(f"no public event for {type(event).__name__}")
 
 
-@_public_event.register(EngineStageFailed)
-def _stage_failed(event: EngineStageFailed) -> _EventFactory:
-    return lambda i: StageFailedEvent(
-        id=i,
-        listing=event.listing,
-        stage=event.stage,
-        message=event.message,
-    )
-
-
-@_public_event.register(EngineStageChecking)
-def _stage_checking(event: EngineStageChecking) -> _EventFactory:
-    return lambda i: StageCheckingEvent(id=i, listing=event.listing, stage=event.stage)
-
-
 @_public_event.register(EngineStagePlanned)
 def _stage_planned(event: EngineStagePlanned) -> _EventFactory:
     return lambda i: StagePlannedEvent(
@@ -259,35 +244,35 @@ def _listing_failed(event: EngineListingFailed) -> _EventFactory:
     )
 
 
-@_public_event.register(EnginePreviewRendered)
-def _preview_rendered(event: EnginePreviewRendered) -> _EventFactory:
-    return lambda i: PreviewRenderedEvent(
-        id=i,
-        listing=event.listing,
-        template=event.template,
-        colour=event.colour,
-    )
+_CopiedEvent = (
+    StageCheckingEvent
+    | PreviewRenderedEvent
+    | StageApplyingEvent
+    | ProgressEvent
+    | StageAppliedEvent
+    | StageFailedEvent
+)
 
 
-@_public_event.register(EngineStageApplying)
-def _stage_applying(event: EngineStageApplying) -> _EventFactory:
-    return lambda i: StageApplyingEvent(id=i, listing=event.listing, stage=event.stage)
+def _copying(public: type[_CopiedEvent]) -> Callable[[EngineRunEvent], _EventFactory]:
+    """For an engine event whose public event carries the same fields."""
+
+    def factory(event: EngineRunEvent) -> _EventFactory:
+        data = {f.name: getattr(event, f.name) for f in fields(event)}
+        return lambda i: public.model_validate({"id": i, **data})
+
+    return factory
 
 
-@_public_event.register(EngineProgress)
-def _progress(event: EngineProgress) -> _EventFactory:
-    return lambda i: ProgressEvent(
-        id=i,
-        listing=event.listing,
-        stage=event.stage,
-        message=event.message,
-        swatches=event.swatches,
-    )
-
-
-@_public_event.register(EngineStageApplied)
-def _stage_applied(event: EngineStageApplied) -> _EventFactory:
-    return lambda i: StageAppliedEvent(id=i, listing=event.listing, stage=event.stage)
+for _engine, _public in (
+    (EngineStageChecking, StageCheckingEvent),
+    (EnginePreviewRendered, PreviewRenderedEvent),
+    (EngineStageApplying, StageApplyingEvent),
+    (EngineProgress, ProgressEvent),
+    (EngineStageApplied, StageAppliedEvent),
+    (EngineStageFailed, StageFailedEvent),
+):
+    _public_event.register(_engine, _copying(_public))
 
 
 def _backup_wait_label(run: Run) -> str:

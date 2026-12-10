@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
+import { useModal } from "../hooks/useModal";
 import { createPortal } from "react-dom";
 import { usePhoneModal } from "./usePhoneModal";
 
@@ -24,13 +25,7 @@ export function PhoneScreen({
   const titleId = useId();
   usePhoneModal(screen, { onClose });
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useModal(screen, onClose);
 
   return createPortal(
     <div

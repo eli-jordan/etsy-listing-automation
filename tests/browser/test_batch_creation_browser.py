@@ -38,6 +38,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import DRAFTED_BRIEF, ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import a_listing_template, png
+from tests.support.browser import origin
 from tests.support.clients import FakeClients
 
 pytestmark = pytest.mark.browser
@@ -62,7 +63,7 @@ DESIGNS = {"Night Hike Club.png": 1, "cedar-trail.png": 2, "★★★.png": 3}
 
 def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_root: Path) -> None:
     a_listing_template(Workspace.discover(root_override=workspace_root))
-    base = page.url.rsplit("/", 1)[0]
+    base = origin(page)
     page.goto(f"{base}/listing-templates")
 
     page.locator("article.bc-card", has_text="heavyweight-tee").get_by_role(
@@ -109,46 +110,41 @@ def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_ro
         assert design_name.inner_text() == listing
 
 
-def test_the_sidebar_opens_batches_and_a_row_opens_its_batch(page, workspace_root: Path) -> None:
-    """Batches section plan, PR 1: the sidebar's Batches item lists the batch,
-    and its row opens the batch page."""
-    a_listing_template(Workspace.discover(root_override=workspace_root))
-    base = page.url.rsplit("/", 1)[0]
+def test_a_batch_of_one_is_reviewed_grows_by_two_and_the_sidebar_opens_it(
+    page, workspace_root: Path
+) -> None:
+    """The summary -> a listing's name -> Mark reviewed -> Back to batch shows the row
+    reviewed and the batch's record says so; the batch page's Add designs stages two PNGs
+    into the batch (Batches section plan, PR 3); and the sidebar's Batches item lists the
+    batch, whose row opens its page (PR 1)."""
+    workspace = Workspace.discover(root_override=workspace_root)
+    a_listing_template(workspace)
+    base = origin(page)
     page.goto(f"{base}/batches/new?template=heavyweight-tee")
     page.get_by_label("Design files").set_input_files(
-        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(6)}]
+        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(4)}]
     )
     page.get_by_role("button", name="Create 1 listing").click()
     page.wait_for_url(re.compile(r"/batches/(?!staging/|new$)[^/]+$"))
     batch_url = page.url
-
-    page.goto(f"{base}/")
-    page.locator(".sidebar__nav").get_by_role("link", name="Batches").click()
-    page.wait_for_url(re.compile(r"/batches$"))
-    expect(page.get_by_role("heading", name="Batches")).to_be_visible()
+    counts = page.locator(".bc-counts")
+    expect(counts).to_contain_text("1 drafted")
+    expect(counts).to_contain_text("0 of 1 reviewed")
     rows = page.locator("table.bc-table tbody tr")
     expect(rows).to_have_count(1)
-    expect(rows.first).to_contain_text("heavyweight-tee")
 
-    rows.first.locator(".listing-row__link").click()
+    rows.filter(has_text="lake-loop").get_by_role("link", name="lake-loop").click()
+    page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
+    page.get_by_role("button", name="Mark reviewed").click()
+    expect(page.get_by_role("button", name="Reviewed")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name=re.compile("^Back to batch")).click()
+
     page.wait_for_url(batch_url)
-    expect(page.get_by_role("link", name="Batches", exact=True).first).to_be_visible()
-
-
-def test_add_two_designs_to_a_batch_from_its_page(page, workspace_root: Path) -> None:
-    """Batches section plan, PR 3: Add designs on the batch page stages two
-    PNGs into the batch, and confirming shows them as two more rows."""
-    a_listing_template(Workspace.discover(root_override=workspace_root))
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/batches/new?template=heavyweight-tee")
-    page.get_by_label("Design files").set_input_files(
-        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(7)}]
-    )
-    page.get_by_role("button", name="Create 1 listing").click()
-    page.wait_for_url(re.compile(r"/batches/(?!staging/|new$)[^/]+$"))
-    batch_url = page.url
-    rows = page.locator("table.bc-table tbody tr")
-    expect(rows).to_have_count(1)
+    expect(counts).to_contain_text("1 of 1 reviewed")
+    row = rows.filter(has_text="lake-loop")
+    expect(row.get_by_role("button", name="Reviewed")).to_be_visible()
+    (batch,) = BatchStore(workspace).all()
+    assert [r.reviewed for r in batch.rows] == [True]
 
     page.get_by_role("link", name="+ Add designs").click()
     page.get_by_role("heading", name="Add designs").wait_for()
@@ -167,12 +163,23 @@ def test_add_two_designs_to_a_batch_from_its_page(page, workspace_root: Path) ->
         expect(rows.filter(has_text=listing)).to_have_count(1)
     assert (workspace_root / "listings" / "summit-coffee" / "listing.yaml").is_file()
 
+    page.goto(f"{base}/")
+    page.locator(".sidebar__nav").get_by_role("link", name="Batches").click()
+    page.wait_for_url(re.compile(r"/batches$"))
+    expect(page.get_by_role("heading", name="Batches")).to_be_visible()
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("heavyweight-tee")
+
+    rows.first.locator(".listing-row__link").click()
+    page.wait_for_url(batch_url)
+    expect(page.get_by_role("link", name="Batches", exact=True).first).to_be_visible()
+
 
 def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
     page, workspace_root: Path
 ) -> None:
     a_listing_template(Workspace.discover(root_override=workspace_root))
-    base = page.url.rsplit("/", 1)[0]
+    base = origin(page)
     page.goto(f"{base}/batches/new?template=heavyweight-tee")
     page.get_by_label("Design files").set_input_files(
         [
@@ -196,7 +203,7 @@ def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
         "link", name="lake-loop"
     ).click()
     page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
-    page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+    page.locator(".tabs .line-tab", has_text="Listing Details").click()
     brief = page.get_by_role("textbox", name="Brief")
     expect(brief).to_have_value(DRAFTED_BRIEF)
     expect(page.get_by_role("region", name="title AI suggestions")).to_have_count(0)
@@ -206,38 +213,6 @@ def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
     page.get_by_role("button", name="AI Mode").click()
     page.get_by_role("region", name="title AI suggestions").wait_for(state="visible")
     page.get_by_role("region", name="tag AI suggestions").wait_for(state="visible")
-
-
-def test_open_from_the_summary_mark_reviewed_and_go_back_to_the_batch(
-    page, workspace_root: Path
-) -> None:
-    workspace = Workspace.discover(root_override=workspace_root)
-    a_listing_template(workspace)
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/batches/new?template=heavyweight-tee")
-    page.get_by_label("Design files").set_input_files(
-        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(4)}]
-    )
-    page.get_by_role("button", name="Create 1 listing").click()
-    counts = page.locator(".bc-counts")
-    expect(counts).to_contain_text("1 drafted")
-    expect(counts).to_contain_text("0 of 1 reviewed")
-    summary = page.url
-
-    page.locator("table.bc-table tbody tr", has_text="lake-loop").get_by_role(
-        "link", name="lake-loop"
-    ).click()
-    page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
-    page.get_by_role("button", name="Mark reviewed").click()
-    expect(page.get_by_role("button", name="Reviewed")).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name=re.compile("^Back to batch")).click()
-
-    page.wait_for_url(summary)
-    expect(counts).to_contain_text("1 of 1 reviewed")
-    row = page.locator("table.bc-table tbody tr", has_text="lake-loop")
-    expect(row.get_by_role("button", name="Reviewed")).to_be_visible()
-    (batch,) = BatchStore(workspace).all()
-    assert [r.reviewed for r in batch.rows] == [True]
 
 
 def _zip(*entries: tuple[str, bytes]) -> bytes:
@@ -263,7 +238,7 @@ def test_drop_a_zip_with_folders_a_duplicate_and_a_text_file(page, workspace_roo
         ("exports/fjord-mornings-final.png", png(4)),
         ("readme.txt", b"Exported with Kittl"),
     )
-    base = page.url.rsplit("/", 1)[0]
+    base = origin(page)
     page.goto(f"{base}/batches/new?template=heavyweight-tee")
     page.get_by_label("Design files").set_input_files(
         [{"name": "kittl-export.zip", "mimeType": "application/zip", "buffer": archive}]

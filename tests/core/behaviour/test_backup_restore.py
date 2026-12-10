@@ -19,9 +19,8 @@ import pytest
 
 from etsy_listings.core.application.backup_repository import LIVE_WORKSPACE
 from etsy_listings.core.application.backup_restore import PreparedRestore, prepare_restore
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import ResticCancelledError, RestoreProgress
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.errors import MissingError, UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -38,10 +37,7 @@ INSIDE = "is inside your live workspace"
 HOLDS_FILES = "already holds files"
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 def _configure(workspace_root: Path, storage: str = "backups", *extra: Path) -> Workspace:

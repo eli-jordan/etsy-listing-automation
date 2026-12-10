@@ -29,8 +29,8 @@ from etsy_listings.core.engine.stages.publish import (
 )
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import a_context, a_lock, edit_listing, set_copy, set_shop_id
-from tests.support.pipeline import COLOURS, SIZES, a_catalog, at_print_area
+from tests.support.builders import a_context, a_lock, edit_listing
+from tests.support.pipeline import COLOURS, SIZES, a_catalog, printify_ready
 
 SHOP_ID = 28819281
 FIRST_FAKE_PRODUCT_ID = "fake-product-1"
@@ -61,10 +61,7 @@ def printify() -> FakePrintifyClient:
 
 @pytest.fixture
 def root(workspace_root: Path) -> Path:
-    set_shop_id(workspace_root, SHOP_ID)
-    set_copy(workspace_root, title="Take A Hike Tee", description="A retro sunset.")
-    at_print_area(workspace_root)
-    return workspace_root
+    return printify_ready(workspace_root)
 
 
 def _ctx(root: Path, catalog: FakeCatalogClient, printify: FakePrintifyClient) -> RunContext:

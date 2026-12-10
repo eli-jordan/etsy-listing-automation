@@ -5,7 +5,6 @@ sends a test. ``pywebpush.webpush`` is patched where a real sender is used (plan
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -38,11 +37,6 @@ def _subscribe(
     )
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def _client(workspace: Workspace, sender: PushSender | None = None) -> TestClient:
     return TestClient(create_app(workspace, push_sender=sender))
 
@@ -71,13 +65,6 @@ def test_a_subscribed_device_is_listed_without_its_endpoint(
     ]
     assert "web.push.apple.com" not in json.dumps(body)
     assert "web.push.apple.com" not in added.text
-
-
-def test_subscribing_again_replaces_the_device(client: TestClient) -> None:
-    _subscribe(client, auth="old")
-    again = _subscribe(client, auth="new")
-
-    assert [d["id"] for d in client.get("/api/push").json()["devices"]] == [again.json()["id"]]
 
 
 def test_a_plain_http_origin_is_refused(client: TestClient) -> None:

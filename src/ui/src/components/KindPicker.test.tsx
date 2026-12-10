@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
+import { refusal } from "../test/api";
 import type { ColourReportRow } from "../types";
 import { KindPicker } from "./KindPicker";
+import { PHOTO_WARP } from "../test/marigold";
 
 const CLEAN: ColourReportRow[] = [
   { filename: "sand.png", colour: "sand", clean: true },
@@ -16,7 +19,7 @@ const MESSY: ColourReportRow[] = [
 
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => {
-  vi.spyOn(calibrator, "getColourReport").mockResolvedValue(CLEAN);
+  fakeCalibrator().getColourReport.mockResolvedValue(CLEAN);
 });
 
 function renderPicker(over: Partial<Parameters<typeof KindPicker>[0]> = {}) {
@@ -37,7 +40,7 @@ describe("the default kind follows the photo count", () => {
     /* "One photo per colour" over a single file is a matrix of one -- which is
      * what `single` already is. Worse, accepting it names the colour after the
      * filename, so `photo.png` became a garment colour called "photo". */
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue(ONE_PHOTO);
+    fakeCalibrator().getColourReport.mockResolvedValue(ONE_PHOTO);
     renderPicker();
 
     await waitFor(() => expect(screen.getByRole("radio", { name: /Single/ })).toBeChecked());
@@ -48,14 +51,14 @@ describe("the default kind follows the photo count", () => {
   it("multiple stays available for one photo", async () => {
     // A chart is one photo with several garments in it -- exactly the
     // single-photo case, so this must not be disabled alongside colour matrix.
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue(ONE_PHOTO);
+    fakeCalibrator().getColourReport.mockResolvedValue(ONE_PHOTO);
     renderPicker();
     await waitFor(() => expect(screen.getByRole("radio", { name: /Single/ })).toBeChecked());
     expect(screen.getByRole("radio", { name: /Multiple/ })).toBeEnabled();
   });
 
   it("assigns single for a one-photo template without anyone touching a radio", async () => {
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue(ONE_PHOTO);
+    fakeCalibrator().getColourReport.mockResolvedValue(ONE_PHOTO);
     const assignSpy = vi.spyOn(calibrator, "assignKind").mockResolvedValue({
       kind: "single",
       labels: [],
@@ -66,13 +69,7 @@ describe("the default kind follows the photo count", () => {
         { x: 1, y: 1 },
         { x: 0, y: 1 },
       ],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     renderPicker();
     await waitFor(() => expect(screen.getByRole("radio", { name: /Single/ })).toBeChecked());
@@ -86,7 +83,7 @@ describe("the default kind follows the photo count", () => {
      * choice that is no longer available has to give way rather than be
      * submitted. */
     let resolveReport: (rows: ColourReportRow[]) => void = () => {};
-    vi.spyOn(calibrator, "getColourReport").mockReturnValue(
+    fakeCalibrator().getColourReport.mockReturnValue(
       new Promise<ColourReportRow[]>((resolve) => {
         resolveReport = resolve;
       }),
@@ -124,7 +121,7 @@ describe("KindPicker", () => {
   });
 
   it("warns about a filename that is not already the slug", async () => {
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue(MESSY);
+    fakeCalibrator().getColourReport.mockResolvedValue(MESSY);
     renderPicker();
     await screen.findByText("Heather Grey.png");
     expect(screen.getByText(/1 filename is not a colour slug/)).toBeInTheDocument();
@@ -155,13 +152,7 @@ describe("KindPicker", () => {
         { x: 1, y: 1 },
         { x: 0, y: 1 },
       ],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     const { onAssigned } = renderPicker();
 
@@ -176,13 +167,7 @@ describe("KindPicker", () => {
       labels: [],
       colour_coverage: "exact",
       placements: [],
-      renderer: {
-        type: "photo-warp",
-        config: {
-          displace: { enabled: false, strength: 0 },
-          shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-        },
-      },
+      renderer: PHOTO_WARP,
     });
     renderPicker();
     fireEvent.click(screen.getByRole("radio", { name: /Multiple/ }));
@@ -198,7 +183,7 @@ describe("KindPicker", () => {
   });
 
   it("survives the colour report failing", async () => {
-    vi.spyOn(calibrator, "getColourReport").mockRejectedValue(new Error("network"));
+    fakeCalibrator().getColourReport.mockResolvedValue(refusal(500, "network"));
     renderPicker();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /Start calibrating/ })).toBeEnabled(),

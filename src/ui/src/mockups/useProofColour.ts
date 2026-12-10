@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { listTemplates } from "../api/calibrator";
+import { templatesQuery } from "../api/queries";
+import { useData } from "../shell/query";
 import type { TemplateSummary } from "../types";
 import { covered } from "./templateColours";
 
@@ -13,18 +13,9 @@ export function useProofColour(template: string | undefined, colours: string[]):
   return photographed[0] ?? colours[0] ?? null;
 }
 
+const NO_TEMPLATES: TemplateSummary[] = [];
+
 /** The mockup templates, for the colours each has a photo for; none until they load. */
 export function useTemplates(): TemplateSummary[] {
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  useEffect(() => {
-    let live = true;
-    listTemplates().then(
-      (loaded) => live && setTemplates(loaded),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  return templates;
+  return useData(templatesQuery).data ?? NO_TEMPLATES;
 }

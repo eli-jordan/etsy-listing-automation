@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pydantic import ValidationError
 
 from etsy_listings.core.application.position_coverage import templates_needing_coverage
-from etsy_listings.core.application.refusals import InvalidSettingsEditError, field_errors_of
+from etsy_listings.core.application.refusals import InvalidDocumentEditError, field_errors_of
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing_validation import positions_outside_limits
 from etsy_listings.core.config.settings import (
@@ -42,7 +42,7 @@ def candidate_limits(limits: Mapping[str, object]) -> TemplatePositionLimits:
     try:
         return Settings.model_validate({"template_positions": dict(limits)}).template_positions
     except ValidationError as exc:
-        raise InvalidSettingsEditError(field_errors_of(exc)) from exc
+        raise InvalidDocumentEditError(field_errors_of(exc)) from exc
 
 
 def template_position_impact(

@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  AiRunsApiError,
-  DEPLOYING_MESSAGE,
-  cancelAiRun,
-  findAiRun,
-  openAiRunStream,
-  startAiRun,
-} from "./aiRuns";
-import { api } from "./client";
+import { findAiRun, openAiRunStream, startAiRun } from "./aiRuns";
+import { ApiError } from "./client";
 import type { AiRunSummary } from "../types";
+import { fakeApi, refusal } from "../test/api";
 
-/** `/api/ai/runs` (the implementation plan's Run contract), through the
- * typed client's methods stubbed at the `api` seam -- the same seam
- * `seo.test.ts` uses -- and, for the event stream, a stubbed `fetch`. */
+/** `/api/ai/runs` (the implementation plan's Run contract), through the fake server, and, for
+ * the event stream, a stubbed `fetch`. */
 
 function summary(over: Partial<AiRunSummary> = {}): AiRunSummary {
   return {
@@ -34,14 +27,6 @@ function summary(over: Partial<AiRunSummary> = {}): AiRunSummary {
   };
 }
 
-function answer(status: number, data: unknown, error?: unknown) {
-  return {
-    data: status < 400 ? data : undefined,
-    error: status < 400 ? undefined : error,
-    response: new Response(null, { status }),
-  } as never;
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -49,96 +34,42 @@ afterEach(() => {
 
 describe("startAiRun", () => {
   it("posts the listing and whether to draft the brief, and returns the new run", async () => {
-    const post = vi.spyOn(api, "POST").mockResolvedValue(answer(202, summary()));
+    const server = fakeApi().on("POST", "/api/ai/runs", () => summary());
 
-    await expect(startAiRun("take-a-hike", { draftBrief: true })).resolves.toEqual({
-      kind: "started",
-      run: summary(),
-    });
-    expect(post).toHaveBeenCalledWith("/api/ai/runs", {
-      body: { listing: "take-a-hike", draft_brief: true },
-    });
+    await expect(startAiRun("take-a-hike", true)).resolves.toEqual(summary());
+    expect(server.taken[0]?.body).toEqual({ listing: "take-a-hike", draft_brief: true });
   });
 
   it("names the run already active for the listing, so the caller reattaches", async () => {
-    vi.spyOn(api, "POST").mockResolvedValue(answer(409, undefined, { active_run: "run-0" }));
-
-    await expect(startAiRun("take-a-hike", { draftBrief: false })).resolves.toEqual({
-      kind: "active",
-      runId: "run-0",
-    });
-  });
-
-  it("passes on the readiness rule the server refused with", async () => {
-    vi.spyOn(api, "POST").mockResolvedValue(
-      answer(409, undefined, { reason: "the listing brief is empty" }),
+    fakeApi().on("POST", "/api/ai/runs", () =>
+      Response.json({ detail: "already running", active_run: "run-0" }, { status: 409 }),
     );
 
-    await expect(startAiRun("take-a-hike", { draftBrief: false })).resolves.toEqual({
-      kind: "refused",
-      reason: "the listing brief is empty",
+    await expect(startAiRun("take-a-hike", false)).rejects.toMatchObject({
+      status: 409,
+      activeRun: "run-0",
     });
-  });
-
-  it("words a deploy's refusal", async () => {
-    vi.spyOn(api, "POST").mockResolvedValue(answer(409, undefined, { reason: "deploying" }));
-
-    await expect(startAiRun("take-a-hike", { draftBrief: false })).resolves.toEqual({
-      kind: "refused",
-      reason: DEPLOYING_MESSAGE,
-    });
-  });
-
-  it("throws for anything else, such as a listing that was never saved", async () => {
-    vi.spyOn(api, "POST").mockResolvedValue(answer(404, undefined, { detail: "no listing" }));
-
-    await expect(startAiRun("gone", { draftBrief: false })).rejects.toBeInstanceOf(AiRunsApiError);
   });
 });
 
 describe("findAiRun", () => {
   it("returns the listing's current or latest run", async () => {
-    const get = vi.spyOn(api, "GET").mockResolvedValue(answer(200, summary()));
+    const server = fakeApi().on("GET", "/api/ai/runs", () => summary());
 
     await expect(findAiRun("take-a-hike")).resolves.toEqual(summary());
-    expect(get).toHaveBeenCalledWith("/api/ai/runs", {
-      params: { query: { listing: "take-a-hike" } },
-    });
+    expect(server.taken[0]?.query.get("listing")).toBe("take-a-hike");
   });
 
   it("is null when the server remembers no run for the listing", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(answer(404, undefined, { detail: "no AI run" }));
+    fakeApi().on("GET", "/api/ai/runs", () => refusal(404, "no AI run"));
 
     await expect(findAiRun("take-a-hike")).resolves.toBeNull();
   });
 
   it("throws when the check itself fails", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(answer(500, undefined, { detail: "boom" }));
+    fakeApi().on("GET", "/api/ai/runs", () => refusal(500, "boom"));
 
-    await expect(findAiRun("take-a-hike")).rejects.toBeInstanceOf(AiRunsApiError);
-  });
-});
-
-describe("cancelAiRun", () => {
-  it("deletes the run", async () => {
-    const del = vi.spyOn(api, "DELETE").mockResolvedValue(answer(200, summary()));
-
-    await expect(cancelAiRun("run-1")).resolves.toBe(true);
-    expect(del).toHaveBeenCalledWith("/api/ai/runs/{run_id}", {
-      params: { path: { run_id: "run-1" } },
-    });
-  });
-
-  it("is false, not an error, when the run finished first", async () => {
-    vi.spyOn(api, "DELETE").mockResolvedValue(answer(409, undefined, { detail: "finished" }));
-
-    await expect(cancelAiRun("run-1")).resolves.toBe(false);
-  });
-
-  it("throws for an unknown run", async () => {
-    vi.spyOn(api, "DELETE").mockResolvedValue(answer(404, undefined, { detail: "no AI run" }));
-
-    await expect(cancelAiRun("run-1")).rejects.toBeInstanceOf(AiRunsApiError);
+    await expect(findAiRun("take-a-hike")).rejects.toEqual(new ApiError(500, "boom"));
   });
 });
 

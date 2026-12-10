@@ -6,9 +6,6 @@ fields say; a custom order's own log already has its order, shipment and cancell
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-
-import pytest
 
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.follow_ups import FollowUp, Review, SentOrSkipped
@@ -22,11 +19,6 @@ from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4270000001
 ORDERED = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 def _at(days: float) -> datetime:

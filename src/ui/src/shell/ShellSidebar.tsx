@@ -17,7 +17,7 @@ export function ShellSidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar__brand">
-        <div className="sidebar__mark">
+        <div className="flex-none size-[34px] rounded-sm bg-accent flex items-center justify-center">
           <svg
             width="18"
             height="18"
@@ -32,10 +32,10 @@ export function ShellSidebar({
           </svg>
         </div>
         <div>
-          <div className="sidebar__wordmark">Listings</div>
+          <div className="font-heading text-lg leading-[1.1]">Listings</div>
           {shopName !== null && (
-            <div className="sidebar__shop">
-              <span className="sidebar__dot" aria-hidden="true" />
+            <div className="flex items-center gap-[5px] mt-[2px] text-xs text-ink-soft">
+              <span className="size-[6px] flex-none rounded-pill bg-accent-2" aria-hidden="true" />
               {shopName}
             </div>
           )}
@@ -45,9 +45,11 @@ export function ShellSidebar({
       {children}
 
       {footer !== undefined ? (
-        <div className="sidebar__bottom">{footer}</div>
+        <div className="mt-auto pt-3 border-t border-t-divider phone:flex-[1_1_0] phone:min-w-0 phone:flex phone:m-0 phone:p-0 phone:[border:0] phone-landscape:flex-[0_0_auto]">
+          {footer}
+        </div>
       ) : (
-        <div className="sidebar__bottom">
+        <div className="mt-auto pt-3 border-t border-t-divider phone:flex-[1_1_0] phone:min-w-0 phone:flex phone:m-0 phone:p-0 phone:[border:0] phone-landscape:flex-[0_0_auto]">
           <div className="nav-item nav-item--secondary">
             <svg
               viewBox="0 0 24 24"

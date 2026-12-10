@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
 import { ComparisonView } from "./ComparisonView";
 import { buildComparison } from "./comparison";
-import { sceneSource } from "../../media";
-import type { EtsyListingSnapshot, ListingDetail, PlanDTO, StagePlanDTO } from "../../types";
+import type { EtsyListingSnapshot, PlanDTO, StagePlanDTO } from "../../types";
 import { stagePlan } from "../../test/helpers";
 
 type StageOverrides = Omit<Partial<StagePlanDTO>, "snapshot" | "changes" | "outcome"> & {
@@ -30,42 +30,23 @@ function plan(stagePlans: StagePlanDTO[], etsyListingId: number | null = 1): Pla
   };
 }
 
-function detail(): ListingDetail {
-  return {
-    garment_profile: "comfort-colors-1717",
-    design: { default: "designs/take-a-hike.png" },
-    printify_placement: {},
-    colors: ["black"],
-    brief: "",
-    kind: "stock",
-    kind_locked: false,
-    prices: {},
-    price_overrides: {},
-    pricing_plan: null,
-    etsy: {
-      title: "",
-      description: { lead: "", text: null, ref: null },
-      tags: [],
-      variation_images: null,
-      renewal: null,
-      section: null,
-      shipping_profile: null,
-    },
-    media: [],
-    name: "take-a-hike",
-    modified_at: "2026-09-17T10:00:00Z",
-    status: "dirty",
-    issues: [],
-    field_errors: {},
-    etsy_listing_id: 1698234512,
-    printify_product_id: null,
-    pricing_plan_name: null,
-    resolved_prices: [],
-    gestures: [],
-    description_composed: "",
-  };
-}
+type ViewProps = ComponentProps<typeof ComparisonView>;
 
+/** The view of `stages` for take-a-hike, live as listing 1698234512 unless `props` say otherwise. */
+function show(stages: StagePlanDTO[], props: Partial<Omit<ViewProps, "comparison">> = {}) {
+  const etsyListingId = props.etsyListingId === undefined ? 1698234512 : props.etsyListingId;
+  render(
+    <ComparisonView
+      comparison={buildComparison(plan(stages, etsyListingId))}
+      listing={{ name: "take-a-hike", scene: null }}
+      renderSnapshot={null}
+      previewsWaiting={new Set()}
+      collapsed={false}
+      {...props}
+      etsyListingId={etsyListingId}
+    />,
+  );
+}
 const ETSY_LISTING_SNAPSHOT: EtsyListingSnapshot = {
   live: {
     title: "Old Title",
@@ -88,24 +69,24 @@ const ETSY_LISTING_SNAPSHOT: EtsyListingSnapshot = {
 describe("ComparisonView: an image re-rendered in place", () => {
   it("shows Etsy's image replaced beside this plan's preview of it", () => {
     const ref = "hanging-on-fence:chambray";
-    const p = plan([
-      stage({ stage: "render", will_run: true, reason: "design or template changed" }),
-      stage({
-        stage: "etsy_media",
-        will_run: true,
-        reason: "the media manifest changed",
-        snapshot: {
-          live: [{ rank: 1, ref, image_id: 1, url: "https://etsy.cdn/1.jpg" }],
-          desired: [{ rank: 1, ref, file: ".cache/renders/x/hanging-on-fence/chambray.png" }],
-        },
-        changes: [{ kind: "media", rank: 1, before: ref, after: ref }],
-      }),
-    ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{ name: "x", scene: null }}
-        renderSnapshot={{
+    show(
+      [
+        stage({ stage: "render", will_run: true, reason: "design or template changed" }),
+        stage({
+          stage: "etsy_media",
+          will_run: true,
+          reason: "the media manifest changed",
+          snapshot: {
+            live: [{ rank: 1, ref, image_id: 1, url: "https://etsy.cdn/1.jpg" }],
+            desired: [{ rank: 1, ref, file: ".cache/renders/x/hanging-on-fence/chambray.png" }],
+          },
+          changes: [{ kind: "media", rank: 1, before: ref, after: ref }],
+        }),
+      ],
+      {
+        listing: { name: "x", scene: null },
+        etsyListingId: 1,
+        renderSnapshot: {
           scenes: [
             {
               scene: "hanging-on-fence/chambray",
@@ -116,11 +97,8 @@ describe("ComparisonView: an image re-rendered in place", () => {
               scene_hash: "abc",
             },
           ],
-        }}
-        previewsRendered={new Set()}
-        collapsed={false}
-        etsyListingId={1}
-      />,
+        },
+      },
     );
 
     const [before, after] = screen.getAllByAltText(ref);
@@ -136,27 +114,14 @@ describe("ComparisonView: an image re-rendered in place", () => {
 
 describe("ComparisonView", () => {
   it("shows a single 'Not on Etsy yet' column when the plan has no listing id", () => {
-    const p = plan(
+    show(
       [
         stage({
           stage: "etsy_listing",
           snapshot: { desired: ETSY_LISTING_SNAPSHOT.desired, live: null },
         }),
       ],
-      null,
-    );
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed={false}
-        etsyListingId={null}
-      />,
+      { etsyListingId: null },
     );
 
     expect(screen.getByText("Not on Etsy yet.")).toBeInTheDocument();
@@ -164,26 +129,13 @@ describe("ComparisonView", () => {
   });
 
   it("shows both columns with word-level title changes when there is a listing to compare against", () => {
-    const p = plan([
+    show([
       stage({
         stage: "etsy_listing",
         snapshot: ETSY_LISTING_SNAPSHOT,
         changes: [{ kind: "field", path: "title", before: "Old Title", after: "New Title" }],
       }),
     ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed={false}
-        etsyListingId={1698234512}
-      />,
-    );
 
     expect(screen.getByText("On Etsy now")).toBeInTheDocument();
     expect(screen.getByText("After apply")).toBeInTheDocument();
@@ -191,27 +143,14 @@ describe("ComparisonView", () => {
   });
 
   it("collapses to a single column once applied", () => {
-    const p = plan([stage({ stage: "etsy_listing", snapshot: ETSY_LISTING_SNAPSHOT })]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed
-        etsyListingId={1698234512}
-      />,
-    );
+    show([stage({ stage: "etsy_listing", snapshot: ETSY_LISTING_SNAPSHOT })], { collapsed: true });
 
     expect(screen.getByText("On Etsy now")).toBeInTheDocument();
     expect(screen.queryByText("After apply")).not.toBeInTheDocument();
   });
 
   it("draws one of the listing's own images from under that listing", () => {
-    const p = plan([
+    show([
       stage({
         stage: "etsy_media",
         snapshot: {
@@ -222,24 +161,9 @@ describe("ComparisonView", () => {
         },
       }),
     ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed={false}
-        etsyListingId={1698234512}
-      />,
-    );
 
     expect(
-      document.querySelector(
-        'img[src="/api/listings/take-a-hike/media-files/shots/back.png/file"]',
-      ),
+      document.querySelector('img[src="/api/files/listings/take-a-hike/shots%2Fback.png"]'),
     ).not.toBeNull();
   });
 });
@@ -249,35 +173,28 @@ describe("ComparisonView's drifted fields", () => {
   const LIVE = "First paragraph.\n\nGuaranteed for 30 days.\n\nLast paragraph.";
 
   function renderDrift(collapsed = false) {
-    const p = plan([
-      stage({
-        stage: "etsy_listing",
-        will_run: true,
-        snapshot: {
-          live: { ...ETSY_LISTING_SNAPSHOT.live, description: LIVE },
-          desired: { ...ETSY_LISTING_SNAPSHOT.desired, description: AFTER },
-        },
-        drift: [
-          { path: "description", last_applied: AFTER, live: LIVE },
-          {
-            path: "shipping_profile_id",
-            last_applied: 19283,
-            live: 20011,
-            last_applied_label: "Norway standard",
-            live_label: "Printify default",
+    show(
+      [
+        stage({
+          stage: "etsy_listing",
+          will_run: true,
+          snapshot: {
+            live: { ...ETSY_LISTING_SNAPSHOT.live, description: LIVE },
+            desired: { ...ETSY_LISTING_SNAPSHOT.desired, description: AFTER },
           },
-        ],
-      }),
-    ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{ name: "x", scene: null }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed={collapsed}
-        etsyListingId={1}
-      />,
+          drift: [
+            { path: "description", last_applied: AFTER, live: LIVE },
+            {
+              path: "shipping_profile_id",
+              last_applied: 19283,
+              live: 20011,
+              last_applied_label: "Norway standard",
+              live_label: "Printify default",
+            },
+          ],
+        }),
+      ],
+      { listing: { name: "x", scene: null }, collapsed, etsyListingId: 1 },
     );
   }
 
@@ -325,23 +242,18 @@ describe("ComparisonView's drifted fields", () => {
 describe("ComparisonView's rendered scenes", () => {
   it("asks for the plan's own preview of a scene by the hash the plan computed", () => {
     const sceneHash = "c".repeat(64);
-    const p = plan([
-      stage({
-        stage: "etsy_media",
-        snapshot: {
-          desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }],
-          live: [],
-        },
-      }),
-    ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={{
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: {
+            desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }],
+            live: [],
+          },
+        }),
+      ],
+      {
+        renderSnapshot: {
           scenes: [
             {
               scene: "flat-lay:black",
@@ -352,11 +264,8 @@ describe("ComparisonView's rendered scenes", () => {
               scene_hash: sceneHash,
             },
           ],
-        }}
-        previewsRendered={new Set()}
-        collapsed={false}
-        etsyListingId={1698234512}
-      />,
+        },
+      },
     );
 
     expect(
@@ -365,14 +274,29 @@ describe("ComparisonView's rendered scenes", () => {
       ),
     ).not.toBeNull();
   });
+
+  it("shows a spinner for a scene whose preview the server is still rendering", () => {
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: { desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }], live: [] },
+        }),
+      ],
+      { previewsWaiting: new Set(["flat-lay|black"]) },
+    );
+
+    expect(screen.queryByAltText("flat-lay:black")).toBeNull();
+    expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
+  });
 });
 
 describe("ComparisonView's videos", () => {
   const FEATURED = "common-media/size-guide.mp4";
   const SECOND = "./how-it-fits.mp4";
 
-  function renderVideos(collapsed = false) {
-    const p = plan([
+  function renderVideos() {
+    show([
       stage({
         stage: "etsy_videos",
         group: "etsy_media",
@@ -394,25 +318,12 @@ describe("ComparisonView's videos", () => {
         changes: [{ kind: "field", path: "videos.second", before: "./old.mp4", after: SECOND }],
       }),
     ]);
-    render(
-      <ComparisonView
-        comparison={buildComparison(p)}
-        listing={{
-          name: detail().name,
-          scene: sceneSource(detail().name, detail().design_content_hash),
-        }}
-        renderSnapshot={null}
-        previewsRendered={new Set()}
-        collapsed={collapsed}
-        etsyListingId={1698234512}
-      />,
-    );
   }
 
   function block(side: "On Etsy now" | "After apply"): HTMLElement {
     const dataSide = side === "After apply" ? "after" : "before";
     const label = Array.from(
-      document.querySelectorAll(`.dv-cell[data-side="${dataSide}"] .dv-eyebrow`),
+      document.querySelectorAll(`.dv-cell[data-side="${dataSide}"] .eyebrow`),
     ).find((e) => e.textContent === "Videos");
     return label?.closest(".dv-block") as HTMLElement;
   }
@@ -422,8 +333,8 @@ describe("ComparisonView's videos", () => {
     const after = block("After apply");
     const clips = after.querySelectorAll("video");
     expect(Array.from(clips).map((c) => c.getAttribute("src"))).toEqual([
-      "/api/common-media/size-guide.mp4/file#t=0.5",
-      "/api/listings/take-a-hike/media-files/how-it-fits.mp4/file#t=0.5",
+      "/api/files/common-media/shop/size-guide.mp4#t=0.5",
+      "/api/files/listings/take-a-hike/how-it-fits.mp4#t=0.5",
     ]);
     expect(after).toHaveTextContent("Featured · 2nd");
     expect(after).toHaveTextContent("After 2 images");
@@ -435,7 +346,7 @@ describe("ComparisonView's videos", () => {
     expect(after.querySelectorAll(".dv-thumb__badge--new")).toHaveLength(1);
     expect(after.querySelectorAll(".dv-thumb--new video")[0]).toHaveAttribute(
       "src",
-      "/api/listings/take-a-hike/media-files/how-it-fits.mp4/file#t=0.5",
+      "/api/files/listings/take-a-hike/how-it-fits.mp4#t=0.5",
     );
   });
 

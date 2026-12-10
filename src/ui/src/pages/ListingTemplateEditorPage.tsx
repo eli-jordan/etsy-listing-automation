@@ -1,12 +1,9 @@
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  deleteListingTemplate,
-  getListingTemplate,
-  getListingTemplateDraft,
-} from "../api/listingTemplates";
+import { useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { client, dataOf } from "../api/client";
+import { getListingTemplateDraft, templatePath } from "../api/listingTemplates";
 import { ActionLink } from "../components/ActionLink";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EditableName } from "../components/EditableName";
@@ -17,8 +14,11 @@ import type { ListingDetail, ListingTemplateDetail, ListingTemplateSource } from
 import { EditorHead, ListingEditorShell } from "./ListingEditorPage";
 import { HeadAlert } from "./editor/HeadAlert";
 import { listingTemplateTransport, templateAsListing } from "./editor/listingTemplateDocument";
-import { metaFor } from "./editor/saveMeta";
+import { SaveMeta } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
+import { errorMessage } from "../errors";
+import { queryClient, useEditorDoc } from "../shell/query";
+import { LoadingLine } from "../components/ui/EmptyState";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -42,7 +42,6 @@ function ownerOf(template: ListingTemplateDetail): MediaOwner | null {
 }
 
 interface Loaded {
-  key: string;
   detail: ListingDetail;
   owner: MediaOwner | null;
 }
@@ -56,49 +55,23 @@ export function ListingTemplateEditorPage() {
   const sourceKey = source === null ? null : `${source.kind}:${source.name}`;
   const key = routeName ?? sourceKey;
 
-  // The template as the editor that just named it had it: `/new` to `/:name`
-  // remounts, so it is handed across as `ListingEditorPage` hands its listing.
-  const handed =
-    (useLocation().state as { listingTemplate?: ListingDetail } | null)?.listingTemplate ?? null;
-  const [fetched, setFetched] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState("");
-
-  const matchingFetched = fetched !== null && fetched.key === key ? fetched : null;
-  const initial: Loaded | null =
-    handed !== null && handed.name === routeName
-      ? {
-          key: routeName,
-          detail: handed,
-          owner: { kind: "listing-template", name: routeName },
-        }
-      : matchingFetched;
-
-  useEffect(() => {
-    if (initial !== null || key === null) return;
-    let current = true;
-    const load =
-      routeName !== null
-        ? getListingTemplate(routeName)
-        : getListingTemplateDraft(source as ListingTemplateSource);
-    load
-      .then((loaded) => {
-        if (!current) return;
-        setLoadError("");
-        setFetched({ key, detail: templateAsListing(loaded), owner: ownerOf(loaded) });
-      })
-      .catch((error: unknown) => {
-        if (current) setLoadError(error instanceof Error ? error.message : String(error));
-      });
-    return () => {
-      current = false;
-    };
-    // `source` is rebuilt every render; `key` is what identifies it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, initial]);
+  // `/new` to `/:name` remounts, so the editor seeds the new address as `ListingEditorPage` does.
+  const read = useEditorDoc(
+    ["listing-template-editor", key],
+    async (): Promise<Loaded> => {
+      const loaded = await (routeName !== null
+        ? dataOf(client.GET("/api/listing-templates/{name}", templatePath(routeName)))
+        : getListingTemplateDraft(source as ListingTemplateSource));
+      return { detail: templateAsListing(loaded), owner: ownerOf(loaded) };
+    },
+    key !== null,
+  );
+  const initial = read.data ?? null;
+  const loadError = read.error === null ? "" : errorMessage(read.error);
 
   if (key === null) return <p className="app__status">{HOW_TO}</p>;
   if (loadError) return <p className="app__status">{loadError}</p>;
-  if (initial === null) return <p className="app__status">Loading…</p>;
+  if (initial === null) return <LoadingLine />;
 
   return (
     <ListingTemplateEditor
@@ -106,12 +79,14 @@ export function ListingTemplateEditorPage() {
       initial={initial}
       source={source}
       onBack={() => navigate("/listing-templates")}
-      onNamed={(next, fresh) =>
-        navigate(`/listing-templates/${encodeURIComponent(next)}`, {
-          replace: true,
-          state: { listingTemplate: fresh },
-        })
-      }
+      onNamed={(next, fresh) => {
+        const owner: MediaOwner = { kind: "listing-template", name: next };
+        queryClient.setQueryData<Loaded>(["listing-template-editor", next], {
+          detail: fresh,
+          owner,
+        });
+        navigate(`/listing-templates/${encodeURIComponent(next)}`, { replace: true });
+      }}
     />
   );
 }
@@ -155,7 +130,8 @@ function ListingTemplateEditor({
   function confirmDelete(template: string) {
     setDeleting(false);
     setActionError("");
-    deleteListingTemplate(template)
+    client
+      .DELETE("/api/listing-templates/{name}", templatePath(template))
       // Replace, not push: Back must not return to a template that is gone,
       // and a replace is not held by the unsaved-edits warning -- the seller
       // has just confirmed they are done with it.
@@ -191,7 +167,7 @@ function ListingTemplateEditor({
                 label="Template name"
               />
             }
-            meta={metaFor(save, detail.name || name, "listing-template")}
+            meta={<SaveMeta save={save} name={detail.name || name} subject="listing-template" />}
             actions={
               savedName && (
                 <>
@@ -219,6 +195,7 @@ function ListingTemplateEditor({
         <ConfirmDialog
           title={templateDeleteTitle(savedName)}
           confirmLabel="Delete"
+          danger
           details={TEMPLATE_DELETE_DETAILS}
           onConfirm={() => confirmDelete(savedName)}
           onCancel={() => setDeleting(false)}

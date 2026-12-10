@@ -3,14 +3,19 @@ import {
   getTemplatePositionImpact,
   type TemplatePositionImpact,
 } from "../../api/workspaceSettings";
+import { errorMessage } from "../../errors";
+import { useData } from "../../shell/query";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
-import { AlarmDialog } from "./AlarmDialog";
+import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
 import type { SubmitFailure } from "./backup/backupText";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Impact =
   | { kind: "loading" }
   | { kind: "read"; impact: TemplatePositionImpact }
   | { kind: "failed"; message: string };
+
+const LOADING: Impact = { kind: "loading" };
 
 export function TemplateLimitsDialog({
   saved,
@@ -23,28 +28,24 @@ export function TemplateLimitsDialog({
   onCancel: () => void;
   onSave: () => Promise<SubmitFailure>;
 }) {
-  const [impact, setImpact] = useState<Impact>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const candidate = useRef(toLimits(draft));
+  const [candidate] = useState(() => toLimits(draft));
 
   useEffect(() => keep.current?.focus(), []);
-  useEffect(() => {
-    let active = true;
-    getTemplatePositionImpact(candidate.current).then(
-      (read) => active && setImpact({ kind: "read", impact: read }),
-      (reason: unknown) =>
-        active &&
-        setImpact({
-          kind: "failed",
-          message: reason instanceof Error ? reason.message : "the read failed",
-        }),
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  const impact =
+    useData({
+      queryKey: ["template-position-impact", candidate],
+      queryFn: (): Promise<Impact> =>
+        getTemplatePositionImpact(candidate).then(
+          (read) => ({ kind: "read", impact: read }),
+          (reason: unknown) => ({
+            kind: "failed",
+            message: errorMessage(reason, "the read failed"),
+          }),
+        ),
+    }).data ?? LOADING;
 
   const inference = impact.kind === "read" ? impact.impact.templates_needing_inference : [];
   const changes = ROWS.filter(({ key }) => saved[key] !== draft[key]).map(
@@ -55,7 +56,7 @@ export function TemplateLimitsDialog({
     setBusy(true);
     setError(null);
     const failure = await onSave().catch((reason: unknown) =>
-      reason instanceof Error ? reason.message : "Could not save settings.yaml",
+      errorMessage(reason, "Could not save settings.yaml"),
     );
     if (failure !== null) {
       setError(failure);
@@ -74,8 +75,8 @@ export function TemplateLimitsDialog({
       }
       onCancel={onCancel}
     >
-      <div className="sa-modal__body">
-        <ul className="sp-modal__facts">
+      <div className={DIALOG_BODY}>
+        <ul className={DIALOG_FACTS}>
           <li>
             <strong>{changes.join("; ")}.</strong>
             {inference.length > 0 && (
@@ -91,19 +92,20 @@ export function TemplateLimitsDialog({
             <Outside impact={impact} />
           </li>
         </ul>
-        {error !== null && (
-          <p className="adm-error-text" role="alert">
-            {error}
-          </p>
-        )}
+        {error !== null && <ErrorText>{error}</ErrorText>}
       </div>
-      <div className="sa-modal__foot sd-foot">
-        <button ref={keep} type="button" className="btn btn-ghost" onClick={onCancel}>
+      <div className={DIALOG_FOOT}>
+        <button
+          ref={keep}
+          type="button"
+          className={`btn btn-ghost ${DIALOG_BUTTON}`}
+          onClick={onCancel}
+        >
           Keep current limits
         </button>
         <button
           type="button"
-          className="btn btn-primary"
+          className={`btn btn-primary ${DIALOG_BUTTON}`}
           disabled={busy || impact.kind === "loading"}
           onClick={() => void confirm()}
         >

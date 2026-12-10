@@ -1,7 +1,7 @@
-import { type ReactNode, useRef } from "react";
-import { SheetGrabber } from "../../../phone/SheetGrabber";
+import type { ReactNode } from "react";
+import { Dialog } from "../../../components/ui/Dialog";
 
-/** On a phone, a bottom sheet (phone/admin.css). */
+/** A backup dialog: the caller's own heading names it, and `onDismiss` is null while work runs. */
 export function BackupDialog({
   labelledBy,
   onDismiss,
@@ -11,19 +11,13 @@ export function BackupDialog({
   onDismiss: (() => void) | null;
   children: ReactNode;
 }) {
-  const sheet = useRef<HTMLDivElement>(null);
   return (
-    <div className="bk-scrim">
-      <div
-        ref={sheet}
-        className="bk-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-      >
-        <SheetGrabber sheetRef={sheet} onDismiss={onDismiss} />
-        {children}
-      </div>
-    </div>
+    <Dialog
+      labelledBy={labelledBy}
+      onClose={onDismiss}
+      className="bk-dialog phone:[&_.sheet-grabber]:mb-[calc(-1*var(--space-4))]"
+    >
+      {children}
+    </Dialog>
   );
 }

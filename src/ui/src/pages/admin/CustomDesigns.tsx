@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getProviderBalances, type ProviderBalances } from "../../api/providerBalances";
-import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
+import { useCallback, useEffect, useState } from "react";
+import { client, dataOf } from "../../api/client";
+import type { T3ProjectStatus } from "../../types";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
+import { useData } from "../../shell/query";
 import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
-import "./customDesigns.css";
+import { errorMessage } from "../../errors";
+import { ErrorText } from "../../components/ui/ErrorText";
+import { Tabs } from "../../components/ui/Tabs";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -17,8 +20,9 @@ type CustomDesigns = WorkspaceSettings["custom_designs"];
 type Changes = Record<string, unknown>;
 type Tab = "orders" | "agent";
 
-const failed = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback;
+/** The providers' balances, or `null` when they can't be read. */
+const loadBalances = () =>
+  dataOf(client.GET("/api/admin/settings/provider-balances")).catch(() => null);
 
 function useT3Project() {
   const [state, setState] = useState<T3State>({ kind: "checking" });
@@ -26,13 +30,16 @@ function useT3Project() {
     void work.then(
       (status) => setState({ kind: "shown", status, busy: false }),
       (error: unknown) =>
-        setState({ kind: "failed", message: failed(error, "Could not check the T3 project") }),
+        setState({
+          kind: "failed",
+          message: errorMessage(error, "Could not check the T3 project"),
+        }),
     );
   }, []);
-  useEffect(() => shown(getT3ProjectStatus()), [shown]);
+  useEffect(() => shown(dataOf(client.GET("/api/admin/settings/t3-project"))), [shown]);
   const setUp = () => {
     setState((now) => (now.kind === "shown" ? { ...now, busy: true } : now));
-    shown(setUpT3Project());
+    shown(dataOf(client.POST("/api/admin/settings/t3-project/set-up")));
   };
   return { state, setUp };
 }
@@ -50,48 +57,49 @@ export function CustomDesignsSettings({
 }) {
   const [tab, setTab] = useState<Tab>("orders");
   const t3 = useT3Project();
-  const [balances, setBalances] = useState<ProviderBalances | null>(null);
+  const balances = useData({ queryKey: ["provider-balances"], queryFn: loadBalances }).data ?? null;
   const [choice, setChoice] = useState<ProviderChoice>(() => providerChoiceOf(settings));
   const [now] = useState(() => Date.now());
-  useEffect(() => {
-    getProviderBalances().then(setBalances, () => setBalances(null));
-  }, []);
 
   const agentTone = agentToneOf(t3.state, kittlUnderReserve(choice, balances, now));
 
-  const tabList = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const list = tabList.current;
-    const on = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (list && on && list.scrollWidth > list.clientWidth)
-      list.scrollLeft = on.offsetLeft - list.offsetLeft - 12;
-  }, [tab]);
-
   const errors = Object.entries(fieldErrors).filter(([key]) => key.startsWith("custom_designs"));
   return (
-    <section className="cds" aria-labelledby="settings-custom-designs">
-      <div className="cds-head">
-        <h2 className="cds-head__title" id="settings-custom-designs">
+    <section className="max-w-[1240px] min-w-0" aria-labelledby="settings-custom-designs">
+      <div className="mb-4">
+        <h2
+          className="m-0 mb-[4px] text-xl text-balance phone:text-lg"
+          id="settings-custom-designs"
+        >
           Custom designs
         </h2>
-        <p className="cds-head__lede">
+        <p className="m-0 max-w-[62ch] text-md text-ink-muted">
           How custom orders run. A change applies from the next proof. Buyer messages are set on
           each custom listing.
         </p>
       </div>
-      <div className="line-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
-        <TabButton id="orders" tab={tab} onPick={setTab}>
-          Orders
-        </TabButton>
-        <TabButton id="agent" tab={tab} onPick={setTab}>
-          Design agent
-          {agentTone && (
-            <span className="cds-tab__tone" aria-label={tabToneText(agentTone)} role="img">
-              <ToneIcon tone={agentTone} size={15} />
-            </span>
-          )}
-        </TabButton>
-      </div>
+      <Tabs
+        label="Custom designs"
+        idPrefix="cds"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "orders", label: "Orders" },
+          {
+            id: "agent",
+            label: (
+              <>
+                Design agent
+                {agentTone && (
+                  <span className="inline-flex" aria-label={tabToneText(agentTone)} role="img">
+                    <ToneIcon tone={agentTone} size={15} />
+                  </span>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
       <div
         role="tabpanel"
         id="cds-panel-orders"
@@ -118,9 +126,7 @@ export function CustomDesignsSettings({
         />
       </div>
       {errors.map(([key, message]) => (
-        <p className="adm-error-text" role="alert" key={key}>
-          {message}
-        </p>
+        <ErrorText key={key}>{message}</ErrorText>
       ))}
     </section>
   );
@@ -134,30 +140,4 @@ function agentToneOf(t3: T3State, kittlLow: boolean): Tone | null {
 
 function tabToneText(tone: Tone): string {
   return tone === "bad" ? "Design runs can't start" : "Kittl is under the credits you keep";
-}
-
-function TabButton({
-  id,
-  tab,
-  onPick,
-  children,
-}: {
-  id: Tab;
-  tab: Tab;
-  onPick: (tab: Tab) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`cds-tab-${id}`}
-      aria-controls={`cds-panel-${id}`}
-      aria-selected={id === tab}
-      className="line-tab"
-      onClick={() => onPick(id)}
-    >
-      {children}
-    </button>
-  );
 }

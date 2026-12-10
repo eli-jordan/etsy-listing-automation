@@ -75,11 +75,6 @@ def _run(result: Run | Conflict) -> Run:
 
 
 @pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
 def idle(workspace: Workspace) -> Deployments:
     """Never started: runs queue and nothing executes them."""
     return Deployments(workspace, _context)

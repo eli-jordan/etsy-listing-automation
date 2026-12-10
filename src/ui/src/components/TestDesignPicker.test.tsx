@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
+import { refusal } from "../test/api";
 import type { DesignSummary } from "../types";
 import { TestDesignPicker } from "./TestDesignPicker";
 
@@ -13,7 +15,7 @@ const BUNDLED: DesignSummary[] = [
 afterEach(() => vi.restoreAllMocks());
 
 function renderPicker(designs = BUNDLED, value = "bundled-grid") {
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue(designs);
+  fakeCalibrator().listDesigns.mockResolvedValue(designs);
   const onChange = vi.fn();
   render(<TestDesignPicker value={value} onChange={onChange} />);
   return { onChange };
@@ -52,7 +54,7 @@ describe("TestDesignPicker", () => {
   });
 
   it("uploads a PNG, adds it to the library and selects it", async () => {
-    vi.spyOn(calibrator, "listDesigns").mockResolvedValue(BUNDLED);
+    fakeCalibrator().listDesigns.mockResolvedValue(BUNDLED);
     const uploadSpy = vi.spyOn(calibrator, "uploadDesign").mockResolvedValue({
       id: "my-art",
       label: "my-art",
@@ -63,7 +65,7 @@ describe("TestDesignPicker", () => {
     await screen.findByLabelText("Test design");
 
     const file = new File(["x"], "my-art.png", { type: "image/png" });
-    fireEvent.change(screen.getByLabelText(/Upload a PNG/), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/Upload/), { target: { files: [file] } });
 
     await waitFor(() => expect(uploadSpy).toHaveBeenCalledWith(file));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("my-art"));
@@ -76,19 +78,19 @@ describe("TestDesignPicker", () => {
   });
 
   it("says so when the upload is rejected, rather than failing silently", async () => {
-    vi.spyOn(calibrator, "listDesigns").mockResolvedValue(BUNDLED);
+    fakeCalibrator().listDesigns.mockResolvedValue(BUNDLED);
     vi.spyOn(calibrator, "uploadDesign").mockRejectedValue(new Error("not an image"));
     render(<TestDesignPicker value="bundled-grid" onChange={vi.fn()} />);
     await screen.findByLabelText("Test design");
 
-    fireEvent.change(screen.getByLabelText(/Upload a PNG/), {
+    fireEvent.change(screen.getByLabelText(/Upload/), {
       target: { files: [new File(["x"], "notes.txt")] },
     });
     expect(await screen.findByText("upload failed")).toBeInTheDocument();
   });
 
   it("survives the library failing to load", async () => {
-    vi.spyOn(calibrator, "listDesigns").mockRejectedValue(new Error("network"));
+    fakeCalibrator().listDesigns.mockResolvedValue(refusal(500, "network"));
     render(<TestDesignPicker value="bundled-grid" onChange={vi.fn()} />);
     expect(await screen.findByText("could not load test designs")).toBeInTheDocument();
   });

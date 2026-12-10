@@ -1,15 +1,6 @@
 import { templateDesignPreviewUrl, templatePhotoUrl, templateThumbnailUrl } from "./api/calibrator";
-import {
-  commonMediaFileUrl,
-  commonMediaThumbnailUrl,
-  listingMediaFileUrl,
-  listingMediaThumbnailUrl,
-  listingScenePreviewUrl,
-} from "./api/listings";
-import {
-  listingTemplateMediaFileUrl,
-  listingTemplateMediaThumbnailUrl,
-} from "./api/listingTemplates";
+import { fileUrl, SHOP } from "./api/files";
+import { listingScenePreviewUrl } from "./api/listings";
 import type { MediaEntry, TemplateSummary } from "./types";
 
 /** The domain questions about a `media:` entry (its name, kind, picture and
@@ -114,23 +105,13 @@ function ownerOf(owner: MediaOwner | string | null): MediaOwner | null {
   return typeof owner === "string" ? { kind: "listing", name: owner } : owner;
 }
 
-function ownFilePicture(owner: MediaOwner, name: string, tile: boolean): string {
-  if (owner.kind === "listing-template") {
-    return tile
-      ? listingTemplateMediaThumbnailUrl(owner.name, name)
-      : listingTemplateMediaFileUrl(owner.name, name);
-  }
-  return tile ? listingMediaThumbnailUrl(owner.name, name) : listingMediaFileUrl(owner.name, name);
-}
-
 function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): string {
-  const tile = size === "tile" && mediaKind(ref) === "image";
-  if (isListingLocal(ref)) {
-    if (owner === null) return "";
-    return ownFilePicture(owner, (owner.copies?.[ref] ?? ref).slice(2), tile);
-  }
-  const name = commonMediaPath(ref);
-  return tile ? commonMediaThumbnailUrl(name) : commonMediaFileUrl(name);
+  const thumbnail = size === "tile" && mediaKind(ref) === "image";
+  if (!isListingLocal(ref))
+    return fileUrl("common-media", SHOP, commonMediaPath(ref), { thumbnail });
+  if (owner === null) return "";
+  const scope = owner.kind === "listing" ? "listings" : "listing-templates";
+  return fileUrl(scope, owner.name, (owner.copies?.[ref] ?? ref).slice(2), { thumbnail });
 }
 
 export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {

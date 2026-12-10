@@ -55,14 +55,8 @@ from etsy_listings.core.application.batch_workflow import (
 )
 from etsy_listings.core.application.refusals import (
     AiDraftingBlockedError,
-    BatchMissingError,
-    BatchRowMissingError,
     BatchRowNotReviewableError,
-    BatchRowUploadMissingError,
-    ListingTemplateMissingError,
     NothingToRetryError,
-    StagedRowMissingError,
-    StagingMissingError,
 )
 from etsy_listings.core.batches import (
     Batch,
@@ -75,6 +69,7 @@ from etsy_listings.core.batches import (
     Upload,
 )
 from etsy_listings.core.batches import staging as staging_module
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
@@ -192,7 +187,7 @@ class TestStage:
     def test_an_unknown_listing_template_is_refused_with_nothing_on_disk(
         self, workspace: Workspace, staging: StagingStore
     ) -> None:
-        with pytest.raises(ListingTemplateMissingError):
+        with pytest.raises(MissingError, match="no listing template"):
             stage_upload(staging, "nope", uploads(("a.png", png(1))))
         assert workspace.staging_ids() == []
 
@@ -284,7 +279,7 @@ class TestEditAndCancel:
         self, workspace: Workspace, staging: StagingStore
     ) -> None:
         session = _stage(workspace, staging, ("a.png", png(1)))
-        with pytest.raises(StagedRowMissingError, match="no staged row 'nope'"):
+        with pytest.raises(MissingError, match="no staged row 'nope'"):
             edit_staging(workspace, staging, session.id, StagingEdit(label="New", remove=["nope"]))
         assert read_staging(workspace, staging, session.id).label == session.label
 
@@ -294,13 +289,13 @@ class TestEditAndCancel:
         session = _stage(workspace, staging, ("a.png", png(1)))
         cancel_staging(workspace, staging, session.id)
         assert workspace.staging_ids() == []
-        with pytest.raises(StagingMissingError):
+        with pytest.raises(MissingError, match="no staging session"):
             cancel_staging(workspace, staging, session.id)
 
     def test_an_unknown_or_unusable_session_id_is_refused(
         self, workspace: Workspace, staging: StagingStore
     ) -> None:
-        with pytest.raises(StagingMissingError, match="no staging session '0123abcd'"):
+        with pytest.raises(MissingError, match="no staging session '0123abcd'"):
             read_staging(workspace, staging, "0123abcd")
         with pytest.raises(InvalidNameError):
             read_staging(workspace, staging, "a:b")
@@ -310,7 +305,7 @@ class TestEditAndCancel:
         assert staged_upload(
             workspace, staging, session.id, session.rows[0].id
         ).read_bytes() == png(1)
-        with pytest.raises(StagedRowMissingError):
+        with pytest.raises(MissingError, match="no staged row"):
             staged_upload(workspace, staging, session.id, "nope")
 
 
@@ -412,7 +407,7 @@ class TestConfirm:
         batches: BatchStore,
         queue: BatchQueue,
     ) -> None:
-        with pytest.raises(StagingMissingError):
+        with pytest.raises(MissingError, match="no staging session"):
             _confirm(workspace, staging, batches, "0123abcd", queue)
 
 
@@ -491,11 +486,11 @@ class TestRetry:
         queue: BatchQueue,
     ) -> None:
         batch = _failed_batch(workspace, staging, batches)
-        with pytest.raises(BatchRowMissingError, match="no batch row 'nope'"):
+        with pytest.raises(MissingError, match="no batch row 'nope'"):
             retry_batch_row(
                 workspace, BatchRecords(staging, batches), batch.id, "nope", queue=queue
             )
-        with pytest.raises(BatchMissingError, match="no batch '0123abcd'"):
+        with pytest.raises(MissingError, match="no batch '0123abcd'"):
             retry_batch(workspace, BatchRecords(staging, batches), "0123abcd", queue=queue)
 
     def test_retry_all_creates_failed_rows_then_requeues_failed_ai(
@@ -542,7 +537,7 @@ class TestSteerAndKeep:
 
         assert [row.ai for row in resumed.rows] == ["queued"]
         assert _woken(queue)
-        with pytest.raises(BatchMissingError):
+        with pytest.raises(MissingError, match="no batch"):
             cancel_batch(workspace, batches, "0123abcd", queue=queue)
 
     def test_delete_cancels_its_work_then_removes_only_the_record(
@@ -563,7 +558,7 @@ class TestSteerAndKeep:
         assert _woken(queue)
         assert workspace.listing_file("a").is_file()
         assert workspace.design_file("a").is_file()
-        with pytest.raises(BatchMissingError):
+        with pytest.raises(MissingError, match="no batch"):
             delete_batch(workspace, BatchRecords(staging, batches), batch.id, queue=queue)
 
     def test_delete_stops_a_row_still_drafting(
@@ -618,7 +613,7 @@ class TestSteerAndKeep:
 
         assert (renamed.id, renamed.label) == (batch.id, "Autumn drop")
         assert blank.label == "Autumn drop"
-        with pytest.raises(BatchMissingError):
+        with pytest.raises(MissingError, match="no batch"):
             rename_batch(workspace, batches, "0123abcd", "x")
 
     def test_mark_reviewed_only_where_there_is_a_listing_to_review(
@@ -640,7 +635,7 @@ class TestSteerAndKeep:
         marked = mark_reviewed(workspace, batches, batch.id, row, reviewed=True)
 
         assert marked.rows[0].reviewed
-        with pytest.raises(BatchRowMissingError):
+        with pytest.raises(MissingError, match="no batch row"):
             mark_reviewed(workspace, batches, batch.id, "nope", reviewed=True)
 
     def test_a_never_created_row_shows_its_kept_upload(
@@ -655,9 +650,9 @@ class TestSteerAndKeep:
 
         assert batch_row_upload(workspace, batches, batch.id, row.id).read_bytes() == png(1)
         workspace.batch_upload_file(batch.id, row.sha256).unlink()
-        with pytest.raises(BatchRowUploadMissingError):
+        with pytest.raises(MissingError, match="has no upload kept"):
             batch_row_upload(workspace, batches, batch.id, row.id)
-        with pytest.raises(BatchRowMissingError):
+        with pytest.raises(MissingError, match="no batch row"):
             batch_row_upload(workspace, batches, batch.id, "nope")
 
 
@@ -714,7 +709,7 @@ class TestReads:
     def test_an_unknown_or_unusable_batch_id_is_refused(
         self, workspace: Workspace, batches: BatchStore
     ) -> None:
-        with pytest.raises(BatchMissingError, match="no batch '0123abcd'"):
+        with pytest.raises(MissingError, match="no batch '0123abcd'"):
             read_batch(workspace, batches, "0123abcd")
         with pytest.raises(InvalidNameError):
             read_batch(workspace, batches, "a:b")

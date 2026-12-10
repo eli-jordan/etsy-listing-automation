@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { deleteListing, listListings, patchListing } from "../api/listings";
-import { createRun, currentWorkspaceRun, getRun, isReviewedScope } from "../api/runs";
-import { reviewRunAction } from "./batchDeploy/reviewRunAction";
+import { deleteListing, patchListing } from "../api/listings";
+import { listingsQuery } from "../api/queries";
+import { latestRun, startRun } from "../api/runs";
+import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
+import { Tip } from "../components/ui/Tip";
 import { hasOpenTargets } from "../components/openOn";
-import { STATUS_LABELS, StatusTag } from "../components/StatusTag";
+import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import type { ListingStatus, ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
 import { candidateNames } from "./batchDeploy/batchDeployPresentation";
-import { TERMINAL_PHASES } from "./deploy/runPhases";
-import { lastLoadedListings, rememberLoadedListings } from "./loadedListings";
 import {
   deleteDetails,
   deleteLabel,
@@ -24,9 +25,11 @@ import {
 } from "./listingLifecycle";
 import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/customListings";
 import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
+import { Fab } from "./phoneLists/Fab";
+import { SEARCH, TOOLBAR } from "./phoneLists/styles";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
-import { useRefresh } from "../shell/refresh";
+import { useData } from "../shell/query";
 
 type Filter = "all" | ListingStatus;
 
@@ -57,6 +60,10 @@ function UndoMarkIcon() {
   );
 }
 
+/** Delete, quieter than the other row actions until hovered. */
+const QUIET =
+  "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
+
 function ListingsTable({
   rows,
   orders,
@@ -81,7 +88,7 @@ function ListingsTable({
         {rows.map((row) => (
           <tr key={row.name}>
             <td>
-              <div className="listing-cell">
+              <div className="flex items-center gap-[6px]">
                 <ListingHover listing={row}>
                   <button
                     type="button"
@@ -106,36 +113,34 @@ function ListingsTable({
                 )}
               </div>
             </td>
-            <td className="listing-row__garment">{row.garment_profile}</td>
+            <td className="text-ink-soft text-sm">{row.garment_profile}</td>
             <td>
-              <span className="listings__status">
+              <span className="inline-flex items-center gap-[6px]">
                 <StatusTag status={row.status} />
                 {(row.gestures ?? []).includes("cancel") && (
-                  <span className="status-tag">
+                  <span className={STATUS_TAG}>
                     <button
                       type="button"
-                      className="listings__undo"
+                      className="flex-none border border-divider [background:transparent] px-[6px] py-[3px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:border-ink-45 hover:not-disabled:[background:color-mix(in_srgb,var(--color-text)_8%,transparent)] hover:not-disabled:text-text [&_svg]:block [&_svg]:h-[1.2em] [&_svg]:w-auto"
                       aria-label="Undo mark for delete"
                       onClick={() => onGesture(row, "cancel")}
                     >
                       <UndoMarkIcon />
                     </button>
-                    <span className="status-tag__hint" role="tooltip">
-                      Undo mark for delete
-                    </span>
+                    <Tip className={STATUS_HINT}>Undo mark for delete</Tip>
                   </span>
                 )}
               </span>
             </td>
             <td className="listings__actions">
-              <OrdersLink listing={row.name} count={orders.get(row.name)} />
+              <OrdersLink listing={row.name} count={orders.get(row.name)} className="font-body" />
               {(row.gestures ?? [])
                 .filter((gesture) => gesture !== "cancel")
                 .map((gesture) => (
                   <button
                     key={gesture}
                     type="button"
-                    className={gesture === "delete" ? "listings__quiet" : "btn btn-ghost"}
+                    className={gesture === "delete" ? QUIET : "btn btn-ghost"}
                     onClick={() => onGesture(row, gesture)}
                   >
                     {gestureLabel(row, gesture)}
@@ -217,11 +222,43 @@ function useListFilters(isPhone: boolean) {
   return { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery };
 }
 
+interface Loaded {
+  dataUpdatedAt: number;
+  errorUpdatedAt: number;
+  error: Error | null;
+}
+
+/** The newest of an action's failure and the list's last load: a load that lands after a
+ * failure clears it, since the fresh list answers it. */
+function statusNow(failure: { text: string; at: number }, loaded: Loaded): string {
+  if (failure.at > loaded.dataUpdatedAt && failure.at > loaded.errorUpdatedAt) return failure.text;
+  return loaded.error ? "failed to load listings" : "";
+}
+
+type WorkspaceRun = Awaited<ReturnType<typeof latestRun>>;
+
+const loadWorkspaceRun = () => latestRun({ scope: "workspace" }).catch(() => null);
+
+/** While a plan of every listing runs, the rows show its progress. */
+const pollWhileRunning = (run: WorkspaceRun | undefined) => (run && !run.finished ? 500 : false);
+
 export function ListingsPage() {
-  const [listings, setListings] = useState<ListingSummary[] | null>(lastLoadedListings);
-  const [workspaceRun, setWorkspaceRun] =
-    useState<Awaited<ReturnType<typeof currentWorkspaceRun>>>(null);
-  const [status, setStatus] = useState("");
+  const [failure, setFailure] = useState({ text: "", at: 0 });
+  const setStatus = useCallback((text: string) => setFailure({ text, at: Date.now() }), []);
+  const run = useData({
+    queryKey: ["workspace-run"],
+    queryFn: loadWorkspaceRun,
+    meta: { refresh: "page" },
+    refetchInterval: (query) => pollWhileRunning(query.state.data),
+  });
+  const workspaceRun = run.data ?? null;
+  const loaded = useData({
+    ...listingsQuery,
+    meta: { refresh: "page" },
+    refetchInterval: pollWhileRunning(run.data),
+  });
+  const listings = loaded.data ?? null;
+  const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
   const { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery } =
     useListFilters(isPhone);
@@ -232,41 +269,21 @@ export function ListingsPage() {
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
 
+  const { refetch: reloadListings } = loaded;
+  const { refetch: reloadRun } = run;
   const refresh = useCallback(
-    () =>
-      Promise.all([
-        listListings()
-          .then((loaded) => {
-            rememberLoadedListings(loaded);
-            setListings(loaded);
-            setStatus("");
-          })
-          .catch(() => setStatus("failed to load listings")),
-        currentWorkspaceRun()
-          .then(setWorkspaceRun)
-          .catch(() => setWorkspaceRun(null)),
-      ]),
-    [],
+    () => Promise.all([reloadListings(), reloadRun()]),
+    [reloadListings, reloadRun],
   );
 
   const startBatchPlan = useCallback(async () => {
     setStatus("");
     try {
-      const result = await createRun({ kind: "plan", scope: "workspace", publish: false });
-      if (result.kind === "created") {
-        navigate(`/listings/deploy/${encodeURIComponent(result.run.id)}`);
-        return;
-      }
-      const conflict = await getRun(result.activeRun);
-      if (isReviewedScope(conflict)) {
-        navigate(`/listings/deploy/${encodeURIComponent(conflict.id)}`);
-      } else {
-        setStatus("A listing deploy is already running. Open that listing to follow it.");
-      }
+      navigate(runReviewUrl(await startRun({ kind: "plan", scope: "workspace", publish: false })));
     } catch {
       setStatus("could not start a workspace plan");
     }
-  }, [navigate]);
+  }, [navigate, setStatus]);
 
   const workspaceAction = useMemo(() => reviewRunAction(workspaceRun), [workspaceRun]);
 
@@ -283,7 +300,7 @@ export function ListingsPage() {
         setStatus(`could not ${GESTURE_LABELS[gesture].toLowerCase()} ${row.name}`);
       }
     },
-    [refresh],
+    [refresh, setStatus],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -296,18 +313,7 @@ export function ListingsPage() {
     } catch {
       setStatus(`could not delete ${name}`);
     }
-  }, [pendingDelete, refresh]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  useRefresh(refresh);
-
-  useEffect(() => {
-    if (workspaceRun === null || TERMINAL_PHASES.has(workspaceRun.phase)) return;
-    const interval = window.setInterval(refresh, 500);
-    return () => window.clearInterval(interval);
-  }, [refresh, workspaceRun]);
+  }, [pendingDelete, refresh, setStatus]);
 
   const rows = useMemo(
     () =>
@@ -320,39 +326,41 @@ export function ListingsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="page-head__title">Listings</h1>
-        {listings !== null && <span className="page-head__meta">{rows.length} shown</span>}
-        <div className="page-head__actions">
-          {workspaceAction !== null && workspaceRun !== null && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => navigate(`/listings/deploy/${encodeURIComponent(workspaceRun.id)}`)}
-            >
-              {workspaceAction.prefix} · {workspaceAction.label} →
-            </button>
-          )}
-          <BatchCandidateControl
-            names={candidateNames(listings ?? [])}
-            onDeploy={() => void startBatchPlan()}
-          />
-          {/* The editor's design switch picks one design file or designed per order. */}
-          {!floatingNew && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate("/listings/new")}
-            >
-              + New listing
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHead
+        title="Listings"
+        {...(listings === null ? {} : { meta: `${rows.length} shown` })}
+        actions={
+          <>
+            {workspaceAction !== null && workspaceRun !== null && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate(runReviewUrl(workspaceRun.id))}
+              >
+                {workspaceAction.prefix} · {workspaceAction.label} →
+              </button>
+            )}
+            <BatchCandidateControl
+              names={candidateNames(listings ?? [])}
+              onDeploy={() => void startBatchPlan()}
+            />
+            {/* The editor's design switch picks one design file or designed per order. */}
+            {!floatingNew && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate("/listings/new")}
+              >
+                + New listing
+              </button>
+            )}
+          </>
+        }
+      />
 
-      <div className="toolbar">
+      <div className={TOOLBAR}>
         <input
-          className="input toolbar__search"
+          className={SEARCH}
           type="text"
           placeholder="Search listings…"
           value={query}
@@ -393,24 +401,18 @@ export function ListingsPage() {
       )}
 
       {listings !== null && rows.length === 0 && !status && (
-        <p className="text-muted">No listings match.</p>
+        <p className="text-ink-soft">No listings match.</p>
       )}
 
       {floatingNew && (
-        <button
-          type="button"
-          className={fabHidden ? "m-fab m-fab--hidden" : "m-fab"}
-          aria-label="New listing"
-          onClick={() => navigate("/listings/new")}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        <Fab label="New listing" hidden={fabHidden} onClick={() => navigate("/listings/new")} />
       )}
 
       {pendingDelete !== null && (
         <ConfirmDialog
           title={deleteTitle(pendingDelete)}
           confirmLabel={deleteLabel(pendingDelete)}
+          danger
           details={deleteDetails(pendingDelete)}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setPendingDelete(null)}

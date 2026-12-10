@@ -8,12 +8,12 @@ from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.ai.readiness import (
     ProviderFactory,
     current_providers,
-    default_ai_providers,
     has_design,
     unready_reason,
 )
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry, Conflict, Deploying
 from etsy_listings.core.application.ai.runner import AiRunner
+from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.application.dependencies import (
     MarketClientFactory,
     default_market_client,
@@ -39,7 +39,7 @@ class AiCoordinator:
         *,
         proposals: ProposalStore,
         batches: BatchStore,
-        providers: ProviderFactory = default_ai_providers,
+        providers: ProviderFactory = t3_providers,
         market_client: MarketClientFactory = default_market_client,
         gate: JobGate | None = None,
     ) -> None:

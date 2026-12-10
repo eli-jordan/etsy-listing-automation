@@ -1,10 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import {
-  CalibratorApiError,
-  getTemplateConfig,
-  saveTemplateConfig,
-  TemplateConflictError,
-} from "../api/calibrator";
+import { ApiError } from "../api/client";
+import { getTemplateConfig, saveTemplateConfig } from "../api/calibrator";
 import {
   cancelPreparation,
   getPreparation,
@@ -14,16 +10,10 @@ import {
   type Preparation,
   type PreparationJob,
 } from "../api/preparation";
+import type { SaveStatus } from "../components/ui/SaveState";
 import type { TemplateConfigState } from "../types";
 import { WriteLoop, WRITTEN, type Settled } from "./writeLoop";
 import { usePreparation } from "./usePreparation";
-
-export type TemplateSaveState =
-  | { kind: "idle" }
-  | { kind: "saving" }
-  | { kind: "saved"; savedAt: number }
-  | { kind: "failed"; message: string }
-  | { kind: "conflict"; message: string };
 
 export type TemplateLoad = "none" | "loading" | "ready" | "error";
 
@@ -36,7 +26,7 @@ export interface TemplateSession {
   config: TemplateConfigState | null;
   saved: TemplateConfigState | null;
   dirty: boolean;
-  save: TemplateSaveState;
+  save: SaveStatus;
   maskEdits: MaskEdit[];
   calibrationRevision: string;
   calibrationLabels: string[];
@@ -89,7 +79,7 @@ interface Opening {
   previewLabels: string[];
   relabelled: string[];
   maskEdits: MaskEdit[];
-  save: TemplateSaveState;
+  save: SaveStatus;
   previewPending: boolean;
   loop: WriteLoop<SaveWanted>;
   dueWhileHeld: boolean;
@@ -106,7 +96,7 @@ interface View {
   config: TemplateConfigState | null;
   saved: TemplateConfigState | null;
   dirty: boolean;
-  save: TemplateSaveState;
+  save: SaveStatus;
   maskEdits: MaskEdit[];
   calibrationRevision: string;
   calibrationLabels: string[];
@@ -122,14 +112,16 @@ interface Connections {
   onCatalogChanged: (() => void) | undefined;
 }
 
-const IDLE: TemplateSaveState = { kind: "idle" };
-const SAVING: TemplateSaveState = { kind: "saving" };
+const IDLE: SaveStatus = { kind: "idle" };
+const SAVING: SaveStatus = { kind: "saving" };
 const NO_EDITS: MaskEdit[] = [];
 const NO_LABELS: string[] = [];
 
-function saveFailure(e: unknown): Extract<TemplateSaveState, { message: string }> {
-  if (e instanceof TemplateConflictError) return { kind: "conflict", message: e.message };
-  return { kind: "failed", message: e instanceof Error ? e.message : "Save failed" };
+function saveFailure(e: unknown): Extract<SaveStatus, { kind: "error" | "conflict" }> {
+  // A 409 or 412: the template changed elsewhere, so reload before saving.
+  if (e instanceof ApiError && (e.status === 409 || e.status === 412))
+    return { kind: "conflict", message: e.message };
+  return { kind: "error", message: e instanceof Error ? e.message : "Save failed" };
 }
 
 function isDirty(doc: Opening): boolean {
@@ -140,7 +132,7 @@ function isDirty(doc: Opening): boolean {
   );
 }
 
-function shownSave(doc: Opening): TemplateSaveState {
+function shownSave(doc: Opening): SaveStatus {
   const waiting = doc.loop.armed || doc.dueWhileHeld;
   const labelled = doc.draft !== null && doc.saved !== null && !sameLabels(doc.draft, doc.saved);
   const settled = doc.save.kind === "idle" || doc.save.kind === "saved";
@@ -347,7 +339,7 @@ class Session {
         (e: unknown) => {
           if (this.doc !== doc) return;
           doc.load = "error";
-          doc.loadError = e instanceof CalibratorApiError ? e.message : null;
+          doc.loadError = e instanceof Error ? e.message : null;
           this.emit();
         },
       );

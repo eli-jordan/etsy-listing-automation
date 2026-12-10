@@ -1,10 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import * as batchesApi from "../api/batches";
-import * as templatesApi from "../api/listingTemplates";
+import { fakeListingTemplates } from "../test/listingTemplates";
 import type { ListingTemplateSummary } from "../types";
 import { NewBatchPage } from "./NewBatchPage";
+import { renderAt } from "../test/router";
+import { type FakeBatches, fakeBatches, stagingRefusal } from "../test/batches";
+import { fakeApi, refusal } from "../test/api";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function card(name: string, garment: string, minimum: number): ListingTemplateSummary {
   return {
@@ -19,14 +27,10 @@ function card(name: string, garment: string, minimum: number): ListingTemplateSu
 }
 
 function renderPage(url = "/batches/new") {
-  return render(
-    <MemoryRouter initialEntries={[url]}>
-      <Routes>
-        <Route path="/batches/new" element={<NewBatchPage />} />
-        <Route path="/batches/staging/:id" element={<p>staging page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(url, {
+    "/batches/new": <NewBatchPage />,
+    "/batches/staging/:id": <p>staging page</p>,
+  });
 }
 
 const png = () => new File(["x"], "Night Hike.png", { type: "image/png" });
@@ -35,7 +39,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("NewBatchPage", () => {
   it("preselects ?template= and takes the size hint from its garment (UI doc §4)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
       card("everyday-tee", "Bella + Canvas 3001", 3000),
     ]);
@@ -54,7 +58,7 @@ describe("NewBatchPage", () => {
   });
 
   it("stages dropped files with the chosen template and opens the review", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
     const stage = vi
@@ -71,14 +75,14 @@ describe("NewBatchPage", () => {
   });
 
   it("shows a refusal with its remedy and stays on the page", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
-    vi.spyOn(batchesApi, "stageDesigns").mockRejectedValue(
-      new batchesApi.StagingRefused({
-        message: "They hold 31 different PNG designs, and a batch takes at most 25.",
-        remedy: "Split them into smaller batches. Nothing was uploaded or changed.",
-      }),
+    fakeApi().on("POST", "/api/staging", () =>
+      stagingRefusal(
+        "They hold 31 different PNG designs, and a batch takes at most 25.",
+        "Split them into smaller batches. Nothing was uploaded or changed.",
+      ),
     );
     renderPage();
     await screen.findByRole("radio", { name: /heavyweight-tee/ });
@@ -97,7 +101,7 @@ describe("NewBatchPage", () => {
   it("shows a refusal handed over by a card drop, with that template chosen", async () => {
     /* UI doc, closed question 2: a refused drop on a template card lands
        here with the template preselected and the refusal shown. */
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
       card("everyday-tee", "Bella + Canvas 3001", 3000),
     ]);
@@ -134,10 +138,10 @@ describe("NewBatchPage", () => {
   });
 
   it("says any other failure as a page error", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([
       card("heavyweight-tee", "Comfort Colors 1717", 3402),
     ]);
-    vi.spyOn(batchesApi, "stageDesigns").mockRejectedValue(new Error("server down"));
+    fakeApi().on("POST", "/api/staging", () => refusal(500, "server down"));
     renderPage();
     await screen.findByRole("radio", { name: /heavyweight-tee/ });
 
@@ -147,7 +151,7 @@ describe("NewBatchPage", () => {
   });
 
   it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     renderPage();
 
     expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
@@ -157,7 +161,7 @@ describe("NewBatchPage", () => {
   });
 
   it("explains how to make a template when there are none", async () => {
-    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     renderPage();
 
     expect(await screen.findByText(/There are no listing templates yet/)).toBeInTheDocument();
@@ -180,14 +184,10 @@ function aBatch(over: Partial<batchesApi.BatchDetail> = {}): batchesApi.BatchDet
 }
 
 function renderAdd() {
-  return render(
-    <MemoryRouter initialEntries={["/batches/b1/add"]}>
-      <Routes>
-        <Route path="/batches/:id/add" element={<NewBatchPage />} />
-        <Route path="/batches/staging/:id" element={<StagingId />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/batches/b1/add", {
+    "/batches/:id/add": <NewBatchPage />,
+    "/batches/staging/:id": <StagingId />,
+  });
 }
 
 function StagingId() {
@@ -196,8 +196,8 @@ function StagingId() {
 
 describe("NewBatchPage adding to a batch", () => {
   it("names the batch and its template, offers no picker, and stages into the batch", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch());
-    const listTemplates = vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    batches.getBatch.mockResolvedValue(aBatch());
+    const listTemplates = fakeListingTemplates().listListingTemplates.mockResolvedValue([]);
     const stage = vi
       .spyOn(batchesApi, "stageIntoBatch")
       .mockResolvedValue({ id: "add1" } as batchesApi.StagingDetail);
@@ -223,13 +223,12 @@ describe("NewBatchPage adding to a batch", () => {
   });
 
   it("shows a refusal as a new batch does", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch());
-    vi.spyOn(batchesApi, "stageIntoBatch").mockRejectedValue(
-      new batchesApi.StagingRefused({
-        message:
-          "This upload has 31 PNGs. A batch takes up to 25 at a time: choose 25 now and add the rest after.",
-        remedy: "Nothing was uploaded or changed.",
-      }),
+    batches.getBatch.mockResolvedValue(aBatch());
+    fakeApi().on("POST", "/api/batches/{batch_id}/staging", () =>
+      stagingRefusal(
+        "This upload has 31 PNGs. A batch takes up to 25 at a time: choose 25 now and add the rest after.",
+        "Nothing was uploaded or changed.",
+      ),
     );
     renderAdd();
     await screen.findByRole("heading", { name: "Add designs" });
@@ -243,7 +242,7 @@ describe("NewBatchPage adding to a batch", () => {
   });
 
   it("opens the batch's unfinished add rather than staging a second", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch({ pending_add: "add0" }));
+    batches.getBatch.mockResolvedValue(aBatch({ pending_add: "add0" }));
     const stage = vi.spyOn(batchesApi, "stageIntoBatch");
     renderAdd();
 

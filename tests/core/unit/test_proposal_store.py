@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
 from etsy_listings.core.ai import proposals
 from etsy_listings.core.ai.proposals import (
@@ -56,11 +57,6 @@ def _snapshot() -> SeoProposalSnapshot:
         design={"default": "designs/take-a-hike.png"},
         design_content_hash="3f1c",
     )
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture
@@ -302,17 +298,17 @@ def test_a_resolution_cannot_bring_back_a_proposal_another_store_removed(
     _put(store)
     engine_store = ProposalStore(workspace)
     removing = threading.Thread(target=engine_store.remove, args=("take-a-hike",))
-    real_write = proposals.write_json_atomic
+    real_write = proposals.write_model
     hooked = {"fired": False}
 
-    def write_after_starting_the_remove(path: Path, document: object) -> None:
+    def write_after_starting_the_remove(path: Path, record: BaseModel, *, by_alias: bool) -> None:
         if not hooked["fired"]:
             hooked["fired"] = True
             removing.start()
             removing.join(timeout=0.5)  # time to finish, if nothing holds it back
-        real_write(path, document)
+        real_write(path, record, by_alias=by_alias)
 
-    monkeypatch.setattr(proposals, "write_json_atomic", write_after_starting_the_remove)
+    monkeypatch.setattr(proposals, "write_model", write_after_starting_the_remove)
 
     store.resolve("take-a-hike", generated_at=GENERATED, title="accepted")
     removing.join(timeout=10)

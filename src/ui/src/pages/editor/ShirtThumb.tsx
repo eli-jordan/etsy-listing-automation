@@ -8,7 +8,7 @@ const EDGE_ON_A_LIGHT_CARD = { stroke: "#000", strokeOpacity: "0.14", strokeWidt
 export function ShirtThumb({
   cloth,
   artwork,
-  className = "shirt-thumb",
+  className = "block w-[76px] h-auto phone:[.design-strip_&]:w-[52px]",
 }: {
   cloth: string;
   artwork: string | null;

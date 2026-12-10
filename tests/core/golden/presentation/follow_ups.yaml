@@ -1,0 +1,707 @@
+not shipped:
+  standing: waiting_to_ship
+  label: Waiting to ship
+  next: Printify ships it
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: todo
+    note: Not shipped yet
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+not shipped with a ship-by date:
+  standing: waiting_to_ship
+  label: Waiting to ship
+  next: Printify ships it by 23 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: todo
+    note: Not shipped yet
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+shipped:
+  standing: due
+  label: Send shipped note
+  next: Shipped 23 Nov
+  due: shipped
+  due_since: '2026-11-23T09:00:00Z'
+  steps:
+  - kind: shipped
+    state: now
+    note: Shipped
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+on the way:
+  standing: on_the_way
+  label: On the way
+  next: Shipped 23 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+arrived before the shipped message:
+  standing: check_in_scheduled
+  label: Delivered
+  next: Check-in goes out 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Arrived first
+    skipped: arrived_first
+  - kind: delivered
+    state: todo
+    note: From
+    at: '2026-11-28T09:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+delivered, check-in scheduled:
+  standing: check_in_scheduled
+  label: Delivered
+  next: Check-in goes out 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: todo
+    note: From
+    at: '2026-11-28T09:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+delivered, check-in due:
+  standing: due
+  label: Send check-in
+  next: Delivered 27 Nov
+  due: delivered
+  due_since: '2026-11-28T09:00:00Z'
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: now
+    note: Delivered
+    at: '2026-11-27T09:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+check-in set to send at once:
+  standing: due
+  label: Send check-in
+  next: Delivered 27 Nov
+  due: delivered
+  due_since: '2026-11-27T09:00:00Z'
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Arrived first
+    skipped: arrived_first
+  - kind: delivered
+    state: now
+    note: Delivered
+    at: '2026-11-27T09:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+waiting for a reply:
+  standing: waiting_for_reply
+  label: Waiting for a reply
+  next: Check-in sent 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  can_prepare_review_request: true
+  group: waiting
+  tone: neutral
+  reply_action: null
+no reply:
+  standing: no_reply
+  label: No reply
+  next: No reply to the check-in
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: done
+  tone: neutral
+  reply_action: null
+a reply being read:
+  standing: reading
+  label: Reading reply
+  next: Reading Sam's reply
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: busy
+  reply_action: null
+a reply the reader couldn't read:
+  standing: reply_to_read
+  label: Read Sam's reply
+  next: “Love it!”
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: read
+a long reply the reader couldn't read:
+  standing: reply_to_read
+  label: Read Sam's reply
+  next: “x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x…”
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: read
+a happy reply:
+  standing: due
+  label: Ask for a review
+  next: Sam is happy and hasn't reviewed yet
+  due: review-request
+  due_since: '2026-11-28T16:00:00Z'
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: now
+    note: They're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+a review request prepared early:
+  standing: due
+  label: Ask for a review
+  next: Check-in sent 28 Nov
+  due: review-request
+  due_since: '2026-11-29T11:00:00Z'
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: now
+    note: Prepared by you
+  group: needs_you
+  tone: accent
+  reply_action: null
+a reply read as unhappy:
+  standing: closed
+  label: Closed
+  next: Sam's reply isn't happy
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: skipped
+    note: Not happy
+    skipped: not_happy
+  group: done
+  tone: neutral
+  reply_action: null
+a reply read as question:
+  standing: closed
+  label: Closed
+  next: Sam's reply asks something
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: skipped
+    note: Not happy
+    skipped: not_happy
+  group: done
+  tone: neutral
+  reply_action: null
+a reply read as unclear:
+  standing: closed
+  label: Closed
+  next: Sam's reply doesn't read as happy
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: skipped
+    note: Not happy
+    skipped: not_happy
+  group: done
+  tone: neutral
+  reply_action: null
+a closed order whose buyer writes happily again:
+  standing: due
+  label: Ask for a review
+  next: Sam is happy and hasn't reviewed yet
+  due: review-request
+  due_since: '2026-11-28T18:00:00Z'
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: now
+    note: They're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+a handled reply:
+  standing: handled
+  label: Handled
+  next: You answered Sam's reply
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: done
+  tone: ok
+  reply_action: null
+a handled reply the buyer writes after:
+  standing: reading
+  label: Reading reply
+  next: Reading Sam's reply
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: busy
+  reply_action: null
+review requested:
+  standing: review_requested
+  label: Review requested
+  next: Review request sent 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: done
+    note: Sent
+    at: '2026-11-28T16:00:00Z'
+  group: done
+  tone: ok
+  reply_action: null
+already reviewed:
+  standing: reviewed
+  label: Reviewed
+  next: Left 5 stars on 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: done
+    note: ★★★★★
+  group: done
+  tone: ok
+  reply_action: null
+reviewed before any reply:
+  standing: reviewed
+  label: Reviewed
+  next: Left 5 stars on 28 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: done
+    note: ★★★★★
+  group: done
+  tone: ok
+  reply_action: null
+reviewed before the check-in:
+  standing: reviewed
+  label: Reviewed
+  next: Left 4 stars on 27 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Arrived first
+    skipped: arrived_first
+  - kind: delivered
+    state: skipped
+    note: Reviewed first
+    skipped: reviewed_first
+  - kind: review-request
+    state: done
+    note: ★★★★
+  group: done
+  tone: ok
+  reply_action: null
+the shipped message turned off:
+  standing: on_the_way
+  label: On the way
+  next: Shipped 23 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: skipped
+    note: 'Off'
+    skipped: 'off'
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+the review request turned off:
+  standing: happy
+  label: Happy
+  next: Sam is happy
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: skipped
+    note: 'Off'
+    skipped: 'off'
+  group: done
+  tone: ok
+  reply_action: null
+skipped as too late:
+  standing: on_the_way
+  label: On the way
+  next: Shipped 23 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Too late to send
+    skipped: late
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+skipped by the seller:
+  standing: on_the_way
+  label: On the way
+  next: Shipped 23 Nov
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Skipped
+    skipped: seller
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: waiting
+  tone: neutral
+  reply_action: null
+never reported delivered:
+  standing: no_delivery
+  label: No delivery reported
+  next: No delivery reported in 45 days
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: done
+  tone: neutral
+  reply_action: null
+delivered with no shipped message, check-in due:
+  standing: due
+  label: Send check-in
+  next: Delivered 27 Nov
+  due: delivered
+  due_since: '2026-11-28T09:00:00Z'
+  steps:
+  - kind: shipped
+    state: skipped
+    note: Arrived first
+    skipped: arrived_first
+  - kind: delivered
+    state: now
+    note: Delivered
+    at: '2026-11-27T09:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: null
+cancelled before shipping:
+  standing: cancelled
+  label: Cancelled
+  next: Cancelled on Etsy
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: todo
+    note: Not shipped yet
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: done
+  tone: neutral
+  reply_action: null
+cancelled after shipping:
+  standing: cancelled
+  label: Cancelled
+  next: Cancelled on Etsy
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: now
+    note: Shipped
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: todo
+    note: After delivery
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: done
+  tone: neutral
+  reply_action: null
+a buyer named with an s:
+  standing: reply_to_read
+  label: Read James' reply
+  next: “Love it!”
+  due: null
+  due_since: null
+  steps:
+  - kind: shipped
+    state: done
+    note: Sent
+    at: '2026-11-23T09:00:00Z'
+  - kind: delivered
+    state: done
+    note: Sent
+    at: '2026-11-28T11:00:00Z'
+  - kind: review-request
+    state: todo
+    note: If they're happy
+  group: needs_you
+  tone: accent
+  reply_action: read

@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowStep } from "../../../types";
 import { AiWorkflowIndicator } from "./AiWorkflowIndicator";
+import { onPhone } from "../../../test/touch";
 
 /** The page head's three nodes (docs/features/market-seo-20260924/interactions.md,
  * section 1). What a seller reads from it: which stage is running, which one
@@ -189,9 +190,7 @@ describe("once every step is done or skipped", () => {
   });
 
   it("hides at once, with no fade, for a seller who asked for less motion", () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(prefers-reduced-motion: reduce)",
-    }));
+    onPhone({ phone: false, reducedMotion: true });
     const { container } = finish(steps("done", "done", "done"));
 
     act(() => vi.advanceTimersByTime(3999));

@@ -106,7 +106,7 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     assert _actions(client, receipt) == ["approve", "cancel"]
     assert store.require(receipt).items[0].listing == STOCK_LISTING
 
-    order = client.get(f"/api/follow-ups/{receipt}").json()
+    order = client.get(f"/api/orders/{receipt}").json()["follow_up"]
     assert order["group"] == "needs_you"
     assert order["printify_approval_url"].startswith(
         f"https://printify.com/app/store/{PRINTIFY_SHOP}/"
@@ -120,7 +120,7 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     _do(client, receipt, "approve")
     assert _actions(client, receipt) == ["ship", "cancel"]
     assert _controls(client, receipt)["follow_up"]["label"] == "Waiting to ship"
-    assert client.get(f"/api/follow-ups/{receipt}").json()["printify_approval_url"] is None
+    assert client.get(f"/api/orders/{receipt}").json()["follow_up"]["printify_approval_url"] is None
 
     shipped = _do(client, receipt, "ship")
     assert shipped["ran"] == ["printify_orders", "etsy_receipts", "follow_ups"]
@@ -207,7 +207,7 @@ def test_a_custom_order_is_approved_in_printify_and_ships_through_the_app(
 
 def _place_on_hold(client: TestClient, workspace: Workspace, receipt: int) -> None:
     """What the print-file job's step 4 does, without making a print file."""
-    clients: ClientFactories = client.app.state.clients  # type: ignore[attr-defined]  # -- Starlette's untyped state
+    clients: ClientFactories = client.app.state.services.clients  # type: ignore[attr-defined]  # -- Starlette's untyped state
     printify = clients.printify_orders(workspace)
     assert isinstance(printify, StoredPrintifyOrderClient)
     item = OrderLineItem(id="li-1", blueprint_id=1, print_provider_id=1, variant_id=1)

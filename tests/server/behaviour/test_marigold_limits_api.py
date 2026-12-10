@@ -61,7 +61,7 @@ def test_impact_names_positioned_templates_only_when_the_limits_widen(workspace:
 def _save(client: TestClient, limits: dict[str, object]) -> None:
     revision = client.get(SETTINGS).json()["revision"]
     response = client.patch(
-        SETTINGS, json={"revision": revision, "changes": {"template_positions": limits}}
+        SETTINGS, json={"template_positions": limits}, headers={"If-Match": revision}
     )
     assert response.status_code == 200, response.text
 
@@ -69,7 +69,7 @@ def _save(client: TestClient, limits: dict[str, object]) -> None:
 def _queued(app) -> list[tuple[str, str]]:
     return [
         (job.template, job.kind)
-        for job in app.state.preparations.list_jobs()
+        for job in app.state.services.preparations.list_jobs()
         if job.phase == "queued"
     ]
 
@@ -121,6 +121,5 @@ def test_impact_refuses_cleanly_when_settings_do_not_load(workspace: Workspace):
 
     assert refused.status_code == 422, refused.text
     body = refused.json()
-    assert body["kind"] == "invalid"
-    assert "settings.yaml" in body["message"]
-    assert "template_positions.rotation" in body["message"]
+    assert "settings.yaml" in body["detail"]
+    assert "template_positions.rotation" in body["detail"]

@@ -15,12 +15,12 @@ from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.orders import fulfilment
 from etsy_listings.core.application.orders.fulfilment import (
-    PrintFileNotBlockedError,
     make_print_file,
     make_print_files,
     print_anyway,
     supply_print_file,
 )
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.imaging.checks import NOT_TRANSPARENT, print_gate_problems
 from etsy_listings.core.imaging.realesrgan import UpscaleError
 from etsy_listings.core.orders import OrderStore, transitions
@@ -29,7 +29,6 @@ from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing
 from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, approved_order, key_design
 
@@ -52,10 +51,7 @@ class FakeUpscaler:
             image.resize((image.width * 2, image.height * 2)).save(target)
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 @pytest.fixture
@@ -336,7 +332,7 @@ def test_a_supplied_print_file_that_fails_blocks_the_order_again_with_its_checks
 def test_a_print_file_can_be_supplied_only_while_the_order_is_blocked_on_it(
     store: OrderStore,
 ) -> None:
-    with pytest.raises(PrintFileNotBlockedError):
+    with pytest.raises(ConflictError, match="not blocked on its print file"):
         supply_print_file(store.workspace, RECEIPT, _good_print_file(), at=AT)
 
 

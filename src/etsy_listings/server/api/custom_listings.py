@@ -1,4 +1,4 @@
-"""The Customisation tab's own routes: the style reference upload and file, and the models
+"""The Customisation tab's own routes: the style reference upload, and the models
 a proof may name with their prices (customizable designs plan, PR 18). The rest of the
 ``custom:`` block saves through the listing document API like any other field."""
 
@@ -7,18 +7,12 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, UploadFile
 from pydantic import BaseModel
 
-from etsy_listings.core.application.style_references import (
-    reference_file,
-    save_style_reference,
-    style_reference_file,
-)
+from etsy_listings.core.application.style_references import save_style_reference
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS, PROOF_MODELS
 from etsy_listings.server.api.listings import Target, target
-from etsy_listings.server.api.media_files import serve_file
 from etsy_listings.server.api.refusal_status import refusals
 
 router = APIRouter(tags=["custom-listings"])
@@ -53,26 +47,3 @@ async def upload_style_reference(
     last upload. The editor then saves the answered ref into ``custom.style_reference``."""
     payload = await file.read()
     return StyleReferenceSaved(ref=save_style_reference(target.workspace, target.name, payload))
-
-
-@router.get(
-    "/api/listings/{name}/style-reference",
-    responses=refusals({404: "No such listing, or it has no style reference"}),
-)
-def get_style_reference(
-    target: Annotated[Target, Depends(target)], ref: str | None = None
-) -> FileResponse:
-    """The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the
-    workspace it is. The editor passes the ref an upload answered, since it shows the image
-    before its autosave writes that ref into ``listing.yaml``."""
-    if ref is not None:
-        found = reference_file(target.workspace, target.name, ref)
-    else:
-        try:
-            custom = target.workspace.load_listing(target.name).custom
-        except (OSError, ValueError):
-            custom = None
-        found = style_reference_file(target.workspace, target.name, custom)
-    if found is None:
-        raise HTTPException(status_code=404, detail=f"{target.name} has no style reference")
-    return serve_file(found)

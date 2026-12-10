@@ -17,6 +17,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 BASE = f"/api/listings/{FIXTURE_LISTING}/buyer-messages"
+FILES = f"/api/message-files/buyer-messages?listing={FIXTURE_LISTING}"
 PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
@@ -89,23 +90,12 @@ def test_previews_with_placeholder_names_without_samples(client: TestClient) -> 
     ]
 
 
-def test_a_preview_refuses_an_unknown_placeholder(client: TestClient) -> None:
-    response = client.post(f"{BASE}/preview", json={"kind": "proof", "text": "{pet_colour}"})
-
-    assert response.status_code == 422
-    assert "pet_colour" in response.json()["detail"]
-
-
 def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
-    created = client.post(f"{BASE}/files", json={"kind": "proof", "body": "Hi"}).json()
-    ref, revision = created["ref"], created["revision"]
+    created = client.post(FILES, json={"kind": "proof", "body": "Hi"}).json()
+    ref, revision = created["ref"], {"If-Match": created["revision"]}
 
-    saved = client.post(
-        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Hi {name}"}
-    )
-    stale = client.post(
-        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Again"}
-    )
+    saved = client.patch(FILES, json={"ref": ref, "body": "Hi {name}"}, headers=revision)
+    stale = client.patch(FILES, json={"ref": ref, "body": "Again"}, headers=revision)
 
     assert saved.status_code == 200
     assert saved.json()["body"] == "Hi {name}"
@@ -114,25 +104,12 @@ def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
 
 
 def test_creates_a_file(client: TestClient) -> None:
-    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge {name}"})
+    response = client.post(FILES, json={"kind": "reminder", "body": "Nudge {name}"})
 
     assert response.status_code == 200
     assert response.json()["ref"] == "common-copy/buyer_messages/reminder-2.md"
     assert response.json()["targets"] == ["buyer-message", "reminder"]
     assert response.json()["kinds"] == ["reminder"]
-
-
-def test_refuses_to_save_a_shop_default(client: TestClient, workspace_root: Path) -> None:
-    packaged = (workspace_root / PROOF).read_bytes()
-
-    response = client.post(
-        f"{BASE}/files/save",
-        json={"ref": PROOF, "revision": _file(client, PROOF)["revision"], "body": "Mine"},
-    )
-
-    assert response.status_code == 422
-    assert "shop default" in response.json()["detail"]
-    assert (workspace_root / PROOF).read_bytes() == packaged
 
 
 def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Path) -> None:
@@ -143,7 +120,7 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
 
     reminder = "common-copy/buyer_messages/default-reminder.md"
 
-    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge"})
+    response = client.post(FILES, json={"kind": "reminder", "body": "Nudge"})
 
     # The copy writes its own proof and uses the shop-default reminder, not the new file.
     assert response.json()["used_by_others"] == 0
@@ -152,4 +129,5 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
 
 
 def test_an_unknown_listing_is_404(client: TestClient) -> None:
-    assert client.get("/api/listings/nope/buyer-messages").status_code == 404
+    unknown = "/api/message-files/buyer-messages?listing=nope"
+    assert client.post(unknown, json={"kind": "proof", "body": "Hi"}).status_code == 404

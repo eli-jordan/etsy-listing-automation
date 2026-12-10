@@ -16,23 +16,31 @@ the skill does, with ``etsy-listings design finish`` (in process, through ``agen
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import re
 import subprocess
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
+import yaml
 from PIL import Image, ImageDraw
 from pydantic import JsonValue
 
+from etsy_listings.core.ai.process import ProcessResult
+from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.orders.agent_api import finish
-from etsy_listings.core.application.orders.design_runs import TurnEnd
+from etsy_listings.core.application.orders.design_runs import DesignRuns, TurnEnd
 from etsy_listings.core.application.receipts.readings import record_reading
+from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders.runs import load_run
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.cli_host import ManagedAnswer, ScriptedCliHost, completed
+from tests.support.cli_host import ManagedAnswer, ScriptedCliHost, completed, finished
 
 T3_PATH = "C:/Users/Admin/AppData/Local/Programs/t3code/t3.exe"
 THREAD = "mcp:7a1c9f2e-55b0-4d0e-9a51-6f3c2b8e4d10"
@@ -68,6 +76,28 @@ def t3_opened(*, thread: str = THREAD) -> subprocess.CompletedProcess[str]:
             }
         )
     )
+
+
+def t3_waited(
+    output: JsonValue = None,
+    *,
+    thread: str = THREAD,
+    returncode: int = 0,
+    error: str | None = None,
+    reply: str = "Done.",
+) -> ProcessResult:
+    """``t3 thread start|send … --output-schema <file> --wait --json``: the ended turn, as
+    T3 Code answered on 2026-12-09; exit 1 when the run failed, 2 when the agent asked."""
+    status = {0: "completed", 2: "waiting"}.get(returncode, "failed")
+    payload = {
+        "threadId": thread,
+        "runId": f"run:thread:{thread}:ordinal:1",
+        "status": status,
+        "reply": reply,
+        "error": error,
+        "output": output,
+    }
+    return finished(json.dumps(payload), returncode=returncode)
 
 
 def t3_refused(stderr: str = NOT_RUNNING) -> subprocess.CompletedProcess[str]:
@@ -151,6 +181,10 @@ class DesignAgent:
     _pending: list[str] = field(default_factory=list)
     _busy: bool = False
     _host: ScriptedCliHost | None = None
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+    """Each run's watcher thread polls ``thread show``: one of them takes each turn."""
+    _taking: int = 0
+    """Turns a watcher has claimed and is still taking: the thread stays busy meanwhile."""
 
     def host(
         self, *, managed: Mapping[tuple[str, ...], ManagedAnswer] | None = None
@@ -195,7 +229,8 @@ class DesignAgent:
         self.sent.append(sent)
         named = re.search(r"etsy-listings design reading (\d+) (\S+) ", brief)
         if named is None:
-            self._pending.append(brief)
+            with self._lock:
+                self._pending.append(brief)
             return
         if self.reading is None:
             raise AssertionError("the agent was not scripted for a reading turn")
@@ -206,13 +241,19 @@ class DesignAgent:
 
     def _show(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         del argv
-        for brief in list(self._pending):
-            run = _line(brief, "Run")
-            if load_run(self.workspace, run).sent_at is None:
-                continue
-            self._pending.remove(brief)
-            self._take(brief, run)
-        busy = self._busy or bool(self._pending)
+        with self._lock:
+            sent = [b for b in self._pending if load_run(self.workspace, _line(b, "Run")).sent_at]
+            for brief in sent:
+                self._pending.remove(brief)
+            self._taking += len(sent)
+        try:
+            for brief in sent:
+                self._take(brief, _line(brief, "Run"))
+        finally:
+            with self._lock:
+                self._taking -= len(sent)
+        with self._lock:
+            busy = self._busy or bool(self._pending) or self._taking > 0
         return t3_shown(thread=self.thread, link=self.link, busy=busy)
 
     def _take(self, brief: str, run: str) -> None:
@@ -245,3 +286,35 @@ def key_design(
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+def nothing_saved(_run: str) -> Turn:
+    """A job the test leaves alone, such as a seeded order's run."""
+    return turn_finished({"summary": "Nothing saved."})
+
+
+def name_t3_project(root: Path) -> None:
+    """Names the T3 project design runs start their threads in, in ``settings.yaml``."""
+    settings = root / "settings.yaml"
+    document = (yaml.safe_load(settings.read_bytes()) if settings.exists() else None) or {}
+    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
+    settings.write_bytes(yaml.safe_dump(document).encode())
+
+
+def design_run_queue(
+    jobs: Callable[[Workspace], Mapping[str, JobAnswer]],
+) -> Callable[[Workspace, ClientFactories], tuple[TimedJob, ...]]:
+    """``create_app``'s ``timed_jobs``: the design-run queue every half second, over a ``t3``
+    whose agent does each job as ``jobs(workspace)`` scripts it."""
+
+    def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
+        agent = DesignAgent(workspace, jobs(workspace))
+        runs = DesignRuns(
+            workspace,
+            T3Client(agent.host()),
+            delays=lambda: itertools.repeat(0.05),
+            idle_grace=0,
+        )
+        return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
+
+    return timed_jobs

@@ -110,11 +110,11 @@ export function AiSeoDisclosure({
   if (rationale.length === 0 && warnings.length === 0 && observedText === "") return null;
 
   return (
-    <details className="seo-suggestion__why">
+    <details className="mt-[7px] text-ink-soft text-2xs [&_summary]:cursor-pointer [&_summary]:font-bold [&_ul]:mt-[3px] [&_ul]:mb-[6px] [&_ul]:mx-0 [&_ul]:pl-[16px]">
       <summary>Why these suggestions?</summary>
       {rationale.length > 0 && (
         <div>
-          <p className="section-label">Rationale</p>
+          <p className="eyebrow m-0 mb-1 block">Rationale</p>
           <ul>
             {rationale.map((entry) => (
               <li key={entry.phrase}>
@@ -126,7 +126,7 @@ export function AiSeoDisclosure({
       )}
       {warnings.length > 0 && (
         <div>
-          <p className="section-label">Warnings</p>
+          <p className="eyebrow m-0 mb-1 block">Warnings</p>
           <ul>
             {warnings.map((warning, index) => (
               <li key={index}>{warning.message}</li>
@@ -136,7 +136,7 @@ export function AiSeoDisclosure({
       )}
       {observedText !== "" && (
         <div>
-          <p className="section-label">Observed image text</p>
+          <p className="eyebrow m-0 mb-1 block">Observed image text</p>
           <p>{observedText}</p>
         </div>
       )}

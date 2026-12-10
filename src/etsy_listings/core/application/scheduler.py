@@ -10,19 +10,16 @@ from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.clock import utc_now
+from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
@@ -45,7 +42,7 @@ class Scheduler:
         jobs: Sequence[TimedJob],
         *,
         gate: JobGate,
-        clock: Clock = _utc_now,
+        clock: Clock = utc_now,
     ) -> None:
         self._file = workspace.schedule_file()
         self._jobs = tuple(jobs)
@@ -122,13 +119,8 @@ class Scheduler:
         with self._record_lock:
             record = self._read()
             record.last_completed[name] = self._clock()
-            write_json_atomic(self._file, record.model_dump(mode="json"))
+            write_model(self._file, record)
 
     def _read(self) -> _Record:
-        if not self._file.is_file():
-            return _Record()
-        try:
-            return _Record.model_validate_json(read_bytes_retrying(self._file))
-        except ValidationError:
-            logger.warning("%s is unreadable; every timed job runs as if it never had", self._file)
-            return _Record()
+        warn = "every timed job runs as if it never had"
+        return read_model(self._file, _Record, _Record(), warn=warn)

@@ -25,7 +25,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry
-from etsy_listings.core.application.ai.runner import AiRunner
+from etsy_listings.core.application.ai.runner import AiRunner, timeout_message
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.batches import (
     Batch,
@@ -36,7 +36,7 @@ from etsy_listings.core.batches import (
     stage_pngs,
 )
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
-from etsy_listings.core.config.settings import SettingsProblem
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -204,9 +204,8 @@ def test_invalid_settings_refuse_dispatch_instead_of_using_a_default(q: Queue) -
     """Admin config-validation rule: a broken file is never a default limit."""
     q.workspace.settings_file().write_text("batch_ai:\n  concurency: 2\n", encoding="utf-8")
     batch = q.confirm(*_designs("night-hike-club"))
-    concurrency = q.queue.concurrency()
-    assert isinstance(concurrency, SettingsProblem)
-    assert "batch_ai.concurency" in concurrency.message
+    with pytest.raises(RefusedError, match=r"batch_ai\.concurency"):
+        q.queue.concurrency()
     q.queue.start()
     q.idle()
     assert q.batch_runs() == []
@@ -235,14 +234,14 @@ def test_admin_limit_changes_apply_to_the_next_dispatch_without_stopping_active_
     batch = q.confirm(*_designs("night-hike-club", "cedar-trail", "lake-loop"))
     app = create_app(q.workspace)
     # Use the same coordinator queue the server normally wakes after a save.
-    app.state.ai = SimpleNamespace(queue=q.queue)
+    app.state.services.ai = SimpleNamespace(queue=q.queue)
     client = TestClient(app)
     q.queue.start()
     q.idle()
     assert q.states(batch) == ["running", "queued", "queued"]
     revision = client.get("/api/admin/settings").json()["revision"]
     raised = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 2}}
+        "/api/admin/settings", json={"concurrency": 2}, headers={"If-Match": revision}
     )
     assert raised.status_code == 200
     q.idle()
@@ -250,7 +249,8 @@ def test_admin_limit_changes_apply_to_the_next_dispatch_without_stopping_active_
     active = q.batch_runs()
     lowered = client.patch(
         "/api/admin/settings",
-        json={"revision": raised.json()["revision"], "changes": {"concurrency": 1}},
+        json={"concurrency": 1},
+        headers={"If-Match": raised.json()["revision"]},
     )
     assert lowered.status_code == 200
     q.idle()
@@ -383,7 +383,7 @@ def test_a_run_that_outlives_the_limit_becomes_a_failed_row(q: Queue) -> None:
 
     wait_for(lambda: q.states(batch)[0] == "failed")
     row = q.row(batch, 0)
-    assert row.ai_error == "The AI run took longer than 5 minutes, so it was stopped. Try again."
+    assert row.ai_error == timeout_message(5)
     assert q.provider.remaining[0] == ("brief", 60.0)
     assert q.proposals.load("night-hike-club") is None
 

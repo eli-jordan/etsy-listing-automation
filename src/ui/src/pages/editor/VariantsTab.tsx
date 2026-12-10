@@ -1,19 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { getTemplateSwatch, listTemplates } from "../../api/calibrator";
+import { useMemo, useState } from "react";
+import { client, dataOf } from "../../api/client";
+import { listingDesignThumbnailUrl } from "../../api/listings";
 import {
-  listGarmentProfiles,
-  listingDesignThumbnailUrl,
-  listListingDesigns,
-} from "../../api/listings";
+  designLibraryQuery,
+  garmentProfilesQuery,
+  NO_DESIGNS,
+  templatesQuery,
+} from "../../api/queries";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
+import { keepWhile, useData } from "../../shell/query";
 import { type Artwork, refName, sceneSource, templatePicture } from "../../media";
-import type {
-  DesignMap,
-  GarmentProfileSummary,
-  ListingDesignSummary,
-  ListingDetail,
-  TemplateSummary,
-} from "../../types";
+import type { DesignMap, GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
 import {
   automatic,
@@ -33,6 +30,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
 import { newestProof, sampleMockupUrl } from "./perOrder";
+import { Switch } from "../../components/ui/Switch";
 
 /** A listing that designs per order: the stage prints its newest sample proof, or a
  * placeholder until the Customisation tab has made one. */
@@ -71,28 +69,20 @@ export function VariantsTab({
   artwork,
   perOrder,
 }: Props) {
-  const [profiles, setProfiles] = useState<GarmentProfileSummary[]>([]);
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [library, setLibrary] = useState<ListingDesignSummary[]>([]);
-  const [fetchedSwatches, setFetchedSwatches] = useState<{
-    template: string;
-    hexes: Record<string, string>;
-  } | null>(null);
-  const [status, setStatus] = useState("");
+  const profilesRead = useData(garmentProfilesQuery);
+  const templatesRead = useData(templatesQuery);
+  const profiles = profilesRead.data ?? NO_PROFILES;
+  const templates = templatesRead.data ?? NO_TEMPLATES;
+  const library = useData(designLibraryQuery).data ?? NO_DESIGNS;
+  // An edit's own note replaces a failed load's.
+  const [edited, setStatus] = useState<string | null>(null);
+  const status =
+    edited ??
+    ((profilesRead.error && "failed to load garment profiles") ||
+      (templatesRead.error && "failed to load templates") ||
+      "");
   const [picking, setPicking] = useState<string | null>(null);
   const phone = useIsPhone();
-
-  useEffect(() => {
-    listListingDesigns()
-      .then(setLibrary)
-      .catch(() => setLibrary([]));
-    listGarmentProfiles()
-      .then(setProfiles)
-      .catch(() => setStatus("failed to load garment profiles"));
-    listTemplates()
-      .then(setTemplates)
-      .catch(() => setStatus("failed to load templates"));
-  }, []);
 
   const profile = profiles.find((p) => p.name === detail.garment_profile);
   const colourNames = useMemo(
@@ -119,26 +109,24 @@ export function VariantsTab({
       : colourNames.map((colour) => templatePicture(template, colour, scene)),
   );
 
-  useEffect(() => {
-    if (template === null) return;
-    let current = true;
-    const fetches = colourNames.map((colour) =>
-      getTemplateSwatch(template, colour)
-        .then((hex) => [colour, hex] as const)
-        .catch(() => null),
-    );
-    void Promise.all(fetches).then((results) => {
-      if (!current) return;
-      setFetchedSwatches({
-        template,
-        hexes: Object.fromEntries(results.filter((r) => r !== null)),
-      });
-    });
-    return () => {
-      current = false;
-    };
-  }, [template, colourNames]);
-  const swatches = fetchedSwatches?.template === template ? fetchedSwatches.hexes : NO_SWATCHES;
+  const swatches =
+    useData({
+      queryKey: ["swatches", template, colourNames],
+      queryFn: async () => {
+        const fetches = colourNames.map((colour) =>
+          dataOf(
+            client.GET("/api/templates/{name}/swatch", {
+              params: { path: { name: template ?? "" }, query: { colour } },
+            }),
+          )
+            .then(({ hex }) => [colour, hex] as const)
+            .catch(() => null),
+        );
+        return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));
+      },
+      enabled: template !== null,
+      placeholderData: keepWhile(["swatches", template]),
+    }).data ?? NO_SWATCHES;
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
@@ -174,8 +162,8 @@ export function VariantsTab({
   const ownable = printsOwnArtwork && canHaveOwnDesign(detail.design);
 
   return (
-    <div className="layout--variants">
-      <fieldset>
+    <div className="layout--variants phone:grid-cols-[minmax(0,1fr)] phone:gap-3 phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start]">
+      <fieldset className="phone-landscape:row-[1] phone-landscape:col-[2]">
         <legend>Variants</legend>
 
         <div className="field">
@@ -201,9 +189,12 @@ export function VariantsTab({
         {profile && (
           <div className="field">
             <label>Sizes</label>
-            <div className="garment-card__sizes">
+            <div className="flex flex-wrap gap-[5px]">
               {profile.sizes.map((size) => (
-                <span key={size} className="size-pill">
+                <span
+                  key={size}
+                  className="text-2xs py-[2px] px-[9px] rounded-pill border border-divider text-ink-muted"
+                >
                   {size}
                 </span>
               ))}
@@ -212,22 +203,30 @@ export function VariantsTab({
         )}
 
         <div className="field">
-          <div className="colors-panel__head">
+          <div className="flex items-baseline justify-between mb-[4px]">
             <label style={{ margin: 0 }}>Colours</label>
-            <span className="colors-panel__count">
+            <span className="text-xs text-ink-soft">
               {detail.colors.length} of {colourNames.length} included
             </span>
           </div>
 
           {hasShades && (
-            <div className="shade-picker">
-              <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("dark")}>
+            <div className="shade-picker phone:[&_.btn]:min-h-[36px]">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onlyShade("dark")}
+              >
                 Dark
               </button>
-              <button type="button" className="btn-like btn-sm" onClick={() => onlyShade("light")}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onlyShade("light")}
+              >
                 Light
               </button>
-              <span className="shade-picker__hint">only these shades</span>
+              <span className="text-xs text-ink-faint">only these shades</span>
             </div>
           )}
 
@@ -237,7 +236,7 @@ export function VariantsTab({
             const file = resolvedFile(detail.design, colour, tones);
             const own = (detail.design[colour] ?? null) !== null;
             const rowClass = [
-              "color-row",
+              "color-row phone:min-h-[46px] phone:py-[4px]",
               colour === shown ? "color-row--selected" : "",
               enabled ? "" : "color-row--off",
             ]
@@ -247,7 +246,7 @@ export function VariantsTab({
               <div key={colour} className={rowClass}>
                 <button
                   type="button"
-                  className="color-row__text"
+                  className="flex-1 min-w-0 flex items-center justify-start gap-[6px] p-0 [border:none] bg-transparent [font:inherit] text-inherit text-left cursor-pointer phone:self-stretch"
                   aria-label={`Preview ${colour}`}
                   onClick={() => onPreview(colour)}
                 >
@@ -267,7 +266,7 @@ export function VariantsTab({
                   <button
                     type="button"
                     className={[
-                      "color-row__chip",
+                      "color-row__chip phone:size-[34px]",
                       own ? "color-row__chip--own" : "",
                       file === null ? "color-row__chip--empty" : "",
                     ]
@@ -297,24 +296,19 @@ export function VariantsTab({
                 ) : (
                   profile !== undefined && <span className="tag tag-dirty">no tone</span>
                 )}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={colour}
-                  className={enabled ? "switch switch--on" : "switch"}
-                  onClick={() => toggleColour(colour, !enabled)}
-                >
-                  <span className="switch__knob" />
-                </button>
+                <Switch
+                  checked={enabled}
+                  onChange={(next) => toggleColour(colour, next)}
+                  label={colour}
+                />
               </div>
             );
           })}
         </div>
       </fieldset>
 
-      <div className="variants-preview">
-        <div className="preview-stage preview-stage--large">
+      <div className="variants-preview phone:contents phone-landscape:flex phone-landscape:row-[1] phone-landscape:col-[1] phone-landscape:sticky phone-landscape:top-(--editor-under-tabs) phone-landscape:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:overflow-y-auto phone-landscape:overscroll-contain">
+        <div className="preview-stage preview-stage--large phone:sticky phone:top-(--editor-under-tabs) phone:z-5 phone:-order-1 phone:h-[190px] phone:min-h-0 phone:p-[4px] phone:[&_img]:max-w-full phone:[&_img]:max-h-full! phone:[&_img]:object-contain phone-landscape:static phone-landscape:flex-[0_1_auto] phone-landscape:h-[320px] phone-landscape:min-h-[140px]">
           <Stage
             listing={detail.name}
             template={template}
@@ -336,12 +330,12 @@ export function VariantsTab({
             onUseAutomatic={() => onUpdate({ design: automatic(detail.design, shown) })}
           />
         )}
-        <p className="variants-preview__hint">
+        <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
           {phone
             ? "Tap a colour to preview it — helps judge whether it suits the design."
             : "Click a colour to preview it — helps judge whether it suits the design."}
         </p>
-        <p role="status" className="app__status">
+        <p role="status" className="app__status phone-landscape:empty:hidden">
           {status}
         </p>
       </div>
@@ -456,3 +450,5 @@ function lostMediaStatus(lost: number): string {
 }
 
 const NO_SWATCHES: Record<string, string> = {};
+const NO_PROFILES: GarmentProfileSummary[] = [];
+const NO_TEMPLATES: TemplateSummary[] = [];

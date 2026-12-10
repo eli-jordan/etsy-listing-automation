@@ -3,6 +3,7 @@ import { templateThumbnailUrl } from "../api/calibrator";
 import { holdsLabels } from "../components/labelRules";
 import { LabelSearch } from "../components/LabelSearch";
 import type { TemplateSummary } from "../types";
+import { EmptyState } from "../components/ui/EmptyState";
 
 /**
  * The calibrated templates, found by label pills and a title search, each
@@ -39,7 +40,7 @@ export function TemplateLocator({
       </div>
       <div className="locator__list">
         {filtered.map(row)}
-        {filtered.length === 0 && <p className="locator__empty">No template matches.</p>}
+        {filtered.length === 0 && <EmptyState>No template matches.</EmptyState>}
       </div>
     </>
   );
@@ -69,19 +70,19 @@ export function TemplateRow({
   return (
     <div className={classes.filter(Boolean).join(" ")}>
       <div className="loc-tmpl__head" onClick={onToggleOpen} onMouseEnter={onHover}>
-        <span className="loc-tmpl__mini">
+        <span className="size-[30px] flex-none rounded-sm bg-neutral-200 overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_img]:block [.loc-tmpl--dimmed_&]:[&_img]:opacity-[0.45]">
           <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" />
         </span>
-        <span className="loc-tmpl__text">
+        <span className="flex-1 min-w-0">
           <span className="loc-tmpl__name">{template.name}</span>
           <span
-            className={`loc-tmpl__labels${template.labels.length === 0 ? " loc-tmpl__labels--none" : ""}`}
+            className={`loc-tmpl__labels${template.labels.length === 0 ? " text-ink-faint" : ""}`}
           >
             {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
           </span>
         </span>
         {badge !== null && <span className="loc-tmpl__count">{badge}</span>}
-        <span className="loc-tmpl__caret" aria-hidden="true">
+        <span className="text-2xs text-ink-faint" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
       </div>

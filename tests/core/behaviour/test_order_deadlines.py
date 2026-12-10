@@ -18,19 +18,18 @@ from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    ReceiptFields,
-    Variant,
-    Version,
     transitions,
 )
-from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.orders import assert_regular_order_untouched, seed_regular_order
+from tests.support.orders import (
+    advance_to,
+    assert_regular_order_untouched,
+    order_run,
+    seed_regular_order,
+)
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -58,29 +57,14 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    ordered = SENT - timedelta(days=1)
-    order = CustomPart(
-        receipt=RECEIPT,
-        listing=LISTING,
-        variant=Variant(colour="Ivory", size="M"),
+    advance_to(
+        store, RECEIPT, "awaiting_review", at=SENT - timedelta(days=1), model=MODEL, versions=2
     )
-    transitions.intake(
-        store,
-        order,
-        at=ordered,
-        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
-    )
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=ordered) for n in (1, 2)]
-    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=ordered, current="v2")
     return store
 
 
 def _send_proof(store: OrderStore) -> None:
-    settings = store.workspace.capture_settings().custom_designs
-    transitions.proof_sent(store, RECEIPT, at=SENT, settings=settings)
+    advance_to(store, RECEIPT, "proof_sent", at=SENT)
 
 
 def _drafts(store: OrderStore) -> list[dict[str, Any]]:
@@ -203,7 +187,7 @@ def test_a_classify_run_left_from_before_holds_the_print_anyway(
 ) -> None:
     """Until the reading job takes such a run over, its reply counts as still being read."""
     _send_proof(store)
-    new_run(
+    order_run(
         store.workspace,
         RECEIPT,
         job="classify",

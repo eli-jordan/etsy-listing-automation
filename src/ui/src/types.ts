@@ -2,6 +2,10 @@ import type { components } from "./api/schema";
 import type { PhotoPx, PhotoQuad } from "./pixels";
 
 export type Point = components["schemas"]["Point"];
+/** Kittl's and Kie's balances as the newest design run saw them. */
+export type ProviderBalances = components["schemas"]["ProviderBalances"];
+/** What the design runs' T3 project still needs. */
+export type T3ProjectStatus = components["schemas"]["T3ProjectStatus"];
 export type BoundingBox = PhotoQuad;
 
 /** From the API, never measured off the editor's downscaled image. `null`
@@ -21,7 +25,7 @@ export type DesignMap = Record<string, string | null>;
 export type TemplateKind = "colour-matrix" | "multiple" | "single";
 export type DesignSummary = components["schemas"]["DesignSummary"];
 
-export type ColourReportRow = components["schemas"]["ColourReportRow"];
+export type ColourReportRow = components["schemas"]["ColourAssignment"];
 
 export type ColourMatrixTemplate = components["schemas"]["ColourMatrixTemplate"];
 export type MultipleTemplate = components["schemas"]["MultipleTemplate"];
@@ -85,7 +89,18 @@ export type CreateRunRequest =
   | components["schemas"]["ListingApplyRequest"]
   | components["schemas"]["WorkspaceApplyRequest"]
   | components["schemas"]["BatchApplyRequest"];
-export type RunEvent = RunDetail["events"][number];
+export type RunView = components["schemas"]["RunView"];
+export type ListingRunView = components["schemas"]["ListingRunView"];
+export type RunOverview = components["schemas"]["RunOverview"];
+export type StageOverview = components["schemas"]["StageOverview"];
+export type RunResult = components["schemas"]["RunResult"];
+/** What one run event changed in its `RunView`: a run's event stream sends one per event,
+ * the first carrying the whole view. */
+export interface RunDelta {
+  id: number;
+  run: Partial<Omit<RunView, "listings">>;
+  listings: Record<string, Partial<ListingRunView>>;
+}
 
 export type ActionDTO = components["schemas"]["ActionDTO"];
 export type DriftDTO = components["schemas"]["DriftDTO"];

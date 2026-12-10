@@ -1,32 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { Link, useNavigate } from "react-router-dom";
-import { listListings } from "../api/listings";
+import { listingsQuery } from "../api/queries";
 import { STATUS_LABELS } from "../components/StatusTag";
 import { TurnOnCard } from "./TurnOnCard";
 import { IntakeAlert } from "./orders/SyncOrders";
 import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
-import { useRefresh } from "../shell/refresh";
-import type { ListingStatus, ListingSummary } from "../types";
+import { useData } from "../shell/query";
+import type { ListingStatus } from "../types";
+
+/** `stat-row` and `stat-card` are the tests' hooks. Two columns on a phone, four sideways. */
+const ROW =
+  "stat-row flex gap-4 mb-4 phone:grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone:gap-2 phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]";
+const CARD = "card stat-card flex-1 flex flex-col gap-[4px]";
+
+/** A phone's card opens its status's listings: a chevron says so. */
+const LINK_CARD = `${CARD} relative text-inherit no-underline [-webkit-tap-highlight-color:transparent] active:bg-[color-mix(in_srgb,var(--color-text)_7%,var(--color-surface))] after:absolute after:top-[18px] after:right-[16px] after:w-[7px] after:h-[7px] after:[border-top:2px_solid_color-mix(in_srgb,var(--color-text)_35%,transparent)] after:[border-right:2px_solid_color-mix(in_srgb,var(--color-text)_35%,transparent)] after:[transform:rotate(45deg)]`;
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const [listings, setListings] = useState<ListingSummary[] | null>(null);
-  const [status, setStatus] = useState("");
+  const read = useData({ ...listingsQuery, meta: { refresh: "page" } });
+  const listings = read.data ?? null;
+  const status = read.error ? "failed to load listings" : "";
   const isPhone = useIsPhone();
   const orders = useOrderList();
-
-  const load = useCallback(
-    () =>
-      listListings()
-        .then(setListings)
-        .catch(() => setStatus("failed to load listings")),
-    [],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
-  useRefresh(load);
 
   const counts = (status: ListingStatus) =>
     listings?.filter((l) => l.status === status).length ?? 0;
@@ -40,9 +37,9 @@ export function DashboardPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="page-head__title">Dashboard</h1>
-        <div className="page-head__actions">
+      <PageHead
+        title="Dashboard"
+        actions={
           <button
             type="button"
             className="btn btn-primary"
@@ -50,32 +47,28 @@ export function DashboardPage() {
           >
             + New listing
           </button>
-        </div>
-      </div>
+        }
+      />
 
       <TurnOnCard />
       <IntakeAlert list={orders.list} onSynced={orders.setList} />
 
       {listings !== null && (
-        <div className="stat-row">
+        <div className={ROW}>
           {CARDS.map((card) => {
             const body = (
               <>
-                <span className="stat-card__label">{STATUS_LABELS[card.status]}</span>
-                <span className="stat-card__value">{counts(card.status)}</span>
-                <span className="stat-card__caption">{card.caption}</span>
+                <span className="eyebrow">{STATUS_LABELS[card.status]}</span>
+                <span className="font-heading text-[34px]">{counts(card.status)}</span>
+                <span className="text-sm text-ink-soft">{card.caption}</span>
               </>
             );
             return isPhone ? (
-              <Link
-                key={card.status}
-                className="card stat-card stat-card--link"
-                to={`/listings?status=${card.status}`}
-              >
+              <Link key={card.status} className={LINK_CARD} to={`/listings?status=${card.status}`}>
                 {body}
               </Link>
             ) : (
-              <div key={card.status} className="card stat-card">
+              <div key={card.status} className={CARD}>
                 {body}
               </div>
             );

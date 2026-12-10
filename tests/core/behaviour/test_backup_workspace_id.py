@@ -20,10 +20,10 @@ from etsy_listings.core.application.backup_repository import (
     ensure_workspace_id,
 )
 from etsy_listings.core.application.backup_run import BackupRunner
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.application.yaml_documents import DocumentView
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.state import RunRecord
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
-from etsy_listings.core.config.settings import RetentionSettings
+from etsy_listings.core.config.settings import RetentionSettings, Settings
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
@@ -36,10 +36,7 @@ RETENTION = RetentionSettings(keep_within_days=7, weekly=1, monthly=1)
 """Two weeks and two months besides the last seven days."""
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture
@@ -176,7 +173,7 @@ def test_an_id_another_writer_saves_first_is_the_one_both_end_with(
     real_read = workspace_settings.read_settings
     reads = 0
 
-    def read_then_lose_the_race(target: Workspace) -> workspace_settings.SettingsView:
+    def read_then_lose_the_race(target: Workspace) -> DocumentView[Settings]:
         nonlocal reads
         reads += 1
         current = real_read(target)

@@ -1,10 +1,16 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { serveOrders } from "../test/orders";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import * as backupApi from "../api/backup";
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from "react-router-dom";
+import { fakeBackup } from "../test/backup";
 import type { BackupStatus } from "../api/backup";
-import * as listingsApi from "../api/listings";
-import * as ordersApi from "../api/orders";
+import { fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { type FakePush, installPush } from "../test/push";
@@ -12,37 +18,29 @@ import { AppShell } from "./AppShell";
 import { FAST_POLL_MS, SLOW_POLL_MS } from "./backupStatus";
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<p>dashboard content</p>} />
-          <Route path="/listings" element={<p>listings content</p>} />
-          <Route path="/listings/:name" element={<p>editor content</p>} />
-          <Route path="/templates" element={<p>templates content</p>} />
-          <Route path="/listing-templates" element={<p>listing templates content</p>} />
-          <Route path="/listing-templates/new" element={<p>new listing template</p>} />
-          <Route path="/batches/*" element={<p>batches content</p>} />
-          <Route path="/admin" element={<p>admin content</p>} />
-          <Route path="/orders/*" element={<p>orders content</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+  const routes = createRoutesFromElements(
+    <Route element={<AppShell />}>
+      <Route path="/" element={<p>dashboard content</p>} />
+      <Route path="/listings" element={<p>listings content</p>} />
+      <Route path="/listings/:name" element={<p>editor content</p>} />
+      <Route path="/templates" element={<p>templates content</p>} />
+      <Route path="/listing-templates" element={<p>listing templates content</p>} />
+      <Route path="/listing-templates/new" element={<p>new listing template</p>} />
+      <Route path="/batches/*" element={<p>batches content</p>} />
+      <Route path="/admin" element={<p>admin content</p>} />
+      <Route path="/orders/*" element={<p>orders content</p>} />
+    </Route>,
   );
+  return render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+  fakeListings().getWorkspace.mockResolvedValue({
     shop_name: null,
     storage_id: "workspace-1",
   });
-  vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(HEALTHY);
-  vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
-    orders: [],
-    needs_you: 0,
-    synced_at: null,
-    extension_alert: null,
-  });
+  fakeBackup().getBackupStatus.mockResolvedValue(HEALTHY);
+  serveOrders();
 });
 
 const HEALTHY = backupsOn();
@@ -54,7 +52,7 @@ describe("AppShell", () => {
   it("names the shop this workspace is for", async () => {
     /* One workspace is one shop, and the difference between the test shop and
        the real one is worth seeing before an edit, not after an apply. */
-    vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+    fakeListings().getWorkspace.mockResolvedValue({
       shop_name: "TakeAHikeTees",
       storage_id: "workspace-1",
     });
@@ -70,7 +68,7 @@ describe("AppShell", () => {
   });
 
   it("says nothing, and shows no error, when the shop's name cannot be read", async () => {
-    vi.spyOn(listingsApi, "getWorkspace").mockRejectedValue(new Error("offline"));
+    fakeListings().getWorkspace.mockResolvedValue(refusal(422, "offline"));
     renderAt("/");
     await waitFor(() => expect(screen.getByText("dashboard content")).toBeInTheDocument());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -116,12 +114,7 @@ describe("AppShell", () => {
   });
 
   it("counts the orders that need the seller on Orders", async () => {
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
-      orders: [],
-      needs_you: 5,
-      synced_at: null,
-      extension_alert: null,
-    });
+    serveOrders({ needs_you: 5 });
     renderAt("/");
 
     const orders = screen.getByRole("link", { name: /^Orders/ });
@@ -174,12 +167,14 @@ describe("AppShell", () => {
  * when its effect re-runs on the applied status, and that re-run reads the
  * status at once: a second call proves it, where the first does not. */
 async function untilFastPolling(status: { mock: { calls: unknown[] } }) {
-  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(2));
+  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(1));
+  await act(() => vi.advanceTimersByTimeAsync(FAST_POLL_MS));
+  expect(status.mock.calls.length).toBeGreaterThanOrEqual(2);
 }
 
 describe("AppShell backup warning", () => {
   it("shows the warning above the page, with Open Backup, and a dot on Admin", async () => {
-    vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+    fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
     renderAt("/listings");
 
     const banner = await screen.findByRole("alert");
@@ -194,7 +189,7 @@ describe("AppShell backup warning", () => {
   });
 
   it("keeps the dot but not the banner on Admin, which has its own warnings", async () => {
-    vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+    fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
     renderAt("/admin");
 
     expect(await screen.findByRole("img", { name: "Backups need attention" })).toBeInTheDocument();
@@ -204,7 +199,7 @@ describe("AppShell backup warning", () => {
   it("clears the banner when the problem does", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
       renderAt("/");
       await screen.findByRole("alert");
       status.mockResolvedValue(HEALTHY);
@@ -215,20 +210,20 @@ describe("AppShell backup warning", () => {
     }
   });
 
-  it("keeps the latest warning when an older poll answers late", async () => {
+  it("starts no poll while a read is still out, so no answer lands over a newer one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const stale = deferred<BackupStatus>();
-      vi.spyOn(backupApi, "getBackupStatus")
-        .mockResolvedValue(FAILING)
-        .mockReturnValueOnce(stale.promise);
+      const slow = deferred<BackupStatus>();
+      const status = fakeBackup()
+        .getBackupStatus.mockResolvedValue(HEALTHY)
+        .mockReturnValueOnce(slow.promise);
       renderAt("/");
-      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS));
-      await screen.findByRole("alert");
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS * 2));
+      expect(status).toHaveBeenCalledTimes(1);
 
-      await act(async () => stale.resolve(HEALTHY));
+      await act(async () => slow.resolve(FAILING));
 
-      expect(screen.getByRole("alert")).toHaveTextContent("disk full");
+      expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
     } finally {
       vi.useRealTimers();
     }
@@ -242,7 +237,7 @@ describe("AppShell backup warning", () => {
         ...HEALTHY,
         running: { operation: "backup", started_at: "2026-11-23T10:00:00Z", step: "backing_up" },
       };
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(running);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(running);
       renderAt("/");
       await untilFastPolling(status);
       const before = status.mock.calls.length;
@@ -274,7 +269,7 @@ describe("AppShell backup warning", () => {
           fraction: 0.1,
         },
       };
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(restoring);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(restoring);
       renderAt("/");
       await untilFastPolling(status);
       const before = status.mock.calls.length;
@@ -303,12 +298,7 @@ describe("push in the shell", () => {
 
   it("keeps the badge equal to the needs-you count", async () => {
     push = installPush({ permission: "granted", subscribed: true });
-    vi.mocked(ordersApi.listOrders).mockResolvedValue({
-      orders: [],
-      needs_you: 4,
-      synced_at: null,
-      extension_alert: null,
-    });
+    serveOrders({ needs_you: 4 });
     renderAt("/");
     await waitFor(() => expect(push?.setAppBadge).toHaveBeenCalledWith(4));
   });

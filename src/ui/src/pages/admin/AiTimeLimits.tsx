@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import type { ProviderPreference, SettingsChanges } from "../../api/workspaceSettings";
 import { AiProviders } from "./AiProviders";
+import { Panel } from "./Panel";
+import { Range, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
+import { Alert } from "../../components/ui/Alert";
 
 const STEP_MIN = 1;
 const STEP_MAX = 15;
@@ -10,6 +12,9 @@ const RUN_MAX = 60;
 
 /** ADR-0057: the whole run must cover every enabled provider's step. */
 const runFloor = (enabled: number, step: number) => Math.max(RUN_MIN, enabled * step);
+
+const LIMIT_VALUE = `${SLIDER_VALUE} flex items-baseline justify-between gap-2 font-semibold`;
+const LIMIT_TICKS = `${SLIDER_TICKS} *:text-center *:whitespace-nowrap`;
 
 type Limits = { step: number; run: number };
 const enabledCount = (providers: ProviderPreference[]) =>
@@ -69,7 +74,7 @@ export function AiSettingsSections({
   return (
     <>
       <AiProviders initial={providers} locked={locked} onSave={saveProviders} />
-      <Errors errors={fieldErrors} prefix="ai.providers" />
+      <Errors errors={fieldErrors} prefix="providers" />
       <TimeLimits
         step={live.step}
         run={live.run}
@@ -116,100 +121,84 @@ function TimeLimits({
 }) {
   const floor = runFloor(enabled, step);
   return (
-    <section className="b-panel" aria-labelledby="settings-limits">
-      <div className="b-panel__head">
+    <Panel
+      id="settings-limits"
+      title="AI time limits"
+      lede="Applies to every AI run, including briefs, market queries and batch drafts. Changes start with the next run."
+    >
+      <div className="grid grid-cols-2 gap-6 [@media(max-width:767px)]:grid-cols-[1fr]">
         <div>
-          <h2 className="b-panel__title" id="settings-limits">
-            AI time limits
-          </h2>
-          <p className="b-panel__lede">
-            Applies to every AI run, including briefs, market queries and batch drafts. Changes
-            start with the next run.
-          </p>
-        </div>
-      </div>
-      <div className="sp-limits">
-        <div className="sp-slider">
-          <label className="sp-slider__value" htmlFor="settings-step-limit">
-            Per step <strong>{step} min</strong>
+          <label className={LIMIT_VALUE} htmlFor="settings-step-limit">
+            Per step <strong className={SLIDER_STRONG}>{step} min</strong>
           </label>
-          <p className="sp-limit-hint">
+          <p className="hint mt-2 mb-3">
             One provider attempt and its repair share this time. A fallback provider gets a fresh
             allowance.
           </p>
-          <input
+          <Range
             id="settings-step-limit"
-            type="range"
             min={STEP_MIN}
             max={STEP_MAX}
             step={1}
             value={step}
             aria-valuetext={`${step} minutes per step`}
-            style={{
-              ["--sp-fill" as string]: `${((step - STEP_MIN) / (STEP_MAX - STEP_MIN)) * 100}%`,
-            }}
+            fill={((step - STEP_MIN) / (STEP_MAX - STEP_MIN)) * 100}
             onChange={(event) => onChange(Number(event.target.value), run)}
             onPointerUp={onCommit}
             onKeyUp={onCommit}
             onBlur={onCommit}
           />
-          <div className="sp-slider__ticks" aria-hidden="true">
+          <div className={LIMIT_TICKS} aria-hidden="true">
             <span>{STEP_MIN} min</span>
             <span>{STEP_MAX} min</span>
           </div>
         </div>
-        <div className="sp-slider">
-          <label className="sp-slider__value" htmlFor="settings-run-limit">
-            Whole run <strong>{run} min</strong>
+        <div>
+          <label className={LIMIT_VALUE} htmlFor="settings-run-limit">
+            Whole run <strong className={SLIDER_STRONG}>{run} min</strong>
           </label>
-          <p className="sp-limit-hint">
+          <p className="hint mt-2 mb-3">
             The upper bound for all attempts and research together. Running jobs keep their current
             limit.
           </p>
-          <input
+          <Range
             id="settings-run-limit"
-            type="range"
             min={floor}
             max={RUN_MAX}
             step={1}
             value={run}
             aria-valuetext={`${run} minutes for the whole run; minimum ${floor}`}
-            style={{
-              ["--sp-fill" as string]: `${
-                floor === RUN_MAX ? 100 : ((run - floor) / (RUN_MAX - floor)) * 100
-              }%`,
-            }}
+            fill={floor === RUN_MAX ? 100 : ((run - floor) / (RUN_MAX - floor)) * 100}
             onChange={(event) => onChange(step, Number(event.target.value))}
             onPointerUp={onCommit}
             onKeyUp={onCommit}
             onBlur={onCommit}
           />
-          <div className="sp-slider__ticks" aria-hidden="true">
+          <div className={LIMIT_TICKS} aria-hidden="true">
             <span>{floor} min</span>
             <span>{RUN_MAX} min</span>
           </div>
         </div>
       </div>
-      <p className="sp-floor">
+      <p className="text-md">
         Minimum whole run: <strong>{floor} minutes</strong> with {enabled} enabled{" "}
         {enabled === 1 ? "provider" : "providers"} × {step} minutes per step
         {enabled * step < RUN_MIN ? ` (${RUN_MIN}-minute minimum)` : ""}.
       </p>
-      <div role="status" className={notice ? "adm-warn sp-notice" : undefined}>
+      <div role="status">
         {notice && (
-          <>
-            <WarningIcon size={18} />
+          <Alert tone="warn" role="none" className="mb-4">
             <span>{notice} Both values save together.</span>
-          </>
+          </Alert>
         )}
       </div>
-      <p className="sp-limit-hint">
+      <p className="hint mt-2 mb-3">
         Turning a provider off or lowering the step limit leaves your whole-run limit where you set
         it.
       </p>
-      <Errors errors={errors} prefix="ai.step_limit_minutes" />
-      <Errors errors={errors} prefix="ai.run_limit_minutes" />
-    </section>
+      <Errors errors={errors} prefix="step_limit_minutes" />
+      <Errors errors={errors} prefix="run_limit_minutes" />
+    </Panel>
   );
 }
 

@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import * as pushApi from "../api/push";
-import { device, type FakePush, installPush } from "../test/push";
+import { useLocation } from "react-router-dom";
+import { device, type FakePush, installPush, pushServer } from "../test/push";
 import { TurnOnCard } from "./TurnOnCard";
+import { renderAt } from "../test/router";
 
 // The Dashboard's one-time card (interactions, *The one-time card*).
 
@@ -18,14 +18,10 @@ function Admin() {
 }
 
 function renderCard() {
-  return render(
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={<TurnOnCard />} />
-        <Route path="/admin" element={<Admin />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/", {
+    "/": <TurnOnCard />,
+    "/admin": <Admin />,
+  });
 }
 
 const TITLE = "Know when an order needs you";
@@ -34,9 +30,9 @@ const TITLE = "Know when an order needs you";
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
 
 beforeEach(() => {
-  vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
-  vi.spyOn(pushApi, "lookupDevice").mockResolvedValue(null);
-  vi.spyOn(pushApi, "addDevice").mockResolvedValue(device());
+  pushServer().getPush.mockResolvedValue({ public_key: "BKey", devices: [] });
+  pushServer().lookupDevice.mockResolvedValue(null);
+  pushServer().addDevice.mockResolvedValue(device());
 });
 afterEach(() => {
   push?.uninstall();
@@ -62,7 +58,7 @@ describe("shows only when", () => {
     ["once permission is denied", { permission: "denied" as const }],
   ])("not %s", async (_case, options) => {
     install(options);
-    vi.mocked(pushApi.lookupDevice).mockResolvedValue(device());
+    pushServer().lookupDevice.mockResolvedValue(device());
     renderCard();
     await settle();
     expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
@@ -96,5 +92,5 @@ it("Turn on notifications subscribes and opens Admin → Notifications", async (
   fireEvent.click(await screen.findByRole("button", { name: "Turn on notifications" }));
   expect(fake.requestPermission).toHaveBeenCalled();
   expect(await screen.findByText("admin at ?section=notifications")).toBeInTheDocument();
-  expect(pushApi.addDevice).toHaveBeenCalled();
+  expect(pushServer().addDevice).toHaveBeenCalled();
 });

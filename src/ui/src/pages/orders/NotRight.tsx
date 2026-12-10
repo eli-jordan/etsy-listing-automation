@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { Menu, MenuItem } from "../../components/ui/Menu";
+import { READING_ACTION } from "./ui";
 
 const MENU_HEIGHT = 140;
 
@@ -19,11 +22,14 @@ export function NotRightMenu<T extends string>({
   onPick: (value: T) => void;
 }) {
   const [menu, setMenu] = useState<"down" | "up" | null>(null);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setMenu(null), []);
+  useMenuDismiss(menu !== null, rootRef, close);
   return (
-    <span className="row-menu ox-tl__fix">
+    <span className="relative ml-auto inline-block" ref={rootRef}>
       <button
         type="button"
-        className="ox-link"
+        className="btn-link text-sm font-medium text-ink-soft"
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
@@ -31,29 +37,24 @@ export function NotRightMenu<T extends string>({
         Not right?
       </button>
       {menu && (
-        <span
+        <Menu
           className={
-            menu === "up"
-              ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
-              : "row-menu__panel ox-tl__menu"
+            // Opened near the bottom of the timeline's scroll area, it opens upward so none is cut off.
+            `absolute right-0 z-[5] min-w-[220px] ${menu === "up" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"}`
           }
-          role="menu"
         >
           {choices.map((choice) => (
-            <button
+            <MenuItem
               key={choice.value}
-              type="button"
-              role="menuitem"
-              className="row-menu__item"
               onClick={() => {
                 onPick(choice.value);
                 setMenu(null);
               }}
             >
               Mark as {choice.label.toLowerCase()}
-            </button>
+            </MenuItem>
           ))}
-        </span>
+        </Menu>
       )}
     </span>
   );
@@ -73,7 +74,7 @@ export function ConfirmCorrection({
 }) {
   return (
     <>
-      <span className="ox-tl__action">{says}</span>
+      <span className={READING_ACTION}>{says}</span>
       <button type="button" className="btn btn-primary" disabled={busy} onClick={onConfirm}>
         Confirm
       </button>

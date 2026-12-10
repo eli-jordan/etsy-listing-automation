@@ -1,59 +1,13 @@
-import { stageBlocked, stageWillRun, type PlanDTO, type StagePlanDTO } from "../../types";
-import {
-  buyerFacingImpacts,
-  listingStageProgress,
-  planGroup,
-  type BatchPlanGroup,
-} from "./batchDeployPresentation";
+import { buildComparison } from "../deploy/comparison";
 import type { BatchListingState } from "./batchDeployState";
+import { GROUP_LABELS } from "./batchDeployView";
+import { Spinner } from "../../components/ui/Spinner";
+import { EmptyState } from "../../components/ui/EmptyState";
 
-const GROUP_LABELS: Record<BatchPlanGroup, string> = {
-  add: "Add to Etsy",
-  change: "Change on Etsy",
-  remove: "Remove from Etsy",
-  attention: "Needs attention",
-};
-
-function planFor(listing: BatchListingState): PlanDTO | null {
-  return listing.plan ?? listing.reviewedPlan;
-}
-
-function rowStatus(listing: BatchListingState, plan: PlanDTO | null): string {
-  if (listing.stale) return "Stale";
-  if (listing.failureMessage !== null) return "Failed";
-  if (plan === null || listing.planFailure !== null)
-    return listing.planFailure ?? "Needs attention";
-
-  const runnable = plan.stage_plans.filter(stageWillRun);
-  if (runnable.length === 0) {
-    return plan.stage_plans.some((stage) => stageBlocked(stage) !== null)
-      ? "Blocked"
-      : "No changes";
-  }
-
-  return runnableStatus(listing, plan, runnable);
-}
-
-function runnableStatus(
-  listing: BatchListingState,
-  plan: PlanDTO,
-  runnable: readonly StagePlanDTO[],
-): string {
-  let completed = 0;
-  let failed = 0;
-  let running = false;
-  for (const stage of runnable) {
-    const progress = listingStageProgress(plan, listing.stageRuntime, stage.stage);
-    completed += progress.completed;
-    failed += progress.failed;
-    running ||= progress.running > 0;
-  }
-  if (failed > 0) return "Failed";
-  if (running) return "Running";
-  if (completed === runnable.length) return "Done";
-  if (completed > 0) return `${completed}/${runnable.length}`;
-  return `${runnable.length} stage${runnable.length === 1 ? "" : "s"}`;
-}
+const ROW =
+  "batch-listing-row flex w-full items-center justify-between gap-3 rounded-sm border border-divider p-3 text-left font-body hover:border-accent hover:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] focus-visible:border-accent focus-visible:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] phone:min-h-[56px]";
+/** A listing that needs a look or goes away wears a red wash. */
+const WASHED = new Set<BatchListingState["group"]>(["attention", "remove"]);
 
 function ListingRow({
   listing,
@@ -62,25 +16,26 @@ function ListingRow({
   listing: BatchListingState;
   onOpenListing: (listing: string) => void;
 }) {
-  const plan = planFor(listing);
-  const group = planGroup(plan, listing.planFailure);
-  const status = rowStatus(listing, plan);
-  const impacts = plan === null ? [] : buyerFacingImpacts(plan);
+  const { group, status } = listing;
+  const plan = listing.plan ?? listing.reviewedPlan;
+  const impacts = plan === null ? [] : buildComparison(plan).impacts;
   const summary = listing.planFailure ?? (impacts.length > 0 ? impacts.join(" · ") : status);
 
   return (
     <button
       type="button"
-      className={`batch-listing-row batch-listing-row--${group}`}
+      className={`${ROW} ${WASHED.has(group) ? "[background:color-mix(in_srgb,var(--color-danger)_4%,var(--color-neutral-100))]" : "[background:var(--color-neutral-100)]"}`}
       aria-label={`${listing.listing}: ${status}`}
       onClick={() => onOpenListing(listing.listing)}
     >
-      <span className="batch-listing-row__copy">
+      <span className="flex min-w-0 items-baseline gap-2 phone:block [&_strong]:[overflow-wrap:anywhere]">
         <strong>{listing.listing}</strong>
-        <span className="batch-listing-row__summary">{summary}</span>
+        <span className="text-sm font-normal text-ink-soft [overflow-wrap:anywhere] phone:mt-1 phone:block">
+          {summary}
+        </span>
       </span>
-      <span className="batch-listing-row__state">
-        {listing.checkingStage !== null && <span className="dv-spinner" aria-hidden="true" />}
+      <span className="inline-flex flex-none items-center gap-2 text-ink-soft text-sm [font-variant-numeric:tabular-nums] whitespace-nowrap">
+        {listing.checkingStage !== null && <Spinner />}
         <span>{status}</span>
         <span aria-hidden="true">→</span>
       </span>
@@ -95,32 +50,30 @@ export function BatchListingGroups({
   listings: readonly BatchListingState[];
   onOpenListing: (listing: string) => void;
 }) {
-  const groups = (Object.keys(GROUP_LABELS) as BatchPlanGroup[]).map((group) => ({
+  const groups = (Object.keys(GROUP_LABELS) as BatchListingState["group"][]).map((group) => ({
     group,
-    listings: listings.filter(
-      (listing) => planGroup(planFor(listing), listing.planFailure) === group,
-    ),
+    listings: listings.filter((listing) => listing.group === group),
   }));
 
   return (
-    <div className="batch-listing-groups">
+    <div className="grid gap-6">
       {groups.map(({ group, listings: groupListings }) => (
         <section
           key={group}
-          className="batch-listing-group"
+          className="grid gap-2 [&_h2]:m-0 [&_h2]:text-lg"
           aria-labelledby={`batch-group-${group}`}
         >
           <h2 id={`batch-group-${group}`}>
             {GROUP_LABELS[group]} <span className="page-head__meta">· {groupListings.length}</span>
           </h2>
           {groupListings.length > 0 ? (
-            <div className="batch-listing-group__rows">
+            <div className="grid gap-2">
               {groupListings.map((listing) => (
                 <ListingRow key={listing.listing} listing={listing} onOpenListing={onOpenListing} />
               ))}
             </div>
           ) : (
-            <p className="batch-listing-group__empty">None</p>
+            <EmptyState>None</EmptyState>
           )}
         </section>
       ))}

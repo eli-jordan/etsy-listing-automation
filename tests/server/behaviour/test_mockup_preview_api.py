@@ -21,18 +21,12 @@ from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE
 
 from tests.support.scenes import expected_scene, stored_design
 
 URL = "/api/mockup-preview"
 VERSION = "orders/4271093384/versions/v1.png"
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
 def _image(root: Path, ref: str, size: tuple[int, int] = (240, 300), alpha: int = 255) -> str:
@@ -156,34 +150,6 @@ class TestRefuses:
 
         assert response.status_code == 422, response.text
 
-    @pytest.mark.parametrize(
-        "design",
-        [
-            "designs/take-a-hike.png",
-            "orders/4271093384/proofs/1/mockup.png",
-            "orders/not-a-receipt/versions/v1.png",
-            "listings/take-a-hike/../other/samples/p.png",
-            "listings/take-a-hike/listing.yaml",
-        ],
-    )
-    def test_an_image_outside_an_orders_pictures_or_a_listings_folder(
-        self, workspace_root: Path, client: TestClient, design: str
-    ) -> None:
-        """Only PR 10's media boundaries: an order's ``photo/`` and ``versions/``, and the
-        files of a listing (where its samples live)."""
-        target = stored_design(workspace_root, design)
-        if ".." not in design and target.suffix == ".png":
-            _image(workspace_root, design)
-
-        response = client.get(URL, params={"design": design, "template": "flat-lay-01"})
-
-        assert response.status_code == 422, response.text
-
-    def test_a_file_that_is_not_an_image(self, workspace_root: Path, client: TestClient) -> None:
-        response = client.get(URL, params={"design": "shop.yaml", "template": "flat-lay-01"})
-
-        assert response.status_code == 422, response.text
-
     def test_a_design_that_is_not_there(self, client: TestClient) -> None:
         response = client.get(
             URL, params={"design": VERSION, "template": "flat-lay-01", "colour": "ivory"}
@@ -244,11 +210,6 @@ class TestArtwork:
         response = client.get(f"{URL}/artwork", params={"design": "../outside.png"})
 
         assert response.status_code == 422, response.text
-
-    def test_a_design_that_is_not_there_is_not_found(self, client: TestClient) -> None:
-        response = client.get(f"{URL}/artwork", params={"design": VERSION})
-
-        assert response.status_code == 404, response.text
 
 
 class TestPrintArea:

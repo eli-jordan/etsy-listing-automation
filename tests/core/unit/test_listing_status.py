@@ -14,7 +14,10 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.engine.status import (
+    DeployChange,
+    ListingStatus,
     StatusInputs,
+    deploy_change,
     edited_since_apply,
     is_live_etsy_state,
     listing_gestures,
@@ -22,270 +25,175 @@ from etsy_listings.core.engine.status import (
 )
 
 
-class TestTheTransitionTable:
-    def test_never_applied_is_a_draft(self) -> None:
-        assert listing_status(StatusInputs(applied=False, edited=False, live=False)) == "draft"
-
-    def test_applied_and_untouched_is_deployed(self) -> None:
-        assert listing_status(StatusInputs(applied=True, edited=False, live=False)) == "deployed"
-
-    def test_published_on_etsy_is_live(self) -> None:
-        assert listing_status(StatusInputs(applied=True, edited=False, live=True)) == "live"
-
-    def test_editing_something_never_published_goes_back_to_draft(self) -> None:
-        """Nobody is looking at the stale copy, so there is nothing to
-        distinguish it from work that has never been applied at all."""
-        assert listing_status(StatusInputs(applied=True, edited=True, live=False)) == "draft"
-
-    def test_editing_something_published_is_dirty(self) -> None:
-        """The asymmetry with the case above: a buyer *is* looking at the
-        stale copy, which is the gap `dirty` exists to name."""
-        assert listing_status(StatusInputs(applied=True, edited=True, live=True)) == "dirty"
-
-    def test_live_wins_over_never_applied(self) -> None:
-        """Contradictory facts -- Etsy has it, the lockfile does not -- resolve
-        towards what a shop visitor can see, which is the half a user cannot
-        fix by re-running anything."""
-        assert listing_status(StatusInputs(applied=False, edited=False, live=True)) == "live"
+def _status(**facts: object) -> str:
+    """The status of an applied, unedited, live listing with ``facts`` over it."""
+    return listing_status(StatusInputs(**{"applied": True, "edited": False, "live": True, **facts}))
 
 
-@pytest.mark.parametrize("state", [None, "draft"])
-def test_an_unreadable_or_draft_etsy_state_is_never_reported_as_published(
-    state: str | None,
-) -> None:
-    assert not is_live_etsy_state(state)
+@pytest.mark.parametrize(
+    ("facts", "status"),
+    [
+        pytest.param({"applied": False, "live": False}, "draft", id="never-applied-is-a-draft"),
+        pytest.param({"live": False}, "deployed", id="applied-and-untouched-is-deployed"),
+        pytest.param({}, "live", id="published-on-etsy-is-live"),
+        # Nobody is looking at the stale copy, so there is nothing to distinguish
+        # it from work that has never been applied at all.
+        pytest.param({"edited": True, "live": False}, "draft", id="editing-unpublished-is-draft"),
+        # The asymmetry with the case above: a buyer *is* looking at the stale
+        # copy, which is the gap `dirty` exists to name.
+        pytest.param({"edited": True}, "dirty", id="editing-something-published-is-dirty"),
+        # Contradictory facts -- Etsy has it, the lockfile does not -- resolve
+        # towards what a shop visitor can see, which is the half a user cannot
+        # fix by re-running anything.
+        pytest.param({"applied": False}, "live", id="live-wins-over-never-applied"),
+    ],
+)
+def test_the_transition_table(facts: dict[str, object], status: str) -> None:
+    assert _status(**facts) == status
 
 
-class TestTheIncompleteMarker:
+@pytest.mark.parametrize(
+    ("facts", "status"),
+    [
+        pytest.param({"incomplete": True}, "dirty", id="marked-live-reads-dirty"),
+        pytest.param({"incomplete": False}, "live", id="unmarked-live-still-reads-live"),
+        # Never live and never fully applied is `draft` regardless -- the marker
+        # piggybacks on the existing `edited` branch rather than adding a state
+        # of its own.
+        pytest.param(
+            {"applied": False, "live": False, "incomplete": True},
+            "draft",
+            id="no-new-status-for-a-never-applied-listing",
+        ),
+        # ADR-0035, ADR-0036's lifecycle badges take precedence over live/dirty
+        # already; the marker must not change that ordering.
+        pytest.param(
+            {"lifecycle": "retired", "etsy_state": "active", "incomplete": True},
+            "pending-retire",
+            id="delete-retire-still-win-over-a-marked-listing",
+        ),
+    ],
+)
+def test_the_incomplete_marker(facts: dict[str, object], status: str) -> None:
     """ADR-0037. A per-stage lockfile write makes `state.lock.json` newer than
     `listing.yaml` partway through a deploy that then fails, so
     `edited_since_apply` alone would read a partially-applied live listing as
     clean. A set marker must read exactly like an edit would."""
-
-    def test_a_marked_live_listing_reads_dirty_even_though_nothing_looks_edited(self) -> None:
-        assert (
-            listing_status(StatusInputs(applied=True, edited=False, live=True, incomplete=True))
-            == "dirty"
-        )
-
-    def test_an_unmarked_live_listing_still_reads_live(self) -> None:
-        assert (
-            listing_status(StatusInputs(applied=True, edited=False, live=True, incomplete=False))
-            == "live"
-        )
-
-    def test_the_marker_does_not_invent_a_new_status_for_a_never_applied_listing(self) -> None:
-        """Never live and never fully applied is `draft` regardless -- the
-        marker piggybacks on the existing `edited` branch rather than adding
-        a state of its own."""
-        assert (
-            listing_status(StatusInputs(applied=False, edited=False, live=False, incomplete=True))
-            == "draft"
-        )
-
-    def test_delete_retire_still_win_over_a_marked_listing(self) -> None:
-        """ADR-0035, ADR-0036's lifecycle badges take precedence over live/dirty
-        already; the marker must not change that ordering."""
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    lifecycle="retired",
-                    etsy_state="active",
-                    incomplete=True,
-                )
-            )
-            == "pending-retire"
-        )
+    assert _status(**facts) == status
 
 
-class TestDeleteAndRetireBadges:
+RETIRED_INACTIVE = {"lifecycle": "retired", "etsy_state": "inactive"}
+
+
+@pytest.mark.parametrize(
+    ("facts", "status"),
+    [
+        pytest.param(
+            {"live": False, "lifecycle": "deleted"}, "pending-delete", id="deleted-is-pending"
+        ),
+        pytest.param(
+            {"lifecycle": "retired", "etsy_state": "active"},
+            "pending-retire",
+            id="retired-while-etsy-is-still-active-is-pending-retire",
+        ),
+        pytest.param(
+            {**RETIRED_INACTIVE, "last_applied_lifecycle": "retired"},
+            "inactive",
+            id="retired-applied-and-etsy-inactive-is-inactive",
+        ),
+        # A typo fix must not paint the row dirty — Un-retire is its own gesture,
+        # not a side-effect of saving the yaml.
+        pytest.param(
+            {**RETIRED_INACTIVE, "last_applied_lifecycle": "retired", "edited": True},
+            "inactive",
+            id="edits-while-retired-stay-retired",
+        ),
+        pytest.param({"etsy_state": "inactive"}, "inactive", id="etsy-paused-us-is-inactive"),
+        pytest.param({"etsy_state": "removed"}, "inactive", id="etsy-removed-us-is-inactive"),
+        pytest.param({"etsy_state": "expired"}, "expired", id="expired-is-named-because-money"),
+        # Inventory, not a pause — apply does not treat it as retirement.
+        pytest.param({"etsy_state": "sold_out"}, "live", id="sold-out-stays-live"),
+        pytest.param(
+            {"etsy_state": "inactive", "last_applied_lifecycle": "retired"},
+            "draft",
+            id="un-retire-is-draft-because-we-want-it-on-sale",
+        ),
+        pytest.param(
+            {"lifecycle": "renew", "etsy_state": "expired"}, "draft", id="pending-renew-is-draft"
+        ),
+        # Retire on an already-inactive listing writes `retired`; Etsy is not
+        # still active, so calling it pending-retire would lie.
+        pytest.param(RETIRED_INACTIVE, "inactive", id="adopting-a-remote-pause-is-inactive"),
+    ],
+)
+def test_delete_and_retire_badges(facts: dict[str, object], status: str) -> None:
     """ADR-0035, ADR-0036: the original four remain; these add, and win when both
     could apply. `live` still means "has left draft"; `etsy_state` names
     which published condition, so inactive/expired are not painted live."""
-
-    def test_lifecycle_deleted_is_pending_delete(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(applied=True, edited=False, live=False, lifecycle="deleted")
-            )
-            == "pending-delete"
-        )
-
-    def test_retired_while_etsy_is_still_active_is_pending_retire(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    lifecycle="retired",
-                    etsy_state="active",
-                )
-            )
-            == "pending-retire"
-        )
-
-    def test_retired_applied_and_etsy_inactive_is_inactive(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    lifecycle="retired",
-                    etsy_state="inactive",
-                    last_applied_lifecycle="retired",
-                )
-            )
-            == "inactive"
-        )
-
-    def test_edits_while_retired_stay_retired(self) -> None:
-        """A typo fix must not paint the row dirty — Un-retire is its own
-        gesture, not a side-effect of saving the yaml."""
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=True,
-                    live=True,
-                    lifecycle="retired",
-                    etsy_state="inactive",
-                    last_applied_lifecycle="retired",
-                )
-            )
-            == "inactive"
-        )
-
-    def test_etsy_paused_us_is_inactive_until_we_renew(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(applied=True, edited=False, live=True, etsy_state="inactive")
-            )
-            == "inactive"
-        )
-
-    def test_etsy_removed_us_is_inactive_until_we_renew(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(applied=True, edited=False, live=True, etsy_state="removed")
-            )
-            == "inactive"
-        )
-
-    def test_etsy_expired_is_named_because_money(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(applied=True, edited=False, live=True, etsy_state="expired")
-            )
-            == "expired"
-        )
-
-    def test_sold_out_stays_live(self) -> None:
-        """Inventory, not a pause — apply does not treat it as retirement."""
-        assert (
-            listing_status(
-                StatusInputs(applied=True, edited=False, live=True, etsy_state="sold_out")
-            )
-            == "live"
-        )
-
-    def test_un_retire_is_draft_because_we_want_it_on_sale(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    etsy_state="inactive",
-                    last_applied_lifecycle="retired",
-                )
-            )
-            == "draft"
-        )
-
-    def test_pending_renew_is_draft(self) -> None:
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    lifecycle="renew",
-                    etsy_state="expired",
-                )
-            )
-            == "draft"
-        )
-
-    def test_adopting_a_remote_pause_is_inactive_not_pending_retire(self) -> None:
-        """Retire on an already-inactive listing writes `retired`; Etsy is
-        not still active, so calling it pending-retire would lie."""
-        assert (
-            listing_status(
-                StatusInputs(
-                    applied=True,
-                    edited=False,
-                    live=True,
-                    lifecycle="retired",
-                    etsy_state="inactive",
-                )
-            )
-            == "inactive"
-        )
+    assert _status(**facts) == status
 
 
-class TestGestures:
+@pytest.mark.parametrize(
+    ("facts", "gestures"),
+    [
+        ({"published": False}, ("delete",)),
+        ({"published": True, "etsy_state": "active"}, ("retire",)),
+        ({"lifecycle": "retired", "etsy_state": "active"}, ("un-retire",)),
+        ({"lifecycle": "retired", "etsy_state": "inactive"}, ("un-retire",)),
+        ({"lifecycle": "deleted"}, ("cancel",)),
+        ({"published": True, "etsy_state": "inactive"}, ("retire", "renew")),
+        ({"published": True, "etsy_state": "expired"}, ("retire", "renew")),
+        ({"published": True, "etsy_state": "sold_out"}, ("retire",)),
+    ],
+    ids=[
+        "never-live-is-delete",
+        "live-with-no-lifecycle-is-retire",
+        "pending-retire-is-un-retire",
+        "retired-applied-is-un-retire",
+        "pending-delete-is-cancel",
+        "etsy-paused-us-is-retire-and-renew",
+        "expired-is-retire-and-renew",
+        "sold-out-is-retire-only",
+    ],
+)
+def test_gestures(facts: dict[str, object], gestures: tuple[str, ...]) -> None:
     """lifecycle actions: which buttons the listings table offers. Derived from the
     same facts as the badge, so the two cannot disagree about the row."""
-
-    def test_never_live_is_delete(self) -> None:
-        assert listing_gestures(published=False) == ("delete",)
-
-    def test_live_with_no_lifecycle_is_retire(self) -> None:
-        assert listing_gestures(published=True, etsy_state="active") == ("retire",)
-
-    def test_pending_retire_is_un_retire(self) -> None:
-        assert listing_gestures(lifecycle="retired", etsy_state="active") == ("un-retire",)
-
-    def test_retired_applied_is_un_retire(self) -> None:
-        assert listing_gestures(lifecycle="retired", etsy_state="inactive") == ("un-retire",)
-
-    def test_pending_delete_is_cancel(self) -> None:
-        assert listing_gestures(lifecycle="deleted") == ("cancel",)
-
-    def test_etsy_paused_us_is_retire_and_renew(self) -> None:
-        assert listing_gestures(published=True, etsy_state="inactive") == (
-            "retire",
-            "renew",
-        )
-
-    def test_expired_is_retire_and_renew(self) -> None:
-        assert listing_gestures(published=True, etsy_state="expired") == (
-            "retire",
-            "renew",
-        )
-
-    def test_sold_out_is_retire_only(self) -> None:
-        assert listing_gestures(published=True, etsy_state="sold_out") == ("retire",)
+    assert listing_gestures(**facts) == gestures
 
 
-class TestWhatCountsAsLive:
-    @pytest.mark.parametrize("state", ["active", "inactive", "sold_out", "expired", "removed"])
-    def test_every_non_draft_state_counts(self, state: str) -> None:
-        assert is_live_etsy_state(state)
+@pytest.mark.parametrize(
+    ("status", "etsy_listing_id", "change"),
+    [
+        ("draft", None, "add"),
+        ("draft", 2, "edit"),
+        ("dirty", 1, "edit"),
+        ("pending-retire", 1, "edit"),
+        ("pending-delete", 1, "remove"),
+        ("live", 3, None),
+        ("deployed", None, None),
+    ],
+)
+def test_deploy_change(
+    status: ListingStatus, etsy_listing_id: int | None, change: DeployChange | None
+) -> None:
+    """Which list the listings page's Deploy all names a listing in."""
+    assert deploy_change(status, etsy_listing_id) == change
 
-    def test_a_draft_does_not(self) -> None:
-        assert not is_live_etsy_state("draft")
 
-    def test_an_unknown_answer_is_not_live(self) -> None:
-        """A state we could not read is reported as not-live: that is the
-        reading that never overstates what has happened to a shop."""
-        assert not is_live_etsy_state(None)
-        assert not is_live_etsy_state("something-etsy-added-later")
+@pytest.mark.parametrize(
+    ("state", "live"),
+    [
+        *[(state, True) for state in ["active", "inactive", "sold_out", "expired", "removed"]],
+        ("draft", False),
+        # A state we could not read is reported as not-live: that is the reading
+        # that never overstates what has happened to a shop.
+        (None, False),
+        ("something-etsy-added-later", False),
+    ],
+)
+def test_what_counts_as_live(state: str | None, *, live: bool) -> None:
+    assert is_live_etsy_state(state) is live
 
 
 class TestEditedSinceApply:

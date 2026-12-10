@@ -2,8 +2,8 @@
 and the response shapes Etsy actually sends (features/market-seo-20260924/spec.md, *Search* and
 *Stats*).
 
-Payloads are trimmed from live responses (September 2026) rather than the API
-reference alone, because three measured behaviours make the obvious
+`etsy-market-listing.json` is trimmed from live responses (September 2026) rather than the
+API reference alone, because three measured behaviours make the obvious
 implementation wrong: titles and descriptions arrive HTML-escaped
 (``Father&#39;s Day``), ``getReviewsByListing``'s ``count`` is the listing's
 total however small ``limit`` is, and ``getListingsByListingIds`` answers the
@@ -21,60 +21,44 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError, Timing
 from etsy_listings.core.clients.etsy.transport import Transport as EtsyTransport
 from etsy_listings.core.config.secrets import EtsyAppKey
 
-from tests.support.http import etsy_transport
+from tests.support.http import Recorder, etsy_transport, recorded
 
-SEARCH_ROW = {
-    "listing_id": 1406100023,
-    "user_id": 1,
-    "shop_id": 20025200,
-    "title": "Blue Ridge Mountains Sweatshirt, Father&#39;s Day Gift",
-    "description": "Celebrate Dad&#39;s trail days.\n\nPrinted to order.",
-    "state": "active",
-    "original_creation_timestamp": 1675076729,
-    "creation_timestamp": 1716000000,
-    "url": "https://www.etsy.com/listing/1406100023/blue-ridge-mountains-sweatshirt",
-    "num_favorers": 6,
-    "views": 462,
-    "tags": ["hiking shirt", "retro sunset", "dad&#39;s gift"],
-    "price": {"amount": 3499, "divisor": 100, "currency_code": "USD"},
-}
+BATCH_ROW = recorded("etsy-market-listing")
+"""A listing as the batch read sends it, with its shop and images."""
+SEARCH_ROW = {k: v for k, v in BATCH_ROW.items() if k not in ("shop", "images")}
+"""The same listing as a search sends it."""
+THUMBNAIL = "https://i.etsystatic.com/il_170x135.3908130649.jpg"
 
 
 def _client(handler) -> HttpEtsyMarketClient:
     return HttpEtsyMarketClient(etsy_transport(handler, bearer=None))
 
 
+def _results(*rows: dict, count: int | None = None) -> dict:
+    return {"count": len(rows) if count is None else count, "results": list(rows)}
+
+
 # ------------------------------------------------------------ search_active
 
 
 def test_a_search_asks_for_the_listings_a_us_buyer_would_see_in_relevance_order() -> None:
-    seen: dict[str, object] = {}
+    seen = Recorder(_results(SEARCH_ROW))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        seen["params"] = dict(request.url.params)
-        return httpx.Response(200, json={"count": 1, "results": [SEARCH_ROW]})
+    _client(seen).search_active("retro sunset hiking shirt")
 
-    _client(handler).search_active("retro sunset hiking shirt")
-
-    assert seen == {
-        "path": "/v3/application/listings/active",
-        "params": {
-            "keywords": "retro sunset hiking shirt",
-            "sort_on": "score",
-            "limit": "25",
-            "buyer_country": "US",
-        },
+    assert seen.path == "/v3/application/listings/active"
+    assert dict(seen.params) == {
+        "keywords": "retro sunset hiking shirt",
+        "sort_on": "score",
+        "limit": "25",
+        "buyer_country": "US",
     }
 
 
 def test_a_search_decodes_each_row_into_a_candidate_in_etsys_order() -> None:
     second = {**SEARCH_ROW, "listing_id": 222, "shop_id": 9}
-    handler = lambda _: httpx.Response(  # noqa: E731
-        200, json={"count": 4120, "results": [SEARCH_ROW, second]}
-    )
 
-    found = _client(handler).search_active("hiking shirt")
+    found = _client(Recorder(_results(SEARCH_ROW, second, count=4120))).search_active("shirt")
 
     assert [c.listing_id for c in found] == [1406100023, 222]
     first = found[0]
@@ -89,9 +73,7 @@ def test_html_entities_in_titles_descriptions_and_tags_are_decoded() -> None:
     """Measured: Etsy escapes an apostrophe as ``&#39;`` in all three. Left
     in, ``father&#39;s day`` becomes a phrase no buyer has ever typed, and
     the model is shown it as buyer vocabulary."""
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [SEARCH_ROW]})  # noqa: E731
-
-    [candidate] = _client(handler).search_active("hiking shirt")
+    [candidate] = _client(Recorder(_results(SEARCH_ROW))).search_active("hiking shirt")
 
     assert candidate.title == "Blue Ridge Mountains Sweatshirt, Father's Day Gift"
     assert candidate.description == "Celebrate Dad's trail days.\n\nPrinted to order."
@@ -117,9 +99,8 @@ def test_a_row_without_its_optional_fields_still_decodes(absence: str) -> None:
     sparse: dict[str, object] = {"listing_id": 7, "shop_id": 8}
     if absence == "null":
         sparse |= dict.fromkeys(OPTIONAL_FIELDS)
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [sparse]})  # noqa: E731
 
-    [candidate] = _client(handler).search_active("hiking shirt")
+    [candidate] = _client(Recorder(_results(sparse))).search_active("hiking shirt")
 
     assert candidate.title == ""
     assert candidate.description == ""
@@ -132,87 +113,61 @@ def test_a_row_without_its_optional_fields_still_decodes(absence: str) -> None:
 
 def test_the_creation_time_falls_back_to_the_listings_own_when_the_original_is_absent() -> None:
     row = {"listing_id": 7, "shop_id": 8, "creation_timestamp": 1700000000}
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [row]})  # noqa: E731
 
-    [candidate] = _client(handler).search_active("hiking shirt")
+    [candidate] = _client(Recorder(_results(row))).search_active("hiking shirt")
 
     assert candidate.original_creation_timestamp == 1700000000
 
 
-def test_a_search_with_no_results_is_an_empty_list() -> None:
-    handler = lambda _: httpx.Response(200, json={"count": 0, "results": []})  # noqa: E731
-
-    assert _client(handler).search_active("nothing like this exists") == []
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(_results(), id="test_a_search_with_no_results_is_an_empty_list"),
+        pytest.param(
+            {"error": None}, id="test_a_search_body_without_the_list_envelope_reads_as_no_results"
+        ),
+    ],
+)
+def test_a_search_with_nothing_to_list_is_an_empty_list(body: dict) -> None:
+    assert _client(Recorder(body)).search_active("nothing like this exists") == []
 
 
 def test_a_search_can_ask_for_fewer_rows() -> None:
-    seen: list[str] = []
+    seen = Recorder(_results())
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.url.params["limit"])
-        return httpx.Response(200, json={"count": 0, "results": []})
+    _client(seen).search_active("hiking shirt", limit=5)
 
-    _client(handler).search_active("hiking shirt", limit=5)
-
-    assert seen == ["5"]
+    assert [r.url.params["limit"] for r in seen.requests] == ["5"]
 
 
 # ----------------------------------------------------------- listings_by_ids
 
-BATCH_ROW = {
-    **SEARCH_ROW,
-    "shop": {
-        "shop_id": 20025200,
-        "shop_name": "SoulangeDesigns",
-        "transaction_sold_count": 5243,
-        "review_average": 4.92,
-        "review_count": 1852,
-        "currency_code": "USD",
-    },
-    "images": [
-        {
-            "listing_image_id": 3908130649,
-            "rank": 1,
-            "url_75x75": "https://i.etsystatic.com/il_75x75.3908130649.jpg",
-            "url_170x135": "https://i.etsystatic.com/il_170x135.3908130649.jpg",
-            "url_570xN": "https://i.etsystatic.com/il_570xN.3908130649.jpg",
-        },
-        {
-            "listing_image_id": 3908130650,
-            "rank": 2,
-            "url_170x135": "https://i.etsystatic.com/il_170x135.3908130650.jpg",
-        },
-    ],
-}
-
 
 def _batch_of(*ids: int) -> dict[str, object]:
-    return {
-        "count": len(ids),
-        "results": [{**BATCH_ROW, "listing_id": i} for i in ids],
-    }
+    return _results(*({**BATCH_ROW, "listing_id": i} for i in ids))
+
+
+def _answer_batch(request: httpx.Request) -> httpx.Response:
+    """Every id the batch asks for, as Etsy answers when they all exist."""
+    ids = [int(i) for i in request.url.params["listing_ids"].split(",")]
+    return httpx.Response(200, json=_batch_of(*ids))
+
+
+def _batch_ids(seen: Recorder) -> list[str]:
+    return [r.url.params["listing_ids"] for r in seen.requests]
 
 
 def test_the_batch_asks_for_every_id_with_its_shop_and_images() -> None:
-    seen: dict[str, object] = {}
+    seen = Recorder(_batch_of(11, 12))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        seen["params"] = dict(request.url.params)
-        return httpx.Response(200, json=_batch_of(11, 12))
+    _client(seen).listings_by_ids([11, 12])
 
-    _client(handler).listings_by_ids([11, 12])
-
-    assert seen == {
-        "path": "/v3/application/listings/batch",
-        "params": {"listing_ids": "11,12", "includes": "Shop,Images"},
-    }
+    assert seen.path == "/v3/application/listings/batch"
+    assert dict(seen.params) == {"listing_ids": "11,12", "includes": "Shop,Images"}
 
 
 def test_the_batch_decodes_views_shop_stats_and_the_first_images_thumbnail() -> None:
-    handler = lambda _: httpx.Response(200, json=_batch_of(1406100023))  # noqa: E731
-
-    [listing] = _client(handler).listings_by_ids([1406100023])
+    [listing] = _client(Recorder(_batch_of(1406100023))).listings_by_ids([1406100023])
 
     assert listing.listing_id == 1406100023
     assert listing.views == 462
@@ -222,16 +177,15 @@ def test_the_batch_decodes_views_shop_stats_and_the_first_images_thumbnail() -> 
     assert listing.shop.transaction_sold_count == 5243
     assert listing.shop.review_average == 4.92
     assert listing.shop.review_count == 1852
-    assert listing.thumbnail_url == "https://i.etsystatic.com/il_170x135.3908130649.jpg"
+    assert listing.thumbnail_url == THUMBNAIL
 
 
 def test_the_thumbnail_is_the_first_ranked_image_whatever_order_they_arrive_in() -> None:
     row = {**BATCH_ROW, "images": list(reversed(BATCH_ROW["images"]))}
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [row]})  # noqa: E731
 
-    [listing] = _client(handler).listings_by_ids([1406100023])
+    [listing] = _client(Recorder(_results(row))).listings_by_ids([1406100023])
 
-    assert listing.thumbnail_url == "https://i.etsystatic.com/il_170x135.3908130649.jpg"
+    assert listing.thumbnail_url == THUMBNAIL
     assert listing.image_url == "https://i.etsystatic.com/il_570xN.3908130649.jpg"
 
 
@@ -245,9 +199,8 @@ def test_a_listing_with_no_images_and_a_shop_with_no_reviews_still_decodes() -> 
         "images": [],
         "shop": {"shop_id": 6, "shop_name": "NewShop", "review_average": None},
     }
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [row]})  # noqa: E731
 
-    [listing] = _client(handler).listings_by_ids([5])
+    [listing] = _client(Recorder(_results(row))).listings_by_ids([5])
 
     assert listing.thumbnail_url is None
     assert listing.shop is not None
@@ -258,24 +211,19 @@ def test_a_listing_with_no_images_and_a_shop_with_no_reviews_still_decodes() -> 
 
 def test_a_listing_without_its_shop_or_images_keys_still_decodes() -> None:
     row = {"listing_id": 5, "shop_id": 6, "shop": None, "images": None}
-    handler = lambda _: httpx.Response(200, json={"count": 1, "results": [row]})  # noqa: E731
 
-    [listing] = _client(handler).listings_by_ids([5])
+    [listing] = _client(Recorder(_results(row))).listings_by_ids([5])
 
     assert listing.shop is None
     assert listing.thumbnail_url is None
 
 
 def test_more_than_a_hundred_ids_are_asked_for_in_chunks_of_a_hundred() -> None:
-    chunks: list[list[int]] = []
+    seen = Recorder(_answer_batch)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        ids = [int(i) for i in request.url.params["listing_ids"].split(",")]
-        chunks.append(ids)
-        return httpx.Response(200, json=_batch_of(*ids))
+    listings = _client(seen).listings_by_ids(list(range(1, 251)))
 
-    listings = _client(handler).listings_by_ids(list(range(1, 251)))
-
+    chunks = [[int(i) for i in ids.split(",")] for ids in _batch_ids(seen)]
     assert [len(chunk) for chunk in chunks] == [100, 100, 50]
     assert chunks[0][0] == 1
     assert chunks[2][-1] == 250
@@ -283,10 +231,10 @@ def test_more_than_a_hundred_ids_are_asked_for_in_chunks_of_a_hundred() -> None:
 
 
 def test_no_ids_makes_no_request() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise AssertionError("an empty batch must not reach Etsy")
+    seen = Recorder()
 
-    assert _client(handler).listings_by_ids([]) == []
+    assert _client(seen).listings_by_ids([]) == []
+    assert seen.calls == 0, "an empty batch must not reach Etsy"
 
 
 def test_a_listing_gone_since_the_search_is_dropped_rather_than_failing_the_batch() -> None:
@@ -294,38 +242,32 @@ def test_a_listing_gone_since_the_search_is_dropped_rather_than_failing_the_batc
     ``404`` naming the missing ids. A listing deactivated between the search
     and this call is ordinary, so the batch is asked again without it, and the
     listing is simply absent from the answer."""
-    asked: list[str] = []
+    missing = {"error": "Not all requested listings exist. Missing listing_ids: 13."}
+    seen = Recorder(httpx.Response(404, json=missing), _answer_batch)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        ids = request.url.params["listing_ids"]
-        asked.append(ids)
-        if "13" in ids.split(","):
-            return httpx.Response(
-                404, json={"error": "Not all requested listings exist. Missing listing_ids: 13."}
-            )
-        return httpx.Response(200, json=_batch_of(*(int(i) for i in ids.split(","))))
+    listings = _client(seen).listings_by_ids([11, 13, 12])
 
-    listings = _client(handler).listings_by_ids([11, 13, 12])
-
-    assert asked == ["11,13,12", "11,12"]
+    assert _batch_ids(seen) == ["11,13,12", "11,12"]
     assert [listing.listing_id for listing in listings] == [11, 12]
 
 
 def test_a_batch_whose_every_id_is_gone_is_empty() -> None:
-    handler = lambda _: httpx.Response(  # noqa: E731
-        404, json={"error": "Not all requested listings exist. Missing listing_ids: 1,2."}
+    seen = Recorder(
+        httpx.Response(
+            404, json={"error": "Not all requested listings exist. Missing listing_ids: 1,2."}
+        )
     )
 
-    assert _client(handler).listings_by_ids([1, 2]) == []
+    assert _client(seen).listings_by_ids([1, 2]) == []
 
 
 def test_a_404_that_names_no_missing_ids_is_raised() -> None:
     """Only the one shape we measured is read as "some ids are gone". Any
     other 404 is a failure we do not understand, and guessing would hide it."""
-    handler = lambda _: httpx.Response(404, json={"error": "Resource not found"})  # noqa: E731
+    seen = Recorder(httpx.Response(404, json={"error": "Resource not found"}))
 
     with pytest.raises(EtsyApiError) as raised:
-        _client(handler).listings_by_ids([1, 2])
+        _client(seen).listings_by_ids([1, 2])
 
     assert raised.value.status_code == 404
 
@@ -336,46 +278,31 @@ def test_a_404_that_names_no_missing_ids_is_raised() -> None:
 def test_a_review_count_asks_for_one_review_and_reads_the_total() -> None:
     """Measured: ``count`` is the listing's total however small ``limit`` is,
     so one review's worth of payload buys the whole number."""
-    seen: dict[str, object] = {}
+    seen = Recorder(_results({"listing_id": 4544769975, "rating": 5}, count=4))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        seen["params"] = dict(request.url.params)
-        return httpx.Response(
-            200, json={"count": 4, "results": [{"listing_id": 4544769975, "rating": 5}]}
-        )
-
-    assert _client(handler).review_count(4544769975) == 4
-    assert seen == {
-        "path": "/v3/application/listings/4544769975/reviews",
-        "params": {"limit": "1"},
-    }
+    assert _client(seen).review_count(4544769975) == 4
+    assert seen.path == "/v3/application/listings/4544769975/reviews"
+    assert dict(seen.params) == {"limit": "1"}
 
 
 def test_a_listing_with_no_reviews_counts_zero() -> None:
-    handler = lambda _: httpx.Response(200, json={"count": 0, "results": []})  # noqa: E731
-
-    assert _client(handler).review_count(1) == 0
+    assert _client(Recorder(_results())).review_count(1) == 0
 
 
 def test_a_listing_gone_since_the_batch_counts_zero_reviews() -> None:
     """Measured: ``Could not find a Listing``. The same ordinary race as the
     batch's -- a listing deactivated mid-research -- and failing the whole run
     for it would block the proposal over one row it can score without."""
-    handler = lambda _: httpx.Response(  # noqa: E731
-        404, json={"error": "Could not find a Listing with listing_id = 1"}
-    )
+    gone = {"error": "Could not find a Listing with listing_id = 1"}
 
-    assert _client(handler).review_count(1) == 0
+    assert _client(Recorder(httpx.Response(404, json=gone))).review_count(1) == 0
 
 
 def test_a_review_response_without_a_count_is_refused() -> None:
     """Zero would be a guess dressed as data: it scores the listing as
     having no sales evidence at all."""
-    handler = lambda _: httpx.Response(200, json={"results": []})  # noqa: E731
-
     with pytest.raises(EtsyApiError):
-        _client(handler).review_count(1)
+        _client(Recorder({"results": []})).review_count(1)
 
 
 # --------------------------------------------------- retry classification
@@ -386,97 +313,82 @@ def test_a_review_response_without_a_count_is_refused() -> None:
 # at once, since retrying cannot fix it.
 
 
-class _Recorder:
-    def __init__(self, *responses: httpx.Response | Exception) -> None:
-        self._responses = list(responses)
-        self.attempts = 0
-        self.slept: list[float] = []
-
-    def handler(self, request: httpx.Request) -> httpx.Response:
-        self.attempts += 1
-        answer = self._responses.pop(0) if len(self._responses) > 1 else self._responses[0]
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    def client(self) -> HttpEtsyMarketClient:
-        return HttpEtsyMarketClient(
-            EtsyTransport(
-                EtsyAppKey("k", "s"),
-                client=httpx.Client(
-                    transport=httpx.MockTransport(self.handler), base_url=ETSY_BASE_URL
-                ),
-                timing=Timing(sleep=self.slept.append, random=lambda: 0.5),
-            )
+def _retrying(seen: Recorder, slept: list[float]) -> HttpEtsyMarketClient:
+    """The client on the transport's own retry policy, recording each wait in ``slept``."""
+    return HttpEtsyMarketClient(
+        EtsyTransport(
+            EtsyAppKey("k", "s"),
+            client=httpx.Client(transport=httpx.MockTransport(seen), base_url=ETSY_BASE_URL),
+            timing=Timing(sleep=slept.append, random=lambda: 0.5),
         )
+    )
 
 
-EMPTY = httpx.Response(200, json={"count": 0, "results": []})
+EMPTY = httpx.Response(200, json=_results())
 
 
 def test_a_429_waits_as_long_as_retry_after_asks_then_succeeds() -> None:
-    recorder = _Recorder(
-        httpx.Response(429, headers={"Retry-After": "3"}, json={"error": "slow down"}), EMPTY
-    )
+    slow_down = httpx.Response(429, headers={"Retry-After": "3"}, json={"error": "slow down"})
+    seen, slept = Recorder(slow_down, EMPTY), []
 
-    assert recorder.client().search_active("hiking shirt") == []
-    assert recorder.attempts == 2
-    assert recorder.slept == [3.0]
+    assert _retrying(seen, slept).search_active("hiking shirt") == []
+    assert seen.calls == 2
+    assert slept == [3.0]
 
 
 @pytest.mark.parametrize("status", [500, 502, 503, 504])
 def test_a_server_error_is_retried_with_backoff(status: int) -> None:
-    recorder = _Recorder(httpx.Response(status, text="<html>busy</html>"), EMPTY)
+    seen, slept = Recorder(httpx.Response(status, text="<html>busy</html>"), EMPTY), []
 
-    assert recorder.client().listings_by_ids([1]) == []
-    assert recorder.attempts == 2
-    assert recorder.slept == [0.5]
+    assert _retrying(seen, slept).listings_by_ids([1]) == []
+    assert seen.calls == 2
+    assert slept == [0.5]
 
 
 def test_a_network_error_is_retried() -> None:
-    recorder = _Recorder(httpx.ConnectError("connection reset"), EMPTY)
+    seen = Recorder(httpx.ConnectError("connection reset"), EMPTY)
 
-    assert recorder.client().review_count(1) == 0
-    assert recorder.attempts == 2
+    assert _retrying(seen, []).review_count(1) == 0
+    assert seen.calls == 2
 
 
 @pytest.mark.parametrize("status", [400, 409, 422])
 def test_any_other_client_error_fails_at_once(status: int) -> None:
-    recorder = _Recorder(httpx.Response(status, json={"error": "keywords is invalid"}))
+    seen = Recorder(httpx.Response(status, json={"error": "keywords is invalid"}))
 
     with pytest.raises(EtsyApiError) as raised:
-        recorder.client().search_active("hiking shirt")
+        _retrying(seen, []).search_active("hiking shirt")
 
-    assert recorder.attempts == 1
+    assert seen.calls == 1
     assert raised.value.status_code == status
     assert "keywords is invalid" in str(raised.value)
 
 
 def test_a_persistent_server_error_gives_up_after_four_attempts_with_its_reason() -> None:
-    recorder = _Recorder(httpx.Response(503, json={"error": "upstream unavailable"}))
+    seen, slept = Recorder(httpx.Response(503, json={"error": "upstream unavailable"})), []
 
     with pytest.raises(EtsyApiError) as raised:
-        recorder.client().search_active("hiking shirt")
+        _retrying(seen, slept).search_active("hiking shirt")
 
-    assert recorder.attempts == 4
-    assert recorder.slept == [0.5, 1.0, 2.0]
+    assert seen.calls == 4
+    assert slept == [0.5, 1.0, 2.0]
     assert raised.value.error == "upstream unavailable"
 
 
 def test_a_persistent_network_error_is_raised_after_four_attempts() -> None:
-    recorder = _Recorder(httpx.ReadTimeout("timed out"))
+    seen = Recorder(httpx.ReadTimeout("timed out"))
 
     with pytest.raises(httpx.ReadTimeout):
-        recorder.client().review_count(1)
+        _retrying(seen, []).review_count(1)
 
-    assert recorder.attempts == 4
+    assert seen.calls == 4
 
 
 def test_a_failing_batch_is_raised_not_read_as_missing_listings() -> None:
-    recorder = _Recorder(httpx.Response(500, json={"error": "internal"}))
+    seen = Recorder(httpx.Response(500, json={"error": "internal"}))
 
     with pytest.raises(EtsyApiError) as raised:
-        recorder.client().listings_by_ids([1, 2])
+        _retrying(seen, []).listings_by_ids([1, 2])
 
     assert raised.value.status_code == 500
 
@@ -484,13 +396,7 @@ def test_a_failing_batch_is_raised_not_read_as_missing_listings() -> None:
 def test_a_failing_review_count_is_raised_not_read_as_zero() -> None:
     """Only a vanished listing counts zero. A refusal is a failure the run
     reports, since zero would score the listing as having no sales."""
-    recorder = _Recorder(httpx.Response(400, json={"error": "limit is invalid"}))
+    seen = Recorder(httpx.Response(400, json={"error": "limit is invalid"}))
 
     with pytest.raises(EtsyApiError):
-        recorder.client().review_count(1)
-
-
-def test_a_search_body_without_the_list_envelope_reads_as_no_results() -> None:
-    handler = lambda _: httpx.Response(200, json={"error": None})  # noqa: E731
-
-    assert _client(handler).search_active("hiking shirt") == []
+        _retrying(seen, []).review_count(1)

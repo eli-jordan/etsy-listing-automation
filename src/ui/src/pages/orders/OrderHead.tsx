@@ -1,22 +1,22 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { BackLink } from "../../components/ui/PageHead";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { Link } from "react-router-dom";
-import type { OrderPage, OrderTone, Stage } from "../../api/orders";
+import type { CustomOrderPage, OrderTone, Stage } from "../../api/orders";
 import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
+import { LINK } from "./ui";
 
 /** `status` overrides the order's own once follow-ups have it. */
 export function OrderHead({
   page,
   status,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   status?: { tone: OrderTone; label: string } | null;
 }) {
-  const { order, presentation } = page;
+  const { order, presentation } = page.custom;
   const facts = [
     buyerName(order.buyer_first_name),
     order.listing,
@@ -47,17 +47,16 @@ export function OrderHeadRow({
   facts: string[];
 }) {
   return (
-    <div className="ox-headrow">
-      <Link to="/orders" className="back-crumb">
-        <ArrowLeftIcon aria-hidden="true" />
-        Orders
-      </Link>
-      <div className="page-head ox-head">
-        <h1 className="page-head__title co-num">#{receipt}</h1>
+    <div className="flex flex-wrap items-center gap-3 phone:flex-col phone:items-start phone:gap-[4px] phone-landscape:flex-row phone-landscape:items-baseline phone-landscape:[gap:4px_12px]">
+      <BackLink crumb={{ label: "Orders", to: "/orders" }} />
+      <div className="page-head m-0 flex-wrap gap-y-[4px] p-0 [border:0] phone:mb-3 phone:gap-2">
+        <h1 className="page-head__title text-xl [font-variant-numeric:tabular-nums] phone:text-lg phone-landscape:text-lg">
+          #{receipt}
+        </h1>
         <OrderStatusTag tone={tone} label={label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
         <div className="page-head__actions">
-          <a className="ox-link" href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
+          <a className={LINK} href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
             <ArrowSquareOutIcon aria-hidden="true" /> Open order on Etsy
           </a>
         </div>
@@ -82,7 +81,9 @@ export function OrderStages({
   return (
     <>
       <StageChain stages={stages} waiting={waiting} size="page" />
-      {phone && <div className="ox-stage-caption">{`Step ${at + 1} of ${stages.length}`}</div>}
+      {phone && (
+        <div className="text-sm text-ink-muted">{`Step ${at + 1} of ${stages.length}`}</div>
+      )}
     </>
   );
 }

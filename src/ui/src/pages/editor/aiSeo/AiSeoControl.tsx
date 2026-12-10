@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useState, type Ref } from "react";
+import { type ReactNode, useState, type Ref } from "react";
+import { useNow } from "../../../hooks/useNow";
 import { createPortal } from "react-dom";
 import { useIsPhone } from "../../../phone/usePhone";
 import type { AiSeoMode } from "./useAiSeoMode";
@@ -19,7 +20,7 @@ export function AiSeoControl({
   return (
     <>
       <div
-        className="seo-ai-mode-anchor"
+        className="seo-ai-mode-anchor phone:col-[1] phone:row-[3] phone:[justify-self:end]"
         tabIndex={!mode.available ? 0 : undefined}
         role="group"
         aria-label="AI Mode requirements"
@@ -40,7 +41,7 @@ export function AiSeoControl({
           <SparkleIcon /> AI Mode
         </button>
 
-        <div id="seo-ai-mode-tip" className="seo-ai-mode-tip" role="tooltip">
+        <div id="seo-ai-mode-tip" className="tip seo-ai-mode-tip" role="tooltip">
           <AiModeTip mode={mode} loading={loading} />
         </div>
       </div>
@@ -57,7 +58,11 @@ export function AiSeoControl({
           {mode.run.origin === "batch" ? (
             <span className="seo-ai-mode-elapsed">Drafting as part of a batch</span>
           ) : (
-            <button type="button" onClick={mode.cancel}>
+            <button
+              type="button"
+              title="Stops waiting and discards the answer. The T3 thread may still finish in T3 Code."
+              onClick={mode.cancel}
+            >
               Cancel
             </button>
           )}
@@ -74,7 +79,10 @@ export function AiSeoControl({
 
       {failure !== null && failure !== dismissed && (
         <OnBodyOnPhone phone={phone}>
-          <div className="ai-failure-toast" role="alert">
+          <div
+            className="ai-failure-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="alert"
+          >
             <p>{failure}</p>
             <button type="button" aria-label="Dismiss" onClick={() => setDismissed(failure)}>
               ×
@@ -125,12 +133,7 @@ function failureMessage(failure: string | null): string {
 }
 
 function useElapsed(startedAt: number | null): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (startedAt === null) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [startedAt]);
+  const now = useNow(250, startedAt !== null);
   if (startedAt === null) return 0;
   return Math.max(0, Math.floor((now - startedAt) / 1000));
 }

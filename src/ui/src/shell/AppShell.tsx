@@ -2,23 +2,23 @@ import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { getWorkspace } from "../api/listings";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
+import { workspaceQuery } from "../api/queries";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
+import { NAV_COUNT } from "../pages/orders/ui";
 import { PullToRefresh } from "../phone/PullToRefresh";
 import { useIsPhone } from "../phone/usePhone";
 import { useAppBadge } from "../push/useAppBadge";
 import { useOpenFromPush } from "../push/useOpenFromPush";
 import { useBackupStatus } from "./backupStatus";
-import { BackupStatusProvider } from "./BackupStatusProvider";
 import { pageTitle } from "./pageTitle";
-import { refreshNow, useRefreshable } from "./refresh";
+import { refreshNow, useData, useRefreshable } from "./query";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
+import { Alert } from "../components/ui/Alert";
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
@@ -30,17 +30,10 @@ function navLabel(isPhone: boolean, full: string, short: string) {
 }
 
 export function AppShell() {
-  return (
-    <BackupStatusProvider>
-      <Shell />
-    </BackupStatusProvider>
-  );
-}
-
-function Shell() {
-  const [shopName, setShopName] = useState<string | null>(null);
+  const shopName = useData(workspaceQuery).data?.shop_name ?? null;
   const { pathname } = useLocation();
-  const warning = useBackupStatus().view.banner;
+  const matches = useMatches();
+  const warning = useBackupStatus({ polls: true }).view.banner;
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
@@ -51,14 +44,8 @@ function Shell() {
   const refreshable = useRefreshable();
 
   useEffect(() => {
-    document.title = pageTitle(pathname);
-  }, [pathname]);
-
-  useEffect(() => {
-    getWorkspace()
-      .then((workspace) => setShopName(workspace.shop_name))
-      .catch(() => setShopName(null));
-  }, []);
+    document.title = pageTitle(matches);
+  }, [matches]);
 
   return (
     <div className="shell">
@@ -69,7 +56,11 @@ function Shell() {
             <GearIcon size={18} />
             Admin
             {warning && (
-              <span className="bk-nav-dot" role="img" aria-label="Backups need attention" />
+              <span
+                className="bk-nav-dot ml-auto h-[8px] w-[8px] rounded-[50%] bg-warning [box-shadow:0_0_0_2px_var(--color-surface)]"
+                role="img"
+                aria-label="Backups need attention"
+              />
             )}
           </NavLink>
         }
@@ -113,7 +104,7 @@ function Shell() {
             <ReceiptIcon />
             Orders
             {needsYou > 0 && !isPhone && (
-              <span className="co-nav-count" aria-label={`${needsYou} orders need you`}>
+              <span className={`ml-auto ${NAV_COUNT}`} aria-label={`${needsYou} orders need you`}>
                 {needsYou}
               </span>
             )}
@@ -147,15 +138,18 @@ function Shell() {
         <PullToRefresh enabled={refreshable} onRefresh={refreshNow} />
         <SimulatorBanner />
         {warning && !pathname.startsWith("/admin") && (
-          <div className="adm-warn bk-global" role="alert">
-            <WarningIcon size={18} weight="fill" />
+          <Alert tone="warn" className="mb-4">
+            {" "}
             <span>
               <strong>Backups need attention.</strong> {warning.message}
             </span>
-            <Link to="/admin?section=backup" className="btn btn-secondary bk-banner__btn">
+            <Link
+              to="/admin?section=backup"
+              className="btn btn-secondary ml-auto flex-none phone:ml-0"
+            >
               Open Backup
             </Link>
-          </div>
+          </Alert>
         )}
         <Outlet />
       </main>

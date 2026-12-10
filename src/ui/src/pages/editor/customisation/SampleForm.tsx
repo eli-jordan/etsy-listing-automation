@@ -3,6 +3,9 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
+import { errorMessage } from "../../../errors";
+import { DROP, FIELD, OVER } from "./ui";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 /**
  * **Add sample** and **Edit inputs** (interactions, *Samples*): one field per current buyer
@@ -45,24 +48,24 @@ export function SampleForm({
     try {
       await onSave({ ...draft, answers });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
       setSaving(false);
     }
   };
 
   return (
     <div
-      className="ls-form"
+      className="flex flex-col gap-3"
       role={inSheet ? undefined : "dialog"}
       aria-label={inSheet ? undefined : formTitle(initial)}
     >
-      <div className="ls-form__head">
+      <div className="[&_h3]:[margin:0_0_2px] [&_h3]:text-lg">
         <h3>{questions.length ? "Answer the buyer questions" : "Add sample"}</h3>
-        <span className="le-help">
+        <span className="hint block">
           This sample is a pretend order. It answers each question the way a buyer would.
         </span>
       </div>
-      <div className="field le-field">
+      <div className={FIELD}>
         <label htmlFor="ls-sample-name">Sample name</label>
         <input
           id="ls-sample-name"
@@ -72,13 +75,16 @@ export function SampleForm({
         />
       </div>
       {questions.map((q, i) => (
-        <div key={q.id} className="field le-field ls-form__q">
+        <div
+          key={q.id}
+          className={`${FIELD} [&>label]:flex [&>label]:items-center [&>label]:gap-[6px]`}
+        >
           <label htmlFor={`ls-a-${q.id}`}>
-            <span className="ls-form__qicon">
+            <span className="inline-grid h-[22px] w-[22px] place-items-center rounded-[4px] bg-neutral-200 text-md">
               <QuestionTypeIcon type={q.type} />
             </span>
             {i + 1}. {q.label}
-            {!q.required && <span className="le-help ls-form__opt">Optional</span>}
+            {!q.required && <span className="hint ml-[4px] inline font-normal">Optional</span>}
           </label>
           <AnswerField
             question={q}
@@ -89,7 +95,7 @@ export function SampleForm({
           />
         </div>
       ))}
-      <div className="le-qform__btns ls-form__btns">
+      <div className="flex items-center gap-3 [&_.btn]:whitespace-nowrap">
         <button
           type="button"
           className="btn btn-primary btn-sm"
@@ -102,16 +108,12 @@ export function SampleForm({
           Cancel
         </button>
         {missing > 0 && (
-          <span className="le-help">
+          <span className="hint block">
             Answer the required {missing === 1 ? "question" : "questions"} first
           </span>
         )}
       </div>
-      {error && (
-        <p className="le-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText className="mt-[6px]">{error}</ErrorText>}
     </div>
   );
 }
@@ -158,6 +160,10 @@ function AnswerField({
   );
 }
 
+const PHOTO =
+  "flex items-center gap-2 [&_img]:h-[64px] [&_img]:w-[64px] [&_img]:rounded-sm [&_img]:object-cover";
+const FORM_DROP = `${DROP} p-3`;
+
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 function PhotoField({
@@ -203,10 +209,7 @@ function PhotoField({
         }}
       />
       {preview ? (
-        <span
-          className={over ? "ls-form__photo ls-form__photo--over" : "ls-form__photo"}
-          {...dropTarget}
-        >
+        <span className={over ? `${PHOTO} ${OVER}` : PHOTO} {...dropTarget}>
           <img src={preview} alt="Sample photo" />
           <button
             type="button"
@@ -219,7 +222,7 @@ function PhotoField({
       ) : (
         <button
           type="button"
-          className={over ? "le-drop ls-form__drop le-drop--over" : "le-drop ls-form__drop"}
+          className={over ? `${FORM_DROP} ${OVER}` : FORM_DROP}
           onClick={() => input.current?.click()}
           {...dropTarget}
         >

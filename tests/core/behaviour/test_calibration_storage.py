@@ -1,19 +1,43 @@
 from __future__ import annotations
 
+import json
+import os
+import shutil
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 import pytest
 from PIL import Image
 
+from etsy_listings.core.errors import ConflictError, RefusedError, StaleError
 from etsy_listings.core.render.config import AnyTemplate, dump_template_config, load_template_config
-from etsy_listings.core.workspace import Workspace
-from etsy_listings.core.workspace.calibration import AutomaticMask, CalibrationStore
-from etsy_listings.core.workspace.template_state import template_state
+from etsy_listings.core.workspace import PathEscapesWorkspaceError, Workspace
+from etsy_listings.core.workspace.calibration import (
+    AutomaticMask,
+    Calibration,
+    CalibrationStore,
+    MaskEdit,
+    MaskPhotoMismatchError,
+    MaskUnavailableError,
+    Reset,
+    Stroke,
+    Undo,
+)
+from etsy_listings.core.workspace.template_state import (
+    CalibrationRepairRequiredError,
+    template_state,
+)
 
 from tests.support.source_files import crlf, identity
 
 BOX = [{"x": 0, "y": 0}, {"x": 32, "y": 0}, {"x": 32, "y": 32}, {"x": 0, "y": 32}]
+STROKE = MaskEdit(operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])])
+UNDO = MaskEdit(operations=[Undo(type="undo")])
 
 
 def make_store(root: Path) -> CalibrationStore:
@@ -30,275 +54,175 @@ def make_store(root: Path) -> CalibrationStore:
     return CalibrationStore(workspace)
 
 
-def test_save_commits_config_and_returns_stable_revision(workspace_root: Path) -> None:
-    store = make_store(workspace_root)
-    saved = store.read("example")
-    result = store.save(
-        "example", saved.config, expected_revision=saved.revision, request_id="first"
+@pytest.fixture
+def store(workspace_root: Path) -> CalibrationStore:
+    return make_store(workspace_root)
+
+
+def _png(value: int = 255) -> bytes:
+    buffer = BytesIO()
+    Image.new("L", (32, 32), value).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _centre(png: bytes) -> object:
+    return Image.open(BytesIO(png)).getpixel((16, 16))
+
+
+def _install(
+    store: CalibrationStore,
+    saved: Calibration | None = None,
+    *,
+    value: int = 255,
+    version: str = "v1",
+    placement_id: str | None = None,
+    reset_for_photo: bool = False,
+    fresh: bool = False,
+) -> Calibration:
+    """Install an automatic mask over ``saved`` (the current calibration by default)."""
+    return store.install_automatic(
+        "example",
+        AutomaticMask(_png(value), algorithm_version=version, placement_id=placement_id),
+        expected_revision=(saved or store.read("example")).revision,
+        reset_for_photo=reset_for_photo,
+        fresh=fresh,
     )
-    assert result.revision == saved.revision
+
+
+def _save(
+    store: CalibrationStore,
+    saved: Calibration,
+    request_id: str,
+    config: AnyTemplate | None = None,
+    *edits: MaskEdit,
+) -> Calibration:
+    """Save ``config`` (``saved``'s by default) over ``saved``'s revision."""
+    return store.save(
+        "example",
+        saved.config if config is None else config,
+        expected_revision=saved.revision,
+        request_id=request_id,
+        mask_edits=list(edits) or None,
+    )
+
+
+def _photo_warp(saved: Calibration, **config: object) -> AnyTemplate:
+    return load_template_config(
+        {
+            **saved.config.model_dump(mode="json"),
+            "renderer": {"type": "photo-warp", "config": config},
+        }
+    )
+
+
+@contextmanager
+def _interrupted(target: Path | None, message: str) -> Iterator[None]:
+    """Fail the block's ``os.replace`` onto ``target``, and expect that failure."""
+    original = os.replace
+
+    def replace(source: str | Path, destination: str | Path) -> None:
+        if target is not None and Path(destination) == target:
+            raise RuntimeError(message)
+        original(source, destination)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(os, "replace", replace)
+        with pytest.raises(RuntimeError, match=message):
+            yield
+
+
+def test_save_commits_config_and_returns_stable_revision(store: CalibrationStore) -> None:
+    saved = store.read("example")
+    assert _save(store, saved, "first").revision == saved.revision
     assert store.read("example").config == saved.config
 
 
 def test_interrupted_save_rolls_forward_and_cli_refuses_mixed_state(
-    workspace_root: Path, monkeypatch
+    store: CalibrationStore,
 ) -> None:
-    import os
-
-    import pytest
-
-    from etsy_listings.core.workspace.template_state import CalibrationRepairRequiredError
-
-    store = make_store(workspace_root)
     saved = store.read("example")
-    updated = load_template_config(
-        {**saved.config.model_dump(mode="json"), "renderer": {"type": "photo-warp", "config": {}}}
-    )
-    replace = os.replace
-
-    def interrupt(source, target):
-        if Path(target) == store.workspace.template_config_file("example"):
-            raise RuntimeError("power lost")
-        return replace(source, target)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", interrupt)
-        with pytest.raises(RuntimeError, match="power lost"):
-            store.save(
-                "example", updated, expected_revision=saved.revision, request_id="interrupted"
-            )
+    updated = _photo_warp(saved)
+    with _interrupted(store.workspace.template_config_file("example"), "power lost"):
+        _save(store, saved, "interrupted", updated)
     with pytest.raises(CalibrationRepairRequiredError, match="transaction"):
         template_state(store.workspace, "example").require()
     restarted = CalibrationStore(store.workspace)
     assert restarted.read("example").config == updated
-    assert (
-        restarted.save(
-            "example", updated, expected_revision=saved.revision, request_id="interrupted"
-        ).config
-        == updated
-    )
+    assert _save(restarted, saved, "interrupted", updated).config == updated
 
 
-def test_mask_strokes_undo_restart_and_reset_after_cache_deletion(workspace_root: Path) -> None:
-    import shutil
-    from io import BytesIO
-
-    import pytest
-
-    from etsy_listings.core.workspace.calibration import (
-        MaskEdit,
-        MaskUnavailableError,
-        Reset,
-        Stroke,
-        Undo,
-    )
-
-    store = make_store(workspace_root)
-    automatic = BytesIO()
-    Image.new("L", (32, 32), 255).save(automatic, format="PNG")
-    saved = store.read("example")
-    saved = store.install_automatic(
-        "example",
-        AutomaticMask(automatic.getvalue(), algorithm_version="test-v1"),
-        expected_revision=saved.revision,
-    )
-    edit = MaskEdit(
-        operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])]
-    )
-    painted = store.save(
-        "example",
-        saved.config,
-        expected_revision=saved.revision,
-        request_id="paint",
-        mask_edits=[edit],
-    )
-    assert Image.open(BytesIO(store.mask("example").edited)).getpixel((16, 16)) == 0
+def test_mask_strokes_undo_restart_and_reset_after_cache_deletion(
+    store: CalibrationStore,
+) -> None:
+    saved = _install(store, version="test-v1")
+    painted = _save(store, saved, "paint", None, STROKE)
+    assert _centre(store.mask("example").edited) == 0
     restarted = CalibrationStore(store.workspace)
-    undone = restarted.save(
-        "example",
-        painted.config,
-        expected_revision=painted.revision,
-        request_id="undo",
-        mask_edits=[MaskEdit(operations=[Undo(type="undo")])],
-    )
-    assert restarted.mask("example").edited == automatic.getvalue()
-    painted = restarted.save(
-        "example",
-        undone.config,
-        expected_revision=undone.revision,
-        request_id="paint-again",
-        mask_edits=[edit],
-    )
+    undone = _save(restarted, painted, "undo", None, UNDO)
+    assert restarted.mask("example").edited == _png()
+    painted = _save(restarted, undone, "paint-again", None, STROKE)
     shutil.rmtree(store.workspace.cache("preparation"))
     assert restarted.mask("example").undo_count == 0
     with pytest.raises(MaskUnavailableError, match="Undo"):
-        restarted.save(
-            "example",
-            painted.config,
-            expected_revision=painted.revision,
-            request_id="lost-undo",
-            mask_edits=[MaskEdit(operations=[Undo(type="undo")])],
-        )
-    restarted.save(
-        "example",
-        painted.config,
-        expected_revision=painted.revision,
-        request_id="reset",
-        mask_edits=[MaskEdit(operations=[Reset(type="reset")])],
-    )
-    assert restarted.mask("example").edited == automatic.getvalue()
+        _save(restarted, painted, "lost-undo", None, UNDO)
+    _save(restarted, painted, "reset", None, MaskEdit(operations=[Reset(type="reset")]))
+    assert restarted.mask("example").edited == _png()
 
 
 def test_duplicate_save_returns_exact_response_and_conflicts_cannot_overwrite(
-    workspace_root: Path,
+    store: CalibrationStore,
 ) -> None:
-    import pytest
-
-    from etsy_listings.core.workspace.calibration import (
-        CalibrationChangedError,
-        CalibrationRequestReusedError,
-    )
-
-    store = make_store(workspace_root)
     before = store.read("example")
-    result = store.save(
-        "example", before.config, expected_revision=before.revision, request_id="same"
-    )
-    assert (
-        store.save("example", before.config, expected_revision=before.revision, request_id="same")
-        == result
-    )
-    updated = load_template_config(
-        {**before.config.model_dump(mode="json"), "renderer": {"type": "photo-warp", "config": {}}}
-    )
-    after = store.save("example", updated, expected_revision=result.revision, request_id="new")
+    result = _save(store, before, "same")
+    assert _save(store, before, "same") == result
+    after = _save(store, result, "new", _photo_warp(before))
     # An old revision is stale; the last request ID with other content is a reuse.
-    with pytest.raises(CalibrationChangedError):
-        store.save("example", before.config, expected_revision=before.revision, request_id="same")
-    with pytest.raises(CalibrationRequestReusedError):
-        store.save("example", before.config, expected_revision=before.revision, request_id="new")
+    with pytest.raises(StaleError):
+        _save(store, before, "same")
+    with pytest.raises(ConflictError):
+        _save(store, before, "new")
     assert store.read("example") == after
 
 
 def test_mask_edits_no_mask_could_take_are_refused_and_write_nothing(
-    workspace_root: Path,
+    store: CalibrationStore,
 ) -> None:
-    from io import BytesIO
-
-    from etsy_listings.core.workspace.calibration import (
-        MaskEdit,
-        MaskEditRefusedError,
-        Stroke,
+    saved = _install(store, version="test-v1")
+    outside = MaskEdit(
+        operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(64, 16)])]
     )
-
-    store = make_store(workspace_root)
-    automatic = BytesIO()
-    Image.new("L", (32, 32), 255).save(automatic, format="PNG")
-    saved = store.install_automatic(
-        "example",
-        AutomaticMask(automatic.getvalue(), algorithm_version="test-v1"),
-        expected_revision=store.read("example").revision,
-    )
-    stroke = Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])
-    outside = Stroke(type="stroke", mode="mask", diameter_px=8, points=[(64, 16)])
-    for edits in (
-        [MaskEdit(operations=[outside])],
-        [MaskEdit(operations=[stroke]), MaskEdit(operations=[stroke])],
-    ):
-        with pytest.raises(MaskEditRefusedError):
-            store.save(
-                "example",
-                saved.config,
-                expected_revision=saved.revision,
-                request_id="refused",
-                mask_edits=edits,
-            )
+    for edits in ([outside], [STROKE, STROKE]):
+        with pytest.raises(RefusedError):
+            _save(store, saved, "refused", None, *edits)
     assert store.read("example") == saved
 
 
-def test_fresh_baseline_refresh_preserves_manual_corrections(workspace_root: Path) -> None:
-    from io import BytesIO
-
-    from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
-
-    store = make_store(workspace_root)
-
-    def png(value: int) -> bytes:
-        buffer = BytesIO()
-        Image.new("L", (32, 32), value).save(buffer, format="PNG")
-        return buffer.getvalue()
-
-    saved = store.read("example")
-    saved = store.install_automatic(
-        "example", AutomaticMask(png(255), algorithm_version="v1"), expected_revision=saved.revision
-    )
-    saved = store.install_automatic(
-        "example",
-        AutomaticMask(png(200), algorithm_version="v2"),
-        expected_revision=saved.revision,
-        fresh=True,
-    )
-    assert store.mask("example").automatic == png(200)
-    saved = store.save(
-        "example",
-        saved.config,
-        expected_revision=saved.revision,
-        request_id="brush",
-        mask_edits=[
-            MaskEdit(
-                operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])]
-            )
-        ],
-    )
+def test_fresh_baseline_refresh_preserves_manual_corrections(store: CalibrationStore) -> None:
+    saved = _install(store)
+    saved = _install(store, saved, value=200, version="v2", fresh=True)
+    assert store.mask("example").automatic == _png(200)
+    saved = _save(store, saved, "brush", None, STROKE)
     edited = store.mask("example").edited
-    store.install_automatic(
-        "example",
-        AutomaticMask(png(255), algorithm_version="v3"),
-        expected_revision=saved.revision,
-        fresh=True,
-    )
-    assert store.mask("example").automatic == png(200)
+    _install(store, saved, version="v3", fresh=True)
+    assert store.mask("example").automatic == _png(200)
     assert store.mask("example").edited == edited
 
 
 def test_renderer_settings_roundtrip_is_durable_and_not_revision_identity(
-    workspace_root: Path,
+    store: CalibrationStore,
 ) -> None:
-    store = make_store(workspace_root)
     before = store.read("example")
-    photo_warp = load_template_config(
-        {
-            **before.config.model_dump(mode="json"),
-            "renderer": {"type": "photo-warp", "config": {"shade": {"opacity": 0.9}}},
-        }
-    )
-    middle = store.save(
-        "example", photo_warp, expected_revision=before.revision, request_id="photo"
-    )
-    store.save("example", before.config, expected_revision=middle.revision, request_id="marigold")
+    middle = _save(store, before, "photo", _photo_warp(before, shade={"opacity": 0.9}))
+    _save(store, middle, "marigold", before.config)
     restarted = CalibrationStore(store.workspace)
     assert restarted.renderer_settings("example")["photo-warp"]["shade"]["opacity"] == 0.9
     assert restarted.read("example").revision == before.revision
 
 
-def test_main_photo_change_refuses_mask_reuse_until_explicit_reset(workspace_root: Path) -> None:
-    from io import BytesIO
-
-    import pytest
-
-    from etsy_listings.core.workspace.calibration import (
-        MaskPhotoMismatchError,
-        MaskUnavailableError,
-    )
-
-    store = make_store(workspace_root)
-    png = BytesIO()
-    Image.new("L", (32, 32), 255).save(png, format="PNG")
-    saved = store.install_automatic(
-        "example",
-        AutomaticMask(png.getvalue(), algorithm_version="v1"),
-        expected_revision=store.read("example").revision,
-    )
+def test_main_photo_change_refuses_mask_reuse_until_explicit_reset(
+    store: CalibrationStore,
+) -> None:
+    saved = _install(store)
     Image.new("RGB", (32, 32), "black").save(
         store.workspace.template_main_photo("example", saved.config)
     )
@@ -307,28 +231,12 @@ def test_main_photo_change_refuses_mask_reuse_until_explicit_reset(workspace_roo
     with pytest.raises(MaskPhotoMismatchError, match="Main photo changed"):
         store.mask("example")
     with pytest.raises(MaskUnavailableError):
-        store.install_automatic(
-            "example",
-            AutomaticMask(png.getvalue(), algorithm_version="v1"),
-            expected_revision=changed.revision,
-        )
-    store.install_automatic(
-        "example",
-        AutomaticMask(png.getvalue(), algorithm_version="v1"),
-        expected_revision=changed.revision,
-        reset_for_photo=True,
-    )
-    assert store.mask("example").edited == png.getvalue()
+        _install(store, changed)
+    _install(store, changed, reset_for_photo=True)
+    assert store.mask("example").edited == _png()
 
 
-def test_multiple_masks_follow_stable_ids_through_reorder(workspace_root: Path) -> None:
-    from io import BytesIO
-
-    import pytest
-
-    from etsy_listings.core.workspace.calibration import MaskUnavailableError
-
-    store = make_store(workspace_root)
+def test_multiple_masks_follow_stable_ids_through_reorder(store: CalibrationStore) -> None:
     config = load_template_config(
         {
             "kind": "multiple",
@@ -342,27 +250,20 @@ def test_multiple_masks_follow_stable_ids_through_reorder(workspace_root: Path) 
     CalibrationStore(store.workspace).write_config("example", config)
     saved = store.read("example")
     for placement_id, value in [("left-shirt", 100), ("right-shirt", 200)]:
-        png = BytesIO()
-        Image.new("L", (32, 32), value).save(png, format="PNG")
-        saved = store.install_automatic(
-            "example",
-            AutomaticMask(png.getvalue(), algorithm_version="v1", placement_id=placement_id),
-            expected_revision=saved.revision,
-        )
-    config = load_template_config(
-        {
-            **config.model_dump(mode="json"),
-            "placements": list(reversed(config.model_dump(mode="json")["placements"])),
-        }
+        saved = _install(store, saved, value=value, placement_id=placement_id)
+    dumped = config.model_dump(mode="json")
+    _save(
+        store,
+        saved,
+        "reorder",
+        load_template_config({**dumped, "placements": list(reversed(dumped["placements"]))}),
     )
-    store.save("example", config, expected_revision=saved.revision, request_id="reorder")
-    assert Image.open(BytesIO(store.mask("example", "left-shirt").edited)).getpixel((16, 16)) == 100
+    assert _centre(store.mask("example", "left-shirt").edited) == 100
     with pytest.raises(MaskUnavailableError):
         store.mask("example")
 
 
-def test_colour_matrix_main_photo_uses_ordinal_actual_filename(workspace_root: Path) -> None:
-    store = make_store(workspace_root)
+def test_colour_matrix_main_photo_uses_ordinal_actual_filename(store: CalibrationStore) -> None:
     for filename in ["ivory.png", "Pepper.png", "amber.png"]:
         Image.new("RGB", (32, 32), "white").save(store.workspace.template_dir("example") / filename)
     config = load_template_config(
@@ -379,113 +280,53 @@ def test_colour_matrix_main_photo_uses_ordinal_actual_filename(workspace_root: P
     "checkpoint", ["intent", "settings", "edited", "metadata", "config", "receipt", "cleanup"]
 )
 def test_every_save_checkpoint_recovers_coherent_calibration(
-    workspace_root: Path, monkeypatch, checkpoint: str
+    store: CalibrationStore, monkeypatch: pytest.MonkeyPatch, checkpoint: str
 ) -> None:
-    import os
-    from io import BytesIO
-
-    from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
-
-    store = make_store(workspace_root)
-    png = BytesIO()
-    Image.new("L", (32, 32), 255).save(png, format="PNG")
-    before = store.install_automatic(
-        "example",
-        AutomaticMask(png.getvalue(), algorithm_version="v1"),
-        expected_revision=store.read("example").revision,
-    )
-    config = load_template_config(
-        {**before.config.model_dump(mode="json"), "renderer": {"type": "photo-warp", "config": {}}}
-    )
+    before = _install(store)
+    config = _photo_warp(before)
+    workspace = store.workspace
     targets = {
-        "intent": store.workspace.template_calibration_transaction("example") / "manifest.json",
-        "settings": store.workspace.template_renderer_settings_file("example"),
-        "edited": store.workspace.template_mask_file("example"),
-        "metadata": store.workspace.template_mask_file("example", source="metadata"),
-        "config": store.workspace.template_config_file("example"),
-        "receipt": store.workspace.template_calibration_receipt("example"),
+        "intent": workspace.template_calibration_transaction("example") / "manifest.json",
+        "settings": workspace.template_renderer_settings_file("example"),
+        "edited": workspace.template_mask_file("example"),
+        "metadata": workspace.template_mask_file("example", source="metadata"),
+        "config": workspace.template_config_file("example"),
+        "receipt": workspace.template_calibration_receipt("example"),
     }
-    original_replace, original_rmdir = os.replace, os.rmdir
+    original_rmdir = os.rmdir
 
-    def replace(source, destination):
-        if checkpoint != "cleanup" and Path(destination) == targets[checkpoint]:
+    def rmdir(path: str | Path, *, dir_fd: int | None = None) -> None:
+        if Path(path) == workspace.template_calibration_transaction("example"):
             raise RuntimeError("interrupted checkpoint")
-        return original_replace(source, destination)
+        original_rmdir(path, dir_fd=dir_fd)
 
-    def rmdir(path, *args, **kwargs):
-        if Path(path) == store.workspace.template_calibration_transaction("example"):
-            raise RuntimeError("interrupted checkpoint")
-        return original_rmdir(path, *args, **kwargs)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", replace)
+    with (
+        monkeypatch.context() as patch,
+        _interrupted(targets.get(checkpoint), "interrupted checkpoint"),
+    ):
         if checkpoint == "cleanup":
             patch.setattr(os, "rmdir", rmdir)
-        with pytest.raises(RuntimeError, match="checkpoint"):
-            store.save(
-                "example",
-                config,
-                expected_revision=before.revision,
-                request_id="recovery",
-                mask_edits=[
-                    MaskEdit(
-                        operations=[
-                            Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])
-                        ]
-                    )
-                ],
-            )
-    restarted = CalibrationStore(store.workspace)
+        _save(store, before, "recovery", config, STROKE)
+    restarted = CalibrationStore(workspace)
     restored = restarted.read("example")
     if checkpoint == "intent":
         assert restored == before
-        assert restarted.mask("example").edited == png.getvalue()
+        assert restarted.mask("example").edited == _png()
     else:
         assert restored.config == config
-        assert Image.open(BytesIO(restarted.mask("example").edited)).getpixel((16, 16)) == 0
-        retried = restarted.save(
-            "example",
-            config,
-            expected_revision=before.revision,
-            request_id="recovery",
-            mask_edits=[
-                MaskEdit(
-                    operations=[
-                        Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])
-                    ]
-                )
-            ],
-        )
-        assert retried == restored
+        assert _centre(restarted.mask("example").edited) == 0
+        assert _save(restarted, before, "recovery", config, STROKE) == restored
 
 
 @pytest.mark.parametrize("damage", ["payload", "last-payload", "manifest", "escaping-destination"])
 def test_damaged_recovery_data_blocks_without_accepting_mixed_calibration(
-    workspace_root: Path, monkeypatch, damage: str
+    store: CalibrationStore, damage: str
 ) -> None:
-    import json
-    import os
-
-    from etsy_listings.core.workspace.template_state import CalibrationRepairRequiredError
-
-    store = make_store(workspace_root)
     before = store.read("example")
     config_file = store.workspace.template_config_file("example")
     saved_config = config_file.read_bytes()
-    config = load_template_config(
-        {**before.config.model_dump(mode="json"), "renderer": {"type": "photo-warp"}}
-    )
-    original = os.replace
-
-    def interrupt(source, destination):
-        if Path(destination) == store.workspace.template_renderer_settings_file("example"):
-            raise RuntimeError("interrupted")
-        return original(source, destination)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(os, "replace", interrupt)
-        with pytest.raises(RuntimeError):
-            store.save("example", config, expected_revision=before.revision, request_id="damage")
+    with _interrupted(store.workspace.template_renderer_settings_file("example"), "interrupted"):
+        _save(store, before, "damage", _photo_warp(before))
     transaction = store.workspace.template_calibration_transaction("example")
     manifest = transaction / "manifest.json"
     if damage == "payload":
@@ -506,75 +347,30 @@ def test_damaged_recovery_data_blocks_without_accepting_mixed_calibration(
     assert config_file.read_bytes() == saved_config
 
 
-def test_damaged_brush_history_is_discarded_without_losing_mask(workspace_root: Path) -> None:
-    import json
-    from io import BytesIO
-
-    from etsy_listings.core.workspace.calibration import (
-        MaskEdit,
-        MaskUnavailableError,
-        Stroke,
-        Undo,
-    )
-
-    store = make_store(workspace_root)
-    png = BytesIO()
-    Image.new("L", (32, 32), 255).save(png, format="PNG")
-    before = store.install_automatic(
-        "example",
-        AutomaticMask(png.getvalue(), algorithm_version="v1"),
-        expected_revision=store.read("example").revision,
-    )
-    saved = store.save(
-        "example",
-        before.config,
-        expected_revision=before.revision,
-        request_id="stroke",
-        mask_edits=[
-            MaskEdit(
-                operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])]
-            )
-        ],
-    )
+def test_damaged_brush_history_is_discarded_without_losing_mask(store: CalibrationStore) -> None:
+    saved = _save(store, _install(store), "stroke", None, STROKE)
     painted = store.mask("example")
     store.workspace.template_brush_history("example").write_text(
         json.dumps({"checksum": painted.checksum, "strokes": [{}]}), encoding="utf-8"
     )
     assert store.mask("example").undo_count == 0
     with pytest.raises(MaskUnavailableError, match="Undo"):
-        store.save(
-            "example",
-            saved.config,
-            expected_revision=saved.revision,
-            request_id="undo-corrupt",
-            mask_edits=[MaskEdit(operations=[Undo(type="undo")])],
-        )
+        _save(store, saved, "undo-corrupt", None, UNDO)
     assert store.mask("example").edited == painted.edited
 
 
 def test_concurrent_saves_share_one_template_lock_and_one_revision_wins(
-    workspace_root: Path,
+    store: CalibrationStore,
 ) -> None:
-    from concurrent.futures import ThreadPoolExecutor
-
-    from etsy_listings.core.workspace.calibration import CalibrationChangedError
-
-    store = make_store(workspace_root)
     before = store.read("example")
 
     def save(opacity: float) -> str:
-        other = CalibrationStore(store.workspace)
-        config = load_template_config(
-            {
-                **before.config.model_dump(mode="json"),
-                "renderer": {"type": "photo-warp", "config": {"shade": {"opacity": opacity}}},
-            }
-        )
+        config = _photo_warp(before, shade={"opacity": opacity})
         try:
-            return other.save(
-                "example", config, expected_revision=before.revision, request_id=f"save-{opacity}"
+            return _save(
+                CalibrationStore(store.workspace), before, f"save-{opacity}", config
             ).revision
-        except CalibrationChangedError:
+        except StaleError:
             return "conflict"
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -583,18 +379,10 @@ def test_concurrent_saves_share_one_template_lock_and_one_revision_wins(
     assert store.read("example").revision in results
 
 
-def test_switching_back_restores_last_saved_renderer_settings(workspace_root: Path) -> None:
-    store = make_store(workspace_root)
+def test_switching_back_restores_last_saved_renderer_settings(store: CalibrationStore) -> None:
     original = store.read("example")
-    configured = load_template_config(
-        {
-            **original.config.model_dump(mode="json"),
-            "renderer": {"type": "photo-warp", "config": {"shade": {"opacity": 0.9}}},
-        }
-    )
-    first = store.save(
-        "example", configured, expected_revision=original.revision, request_id="configure-photo"
-    )
+    configured = _photo_warp(original, shade={"opacity": 0.9})
+    first = _save(store, original, "configure-photo", configured)
     marigold = store.select_renderer(
         "example", "marigold", expected_revision=first.revision, request_id="select-marigold"
     )
@@ -604,65 +392,29 @@ def test_switching_back_restores_last_saved_renderer_settings(workspace_root: Pa
     assert photo.config == configured
 
 
-def test_missing_automatic_baseline_does_not_overwrite_saved_edits(workspace_root: Path) -> None:
-    from io import BytesIO
-
-    from etsy_listings.core.workspace.calibration import (
-        CalibrationRepairRequiredError,
-        MaskEdit,
-        Stroke,
-    )
-
-    store = make_store(workspace_root)
-    png = BytesIO()
-    Image.new("L", (32, 32), 255).save(png, format="PNG")
-    before = store.install_automatic(
-        "example",
-        AutomaticMask(png.getvalue(), algorithm_version="v1"),
-        expected_revision=store.read("example").revision,
-    )
-    store.save(
-        "example",
-        before.config,
-        expected_revision=before.revision,
-        request_id="stroke",
-        mask_edits=[
-            MaskEdit(
-                operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(16, 16)])]
-            )
-        ],
-    )
+def test_missing_automatic_baseline_does_not_overwrite_saved_edits(
+    store: CalibrationStore,
+) -> None:
+    _save(store, _install(store), "stroke", None, STROKE)
     edited = store.mask("example").edited
     store.workspace.template_mask_file("example", source="automatic").unlink()
     with pytest.raises(CalibrationRepairRequiredError, match="baseline"):
-        store.install_automatic(
-            "example",
-            AutomaticMask(png.getvalue(), algorithm_version="v2"),
-            expected_revision=store.read("example").revision,
-        )
+        _install(store, version="v2")
     assert store.workspace.template_mask_file("example").read_bytes() == edited
 
 
-def test_template_alias_saves_share_canonical_directory_lock(workspace_root: Path) -> None:
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-
-    from etsy_listings.core.workspace.calibration import CalibrationChangedError
-
-    store = make_store(workspace_root)
+def test_template_alias_saves_share_canonical_directory_lock(store: CalibrationStore) -> None:
     alias = store.workspace.template_dir("alias")
     alias.symlink_to(store.workspace.template_dir("example"), target_is_directory=True)
     before = store.read("example")
-    config = load_template_config(
-        {**before.config.model_dump(mode="json"), "renderer": {"type": "photo-warp", "config": {}}}
-    )
+    config = _photo_warp(before)
     started, finished = Event(), Event()
 
     def save_alias() -> str:
         started.set()
         try:
             store.save("alias", config, expected_revision=before.revision, request_id="alias-save")
-        except CalibrationChangedError:
+        except StaleError:
             return "conflict"
         else:
             return "saved"
@@ -674,17 +426,12 @@ def test_template_alias_saves_share_canonical_directory_lock(workspace_root: Pat
             pending = executor.submit(save_alias)
             assert started.wait(2)
             assert not finished.wait(0.2)
-            store.save(
-                "example", config, expected_revision=before.revision, request_id="original-save"
-            )
+            _save(store, before, "original-save", config)
         assert pending.result(timeout=5) == "conflict"
     assert store.read("alias").config == store.read("example").config
 
 
-def test_template_alias_cannot_escape_workspace(workspace_root: Path, tmp_path: Path) -> None:
-    from etsy_listings.core.workspace import PathEscapesWorkspaceError
-
-    store = make_store(workspace_root)
+def test_template_alias_cannot_escape_workspace(store: CalibrationStore, tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     store.workspace.template_dir("escape").symlink_to(outside, target_is_directory=True)
@@ -695,24 +442,15 @@ def test_template_alias_cannot_escape_workspace(workspace_root: Path, tmp_path: 
 
 @pytest.mark.parametrize("placement_id", [None, "unknown"])
 def test_unavailable_mask_is_not_a_main_photo_mismatch(
-    workspace_root: Path, placement_id: str | None
+    store: CalibrationStore, placement_id: str | None
 ) -> None:
-    from etsy_listings.core.workspace.calibration import (
-        MaskPhotoMismatchError,
-        MaskUnavailableError,
-    )
-
-    store = make_store(workspace_root)
     with pytest.raises(MaskUnavailableError) as refusal:
         store.mask("example", placement_id)
     assert type(refusal.value) is MaskUnavailableError
     assert not isinstance(refusal.value, MaskPhotoMismatchError)
 
 
-def test_repeated_photo_identity_tracks_replaced_pixels(workspace_root) -> None:
-    from PIL import Image
-
-    store = make_store(workspace_root)
+def test_repeated_photo_identity_tracks_replaced_pixels(store: CalibrationStore) -> None:
     config = store.state("example").require()
     first = store.photo_identity("example", config)
     assert store.photo_identity("example", config) == first
@@ -739,11 +477,10 @@ renderer:
 """
 
 
-def _hand_calibrated(root: Path) -> tuple[CalibrationStore, Path]:
-    store = make_store(root)
+def _hand_calibrated(store: CalibrationStore) -> Path:
     path = store.workspace.template_config_file("example")
     path.write_bytes(crlf(HAND_CALIBRATED).encode("utf-8"))
-    return store, path
+    return path
 
 
 def _with_texture(store: CalibrationStore, texture: float) -> AnyTemplate:
@@ -754,16 +491,15 @@ def _with_texture(store: CalibrationStore, texture: float) -> AnyTemplate:
 
 @pytest.mark.parametrize("writer", ["save", "write_config"])
 def test_a_save_edits_only_the_changed_value_in_template_yaml(
-    workspace_root: Path, writer: str
+    store: CalibrationStore, writer: str
 ) -> None:
     """ADR-0055: a model dump carries every default and reads `0` as `0.0`,
     but the file changes only where the calibration did."""
-    store, path = _hand_calibrated(workspace_root)
+    path = _hand_calibrated(store)
     updated = _with_texture(store, 0.5)
 
     if writer == "save":
-        saved = store.read("example")
-        store.save("example", updated, expected_revision=saved.revision, request_id="texture")
+        _save(store, store.read("example"), "texture", updated)
     else:
         CalibrationStore(store.workspace).write_config("example", updated)
 
@@ -772,11 +508,10 @@ def test_a_save_edits_only_the_changed_value_in_template_yaml(
     assert store.read("example").config == updated
 
 
-def test_an_unchanged_save_leaves_template_yaml_alone(workspace_root: Path) -> None:
-    store, path = _hand_calibrated(workspace_root)
-    saved = store.read("example")
+def test_an_unchanged_save_leaves_template_yaml_alone(store: CalibrationStore) -> None:
+    path = _hand_calibrated(store)
     before = identity(path)
 
-    store.save("example", saved.config, expected_revision=saved.revision, request_id="same")
+    _save(store, store.read("example"), "same")
 
     assert identity(path) == before

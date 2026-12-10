@@ -1,30 +1,22 @@
 from __future__ import annotations
 
-import copy
 from collections.abc import Mapping
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
-from etsy_listings.core.application.dotted_keys import parent_of
-from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
-    field_errors_of,
+from etsy_listings.core.application.yaml_documents import (
+    Candidate,
+    DocumentView,
+    YamlDocument,
+    edit_document,
+    read_document,
+    refuse,
+    with_leaves,
 )
 from etsy_listings.core.config.custom_designs import RETIRED_KEYS
-from etsy_listings.core.config.errors import ConfigLoadError, parse_yaml
 from etsy_listings.core.config.market_weights import METRICS, MarketWeights
-from etsy_listings.core.config.settings import Settings
-from etsy_listings.core.workspace.revisions import (
-    RevisionConflictError,
-    read_revisioned,
-    replace_if_unchanged,
-)
+from etsy_listings.core.config.settings import Settings, provider_cli_shaped
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.core.workspace.yaml_source import ITSELF, UneditableYamlError, edit_yaml_bytes
+from etsy_listings.core.workspace.yaml_source import ITSELF
 
 CONCURRENCY = "batch_ai.concurrency"
 WEIGHTS = "market_seo.weights"
@@ -77,12 +69,12 @@ Setup*), so only set-up writes the whole ``backup`` block, through
 removing one takes its comment with it and a kept one keeps its own."""
 
 
-@dataclass(frozen=True)
-class SettingsView:
-    revision: str
-    """sha256 of ``settings.yaml``'s exact bytes, or ``ABSENT_REVISION``
-    while there is no file; the next edit must name it."""
-    settings: Settings
+SETTINGS: YamlDocument[Settings] = YamlDocument(
+    Settings,
+    lambda workspace: workspace.settings_file(),
+    absent_ok=True,
+    sequence_keys={("ai", "providers"): "name", ("backup", "destinations"): ITSELF},
+)
 
 
 def default_weights() -> dict[str, int]:
@@ -90,10 +82,8 @@ def default_weights() -> dict[str, int]:
     return {metric: int(defaults.of(metric)) for metric in METRICS}
 
 
-def read_settings(workspace: Workspace) -> SettingsView:
-    path = workspace.settings_file()
-    data, revision = read_revisioned(path, absent_ok=True)
-    return SettingsView(revision, Settings.from_text(path, data.decode("utf-8-sig")))
+def read_settings(workspace: Workspace) -> DocumentView[Settings]:
+    return read_document(workspace, SETTINGS)
 
 
 def edit_settings(
@@ -102,41 +92,20 @@ def edit_settings(
     expected_revision: str,
     changes: Mapping[str, object],
     editable: tuple[str, ...] = EDITABLE_KEYS,
-) -> SettingsView:
+    dry_run: bool = False,
+) -> DocumentView[Settings]:
     """``editable`` widens what may change, for an owner other than the Admin page."""
-    _refuse_shape(changes, editable)
-    path = workspace.settings_file()
-    adopted: list[Settings] = []
-
-    def change(source: bytes) -> bytes:
-        edited, settings = _edited(path, source, changes)
-        adopted.append(settings)
-        return edited
-
-    try:
-        revised = replace_if_unchanged(path, expected_revision, change, absent_ok=True)
-    except RevisionConflictError as exc:
-        raise SettingsRevisionConflictError from exc
-    (settings,) = adopted
-    return SettingsView(revised.revision, settings)
+    refuse(_refusals(changes, editable))
+    return edit_document(
+        workspace,
+        SETTINGS,
+        expected_revision=expected_revision,
+        candidate=_candidate(changes),
+        dry_run=dry_run,
+    )
 
 
-def check_settings_edit(
-    workspace: Workspace,
-    *,
-    expected_revision: str,
-    changes: Mapping[str, object],
-    editable: tuple[str, ...] = EDITABLE_KEYS,
-) -> None:
-    _refuse_shape(changes, editable)
-    path = workspace.settings_file()
-    source, revision = read_revisioned(path, absent_ok=True)
-    if revision != expected_revision:
-        raise SettingsRevisionConflictError
-    _edited(path, source, changes)
-
-
-def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> None:
+def _refusals(changes: Mapping[str, object], editable: tuple[str, ...]) -> dict[str, str]:
     refused = {key: "not editable from the Admin page" for key in changes if key not in editable}
     if WEIGHTS in changes and (problem := _percentage_problem(changes[WEIGHTS])):
         refused[WEIGHTS] = problem
@@ -145,8 +114,7 @@ def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> N
     if CUSTOM_DESIGNS in changes:
         refused.update(_custom_designs_shape(changes[CUSTOM_DESIGNS]))
     refused.update(_partial_sections_shape(changes))
-    if refused:
-        raise InvalidSettingsEditError(refused)
+    return refused
 
 
 def _partial_sections_shape(changes: Mapping[str, object]) -> dict[str, str]:
@@ -165,29 +133,16 @@ def _custom_designs_shape(custom: object) -> dict[str, str]:
     }
 
 
-def _edited(path: Path, source: bytes, changes: Mapping[str, object]) -> tuple[bytes, Settings]:
-    raw = _document(path, source)
-    original = _validated(raw)
-    candidate: dict[str, Any] = copy.deepcopy(raw)
-    for key, value in _leaf_changes(changes, original).items():
-        node, leaf = parent_of(candidate, key)
-        node[leaf] = copy.deepcopy(dict(value) if isinstance(value, Mapping) else value)
-    validated = _validated(candidate)
-    if PROVIDERS in changes:
-        _retain_provider_source(raw, candidate, original, validated)
-    try:
-        edited = edit_yaml_bytes(source, candidate, sequence_keys=_SEQUENCE_KEYS)
-    except UneditableYamlError as exc:
-        raise InvalidSettingsEditError(
-            {"__root__": f"{path}: {exc}. Edit this value in the file, then reload Settings."}
-        ) from exc
-    return edited, validated
+def _candidate(changes: Mapping[str, object]) -> Candidate[Settings]:
+    def candidate(raw: dict[str, Any]) -> tuple[dict[str, Any], Settings]:
+        original = SETTINGS.validated(raw)
+        written = with_leaves(raw, _leaf_changes(changes, original))
+        validated = SETTINGS.validated(written)
+        if PROVIDERS in changes:
+            _retain_provider_source(raw, written, original, validated)
+        return written, validated
 
-
-_SEQUENCE_KEYS: dict[tuple[str, ...], str] = {
-    ("ai", "providers"): "name",
-    ("backup", "destinations"): ITSELF,
-}
+    return candidate
 
 
 _SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS, FOLLOW_UPS, NOTIFICATIONS)
@@ -235,11 +190,13 @@ def _retain_provider_source(
 ) -> None:
     """The API materializes defaults for display, so unchanged preferences
     keep their original spelling and presence, matched by provider name, not
-    position (ADR-0055/0056)."""
+    position (ADR-0055/0056). A row still in the provider-CLI shape is written as
+    its T3 entry."""
     old_ai = raw.get("ai")
     if not isinstance(old_ai, dict) or not isinstance(old_ai.get("providers"), list):
         return
-    source = {row["name"]: row for row in old_ai["providers"]}
+    rows = old_ai["providers"]
+    source = {row["name"]: row for row in rows if not provider_cli_shaped(row)}
     models = {row.name: row for row in original.ai.providers}
     for row, model in zip(candidate["ai"]["providers"], validated.ai.providers, strict=True):
         if model.name in source:
@@ -249,7 +206,7 @@ def _retain_provider_source(
 def _retain_row(
     row: dict[str, Any], source: dict[str, Any], *, before: object, after: object
 ) -> None:
-    for key in ("enabled", "model", "effort"):
+    for key in ("enabled", "model", "options"):
         if getattr(before, key) != getattr(after, key):
             continue
         if key in source:
@@ -268,22 +225,3 @@ def _percentage_problem(weights: object) -> str | None:
     if sum(values) != _WHOLE:
         return f"the shares total {sum(values)}%, not 100%"
     return None
-
-
-def _document(path: Path, source: bytes) -> dict[str, Any]:
-    try:
-        raw = parse_yaml(path, source.decode("utf-8-sig"))
-    except ConfigLoadError as exc:
-        raise InvalidSettingsEditError({"__root__": str(exc)}) from exc
-    if raw is None:
-        return {}
-    if not isinstance(raw, dict):
-        raise InvalidSettingsEditError({"__root__": "settings.yaml is not a mapping"})
-    return raw
-
-
-def _validated(document: dict[str, Any]) -> Settings:
-    try:
-        return Settings.model_validate(document)
-    except ValidationError as exc:
-        raise InvalidSettingsEditError(field_errors_of(exc)) from exc

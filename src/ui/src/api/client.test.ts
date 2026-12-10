@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { api, detailMessage, formBody, withTuples } from "./client";
+import { client, formBody, withTuples } from "./client";
 import type { BoundingBox } from "../types";
 
 describe("formBody", () => {
@@ -8,7 +8,7 @@ describe("formBody", () => {
     form.append("file", new File(["x"], "a.png", { type: "image/png" }));
     let sent: Request | undefined;
 
-    await api.POST("/api/designs", {
+    await client.POST("/api/designs", {
       baseUrl: "http://ui.test",
       body: formBody(form),
       fetch: (request: Request) => {
@@ -20,14 +20,6 @@ describe("formBody", () => {
     expect(sent?.headers.get("Content-Type")).toMatch(/^multipart\/form-data; boundary=/);
     const received = await sent?.formData();
     expect((received?.get("file") as File).name).toBe("a.png");
-  });
-});
-
-describe("detailMessage", () => {
-  it("answers the server's sentence, and the fallback for a validation list", () => {
-    expect(detailMessage({ detail: "name taken" }, "failed")).toBe("name taken");
-    expect(detailMessage({ detail: [{ msg: "bad" }] }, "failed")).toBe("failed");
-    expect(detailMessage(undefined, "failed")).toBe("failed");
   });
 });
 

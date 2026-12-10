@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cancelAiRun, findAiRun, openAiRunStream, startAiRun } from "../../../api/aiRuns";
+import { findAiRun, openAiRunStream, startAiRun } from "../../../api/aiRuns";
+import { ApiError, client } from "../../../api/client";
+import { errorMessage } from "../../../errors";
 import type { EventStreamHandle } from "../../../api/sse";
-import type { SaveState } from "../../../hooks/listingAutosave";
+import type { ListingSave } from "../../../hooks/listingAutosave";
 import { representative } from "../artwork";
 import type {
   AiRunEvent,
@@ -102,7 +104,7 @@ function applyEvent(view: View, event: AiRunEvent): View {
 
 export function useAiRun(
   detail: ListingDetail,
-  save: SaveState | undefined,
+  save: ListingSave | undefined,
   handlers: AiRunHandlers = {},
 ): AiRun {
   const [view, setView] = useState<View>(IDLE);
@@ -110,7 +112,7 @@ export function useAiRun(
   const stream = useRef<EventStreamHandle | null>(null);
   /** Answers and events for an older start or attach are dropped. */
   const generation = useRef(0);
-  const armed = useRef<{ baseline: SaveState | undefined } | null>(null);
+  const armed = useRef<{ baseline: ListingSave | undefined } | null>(null);
   const latest = useRef({ detail, save, handlers, runId: view.runId });
   useEffect(() => {
     latest.current = { detail, save, handlers, runId: view.runId };
@@ -155,16 +157,24 @@ export function useAiRun(
       const failed = (message: string) => {
         if (mine === generation.current) setView({ ...IDLE, phase: "failed", message });
       };
-      startAiRun(listing, { draftBrief })
-        .then(async (result) => {
-          if (mine !== generation.current) return;
-          if (result.kind === "started") return attach(result.run);
-          if (result.kind === "refused") return failed(result.reason);
-          const active = await findAiRun(listing);
-          if (mine !== generation.current) return;
-          if (active === null) failed(START_FAILED);
-          else attach(active);
-        })
+      startAiRun(listing, draftBrief)
+        .then(
+          async (run) => {
+            if (mine !== generation.current) return;
+            attach(run);
+          },
+          async (refused: unknown) => {
+            if (mine !== generation.current) return;
+            // A run already holds the listing: follow that one.
+            if (!(refused instanceof ApiError && refused.activeRun)) {
+              return failed(errorMessage(refused, START_FAILED));
+            }
+            const active = await findAiRun(listing);
+            if (mine !== generation.current) return;
+            if (active === null) failed(START_FAILED);
+            else attach(active);
+          },
+        )
         .catch(() => failed(START_FAILED));
     },
     [attach],
@@ -174,7 +184,7 @@ export function useAiRun(
   const running = isActivePhase(view.phase);
   const cancel = useCallback(() => {
     if (runId === null || !running) return;
-    cancelAiRun(runId).catch(() => {});
+    client.DELETE("/api/ai/runs/{run_id}", { params: { path: { run_id: runId } } }).catch(() => {});
   }, [runId, running]);
 
   const follow = useCallback(() => {

@@ -1,19 +1,18 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import type { ReactElement } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as batchesApi from "../api/batches";
 import type { BatchDetail } from "../api/batches";
-import * as listingsApi from "../api/listings";
-import * as runsApi from "../api/runs";
+import type { ListingDetail } from "../types";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
 import type {
   ListingSummary,
   PlanDTO,
+  RunDelta,
   RunDetail,
-  RunEvent,
-  RunSummary,
+  RunOverview,
   StagePlanDTO,
 } from "../types";
 import {
@@ -23,22 +22,35 @@ import {
   type RunSummaryOverrides,
   type StagePlanOverrides,
 } from "../test/helpers";
+import {
+  listingDelta,
+  overviewDelta,
+  phaseDelta,
+  viewOf,
+  type RunDeltaDraft,
+} from "../test/runViews";
 import * as runStreamModule from "./deploy/runStream";
+import { listingSummary, fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
+import { renderAt } from "../test/router";
+import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import { BatchDeployPage } from "./BatchDeployPage";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function summary(name: string): ListingSummary {
-  return {
+  return listingSummary({
     name,
-    garment_profile: "comfort-colors-1717",
     design: "bundled-grid",
     colour_count: 1,
-    kind: "stock",
     status: "dirty",
-    issue_counts: { block: 0, warn: 0 },
-    gestures: [],
     etsy_listing_id: 42,
     printify_product_id: "product",
-  };
+  });
 }
 
 function stage<Name extends StagePlanDTO["stage"]>(
@@ -59,23 +71,114 @@ function plan(overrides: Partial<PlanDTO> = {}): PlanDTO {
   };
 }
 
-function runSummary(overrides: RunSummaryOverrides = {}): RunSummary {
-  return makeRunSummary({ id: "batch-1", scope: "workspace", ...overrides });
+const CLEAN = plan({ stage_plans: [stage("render")] });
+const NO_RESULT = { succeeded: 0, failed: 0, stale: 0, blocked: 0, partial: false };
+
+/** A workspace run `batch-1` showing the view `deltas` leave, finished as its overview says. */
+function run(overrides: RunSummaryOverrides = {}, ...deltas: RunDeltaDraft[]): RunDetail {
+  const view = viewOf(deltas);
+  return makeRunDetail({
+    id: "batch-1",
+    scope: "workspace",
+    finished: view.overview.finished,
+    ...overrides,
+    view,
+  });
 }
 
-function runDetail(overrides: RunSummaryOverrides & { events?: RunEvent[] } = {}): RunDetail {
-  return makeRunDetail({ id: "batch-1", scope: "workspace", ...overrides });
+/** The server's overview of a finished review: `listings` would change, whether published or not. */
+function reviewed(listings: number, facts: Partial<RunOverview> = {}): RunDeltaDraft {
+  const work = { listings, nothing_to_do: listings === 0 };
+  return overviewDelta({
+    stage: "review",
+    finished: true,
+    work,
+    work_publishing: work,
+    ...facts,
+  });
 }
 
-function renderPage(path = "/listings/deploy/batch-1") {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-        <Route path="/listings" element={<p>listings page</p>} />
-      </Routes>
-    </MemoryRouter>,
+/** The server's overview of an apply in `stage`, with `facts` over it. */
+function applied(stage: "applying" | "applied", facts: Partial<RunOverview> = {}): RunDeltaDraft {
+  return overviewDelta({ stage, finished: stage === "applied", ...facts });
+}
+
+/** `p` reviewed: planned, and the plan an apply must repeat, after the listings in `order`. */
+function reviewedDelta(p: PlanDTO, order: string[] = [p.listing]): RunDeltaDraft {
+  return listingDelta(
+    p.listing,
+    {
+      plan: p,
+      reviewed_plan: p,
+      fingerprint: `fp-${p.listing}`,
+      group: "change",
+      status: "1 stage",
+    },
+    { reviewed_listing_order: order },
   );
+}
+
+/** The reviewed plan `plan-1`, queued then ready with each of `plans` planned in between;
+ * every plan changes something unless `facts` say otherwise. */
+function review(
+  plans: PlanDTO[],
+  overrides: RunSummaryOverrides = {},
+  facts: RunDeltaDraft = reviewed(plans.length),
+): RunDetail {
+  return run(
+    { id: "plan-1", phase: "ready", listings: plans.map((p) => p.listing), ...overrides },
+    phaseDelta("queued"),
+    ...plans.map((p, i) =>
+      reviewedDelta(
+        p,
+        plans.slice(0, i + 1).map((each) => each.listing),
+      ),
+    ),
+    phaseDelta("ready"),
+    facts,
+  );
+}
+
+/** The apply `apply-1` of `reviewed`, showing its review with `deltas` merged over it. */
+function applyRun(
+  phase: RunDetail["phase"],
+  reviewed: RunDetail,
+  ...deltas: RunDeltaDraft[]
+): RunDetail {
+  const seed = { ...reviewed.view, version: 0, apply_started: true };
+  const view = viewOf(deltas, seed);
+  return makeRunDetail({
+    id: "apply-1",
+    scope: "workspace",
+    kind: "apply",
+    phase,
+    reviewed_run_id: "plan-1",
+    finished: view.overview.finished,
+    view,
+  });
+}
+
+/** The server answers each run by its id, the first for any other; `listListings` names
+ * `listings`. */
+function serve(details: RunDetail[], listings: string[] = []) {
+  runs.get.mockImplementation(
+    async (id) => details.find((r) => r.id === id) ?? (details[0] as RunDetail),
+  );
+  fakeListings().listListings.mockResolvedValue(listings.map(summary));
+}
+
+function planCreated(overrides: RunSummaryOverrides = {}) {
+  return runs.create.mockResolvedValue(
+    makeRunSummary({ id: "plan-2", scope: "workspace", phase: "queued", ...overrides }),
+  );
+}
+
+function renderPage(path = "/listings/deploy/batch-1", more: Record<string, ReactElement> = {}) {
+  return renderAt(path, {
+    "/listings/deploy/:runId": <BatchDeployPage />,
+    "/listings": <p>listings page</p>,
+    ...more,
+  });
 }
 
 function LocationProbe() {
@@ -83,7 +186,7 @@ function LocationProbe() {
 }
 
 function streamStub() {
-  const handles: { lastEventId?: number; onEvent: (event: RunEvent) => void }[] = [];
+  const handles: { lastEventId?: number; onEvent: (delta: RunDelta) => void }[] = [];
   vi.spyOn(runStreamModule, "openRunStream").mockImplementation((_id, options) => {
     handles.push({
       onEvent: options.onEvent,
@@ -94,31 +197,36 @@ function streamStub() {
   return handles;
 }
 
+async function expectPlannedAgain(scope: Record<string, unknown> = { scope: "workspace" }) {
+  await waitFor(() =>
+    expect(runs.create).toHaveBeenCalledWith({ kind: "plan", ...scope, publish: false }),
+  );
+}
+
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
+});
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("BatchDeployPage", () => {
-  beforeEach(() => {
-    vi.spyOn(runsApi, "markRunSeen").mockResolvedValue(undefined);
-  });
+  beforeEach(() => {});
 
   it("replays a completed workspace plan as the authoritative review", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        phase: "ready",
-        events: [
-          { type: "phase", id: 1, phase: "queued" },
-          {
-            type: "listing_planned",
-            id: 2,
-            listing: "take-a-hike",
-            plan: plan(),
-            fingerprint: "fp-1",
-          },
-          { type: "phase", id: 3, phase: "ready" },
-        ],
-      }),
+    serve(
+      [
+        run(
+          { phase: "ready" },
+          phaseDelta("queued"),
+          reviewedDelta(plan()),
+          phaseDelta("ready"),
+          reviewed(1),
+        ),
+      ],
+      ["take-a-hike"],
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
     const streams = streamStub();
 
     renderPage();
@@ -127,49 +235,11 @@ describe("BatchDeployPage", () => {
     expect(screen.getByRole("button", { name: /take-a-hike: 1 stage/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Apply 1 listing/ })).not.toBeDisabled();
     expect(streams).toHaveLength(0);
-    await waitFor(() => expect(runsApi.markRunSeen).toHaveBeenCalledWith("batch-1"));
-  });
-
-  it("does not treat an individual or apply run as a workspace review", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        kind: "apply",
-        scope: "listings",
-        phase: "applying",
-        events: [
-          { type: "phase", id: 1, phase: "applying" },
-          {
-            type: "listing_planned",
-            id: 2,
-            listing: "take-a-hike",
-            plan: plan(),
-            fingerprint: "unreviewed",
-          },
-        ],
-      }),
-    );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
-
-    renderPage();
-
-    expect(
-      await screen.findByText("This URL is not a workspace planning run. Return to Listings."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Review all changes" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /take-a-hike: 1 stage/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(runs.seen).toHaveBeenCalledWith("batch-1"));
   });
 
   it("reattaches an in-progress run after loading its recorded events", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        phase: "planning",
-        events: [
-          { type: "phase", id: 1, phase: "queued" },
-          { type: "phase", id: 2, phase: "planning" },
-        ],
-      }),
-    );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    serve([run({ phase: "planning" }, phaseDelta("queued"), phaseDelta("planning"))]);
     const streams = streamStub();
 
     renderPage();
@@ -201,24 +271,19 @@ describe("BatchDeployPage", () => {
         }),
       ],
     });
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        phase: "ready",
-        events: [
-          { type: "phase", id: 1, phase: "queued" },
-          {
-            type: "listing_planned",
-            id: 2,
-            listing: "take-a-hike",
-            plan: renderPlan,
-            fingerprint: "fp-1",
-          },
-          { type: "phase", id: 3, phase: "previewing" },
-          { type: "phase", id: 4, phase: "ready" },
-        ],
-      }),
+    serve(
+      [
+        run(
+          { phase: "ready" },
+          phaseDelta("queued"),
+          reviewedDelta(renderPlan),
+          phaseDelta("previewing"),
+          phaseDelta("ready"),
+          reviewed(1, { previews: { required: 1, ready: 0 } }),
+        ),
+      ],
+      ["take-a-hike"],
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
     streamStub();
 
     renderPage();
@@ -230,70 +295,34 @@ describe("BatchDeployPage", () => {
   });
 
   it("creates an exact reviewed workspace apply and replaces the route with its run", async () => {
-    const reviewed = runDetail({
-      id: "plan-1",
-      phase: "ready",
-      listings: ["alpha", "bravo"],
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        {
-          type: "listing_planned",
-          id: 2,
-          listing: "alpha",
-          plan: plan({ listing: "alpha" }),
-          fingerprint: "fp-alpha",
-        },
-        {
-          type: "listing_planned",
-          id: 3,
-          listing: "bravo",
-          plan: plan({ listing: "bravo" }),
-          fingerprint: "fp-bravo",
-        },
-        { type: "phase", id: 4, phase: "ready" },
-      ],
-    });
-    const apply = runDetail({
-      id: "apply-1",
-      kind: "apply",
-      phase: "applying",
-      listings: ["alpha", "bravo"],
-      reviewed_run_id: "plan-1",
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        { type: "phase", id: 2, phase: "applying" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "plan-1" ? reviewed : apply,
+    const reviewed = review([plan({ listing: "alpha" }), plan({ listing: "bravo" })]);
+    const apply = applyRun(
+      "applying",
+      reviewed,
+      phaseDelta("queued"),
+      phaseDelta("applying"),
+      applied("applying"),
     );
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "created", run: apply });
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("alpha"), summary("bravo")]);
+    serve([reviewed, apply], ["alpha", "bravo"]);
+    runs.create.mockResolvedValue(apply);
     streamStub();
 
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/plan-1"]}>
-        <Routes>
-          <Route
-            path="/listings/deploy/:runId"
-            element={
-              <>
-                <BatchDeployPage />
-                <LocationProbe />
-              </>
-            }
-          />
-          <Route path="*" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderAt("/listings/deploy/plan-1", {
+      "/listings/deploy/:runId": (
+        <>
+          <BatchDeployPage />
+          <LocationProbe />
+        </>
+      ),
+      "*": <LocationProbe />,
+    });
 
     const applyButton = await screen.findByRole("button", { name: /Apply 2 listings/ });
     await userEvent.click(screen.getByRole("button", { name: "alpha: 1 stage" }));
     await userEvent.click(applyButton);
 
     await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
+      expect(runs.create).toHaveBeenCalledWith({
         kind: "apply",
         scope: "workspace",
         listings: ["alpha", "bravo"],
@@ -302,78 +331,32 @@ describe("BatchDeployPage", () => {
         publish: false,
       }),
     );
-    await waitFor(() => expect(runsApi.getRun).toHaveBeenCalledWith("apply-1"));
+    await waitFor(() => expect(runs.get).toHaveBeenCalledWith("apply-1"));
     expect(screen.getByTestId("location")).toHaveTextContent("/listings/deploy/apply-1");
     expect(document.querySelector("dialog")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("offers Plan again instead of Apply when the workspace is already up to date", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        phase: "ready",
-        events: [
-          {
-            type: "listing_planned",
-            id: 1,
-            listing: "take-a-hike",
-            plan: plan({ stage_plans: [stage("render")] }),
-            fingerprint: "fp-clean",
-          },
-          { type: "phase", id: 2, phase: "ready" },
-        ],
-      }),
+    serve(
+      [run({ phase: "ready" }, reviewedDelta(CLEAN), phaseDelta("ready"), reviewed(0))],
+      ["take-a-hike"],
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-2" }),
-    });
+    planCreated();
 
     renderPage();
 
     expect(await screen.findByText("Everything is up to date.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Apply/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Plan again" }));
-    await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
-        kind: "plan",
-        scope: "workspace",
-        publish: false,
-      }),
-    );
+    await expectPlannedAgain();
   });
 
   it("reviews a listing batch's run on the same page, applying and planning again by batch", async () => {
-    const reviewed = runDetail({
-      id: "plan-1",
-      scope: "batch",
-      batch_id: "b1",
-      phase: "ready",
-      listings: ["alpha"],
-      events: [
-        {
-          type: "listing_planned",
-          id: 1,
-          listing: "alpha",
-          plan: plan({ listing: "alpha" }),
-          fingerprint: "fp-alpha",
-        },
-        { type: "phase", id: 2, phase: "ready" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(reviewed);
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("alpha")]);
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
-    const create = vi.spyOn(runsApi, "createRun").mockRejectedValue(new Error("refused"));
+    serve([review([plan({ listing: "alpha" })], { scope: "batch", batch_id: "b1" })], ["alpha"]);
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    const create = runs.create.mockRejectedValue(new Error("refused"));
 
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/plan-1"]}>
-        <Routes>
-          <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-          <Route path="/batches/:id" element={<p>batch page</p>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderPage("/listings/deploy/plan-1", { "/batches/:id": <p>batch page</p> });
 
     expect(await screen.findByRole("heading", { name: "Review batch changes" })).toBeVisible();
     expect(await screen.findByText(/Autumn drop/)).toBeVisible();
@@ -395,94 +378,56 @@ describe("BatchDeployPage", () => {
   });
 
   it("plans a listing batch again by its batch", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        scope: "batch",
-        batch_id: "b1",
-        phase: "ready",
-        events: [
-          {
-            type: "listing_planned",
-            id: 1,
-            listing: "take-a-hike",
-            plan: plan({ stage_plans: [stage("render")] }),
-            fingerprint: "fp-clean",
-          },
-          { type: "phase", id: 2, phase: "ready" },
-        ],
-      }),
+    serve(
+      [
+        run(
+          { scope: "batch", batch_id: "b1", phase: "ready" },
+          reviewedDelta(CLEAN),
+          phaseDelta("ready"),
+          reviewed(0),
+        ),
+      ],
+      ["take-a-hike"],
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-2", scope: "batch", batch_id: "b1" }),
-    });
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    planCreated({ scope: "batch", batch_id: "b1" });
 
     renderPage();
 
     expect(await screen.findByText("The batch plan found no changes to apply.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Plan again" }));
-    await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
-        kind: "plan",
-        scope: "batch",
-        batch_id: "b1",
-        publish: false,
-      }),
-    );
+    await expectPlannedAgain({ scope: "batch", batch_id: "b1" });
   });
 
   it("overlays a reattached apply on the preserved review and refreshes listings after a result", async () => {
     const clock = controlledClock();
-    const reviewed = runDetail({
-      id: "plan-1",
-      phase: "ready",
-      listings: ["alpha", "bravo"],
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        {
-          type: "listing_planned",
-          id: 2,
-          listing: "alpha",
-          plan: plan({ listing: "alpha" }),
-          fingerprint: "fp-alpha",
-        },
-        {
-          type: "listing_planned",
-          id: 3,
-          listing: "bravo",
-          plan: plan({ listing: "bravo" }),
-          fingerprint: "fp-bravo",
-        },
-        { type: "phase", id: 4, phase: "ready" },
+    const reviewed = review([plan({ listing: "alpha" }), plan({ listing: "bravo" })]);
+    const at = "2026-09-21T10:01:00.000Z";
+    serve(
+      [
+        reviewed,
+        applyRun(
+          "failed",
+          reviewed,
+          phaseDelta("queued"),
+          phaseDelta("applying"),
+          listingDelta(
+            "alpha",
+            { stage_runtime: { render: { kind: "applied", started_at: at, finished_at: at } } },
+            { current_listing: "alpha", current_stage: "render" },
+          ),
+          listingDelta(
+            "bravo",
+            { failure_message: "bravo failed" },
+            { current_listing: "bravo", result_at: at },
+          ),
+          phaseDelta("failed"),
+          applied("applied", { result: { ...NO_RESULT, succeeded: 1, failed: 1 } }),
+        ),
       ],
-    });
-    const apply = runDetail({
-      id: "apply-1",
-      kind: "apply",
-      phase: "failed",
-      listings: ["alpha", "bravo"],
-      reviewed_run_id: "plan-1",
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        { type: "phase", id: 2, phase: "applying" },
-        { type: "stage_applying", id: 3, listing: "alpha", stage: "render" },
-        { type: "stage_applied", id: 4, listing: "alpha", stage: "render" },
-        { type: "listing_failed", id: 5, listing: "bravo", message: "bravo failed" },
-        { type: "phase", id: 6, phase: "failed" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "plan-1" ? reviewed : apply,
+      ["alpha", "bravo"],
     );
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-2", kind: "plan", phase: "queued" }),
-    });
-    vi.spyOn(listingsApi, "listListings")
-      .mockResolvedValueOnce([summary("alpha"), summary("bravo")])
-      .mockResolvedValueOnce([summary("alpha"), summary("bravo")]);
+    planCreated({ kind: "plan" });
     streamStub();
 
     renderPage("/listings/deploy/apply-1");
@@ -490,114 +435,65 @@ describe("BatchDeployPage", () => {
     expect(await screen.findByText(/1 listing succeeded/)).toBeInTheDocument();
     expect(screen.getByText(/1 listing failed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
-    await waitFor(() => expect(listingsApi.listListings).toHaveBeenCalledTimes(2));
-    expect(runsApi.markRunSeen).not.toHaveBeenCalledWith("apply-1");
+    await waitFor(() => expect(fakeListings().listListings).toHaveBeenCalledTimes(2));
+    expect(runs.seen).not.toHaveBeenCalledWith("apply-1");
     await clock.advance(MARK_SEEN_GRACE_MS);
-    expect(runsApi.markRunSeen).toHaveBeenCalledWith("apply-1");
+    expect(runs.seen).toHaveBeenCalledWith("apply-1");
 
     await clock.user.click(screen.getByRole("button", { name: "Plan again" }));
-    await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
-        kind: "plan",
-        scope: "workspace",
-        publish: false,
-      }),
-    );
+    await expectPlannedAgain();
   });
 
-  it("shows a stale result and keeps Plan again available", async () => {
-    const reviewed = runDetail({
-      id: "plan-1",
-      phase: "ready",
-      events: [
-        {
-          type: "listing_planned",
-          id: 1,
-          listing: "alpha",
-          plan: plan({ listing: "alpha" }),
-          fingerprint: "fp-alpha",
-        },
-        { type: "phase", id: 2, phase: "ready" },
+  /** A review of `listing` whose apply went stale on it. */
+  function staleApply(listing: string) {
+    const reviewed = review([plan({ listing })]);
+    serve(
+      [
+        reviewed,
+        applyRun(
+          "stale",
+          reviewed,
+          phaseDelta("applying"),
+          listingDelta(listing, {
+            failure_message: `${listing} changed after review`,
+            plan: plan({ listing }),
+            stale: true,
+            fingerprint: null,
+          }),
+          phaseDelta("stale"),
+          applied("applied", { result: { ...NO_RESULT, stale: 1 } }),
+        ),
       ],
-    });
-    const apply = runDetail({
-      id: "apply-1",
-      kind: "apply",
-      phase: "stale",
-      reviewed_run_id: "plan-1",
-      events: [
-        { type: "phase", id: 1, phase: "applying" },
-        {
-          type: "listing_failed",
-          id: 2,
-          listing: "alpha",
-          message: "alpha changed after review",
-          stale_plan: plan({ listing: "alpha" }),
-        },
-        { type: "phase", id: 3, phase: "stale" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "plan-1" ? reviewed : apply,
+      [listing],
     );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("alpha")]);
-
-    renderPage("/listings/deploy/apply-1");
-
-    expect(await screen.findByText("Some listings became stale.")).toBeInTheDocument();
-    expect(screen.getByText(/1 listing stale/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
-  });
+  }
 
   it("offers Try again when the workspace plan fails before review", async () => {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(
-      runDetail({
-        id: "batch-1",
-        phase: "failed",
-        events: [
-          { type: "phase", id: 1, phase: "planning" },
-          { type: "listing_failed", id: 2, listing: "alpha", message: "service unavailable" },
-          { type: "phase", id: 3, phase: "failed" },
-        ],
-      }),
-    );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-2", kind: "plan", phase: "queued" }),
-    });
+    serve([
+      run(
+        { phase: "failed" },
+        phaseDelta("planning"),
+        listingDelta("alpha", {
+          plan_failure: "service unavailable",
+          failure_message: "service unavailable",
+        }),
+        phaseDelta("failed"),
+        overviewDelta({ stage: "review", finished: true }),
+      ),
+    ]);
+    planCreated({ kind: "plan" });
 
     renderPage();
 
     expect(await screen.findByText("Planning could not finish.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() =>
-      expect(runsApi.createRun).toHaveBeenCalledWith({
-        kind: "plan",
-        scope: "workspace",
-        publish: false,
-      }),
-    );
+    await expectPlannedAgain();
   });
 
   it("leaves an apply without cancelling it", async () => {
-    const reviewed = runDetail({
-      id: "plan-1",
-      phase: "ready",
-      events: [{ type: "phase", id: 1, phase: "ready" }],
-    });
-    const apply = runDetail({
-      id: "apply-1",
-      kind: "apply",
-      phase: "applying",
-      reviewed_run_id: "plan-1",
-      events: [{ type: "phase", id: 1, phase: "applying" }],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "plan-1" ? reviewed : apply,
-    );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
-    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(false);
+    const reviewed = review([]);
+    serve([reviewed, applyRun("applying", reviewed, phaseDelta("applying"), applied("applying"))]);
+    const cancel = runs.cancel.mockResolvedValue(false);
     streamStub();
 
     renderPage("/listings/deploy/apply-1");
@@ -616,75 +512,27 @@ describe("BatchDeployPage", () => {
     // can attach here already terminal, and an immediate Back click must not
     // let the mark-seen effect beat it -- otherwise Listings loses the
     // "View batch result" affordance entirely.
-    const reviewed = runDetail({
-      id: "plan-1",
-      phase: "ready",
-      events: [{ type: "phase", id: 1, phase: "ready" }],
-    });
-    const apply = runDetail({
-      id: "apply-fast",
-      kind: "apply",
-      phase: "stale",
-      reviewed_run_id: "plan-1",
-      events: [
-        { type: "phase", id: 1, phase: "applying" },
-        {
-          type: "listing_failed",
-          id: 2,
-          listing: "take-a-hike",
-          message: "take-a-hike changed after review",
-          stale_plan: plan(),
-        },
-        { type: "phase", id: 3, phase: "stale" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) =>
-      id === "plan-1" ? reviewed : apply,
-    );
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
+    staleApply("take-a-hike");
 
-    renderPage("/listings/deploy/apply-fast");
+    renderPage("/listings/deploy/apply-1");
     await screen.findByText("Some listings became stale.");
+    expect(screen.getByText(/1 listing stale/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
     await clock.user.click(screen.getByRole("button", { name: "← Back to listings" }));
     await screen.findByText("listings page");
     await clock.advance(MARK_SEEN_GRACE_MS);
 
-    expect(runsApi.markRunSeen).not.toHaveBeenCalledWith("apply-fast");
+    expect(runs.seen).not.toHaveBeenCalledWith("apply-1");
   });
 
-  it("drops an apply run left while its reviewed plan was still loading", async () => {
-    let releaseReview: (run: RunDetail) => void = () => {};
-    const staleReview = new Promise<RunDetail>((resolve) => {
-      releaseReview = resolve;
+  it("drops an apply run left while it was still loading", async () => {
+    let releaseApply: (run: RunDetail) => void = () => {};
+    const slowApply = new Promise<RunDetail>((resolve) => {
+      releaseApply = resolve;
     });
-    const apply = runDetail({
-      id: "apply-1",
-      kind: "apply",
-      phase: "applying",
-      reviewed_run_id: "plan-1",
-      events: [{ type: "phase", id: 1, phase: "applying" }],
-    });
-    const next = runDetail({
-      id: "batch-2",
-      phase: "ready",
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        {
-          type: "listing_planned",
-          id: 2,
-          listing: "take-a-hike",
-          plan: plan(),
-          fingerprint: "fp-1",
-        },
-        { type: "phase", id: 3, phase: "ready" },
-      ],
-    });
-    vi.spyOn(runsApi, "getRun").mockImplementation(async (id) => {
-      if (id === "apply-1") return apply;
-      if (id === "plan-1") return staleReview;
-      return next;
-    });
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
+    const next = review([plan()], { id: "batch-2" });
+    runs.get.mockImplementation(async (id) => (id === "apply-1" ? slowApply : next));
+    fakeListings().listListings.mockResolvedValue([summary("take-a-hike")]);
     const opened = vi.spyOn(runStreamModule, "openRunStream").mockReturnValue({ close: vi.fn() });
 
     function GoToNextRun() {
@@ -695,67 +543,42 @@ describe("BatchDeployPage", () => {
         </button>
       );
     }
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/apply-1"]}>
-        <GoToNextRun />
-        <Routes>
-          <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-        </Routes>
-      </MemoryRouter>,
+    renderAt(
+      "/listings/deploy/apply-1",
+      { "/listings/deploy/:runId": <BatchDeployPage /> },
+      <GoToNextRun />,
     );
 
-    await waitFor(() => expect(runsApi.getRun).toHaveBeenCalledWith("plan-1"));
+    await waitFor(() => expect(runs.get).toHaveBeenCalledWith("apply-1"));
     await userEvent.click(screen.getByRole("button", { name: "next run" }));
     expect(await screen.findByRole("heading", { name: "Review all changes" })).toBeInTheDocument();
 
-    releaseReview(runDetail({ id: "plan-1", phase: "ready", events: [] }));
-    await staleReview;
+    releaseApply(applyRun("applying", next, phaseDelta("applying"), applied("applying")));
+    await slowApply;
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(screen.getByRole("heading", { name: "Review all changes" })).toBeInTheDocument();
     expect(opened).not.toHaveBeenCalledWith("apply-1", expect.anything());
   });
 
-  function publishReview(plans: PlanDTO[]) {
-    return runDetail({
-      id: "plan-1",
-      phase: "ready",
-      listings: plans.map((p) => p.listing),
-      events: [
-        { type: "phase", id: 1, phase: "queued" },
-        ...plans.map((p, index) => ({
-          type: "listing_planned" as const,
-          id: index + 2,
-          listing: p.listing,
-          plan: p,
-          fingerprint: `fp-${p.listing}`,
-        })),
-        { type: "phase", id: plans.length + 2, phase: "ready" },
-      ],
-    });
-  }
-
-  function renderReview(plans: PlanDTO[]) {
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(publishReview(plans));
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue(plans.map((p) => summary(p.listing)));
-    streamStub();
-    render(
-      <MemoryRouter initialEntries={["/listings/deploy/plan-1"]}>
-        <Routes>
-          <Route path="/listings/deploy/:runId" element={<BatchDeployPage />} />
-        </Routes>
-      </MemoryRouter>,
+  function renderReview(plans: PlanDTO[], facts?: RunDeltaDraft) {
+    serve(
+      [review(plans, {}, facts)],
+      plans.map((p) => p.listing),
     );
+    streamStub();
+    renderPage("/listings/deploy/plan-1");
   }
 
   it("opts in to publishing without planning again, naming what goes live", async () => {
-    const create = vi
-      .spyOn(runsApi, "createRun")
-      .mockResolvedValue({ kind: "created", run: runDetail({ id: "apply-1", kind: "apply" }) });
-    renderReview([
-      plan({ listing: "alpha", is_live: false, publishable: true }),
-      plan({ listing: "beta", is_live: true, publishable: false }),
-    ]);
+    const create = runs.create.mockResolvedValue(run({ id: "apply-1", kind: "apply" }));
+    renderReview(
+      [
+        plan({ listing: "alpha", is_live: false, publishable: true }),
+        plan({ listing: "beta", is_live: true, publishable: false }),
+      ],
+      reviewed(2, { going_live: ["alpha"] }),
+    );
 
     const toggle = await screen.findByRole("checkbox", { name: /Publish new listings on Etsy/ });
     expect(toggle).not.toBeChecked();
@@ -791,19 +614,345 @@ describe("BatchDeployPage", () => {
   });
 
   it("can apply a set of drafts with nothing else to change, once publishing is on", async () => {
-    renderReview([
-      plan({
-        listing: "alpha",
-        is_live: false,
-        publishable: true,
-        stage_plans: [stage("render", { will_run: false })],
+    renderReview(
+      [
+        plan({
+          listing: "alpha",
+          is_live: false,
+          publishable: true,
+          stage_plans: [stage("render", { will_run: false })],
+        }),
+      ],
+      reviewed(0, {
+        work_publishing: { listings: 1, nothing_to_do: false },
+        going_live: ["alpha"],
       }),
-    ]);
+    );
 
     expect(await screen.findByText("Everything is up to date.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /Publish new listings on Etsy/ }));
 
     expect(screen.queryByText("Everything is up to date.")).toBeNull();
     expect(screen.getByRole("button", { name: /Apply 1 listing/ })).toBeEnabled();
+  });
+});
+
+describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
+  const PATH = "/listings/deploy/plan-1?listing=take-a-hike";
+
+  beforeEach(() => {});
+
+  function WhereAmI() {
+    const location = useLocation();
+    return <output data-testid="where">{location.pathname + location.search}</output>;
+  }
+
+  function renderListing(path = PATH) {
+    return renderAt(path, {
+      "/listings/deploy/:runId": (
+        <>
+          <BatchDeployPage />
+          <WhereAmI />
+        </>
+      ),
+      "/listings/:name": <p>editor page</p>,
+      "/listings": <p>listings page</p>,
+    });
+  }
+
+  /** The plan run `plan-1` of `take-a-hike`, reviewed as `p` and ready. */
+  function listingReview(p: PlanDTO = plan(), overrides: RunSummaryOverrides = {}): RunDetail {
+    return review([p], { scope: "listings", listings: [p.listing], ...overrides });
+  }
+
+  /** The listing apply `apply-1` of `reviewed`, with `deltas` merged over its plan. */
+  function listingApply(
+    phase: RunDetail["phase"],
+    reviewed: RunDetail,
+    ...deltas: RunDeltaDraft[]
+  ): RunDetail {
+    const seed = { ...reviewed.view, version: 0, apply_started: true };
+    const view = viewOf(deltas, seed);
+    return makeRunDetail({
+      id: "apply-1",
+      scope: "listings",
+      kind: "apply",
+      phase,
+      listings: reviewed.listings,
+      finished: view.overview.finished,
+      view,
+    });
+  }
+
+  const drawer = () => screen.getByRole("dialog", { name: "take-a-hike" });
+
+  it("opens the listing's drawer with Apply in it, and applies by its fingerprint", async () => {
+    const reviewed = listingReview();
+    const apply = listingApply("applying", reviewed, phaseDelta("applying"), applied("applying"));
+    serve([reviewed, apply], ["take-a-hike"]);
+    const create = runs.create.mockResolvedValue(apply);
+    streamStub();
+
+    renderListing();
+
+    expect(await screen.findByRole("heading", { name: "Deploy", level: 1 })).toBeInTheDocument();
+    expect(drawer()).toHaveAttribute("aria-hidden", "false");
+    expect(within(drawer()).getByText("Apply will change what buyers see")).toBeInTheDocument();
+    await userEvent.click(within(drawer()).getByRole("button", { name: "Apply 1 listing" }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        kind: "apply",
+        scope: "listings",
+        listings: ["take-a-hike"],
+        expect: { "take-a-hike": "fp-take-a-hike" },
+        publish: false,
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Applying…", level: 1 })).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent(
+      "/listings/deploy/apply-1?listing=take-a-hike",
+    );
+    expect(drawer()).toHaveAttribute("aria-hidden", "false");
+    expect(within(drawer()).getByText("Live progress for this listing")).toBeInTheDocument();
+  });
+
+  it("says a queued plan waits for the backup, then cancels it on Back and returns to the editor", async () => {
+    serve([
+      run(
+        { id: "plan-1", scope: "listings", phase: "queued", waiting_for_backup: true },
+        phaseDelta("queued"),
+      ),
+    ]);
+    const cancel = runs.cancel.mockResolvedValue(true);
+    streamStub();
+
+    renderListing();
+
+    expect(await within(drawer()).findByText("Waiting for backup")).toBeInTheDocument();
+    await userEvent.click(within(drawer()).getByRole("button", { name: "← Back to editor" }));
+
+    expect(cancel).toHaveBeenCalledWith("plan-1");
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+  });
+
+  it("waits for an Apply click to register its run before leaving", async () => {
+    const reviewed = listingReview();
+    serve([reviewed], ["take-a-hike"]);
+    let created: (value: Awaited<ReturnType<typeof runs.create>>) => void = () => {};
+    runs.create.mockReturnValue(
+      new Promise((resolve) => {
+        created = resolve;
+      }),
+    );
+    const cancel = runs.cancel.mockResolvedValue(true);
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Apply 1 listing" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Back to editor" }));
+    expect(screen.queryByText("editor page")).toBeNull();
+
+    created(makeRunSummary({ id: "apply-1", kind: "apply" }));
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("plans again from the drawer, following a run already holding the listing", async () => {
+    serve([listingReview()], ["take-a-hike"]);
+    const create = runs.create.mockResolvedValue(conflict("plan-9"));
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Plan again" }));
+
+    expect(create).toHaveBeenCalledWith({
+      kind: "plan",
+      scope: "listings",
+      listings: ["take-a-hike"],
+      publish: false,
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        "/listings/deploy/plan-9?listing=take-a-hike",
+      ),
+    );
+  });
+
+  const LIVE = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
+  /** A review of `take-a-hike` whose Printify placement moved to `LIVE`. */
+  const drifted = () =>
+    listingReview(
+      plan({
+        stage_plans: [
+          stage("printify_product", {
+            will_run: true,
+            drift: [
+              {
+                path: "placement.default",
+                last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+                live: LIVE,
+                live_label: "x 0.500, y 0.420, scale 0.900",
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+  const pickPrintifyPlacement = async () =>
+    userEvent.click(
+      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
+    );
+
+  it("pins Printify's placement, then plans again", async () => {
+    serve([drifted()], ["take-a-hike"]);
+    const patch = fakeListings().patchListing.mockResolvedValue({} as ListingDetail);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await pickPrintifyPlacement();
+
+    expect(patch).toHaveBeenCalledWith("take-a-hike", {
+      printify_placement: { default: LIVE },
+    });
+    await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+  });
+
+  it("says so when Printify's placement cannot be saved", async () => {
+    serve([drifted()], ["take-a-hike"]);
+    fakeListings().patchListing.mockResolvedValue(refusal(422, "no"));
+    streamStub();
+
+    renderListing();
+    await pickPrintifyPlacement();
+
+    expect(
+      await within(drawer()).findByText(
+        "Could not save Printify's placement to this listing. Try again.",
+      ),
+    ).toBeInTheDocument();
+    expect(runs.create).not.toHaveBeenCalled();
+  });
+
+  const DELETED = "This listing was deleted on Etsy.\nCreate it again or unlink it.";
+
+  it.each([
+    ["Create it again", "recreate", null],
+    ["Unlink", "unlink", "editor page"],
+  ] as const)("relinks a listing deleted on Etsy: %s", async (button, choice, lands) => {
+    serve(
+      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      ["take-a-hike"],
+    );
+    const relink = fakeListings().relinkDeletedListing.mockResolvedValue(undefined);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: button }));
+
+    expect(relink).toHaveBeenCalledWith("take-a-hike", choice);
+    if (lands === null) {
+      await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+    } else {
+      expect(await screen.findByText(lands)).toBeInTheDocument();
+    }
+  });
+
+  it("says why a relink failed and stays", async () => {
+    serve(
+      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      ["take-a-hike"],
+    );
+    fakeListings().relinkDeletedListing.mockResolvedValue(refusal(422, "Etsy is down"));
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Unlink" }));
+
+    expect(await within(drawer()).findByText("Etsy is down")).toBeInTheDocument();
+  });
+
+  it("says so in the drawer when an apply cannot be started", async () => {
+    serve([listingReview()], ["take-a-hike"]);
+    runs.create.mockRejectedValue(new Error("refused"));
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Apply 1 listing" }));
+
+    expect(
+      await within(drawer()).findByText("Could not start the apply. Try again."),
+    ).toBeInTheDocument();
+    expect(within(drawer()).getByRole("button", { name: "Apply 1 listing" })).toBeEnabled();
+  });
+
+  it("ends an apply with Back to the editor and the listing on Etsy", async () => {
+    const reviewed = listingReview();
+    serve(
+      [reviewed, listingApply("applied", reviewed, phaseDelta("applied"), applied("applied"))],
+      ["take-a-hike"],
+    );
+    streamStub();
+
+    renderListing("/listings/deploy/apply-1?listing=take-a-hike");
+
+    expect(await within(drawer()).findByText("Deployed.")).toBeInTheDocument();
+    expect(within(drawer()).getByRole("link", { name: /Open on Etsy/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("42"),
+    );
+    await userEvent.click(within(drawer()).getByRole("button", { name: "← Back to editor" }));
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+  });
+
+  it("returns to Listings once the apply removed the listing", async () => {
+    const reviewed = listingReview();
+    serve(
+      [reviewed, listingApply("applied", reviewed, phaseDelta("applied"), applied("applied"))],
+      [],
+    );
+    streamStub();
+
+    renderListing("/listings/deploy/apply-1?listing=take-a-hike");
+
+    const back = await within(drawer()).findByRole("button", { name: "← Back to listings" });
+    expect(within(drawer()).queryByRole("link", { name: /Open on Etsy/ })).toBeNull();
+    await userEvent.click(back);
+    expect(await screen.findByText("listings page")).toBeInTheDocument();
+  });
+
+  it("offers Plan again for a cancelled plan", async () => {
+    serve([
+      run(
+        { id: "plan-1", scope: "listings", phase: "cancelled" },
+        phaseDelta("cancelled"),
+        overviewDelta({ stage: "review", finished: true }),
+      ),
+    ]);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Plan again" }));
+
+    await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+  });
+
+  it("reattaches from the last event when a run's stream drops", async () => {
+    serve([run({ id: "plan-1", scope: "listings", phase: "planning" }, phaseDelta("planning"))]);
+    const errors: ((error: unknown) => void)[] = [];
+    vi.spyOn(runStreamModule, "openRunStream").mockImplementation((_id, options) => {
+      errors.push(options.onError ?? (() => {}));
+      return { close: vi.fn() };
+    });
+
+    renderListing();
+    await waitFor(() => expect(errors).toHaveLength(1));
+    errors[0]?.(new Error("dropped"));
+
+    await waitFor(() => expect(errors).toHaveLength(2));
+    expect(runs.get).toHaveBeenCalledTimes(2);
   });
 });

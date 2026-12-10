@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 
 from etsy_listings.core.application import mockup_templates as calibration
-from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.mockup_templates import (
     CalibrationSave,
     PreviewGeometry,
@@ -21,7 +20,6 @@ from etsy_listings.core.application.mockup_templates import (
     read_config,
     require_template,
     save_calibration,
-    template_photo,
     template_swatch,
 )
 from etsy_listings.core.application.scene_previews import (
@@ -54,7 +52,6 @@ from etsy_listings.server.api.schemas import (
     AssignKindRequest,
     CalibrationSaveRequest,
     ColourMatrixPreviewRequest,
-    ColourReportRow,
     MapReadinessResponse,
     MultiplePreviewRequest,
     PositionedListingResponse,
@@ -64,8 +61,8 @@ from etsy_listings.server.api.schemas import (
     TemplatePhoto,
     TemplateRenameResponse,
     TemplateSummary,
+    from_object,
 )
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/templates", tags=["templates"])
 
@@ -91,17 +88,11 @@ def _bad_request(exc: Exception) -> HTTPException:
 
 
 def _summary(overview: TemplateOverview) -> TemplateSummary:
-    return TemplateSummary(
-        name=overview.name,
-        kind=overview.kind,
-        colours=overview.colours,
+    return from_object(
+        TemplateSummary,
+        overview,
         photos=[TemplatePhoto(colour=p.colour, file=p.file) for p in overview.photos],
-        has_config=overview.has_config,
         status="calibrated" if overview.calibrated else "needs-calibration",
-        status_reason=overview.status_reason,
-        width=overview.width,
-        height=overview.height,
-        labels=overview.labels,
     )
 
 
@@ -135,14 +126,16 @@ def rename_template(
     template: Annotated[Target, Depends(target)], body: RenameListingRequest, request: Request
 ) -> TemplateRenameResponse:
     """Move a template, and everything naming it, to a new name."""
-    deployments: Deployments = request.app.state.deployments
+    deployments = app_state.services(request).deployments
     done = rename(
         template.workspace,
         template.name,
         body.new_name,
         RenameHosts(
-            preparations=request.app.state.preparations,
-            records=BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+            preparations=app_state.services(request).preparations,
+            records=BatchRecords(
+                app_state.services(request).staging_store, app_state.services(request).batch_store
+            ),
             deploying=deployments.busy,
         ),
     )
@@ -151,13 +144,14 @@ def rename_template(
     )
 
 
-@router.get("/{name}/colour-report", response_model=list[ColourReportRow])
-def colour_report(template: Annotated[Target, Depends(target)]) -> list[ColourReportRow]:
+@router.get("/{name}/colour-report", response_model=list[calibration.ColourAssignment])
+def colour_report(
+    template: Annotated[Target, Depends(target)],
+) -> list[calibration.ColourAssignment]:
     """What each photo will be taken as if this becomes a colour-matrix set,
     shown in the kind picker before committing. ``clean: false`` is a file
     assigning the kind will rename (ADR-0004)."""
-    rows = calibration.colour_report(template.workspace, template.name)
-    return [ColourReportRow(filename=r.filename, colour=r.colour, clean=r.clean) for r in rows]
+    return calibration.colour_report(template.workspace, template.name)
 
 
 @router.post(
@@ -176,28 +170,6 @@ def assign_kind(
     """The first calibration step: say what this template is, and get the
     starting ``template.yaml`` for that shape."""
     return calibration.assign_kind(template.workspace, template.name, body.kind)
-
-
-def _photo(template: Target, colour: str | None) -> Path:
-    return template_photo(template.workspace, template.name, colour)
-
-
-@router.get("/{name}/thumbnail")
-def thumbnail(template: Annotated[Target, Depends(target)], colour: str | None = None) -> Response:
-    """The template's own photo, downscaled, for the rail -- not a render, so
-    opening the calibrator stays cheap. ``colour`` narrows it to one photo of
-    a colour-matrix set, for the listings editor's reel."""
-    return thumbnail_response(_photo(template, colour))
-
-
-@router.get("/{name}/photo")
-def photo(template: Annotated[Target, Depends(target)], colour: str | None = None) -> Response:
-    """The same photo at its own resolution, for the listing editors' large
-    preview stage when no design is picked yet."""
-    source = _photo(template, colour)
-    return Response(
-        content=source.read_bytes(), media_type="image/png", headers={"Cache-Control": "no-cache"}
-    )
 
 
 def _queue_preparation(name: str, after: app_state.AfterResponse) -> None:

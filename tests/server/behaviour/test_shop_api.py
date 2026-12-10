@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core import connections
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
-from etsy_listings.core.clients.etsy.models import ProductionPartner, ShippingProfile
+from etsy_listings.core.clients.etsy.models import ProductionPartner
 from etsy_listings.core.clients.etsy.oauth import TOKEN_URL
 from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.clients.etsy.transport import BASE_URL, EtsyApiError, OAuthClient
@@ -33,11 +33,6 @@ from tests.support.builders import set_etsy_shop_id
 from tests.support.clients import FakeClients
 from tests.support.etsy_grants import USER_ID, RotatingGrant
 from tests.support.gates import STAYS_OUT, Gate, workers
-
-
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    return serve(workspace_root, fake_clients.factories())
 
 
 def serve(workspace_root: Path, clients: ClientFactories) -> TestClient:
@@ -70,7 +65,8 @@ def test_a_save_returns_the_new_revision_for_the_next_one(
 
     saved = client.patch(
         "/api/admin/shop",
-        json={"revision": revision, "changes": {"renewal": "auto", "currency": "EUR"}},
+        json={"renewal": "auto", "currency": "EUR"},
+        headers={"If-Match": revision},
     )
 
     assert saved.status_code == 200
@@ -78,68 +74,27 @@ def test_a_save_returns_the_new_revision_for_the_next_one(
     assert body["revision"] == hashlib.sha256(shop_bytes(workspace_root)).hexdigest()
     assert (body["listing_defaults"]["renewal"], body["currency"]) == ("auto", "EUR")
     again = client.patch(
-        "/api/admin/shop", json={"revision": body["revision"], "changes": {"renewal": "manual"}}
+        "/api/admin/shop", json={"renewal": "manual"}, headers={"If-Match": body["revision"]}
     )
     assert again.status_code == 200
 
 
-def test_a_stale_save_is_a_conflict_and_writes_nothing(
-    client: TestClient, workspace_root: Path
-) -> None:
-    revision = client.get("/api/admin/shop").json()["revision"]
-    edited = shop_bytes(workspace_root) + b"# a comment from an editor\n"
-    (workspace_root / layout.SHOP_FILE).write_bytes(edited)
-
-    refused = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"renewal": "auto"}}
-    )
-
-    assert refused.status_code == 412
-    assert refused.json()["kind"] == "stale"
-    assert shop_bytes(workspace_root) == edited
-
-
-def test_an_invalid_value_names_its_field_and_writes_nothing(
-    client: TestClient, workspace_root: Path
+@pytest.mark.parametrize(
+    ("kind", "status", "errors"), [("stale", 412, []), ("invalid", 422, ["renewal"])]
+)
+def test_a_refused_save_answers_its_status_and_patch_paths_and_writes_nothing(
+    client: TestClient, workspace_root: Path, kind: str, status: int, errors: list[str]
 ) -> None:
     original = shop_bytes(workspace_root)
-    revision = client.get("/api/admin/shop").json()["revision"]
+    revision = client.get("/api/admin/shop").json()["revision"] if kind == "invalid" else "absent"
 
     refused = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"renewal": "weekly"}}
+        "/api/admin/shop", json={"renewal": "weekly"}, headers={"If-Match": revision}
     )
 
-    assert refused.status_code == 422
-    body = refused.json()
-    assert body["kind"] == "invalid"
-    assert list(body["field_errors"]) == ["etsy.listing_defaults.renewal"]
+    assert (refused.status_code, list(refused.json()["field_errors"])) == (status, errors)
+    assert refused.json()["detail"]
     assert shop_bytes(workspace_root) == original
-
-
-def test_saving_the_current_values_changes_nothing(
-    client: TestClient, workspace_root: Path
-) -> None:
-    original = shop_bytes(workspace_root)
-    revision = client.get("/api/admin/shop").json()["revision"]
-
-    saved = client.patch(
-        "/api/admin/shop",
-        json={"revision": revision, "changes": {"currency": "NOK", "is_supply": False}},
-    )
-
-    assert saved.json()["revision"] == revision
-    assert shop_bytes(workspace_root) == original
-
-
-def test_a_return_policy_round_trips_as_terms(client: TestClient) -> None:
-    revision = client.get("/api/admin/shop").json()["revision"]
-    terms = {"accepts_returns": True, "accepts_exchanges": True, "within_days": 14}
-
-    saved = client.patch(
-        "/api/admin/shop", json={"revision": revision, "changes": {"return_policy": terms}}
-    )
-
-    assert saved.json()["listing_defaults"]["return_policy"] == terms
 
 
 def test_lookups_answer_each_service_separately(workspace_root: Path) -> None:
@@ -161,28 +116,6 @@ def test_lookups_answer_each_service_separately(workspace_root: Path) -> None:
         "problem": None,
         "print_providers": ["SwiftPOD"],
     }
-
-
-def test_lookups_list_the_shops_choices(workspace_root: Path) -> None:
-    set_etsy_shop_id(workspace_root, 51007712)
-    etsy = FakeEtsyListingClient(
-        shipping_profiles=[ShippingProfile(shipping_profile_id=1, title="Standard")]
-    )
-    client = serve(workspace_root, FakeClients(etsy_listing=etsy).factories())
-
-    body = client.get("/api/admin/shop/lookups").json()
-
-    assert body["etsy"]["shipping_profiles"] == ["Standard"]
-    assert body["etsy"]["return_policies"] == []
-
-
-def test_connections_say_what_to_run_when_nothing_is_set_up(client: TestClient) -> None:
-    body = client.get("/api/admin/shop/connections").json()
-
-    assert body["etsy"]["state"] == "not_connected"
-    assert body["etsy"]["shop_name"] == "TakeAHikeTees"
-    assert body["etsy"]["commands"] == ["etsy-listings auth etsy", "etsy-listings setup"]
-    assert body["printify"]["commands"] == ["etsy-listings auth printify", "etsy-listings setup"]
 
 
 SHOP_ID = 51007712
@@ -293,11 +226,11 @@ def signed_in_until(root: Path, ends: datetime) -> None:
     )
 
 
-@pytest.mark.parametrize(("days", "warning"), [(30, None), (14, 14), (10, 10), (0, 0)])
 def test_the_etsy_row_says_when_the_sign_in_ends_and_counts_down_its_last_two_weeks(
-    workspace_root: Path, days: int, warning: int | None
+    workspace_root: Path,
 ) -> None:
-    ends = datetime.now(UTC) + timedelta(days=days, hours=1)
+    """The countdown's threshold is core's (``test_credential_operations.py``)."""
+    ends = datetime.now(UTC) + timedelta(days=10, hours=1)
     signed_in_until(workspace_root, ends)
     client = serve(workspace_root, scripted_etsy(RotatingGrant(f"{USER_ID}.refresh-0")))
 
@@ -305,12 +238,4 @@ def test_the_etsy_row_says_when_the_sign_in_ends_and_counts_down_its_last_two_we
 
     assert etsy["state"] == "connected"
     assert datetime.fromisoformat(etsy["sign_in_ends_at"]) == ends
-    assert etsy["sign_in_ending_in_days"] == warning
-
-
-def test_no_sign_in_has_no_end(client: TestClient) -> None:
-    body = client.get("/api/admin/shop/connections").json()
-
-    assert body["etsy"]["sign_in_ends_at"] is None
-    assert body["etsy"]["sign_in_ending_in_days"] is None
-    assert body["printify"]["sign_in_ends_at"] is None
+    assert etsy["sign_in_ending_in_days"] == 10

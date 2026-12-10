@@ -16,7 +16,7 @@ import pytest
 from etsy_listings.core.application.backup_repository import backup_settings
 from etsy_listings.core.application.backup_run import BackupProgress, BackupRunner
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import RepositoryLockedError, ResticError
 from etsy_listings.core.backup.state import (
     BackupState,
@@ -40,10 +40,7 @@ WEEKLY = ["back_up", "forget", "prune", "check"]
 """A run with the weekly prune due."""
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture

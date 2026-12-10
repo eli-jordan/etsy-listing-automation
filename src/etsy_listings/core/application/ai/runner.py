@@ -52,15 +52,17 @@ from etsy_listings.core.workspace.workspace import Workspace
 logger = logging.getLogger(__name__)
 
 KEPT_BRIEF = "You wrote the brief, so it was kept"
-KEPT_OWN_BRIEF = "You wrote the brief meanwhile, so yours was kept"
 NO_COMPARABLES = "No comparable listings found, even with filters relaxed"
 NOT_STARTED = "Not started"
-CANCELLED = "Cancelled"
+CANCELLED = "Cancelled. Its T3 thread may still finish in T3 Code; its answer is discarded"
 NO_ETSY_KEY = "no Etsy API key is configured; run `etsy-listings setup`"
 
 
 def timeout_message(run_minutes: int) -> str:
-    return f"The AI run took longer than {run_minutes} minutes, so it was stopped. Try again."
+    return (
+        f"The AI run took longer than {run_minutes} minutes, so it was stopped. Its T3 thread "
+        "may still finish in T3 Code; its answer is discarded. Try again."
+    )
 
 
 @dataclass(frozen=True)
@@ -100,7 +102,7 @@ class AiRunner:
         try:
             settings = self.workspace.capture_settings()
             limits = AiLimits.of(settings.ai)
-            providers = tuple(self.providers(self.workspace, settings.ai))
+            providers = tuple(self.providers(self.workspace, settings))
         except UserFacingError as exc:
             self._end_failed(run, str(exc))
             return
@@ -222,7 +224,7 @@ class AiRunner:
     ) -> None:
         run.step("brief", "active", f"Reading {design.name}")
         drafted = generate_brief(
-            BriefRequest(design_image=design, custom=custom),
+            BriefRequest(design_image=design, custom=custom, listing=run.listing),
             _read_prompt(self.workspace.brief_prompt_file()),
             captured.providers,
             budget=captured.budget,
@@ -250,6 +252,7 @@ class AiRunner:
                 garment_title=inputs.request.product_type,
                 design_image=inputs.request.design_image,
                 custom=inputs.request.custom,
+                listing=run.listing,
             ),
             _read_prompt(workspace.market_queries_prompt_file()),
             captured.providers,

@@ -1,30 +1,20 @@
-import { useEffect, useState } from "react";
-import { listPreparationJobs, type PreparationJob } from "../api/preparation";
-export function usePreparationQueue() {
-  const [jobs, setJobs] = useState<PreparationJob[]>([]);
-  useEffect(() => {
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = async () => {
-      try {
-        const result = await listPreparationJobs();
-        if (active)
-          setJobs(
-            result.filter(
-              (j) => j.phase === "queued" || j.phase === "running" || j.phase === "cancelling",
-            ),
-          );
-      } catch {
-        /* Status in the selected editor provides its actionable error. */
-      } finally {
-        if (active) timer = setTimeout(() => void read(), 3000);
-      }
-    };
-    void read();
-    return () => {
-      active = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, []);
-  return jobs;
+import type { PreparationJob } from "../api/preparation";
+import { $api, apiQuery } from "../api/client";
+import { useData } from "../shell/query";
+
+const NO_JOBS: PreparationJob[] = [];
+
+const unfinished = (jobs: PreparationJob[]) =>
+  jobs.filter((j) => j.phase === "queued" || j.phase === "running" || j.phase === "cancelling");
+
+/** The preparation jobs not finished yet, read every 3 s. A failed read keeps the last ones: the
+ * selected editor's status gives the actionable error. */
+export function usePreparationQueue(): PreparationJob[] {
+  return (
+    useData({
+      ...apiQuery($api.queryOptions("get", "/api/preparation/jobs")),
+      select: unfinished,
+      refetchInterval: 3000,
+    }).data ?? NO_JOBS
+  );
 }

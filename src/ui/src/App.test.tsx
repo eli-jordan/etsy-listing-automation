@@ -1,12 +1,19 @@
-import type { PhotoWarpTemplate } from "./types";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CalibratorPage } from "./App";
-import * as calibrator from "./api/calibrator";
+import { delivered } from "./test/api";
 import { AUTOSAVE_DEBOUNCE_MS } from "./hooks/writeLoop";
+import { calibratorServer, summary } from "./test/calibratorServer";
 import { controlledClock } from "./test/clock";
 import { deferred } from "./test/helpers";
-import type { ColourMatrixTemplate, MultipleTemplate, TemplateSummary } from "./types";
+import { PHOTO_WARP } from "./test/marigold";
+import type {
+  ColourMatrixTemplate,
+  MultipleTemplate,
+  PhotoWarpTemplate,
+  TemplateConfigState,
+  TemplateSummary,
+} from "./types";
 
 const COLOUR_MATRIX: PhotoWarpTemplate<ColourMatrixTemplate> = {
   kind: "colour-matrix",
@@ -17,13 +24,7 @@ const COLOUR_MATRIX: PhotoWarpTemplate<ColourMatrixTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 const MULTIPLE: PhotoWarpTemplate<MultipleTemplate> = {
@@ -31,36 +32,21 @@ const MULTIPLE: PhotoWarpTemplate<MultipleTemplate> = {
   labels: [],
   colour_coverage: "exact",
   placements: [],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
-const MODIFIED_AT = "Wed, 17 Sep 2026 18:30:00 GMT";
-
-function configDocument(config: ColourMatrixTemplate | MultipleTemplate) {
-  return { config, modifiedAt: MODIFIED_AT, revision: "sha256:read" };
+/** The calibrator server with these templates in its catalog, each with
+ * `config` on disk -- or none, a folder with no template.yaml. */
+function serving(templates: TemplateSummary[], config: TemplateConfigState | null = COLOUR_MATRIX) {
+  const server = calibratorServer(templates);
+  for (const { name } of templates)
+    if (config) server.disk.set(name, { config, revision: "sha256:read" });
+  return server;
 }
 
-function saved(config: ColourMatrixTemplate): calibrator.SavedTemplateConfig {
-  return { config, revision: "sha256:saved" };
-}
-
-function summary(over: Partial<TemplateSummary> & { name: string }): TemplateSummary {
-  return {
-    kind: "colour-matrix",
-    colours: ["black", "moss"],
-    photos: [],
-    has_config: true,
-    labels: [],
-    status: "calibrated",
-    status_reason: null,
-    ...over,
-  };
+/** How many times the page asked for `path`. */
+function asked(server: ReturnType<typeof calibratorServer>, request: string) {
+  return server.log().filter((line) => line === request).length;
 }
 
 /** Picks a template the way the user does now -- by clicking its rail row. */
@@ -78,84 +64,57 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-beforeEach(() => {
-  // Every editor's inspector mounts the test-design picker, which fetches the
-  // library. Stubbed so these tests stay about App's own behaviour.
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
-  vi.spyOn(calibrator, "getPositionedListings").mockResolvedValue([]);
-});
-
 describe("App", () => {
   it("loads templates and renders the colour-matrix editor for the selected one", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    serving([summary({ name: "flat-lay-01" })]);
     render(<CalibratorPage />);
 
     await waitFor(() => expect(screen.getByText("Loading preview…")).toBeInTheDocument());
   });
 
   it("names the open template in the header, beside the title", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    serving([summary({ name: "flat-lay-01" })]);
     render(<CalibratorPage />);
+
     await waitFor(() => expect(header().getByText("flat-lay-01")).toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Mockup Templates" })).toBeInTheDocument();
   });
 
   it("shows the open template's calibration state and contents in the header", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "tote", kind: "multiple", colours: ["black", "moss"], status_reason: null }),
-    ]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(MULTIPLE));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    serving([summary({ name: "tote", kind: "multiple", colours: ["black", "moss"] })], MULTIPLE);
     render(<CalibratorPage />);
+
     await waitFor(() => expect(header().getByText("calibrated")).toBeInTheDocument());
     expect(header().getByText("Multiple · 0 placements")).toBeInTheDocument();
   });
 
   it("shows the template file's saved time on initial load", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    serving([summary({ name: "flat-lay-01" })]);
     render(<CalibratorPage />);
 
     await waitFor(() => expect(screen.getByText(/^Saved /)).toBeInTheDocument());
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
   });
 
   it("shows why an unfinished template is unfinished, in the header", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({
-        name: "tote",
-        kind: "multiple",
-        colours: [],
-        status: "needs-calibration",
-        status_reason: "no boxes",
-      }),
-    ]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(MULTIPLE));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    const tote = summary({
+      name: "tote",
+      kind: "multiple",
+      colours: [],
+      status: "needs-calibration",
+      status_reason: "no boxes",
+    });
+    serving([tote], MULTIPLE);
     render(<CalibratorPage />);
+
     await waitFor(() => expect(header().getByText("no boxes")).toBeInTheDocument());
   });
 
   it("switches editor when a multiple-kind template is picked from the rail", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
+    const server = serving([
       summary({ name: "flat-lay-01" }),
       summary({ name: "colour-chart-01", kind: "multiple", colours: [] }),
     ]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockImplementation(async (name) =>
-      configDocument(name === "colour-chart-01" ? MULTIPLE : COLOUR_MATRIX),
-    );
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-
+    server.disk.set("colour-chart-01", { config: MULTIPLE, revision: "sha256:read" });
     render(<CalibratorPage />);
     await screen.findByText("Loading preview…");
 
@@ -168,21 +127,17 @@ describe("App", () => {
   });
 
   it("replaces the workspace with the kind picker when a template has no config", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({
-        name: "brand-new",
-        kind: null,
-        colours: [],
-        has_config: false,
-        labels: [],
-        status: "needs-calibration",
-        status_reason: "no kind set",
-      }),
-    ]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(null);
-    vi.spyOn(calibrator, "getColourReport").mockResolvedValue([]);
-
+    const brandNew = summary({
+      name: "brand-new",
+      kind: null,
+      colours: [],
+      has_config: false,
+      status: "needs-calibration",
+      status_reason: "no kind set",
+    });
+    serving([brandNew], null);
     render(<CalibratorPage />);
+
     await waitFor(() =>
       expect(screen.getByText("What kind of template is this?")).toBeInTheDocument(),
     );
@@ -193,7 +148,7 @@ describe("App", () => {
   it("says where templates come from when there are none", async () => {
     // The calibrator no longer creates them: a template is a folder in the
     // workspace, so the empty state points at the workspace.
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
+    serving([]);
     render(<CalibratorPage />);
     await waitFor(() =>
       expect(screen.getByText(/add a folder of photos under mockup-templates/)).toBeInTheDocument(),
@@ -201,17 +156,17 @@ describe("App", () => {
   });
 
   it("reports a status message when the template list fails to load", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockRejectedValue(new Error("network"));
+    serving([]).on("GET", "/api/templates", () => {
+      throw new TypeError("network");
+    });
     render(<CalibratorPage />);
     await waitFor(() => expect(screen.getByText("failed to load templates")).toBeInTheDocument());
   });
 
   it("autosaves an edited config and reports success without a save button", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-    const write = deferred<calibrator.SavedTemplateConfig>();
-    const saveSpy = vi.spyOn(calibrator, "saveTemplateConfig").mockReturnValue(write.promise);
+    const server = serving([summary({ name: "flat-lay-01" })]);
+    const write = deferred<undefined>();
+    server.onPut = () => write.promise;
     const clock = controlledClock();
 
     render(<CalibratorPage />);
@@ -219,11 +174,11 @@ describe("App", () => {
     fireEvent.change(strength, { target: { value: "75" } });
 
     await clock.advance(AUTOSAVE_DEBOUNCE_MS - 50);
-    expect(saveSpy).not.toHaveBeenCalled();
+    expect(server.puts).toHaveLength(0);
     await clock.advance(50);
-    expect(saveSpy).toHaveBeenCalledTimes(1);
-    expect(saveSpy.mock.calls[0]?.[0]).toBe("flat-lay-01");
-    expect(saveSpy.mock.calls[0]?.[1]).toMatchObject({
+    expect(server.puts).toHaveLength(1);
+    expect(server.puts[0]?.name).toBe("flat-lay-01");
+    expect(server.puts[0]?.body.config).toMatchObject({
       renderer: {
         type: "photo-warp",
         config: expect.objectContaining({ displace: { enabled: false, strength: 0.75 } }),
@@ -231,27 +186,24 @@ describe("App", () => {
     });
     expect(screen.queryByText("Saved a moment ago")).not.toBeInTheDocument();
 
-    await act(async () => write.resolve(saved(COLOUR_MATRIX)));
-    expect(screen.getByText("Saved a moment ago")).toBeInTheDocument();
-    expect(document.querySelector(".page-head__saved .page-head__dot")).toBeInTheDocument();
+    write.resolve(undefined);
+    expect(await screen.findByText("Saved a moment ago")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Save template/ })).not.toBeInTheDocument();
   });
 
   it("names the listings holding positions for the template, before and after a save", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-    const held = vi.spyOn(calibrator, "getPositionedListings").mockResolvedValue([
+    const server = serving([summary({ name: "flat-lay-01" })]);
+    server.positioned = [
       { listing: "take-a-hike", placements: [] },
       { listing: "tote-bag", placements: ["back", "front"] },
-    ]);
-    const write = deferred<calibrator.SavedTemplateConfig>();
-    vi.spyOn(calibrator, "saveTemplateConfig").mockReturnValue(write.promise);
+    ];
+    const write = deferred<undefined>();
+    server.onPut = () => write.promise;
     const clock = controlledClock();
 
     render(<CalibratorPage />);
     const note = await screen.findByRole("note");
-    expect(held).toHaveBeenCalledWith("flat-lay-01");
+    expect(server.log()).toContain("GET /api/templates/flat-lay-01/positioned-listings");
     expect(note).toHaveTextContent(
       "2 listings hold their own position on this template: take-a-hike, tote-bag (back, front). " +
         "Changing the box does not move them; the next plan re-checks them against the position limits.",
@@ -259,9 +211,9 @@ describe("App", () => {
 
     fireEvent.change(await screen.findByLabelText("Wrinkle strength"), { target: { value: "75" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    held.mockResolvedValue([{ listing: "take-a-hike", placements: [] }]);
-    await act(async () => write.resolve(saved(COLOUR_MATRIX)));
-    expect(screen.getByText("Saved a moment ago")).toBeInTheDocument();
+    server.positioned = [{ listing: "take-a-hike", placements: [] }];
+    write.resolve(undefined);
+    expect(await screen.findByText("Saved a moment ago")).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("note")).toHaveTextContent(
         "1 listing holds its own position on this template: take-a-hike. " +
@@ -271,47 +223,34 @@ describe("App", () => {
   });
 
   it("says nothing about positions when no listing holds one", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-    const held = vi.spyOn(calibrator, "getPositionedListings").mockResolvedValue([]);
-
+    const server = serving([summary({ name: "flat-lay-01" })]);
     render(<CalibratorPage />);
+
     await screen.findByLabelText("Wrinkle strength");
-    await waitFor(() => expect(held).toHaveBeenCalledWith("flat-lay-01"));
+    await waitFor(() =>
+      expect(server.log()).toContain("GET /api/templates/flat-lay-01/positioned-listings"),
+    );
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
   it("offers a reload for a conflicting save, and only for one", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const read = vi
-      .spyOn(calibrator, "getTemplateConfig")
-      .mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-    const write = vi
-      .spyOn(calibrator, "saveTemplateConfig")
-      .mockRejectedValue(new calibrator.CalibratorApiError("could not save template.yaml"));
+    const server = serving([summary({ name: "flat-lay-01" })]);
+    server.onPut = () => Response.json({ detail: "boom" }, { status: 500 });
     const clock = controlledClock();
 
     render(<CalibratorPage />);
     const strength = await screen.findByLabelText("Wrinkle strength");
     fireEvent.change(strength, { target: { value: "75" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() =>
-      expect(header().getByRole("status")).toHaveTextContent("could not save template.yaml"),
-    );
+    await waitFor(() => expect(header().getByRole("alert")).toHaveTextContent("boom"));
     expect(screen.queryByRole("button", { name: "Reload template" })).not.toBeInTheDocument();
 
-    write.mockRejectedValue(new calibrator.TemplateConflictError());
+    server.onPut = () => Response.json({ detail: "stale" }, { status: 412 });
     fireEvent.change(strength, { target: { value: "50" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() =>
-      expect(header().getByRole("status")).toHaveTextContent(
-        "Template changed elsewhere. Reload before saving.",
-      ),
-    );
+    await waitFor(() => expect(header().getByRole("alert")).toHaveTextContent("stale"));
     await clock.user.click(screen.getByRole("button", { name: "Reload template" }));
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(asked(server, "GET /api/templates/flat-lay-01/config")).toBe(2));
     expect(await screen.findByText(/^Saved /)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reload template" })).not.toBeInTheDocument();
   });
@@ -324,47 +263,41 @@ describe("App", () => {
       // template silently reverts to "no kind set" in the UI while the file on
       // disk says otherwise. Under load this is what made the browser tests
       // intermittent.
-      const initial = [summary({ name: "fresh", colours: ["black"] })];
       const stale = [summary({ name: "fresh", colours: ["black"] })];
       const newest = [summary({ name: "fresh", colours: ["black", "ivory", "moss"] })];
-
-      let resolveStale: (v: TemplateSummary[]) => void = () => {};
-      const pending = new Promise<TemplateSummary[]>((r) => (resolveStale = r));
-      vi.spyOn(calibrator, "listTemplates")
-        .mockResolvedValueOnce(initial) // mount
-        .mockReturnValueOnce(pending) // first save: in flight, resolves last
-        .mockResolvedValue(newest); // second save: lands first, and wins
-      vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-      vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-      vi.spyOn(calibrator, "saveTemplateConfig").mockResolvedValue(saved(COLOUR_MATRIX));
-
+      const server = serving([summary({ name: "fresh", colours: ["black"] })]);
+      const held = deferred<undefined>();
+      let lists = 0;
+      server.on("GET", "/api/templates", async () => {
+        lists += 1;
+        if (lists === 2) await held.promise; // first save: in flight, resolves last
+        return [server.templates, stale][lists - 1] ?? newest;
+      });
       const clock = controlledClock();
 
       render(<CalibratorPage />);
       const strength = await screen.findByLabelText("Wrinkle strength");
       fireEvent.change(strength, { target: { value: "25" } });
       await clock.advance(AUTOSAVE_DEBOUNCE_MS); // refresh #2 -- hangs
-      expect(calibrator.saveTemplateConfig).toHaveBeenCalledTimes(1);
+      expect(server.puts).toHaveLength(1);
       fireEvent.change(strength, { target: { value: "50" } });
       await clock.advance(AUTOSAVE_DEBOUNCE_MS); // refresh #3 -- resolves now
-      expect(calibrator.saveTemplateConfig).toHaveBeenCalledTimes(2);
+      expect(server.puts).toHaveLength(2);
       await waitFor(() => expect(header().getByText(/3 colours/)).toBeInTheDocument());
 
       // The older refresh finally lands. It must be discarded, not applied.
       // `act` awaits the response itself so React flushes the update it would
       // make -- a bare microtask tick would let this pass without the guard.
       await act(async () => {
-        resolveStale(stale);
-        await pending;
+        held.resolve(undefined);
+        await delivered();
       });
       expect(header().getByText(/3 colours/)).toBeInTheDocument();
     });
   });
 
   it("keeps print realism Reset without a global header Reset", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
+    serving([summary({ name: "flat-lay-01" })]);
     render(<CalibratorPage />);
     await screen.findByLabelText("Wrinkle strength");
     expect(header().queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
@@ -373,48 +306,53 @@ describe("App", () => {
 });
 
 it("waits for the initial catalog before claiming the workspace is empty", async () => {
-  let finish!: (templates: TemplateSummary[]) => void;
-  const pending = new Promise<TemplateSummary[]>((resolve) => {
-    finish = resolve;
+  const held = deferred<undefined>();
+  serving([]).on("GET", "/api/templates", async () => {
+    await held.promise;
+    return [];
   });
-  vi.spyOn(calibrator, "listTemplates").mockReturnValue(pending);
   render(<CalibratorPage />);
-  expect(screen.getByText("Loading templates...")).toBeInTheDocument();
+  expect(screen.getByText("Loading templates…")).toBeInTheDocument();
   expect(screen.queryByText(/No templates yet/)).not.toBeInTheDocument();
-  await act(async () => finish([]));
-  expect(screen.getByText(/No templates yet/)).toBeInTheDocument();
+  held.resolve(undefined);
+  expect(await screen.findByText(/No templates yet/)).toBeInTheDocument();
 });
 
 it("keeps a newer template selection when an autosave catalog refresh arrives late", async () => {
   const clock = controlledClock();
-  const rows = [summary({ name: "first" }), summary({ name: "second" })];
-  const refresh = deferred<TemplateSummary[]>();
-  const write = deferred<calibrator.SavedTemplateConfig>();
-  const list = vi
-    .spyOn(calibrator, "listTemplates")
-    .mockResolvedValueOnce(rows)
-    .mockReturnValue(refresh.promise);
-  vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(configDocument(COLOUR_MATRIX));
-  vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-  vi.spyOn(calibrator, "saveTemplateConfig").mockReturnValue(write.promise);
+  const server = serving([summary({ name: "first" }), summary({ name: "second" })]);
+  const refresh = deferred<undefined>();
+  const write = deferred<undefined>();
+  let lists = 0;
+  server.on("GET", "/api/templates", async () => {
+    if (++lists > 1) await refresh.promise;
+    return server.templates;
+  });
+  server.onPut = () => write.promise;
   render(<CalibratorPage />);
   fireEvent.change(await screen.findByLabelText("Wrinkle strength"), { target: { value: "25" } });
 
   await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-  expect(calibrator.saveTemplateConfig).toHaveBeenCalledTimes(1);
-  await act(async () => write.resolve(saved(COLOUR_MATRIX)));
-  expect(list).toHaveBeenCalledTimes(2);
+  expect(server.puts).toHaveLength(1);
+  write.resolve(undefined);
+  await waitFor(() => expect(lists).toBe(2));
 
   await clock.user.click(screen.getByRole("button", { name: /second/ }));
   await waitFor(() => expect(header().getByText("second")).toBeInTheDocument());
-  await act(async () => refresh.resolve(rows));
+  await act(async () => {
+    refresh.resolve(undefined);
+    await delivered();
+  });
   expect(header().getByText("second")).toBeInTheDocument();
 });
 
 describe("renaming the open template", () => {
-  function opened() {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue(null);
+  function opened(answer: () => unknown) {
+    return serving([summary({ name: "flat-lay-01" })], null).on(
+      "POST",
+      "/api/templates/{name}/rename",
+      answer,
+    );
   }
 
   async function typeName(name: string) {
@@ -426,29 +364,29 @@ describe("renaming the open template", () => {
   }
 
   it("selects the new name and says what followed", async () => {
-    opened();
-    const rename = vi
-      .spyOn(calibrator, "renameTemplate")
-      .mockResolvedValue({ name: "tee", updated: ["listings/a/listing.yaml"], unresolved: [] });
+    const server = opened(() => ({
+      name: "tee",
+      updated: ["listings/a/listing.yaml"],
+      unresolved: [],
+    }));
     render(<CalibratorPage />);
     await typeName("tee");
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([summary({ name: "tee" })]);
+    server.templates = [summary({ name: "tee" })];
 
     expect(await screen.findByText("Renamed · 1 file updated")).toBeInTheDocument();
-    expect(rename).toHaveBeenCalledWith("flat-lay-01", "tee");
+    const rename = server.taken.find((request) => request.path.endsWith("/rename"));
+    expect(rename).toMatchObject({
+      path: "/api/templates/flat-lay-01/rename",
+      body: { new_name: "tee" },
+    });
     expect(screen.getByTitle("Double-click to rename")).toHaveTextContent("tee");
   });
 
   it("selects the new name without waiting for the list to reload", async () => {
-    opened();
-    vi.spyOn(calibrator, "renameTemplate").mockResolvedValue({
-      name: "tee",
-      updated: [],
-      unresolved: [],
-    });
+    const server = opened(() => ({ name: "tee", updated: [], unresolved: [] }));
     render(<CalibratorPage />);
     await screen.findByTitle("Double-click to rename");
-    vi.mocked(calibrator.listTemplates).mockReturnValue(new Promise(() => {}));
+    server.on("GET", "/api/templates", () => new Promise(() => {}));
     await typeName("tee");
 
     expect(await screen.findByText("Renamed")).toBeInTheDocument();
@@ -456,15 +394,14 @@ describe("renaming the open template", () => {
   });
 
   it("names the files it could not update", async () => {
-    opened();
-    vi.spyOn(calibrator, "renameTemplate").mockResolvedValue({
+    const server = opened(() => ({
       name: "tee",
       updated: [],
       unresolved: ["listings/a/listing.yaml"],
-    });
+    }));
     render(<CalibratorPage />);
     await typeName("tee");
-    vi.mocked(calibrator.listTemplates).mockResolvedValue([summary({ name: "tee" })]);
+    server.templates = [summary({ name: "tee" })];
 
     expect(
       await screen.findByText("Renamed. Check these by hand: listings/a/listing.yaml"),
@@ -472,9 +409,8 @@ describe("renaming the open template", () => {
   });
 
   it("keeps the field open beside the server's refusal", async () => {
-    opened();
-    vi.spyOn(calibrator, "renameTemplate").mockRejectedValue(
-      new calibrator.CalibratorApiError("a template already exists named 'tee'"),
+    opened(() =>
+      Response.json({ detail: "a template already exists named 'tee'" }, { status: 409 }),
     );
     render(<CalibratorPage />);
     await typeName("tee");

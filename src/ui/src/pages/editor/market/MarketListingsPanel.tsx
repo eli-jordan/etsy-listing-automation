@@ -10,7 +10,8 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle"
 import { useState } from "react";
 import type { MarketSnapshot, PhraseScore, ScoredListing, ProposalChoices } from "../../../types";
 import { useNow } from "../../../hooks/useNow";
-import { timeAgo } from "../timeAgo";
+import { timeAgo } from "../../../components/ui/timeAgo";
+import { Segmented } from "../../../components/ui/Segmented";
 
 export type MarketPanelState =
   | { kind: "loading"; queries: string[] | null }
@@ -42,7 +43,7 @@ function sentence(reason: string): string {
 function Queries({ queries, searching }: { queries: string[]; searching?: boolean }) {
   return (
     <p className={searching ? "mkt-queries mkt-queries--searching" : "mkt-queries"}>
-      <span className="mkt-queries__label">
+      <span className="inline-flex items-center gap-[3px] mr-[2px] font-semibold [&_svg]:size-[10px]">
         <MagnifyingGlassIcon weight="bold" aria-hidden="true" />{" "}
         {searching ? "Searching Etsy for" : "Searched Etsy for"}
       </span>{" "}
@@ -76,10 +77,14 @@ function ListingRow({
   return (
     <li className={open ? "mkt-row mkt-row--open" : "mkt-row"}>
       <button className="mkt-row__main" type="button" aria-expanded={open} onClick={onToggle}>
-        <span className="mkt-row__rank">{item.rank}</span>
+        <span className="text-ink-faint text-xs font-bold [font-variant-numeric:tabular-nums] text-right">
+          {item.rank}
+        </span>
         <Thumb url={item.thumbnail_url} />
-        <span className="mkt-row__text">
-          <span className="mkt-row__title">{item.title}</span>
+        <span className="grid gap-[1px] min-w-0">
+          <span className="[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:1] text-xs font-semibold leading-[1.35] [.mkt-row--open_&]:[-webkit-line-clamp:3]">
+            {item.title}
+          </span>
           <span className="mkt-row__shop">
             {item.own_shop ? (
               <span className="mkt-own">
@@ -112,13 +117,22 @@ function ListingRow({
             )}
           </span>
         </span>
-        <span className="mkt-score" title={`Market score ${item.score} of 100`}>
-          <span className="mkt-score__value">{item.score}</span>
+        <span
+          className="grid gap-[3px] [justify-items:end]"
+          title={`Market score ${item.score} of 100`}
+        >
+          <span className="text-[var(--seo-ink)] text-md font-bold [font-variant-numeric:tabular-nums]">
+            {item.score}
+          </span>
           <span className="mkt-score__bar">
             <span style={{ width: `${item.score}%` }} />
           </span>
         </span>
-        <CaretDownIcon weight="bold" className="mkt-row__caret" aria-hidden="true" />
+        <CaretDownIcon
+          weight="bold"
+          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          aria-hidden="true"
+        />
       </button>
       {open && (
         <div className="mkt-row__detail">
@@ -161,12 +175,12 @@ function Listings({ snapshot }: { snapshot: MarketSnapshot }) {
   );
   return (
     <>
-      <p className="mkt-group">Examples shown to AI Mode</p>
+      <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">Examples shown to AI Mode</p>
       <ol className="mkt-list">{examples.map(row)}</ol>
       {rest.length > 0 &&
         (all ? (
           <>
-            <p className="mkt-group">Also scored</p>
+            <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">Also scored</p>
             <ol className="mkt-list">{rest.map(row)}</ol>
           </>
         ) : (
@@ -199,7 +213,9 @@ function Phrases({
 }) {
   return (
     <>
-      <p className="mkt-group">Tags the top listings share, strongest first</p>
+      <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">
+        Tags the top listings share, strongest first
+      </p>
       <ol className="mkt-phrases">
         {phrases.map((p) => (
           <li className="mkt-phrase" key={p.phrase}>
@@ -232,20 +248,17 @@ type View = "listings" | "phrases";
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
-    <div className="seg mkt-seg" role="tablist" aria-label="Market view">
-      {(["listings", "phrases"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="tab"
-          aria-selected={view === option}
-          className={`seg-opt${view === option ? " seg-opt--on" : ""}`}
-          onClick={() => onChange(option)}
-        >
-          {option === "listings" ? "Listings" : "Phrases"}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      tabs
+      label="Market view"
+      className="mkt-seg"
+      value={view}
+      options={[
+        { value: "listings", label: "Listings" },
+        { value: "phrases", label: "Phrases" },
+      ]}
+      onChange={onChange}
+    />
   );
 }
 
@@ -260,8 +273,8 @@ export function MarketListingsPanel({
   const [view, setView] = useState<View>("listings");
   return (
     <aside className="mkt-panel" aria-label="Similar Etsy Listings">
-      <header className="mkt-head">
-        <h2 className="mkt-head__title">Similar Etsy Listings</h2>
+      <header className="grid gap-[2px]">
+        <h2 className="m-0 text-lg [text-wrap:balance]">Similar Etsy Listings</h2>
         {state.kind === "ready" && (
           <span className="mkt-head__meta">
             {state.snapshot.scored} scored from {state.snapshot.found} found · searched{" "}
@@ -274,7 +287,7 @@ export function MarketListingsPanel({
         <>
           {state.queries === null ? (
             <p className="mkt-queries mkt-queries--searching">
-              <span className="mkt-queries__label">
+              <span className="inline-flex items-center gap-[3px] mr-[2px] font-semibold [&_svg]:size-[10px]">
                 <MagnifyingGlassIcon weight="bold" aria-hidden="true" /> Choosing Etsy searches from
                 the brief…
               </span>

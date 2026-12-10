@@ -1,7 +1,7 @@
 """A scripted machine for everything that finds or runs a local command.
 
-`ScriptedCliHost` is the one `CliHost` double: the provider adapters'
-readiness probes and generation calls, model discovery, and the prompt
+`ScriptedCliHost` is the one `CliHost` double: the ``t3`` calls AI tasks and
+design runs make, Real-ESRGAN, model discovery, and the prompt
 backends' fzf lookup and picker all ask it instead of ``shutil.which`` and
 ``subprocess``. A test says what is installed and how each command answers;
 the double records every call.
@@ -37,8 +37,8 @@ argv as it runs."""
 
 class ManagedResponder(Protocol):
     """Answers a managed run while it is happening: what a test needs when
-    the command's files exist only for the call (Codex's ``-o`` file, Grok's
-    prompt file), or when the call must block, or to reach a real runner."""
+    the command's files exist only for the call (``t3``'s ``--output-schema``
+    file), or when the call must block, or to reach a real runner."""
 
     def __call__(
         self,

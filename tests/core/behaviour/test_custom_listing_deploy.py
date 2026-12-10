@@ -18,7 +18,8 @@ import pytest
 import yaml
 from PIL import Image
 
-from etsy_listings.core.application.deleted_on_etsy import NotDeletedOnEtsyError, relink_deleted
+from etsy_listings.core.application.deleted_on_etsy import relink_deleted
+from etsy_listings.core.application.listing_reads import kind_lock
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import DraftListing
 from etsy_listings.core.clients.etsy.models import Listing, ProductionPartner
@@ -27,13 +28,17 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
+from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
+from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import (
+    a_lock,
     edit_garment_profile,
     edit_listing,
     set_etsy_listing_defaults,
@@ -493,6 +498,33 @@ def test_a_listing_deployed_as_one_kind_cannot_switch_to_the_other(
     assert f"deployed as a {kind} listing" in (planned.plan.stage_plans[0].blocked or "")
 
 
+@pytest.mark.parametrize(
+    ("kind", "lock", "says"),
+    [
+        ("stock", None, None),
+        ("stock", {"remote": {PRODUCT_ID_KEY: "p-1"}}, "new listing to design per order"),
+        (
+            "custom",
+            {"applied": {EtsyDraftStage.name: {}}},
+            "Make a new listing for one design file",
+        ),
+        # Switched off its deployed kind: the deploy refuses it, so the way back stays open.
+        ("custom", {"remote": {PRODUCT_ID_KEY: "p-1"}}, None),
+    ],
+    ids=["never-deployed", "stock-deployed", "custom-deployed", "switched-off"],
+)
+def test_the_editor_locks_the_kind_the_listing_deployed_as(
+    workspace_root: Path, kind: Any, lock: dict[str, Any] | None, says: str | None
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    if lock is not None:
+        a_lock(**lock).write(workspace.lock_file(LISTING))
+
+    reason = kind_lock(workspace, LISTING, kind)
+
+    assert reason is None if says is None else says in (reason or "")
+
+
 def test_a_question_record_that_doesn_t_read_is_skipped_not_raised(workspace_root: Path) -> None:
     """Intake reads every custom listing's record; one bad file mustn't stop it for all."""
     workspace = Workspace.discover(root_override=workspace_root)
@@ -560,7 +592,7 @@ def test_a_listing_etsy_still_has_cannot_be_recreated_or_unlinked(workspace_root
     ctx = _custom_context(workspace_root)
     _deployed(ctx)
 
-    with pytest.raises(NotDeletedOnEtsyError):
+    with pytest.raises(ConflictError, match="has no Etsy listing that was deleted on"):
         relink_deleted(ctx.workspace, LISTING, _fake(ctx), "recreate")
 
     assert etsy_listing_id(_lock(workspace_root)) is not None

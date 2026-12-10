@@ -16,8 +16,8 @@ import pytest
 
 from etsy_listings.core.application import workspace_settings
 from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
 )
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.workspace import layout
@@ -59,11 +59,6 @@ DEFAULTS = {
 }
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
 def settings_path(workspace: Workspace) -> Path:
     return workspace.root / layout.SETTINGS_FILE
 
@@ -81,8 +76,8 @@ def test_a_missing_file_reads_as_the_defaults_and_creates_nothing(workspace: Wor
 
     view = workspace_settings.read_settings(workspace)
 
-    assert view.settings.batch_ai.concurrency == 1
-    assert view.settings.market_seo.weights.model_dump() == DEFAULTS
+    assert view.model.batch_ai.concurrency == 1
+    assert view.model.market_seo.weights.model_dump() == DEFAULTS
     assert not settings_path(workspace).exists()
 
 
@@ -92,8 +87,8 @@ def test_a_read_carries_the_revision_of_the_file_s_exact_bytes(workspace: Worksp
     view = workspace_settings.read_settings(workspace)
 
     assert view.revision == content_revision(settings_path(workspace).read_bytes())
-    assert view.settings.batch_ai.concurrency == 2
-    assert view.settings.market_seo.weights.of("favourites_per_day") == 0.35
+    assert view.model.batch_ai.concurrency == 2
+    assert view.model.market_seo.weights.of("favourites_per_day") == 0.35
 
 
 def test_the_settings_revision_is_its_own_not_shop_yaml_s(workspace: Workspace) -> None:
@@ -143,7 +138,7 @@ def test_the_first_save_creates_the_file_with_only_the_edited_key(workspace: Wor
 
     assert settings_path(workspace).read_text(encoding="utf-8") == "batch_ai:\n  concurrency: 3\n"
     assert saved.revision == content_revision(settings_path(workspace).read_bytes())
-    assert saved.settings.batch_ai.concurrency == 3
+    assert saved.model.batch_ai.concurrency == 3
     assert workspace.capture_settings().batch_ai.concurrency == 3
 
 
@@ -170,7 +165,7 @@ def test_saved_weights_are_the_page_s_whole_percentages(workspace: Workspace) ->
         workspace, expected_revision=view.revision, changes={"market_seo.weights": edited}
     )
 
-    assert saved.settings.market_seo.weights.model_dump() == edited
+    assert saved.model.market_seo.weights.model_dump() == edited
     text = settings_path(workspace).read_bytes().decode()
     assert text.startswith("# Tuned after the October research run.\r\n")
     assert "    reviews: 30   # relative, as the spec allows\r\n" in text
@@ -226,8 +221,8 @@ def test_reset_writes_the_model_s_defaults(workspace: Workspace) -> None:
     )
 
     assert workspace_settings.default_weights() == DEFAULTS
-    assert saved.settings.market_seo.weights.model_dump() == DEFAULTS
-    assert saved.settings.batch_ai.concurrency == 2, "reset touches only the weights"
+    assert saved.model.market_seo.weights.model_dump() == DEFAULTS
+    assert saved.model.batch_ai.concurrency == 2, "reset touches only the weights"
 
 
 # ----------------------------------------------------------------- refusals
@@ -241,7 +236,7 @@ def test_a_stale_revision_is_a_conflict_that_keeps_the_external_edit(
     edited = SETTINGS_YAML + "# a comment the seller added meanwhile\n"
     written(workspace, edited)
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         workspace_settings.edit_settings(
             workspace, expected_revision=view.revision, changes={"batch_ai.concurrency": 4}
         )
@@ -253,7 +248,7 @@ def test_a_file_created_since_the_missing_read_is_a_conflict(workspace: Workspac
     view = workspace_settings.read_settings(workspace)
     settings_path(workspace).write_text("batch_ai:\n  concurrency: 6\n", encoding="utf-8")
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         workspace_settings.edit_settings(
             workspace, expected_revision=view.revision, changes={"batch_ai.concurrency": 2}
         )
@@ -301,7 +296,7 @@ def test_an_invalid_edit_names_its_key_and_writes_nothing(
     view = workspace_settings.read_settings(workspace)
     before = settings_path(workspace).read_bytes()
 
-    with pytest.raises(InvalidSettingsEditError) as caught:
+    with pytest.raises(InvalidDocumentEditError) as caught:
         workspace_settings.edit_settings(
             workspace, expected_revision=view.revision, changes=changes
         )
@@ -321,7 +316,7 @@ def test_an_edit_to_a_file_that_does_not_load_is_refused(workspace: Workspace, s
     before = settings_path(workspace).read_bytes()
     revision = content_revision(settings_path(workspace).read_bytes())
 
-    with pytest.raises(InvalidSettingsEditError) as caught:
+    with pytest.raises(InvalidDocumentEditError) as caught:
         workspace_settings.edit_settings(
             workspace, expected_revision=revision, changes={"batch_ai.concurrency": 3}
         )
@@ -336,8 +331,8 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
     written(workspace, SETTINGS_YAML)
     view = workspace_settings.read_settings(workspace)
     providers = [
-        {"name": "grok", "model": "retired", "effort": "high"},
-        {"name": "codex", "enabled": False},
+        {"name": "cursor", "model": "retired", "options": {"reasoningEffort": "high"}},
+        {"name": "codex", "model": "gpt-6.2-sol", "enabled": False},
     ]
     saved = workspace_settings.edit_settings(
         workspace, expected_revision=view.revision, changes={"ai.providers": providers}
@@ -347,16 +342,16 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
         .read_bytes()
         .startswith(SETTINGS_YAML.replace("\n", "\r\n").encode())
     )
-    assert [(p.name, p.enabled) for p in saved.settings.ai.providers] == [
-        ("grok", True),
+    assert [(p.name, p.enabled) for p in saved.model.ai.providers] == [
+        ("cursor", True),
         ("codex", False),
     ]
     before = settings_path(workspace).read_bytes()
-    with pytest.raises(InvalidSettingsEditError, match="at least one"):
+    with pytest.raises(InvalidDocumentEditError, match="at least one"):
         workspace_settings.edit_settings(
             workspace,
             expected_revision=saved.revision,
-            changes={"ai.providers": [{"name": "grok", "enabled": False}]},
+            changes={"ai.providers": [{"name": "cursor", "model": "m", "enabled": False}]},
         )
     assert settings_path(workspace).read_bytes() == before
     noop = workspace_settings.edit_settings(
@@ -371,7 +366,7 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
     source = (
         "# preferences\nai:\n  providers:\n"
         '    - name: codex # first choice\n      model: "sol"\n'
-        "    - name: claude # fallback\n      effort: high\n"
+        "    - name: claudeAgent # fallback\n      model: o\n      options: {effort: high}\n"
         "batch_ai: {concurrency: 2} # keep this\n"
     )
     written(workspace, source)
@@ -381,14 +376,14 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
         expected_revision=view.revision,
         changes={
             "ai.providers": [
-                {"name": "claude", "effort": "high"},
+                {"name": "claudeAgent", "model": "o", "options": {"effort": "high"}},
                 {"name": "codex", "model": "sol"},
             ]
         },
     )
     expected = (
         "# preferences\nai:\n  providers:\n"
-        "    - name: claude # fallback\n      effort: high\n"
+        "    - name: claudeAgent # fallback\n      model: o\n      options: {effort: high}\n"
         '    - name: codex # first choice\n      model: "sol"\n'
         "batch_ai: {concurrency: 2} # keep this\n"
     )
@@ -398,15 +393,19 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
 def test_provider_reorder_does_not_materialize_untouched_optional_defaults(
     workspace: Workspace,
 ) -> None:
-    source = "ai:\n  providers:\n    - name: codex # account defaults\n    - name: claude\n"
+    source = (
+        "ai:\n  providers:\n    - name: codex # default options\n      model: c\n"
+        "    - name: claudeAgent\n      model: o\n"
+    )
     written(workspace, source)
     view = workspace_settings.read_settings(workspace)
-    rows = [p.model_dump() for p in reversed(view.settings.ai.providers)]
+    rows = [p.model_dump() for p in reversed(view.model.ai.providers)]
     workspace_settings.edit_settings(
         workspace, expected_revision=view.revision, changes={"ai.providers": rows}
     )
     assert settings_path(workspace).read_bytes() == (
-        b"ai:\r\n  providers:\r\n    - name: claude\r\n    - name: codex # account defaults\r\n"
+        b"ai:\r\n  providers:\r\n    - name: claudeAgent\r\n      model: o\r\n"
+        b"    - name: codex # default options\r\n      model: c\r\n"
     )
 
 
@@ -417,15 +416,19 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     workspace: Workspace, newline: str, *, insert: bool, ending: str
 ) -> None:
     header = "# Keep preferences\nbatch_ai: {concurrency: 2} # untouched\nai:\n  providers:\n"
-    codex = "  - name: codex # account default\n"
-    grok = '  - name: grok\n    model: "old" # saved choice'
+    codex = "  - name: codex # default options\n    model: c\n"
+    grok = '  - name: cursor\n    model: "old" # saved choice'
     source = (header + codex + grok + ending).replace("\n", newline).encode()
     path = settings_path(workspace)
     path.write_bytes(source)
     view = workspace_settings.read_settings(workspace)
-    rows = [{"name": "grok", "model": "old"}, {"name": "claude"}, {"name": "codex"}]
+    rows = [
+        {"name": "cursor", "model": "old"},
+        {"name": "claudeAgent", "model": "o"},
+        {"name": "codex", "model": "c"},
+    ]
     if insert:
-        rows = [{"name": "codex"}, *rows[:2]]
+        rows = [rows[2], *rows[:2]]
     else:
         rows.pop(1)
 
@@ -434,11 +437,13 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     )
 
     expected = header + (
-        codex + grok + "\n  - name: claude" if insert else grok + "\n" + codex.rstrip("\n")
+        codex + grok + "\n  - name: claudeAgent\n    model: o"
+        if insert
+        else grok + "\n" + codex.rstrip("\n")
     )
     assert path.read_bytes() == (expected + ending).replace("\n", newline).encode()
-    assert [p.name for p in saved.settings.ai.providers] == [row["name"] for row in rows]
-    assert workspace.capture_settings() == saved.settings
+    assert [p.name for p in saved.model.ai.providers] == [row["name"] for row in rows]
+    assert workspace.capture_settings() == saved.model
     before = identity(path)
     again = workspace_settings.edit_settings(
         workspace, expected_revision=saved.revision, changes={"ai.providers": rows}
@@ -447,11 +452,33 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     assert identity(path) == before
 
 
+def test_a_save_writes_provider_cli_rows_as_their_t3_entries(workspace: Workspace) -> None:
+    written(
+        workspace, "ai:\n  providers:\n    - name: claude\n      effort: high\n    - name: codex\n"
+    )
+    view = workspace_settings.read_settings(workspace)
+    rows = [p.model_dump() for p in reversed(view.model.ai.providers)]
+
+    saved = workspace_settings.edit_settings(
+        workspace, expected_revision=view.revision, changes={"ai.providers": rows}
+    )
+
+    text = settings_path(workspace).read_bytes().decode()
+    assert "effort: high" in text
+    assert "name: claude\r" not in text
+    assert "claudeAgent" in text
+    assert (
+        workspace.capture_settings().ai
+        == saved.model.ai
+        == view.model.ai.model_copy(update={"providers": tuple(reversed(view.model.ai.providers))})
+    )
+
+
 # ------------------------------------------------------ AI time limits (ADR-0057)
 
 
 def test_time_limits_read_as_their_defaults_on_a_missing_file(workspace: Workspace) -> None:
-    ai = workspace_settings.read_settings(workspace).settings.ai
+    ai = workspace_settings.read_settings(workspace).model.ai
     assert (ai.step_limit_minutes, ai.run_limit_minutes) == (5, 20)
 
 
@@ -467,7 +494,7 @@ def test_a_step_limit_raised_with_its_run_limit_saves_both_together(
         changes={"ai.step_limit_minutes": 10, "ai.run_limit_minutes": 30},
     )
 
-    ai = saved.settings.ai
+    ai = saved.model.ai
     assert (ai.step_limit_minutes, ai.run_limit_minutes) == (10, 30)
     text = settings_path(workspace).read_bytes()
     assert text.startswith(SETTINGS_YAML.replace("\n", "\r\n").encode())
@@ -478,7 +505,8 @@ def test_a_step_limit_raised_with_its_run_limit_saves_both_together(
 def test_enabling_a_provider_with_a_raised_run_limit_is_one_save(workspace: Workspace) -> None:
     written(
         workspace,
-        "ai:\n  providers: [{name: codex}, {name: claude, enabled: false}]\n"
+        "ai:\n  providers: [{name: codex, model: c},\n"
+        "    {name: claudeAgent, model: o, enabled: false}]\n"
         "  step_limit_minutes: 15\n  run_limit_minutes: 15\n",
     )
     view = workspace_settings.read_settings(workspace)
@@ -487,12 +515,15 @@ def test_enabling_a_provider_with_a_raised_run_limit_is_one_save(workspace: Work
         workspace,
         expected_revision=view.revision,
         changes={
-            "ai.providers": [{"name": "codex"}, {"name": "claude"}],
+            "ai.providers": [
+                {"name": "codex", "model": "c"},
+                {"name": "claudeAgent", "model": "o"},
+            ],
             "ai.run_limit_minutes": 30,
         },
     )
 
-    assert saved.settings.ai.run_limit_minutes == 30
+    assert saved.model.ai.run_limit_minutes == 30
 
 
 @pytest.mark.parametrize(
@@ -514,7 +545,7 @@ def test_a_limit_edit_outside_its_range_or_floor_writes_nothing(
     view = workspace_settings.read_settings(workspace)
     before = settings_path(workspace).read_bytes()
 
-    with pytest.raises(InvalidSettingsEditError) as caught:
+    with pytest.raises(InvalidDocumentEditError) as caught:
         workspace_settings.edit_settings(
             workspace, expected_revision=view.revision, changes=changes
         )
@@ -531,4 +562,4 @@ def test_lowering_the_step_limit_keeps_the_sellers_run_limit(workspace: Workspac
         workspace, expected_revision=view.revision, changes={"ai.step_limit_minutes": 2}
     )
 
-    assert (saved.settings.ai.step_limit_minutes, saved.settings.ai.run_limit_minutes) == (2, 40)
+    assert (saved.model.ai.step_limit_minutes, saved.model.ai.run_limit_minutes) == (2, 40)

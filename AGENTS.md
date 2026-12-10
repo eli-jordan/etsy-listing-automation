@@ -22,7 +22,7 @@ src/etsy_listings/
     preparation/ explicit native runtime and pinned worker; safe prediction files, no model imports on CPU paths
     clients/ printify/ and etsy/ — transport, models, fakes
     garment_shape/ a custom listing's garment on Etsy: facts.py (pure data, which blanks have a shape), cells.py (listing cells), offerings.py (written and read back)
-    ai/ SEO/brief providers (Codex/Claude/Grok), prompts, proposals
+    ai/ SEO/brief tasks (run as T3 Code threads by application/ai/t3_provider.py), prompts, proposals
     market/ market-informed SEO research
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation
@@ -63,8 +63,8 @@ uv run pytest -k "currency" # by keyword
 uv run pytest --cov # coverage, enforcing the 85% branch floor
 uv run pytest --cov --cov-report=html # then open htmlcov/index.html
 uv run pytest -m e2e # env-gated e2e layer (real shop, see Testing)
-uv run pytest -m browser # playwright browser tests (opt-in captures excluded)
-uv run pytest -m capture # opt-in: calibrator (tests/browser/_screenshots/ or $CALIBRATOR_SCREENSHOT_DIR) Marigold ($MARIGOLD_SCREENSHOT_DIR) and custom orders ($CUSTOM_ORDERS_SCREENSHOT_DIR) review screenshots, and the Admin journeys' dark pass ($ADMIN_SHOP|SETTINGS|PROVIDERS_SCREENSHOT_DIR; -m "browser or capture" for both themes)
+uv run pytest -m browser # playwright browser tests (the opt-in style snapshot excluded)
+STYLE_SNAPSHOT_DIR=<dir> uv run pytest -m capture # opt-in: every element's computed style per screen, compared with scripts/style_diff.py
 uv run pytest -m "not browser and not e2e" # hermetic layers (e.g. no chromium installed)
 uv run playwright install chromium # one-off, enables the browser layer
 uv run pytest --update-goldens # regenerate render goldens
@@ -79,7 +79,7 @@ A new T3 worktree runs `scripts/setup_worktree.py` (`uv sync`, `npm install` in 
 
 Human-facing setup, calibrator usage and contributor docs live in [README.md](README.md); this file holds only what an agent needs to act correctly. Keep the two commands lists in step.
 
-CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold`, `backup`, `design` and `migrate` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
+CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold`, `backup` and `design` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
 
 ```
 auth [printify|etsy] store and check the Printify and Etsy credentials
@@ -92,9 +92,6 @@ ui [--host --port] serve the web UI over HTTP in the foreground; no native windo
 simulator [--workspace --reset --port --host] serve a buyer simulator: fake Etsy and Printify on a copy of the workspace, for testing custom and stock orders and their follow-ups by hand
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
-migrate conversations [--root --dry-run] once, with the server stopped: move an older workspace's buyer conversations out of the order logs and follow-ups into conversations/ (ADR-0069); the app refuses to start until it has run
-migrate orders [--root --dry-run] once, after migrate conversations, with the server stopped: move orders/ and conversations/ under .state/, then each follow-ups/<receipt>.json into its order, .state/orders/<receipt>/order.json (ADR-0070); the app refuses to start until it has run
-migrate cache-records [--root --dry-run] once, last when all three are due, with the server stopped: move the app's records out of .cache/ into .state/, .cache/batches/ and .cache/proposals/ to .state/ (ADR-0071); the app refuses to start until it has run
 ```
 </important>
 
@@ -158,7 +155,7 @@ E2E hits the real Printify and Etsy APIs and is excluded by default (`addopts = 
 
 ```
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e
-E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py # full market AI, signed-in local providers
+E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py # full market AI through T3 Code (workspace needs a T3 project)
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_phase3_publish_e2e.py::test_the_full_cycle_from_nothing_to_a_media_complete_draft # the Phase 3 journey alone
 E2E_REAL_T3=1 env -u ETSY_LISTINGS_ROOT uv run pytest -m e2e -s tests/e2e/test_custom_design_real_t3_e2e.py # a custom order's design runs through real T3 Code, fake Kie, real Real-ESRGAN (local only)
 ```
@@ -209,7 +206,7 @@ Say everything else in code: a name, an extracted function or constant, a strong
 
 <important if="you are changing CI workflows or the poe tasks in pyproject.toml">
 
-[ci.yml](.github/workflows/ci.yml): PRs, pushes to `main` and manual runs run `poe lint` (format-check, ruff, mypy, `lint-imports`, complexipy, Vulture, jscpd) once in the `quality` job, `poe test-ci` (`pytest -m "not browser and not e2e"` under the coverage floor) on ubuntu and the same selection without coverage (`poe test-ci-nocov`, with Defender's real-time scanning off on that throwaway runner) on windows, split across three jobs by `--shard i/3` (`tests/support/shards.py`; the `windows` gate job carries the required `python (windows-latest)` check), plus the frontend gate. A separate `pytest -m browser` job runs alongside them on all three triggers, and the jobs that need the built SPA restore `src/ui/dist` from a cache keyed on `src/ui`'s files; the opt-in `capture` screenshots are deselected unless `-m` names them (`tests/conftest.py`), so neither CI nor `poe check` runs them. These jobs use no real shop APIs. [e2e.yml](.github/workflows/e2e.yml): `pytest -m e2e`, on push to `main` or manually. Windows is in the matrix because goldens were generated there; ubuntu proves the OpenCV/Pillow pins produce the same bytes. CI calls the poe tasks defined in `pyproject.toml` rather than listing commands, so a check is changed in one place; the frontend job, which has no Python, runs the npm scripts `poe frontend` runs (`tests/test_ci_selection.py` compares them). The poe test tasks run under pytest-xdist (`-n auto --dist worksteal`), so a test must not share mutable state with another file's: use `tmp_path` and a free port, as the shared fixtures do. A one-file `uv run pytest` stays serial.
+[ci.yml](.github/workflows/ci.yml): PRs, pushes to `main` and manual runs run `poe lint` (format-check, ruff, mypy, `lint-imports`, complexipy, Vulture, jscpd) once in the `quality` job, `poe test-ci` (`pytest -m "not browser and not e2e"` under the coverage floor) on ubuntu and the same selection without coverage (`poe test-ci-nocov`, with Defender's real-time scanning off on that throwaway runner) on windows, split across three jobs by `--shard i/3` (`tests/support/shards.py`; the `windows` gate job carries the required `python (windows-latest)` check), plus the frontend gate. A separate `pytest -m browser` job runs alongside them on all three triggers, and the jobs that need the built SPA restore `src/ui/dist` from a cache keyed on `src/ui`'s files; the opt-in `capture` style snapshot is deselected unless `-m` names it (`tests/conftest.py`), so neither CI nor `poe check` runs them. These jobs use no real shop APIs. [e2e.yml](.github/workflows/e2e.yml): `pytest -m e2e`, on push to `main` or manually. Windows is in the matrix because goldens were generated there; ubuntu proves the OpenCV/Pillow pins produce the same bytes. CI calls the poe tasks defined in `pyproject.toml` rather than listing commands, so a check is changed in one place; the frontend job, which has no Python, runs the npm scripts `poe frontend` runs (`tests/test_ci_selection.py` compares them). The poe test tasks run under pytest-xdist (`-n auto --dist worksteal`), so a test must not share mutable state with another file's: use `tmp_path` and a free port, as the shared fixtures do. A one-file `uv run pytest` stays serial.
 </important>
 
 <important if="you are measuring or reducing code size">

@@ -61,7 +61,6 @@ def test_top_level_help_lists_every_command() -> None:
         "marigold",
         "backup",
         "design",
-        "migrate",
     ):
         assert command in output
 
@@ -79,9 +78,7 @@ def test_every_backup_command_takes_the_workspace_root(command: str) -> None:
     assert "ETSY_LISTINGS_ROOT" in output
 
 
-@pytest.mark.parametrize(
-    "command", [("setup",), ("plan",), ("apply",), ("new",), ("ui",), ("migrate", "conversations")]
-)
+@pytest.mark.parametrize("command", [("setup",), ("plan",), ("apply",), ("new",), ("ui",)])
 def test_every_command_documents_root_and_its_environment_variable(
     command: tuple[str, ...],
 ) -> None:

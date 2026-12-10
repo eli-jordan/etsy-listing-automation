@@ -4,6 +4,8 @@
  * page did not start needs. A dropped stream is not reopened; a reload reattaches.
  */
 
+import { createParser } from "eventsource-parser";
+
 export interface EventStreamOptions<Event> {
   lastEventId?: number;
   onEvent: (event: Event) => void;
@@ -15,32 +17,16 @@ export interface EventStreamHandle {
   close: () => void;
 }
 
-function parseFrame<Event>(block: string): Event | null {
-  let data: string | null = null;
-  for (const line of block.split("\n")) {
-    if (line.startsWith("data: ")) data = line.slice("data: ".length);
-  }
-  if (data === null) return null;
-  return JSON.parse(data) as Event;
-}
-
 async function readFrames<Event>(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onEvent: (event: Event) => void,
 ): Promise<void> {
   const decoder = new TextDecoder();
-  let buffer = "";
+  const parser = createParser({ onEvent: (message) => onEvent(JSON.parse(message.data) as Event) });
   for (;;) {
     const { value, done } = await reader.read();
     if (done) return;
-    buffer += decoder.decode(value, { stream: true });
-    const frames = buffer.split("\n\n");
-    const partialFrame = frames.pop() ?? "";
-    buffer = partialFrame;
-    for (const block of frames) {
-      const event = parseFrame<Event>(block);
-      if (event !== null) onEvent(event);
-    }
+    parser.feed(decoder.decode(value, { stream: true }));
   }
 }
 

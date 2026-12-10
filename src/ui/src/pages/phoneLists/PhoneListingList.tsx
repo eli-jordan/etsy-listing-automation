@@ -8,6 +8,7 @@ import type { OrderCount } from "../listings/listingKinds";
 import { ActionSheet } from "./ActionSheet";
 import { rowActions } from "./rowActions";
 import { StatusChips } from "./StatusChips";
+import { LIST, ROW, ROW_MAIN, ROW_MORE, ROW_NAME, ROW_SUB, ROW_TEXT } from "./styles";
 
 function IssueBadge({ row }: { row: ListingSummary }) {
   if (row.issue_counts.block > 0) {
@@ -37,17 +38,17 @@ export function PhoneListingList({
 
   return (
     <>
-      <ul className="m-list" aria-label="Listings">
+      <ul className={LIST} aria-label="Listings">
         {rows.map((row) => {
           const actions = rowActions(row, onGesture);
           const count = row.kind === "custom" ? orders?.get(row.name) : undefined;
           return (
-            <li key={row.name} className="m-row">
-              <button type="button" className="m-row__main" onClick={() => onOpen(row)}>
+            <li key={row.name} className={ROW}>
+              <button type="button" className={ROW_MAIN} onClick={() => onOpen(row)}>
                 <DesignThumb design={row.design} />
-                <span className="m-row__text">
-                  <span className="m-row__name">{row.name}</span>
-                  <span className="m-row__sub">
+                <span className={ROW_TEXT}>
+                  <span className={ROW_NAME}>{row.name}</span>
+                  <span className={ROW_SUB}>
                     <IssueBadge row={row} />
                     {row.kind === "custom" && <CustomTag />}
                     {row.garment_profile}
@@ -58,7 +59,7 @@ export function PhoneListingList({
               {actions.length > 0 && (
                 <button
                   type="button"
-                  className="m-row__more"
+                  className={ROW_MORE}
                   aria-label={`More actions for ${row.name}`}
                   onClick={() => setSheetFor(row)}
                 >
@@ -66,8 +67,8 @@ export function PhoneListingList({
                 </button>
               )}
               {count !== undefined && count.open > 0 && (
-                <div className="m-row__orders">
-                  <OrdersLink listing={row.name} count={count} />
+                <div className="basis-full mt-[-6px] pt-0 pr-3 pb-[8px] pl-[calc(var(--space-3)+44px+var(--space-3))]">
+                  <OrdersLink listing={row.name} count={count} className="min-h-[36px] px-0" />
                 </div>
               )}
             </li>

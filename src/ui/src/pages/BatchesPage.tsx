@@ -1,12 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { PageHead } from "../components/ui/PageHead";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
+import type { BatchIndexEntry, BatchStatus } from "../api/batches";
+import { $api, apiQuery } from "../api/client";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
+import { Fab } from "./phoneLists/Fab";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
-import { onRefresh } from "../shell/refresh";
+import {
+  CHIPS,
+  LIST,
+  ROW,
+  ROW_MAIN,
+  ROW_NAME,
+  ROW_SUB,
+  ROW_TEXT,
+  SEARCH,
+  TOOLBAR,
+} from "./phoneLists/styles";
+import { useData } from "../shell/query";
+import { Chip } from "../components/ui/Chip";
+import { EmptyState } from "../components/ui/EmptyState";
 
 type Filter = "all" | BatchStatus;
 
@@ -87,7 +103,7 @@ function RowAction({ entry }: { entry: BatchIndexEntry }) {
 function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
   const navigate = useNavigate();
   return (
-    <table className="listings bc-table bc-index">
+    <table className="listings bc-table [&_tbody_tr]:h-[61px]">
       <thead>
         <tr>
           <th>Batch</th>
@@ -102,7 +118,7 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
         {rows.map((entry) => (
           <tr
             key={`${entry.kind}-${entry.id}`}
-            className="bc-tr--link"
+            className="cursor-pointer [&:hover>td]:bg-ink-4"
             onClick={() => navigate(destination(entry))}
           >
             <td style={{ whiteSpace: "nowrap" }}>
@@ -116,19 +132,19 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
             </td>
             <td style={{ whiteSpace: "nowrap" }}>
               <BatchStatusTag status={entry.status} />
-              <Failures entry={entry} style={{ marginLeft: 8 }} />
+              <Failures entry={entry} className="ml-[8px]" />
             </td>
-            <td className="bc-muted" style={{ whiteSpace: "nowrap" }}>
+            <td className="text-ink-soft" style={{ whiteSpace: "nowrap" }}>
               {entry.listing_template}
             </td>
             <td>
               {entry.kind === "staging" ? (
-                <span className="bc-muted">{size(entry)}</span>
+                <span className="text-ink-soft">{size(entry)}</span>
               ) : (
                 entry.listings
               )}
             </td>
-            <td className="bc-muted" style={{ whiteSpace: "nowrap" }}>
+            <td className="text-ink-soft" style={{ whiteSpace: "nowrap" }}>
               {created(entry.created_at)}
             </td>
             <td className="listings__actions">
@@ -143,17 +159,17 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
 
 function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
   return (
-    <ul className="m-list" aria-label="Batches">
+    <ul className={LIST} aria-label="Batches">
       {rows.map((entry) => (
-        <li key={`${entry.kind}-${entry.id}`} className="m-row">
-          <Link className="m-row__main m-row__main--stack" to={destination(entry)}>
-            <span className="m-row__text">
-              <span className="m-row__top">
-                <span className="m-row__name">{entry.label}</span>
+        <li key={`${entry.kind}-${entry.id}`} className={ROW}>
+          <Link className={`${ROW_MAIN} after:chevron`} to={destination(entry)}>
+            <span className={ROW_TEXT}>
+              <span className="flex items-start justify-between gap-2">
+                <span className={ROW_NAME}>{entry.label}</span>
                 <BatchStatusTag status={entry.status} />
               </span>
               <Failures entry={entry} />
-              <span className="m-row__sub">
+              <span className={ROW_SUB}>
                 {entry.listing_template} · {size(entry)} · {created(entry.created_at)}
               </span>
             </span>
@@ -168,16 +184,11 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
  * card still filters; this chip names that template and clears it. */
 function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
   return (
-    <div className="m-chips">
-      <button
-        type="button"
-        className="m-chip m-chip--on"
-        aria-label={`Clear template ${template}`}
-        onClick={onClear}
-      >
+    <div className={CHIPS}>
+      <Chip on ariaLabel={`Clear template ${template}`} onClick={onClear}>
         {template}
         <span aria-hidden="true">×</span>
-      </button>
+      </Chip>
     </div>
   );
 }
@@ -225,37 +236,27 @@ function DesktopFilters({
   );
 }
 
-function EmptyState() {
+function NoBatches() {
   return (
-    <div className="bc-empty">
-      <p className="bc-empty__title">No batches yet</p>
-      <p className="bc-muted bc-small">
-        Start one from a listing template, or upload designs to a new batch.
-      </p>
-      <Link className="btn btn-primary" to="/batches/new">
-        New batch
-      </Link>
-    </div>
+    <EmptyState
+      title="No batches yet"
+      action={
+        <Link className="btn btn-primary" to="/batches/new">
+          New batch
+        </Link>
+      }
+    >
+      Start one from a listing template, or upload designs to a new batch.
+    </EmptyState>
   );
 }
 
 function useBatchIndex() {
-  const [entries, setEntries] = useState<BatchIndexEntry[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let current = true;
-    const load = () =>
-      listBatches()
-        .then((loaded) => current && setEntries(loaded))
-        .catch(() => current && setError("Batches could not be loaded."));
-    void load();
-    const stopRefreshing = onRefresh(load);
-    return () => {
-      current = false;
-      stopRefreshing();
-    };
-  }, []);
-  return { entries, error };
+  const index = useData({
+    ...apiQuery($api.queryOptions("get", "/api/batches")),
+    meta: { refresh: "page" },
+  });
+  return { entries: index.data ?? null, error: index.error ? "Batches could not be loaded." : "" };
 }
 
 export function BatchesPage() {
@@ -271,19 +272,18 @@ export function BatchesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="page-head__title">Batches</h1>
-        {entries !== null && !empty && (
-          <span className="page-head__meta">{filters.rows.length} shown</span>
-        )}
-        {!floatingNew && !empty && (
-          <div className="page-head__actions">
+      <PageHead
+        title="Batches"
+        {...(entries !== null && !empty ? { meta: `${filters.rows.length} shown` } : {})}
+        actions={
+          !floatingNew &&
+          !empty && (
             <Link className="btn btn-primary" to="/batches/new">
               + New batch
             </Link>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">
@@ -291,13 +291,13 @@ export function BatchesPage() {
         </p>
       )}
 
-      {empty && <EmptyState />}
+      {empty && <NoBatches />}
 
       {entries !== null && !empty && (
         <>
-          <div className="toolbar">
+          <div className={TOOLBAR}>
             <input
-              className="input toolbar__search"
+              className={SEARCH}
               type="text"
               placeholder="Search batches…"
               value={filters.query}
@@ -323,19 +323,12 @@ export function BatchesPage() {
           ) : (
             filters.rows.length > 0 && <BatchesTable rows={filters.rows} />
           )}
-          {filters.rows.length === 0 && <p className="text-muted">No batches match.</p>}
+          {filters.rows.length === 0 && <p className="text-ink-soft">No batches match.</p>}
         </>
       )}
 
       {floatingNew && !empty && (
-        <button
-          type="button"
-          className={fabHidden ? "m-fab m-fab--hidden" : "m-fab"}
-          aria-label="New batch"
-          onClick={() => navigate("/batches/new")}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        <Fab label="New batch" hidden={fabHidden} onClick={() => navigate("/batches/new")} />
       )}
     </>
   );

@@ -15,7 +15,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
-from etsy_listings.core.clients.etsy.models import ReturnPolicy, ShippingProfile
+from etsy_listings.core.clients.etsy.models import (
+    ProductionPartner,
+    ReturnPolicy,
+    ShippingProfile,
+    ShopSection,
+)
 from etsy_listings.core.clients.printify.fakes import FakeCatalogClient, FakePrintifyClient
 from etsy_listings.core.clients.printify.models import (
     Blueprint,
@@ -102,12 +107,53 @@ def at_print_area(root: Path, print_area: tuple[int, int] = PRINT_AREA) -> Path:
     return write_design(root, print_area)
 
 
-def a_deployable_context(root: Path) -> RunContext:
-    set_shop_id(root, SHOP_ID)
+SHIPPING_PROFILE = ShippingProfile(shipping_profile_id=1, title="NOK standard tee")
+RETURN_POLICY = ReturnPolicy(
+    return_policy_id=99, accepts_returns=True, accepts_exchanges=True, return_deadline=30
+)
+
+
+def an_etsy_shop(
+    *,
+    listed: bool = False,
+    state: str | None = None,
+    production_partners: list[ProductionPartner] | None = None,
+    sections: list[ShopSection] | None = None,
+) -> FakeEtsyListingClient:
+    """An Etsy fake whose shop has :data:`SHIPPING_PROFILE` and
+    :data:`RETURN_POLICY`. When ``listed``, or given a ``state``,
+    :data:`ETSY_LISTING_ID` is already on Etsy, in that state."""
+    etsy = FakeEtsyListingClient(
+        shipping_profiles=[SHIPPING_PROFILE],
+        policies=[RETURN_POLICY],
+        production_partners=production_partners,
+        sections=sections,
+    )
+    if listed or state is not None:
+        etsy.seed_listing(ETSY_LISTING_ID, shop_id=ETSY_SHOP_ID, state=state)
+    return etsy
+
+
+def etsy_ready(root: Path) -> Path:
+    """The fixture workspace with what the Etsy stages refuse without: an Etsy
+    shop, concrete copy and a shipping profile named in the listing defaults."""
     set_etsy_shop_id(root, ETSY_SHOP_ID)
-    set_etsy_listing_defaults(root, shipping_profile="NOK standard tee")
+    set_copy(root, title="Take A Hike Tee", description="A retro sunset.")
+    set_etsy_listing_defaults(root, shipping_profile=SHIPPING_PROFILE.title)
+    return root
+
+
+def printify_ready(root: Path) -> Path:
+    """The fixture workspace with what the Printify product stage refuses
+    without: a Printify shop, concrete copy and a design at the print area."""
+    set_shop_id(root, SHOP_ID)
     set_copy(root, title="Take A Hike Tee", description="A retro sunset.")
     at_print_area(root)
+    return root
+
+
+def a_deployable_context(root: Path) -> RunContext:
+    printify_ready(etsy_ready(root))
     (root / "pricing-plans").mkdir()
     (root / PLAN).write_text(
         "garment_profile: comfort-colors-1717\nprices:\n"
@@ -120,18 +166,7 @@ def a_deployable_context(root: Path) -> RunContext:
     printify.publish_external["fake-product-1"] = ProductExternal(
         id=str(ETSY_LISTING_ID), handle="https://www.etsy.com/listing/4572550919/x"
     )
-    etsy = FakeEtsyListingClient(
-        shipping_profiles=[ShippingProfile(shipping_profile_id=1, title="NOK standard tee")],
-        policies=[
-            ReturnPolicy(
-                return_policy_id=99,
-                accepts_returns=True,
-                accepts_exchanges=True,
-                return_deadline=30,
-            )
-        ],
-    )
-    etsy.seed_listing(ETSY_LISTING_ID, shop_id=ETSY_SHOP_ID, state="draft")
+    etsy = an_etsy_shop(state="draft")
     return a_context(root, catalog=a_catalog(), printify=printify, etsy=etsy)
 
 

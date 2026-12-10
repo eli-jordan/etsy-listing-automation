@@ -1,8 +1,9 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { listTemplates, templatePhotoUrl } from "../../api/calibrator";
-import { listCommonMedia, listListingMediaFiles, listingSceneArtworkUrl } from "../../api/listings";
-import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
+import { type ReactNode, useCallback, useState } from "react";
+import { templatePhotoUrl } from "../../api/calibrator";
+import { listingSceneArtworkUrl } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
+import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
 import type { Sample } from "../../api/samples";
@@ -25,6 +26,7 @@ import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
+import { useData } from "../../shell/query";
 import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
 import {
   type Focus,
@@ -45,7 +47,6 @@ import {
   usePositioning,
   useSavedPositions,
 } from "./positions/usePositioning";
-import "./positions/positions.css";
 
 interface Props {
   detail: ListingDetail;
@@ -68,12 +69,23 @@ function ownDirectory(owner: MediaOwner | null): MediaOwner | null {
   return owner === null || owner.copies !== undefined ? null : owner;
 }
 
+const NO_TEMPLATES: TemplateSummary[] = [];
+
+/** What the first of these loads that failed says. */
+function failedLoad(loads: [{ error: Error | null }, string][]): string {
+  return loads.find(([read]) => read.error)?.[1] ?? "";
+}
+const NO_FILES: MediaFileSummary[] = [];
+
 export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [shared, setShared] = useState<MediaFileSummary[]>([]);
+  const templatesRead = useData(templatesQuery);
+  const sharedRead = useData({
+    queryKey: ["common-media"],
+    queryFn: () => dataOf(client.GET("/api/common-media")),
+  });
   const landscape = useIsPhoneLandscape();
-  const [local, setLocal] = useState<MediaFileSummary[]>([]);
-  const [status, setStatus] = useState("");
+  const templates = templatesRead.data ?? NO_TEMPLATES;
+  const shared = sharedRead.data ?? NO_FILES;
 
   const listing = mediaOwner(owner, detail.name);
   const directory = ownDirectory(listing);
@@ -110,24 +122,28 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     stopAdjusting();
   }, [setRemembered, stopAdjusting]);
 
-  useEffect(() => {
-    listTemplates()
-      .then(setTemplates)
-      .catch(() => setStatus("failed to load templates"));
-    listCommonMedia()
-      .then(setShared)
-      .catch(() => setStatus("failed to load shared files"));
-  }, []);
-
-  useEffect(() => {
-    if (directoryName === null) return;
-    (directoryKind === "listing-template"
-      ? listListingTemplateMediaFiles(directoryName)
-      : listListingMediaFiles(directoryName)
-    )
-      .then(setLocal)
-      .catch(() => setStatus("failed to load this listing's files"));
-  }, [directoryKind, directoryName]);
+  const localRead = useData({
+    queryKey: ["media-files", directoryKind, directoryName],
+    queryFn: () =>
+      directoryKind === "listing-template"
+        ? dataOf(
+            client.GET("/api/listing-templates/{template}/media-files", {
+              params: { path: { template: directoryName ?? "" } },
+            }),
+          )
+        : dataOf(
+            client.GET("/api/listings/{listing}/media-files", {
+              params: { path: { listing: directoryName ?? "" } },
+            }),
+          ),
+    enabled: directoryName !== null,
+  });
+  const local = localRead.data ?? NO_FILES;
+  const status = failedLoad([
+    [localRead, "failed to load this listing's files"],
+    [sharedRead, "failed to load shared files"],
+    [templatesRead, "failed to load templates"],
+  ]);
 
   const saved = useSavedPositions(detail);
   const savedMedia = useSavedMedia(detail);
@@ -236,13 +252,13 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
   }
 
   return (
-    <div className="images-tab">
+    <div className="images-tab phone:grid-cols-[minmax(0,1fr)]">
       {phone ? (
         <PhoneSheet
           open={adding}
           title="Add media"
           onClose={closeAdding}
-          className="add-media-sheet"
+          className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
         >
           {locator}
         </PhoneSheet>
@@ -250,7 +266,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
         locator
       )}
 
-      <div className="images-right">
+      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-tabs) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
         {upright ? null : pane}
 
         <MediaReel
@@ -374,7 +390,11 @@ function AdjustScreen({
 }) {
   if (!open || target === null || view === null) return null;
   return (
-    <PhoneScreen title={view.title} onClose={onClose} className="adjust-screen">
+    <PhoneScreen
+      title={view.title}
+      onClose={onClose}
+      className="adjust-screen phone:[&_.phone-screen\_\_body]:p-[var(--space-3)_var(--space-3)_calc(var(--space-3)+env(safe-area-inset-bottom,0px))]"
+    >
       {children}
     </PhoneScreen>
   );
@@ -449,11 +469,7 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
   return (
     <button
       type="button"
-      className={
-        view.reelIndex !== null
-          ? "btn-like btn-like--ghost btn-sm"
-          : "btn-like btn-like--primary btn-sm"
-      }
+      className={view.reelIndex !== null ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
       onClick={onToggle}
     >
       {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}
@@ -491,7 +507,7 @@ function PanePicker({
       choice={entry.sample ?? null}
       samples={samples}
       scene={mediaLabel(entry)}
-      className="preview-pane__sample"
+      className="max-w-[220px]"
       onChoose={(choice) => onChoose(index, choice)}
     />
   );

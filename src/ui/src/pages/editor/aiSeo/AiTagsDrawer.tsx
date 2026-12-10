@@ -56,7 +56,7 @@ export function AiTagsDrawer({
         <TagPool label="Best 13" tags={best13} selected={selected} onToggle={onToggle} />
         <TagPool label="More options" tags={more} selected={selected} onToggle={onToggle} />
 
-        <p className="seo-suggestion__count">
+        <p className="m-0 mt-[7px] text-ink-soft text-2xs">
           {selected.length} of {MAX_TAGS} tags selected
         </p>
 

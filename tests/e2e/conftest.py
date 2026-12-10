@@ -23,11 +23,11 @@ import pytest
 
 from etsy_listings.core import connections
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
-from etsy_listings.core.application.ai.readiness import default_ai_providers
+from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.clients.etsy import EtsyAuthError, HttpEtsyListingClient
 from etsy_listings.core.clients.printify import HttpCatalogClient, PrintifyClient, Transport
 from etsy_listings.core.config.secrets import PRINTIFY_TOKEN_VAR, MissingCredentialError, Secrets
-from etsy_listings.core.config.settings import AiSettings
+from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.core.workspace.workspace import Workspace, layout
 
@@ -60,17 +60,17 @@ def etsy_market_workspace(prerequisite_missing) -> Workspace:
 
 
 @pytest.fixture
-def ai_providers() -> Callable[[Workspace, AiSettings], Sequence[AiProvider]]:
-    """Fake AI in CI and by default; E2E_REAL_AI=1 uses signed-in Codex/Claude locally.
+def ai_providers() -> Callable[[Workspace, Settings], Sequence[AiProvider]]:
+    """Fake AI in CI and by default; E2E_REAL_AI=1 runs the tasks through T3 Code locally.
 
     Both choices enter through create_app's public provider factory. The fake
     supplies all three chain responses, so CI tests real Etsy research without
-    depending on a developer's local AI sign-in.
+    depending on a developer's local T3 Code.
     """
     if os.environ.get("E2E_REAL_AI") == "1":
-        return default_ai_providers
+        return t3_providers
 
-    def fake(_workspace: Workspace, _ai: AiSettings) -> Sequence[AiProvider]:
+    def fake(_workspace: Workspace, _settings: Settings) -> Sequence[AiProvider]:
         return [
             FakeAiProvider(
                 name="codex",
@@ -120,7 +120,7 @@ def catalog(printify_token: str) -> HttpCatalogClient:
 
     Read-only: every call through *this* client is a GET against
     ``/v1/catalog/*``, so it creates no products and costs no state.
-    ``printify_api`` below is the one that writes -- the Phase 2 product tests
+    ``printify_api`` below is the one that writes -- the product drift checks
     create a throwaway product in ``printify_shop`` and delete it in teardown.
     """
     return HttpCatalogClient(Transport(printify_token))
@@ -149,11 +149,9 @@ def contract_fixtures() -> dict[str, object]:
 def printify_api(printify_token: str) -> Iterator[httpx.Client]:
     """A bare authenticated client against the *shop* API.
 
-    Deliberately not :class:`HttpCatalogClient`: that one is scoped to
-    ``/v1/catalog`` and Phase 2's own client does not exist yet. The write-side
-    tests below are recon -- they establish what the product endpoints require
-    before anything is built on them -- so they talk to the API directly, and
-    move onto ``PrintifyClient`` when there is one.
+    Deliberately not :class:`PrintifyClient`: the product drift checks ask the
+    API what it does with payloads the client would never send, so they talk to
+    it directly.
     """
     with httpx.Client(
         base_url="https://api.printify.com/v1",

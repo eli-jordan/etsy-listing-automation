@@ -1,4 +1,4 @@
-"""Deploy, Deploy reviewed and Admin on a phone, driven with a finger.
+"""Deploy (a review of one listing), Deploy reviewed and Admin on a phone, driven with a finger.
 
 The real app serves the fixture workspace with fake vendor clients (the way
 ``test_deploy_view.py`` does), so a plan runs with no credentials. The
@@ -9,18 +9,16 @@ through ``page.route``, shaped like the wire format the runs API streams.
 
 from __future__ import annotations
 
-import itertools
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from etsy_listings.core.application.backup_coordinator import BackupEnvironment
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
-from etsy_listings.core.engine.context import EventSink, RunContext
-from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support.builders import offline_context
+from tests.support.deploy_runs import route_run
 from tests.support.mobile import assert_mobile_page_fits, swipe
 
 pytestmark = pytest.mark.browser
@@ -29,33 +27,15 @@ PASSWORD = "correct horse battery staple"
 RESTIC_TIMEOUT_MS = 120_000
 
 
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
-
-
 @pytest.fixture
 def app_options(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Fake vendors for plans, and backup state under ``tmp_path``. The
     restic test finds restic through ``ETSY_LISTINGS_RESTIC_BINARY``."""
     monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
     return {
-        "context_factory": _context_factory,
+        "context_factory": offline_context,
         "backup": BackupEnvironment(home=tmp_path / "home"),
     }
-
-
-@pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
 
 
 def _origin(page) -> str:
@@ -66,182 +46,47 @@ def _tab_bar_top(page) -> float:
     return page.locator(".sidebar").bounding_box()["y"]
 
 
-# -- canned runs --------------------------------------------------------------
-
-
-def _stage(stage: str, *, changes=None, snapshot=None, drift=None, work=True, group=None):
-    outcome = (
-        {"type": "work", "reason": "changed", "changes": changes or [], "actions": []}
-        if work
-        else {"type": "idle"}
-    )
-    return {
-        "outcome": outcome,
-        "drift": drift or [],
-        "group": group,
-        "stage": stage,
-        "snapshot": snapshot,
-    }
-
-
-def _plan(name: str) -> dict[str, Any]:
-    sizes = ["S", "M", "L", "XL", "2XL", "3XL"]
-    live = {
-        "title": f"{name} T-Shirt, Hiking Shirt, Mountain Tee",
-        "description": "A trail tee.\n\nWash cold.",
-        "tags": ["hiking shirt", "mountain tee"],
-        "materials": ["cotton"],
-        "shop_section": None,
-        "shipping_profile": None,
-    }
-    desired = {
-        **live,
-        "title": f"{name} Shirt, Comfort Colors Hiking Tee, Mountain Lover Gift",
-        "tags": ["hiking shirt", "trail shirt"],
-    }
-    return {
-        "listing": name,
-        "is_live": True,
-        "etsy_listing_id": 1698234512,
-        "stage_plans": [
-            _stage("render"),
-            _stage(
-                "printify_product",
-                snapshot={
-                    "live": [{"size": s, "colour": "black", "price": "349 NOK"} for s in sizes],
-                    "desired": [{"size": s, "colour": "black", "price": "379 NOK"} for s in sizes],
-                },
-                changes=[
-                    {
-                        "kind": "price",
-                        "size": s,
-                        "before": "349 NOK",
-                        "after": "379 NOK",
-                        "color": "black",
-                    }
-                    for s in sizes
-                ],
-            ),
-            _stage("publish", work=False),
-            _stage(
-                "etsy_listing",
-                snapshot={"live": live, "desired": desired},
-                changes=[
-                    {
-                        "kind": "field",
-                        "path": "title",
-                        "before": live["title"],
-                        "after": desired["title"],
-                    }
-                ],
-                drift=[
-                    {
-                        "path": "title",
-                        "last_applied": live["title"],
-                        "live": f"{name} Tee - Hiking Shirt for Mountain Lovers",
-                    }
-                ],
-            ),
-            _stage(
-                "etsy_media", work=False, group="etsy_media", snapshot={"live": [], "desired": []}
-            ),
-        ],
-    }
-
-
-def _route_run(
-    page, run_id: str, scope: str, names: list[str], failed: dict[str, str] | None = None
-) -> None:
-    """Serve one finished plan run for ``names`` from the runs API, with the
-    listings in ``failed`` failing to plan with that message."""
-    ids = itertools.count(1)
-    events: list[dict[str, Any]] = [
-        {"id": next(ids), "type": "phase", "phase": "queued"},
-        {"id": next(ids), "type": "phase", "phase": "planning"},
-    ]
-    for name, message in (failed or {}).items():
-        events.append(
-            {"id": next(ids), "type": "listing_failed", "listing": name, "message": message}
-        )
-    for name in names:
-        plan = _plan(name)
-        events += [
-            {"id": next(ids), "type": "stage_planned", "listing": name, "stage_plan": stage}
-            for stage in plan["stage_plans"]
-        ]
-        events.append(
-            {
-                "id": next(ids),
-                "type": "listing_planned",
-                "listing": name,
-                "plan": plan,
-                "fingerprint": f"fp-{name}",
-            }
-        )
-    events.append({"id": next(ids), "type": "phase", "phase": "ready"})
-    summary = {
-        "id": run_id,
-        "scope": scope,
-        "batch_id": None,
-        "listings": names + list(failed or {}),
-        "seen": False,
-        "reviewed_run_id": None,
-        "created_at": "2026-11-24T10:00:00Z",
-        "waiting_for_backup": False,
-        "kind": "plan",
-        "phase": "ready",
-    }
-
-    def handle(route) -> None:
-        url = route.request.url
-        if url.endswith("/events"):
-            route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body="")
-        elif url.endswith("/seen"):
-            route.fulfill(status=204, body="")
-        elif f"/api/runs/{run_id}" in url:
-            route.fulfill(json={**summary, "events": events})
-        elif "/api/runs?" in url:
-            route.fulfill(json=[summary])
-        else:
-            route.continue_()
-
-    page.route("**/api/runs**", handle)
-
-
 # -- Deploy -------------------------------------------------------------------
 
 
-def test_deploy_reads_as_a_back_link_and_keeps_apply_on_the_tab_bar(phone_page, expect) -> None:
+def test_deploy_opens_its_drawer_as_a_sheet_with_apply_in_reach(phone_page, expect) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings/take-a-hike/deploy")
-    page.get_by_role("heading", name="Deploy").wait_for(state="visible")
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    expect(drawer).to_be_visible()
+
+    # Apply sits at the foot of the sheet, on screen however long the plan is.
+    apply_button = drawer.get_by_role("button", name="Apply 1 listing")
+    expect(apply_button).to_be_enabled(timeout=60_000)
+    assert_mobile_page_fits(page)
+    # The sheet may still be sliding up: measure where it comes to rest.
+    sheet = page.locator(".batch-drawer-panel")
+    sheet.evaluate("panel => Promise.all(panel.getAnimations().map(a => a.finished))")
+    panel = sheet.bounding_box()
+    foot = page.locator(".batch-drawer__foot").bounding_box()
+    assert foot["y"] + foot["height"] == pytest.approx(panel["y"] + panel["height"], abs=1)
+    assert panel["y"] + panel["height"] <= page.viewport_size["height"] + 1
+    expect(apply_button).to_be_in_viewport()
+
+    apply_button.tap()
+    expect(drawer.get_by_text("Deployed.")).to_be_visible(timeout=60_000)
+    assert_mobile_page_fits(page)
+    drawer.get_by_role("button", name="Close").tap()
 
     # One back link named for where it goes, not a button and two crumbs.
     back = page.get_by_role("button", name="take-a-hike", exact=True)
     expect(back).to_be_visible()
-    expect(page.get_by_role("button", name="← Back")).to_have_count(0)
-
-    apply_button = page.get_by_role("button", name="Apply", exact=True)
-    expect(apply_button).to_be_enabled(timeout=60_000)
-    assert_mobile_page_fits(page)
-
-    # The page is taller than the screen, yet Apply sits on the tab bar.
-    assert page.evaluate("document.documentElement.scrollHeight") > page.viewport_size["height"]
-    foot = page.locator(".dv-foot").bounding_box()
-    assert foot["y"] + foot["height"] == pytest.approx(_tab_bar_top(page), abs=1)
-
-    apply_button.tap()
-    expect(page.get_by_text("Deployed.")).to_be_visible(timeout=60_000)
-    assert_mobile_page_fits(page)
-    page.get_by_role("button", name="take-a-hike", exact=True).tap()
+    expect(page.get_by_role("button", name="← Back", exact=True)).to_have_count(0)
+    back.tap()
     page.wait_for_url("**/listings/take-a-hike")
 
 
 def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> None:
     page = phone_page
-    _route_run(page, "r1", "listings", ["take-a-hike"])
+    route_run(page, "r1", "listings", ["take-a-hike"])
     page.goto(f"{_origin(page)}/listings/take-a-hike/deploy")
-    expect(page.get_by_role("button", name="Apply", exact=True)).to_be_enabled()
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    expect(drawer.get_by_role("button", name="Apply 1 listing")).to_be_enabled()
 
     # Every column of the price table is on screen, with no sideways scroll.
     table = page.locator(".dv-prices table")
@@ -258,7 +103,7 @@ def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> 
     )
     assert labels[:2] == ['"Now"', '"After"'], labels
 
-    page.get_by_role("button", name="Compare Title").tap()
+    drawer.get_by_role("button", name="Compare Title").tap()
     expect(page.get_by_role("region", name="Title compared with this plan")).to_be_visible()
     assert_mobile_page_fits(page)
 
@@ -268,7 +113,7 @@ def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> 
 
 def test_the_listing_drawer_is_a_bottom_sheet(phone_page, expect) -> None:
     page = phone_page
-    _route_run(page, "w1", "workspace", ["take-a-hike", "mushroom-club-tee", "fern-gully"])
+    route_run(page, "w1", "workspace", ["take-a-hike", "mushroom-club-tee", "fern-gully"])
     page.goto(f"{_origin(page)}/listings/deploy/w1")
     page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
     assert_mobile_page_fits(page)
@@ -305,12 +150,14 @@ def test_the_listing_drawer_is_a_bottom_sheet(phone_page, expect) -> None:
     expect(dialog).to_have_js_property("open", False)
 
 
-def test_the_listing_drawer_fits_a_long_unbroken_summary(phone_page, expect) -> None:
+def test_the_listing_drawer_fits_a_long_unbroken_summary_and_the_phone_turned_sideways(
+    phone_page, expect
+) -> None:
     page = phone_page
     # No hyphen or space: nothing in it lets a line break.
     path = "C:/Users/someone/" + "very_long_folder_name_" * 6 + "workspace/.env"
     failed = {"fern-gully": f"Put it in {path}"}
-    _route_run(page, "w2", "workspace", ["take-a-hike"], failed=failed)
+    route_run(page, "w2", "workspace", ["take-a-hike"], failed=failed)
     page.goto(f"{_origin(page)}/listings/deploy/w2")
     page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
 
@@ -327,18 +174,8 @@ def test_the_listing_drawer_fits_a_long_unbroken_summary(phone_page, expect) -> 
     close = page.locator(".batch-drawer__head").get_by_role("button", name="Close")
     expect(close).to_be_in_viewport()
 
-
-def test_a_grown_listing_drawer_fits_the_phone_turned_sideways(phone_page, expect) -> None:
-    page = phone_page
-    _route_run(page, "w3", "workspace", ["take-a-hike", "fern-gully"])
-    page.goto(f"{_origin(page)}/listings/deploy/w3")
-    page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
-    page.get_by_text("fern-gully", exact=True).first.tap()
-    dialog = page.locator("dialog.batch-drawer-dialog")
-    expect(dialog).to_have_js_property("open", True)
-    page.wait_for_timeout(400)
-
-    # The handle expands it to nearly the full height of the upright phone.
+    # The handle expands it to nearly the full height of the upright phone,
+    # and grown it still fits the phone turned sideways.
     page.locator(".batch-drawer__handle").tap()
     page.wait_for_timeout(400)
     assert page.locator(".batch-drawer-panel").bounding_box()["height"] > 700
@@ -348,7 +185,6 @@ def test_a_grown_listing_drawer_fits_the_phone_turned_sideways(phone_page, expec
     panel = page.locator(".batch-drawer-panel").bounding_box()
     assert panel["y"] >= 0, panel
     assert panel["y"] + panel["height"] <= 390 + 1, panel
-    close = page.locator(".batch-drawer__head").get_by_role("button", name="Close")
     expect(close).to_be_in_viewport()
 
 
@@ -481,10 +317,13 @@ def test_info_cards_fit_the_phone_and_close(phone_page, expect) -> None:
     expect(card).to_have_count(0)
 
 
-def test_admin_controls_have_finger_sized_hit_areas(phone_page, expect) -> None:
+def test_ai_controls_have_finger_sized_hit_areas_and_providers_reorder_with_arrows(
+    phone_page, expect
+) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/admin?section=ai")
-    page.locator(".b-chain > li .b-step__name").first.wait_for(state="visible")
+    chain = page.locator(".b-chain > li .b-step__name")
+    chain.first.wait_for(state="visible")
     for locator in (
         page.locator(".adm-reorder__btn").first,
         page.locator(".sp-num").first,
@@ -494,6 +333,13 @@ def test_admin_controls_have_finger_sized_hit_areas(phone_page, expect) -> None:
         area = _hit_area(page, locator)
         assert area["width"] >= 43, (locator, area)
         assert area["height"] >= 36, (locator, area)
+
+    expect(page.get_by_text("Tap a number to turn it off")).to_be_visible()
+    names = chain.all_inner_texts()
+    page.get_by_role("button", name=f"Move {names[1]} up").tap()
+    expect(chain.first).to_have_text(names[1])
+    expect(page.get_by_role("button", name=f"Move {names[1]} up")).to_be_disabled()
+    assert_mobile_page_fits(page)
 
 
 def test_dragging_a_scoring_divider_stays_in_the_ai_section(phone_page, expect) -> None:
@@ -518,20 +364,6 @@ def test_dragging_a_scoring_divider_stays_in_the_ai_section(phone_page, expect) 
     expect(
         page.get_by_role("navigation", name="Admin sections").get_by_role("link", name="AI")
     ).to_have_attribute("aria-current", "page")
-
-
-def test_ai_providers_reorder_with_arrows_on_a_phone(phone_page, expect) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/admin?section=ai")
-    chain = page.locator(".b-chain > li .b-step__name")
-    chain.first.wait_for(state="visible")
-    expect(page.get_by_text("Tap a number to turn it off")).to_be_visible()
-    names = chain.all_inner_texts()
-
-    page.get_by_role("button", name=f"Move {names[1]} up").tap()
-    expect(chain.first).to_have_text(names[1])
-    expect(page.get_by_role("button", name=f"Move {names[1]} up")).to_be_disabled()
-    assert_mobile_page_fits(page)
 
 
 def test_an_admin_alarm_dialog_is_a_sheet_a_swipe_dismisses(phone_page, expect) -> None:

@@ -10,7 +10,7 @@ Etsy conversation without the seller's workspace.
 asked for a change, for the reply-captured state. The workspace is a copy of the test
 fixture in a temporary folder, seeded by tests/support/orders.py. The extension folder is
 the seller's install folder, only read, so the version check matches the loaded build.
-Nothing calls Etsy, Printify or T3: no timed jobs run, and model discovery finds no CLIs.
+Nothing calls Etsy, Printify or T3: no timed jobs run.
 Set the popup's App URL to the printed URL.
 """
 
@@ -27,7 +27,6 @@ from types import ModuleType
 import uvicorn
 from fastapi import FastAPI
 
-from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.browser_extension import install_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -61,7 +60,6 @@ def make_app(workspace: Workspace, extension_dir: Path) -> FastAPI:
     return create_app(
         workspace,
         extension_dir=extension_dir,
-        model_discovery=ModelDiscovery(host=support("cli_host").ScriptedCliHost()),
     )
 
 

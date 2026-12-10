@@ -43,8 +43,8 @@ export function PreviewPane({
 }) {
   const adjusting = positioning?.on === true ? positioning : null;
   return (
-    <div className="preview-pane">
-      <div className="preview-stage preview-stage--large">
+    <div className="preview-pane phone:[.adjust-screen_&]:flex-1 phone:[.adjust-screen_&]:min-h-0 phone:[.adjust-screen_&]:flex phone:[.adjust-screen_&]:flex-col phone:[.adjust-screen_&]:gap-3">
+      <div className="preview-stage preview-stage--large phone:min-h-[280px] phone:[.images-tab_&]:h-auto phone:[.images-tab_&]:min-h-0 phone:[.images-tab_&]:aspect-[1] phone:[.images-tab_&:has(>.image-placeholder)]:aspect-auto phone:[.images-tab_&:has(>.image-placeholder)]:min-h-[96px] phone:[.images-tab_&_img]:max-h-full phone:[.images-tab_&_video]:max-h-full phone:[.adjust-screen_&]:flex-[1_1_0] phone:[.adjust-screen_&]:min-h-0 phone:[.adjust-screen_&]:h-auto phone:[.adjust-screen_&]:p-0 phone:[.adjust-screen_&]:[background:transparent] phone:[.adjust-screen_&]:[box-shadow:none] phone-landscape:[.images-tab_&]:flex-[0_1_auto] phone-landscape:[.images-tab_&]:h-[320px] phone-landscape:[.images-tab_&]:min-h-[140px] phone-landscape:[.images-tab_&]:aspect-auto phone-landscape:[.images-tab_&:has(>.image-placeholder)]:min-h-[140px]">
         {view === null && (
           <div className="image-placeholder">
             <span>{emptyText}</span>
@@ -74,7 +74,7 @@ export function PreviewPane({
         {view?.kind === "image" && adjusting === null && (
           <button
             type="button"
-            className="preview-stage__open"
+            className="preview-stage__open phone:[.adjust-screen_.preview-stage--large>&]:absolute phone:[.adjust-screen_.preview-stage--large>&]:top-2 phone:[.adjust-screen_.preview-stage--large>&]:left-2 phone:[.adjust-screen_.preview-stage--large>&]:w-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:h-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:max-w-none phone:[.adjust-screen_&]:flex phone:[.adjust-screen_&]:items-center phone:[.adjust-screen_&]:justify-center phone:[.adjust-screen_&_img]:max-w-full phone:[.adjust-screen_&_img]:max-h-full phone:[.adjust-screen_&_img]:object-contain"
             title={opener.title}
             onClick={opener.onOpen}
           >
@@ -83,12 +83,18 @@ export function PreviewPane({
         )}
       </div>
 
-      <div className={positioning === null ? "preview-foot" : "preview-foot tp-foot"}>
+      <div
+        className={`preview-foot ${positioning === null ? "" : "tp-foot min-h-[34px]"} phone:flex-col phone:items-stretch phone:[.adjust-screen_&]:flex-none phone-landscape:[.images-tab_&]:flex-none`}
+      >
         {view !== null && (
           <>
-            <span className="preview-meta">
-              <span className="preview-meta__title">{view.title}</span>
-              <span className="preview-meta__path">{view.path}</span>
+            <span className="[.tp-foot_&]:flex-1 [.tp-foot_&]:min-w-0 flex-1 min-w-0 phone:flex-none">
+              <span className="preview-meta__title phone:[.adjust-screen_&]:hidden">
+                {view.title}
+              </span>
+              <span className="block text-2xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere] phone:[.adjust-screen_&]:hidden [.tp-foot_&]:overflow-hidden [.tp-foot_&]:text-ellipsis [.tp-foot_&]:whitespace-nowrap">
+                {view.path}
+              </span>
               {view.notes.map((note) => (
                 <span
                   key={note.message}
@@ -151,7 +157,8 @@ function FootActions({
   adjustScreen: boolean;
   children: ReactNode;
 }) {
-  if (positioning === null) return <span className="preview-actions">{children}</span>;
+  if (positioning === null)
+    return <span className="preview-actions phone:[&_.btn-like]:min-h-[40px]">{children}</span>;
   if (adjustScreen) return <PositionControls positioning={positioning} />;
   return <PositionControls positioning={positioning}>{children}</PositionControls>;
 }

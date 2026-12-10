@@ -108,7 +108,7 @@ lint = ["format-check", "ruff", "mypy", "imports", "complexity", "dead-code", "d
 # Coverage is measured over the whole default selection, browser layer
 # included. Those tests skip themselves when chromium or src/ui/dist is
 # missing, which costs about a point; the 85% floor (`fail_under`, below) has
-# the headroom to pass either way. The opt-in `capture` screenshots are
+# the headroom to pass either way. The opt-in `capture` style snapshot is
 # deselected by tests/conftest.py, as in CI's browser job.
 #
 # Every suite task runs under pytest-xdist: `-n auto` starts one worker per
@@ -155,7 +155,8 @@ pythonpath = ["."]
 markers = [
     "e2e: exercises real Printify/Etsy APIs against a throwaway shop; skipped by default",
     "browser: drives the calibrator in a real browser via playwright; skipped when it is unavailable",
-    "capture: opt-in screenshot artifacts for human review; run only when -m names capture",
+    "capture: opt-in computed-style snapshot for proving a stylesheet change; run only when -m names capture",
+    "custom_listing: the core workspace fixture's listing is a custom listing proofed with one model",
     "restic: runs the pinned restic binary (ETSY_LISTINGS_RESTIC_BINARY or backup.restic_binary); skipped when it is absent",
 ]
 addopts = "-m 'not e2e'"

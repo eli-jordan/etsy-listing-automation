@@ -16,10 +16,8 @@ from etsy_listings.core.application.backup_coordinator import (
     BackupCoordinator,
     BackupEnvironment,
 )
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
 from etsy_listings.core.backup.state import BackupState, BackupStateStore, CheckResult
-from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
-from etsy_listings.core.errors import ConflictError
+from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import wait_for
@@ -30,10 +28,7 @@ NOW = datetime(2026, 11, 23, 9, 0, tzinfo=UTC)
 SNAPSHOT = snapshot_id(1)
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture
@@ -105,6 +100,16 @@ def test_a_refusal_just_before_restic_writes_is_the_restore_s_failure(
     assert result is not None
     assert (result.outcome, restic.ran("restore")) == ("failed", 0)
     assert "already holds files" in (result.message or "")
+
+
+def test_a_refused_restore_starts_no_job(
+    coordinator: BackupCoordinator, restic: InMemoryRestic, tmp_path: Path
+) -> None:
+    with pytest.raises(MissingError):
+        coordinator.start_restore("beef", tmp_path / "restored")
+
+    assert coordinator.overview().restore is None
+    assert restic.ran("restore") == 0
 
 
 def test_one_restore_at_a_time(

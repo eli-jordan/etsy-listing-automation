@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as listingsApi from "../../api/listings";
+import { fakeListings } from "../../test/listings";
 import type { DesignMap } from "../../types";
 import { ArtworkStrip } from "./ArtworkStrip";
 import type { SlotTarget } from "./artwork";
@@ -10,6 +11,9 @@ import { deferred, must } from "../../test/helpers";
 const HIKE = "designs/take-a-hike.png";
 const DARK_INK = "designs/take-a-hike-dark-ink.png";
 const LIGHT_INK = "designs/take-a-hike-light-ink.png";
+const PAIR: DesignMap = { "on-light": DARK_INK, "on-dark": LIGHT_INK };
+/** A pair whose light slot is still empty. */
+const NO_LIGHT: DesignMap = { "on-light": null, "on-dark": LIGHT_INK };
 
 const DESIGNS = [
   { name: "take-a-hike", file: HIKE },
@@ -32,8 +36,8 @@ const PROFILE = {
 };
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(DESIGNS);
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([PROFILE]);
+  fakeListings().listListingDesigns.mockResolvedValue(DESIGNS);
+  fakeListings().listGarmentProfiles.mockResolvedValue([PROFILE]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -123,7 +127,7 @@ describe("ArtworkStrip reading one design", () => {
   });
 
   it("notes, when linking two files, which colours keep their own design", async () => {
-    renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK, moss: "designs/moss.png" });
+    renderStrip({ ...PAIR, moss: "designs/moss.png" });
     fireEvent.click(await screen.findByRole("button", { name: JOIN }));
     expect(
       screen.getByRole("dialog", { name: "Which design should every shirt print?" }),
@@ -142,7 +146,7 @@ describe("ArtworkStrip reading one design", () => {
 
 describe("ArtworkStrip reading light and dark designs", () => {
   it("names each slot's file and the colours it prints on", async () => {
-    renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
+    renderStrip(PAIR);
     expect(await screen.findByText("Prints on Ivory and Natural")).toBeInTheDocument();
     expect(card("For light shirts")).toHaveTextContent("take-a-hike-dark-ink");
     expect(card("For dark shirts")).toHaveTextContent("take-a-hike-light-ink");
@@ -151,7 +155,7 @@ describe("ArtworkStrip reading light and dark designs", () => {
   });
 
   it("marks an empty slot a colour needs as missing", async () => {
-    renderStrip({ "on-light": null, "on-dark": LIGHT_INK });
+    renderStrip(NO_LIGHT);
     await screen.findByText("Prints on Ivory and Natural");
     const light = card("For light shirts");
     expect(light).toHaveClass("design-row--missing");
@@ -162,7 +166,7 @@ describe("ArtworkStrip reading light and dark designs", () => {
   });
 
   it("says a slot no colour needs is not used", async () => {
-    renderStrip({ "on-light": null, "on-dark": LIGHT_INK }, ["black", "navy"]);
+    renderStrip(NO_LIGHT, ["black", "navy"]);
     const light = card("For light shirts");
     expect(
       await within(light).findByText("Not used — no colour you sell needs it"),
@@ -218,21 +222,21 @@ describe("ArtworkStrip's §3 transitions", () => {
   });
 
   it("picks for one slot of a light and dark pair", async () => {
-    const { onChange } = renderStrip({ "on-light": null, "on-dark": LIGHT_INK });
+    const { onChange } = renderStrip(NO_LIGHT);
     fireEvent.click(await screen.findByRole("button", { name: /Choose design for light shirts/ }));
     fireEvent.click(screen.getByRole("button", { name: /take-a-hike-dark-ink/ }));
     expect(onChange).toHaveBeenCalledWith({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
   });
 
   it("going back to one design keeps the one distinct file without asking", async () => {
-    const { onChange } = renderStrip({ "on-light": null, "on-dark": LIGHT_INK });
+    const { onChange } = renderStrip(NO_LIGHT);
     fireEvent.click(await screen.findByRole("button", { name: JOIN }));
     expect(onChange).toHaveBeenCalledWith({ default: LIGHT_INK });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("going back to one design with two files asks which to keep, and Cancel changes nothing", async () => {
-    const { onChange } = renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
+    const { onChange } = renderStrip(PAIR);
     fireEvent.click(await screen.findByRole("button", { name: JOIN }));
 
     expect(
@@ -245,7 +249,7 @@ describe("ArtworkStrip's §3 transitions", () => {
   });
 
   it("going back to one design with two files writes the chosen one", async () => {
-    const { onChange } = renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
+    const { onChange } = renderStrip(PAIR);
     fireEvent.click(await screen.findByRole("button", { name: JOIN }));
     fireEvent.click(screen.getByRole("radio", { name: /take-a-hike-light-ink/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use one design" }));
@@ -255,7 +259,7 @@ describe("ArtworkStrip's §3 transitions", () => {
   });
 
   it("opens the panel another part of the editor asked for", async () => {
-    renderStrip({ "on-light": null, "on-dark": LIGHT_INK }, ALL, { kind: "slot", tone: "light" });
+    renderStrip(NO_LIGHT, ALL, { kind: "slot", tone: "light" });
     expect(await screen.findByText("Recent designs for light shirts")).toBeInTheDocument();
     expect(card("For light shirts")).toHaveClass("design-row--open");
   });
@@ -263,11 +267,8 @@ describe("ArtworkStrip's §3 transitions", () => {
 
 describe("ArtworkStrip's full design list (interactions §4)", () => {
   it("is titled for the slot, hints who prints it and marks the current file", async () => {
-    const { onChange } = renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
-    fireEvent.click(await screen.findByRole("button", { name: /Change design for light shirts/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Find a design…" }));
-
-    const dialog = screen.getByRole("dialog", { name: "Design for light shirts" });
+    const { onChange } = renderStrip(PAIR);
+    const dialog = await findADesign(/Change design for light shirts/, "Design for light shirts");
     expect(dialog).toHaveTextContent("Prints on Ivory and Natural.");
     const current = within(dialog).getByRole("button", { name: /take-a-hike-dark-ink/ });
     expect(current).toHaveTextContent("Current");
@@ -286,11 +287,8 @@ describe("ArtworkStrip's full design list (interactions §4)", () => {
   });
 
   it("says so when no colour uses the slot, and when nothing matches", async () => {
-    renderStrip({ "on-light": null, "on-dark": LIGHT_INK }, ["black"]);
-    fireEvent.click(await screen.findByRole("button", { name: /Choose design for light shirts/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Find a design…" }));
-
-    const dialog = screen.getByRole("dialog", { name: "Design for light shirts" });
+    renderStrip(NO_LIGHT, ["black"]);
+    const dialog = await findADesign(/Choose design for light shirts/, "Design for light shirts");
     expect(dialog).toHaveTextContent("No colour you sell uses it right now.");
     fireEvent.change(within(dialog).getByPlaceholderText("Search your designs…"), {
       target: { value: "zzz" },
@@ -302,13 +300,25 @@ describe("ArtworkStrip's full design list (interactions §4)", () => {
 
   it("is the design for all shirts on one design", async () => {
     renderStrip({ default: HIKE });
-    fireEvent.click(await screen.findByRole("button", { name: /Change design for all shirts/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Find a design…" }));
-    expect(screen.getByRole("dialog", { name: "Design for all shirts" })).toHaveTextContent(
-      "Every colour prints it, apart from any with their own design.",
-    );
+    expect(
+      await findADesign(/Change design for all shirts/, "Design for all shirts"),
+    ).toHaveTextContent("Every colour prints it, apart from any with their own design.");
   });
 });
+
+/** The upload answering with the design file `name` became. */
+function uploads(name: string) {
+  return vi
+    .spyOn(listingsApi, "uploadListingDesign")
+    .mockResolvedValue({ name, file: `designs/${name}.png` });
+}
+
+/** Opens the full design list from the Recent designs panel the `button` opens. */
+async function findADesign(button: RegExp, dialog: string) {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  fireEvent.click(screen.getByRole("button", { name: "Find a design…" }));
+  return screen.getByRole("dialog", { name: dialog });
+}
 
 const png = (name: string) =>
   new File([new Uint8Array([137, 80, 78, 71])], name, { type: "image/png" });
@@ -323,9 +333,7 @@ function drop(el: HTMLElement, file: File) {
 
 describe("ArtworkStrip taking a dropped file", () => {
   it("uploads a file dropped on the one design and picks it for all shirts", async () => {
-    const upload = vi
-      .spyOn(listingsApi, "uploadListingDesign")
-      .mockResolvedValue({ name: "sunset", file: "designs/sunset.png" });
+    const upload = uploads("sunset");
     const { onChange } = renderStrip({ default: HIKE, moss: "designs/moss.png" });
     await screen.findByText("Prints on every colour without its own design");
 
@@ -341,11 +349,8 @@ describe("ArtworkStrip taking a dropped file", () => {
   });
 
   it("drops onto one tone of a light and dark pair without touching the other", async () => {
-    vi.spyOn(listingsApi, "uploadListingDesign").mockResolvedValue({
-      name: "night-ink",
-      file: "designs/night-ink.png",
-    });
-    const { onChange } = renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
+    uploads("night-ink");
+    const { onChange } = renderStrip(PAIR);
     await screen.findByText("Prints on Ivory and Natural");
 
     drop(card("For dark shirts"), png("night-ink.png"));
@@ -374,7 +379,7 @@ describe("ArtworkStrip taking a dropped file", () => {
 
   it("says why an upload was refused and leaves the design alone", async () => {
     vi.spyOn(listingsApi, "uploadListingDesign").mockRejectedValue(
-      new listingsApi.ListingsApiError("designs must be PNG files, and photo.jpg is a JPEG image"),
+      new Error("designs must be PNG files, and photo.jpg is a JPEG image"),
     );
     const { onChange } = renderStrip({ default: HIKE });
     await screen.findByText("Prints on every colour you sell");
@@ -388,11 +393,8 @@ describe("ArtworkStrip taking a dropped file", () => {
   });
 
   it("uploads from the Recent designs panel for the slot it is open for", async () => {
-    vi.spyOn(listingsApi, "uploadListingDesign").mockResolvedValue({
-      name: "sunset",
-      file: "designs/sunset.png",
-    });
-    const { onChange } = renderStrip({ "on-light": DARK_INK, "on-dark": LIGHT_INK });
+    uploads("sunset");
+    const { onChange } = renderStrip(PAIR);
     fireEvent.click(await screen.findByRole("button", { name: /Change design for light shirts/ }));
 
     fireEvent.change(screen.getByLabelText("Upload a PNG…"), {

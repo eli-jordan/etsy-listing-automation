@@ -1,12 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRun, currentBatchRun, getRun, isReviewedScope } from "../../api/runs";
-import type { RunSummary } from "../../types";
-import { reviewRunAction } from "./reviewRunAction";
-
-function runUrl(id: string): string {
-  return `/listings/deploy/${encodeURIComponent(id)}`;
-}
+import { latestRun, startRun } from "../../api/runs";
+import { useData } from "../../shell/query";
+import { reviewRunAction, runReviewUrl } from "./reviewRunAction";
 
 export function BatchDeployReviewedButton({
   batchId,
@@ -18,38 +14,24 @@ export function BatchDeployReviewedButton({
   onError: (message: string) => void;
 }) {
   const navigate = useNavigate();
-  const [current, setCurrent] = useState<RunSummary | null>(null);
+  const { data: current = null } = useData({
+    queryKey: ["batch-latest-run", batchId],
+    queryFn: () => latestRun({ scope: "batch", batch: batchId }),
+    gcTime: 0,
+  });
   const [starting, setStarting] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    currentBatchRun(batchId)
-      .then((run) => {
-        if (live) setCurrent(run);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [batchId]);
 
   async function start() {
     setStarting(true);
     onError("");
     try {
-      const result = await createRun({
+      const id = await startRun({
         kind: "plan",
         scope: "batch",
         batch_id: batchId,
         publish: false,
       });
-      if (result.kind === "created") {
-        navigate(runUrl(result.run.id));
-        return;
-      }
-      const active = await getRun(result.activeRun);
-      if (isReviewedScope(active)) navigate(runUrl(active.id));
-      else onError("A listing in this batch is already deploying. Open it to follow that run.");
+      navigate(runReviewUrl(id));
     } catch {
       onError("Could not start a deploy of this batch's reviewed listings.");
     } finally {
@@ -64,7 +46,7 @@ export function BatchDeployReviewedButton({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => navigate(runUrl(current.id))}
+          onClick={() => navigate(runReviewUrl(current.id))}
         >
           {action.prefix} · {action.label} →
         </button>

@@ -13,13 +13,11 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
 from etsy_listings.core import connections
-from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.ai.proposals import ProposalStore
-from etsy_listings.core.application import cache_records_migration, order_migration
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
-from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
+from etsy_listings.core.application.ai.readiness import ProviderFactory
+from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
-from etsy_listings.core.application.conversation_migration import refuse_unmigrated
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -33,12 +31,13 @@ from etsy_listings.core.application.preparation.dependencies import PreparationR
 from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
-from etsy_listings.core.batches import BatchStore, StagingStore
+from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
+from etsy_listings.server.api.app_state import Services
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
 from etsy_listings.server.api.custom_listings import router as custom_listings_router
@@ -46,18 +45,20 @@ from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
 from etsy_listings.server.api.extension import VERSION_HEADER
 from etsy_listings.server.api.extension import router as extension_router
+from etsy_listings.server.api.files import router as files_router
 from etsy_listings.server.api.follow_ups import router as follow_ups_router
 from etsy_listings.server.api.listing_messages import router as listing_messages_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
+from etsy_listings.server.api.message_files import router as message_files_router
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
-from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
+from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, StagingRefusal
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -86,11 +87,10 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     workspace: Workspace,
     *,
     context_factory: ContextFactory = connections.run_context,
-    seo_provider_factory: ProviderFactory = default_ai_providers,
+    seo_provider_factory: ProviderFactory = t3_providers,
     preparation_runtime: PreparationRuntime | None = None,
     clients: ClientFactories = DEFAULT_CLIENTS,
     backup: BackupEnvironment | None = None,
-    model_discovery: ModelDiscovery | None = None,
     timed_jobs: TimedJobFactory | None = None,
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
@@ -99,9 +99,6 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
     given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
     live server and the simulator, which checks with ``NoSender`` unless started with --push."""
-    refuse_unmigrated(workspace)
-    order_migration.refuse_unmigrated(workspace)
-    cache_records_migration.refuse_unmigrated(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)
@@ -121,7 +118,6 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     deployments = Deployments(workspace, context_factory, ai=ai, gate=job_gate)
     scene_warmer = SceneWarmer(workspace, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
-    discovery = ModelDiscovery() if model_discovery is None else model_discovery
     push_devices = DeviceStore(workspace)
     sender = NoSender() if push_sender is None else push_sender
     notifying = (
@@ -135,7 +131,6 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         await run_in_threadpool(preparations.start)
-        discovery.start()
         staging_store.sweep(now=datetime.now(UTC))
         deployments.start()
         ai.start()
@@ -148,18 +143,15 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             job_gate.stop()
             await run_in_threadpool(scheduler.stop)
             await run_in_threadpool(backups.stop)
-            await run_in_threadpool(discovery.stop)
             scene_warmer.stop()
             ai.stop()
             deployments.stop()
             await run_in_threadpool(preparations.close)
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
-    _keep_on_state(
-        app,
+    app.state.services = Services(
         preparations=preparations,
         workspace=workspace,
-        model_discovery=discovery,
         deployments=deployments,
         job_gate=job_gate,
         backups=backups,
@@ -221,10 +213,12 @@ API_ROUTERS = (
     listings_support_router,
     custom_listings_router,
     listing_messages_router,
+    message_files_router,
     samples_router,
     listing_templates_router,
     batches_router,
     media_files_router,
+    files_router,
     mockup_previews_router,
     runs_router,
     ai_runs_router,
@@ -244,15 +238,10 @@ API_ROUTERS = (
 )
 
 
-def _keep_on_state(app: FastAPI, **services: object) -> None:
-    """``app_state`` reads each back by its keyword, typed."""
-    for name, service in services.items():
-        setattr(app.state, name, service)
-
-
 def register_refusals(app: FastAPI) -> None:
     for category, status in REFUSAL_STATUS.items():
         app.add_exception_handler(category, _refusal_handler(status))
+    app.add_exception_handler(StagingRefusedError, _staging_refusal)
 
 
 def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Response]]:
@@ -260,6 +249,13 @@ def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Re
         return JSONResponse(status_code=status, content={"detail": str(exc)})
 
     return answer
+
+
+async def _staging_refusal(_request: Request, exc: Exception) -> Response:
+    """An upload refused before staging: its sentence and, beside it, the remedy."""
+    assert isinstance(exc, StagingRefusedError)
+    refusal = StagingRefusal(detail=exc.message, remedy=exc.remedy)
+    return JSONResponse(status_code=422, content=refusal.model_dump())
 
 
 _ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}

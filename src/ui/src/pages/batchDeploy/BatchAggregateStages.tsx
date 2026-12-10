@@ -1,165 +1,97 @@
-import { STAGE_LABELS, stageWillRun } from "../../types";
-import {
-  aggregateStageOrder,
-  aggregateStageProgress,
-  type StageProgress,
-} from "./batchDeployPresentation";
-import type { BatchListingState } from "./batchDeployState";
-import type { PlanDTO } from "../../types";
+import { STAGE_LABELS, type StageOverview } from "../../types";
+import { StateIcon, type StepState } from "../../components/ui/StateIcon";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { STEP, STEP_TOP, STEPS, stepName, stepWhy } from "../deploy/ui";
 
-function stageState(progress: StageProgress): "queued" | "running" | "done" | "failed" {
-  if (progress.failed > 0) return "failed";
-  if (progress.running > 0) return "running";
-  if (progress.total > 0 && progress.completed === progress.total) return "done";
-  return "queued";
-}
+/** Six stages across, three on a narrow window and two on a phone. The phone's is important:
+ * the arbitrary 1000px query sorts after phone: and a sideways phone can be wider than 700px. */
+const STRIP = `${STEPS} grid-cols-[repeat(6,minmax(130px,1fr))] [@media(max-width:1000px)]:grid-cols-[repeat(3,minmax(140px,1fr))] phone:grid-cols-[repeat(2,minmax(0,1fr))]!`;
 
-function StageIcon({ state }: { state: ReturnType<typeof stageState> }) {
-  if (state === "running") return <span className="dv-spinner" aria-hidden="true" />;
-  if (state === "done")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        ✓
-      </span>
-    );
-  if (state === "failed")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        !
-      </span>
-    );
-  return (
-    <span className="batch-stage__icon" aria-hidden="true">
-      ›
-    </span>
-  );
-}
+const ICON: Record<StageOverview["state"], StepState> = {
+  queued: "todo",
+  running: "running",
+  done: "done",
+  failed: "failed",
+};
+/** Each stage state's cell tint. */
+const CELL: Record<StageOverview["state"], string> = {
+  done: "bg-accent-2-100",
+  failed: "bg-[var(--dv-danger-bg)]",
+  running: "bg-accent-100",
+  queued: "",
+};
 
-function runningListing(
-  stage: string,
-  listings: readonly BatchListingState[],
-): BatchListingState | undefined {
-  return listings.find((listing) => listing.stageRuntime[stage]?.kind === "applying");
-}
-
-function exceptionListing(
-  stage: string,
-  listings: readonly BatchListingState[],
-): BatchListingState | undefined {
-  return listings.find((listing) => {
-    if (listing.stageRuntime[stage]?.kind === "failed") return true;
-    if (!listing.stale) return false;
-    const plan = listing.plan ?? listing.reviewedPlan;
-    return plan?.stage_plans.some(
-      (candidate) => candidate.stage === stage && stageWillRun(candidate),
-    );
-  });
-}
-
-function stageWhy(progress: StageProgress, state: ReturnType<typeof stageState>): string {
-  if (progress.total === 0) return "No listings will run";
+function stageWhy({ total, state }: StageOverview): string {
+  if (total === 0) return "No listings will run";
   if (state === "done") return "All listings done";
-  return `${progress.total} listing${progress.total === 1 ? "" : "s"} will run`;
+  return `${total} listing${total === 1 ? "" : "s"} will run`;
 }
 
 function StageFocus({
-  running,
-  exception,
-  why,
+  stage,
   onOpenListing,
 }: {
-  running: BatchListingState | undefined;
-  exception: BatchListingState | undefined;
-  why: string;
+  stage: StageOverview;
   onOpenListing: (listing: string) => void;
 }) {
-  if (running !== undefined) {
-    return (
-      <button
-        type="button"
-        className="batch-stage__current"
-        onClick={() => onOpenListing(running.listing)}
-      >
-        Running · {running.listing} →
-      </button>
-    );
+  const running = stage.running_listing;
+  const focus = running ?? stage.attention_listing;
+  if (focus === null) {
+    return <div className={`${stepWhy(false)} phone:col-span-full`}>{stageWhy(stage)}</div>;
   }
-  if (exception !== undefined) {
-    return (
-      <button
-        type="button"
-        className="batch-stage__current"
-        onClick={() => onOpenListing(exception.listing)}
-      >
-        Attention · {exception.listing} →
-      </button>
-    );
-  }
-  return <div className="dv-step__why">{why}</div>;
+  return (
+    <button
+      type="button"
+      className="justify-start p-0 [border:0] [background:transparent] text-left text-accent-800 [font:700_11.5px/1.3_var(--font-body)] hover:text-accent-600 phone:col-span-full"
+      onClick={() => onOpenListing(focus)}
+    >
+      {`${running === null ? "Attention" : "Running"} · `}
+      {focus} →
+    </button>
+  );
 }
 
 function AggregateStage({
   stage,
-  plans,
-  listings,
   onOpenListing,
 }: {
-  stage: string;
-  plans: readonly PlanDTO[];
-  listings: readonly BatchListingState[];
+  stage: StageOverview;
   onOpenListing: (listing: string) => void;
 }) {
-  const progress = aggregateStageProgress(plans, listings, stage);
-  const state = stageState(progress);
-  const running = runningListing(stage, listings);
-  const exception = running === undefined ? exceptionListing(stage, listings) : undefined;
   return (
-    <div className={`dv-step batch-stage batch-stage--${state}`}>
-      <div className="dv-step__top">
-        <StageIcon state={state} />
-        <span className="dv-step__name">{STAGE_LABELS[stage] ?? stage}</span>
+    <div
+      className={`${STEP} min-w-0 ${CELL[stage.state]} phone:grid-cols-[minmax(0,1fr)_auto] phone:items-center phone:gap-x-2 phone:p-[10px]`}
+    >
+      <div className={`${STEP_TOP} phone:min-w-0`}>
+        <StateIcon state={ICON[stage.state]} />
+        <span className={stepName(false)}>{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
       </div>
-      <div className="batch-stage__count dv-tnum">
-        {progress.completed}/{progress.total}
+      <div className="mt-1 text-lg leading-[1] font-bold tabular-nums phone:text-base">
+        {stage.completed}/{stage.total}
       </div>
-      <StageFocus
-        running={running}
-        exception={exception}
-        why={stageWhy(progress, state)}
-        onOpenListing={onOpenListing}
-      />
+      <StageFocus stage={stage} onOpenListing={onOpenListing} />
     </div>
   );
 }
 
 export function BatchAggregateStages({
-  plans,
-  listings,
+  stages,
   onOpenListing,
 }: {
-  plans: readonly PlanDTO[];
-  listings: readonly BatchListingState[];
+  stages: readonly StageOverview[];
   onOpenListing: (listing: string) => void;
 }) {
-  const stages = aggregateStageOrder(plans);
-
   return (
-    <section className="batch-aggregate" aria-labelledby="batch-aggregate-heading">
-      <span id="batch-aggregate-heading" className="dv-eyebrow">
+    <section className="grid gap-2" aria-labelledby="batch-aggregate-heading">
+      <span id="batch-aggregate-heading" className="eyebrow">
         Overall run stages
       </span>
       {stages.length === 0 ? (
-        <p className="batch-aggregate__empty">No stages were returned by the plan.</p>
+        <EmptyState>No stages were returned by the plan.</EmptyState>
       ) : (
-        <div className="dv-steps batch-aggregate__steps">
+        <div className={STRIP}>
           {stages.map((stage) => (
-            <AggregateStage
-              key={stage}
-              stage={stage}
-              plans={plans}
-              listings={listings}
-              onOpenListing={onOpenListing}
-            />
+            <AggregateStage key={stage.stage} stage={stage} onOpenListing={onOpenListing} />
           ))}
         </div>
       )}

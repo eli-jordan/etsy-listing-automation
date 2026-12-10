@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { createEtsySection, listCommonCopy, listEtsySections } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
+import { listCommonCopy } from "../../api/listings";
+import { etsySectionsQuery } from "../../api/queries";
+import { queryClient, useData } from "../../shell/query";
 import type { CommonCopySummary, EtsySectionSummary, ListingDetail } from "../../types";
 import { AiChoiceDrawer } from "./aiSeo/AiChoiceDrawer";
 import { CommonCopyPicker } from "./CommonCopyPicker";
@@ -9,6 +12,8 @@ import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
+import { ErrorText } from "../../components/ui/ErrorText";
+import { Chip } from "../../components/ui/Chip";
 
 const INLINE_BODY = { title: "Write inline body" };
 
@@ -35,18 +40,23 @@ type Props = {
     }
 );
 
+const NO_SECTIONS: EtsySectionSummary[] = [];
+const NO_COPY: CommonCopySummary[] = [];
+
 export function DetailsTab(props: Props) {
   const { detail, onUpdate, onFlush } = props;
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const phone = useIsPhone();
   const [tagDraft, setTagDraft] = useState("");
-  const [sections, setSections] = useState<EtsySectionSummary[]>([]);
-  const [sectionsAvailable, setSectionsAvailable] = useState(false);
+  const shop = useData(etsySectionsQuery).data;
+  const sections = shop?.sections ?? NO_SECTIONS;
+  const sectionsAvailable = shop?.available ?? false;
   const [creatingSection, setCreatingSection] = useState(false);
   const [sectionDraft, setSectionDraft] = useState("");
   const [sectionCreating, setSectionCreating] = useState(false);
   const [sectionCreateError, setSectionCreateError] = useState<string | null>(null);
-  const [commonCopy, setCommonCopy] = useState<CommonCopySummary[]>([]);
+  const commonCopy =
+    useData({ queryKey: ["common-copy"], queryFn: () => listCommonCopy() }).data ?? NO_COPY;
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
@@ -62,17 +72,6 @@ export function DetailsTab(props: Props) {
   const title = detail.etsy.title;
   const description = detail.etsy.description;
   const descriptionIssues = detail.issues.filter((i) => i.where === DESCRIPTION_ISSUE_WHERE);
-
-  useEffect(() => {
-    listEtsySections().then((result) => {
-      setSectionsAvailable(result.available);
-      setSections(result.sections);
-    });
-  }, []);
-
-  useEffect(() => {
-    listCommonCopy().then(setCommonCopy);
-  }, []);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -134,8 +133,10 @@ export function DetailsTab(props: Props) {
     setSectionCreating(true);
     setSectionCreateError(null);
     try {
-      const created = await createEtsySection(title);
-      setSections((current) => [...current, created]);
+      const created = await dataOf(client.POST("/api/etsy/sections", { body: { title } }));
+      queryClient.setQueryData(etsySectionsQuery.queryKey, (current) =>
+        current ? { ...current, sections: [...current.sections, created] } : current,
+      );
       setCreatingSection(false);
       setSectionDraft("");
       onUpdate({ etsy: { section: created.title } });
@@ -148,13 +149,15 @@ export function DetailsTab(props: Props) {
   }
 
   const fields = (
-    <div className="details-tab">
+    <div className="details-tab phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
       <fieldset className="seo-details-fieldset">
-        <legend className="seo-details-legend">Listing details</legend>
+        <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
+          Listing details
+        </legend>
 
         {aiSeo !== null && (
           <>
-            <div className="seo-brief-row">
+            <div className="seo-brief-row phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:[&>.seo-ai-mode-progress]:row-[4]">
               <div className="field">
                 <label htmlFor="details-brief">Brief</label>
                 <textarea
@@ -181,7 +184,11 @@ export function DetailsTab(props: Props) {
                     onChange={(event) => onUpdate({ etsy: { title: event.target.value } })}
                     onBlur={onFlush}
                   />
-                  {titleError && <span className="field__error">{titleError}</span>}
+                  {titleError && (
+                    <ErrorText inline className="block mt-[3px]">
+                      {titleError}
+                    </ErrorText>
+                  )}
                   {aiSeo.proposal?.resolution.title === "pending" && (
                     <div ref={titleDrawerRef}>
                       <AiChoiceDrawer
@@ -208,20 +215,19 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-tag-draft">Tags</label>
               <div className="chips">
                 {tags.map((tag) => (
-                  <span key={tag} className="chip">
+                  <Chip key={tag} onRemove={() => removeTag(tag)} removeLabel={`Remove ${tag}`}>
                     {tag}
-                    <span className="chip__x" onClick={() => removeTag(tag)}>
-                      ×
-                    </span>
-                  </span>
+                  </Chip>
                 ))}
-                {tags.length === 0 && <span className="chips__empty">No tags yet</span>}
+                {tags.length === 0 && (
+                  <span className="text-xs italic text-ink-faint">No tags yet</span>
+                )}
               </div>
               <div className="field__line">
                 <div className="field__stack">
                   <input
                     id="details-tag-draft"
-                    className="input tag-paste"
+                    className="input mt-[6px] [.field\_\_line_&]:mt-0"
                     type="text"
                     placeholder={
                       phone
@@ -318,22 +324,22 @@ export function DetailsTab(props: Props) {
           )}
 
           {descriptionIssues.map((issue, index) => (
-            <span key={index} className="field__error">
+            <ErrorText key={index} inline className="block mt-[3px]">
               {issue.message}
-            </span>
+            </ErrorText>
           ))}
           {aiSeo === null && (
-            <span className="field__hint">
+            <span className="hint block mt-[3px]">
               Each listing's own description lead is placed above this body.
             </span>
           )}
         </div>
 
-        <div className="description-preview-control" ref={previewRef}>
+        <div className="relative my-3 mx-0" ref={previewRef}>
           <button
             ref={previewButtonRef}
             type="button"
-            className="description-preview-control__link"
+            className="btn-link text-md phone:min-h-[44px]"
             aria-expanded={previewOpen}
             aria-controls="details-description-preview"
             onClick={() => setPreviewOpen((open) => !open)}
@@ -435,13 +441,17 @@ export function DetailsTab(props: Props) {
                 Cancel
               </button>
               {sectionCreateError && (
-                <span className="field__error" role="alert">
+                <ErrorText inline className="block mt-[3px]">
                   {sectionCreateError}
-                </span>
+                </ErrorText>
               )}
             </form>
           )}
-          {sectionError && <span className="field__error">{sectionError}</span>}
+          {sectionError && (
+            <ErrorText inline className="block mt-[3px]">
+              {sectionError}
+            </ErrorText>
+          )}
         </div>
       </fieldset>
     </div>

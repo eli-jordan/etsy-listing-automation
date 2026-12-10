@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { refusal } from "../test/api";
+import { fakeCalibrator } from "../test/calibrator";
 import * as api from "../api/preparation";
 import { READY } from "../test/marigold";
 import { RendererPanel } from "./RendererPanel";
@@ -25,8 +27,11 @@ function job(kind: api.PreparationJob["kind"]): api.PreparationJob {
   };
 }
 
-function setup(kind: api.PreparationJob["kind"]) {
-  vi.spyOn(api, "getRuntime").mockReturnValue(new Promise(() => {}));
+function setup(
+  kind: api.PreparationJob["kind"],
+  runtime = new Promise<api.Runtime | Response>(() => {}),
+) {
+  fakeCalibrator().getRuntime.mockReturnValue(runtime);
   render(
     <RendererPanel
       settings={() => null}
@@ -55,5 +60,10 @@ describe("RendererPanel", () => {
     setup("prepare");
     expect(screen.getByText("Surface direction")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel preparation" })).toBeInTheDocument();
+  });
+
+  it("names a runtime it could not check", async () => {
+    setup("prepare", Promise.resolve(refusal(500, "Could not check the Marigold runtime.")));
+    expect(await screen.findByText("Could not check the Marigold runtime.")).toBeInTheDocument();
   });
 });

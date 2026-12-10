@@ -2,7 +2,7 @@
 // markup, so the extension reads and fills them as it does on Etsy
 // (src/browser-extension/chrome/src/etsy/fixtures/conversation.html). The "Sending as" switch,
 // the buyer's composer and the order's card are the simulator's own.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getConversation,
   markConversations,
@@ -13,19 +13,19 @@ import {
   type Overview,
   type Sender,
 } from "./api";
+import { errorMessage } from "../errors";
+import { useData } from "../shell/query";
 import type { Say } from "./events";
 import { dayLabel, shortDate, statusLabel, statusTone, timeLabel } from "./format";
-import { onLink, usePolling } from "./navigation";
+import { onLink } from "./navigation";
 import { OrderControlsCard } from "./OrderControls";
 
 interface Props {
   receipt: number;
   overview: Overview | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   say: Say;
 }
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const MODE_KEY = "simulator-sending-as";
 
@@ -46,23 +46,20 @@ function saveMode(mode: Sender) {
 }
 
 export function ConversationPage({ receipt, overview, refresh, say }: Props) {
-  const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
   const [mode, setMode] = useState<Sender>(savedMode);
   const pick = (next: Sender) => {
     saveMode(next);
     setMode(next);
   };
 
-  const load = useCallback(async () => {
-    try {
-      setConversation(await getConversation(receipt));
-      setMissing(null);
-    } catch (error) {
-      setMissing(errorText(error));
-    }
-  }, [receipt]);
-  usePolling(load, 1500, [receipt]);
+  const read = useData({
+    queryKey: ["sim-conversation", receipt],
+    queryFn: () => getConversation(receipt),
+    refetchInterval: 1500,
+  });
+  const conversation = read.data;
+  const missing = read.error ? errorMessage(read.error) : "";
+  const load = read.refetch;
 
   // Opening a conversation reads it, as on Etsy; the hourly check puts the mark back.
   useEffect(() => {
@@ -299,7 +296,7 @@ function ReplyBox({
       setText("");
       setFiles([]);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setSending(false);
     }
@@ -419,7 +416,7 @@ function BuyerBox({
       setText("");
       setPhotos([]);
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     } finally {
       setSending(false);
     }
@@ -498,7 +495,7 @@ function Sidebar({
   say,
 }: {
   conversation: Conversation;
-  reload: () => Promise<void>;
+  reload: () => Promise<unknown>;
   say: Say;
 }) {
   const order = conversation.order;
@@ -514,7 +511,7 @@ function Sidebar({
       });
       await reload();
     } catch (error) {
-      say({ text: errorText(error), error: true });
+      say({ text: errorMessage(error), error: true });
     }
   };
   const next = order?.reminder ?? order?.print_anyway;

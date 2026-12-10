@@ -9,10 +9,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast, get_args
 
 from PIL import Image, ImageDraw
 
+from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import (
     CHECKOUT_NOTE,
@@ -25,13 +26,16 @@ from etsy_listings.core.conversations import (
 from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
 from etsy_listings.core.orders import (
     CustomPart,
+    Order,
     OrderStore,
     ReceiptFields,
+    Status,
     Variant,
     Version,
     new_event,
     transitions,
 )
+from etsy_listings.core.orders.runs import RunCaps, RunJob, RunRecord, RunState, new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -429,3 +433,114 @@ def seed_panel_order(
     elif status == "proof_sent":
         seed.proof(receipt, "v1", 1)
     return workspace
+
+
+Stage = Literal[
+    "paid", "photo_check", "awaiting_review", "proof_ready", "proof_sent", "approved", "shipped"
+]
+STAGES: tuple[Stage, ...] = get_args(Stage)
+
+
+def advance_to(
+    store: OrderStore,
+    receipt: int,
+    status: Stage,
+    *,
+    at: datetime,
+    model: str = "nano-banana-2.1",
+    versions: int = 1,
+    picked: str | None = None,
+    current: bool = True,
+    buyer: str | None = "Lena",
+    **part: Any,
+) -> None:
+    """Walk a custom order through the app's own transitions to ``status``, every step at
+    ``at``, starting where it stands: a new order is taken in on the fixture listing (``part``
+    overrides its fields), its photo check asked for and passed, then a run makes ``versions``
+    versions of ``model``, the last current unless ``current`` is off. ``picked`` is made
+    current before the proof is sent (``proof_ready`` picks ``v1`` by default). ``approved``
+    is the buyer's reply read as an approval; ``shipped`` adds the print file, a Printify
+    order on hold and a parcel."""
+    settings = store.workspace.capture_settings().custom_designs
+    order = store.load_custom(receipt)
+    if order is None:
+        values = {"listing": FIXTURE_LISTING, "variant": Variant(colour="Ivory", size="M")}
+        order = CustomPart.model_validate({"receipt": receipt, **values, **part})
+        fields = ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name=buyer)
+        transitions.intake(store, order, at=at, fields=fields)
+    pick = picked or ("v1" if status == "proof_ready" else None)
+
+    def generated() -> None:
+        transitions.photo_checked(store, receipt, problem=None, at=at)
+        made = [Version(id=f"v{n}", model=model, made_at=at) for n in range(1, versions + 1)]
+        store.update_custom(receipt, lambda o: o.model_copy(update={"versions": made}))
+        transitions.run_finished(store, receipt, at=at, current=made[-1].id if current else None)
+
+    def shipped() -> None:
+        transitions.print_file_ready(store, receipt, at=at)
+        transitions.printify_status(store, receipt, status="on_hold", printify_order_id="p1", at=at)
+        transitions.shipment(store, receipt, parcel=Parcel(carrier="USPS", number="9400"), at=at)
+
+    steps: list[Callable[[], object]] = [  # the step into each stage after "paid"
+        lambda: transitions.run_requested(store, receipt, job="photo-check", at=at),
+        generated,
+        lambda: pick and transitions.version_picked(store, receipt, version=pick, at=at),
+        lambda: transitions.proof_sent(store, receipt, at=at, settings=settings),
+        lambda: transitions.reply_classified(
+            store, receipt, classification="approval", at=at, settings=settings
+        ),
+        shipped,
+    ]
+    for step in steps[STAGES.index(cast("Stage", order.status)) : STAGES.index(status)]:
+        step()
+
+
+def delivered_regular_order(store: OrderStore, receipt: int, *, at: datetime) -> None:
+    """A regular order for Sam, ordered eight days before ``at`` and delivered the day before."""
+    fields = ReceiptFields(
+        receipt=receipt,
+        ordered_at=at - timedelta(days=8),
+        buyer_first_name="Sam",
+        shipped_at=at - timedelta(days=5),
+        delivered_at=at - timedelta(days=1),
+    )
+    store.save(Order(**dict(fields)))
+
+
+def order_run(
+    workspace: Workspace,
+    receipt: int,
+    *,
+    job: RunJob,
+    at: datetime,
+    notes: str = "",
+    state: RunState = "queued",
+    messages: list[str] | None = None,
+) -> RunRecord:
+    """An order's run queued under the shop's budget, as the app queues one."""
+    order = OrderStore(workspace).require_custom(receipt)
+    caps = RunCaps.of(run_budget(workspace, order))
+    return new_run(
+        workspace, receipt, job=job, notes=notes, at=at, caps=caps, state=state, messages=messages
+    )
+
+
+PRESENTED_AT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
+LENA = ReceiptFields(
+    receipt=PROOF_SENT, ordered_at=PRESENTED_AT - timedelta(days=2), buyer_first_name="Lena"
+)
+"""The order a presented custom part belongs to (``present``'s ``shared``)."""
+
+
+def custom_part(status: Status, **fields: object) -> CustomPart:
+    """A custom part on :data:`LENA`'s order with one version, ``a``, made at
+    :data:`PRESENTED_AT`."""
+    values: dict[str, object] = {
+        "receipt": PROOF_SENT,
+        "listing": "western-pet-portrait-tee",
+        "variant": Variant(colour="Ivory", size="M"),
+        "status": status,
+        "versions": [Version(id="a", model="gpt-image-2", made_at=PRESENTED_AT)],
+        "current_version": "a",
+    }
+    return CustomPart.model_validate(values | fields)

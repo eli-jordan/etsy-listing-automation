@@ -20,9 +20,9 @@ from etsy_listings.core.application.ai.readiness import (
     AiReadinessBlock,
     batch_blocked,
     current_providers,
-    default_ai_providers,
     unready_reason,
 )
+from etsy_listings.core.application.ai.t3_provider import T3Provider, t3_providers
 from etsy_listings.core.workspace.layout import (
     BRIEF_PROMPT_FILE,
     MARKET_QUERIES_PROMPT_FILE,
@@ -181,10 +181,11 @@ def test_a_batch_needs_a_ready_provider(workspace: Workspace) -> None:
 
 
 def test_the_default_providers_are_codex_then_claude_then_grok(workspace: Workspace) -> None:
-    providers = current_providers(default_ai_providers, workspace)
+    providers = current_providers(t3_providers, workspace)
 
-    assert [type(p).__name__ for p in providers] == [
-        "CodexProvider",
-        "ClaudeProvider",
-        "GrokProvider",
+    assert isinstance(providers, tuple)
+    assert [(p.entry.name, p.entry.model) for p in providers if isinstance(p, T3Provider)] == [
+        ("codex", "gpt-6.2-sol"),
+        ("claudeAgent", "claude-opus-5-5"),
+        ("cursor", "grok-4.7"),
     ]

@@ -1,4 +1,5 @@
-import { api, detailMessage, formBody } from "./client";
+import { fileUrl } from "./files";
+import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
 /** A custom listing's `custom:` block. The Customisation tab saves it whole through the
@@ -16,8 +17,6 @@ export interface ProofModel {
   cost: number | null;
 }
 
-export class CustomListingsApiError extends Error {}
-
 const MODELS: Record<string, { label: string; why: string }> = {
   "nano-banana-2.1": { label: "Nano Banana 2.1", why: "Follows the style reference closely" },
   "gpt-image-2": { label: "GPT Image 2", why: "Keeps the subject's likeness best" },
@@ -29,8 +28,7 @@ export function modelInfo(id: string): { label: string; why: string } {
 
 /** Every model a proof may name, in the app's order. */
 export async function listProofModels(): Promise<ProofModel[]> {
-  const { data, error } = await api.GET("/api/proof-models");
-  if (error || !data) throw new CustomListingsApiError("Could not load the proof models");
+  const data = await dataOf(client.GET("/api/proof-models"));
   return data.map((m) => ({
     id: m.id,
     ...modelInfo(m.id),
@@ -43,19 +41,18 @@ export async function listProofModels(): Promise<ProofModel[]> {
 export async function uploadStyleReference(listing: string, file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const { data, error } = await api.PUT("/api/listings/{name}/style-reference", {
-    params: { path: { name: listing } },
-    body: formBody(form),
-  });
-  if (!data)
-    throw new CustomListingsApiError(detailMessage(error, `Could not upload ${file.name}`));
-  return data.ref;
+  const { ref } = await dataOf(
+    client.PUT("/api/listings/{name}/style-reference", {
+      params: { path: { name: listing } },
+      body: formBody(form),
+    }),
+  );
+  return ref;
 }
 
-/** The image `ref` names, the listing's style reference. The server reads `ref` itself, so a
- * fresh upload shows before the listing saves it; `version` makes a replaced file load again. */
-export function styleReferenceUrl(listing: string, ref: string, version = 0): string {
-  const query = new URLSearchParams({ ref });
-  if (version > 0) query.set("v", String(version));
-  return `/api/listings/${encodeURIComponent(listing)}/style-reference?${query.toString()}`;
+/** The image `ref` names, the listing's style reference: the server reads `ref` itself, so a
+ * fresh upload shows before the listing saves it. With no `ref`, the one the listing saved;
+ * `version` makes a replaced file load again. */
+export function styleReferenceUrl(listing: string, ref = "", version = 0): string {
+  return fileUrl("style-references", listing, ref, version > 0 ? { version: String(version) } : {});
 }

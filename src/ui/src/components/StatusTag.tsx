@@ -1,3 +1,5 @@
+import { Tip } from "./ui/Tip";
+import { Pill, type PillTone } from "./ui/Pill";
 import type { ListingStatus } from "../types";
 
 /** Labels and colours only; the status itself is derived in
@@ -14,15 +16,15 @@ const LABELS: Record<ListingStatus, string> = {
   expired: "Expired",
 };
 
-const CLASSES: Record<ListingStatus, string> = {
-  draft: "tag tag-neutral",
-  deployed: "tag tag-accent",
-  live: "tag tag-accent-2",
-  dirty: "tag tag-dirty",
-  "pending-delete": "tag tag-dirty",
-  "pending-retire": "tag tag-neutral",
-  inactive: "tag tag-neutral",
-  expired: "tag tag-dirty",
+const TONES: Record<ListingStatus, PillTone> = {
+  draft: "neutral",
+  deployed: "accent",
+  live: "ok",
+  dirty: "danger",
+  "pending-delete": "danger",
+  "pending-retire": "neutral",
+  inactive: "neutral",
+  expired: "danger",
 };
 
 const EXPLANATIONS: Record<ListingStatus, string> = {
@@ -36,16 +38,19 @@ const EXPLANATIONS: Record<ListingStatus, string> = {
   expired: "Etsy listing expired — renewing can cost money",
 };
 
+/** A badge with its meaning shown on hover or focus, rather than as a native title, which takes a
+ * second to appear and looks like the browser. `status-tag` is the editor head's phone hook. */
+export const STATUS_TAG = "status-tag group/tag relative inline-flex";
+export const STATUS_HINT =
+  "pointer-events-none invisible absolute top-[calc(100%+6px)] left-0 z-[21] w-max max-w-[240px] opacity-0 [transform:translateY(-3px)] [transition:opacity_0.12s_ease,transform_0.12s_ease] group-focus-within/tag:visible group-focus-within/tag:opacity-100 group-focus-within/tag:[transform:translateY(0)] group-hover/tag:visible group-hover/tag:opacity-100 group-hover/tag:[transform:translateY(0)] phone:right-0 phone:left-auto phone:max-w-[calc(100vw-(2*var(--space-3)))]";
+
 export function StatusTag({ status }: { status: ListingStatus }) {
   return (
-    <span className="status-tag">
-      <span className={CLASSES[status]}>{LABELS[status]}</span>
-      <span className="status-tag__hint" role="tooltip">
-        {EXPLANATIONS[status]}
-      </span>
+    <span className={STATUS_TAG}>
+      <Pill tone={TONES[status]}>{LABELS[status]}</Pill>
+      <Tip className={STATUS_HINT}>{EXPLANATIONS[status]}</Tip>
     </span>
   );
 }
 
 export const STATUS_LABELS = LABELS;
-export const STATUS_EXPLANATIONS = EXPLANATIONS;

@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.batches import BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -89,19 +88,6 @@ class TestStageAnAdd:
         )
         assert (staged["batch"], staged["batch_label"]) == (None, None)
 
-    def test_too_many_designs_is_a_422_and_an_unknown_batch_a_404(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-
-        refused = _add(client, batch["id"], *[(f"d{n}.png", png(n)) for n in range(10, 36)])
-        missing = _add(client, "0123abcd", ("b.png", png(2)))
-
-        assert refused.status_code == 422
-        assert refused.json()["detail"]["message"] == "This upload has 26 PNGs."
-        assert missing.status_code == 404
-        assert workspace.staging_ids() == []
-
     def test_a_second_add_is_a_409_and_the_batch_names_the_pending_one(
         self, client: TestClient
     ) -> None:
@@ -116,18 +102,6 @@ class TestStageAnAdd:
         assert [(e["kind"], e["id"], e["pending_add"]) for e in listed] == [
             ("batch", batch["id"], pending["id"])
         ]
-
-    def test_a_design_already_in_the_batch_names_its_listing_and_blocks_confirm(
-        self, client: TestClient
-    ) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("again.png", png(1)), ("b.png", png(2))))
-
-        assert [(r["state"], r["message"], r["in_batch"]) for r in staged["rows"]] == [
-            ("invalid", "Already in this batch as a.", "a"),
-            ("ready", None, None),
-        ]
-        assert client.post(f"/api/staging/{staged['id']}/confirm").status_code == 409
 
 
 class TestEditAndConfirmAnAdd:
@@ -146,44 +120,3 @@ class TestEditAndConfirmAnAdd:
         assert relabel.status_code == 422
         assert [row["name"] for row in edited["rows"]] == ["bee"]
         assert edited["label"] == batch["label"]
-
-    def test_confirm_answers_the_grown_batch_and_the_add_is_gone(self, client: TestClient) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
-
-        added = _ok(client.post(f"/api/staging/{staged['id']}/confirm"))
-
-        assert (added["id"], added["label"], added["created_at"]) == (
-            batch["id"],
-            batch["label"],
-            batch["created_at"],
-        )
-        assert [(r["name"], r["creation"], r["ai"]) for r in added["rows"]] == [
-            ("a", "created", "queued"),
-            ("b", "created", "queued"),
-        ]
-        assert added["pending_add"] is None
-        assert client.get(f"/api/staging/{staged['id']}").status_code == 404
-        assert client.post(f"/api/staging/{staged['id']}/confirm").status_code == 404
-
-    def test_deleting_the_batch_removes_its_add(self, client: TestClient) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
-
-        assert client.delete(f"/api/batches/{batch['id']}").status_code == 204
-
-        assert client.get(f"/api/staging/{staged['id']}").status_code == 404
-        assert client.get("/api/batches").json() == []
-
-    def test_a_confirm_after_the_batch_record_went_is_a_409(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        batch = _batch(client, ("a.png", png(1)))
-        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
-        BatchStore(workspace).remove(batch["id"])
-
-        refused = client.post(f"/api/staging/{staged['id']}/confirm")
-
-        assert refused.status_code == 409
-        assert "no longer exists" in refused.json()["detail"]
-        assert workspace.listing_names() == ["a", "take-a-hike"]

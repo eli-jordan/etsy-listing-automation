@@ -13,6 +13,7 @@ from etsy_listings.core.workspace.template_state import template_state
 from tests.support.marigold import PreparationRuntime, PreparationWorker, marigold_template
 
 pytestmark = pytest.mark.browser
+RAIL_ROW = ".template-rail__item[data-template='marigold-shirt']"
 
 
 @pytest.fixture(params=["single", "colour-matrix", "multiple"])
@@ -32,7 +33,7 @@ def app_options(workspace_root: Path, template_kind, preparation_runtime):
 
 
 def select_template(page):
-    page.locator(".template-rail__item[data-template='marigold-shirt']").click()
+    page.locator(RAIL_ROW).click()
     page.get_by_label("Renderer", exact=True).select_option("marigold")
     page.get_by_role("button", name="Prepare template", exact=True).wait_for()
 
@@ -40,6 +41,22 @@ def select_template(page):
 def ready(page):
     page.wait_for_function(
         "() => document.querySelector('.mg-preparation .mg-status')?.textContent === 'Ready'"
+    )
+
+
+def is_config_save(response):
+    return (
+        response.url.endswith("/config")
+        and response.request.method == "PUT"
+        and response.status == 200
+    )
+
+
+def is_job_submitted(response):
+    return (
+        "/api/preparation/jobs" in response.url
+        and response.request.method == "POST"
+        and response.status == 202
     )
 
 
@@ -55,11 +72,7 @@ def mask_path(template_kind):
 
 def prepare_explicitly(page):
     assert page.get_by_role("button", name="Edit mask", exact=True).is_disabled()
-    with page.expect_response(
-        lambda r: (
-            "/api/preparation/jobs" in r.url and r.request.method == "POST" and r.status == 202
-        )
-    ):
+    with page.expect_response(is_job_submitted):
         page.get_by_role("button", name="Prepare template", exact=True).click()
     ready(page)
 
@@ -77,18 +90,8 @@ def paint_mask_stroke(page):
     """One stroke in the mask editor, saved through the config PUT on Done."""
     page.get_by_role("button", name="Edit mask", exact=True).click()
     page.get_by_text("Red = hidden print", exact=True).wait_for()
-    area = page.get_by_label("Mask drawing area")
-    bounds = area.bounding_box()
-    assert bounds is not None
-    with page.expect_response(
-        lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 200
-    ) as saved:
-        page.mouse.move(bounds["x"] + bounds["width"] * 0.45, bounds["y"] + bounds["height"] * 0.45)
-        page.mouse.down()
-        page.mouse.move(
-            bounds["x"] + bounds["width"] * 0.5, bounds["y"] + bounds["height"] * 0.5, steps=5
-        )
-        page.mouse.up()
+    with page.expect_response(is_config_save) as saved:
+        stroke(page)
         page.get_by_role("button", name="Done", exact=True).click()
     assert saved.value.request.post_data_json["mask_edits"][0]["operations"][0]["type"] == "stroke"
     assert not page.get_by_role("toolbar", name="Mask brushes").is_visible()
@@ -115,15 +118,51 @@ def assert_full_quality_previews(page, template_kind):
     page.wait_for_function("() => document.querySelector('.lightbox__image')?.naturalWidth === 64")
     page.keyboard.press("Escape")
     page.get_by_role("tab", name="Calibrate", exact=True).click()
-    page.get_by_role("slider", name="Fabric texture").press("ArrowRight")
+    with page.expect_response(is_config_save):
+        page.get_by_role("slider", name="Fabric texture").press("ArrowRight")
     page.get_by_role("tab", name="Preview", exact=True).click()
     page.wait_for_function(
         "() => document.querySelector('.preview-grid__actions .btn-danger') !== null"
     )
     assert page.locator(".preview-grid__tile img").count() == count
+    page.get_by_role("tab", name="Calibrate", exact=True).click()
 
 
-def test_edit_prepare_reconnect_mask_and_full_quality_preview(
+def stroke(page):
+    """One short stroke across the middle of the mask drawing area."""
+    area = page.get_by_label("Mask drawing area").bounding_box()
+    assert area is not None
+    page.mouse.move(area["x"] + area["width"] * 0.45, area["y"] + area["height"] * 0.45)
+    page.mouse.down()
+    page.mouse.move(area["x"] + area["width"] * 0.5, area["y"] + area["height"] * 0.5, steps=5)
+    page.mouse.up()
+
+
+def assert_an_external_edit_conflicts(page, origin, preparation_runtime, calls):
+    """A config saved behind the editor's back refuses the editor's next mask
+    save, keeps the brushes open and offers Reload, without re-preparing."""
+    config_url = origin + "/api/templates/marigold-shirt/config"
+    document = page.request.get(config_url)
+    config = document.json()
+    config["renderer"]["config"]["appearance"]["fabric_texture"] = 0.33
+    external = page.request.put(
+        config_url,
+        headers={"If-Match": document.headers["etag"]},
+        data={"request_id": "external-edit", "config": config},
+    )
+    assert external.status == 200
+    page.get_by_role("button", name="Edit mask", exact=True).click()
+    with page.expect_response(
+        lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 412
+    ):
+        stroke(page)
+    page.get_by_role("button", name="Reload template", exact=True).wait_for()
+    assert page.get_by_role("toolbar", name="Mask brushes").is_visible()
+    assert page.request.get(config_url).headers["etag"] == external.headers["etag"]
+    assert worker_calls(preparation_runtime) == calls
+
+
+def test_prepare_mask_without_a_reload_reconnect_preview_and_an_external_edit_conflicts(
     page, workspace_root: Path, template_kind, preparation_runtime
 ):
     select_template(page)
@@ -132,23 +171,30 @@ def test_edit_prepare_reconnect_mask_and_full_quality_preview(
     calls = worker_calls(preparation_runtime)
     assert calls == 3
     main = assert_masks_prepared(page, origin, template_kind)
-    page.reload()
-    page.locator(".template-rail__item[data-template='marigold-shirt']").click()
+    # The first preparation's mask saves with no reload in between.
+    paint_mask_stroke(page)
     ready(page)
-    assert len(page.request.get(origin + "/api/preparation/jobs").json()) == 1
+    assert worker_calls(preparation_runtime) == calls
+    jobs_url = origin + "/api/preparation/jobs"
+    job_ids = [job["id"] for job in page.request.get(jobs_url).json()]
+
+    # Reconnecting starts nothing new.
+    page.reload()
+    page.locator(RAIL_ROW).click()
+    ready(page)
+    assert [job["id"] for job in page.request.get(jobs_url).json()] == job_ids
     assert worker_calls(preparation_runtime) == calls
     assert (
         page.request.get(origin + "/api/templates/marigold-shirt/preparation").json()["main_photo"]
         == main
     )
-    paint_mask_stroke(page)
-    ready(page)
     assert_escape_leaves_mask_editor(page)
     raster = Image.open(BytesIO(page.request.get(origin + mask_path(template_kind)).body()))
     assert raster.size == (64, 64)
     assert raster.getpixel((30, 30)) == 0
     assert_full_quality_previews(page, template_kind)
     assert worker_calls(preparation_runtime) == calls
+    assert_an_external_edit_conflicts(page, origin, preparation_runtime, calls)
 
 
 def test_cancel_survives_reconnect_and_requires_explicit_restart(page, preparation_runtime):
@@ -163,7 +209,7 @@ def test_cancel_survives_reconnect_and_requires_explicit_restart(page, preparati
     page.get_by_role("button", name="Prepare template", exact=True).click()
     page.get_by_role("button", name="Cancel preparation", exact=True).wait_for()
     page.reload()
-    page.locator(".template-rail__item[data-template=marigold-shirt]").click()
+    page.locator(RAIL_ROW).click()
     page.get_by_role("button", name="Cancel preparation", exact=True).click()
     for worker in preparation_runtime.workers:
         worker.release.set()
@@ -172,7 +218,7 @@ def test_cancel_survives_reconnect_and_requires_explicit_restart(page, preparati
     assert len(jobs) == 1
     assert jobs[0]["phase"] == "cancelled"
     page.reload()
-    page.locator(".template-rail__item[data-template=marigold-shirt]").click()
+    page.locator(RAIL_ROW).click()
     page.get_by_role("button", name="Prepare template", exact=True).wait_for()
     assert len(page.request.get(origin + "/api/preparation/jobs").json()) == 1
 
@@ -205,11 +251,7 @@ def test_changed_photo_recovers_only_after_explicit_reset_and_prepare(
     from etsy_listings.core.workspace import Workspace
 
     select_template(page)
-    with page.expect_response(
-        lambda r: (
-            "/api/preparation/jobs" in r.url and r.request.method == "POST" and r.status == 202
-        )
-    ):
+    with page.expect_response(is_job_submitted):
         page.get_by_role("button", name="Prepare template", exact=True).click()
     ready(page)
     origin = page.url.split("/templates")[0]
@@ -217,7 +259,7 @@ def test_changed_photo_recovers_only_after_explicit_reset_and_prepare(
     assert prepared["maps"]["state"] == "ready"
     assert prepared["latest_job"]["phase"] == "completed"
     assert all(placement["mask_available"] for placement in prepared["placements"])
-    calls = sum(len(worker.calls) for worker in preparation_runtime.workers)
+    calls = worker_calls(preparation_runtime)
     workspace = Workspace.discover(root_override=workspace_root)
     photo = workspace.template_main_photo(
         "marigold-shirt", template_state(workspace, "marigold-shirt").require()
@@ -227,7 +269,7 @@ def test_changed_photo_recovers_only_after_explicit_reset_and_prepare(
     changed.putpixel((30, 30), (17, 23, 41))
     changed.save(photo)
     page.reload()
-    page.locator(".template-rail__item[data-template=marigold-shirt]").click()
+    page.locator(RAIL_ROW).click()
     recovery = page.get_by_role("button", name="Reset masks and prepare", exact=True)
     try:
         recovery.wait_for()
@@ -236,82 +278,19 @@ def test_changed_photo_recovers_only_after_explicit_reset_and_prepare(
         status = page.request.get(origin + "/api/templates/marigold-shirt/preparation").text()
         raise AssertionError(status + "\n" + page.locator("body").inner_text()) from exc
     assert page.get_by_role("button", name="Edit mask", exact=True).is_disabled()
-    assert sum(len(worker.calls) for worker in preparation_runtime.workers) == calls
-    with page.expect_response(
-        lambda r: (
-            "/api/preparation/jobs" in r.url and r.request.method == "POST" and r.status == 202
-        )
-    ) as submitted:
+    assert worker_calls(preparation_runtime) == calls
+    with page.expect_response(is_job_submitted) as submitted:
         recovery.click()
     assert submitted.value.request.post_data_json["reset_masks_for_photo"] is True
     assert submitted.value.request.post_data_json["action"] == "prepare_again"
     ready(page)
     assert page.get_by_role("button", name="Edit mask", exact=True).is_enabled()
-    assert sum(len(worker.calls) for worker in preparation_runtime.workers) == calls + 3
-
-
-def test_first_prepare_mask_save_needs_no_reload_and_external_edit_still_conflicts(
-    page, preparation_runtime
-):
-    select_template(page)
-    origin = page.url.split("/templates")[0]
-    page.get_by_role("button", name="Prepare template", exact=True).click()
-    ready(page)
-
-    def stroke():
-        area = page.get_by_label("Mask drawing area").bounding_box()
-        assert area is not None
-        page.mouse.move(area["x"] + area["width"] * 0.45, area["y"] + area["height"] * 0.45)
-        page.mouse.down()
-        page.mouse.move(area["x"] + area["width"] * 0.5, area["y"] + area["height"] * 0.5, steps=5)
-        page.mouse.up()
-
-    page.get_by_role("button", name="Edit mask", exact=True).click()
-    with page.expect_response(
-        lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 200
-    ):
-        stroke()
-    page.get_by_role("button", name="Done", exact=True).click()
-    ready(page)
-    calls = sum(len(worker.calls) for worker in preparation_runtime.workers)
-    assert calls == 3
-
-    page.get_by_role("tab", name="Preview", exact=True).click()
-    expected = (
-        2
-        if page.request.get(origin + "/api/templates/marigold-shirt/config").json()["kind"]
-        == "colour-matrix"
-        else 1
-    )
-    page.wait_for_function(
-        "(n) => document.querySelectorAll('.preview-grid__tile img').length === n", arg=expected
-    )
-    page.get_by_role("tab", name="Calibrate", exact=True).click()
-
-    config_url = origin + "/api/templates/marigold-shirt/config"
-    document = page.request.get(config_url)
-    config = document.json()
-    config["renderer"]["config"]["appearance"]["fabric_texture"] = 0.33
-    external = page.request.put(
-        config_url,
-        headers={"If-Match": document.headers["etag"]},
-        data={"request_id": "external-edit", "config": config},
-    )
-    assert external.status == 200
-    page.get_by_role("button", name="Edit mask", exact=True).click()
-    with page.expect_response(
-        lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 412
-    ):
-        stroke()
-    page.get_by_role("button", name="Reload template", exact=True).wait_for()
-    assert page.get_by_role("toolbar", name="Mask brushes").is_visible()
-    assert page.request.get(config_url).headers["etag"] == external.headers["etag"]
-    assert sum(len(worker.calls) for worker in preparation_runtime.workers) == calls
+    assert worker_calls(preparation_runtime) == calls + 3
 
 
 def test_renderer_switch_keeps_the_same_centered_canvas_size(page):
     page.set_viewport_size({"width": 2000, "height": 1100})
-    page.locator(".template-rail__item[data-template='marigold-shirt']").click()
+    page.locator(RAIL_ROW).click()
     photo = page.get_by_alt_text("Rendered preview")
     photo.wait_for()
     page.wait_for_function("() => document.querySelector('.quad-editor__image')?.naturalWidth > 0")
@@ -342,7 +321,7 @@ def test_new_tab_reads_current_renderer_and_can_prepare_after_an_external_save(
     path = workspace.template_config_file("marigold-shirt")
     old = time.time() - 86400
     os.utime(path, (old, old))
-    page.locator(".template-rail__item[data-template='marigold-shirt']").click()
+    page.locator(RAIL_ROW).click()
     assert page.get_by_label("Renderer", exact=True).input_value() == "photo-warp"
     origin = page.url.split("/templates")[0]
     url = origin + "/api/templates/marigold-shirt/config"
@@ -357,7 +336,7 @@ def test_new_tab_reads_current_renderer_and_can_prepare_after_an_external_save(
     assert saved.status == 200
     other = page.context.new_page()
     other.goto(origin + "/templates")
-    other.locator(".template-rail__item[data-template='marigold-shirt']").click()
+    other.locator(RAIL_ROW).click()
     renderer = other.get_by_label("Renderer", exact=True)
     renderer.wait_for()
     assert renderer.input_value() == "marigold"
@@ -380,9 +359,7 @@ def test_new_tab_reads_current_renderer_and_can_prepare_after_an_external_save(
 def test_colour_selection_changes_fallback_and_prepared_composite_without_saving(
     page, preparation_runtime
 ):
-    with page.expect_response(
-        lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 200
-    ):
+    with page.expect_response(is_config_save):
         select_template(page)
     origin = page.url.split("/templates")[0]
     config_url = origin + "/api/templates/marigold-shirt/config"
@@ -395,7 +372,7 @@ def test_colour_selection_changes_fallback_and_prepared_composite_without_saving
         selector.select_option(colour)
         page.wait_for_function(
             "(colour) => document.querySelector('.quad-editor__image')"
-            "?.src.endsWith('/photo?colour=' + colour)",
+            "?.src.endsWith('/files/templates/marigold-shirt/' + colour)",
             arg=colour,
         )
     assert page.request.get(config_url).headers["etag"] == before
@@ -403,7 +380,7 @@ def test_colour_selection_changes_fallback_and_prepared_composite_without_saving
     page.get_by_role("button", name="Prepare template", exact=True).click()
     ready(page)
     prepared = page.request.get(config_url).headers["etag"]
-    calls = sum(len(worker.calls) for worker in preparation_runtime.workers)
+    calls = worker_calls(preparation_runtime)
     for colour, rgb in [("navy", [0, 0, 128]), ("ivory", [255, 255, 240])]:
         with page.expect_response(
             lambda r, colour=colour: (
@@ -428,7 +405,7 @@ def test_colour_selection_changes_fallback_and_prepared_composite_without_saving
             timeout=5000,
         )
     assert page.request.get(config_url).headers["etag"] == prepared
-    assert sum(len(worker.calls) for worker in preparation_runtime.workers) == calls
+    assert worker_calls(preparation_runtime) == calls
     assert (
         page.request.get(origin + "/api/templates/marigold-shirt/preparation").json()["main_photo"]
         == main
@@ -452,11 +429,9 @@ def assert_frame_shows_artwork(page, rendered):
     image = Image.open(BytesIO(base64.b64decode(pixels)))
     image.load()
     assert image.size == (64, 64)
-    photo_url = page.url.split("/templates")[0] + "/api/templates/marigold-shirt/photo"
+    photo_url = page.url.split("/templates")[0] + "/api/files/templates/marigold-shirt/"
     colour = rendered.request.post_data_json.get("colour")
-    source = Image.open(
-        BytesIO(page.request.get(photo_url, params={"colour": colour} if colour else {}).body())
-    ).convert("RGB")
+    source = Image.open(BytesIO(page.request.get(photo_url + (colour or "")).body())).convert("RGB")
     artwork_difference = ImageChops.difference(image.convert("RGB"), source)
     assert artwork_difference.point(lambda v: 255 if v > 30 else 0).getbbox() is not None
 
@@ -555,9 +530,7 @@ class BrushUi:
         self.dock.get_by_role("slider", name="Brush size").fill(str(diameter))
 
     def saving(self):
-        return self.page.expect_response(
-            lambda r: r.url.endswith("/config") and r.request.method == "PUT" and r.status == 200
-        )
+        return self.page.expect_response(is_config_save)
 
     def saved_mask(self):
         return Image.open(BytesIO(self.page.request.get(self.mask_url).body())).convert("L")

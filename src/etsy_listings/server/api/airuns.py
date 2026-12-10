@@ -7,36 +7,23 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry, Conflict
-from etsy_listings.core.application.refusals import (
-    AiNotReadyError,
-    ListingDeployingError,
-    ListingDraftingInBatchError,
-)
-from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import Refusal, RunConflict, refusals, run_conflict
 from etsy_listings.server.api.schemas import (
     AiRunDetail,
-    AiRunRefusal,
     AiRunSummary,
     CreateAiRunRequest,
+    from_object,
 )
 from etsy_listings.server.api.sse import event_stream
 
 router = APIRouter(prefix="/api/ai/runs", tags=["ai-runs"])
 
-BATCH_PENDING = "batch_pending"
-"""The refusal's ``reason`` while batch work owns the listing, a code
-the editor words itself rather than a sentence."""
-
-DEPLOYING = "deploying"
-"""The refusal's ``reason`` while a UI plan or apply holds the listing
-: deploying takes precedence over AI."""
-
 """One SSE poll's longest block, as in ``server/api/runs.py``."""
 
 
 def _ai(request: Request) -> AiCoordinator:
-    ai: AiCoordinator = request.app.state.ai
-    return ai
+    return app_state.services(request).ai
 
 
 def _registry(request: Request) -> AiRunRegistry:
@@ -51,22 +38,7 @@ def _run(request: Request, run_id: str) -> AiRun:
 
 
 def _summary(request: Request, run: AiRun) -> AiRunSummary:
-    return AiRunSummary(
-        id=run.id,
-        listing=run.listing,
-        draft_brief=run.draft_brief,
-        origin=run.origin,
-        phase=run.phase,
-        steps=run.steps,
-        created_at=run.created_at,
-        started_at=run.started_at,
-        finished_at=run.finished_at,
-        waiting_for_backup=_ai(request).waiting_for_backup(run),
-    )
-
-
-def _refused(refusal: AiRunRefusal) -> JSONResponse:
-    return JSONResponse(status_code=409, content=refusal.model_dump())
+    return from_object(AiRunSummary, run, waiting_for_backup=_ai(request).waiting_for_backup(run))
 
 
 @router.post(
@@ -76,23 +48,17 @@ def _refused(refusal: AiRunRefusal) -> JSONResponse:
     responses={
         **refusals({404: "No such listing"}),
         409: {
-            "model": AiRunRefusal,
+            "model": RunConflict | Refusal,
             "description": "The active run to reattach to, or the readiness rule that failed",
         },
     },
 )
 def create_ai_run(request: Request, body: CreateAiRunRequest) -> AiRunSummary | JSONResponse:
     """Start a run for a saved listing."""
-    try:
-        run = _ai(request).start_run(body.listing, draft_brief=body.draft_brief)
-    except ListingDeployingError:
-        return _refused(AiRunRefusal(reason=DEPLOYING))
-    except ListingDraftingInBatchError:
-        return _refused(AiRunRefusal(reason=BATCH_PENDING))
-    except AiNotReadyError as exc:
-        return _refused(AiRunRefusal(reason=exc.reason))
+    # A readiness refusal (deploying, drafting in a batch, not ready) is a 409 with its message.
+    run = _ai(request).start_run(body.listing, draft_brief=body.draft_brief)
     if isinstance(run, Conflict):
-        return _refused(AiRunRefusal(active_run=run.active_run))
+        return run_conflict(run.active_run, "An AI run is already running for this listing.")
     return _summary(request, run)
 
 

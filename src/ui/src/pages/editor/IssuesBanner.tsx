@@ -71,13 +71,13 @@ export function IssuesBanner({
 
   return (
     <div className="issues">
-      <div className="issues__head">
-        <span className="issues__summary issues__summary--warn">{summarise(visible, subject)}</span>
-        <span className="issues__when">{when}</span>
+      <div className="flex items-baseline gap-2 flex-wrap mb-[3px] phone:items-center phone:flex-nowrap phone:mb-0">
+        <span className="issues__summary text-accent-2-700">{summarise(visible, subject)}</span>
+        <span className="ml-auto text-2xs text-ink-faint phone:hidden">{when}</span>
         {phone && (
           <button
             type="button"
-            className="issues__toggle"
+            className="flex-none min-h-[36px] my-[-6px] mr-0 ml-auto px-2 py-0 [border:none] [background:none] font-body text-md font-bold text-accent-700 cursor-pointer aria-expanded:mb-1"
             aria-expanded={!folded}
             onClick={() => setUnfolded(folded)}
           >
@@ -87,15 +87,20 @@ export function IssuesBanner({
       </div>
       {(folded ? [] : visible).map((issue, index) => (
         <div key={`${issue.tab}-${issue.where}-${index}`} className="issue issue--warn">
-          <span className="issue__icon" aria-hidden="true">
+          <span
+            className="flex-none size-[15px] mt-[1px] [&_svg]:size-[15px] [.issue--warn_&]:text-accent-2-700"
+            aria-hidden="true"
+          >
             <WarnIcon />
           </span>
-          <span className="issue__body">
-            <span className="issue__text">{issue.message}</span>
-            <span className="issue__where">
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm">{issue.message}</span>
+            <span className="block text-2xs text-ink-faint">
               {issue.where}
               {issue.severity === "block" && subject === "listing" && (
-                <span className="issue__deploy">Prevents deploying</span>
+                <span className="ml-[8px] py-[1px] px-[6px] rounded-pill [background:color-mix(in_srgb,_var(--color-warning)_30%,_transparent)] text-warning-ink font-semibold">
+                  Prevents deploying
+                </span>
               )}
             </span>
           </span>
@@ -127,7 +132,7 @@ function RowAction({
     return (
       <button
         type="button"
-        className="issue__fix"
+        className="btn-link issue__fix text-xs font-bold phone:min-h-[36px]"
         aria-label={`Remove ${issue.where}`}
         onClick={() => onRemovePosition(target.template, target.placement)}
       >
@@ -135,11 +140,14 @@ function RowAction({
       </button>
     );
   }
-  if (issue.tab === activeTab) return <span className="issue__fix issue__fix--here">Below</span>;
+  if (issue.tab === activeTab)
+    return (
+      <span className="issue__fix text-xs font-bold text-ink-faint phone:min-h-[36px]">Below</span>
+    );
   return (
     <button
       type="button"
-      className="issue__fix"
+      className="btn-link issue__fix text-xs font-bold phone:min-h-[36px]"
       aria-label={`Fix: ${issue.message}`}
       onClick={() => onJumpTo(issue.tab)}
     >

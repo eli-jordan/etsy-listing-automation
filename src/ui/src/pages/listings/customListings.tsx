@@ -1,11 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import { KIND_LABELS, KINDS, type Kind, type OrderCount } from "./listingKinds";
-import "./customListings.css";
+import { Segmented } from "../../components/ui/Segmented";
 
 /** interactions, *Listings page*: the Custom tag, the orders link and the Kind filter. */
 
 export function CustomTag() {
-  return <span className="tag tag-accent cls-kind">Custom</span>;
+  return <span className="tag tag-accent ml-1">Custom</span>;
 }
 
 export function KindFilter({ value, onChange }: { value: Kind; onChange: (kind: Kind) => void }) {
@@ -38,25 +38,27 @@ export function PhoneKindSwitch({
   onChange: (kind: Kind) => void;
 }) {
   return (
-    <div className="seg cls-kind-switch" role="radiogroup" aria-label="Kind">
-      {KINDS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="radio"
-          aria-checked={value === k}
-          className={value === k ? "seg-opt seg-opt--on" : "seg-opt"}
-          onClick={() => onChange(k)}
-        >
-          {PHONE_KIND_LABELS[k]}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Kind"
+      className="self-start"
+      value={value}
+      options={KINDS.map((k) => ({ value: k, label: PHONE_KIND_LABELS[k] }))}
+      onChange={onChange}
+    />
   );
 }
 
-/** "4 orders · 2 need you", opening Custom orders on that listing. */
-export function OrdersLink({ listing, count }: { listing: string; count: OrderCount | undefined }) {
+/** "4 orders · 2 need you", opening Custom orders on that listing; `className` fits it to the
+ * table cell or the phone row it sits in. */
+export function OrdersLink({
+  listing,
+  count,
+  className,
+}: {
+  listing: string;
+  count: OrderCount | undefined;
+  className: string;
+}) {
   const navigate = useNavigate();
   if (count === undefined || count.open === 0) return null;
   const orders = `${count.open} ${count.open === 1 ? "order" : "orders"}`;
@@ -64,12 +66,16 @@ export function OrdersLink({ listing, count }: { listing: string; count: OrderCo
   return (
     <button
       type="button"
-      className="btn btn-ghost cls-orders"
+      className={`btn btn-ghost text-md font-semibold text-accent-700 ${className}`}
       aria-label={needs === null ? orders : `${orders} · ${needs}`}
       onClick={() => navigate(`/orders?${new URLSearchParams({ listing }).toString()}`)}
     >
       {orders}
-      {needs !== null && <span className="cls-orders__needs">{needs}</span>}
+      {needs !== null && (
+        <span className="rounded-pill bg-accent px-[7px] font-body text-xs leading-[18px] font-bold text-bg">
+          {needs}
+        </span>
+      )}
     </button>
   );
 }

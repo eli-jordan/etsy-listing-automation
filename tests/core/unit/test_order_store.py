@@ -12,11 +12,10 @@ from __future__ import annotations
 import json
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.application.conversation_migration import follow_ups_dir
+from etsy_listings.core.application.orders.retention import OLD_FOLLOW_UPS_DIR
 from etsy_listings.core.follow_ups.model import FollowUp, Item, SentOrSkipped
 from etsy_listings.core.orders import (
     CustomPart,
@@ -28,18 +27,14 @@ from etsy_listings.core.orders import (
     Variant,
     new_event,
 )
-from etsy_listings.core.orders.runs import load_run, new_run, run_dir
+from etsy_listings.core.orders.runs import load_run, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.follow_ups import FollowUps
+from tests.support.orders import order_run
 
 ORDERED = datetime(2026, 12, 1, 14, 12, tzinfo=UTC)
 RECEIPT = 4271093384
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture
@@ -203,11 +198,11 @@ def test_a_folder_a_crash_left_without_its_snapshot_is_created_again(
 
 def test_a_run_id_is_never_reused_when_an_earlier_record_is_unreadable(store: OrderStore) -> None:
     _placed(store)
-    first = new_run(store.workspace, RECEIPT, job="generate", notes="", at=ORDERED)
-    second = new_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
+    first = order_run(store.workspace, RECEIPT, job="generate", notes="", at=ORDERED)
+    second = order_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
     (run_dir(store.workspace, first) / "run.json").write_bytes(b"{torn")
 
-    third = new_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
+    third = order_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
 
     assert third.id == f"{RECEIPT}-3"
     assert load_run(store.workspace, second.id).job == "edit"
@@ -243,7 +238,7 @@ def test_a_regular_order_is_an_order_with_no_custom_part(
     assert written["schema"] == 2
     assert written["custom"] is None
     assert written["shipped_at"] is not None
-    assert not follow_ups_dir(workspace).exists()
+    assert not (workspace.root / OLD_FOLLOW_UPS_DIR).exists()
     assert store.load_custom(4269902218) is None
     assert [order.receipt for order in store.all_custom()] == [RECEIPT]
     assert [order.receipt for order in store.all()] == [4269902218, RECEIPT]

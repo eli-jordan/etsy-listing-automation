@@ -6,20 +6,19 @@ import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useRef, useState, type ReactNode } from "react";
+import { client } from "../../api/client";
 import {
-  finishDesignRun,
-  makeExtraRevision,
-  printAnyway,
-  retryOrder,
-  startPrintFileRun,
+  orderPath,
   supplyPrintFile,
   type NextAction,
-  type OrderPage,
+  type CustomOrderPage,
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
+import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Does = NextAction["does"];
 
@@ -83,14 +82,20 @@ export function NextCard({
   onTool,
   phone = false,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   act: OrderActions;
   refusal: string;
   onTool?: OpenTool;
   phone?: boolean;
 }) {
-  const { order } = page;
-  const { title, body, primary, secondary, make_anyway: makeAnyway } = page.presentation.next;
+  const { order } = page.custom;
+  const {
+    title,
+    body,
+    primary,
+    secondary,
+    make_anyway: makeAnyway,
+  } = page.custom.presentation.next;
   // Kept with the card it was opened from, like the hand-off note below.
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
   // The card it was handed over on: a live update to another card drops the note.
@@ -102,14 +107,18 @@ export function NextCard({
   function retry() {
     if (retrying) return;
     setRetrying(true);
-    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
+    void act(() => client.POST("/api/orders/{receipt}/retry", orderPath(order.receipt))).finally(
+      () => setRetrying(false),
+    );
   }
 
   const [making, setMaking] = useState(false);
   function makeIt() {
     if (making) return;
     setMaking(true);
-    void act(() => makeExtraRevision(order.receipt)).finally(() => setMaking(false));
+    void act(() =>
+      client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
+    ).finally(() => setMaking(false));
   }
 
   function press({ does, message, url }: NextAction) {
@@ -123,14 +132,14 @@ export function NextCard({
 
   const note = opened?.on === title && OPENED[opened.does];
   return (
-    <section className="ox-next" aria-label="Next step">
+    <section className={`ox-next ${NEXT}`} aria-label="Next step">
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">{title}</h2>
-        <p className="ox-next__body">{body}</p>
+        <span className="eyebrow text-accent-700">Next</span>
+        <h2 className={NEXT_TITLE}>{title}</h2>
+        <p className={NEXT_BODY}>{body}</p>
       </div>
       {(primary || secondary.length > 0 || makeAnyway) && (
-        <div className="ox-next__actions">
+        <div className={NEXT_ACTIONS}>
           {primary && (
             <PrimaryAction
               action={primary}
@@ -159,46 +168,42 @@ export function NextCard({
         </div>
       )}
       {fromComputer && !handedOver && (
-        <p className="ox-next__phone-note">
+        <p className="m-0 text-sm text-ink-muted">
           Sending goes through the Etsy extension in Chrome, so it happens on your computer.
         </p>
       )}
       {fromComputer && handedOver && (
-        <p className="ox-done">
+        <p className={DONE}>
           <CheckIcon weight="bold" aria-hidden="true" />{" "}
           {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
         </p>
       )}
       {note && (
-        <p className="ox-done">
+        <p className={DONE}>
           <CheckIcon weight="bold" aria-hidden="true" /> {note}
         </p>
       )}
       <AgentSession page={page} />
       <ResumedRuns page={page} act={act} />
-      {page.presentation.next.print_file && (
+      {page.custom.presentation.next.print_file && (
         <PrintFileFixes
           page={page}
           act={act}
-          problems={page.presentation.next.print_file.problems}
+          problems={page.custom.presentation.next.print_file.problems}
         />
       )}
-      {refusal && (
-        <p className="ox-refused" role="alert">
-          {refusal}
-        </p>
-      )}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }
 
 /** The order's one T3 thread, once its first agent job started it: every job goes into it,
  * and the seller asks the agent there for anything else. */
-function AgentSession({ page }: { page: OrderPage }) {
-  const link = page.thread?.link;
+function AgentSession({ page }: { page: CustomOrderPage }) {
+  const link = page.custom.thread?.link;
   if (!link) return null;
   return (
-    <div className="ox-next__actions" aria-label="Design agent">
+    <div className={NEXT_ACTIONS} aria-label="Design agent">
       <a
         className="btn btn-secondary"
         href={link}
@@ -215,17 +220,21 @@ function AgentSession({ page }: { page: OrderPage }) {
 
 /** A run that stopped to ask, then carried on in its T3 thread once the seller answered
  * there: its versions count only once the seller finishes it here. */
-function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
+function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
   const [finishing, setFinishing] = useState<string | null>(null);
-  const resumed = page.runs.filter((run) => run.state === "asking" && run.resumed_at);
+  const resumed = page.custom.runs.filter((run) => run.state === "asking" && run.resumed_at);
   const finish = (run: string) => {
     if (finishing !== null) return;
     setFinishing(run);
-    void act(() => finishDesignRun(page.order.receipt, run)).finally(() => setFinishing(null));
+    void act(() =>
+      client.POST("/api/orders/{receipt}/runs/{run}/finish", {
+        params: { path: { receipt: page.receipt, run } },
+      }),
+    ).finally(() => setFinishing(null));
   };
   return resumed.map((run) => (
-    <div key={run.id} className="ox-next__actions">
-      <p className="ox-next__body">
+    <div key={run.id} className={NEXT_ACTIONS}>
+      <p className={NEXT_BODY}>
         The design agent asked a question in its T3 thread and carried on after your answer. Finish
         the run to use what it saved.
       </p>
@@ -248,11 +257,11 @@ function PrintFileFixes({
   act,
   problems,
 }: {
-  page: OrderPage;
+  page: CustomOrderPage;
   act: OrderActions;
   problems: string[];
 }) {
-  const receipt = page.order.receipt;
+  const receipt = page.receipt;
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -264,11 +273,11 @@ function PrintFileFixes({
   const supply = (file: File | undefined) => {
     if (file) run(() => supplyPrintFile(receipt, file));
   };
-  const fixing = page.runs.some(
+  const fixing = page.custom.runs.some(
     (r) => r.job === "print-file" && ["queued", "running", "asking"].includes(r.state),
   );
   return (
-    <div className="ox-next__actions" aria-label="Fix the print file">
+    <div className={NEXT_ACTIONS} aria-label="Fix the print file">
       <input
         ref={picker}
         type="file"
@@ -292,7 +301,9 @@ function PrintFileFixes({
         type="button"
         className="btn btn-secondary"
         disabled={busy || fixing}
-        onClick={() => run(() => startPrintFileRun(receipt))}
+        onClick={() =>
+          run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
+        }
         title="Sends a job into the order's T3 thread to make a print file that passes"
       >
         {fixing ? "Agent fixing the print file…" : "Fix with an agent"}
@@ -314,7 +325,7 @@ function PrintFileFixes({
           details="The file goes to Printify as it is, with the checks it failed:"
           onConfirm={() => {
             setConfirming(false);
-            run(() => printAnyway(receipt));
+            run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
           }}
           onCancel={() => setConfirming(false)}
         >

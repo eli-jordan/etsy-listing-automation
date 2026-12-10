@@ -13,17 +13,15 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.backup_repository import (
-    BackupOffError,
-    PasswordTooShortError,
-    RepositoryNotEmptyError,
     ResticNotInstalledError,
     backup_status,
     configured_backup,
     create_repository,
 )
-from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import WrongPasswordError
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR, MissingCredentialError
+from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -37,15 +35,7 @@ def _restic() -> InMemoryRestic:
     return InMemoryRestic(lambda: NOW)
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
-    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.usefixtures("no_ambient_backup")
 
 
 @pytest.fixture
@@ -79,7 +69,7 @@ def _create(
 def test_without_a_backup_block_there_is_nothing_to_create(
     workspace: Workspace, binaries: ResticBinaries
 ) -> None:
-    with pytest.raises(BackupOffError, match="backup:"):
+    with pytest.raises(ConflictError, match="backup:"):
         configured_backup(workspace, binaries=binaries, restic=_restic())
 
 
@@ -103,7 +93,7 @@ def test_creating_initialises_without_storing_the_password(
 def test_a_short_password_is_refused_before_anything_is_written(
     workspace: Workspace, repository: Path, binaries: ResticBinaries
 ) -> None:
-    with pytest.raises(PasswordTooShortError, match="12"):
+    with pytest.raises(RefusedError, match="12"):
         _create(workspace, binaries, _restic(), "eleven-char")
 
     assert not (workspace.root / layout.ENV_FILE).exists()
@@ -115,7 +105,7 @@ def test_a_folder_holding_files_is_refused(
     repository.mkdir()
     (repository / "holiday.jpg").write_bytes(b"\xff\xd8")
 
-    with pytest.raises(RepositoryNotEmptyError, match=str(repository).replace("\\", "\\\\")):
+    with pytest.raises(ConflictError, match=str(repository).replace("\\", "\\\\")):
         _create(workspace, binaries, _restic())
 
     assert not (workspace.root / layout.ENV_FILE).exists()

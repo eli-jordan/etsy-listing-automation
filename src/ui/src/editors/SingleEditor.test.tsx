@@ -1,9 +1,10 @@
 import type { PhotoWarpTemplate } from "../types";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../api/calibrator";
 import type { SingleTemplate } from "../types";
 import { SingleEditor } from "./SingleEditor";
+import { PHOTO_WARP } from "../test/marigold";
+import { calibratorServer } from "../test/calibratorServer";
 
 const SPACE: [number, number] = [400, 200];
 
@@ -17,26 +18,20 @@ const CONFIG: PhotoWarpTemplate<SingleTemplate> = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 afterEach(() => vi.restoreAllMocks());
 
+let server: ReturnType<typeof calibratorServer>;
+
 beforeEach(() => {
-  // The inspector now carries the test-design picker, which fetches the
-  // library on mount. Stubbed so these tests stay about the editor.
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
+  // The editor fetches its previews, and the test-design picker the library.
+  server = calibratorServer();
 });
 
 describe("SingleEditor", () => {
   it("fetches a preview with no colour selector and renders the box editor", async () => {
-    const spy = vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     render(
       <SingleEditor
         templateName="lifestyle-01"
@@ -49,21 +44,18 @@ describe("SingleEditor", () => {
     );
 
     await waitFor(() =>
-      expect(spy).toHaveBeenCalledWith(
-        "lifestyle-01",
+      expect(server.previews("editor")).toEqual([
         {
           bounding_box: CONFIG.bounding_box,
           renderer: CONFIG.renderer,
+          design: "bundled-grid",
         },
-        "bundled-grid",
-        "editor",
-      ),
+      ]),
     );
     await screen.findByAltText("Rendered preview");
   });
 
   it("retains the saved colour without a garment colour field", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     const onChange = vi.fn();
     render(
       <SingleEditor
@@ -84,7 +76,6 @@ describe("SingleEditor", () => {
   /** One box, always selected: without this there was no way to get the
    * outline and its four handles off the artwork being judged. */
   it("hiding the placement outline leaves the render with no chrome", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     const { container } = render(
       <SingleEditor
         templateName="lifestyle-01"

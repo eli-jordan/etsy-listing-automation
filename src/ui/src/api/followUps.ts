@@ -1,4 +1,5 @@
-import { api, detailMessage } from "./client";
+import { client, dataOf, type Widened, withTuples } from "./client";
+import type { OrderPage } from "./orders";
 import type { components } from "./schema";
 
 export type FollowUpRow = components["schemas"]["FollowUpRow"];
@@ -9,97 +10,42 @@ export type FollowUpPreview = components["schemas"]["MessagePreview"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
 export type Reading = NonNullable<FollowUpReply["reading"]>;
 
-export class FollowUpsApiError extends Error {}
-
-/** The order's follow-ups; `null` when the app doesn't follow it up. */
-export async function getFollowUp(receipt: number): Promise<FollowUpRow | null> {
-  const { data, error, response } = await api.GET("/api/follow-ups/{receipt}", {
-    params: { path: { receipt } },
-  });
-  if (response.status === 404) return null;
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The follow-ups could not be loaded."));
-  return data;
-}
-
-export async function getFollowUpMessages(): Promise<FollowUpMessages> {
-  const { data, error } = await api.GET("/api/follow-ups/messages");
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The messages could not be loaded."));
-  return data;
+export function getFollowUpMessages(): Promise<FollowUpMessages> {
+  return dataOf(client.GET("/api/follow-ups/messages"));
 }
 
 /** `text` filled for a sample order, by the rule drafts use; refused (thrown) on a placeholder
  * no follow-up fills. */
-export async function previewFollowUpMessage(text: string): Promise<FollowUpPreview> {
-  const { data, error } = await api.POST("/api/follow-ups/messages/preview", { body: { text } });
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "Could not preview the message"));
-  return data;
+export function previewFollowUpMessage(text: string): Promise<FollowUpPreview> {
+  return dataOf(client.POST("/api/follow-ups/messages/preview", { body: { text } }));
 }
+
+/** The follow-up actions answer with the order page (ADR-0074). */
+const page = async (call: Promise<{ data?: Widened<OrderPage> }>) =>
+  withTuples<OrderPage>(await dataOf(call));
+
+const order = (receipt: number) => ({ params: { path: { receipt } } });
 
 type KindAction =
   | "/api/follow-ups/{receipt}/sent"
   | "/api/follow-ups/{receipt}/skip"
   | "/api/follow-ups/{receipt}/unskip";
 
-async function withKind(route: KindAction, receipt: number, kind: FollowUpKind, fallback: string) {
-  const { data, error } = await api.POST(route, {
-    params: { path: { receipt } },
-    body: { kind },
-  });
-  if (error || !data) throw new FollowUpsApiError(detailMessage(error, fallback));
-  return data;
+const withKind = (route: KindAction) => (receipt: number, kind: FollowUpKind) =>
+  page(client.POST(route, { ...order(receipt), body: { kind } }));
+
+export const markSent = withKind("/api/follow-ups/{receipt}/sent");
+export const skipMessage = withKind("/api/follow-ups/{receipt}/skip");
+export const unskipMessage = withKind("/api/follow-ups/{receipt}/unskip");
+
+export function prepareReviewRequest(receipt: number): Promise<OrderPage> {
+  return page(client.POST("/api/follow-ups/{receipt}/prepare-review-request", order(receipt)));
 }
 
-export const markSent = (receipt: number, kind: FollowUpKind) =>
-  withKind("/api/follow-ups/{receipt}/sent", receipt, kind, "It wasn't marked as sent.");
-
-export const skipMessage = (receipt: number, kind: FollowUpKind) =>
-  withKind("/api/follow-ups/{receipt}/skip", receipt, kind, "It wasn't skipped.");
-
-export const unskipMessage = (receipt: number, kind: FollowUpKind) =>
-  withKind("/api/follow-ups/{receipt}/unskip", receipt, kind, "The skip wasn't undone.");
-
-export async function prepareReviewRequest(receipt: number): Promise<FollowUpRow> {
-  const { data, error } = await api.POST("/api/follow-ups/{receipt}/prepare-review-request", {
-    params: { path: { receipt } },
-  });
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The review request couldn't be prepared."));
-  return data;
-}
-
-export async function readAs(receipt: number, reading: Reading): Promise<FollowUpRow> {
-  const { data, error } = await api.POST("/api/follow-ups/{receipt}/reading", {
-    params: { path: { receipt } },
-    body: { reading },
-  });
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The reading wasn't saved."));
-  return data;
+export function readAs(receipt: number, reading: Reading): Promise<OrderPage> {
+  return page(
+    client.POST("/api/follow-ups/{receipt}/reading", { ...order(receipt), body: { reading } }),
+  );
 }
 
 export type FollowUpTemplate = FollowUpMessages["templates"][number];
-export type FollowUpFile = FollowUpMessages["files"][number];
-
-/** A follow-up file's text, its front matter kept. */
-export async function saveFollowUpFile(
-  ref: string,
-  text: string,
-  revision: string,
-): Promise<FollowUpFile> {
-  const { data, error } = await api.PUT("/api/follow-ups/files", {
-    body: { ref, text, revision },
-  });
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The message wasn't saved."));
-  return data;
-}
-
-/** A new common-copy file for the message, holding `text`. */
-export async function createFollowUpFile(kind: FollowUpKind, text: string): Promise<FollowUpFile> {
-  const { data, error } = await api.POST("/api/follow-ups/files", { body: { kind, text } });
-  if (error || !data) throw new FollowUpsApiError(detailMessage(error, "The file wasn't made."));
-  return data;
-}

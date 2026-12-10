@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 from PIL import Image
 
 from etsy_listings.core.clients.printify.fakes import FakeCatalogClient, FakePrintifyClient
@@ -64,8 +65,6 @@ def _ctx(root: Path, **overrides: object) -> RunContext:
 def test_local_render_refusals_preserve_the_rest_of_the_batch(
     workspace_root: Path, problem: str
 ) -> None:
-    import yaml
-
     copy_listing(workspace_root, "broken")
     path = workspace_root / "listings/broken/listing.yaml"
     document = yaml.safe_load(path.read_text(encoding="utf-8"))

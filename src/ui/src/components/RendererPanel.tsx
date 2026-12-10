@@ -1,10 +1,16 @@
+import { PANEL_HEADING, REALISM } from "./calibratorUi";
+
+const PROGRESS = "flex gap-2 border-y border-y-divider py-2";
 import { PreparationProgress } from "./PreparationProgress";
 import { preparationLabel, marigoldMapsReady } from "./preparationLabel";
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { getRuntime, type Preparation, type Runtime } from "../api/preparation";
+import type { Preparation, Runtime } from "../api/preparation";
+import { $api, apiQuery } from "../api/client";
+import { useData } from "../shell/query";
 import type { Renderer } from "../types";
 import { mapStatusClass, preparationAction, prepareButtonLabel } from "./preparationPresentation";
+import { Spinner } from "./ui/Spinner";
+import { ErrorText } from "./ui/ErrorText";
 export function RendererPanel({
   settings,
   renderer,
@@ -24,22 +30,12 @@ export function RendererPanel({
   pending: boolean;
   error: string;
 }) {
-  const [runtime, setRuntime] = useState<Runtime | null>(null);
-  const [runtimeError, setRuntimeError] = useState("");
-  useEffect(() => {
-    if (renderer.type !== "marigold") return;
-    let active = true;
-    getRuntime()
-      .then((value) => {
-        if (active) setRuntime(value);
-      })
-      .catch((e) => {
-        if (active) setRuntimeError(e instanceof Error ? e.message : "Could not check runtime");
-      });
-    return () => {
-      active = false;
-    };
-  }, [renderer.type]);
+  const runtimeRead = useData({
+    ...apiQuery($api.queryOptions("get", "/api/marigold/runtime")),
+    enabled: renderer.type === "marigold",
+  });
+  const runtime = runtimeRead.data ?? null;
+  const runtimeError = runtimeRead.error?.message ?? "";
   const job = preparation?.active_job;
   // A CPU rebuild reuses saved predictions and takes seconds, so it gets a
   // spinner where the stages go -- not the GPU run's steps, timer and Cancel.
@@ -48,8 +44,8 @@ export function RendererPanel({
   const recovery = preparation?.maps.reason === "photo_changed";
   const action = preparationAction(preparation);
   return (
-    <section className="realism mg-preparation">
-      <h3 className="realism__heading">Renderer</h3>
+    <section className={`mg-preparation ${REALISM} [&_select]:w-full`}>
+      <h3 className={PANEL_HEADING}>Renderer</h3>
       <select
         id="template-renderer"
         aria-label="Renderer"
@@ -61,24 +57,24 @@ export function RendererPanel({
       </select>
       {renderer.type === "marigold" && (
         <>
-          <div className="mg-row">
+          <div className="flex items-center justify-between gap-2 text-sm">
             <strong>Template maps</strong>
-            <span className={`tag mg-status${mapStatusClass(label)}`}>{label}</span>
+            <span className={mapStatusClass(label)}>{label}</span>
           </div>
           {!job && preparation?.maps.state === "out_of_date" && preparation.maps.reason && (
-            <p className="mg-help">{preparation.maps.message}</p>
+            <p className="hint m-0">{preparation.maps.message}</p>
           )}
           {rebuilding && (
-            <div className="mg-progress mg-rebuild" role="status">
-              <span className="dv-spinner" aria-hidden="true" />
+            <div className={`${PROGRESS} flex-row items-center text-sm`} role="status">
+              <Spinner />
               Rebuilding maps
             </div>
           )}
           {!rebuilding && job && (
-            <div className="mg-progress">
+            <div className={`${PROGRESS} flex-col`}>
               <PreparationProgress job={job} />
               <button
-                className="btn btn-secondary mg-wide"
+                className="btn btn-secondary w-full"
                 disabled={pending || job.phase === "cancelling"}
                 onClick={onCancel}
               >
@@ -90,7 +86,7 @@ export function RendererPanel({
             <button
               type="button"
               className={
-                "btn mg-wide " +
+                "btn w-full " +
                 (action === "prepare_again" && !recovery ? "btn-secondary" : "btn-primary")
               }
               disabled={pending || !preparation || !runtime?.available}
@@ -100,12 +96,10 @@ export function RendererPanel({
             </button>
           )}
           {(preparation?.latest_job?.error || error) && (
-            <p role="alert" className="mg-error">
-              {error || preparation?.latest_job?.error}
-            </p>
+            <ErrorText>{error || preparation?.latest_job?.error}</ErrorText>
           )}
           {(!runtime?.available || runtimeError) && (
-            <p className="mg-help" role="status">
+            <p className="hint m-0" role="status">
               {runtimeError || runtime?.problem || "Checking Marigold runtime…"}
             </p>
           )}
@@ -114,15 +108,17 @@ export function RendererPanel({
             preparation.prepared_engine &&
             runtime?.engine_version &&
             preparation.prepared_engine !== runtime.engine_version && (
-              <p className="mg-help">
+              <p className="hint m-0">
                 These maps were prepared with {preparation.prepared_engine}. They remain usable.
                 Prepare again to use {runtime.engine_version}.
               </p>
             )}
           {job && !rebuilding && (
-            <p className="mg-help">You can close this browser. Preparation will continue.</p>
+            <p className="hint m-0">You can close this browser. Preparation will continue.</p>
           )}
-          {!job && action === "retry" && <p className="mg-help">Completed steps will be reused.</p>}
+          {!job && action === "retry" && (
+            <p className="hint m-0">Completed steps will be reused.</p>
+          )}
           {settings(runtime)}
         </>
       )}

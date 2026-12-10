@@ -1,4 +1,5 @@
-import { MARIGOLD_DEFAULTS } from "../editors/marigoldDefaults";
+import { PANEL_HEADING, REALISM, ROW, SCALE, VALUE } from "./calibratorUi";
+import { MARIGOLD_DEFAULTS } from "../editors/rendererDefaults";
 import { useState } from "react";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import type { Renderer } from "../types";
@@ -39,32 +40,36 @@ export function MarigoldRealismPanel({
   const [help, setHelp] = useState<keyof Appearance | null>(null);
   return (
     <section
-      className="realism"
+      className={REALISM}
       onKeyDown={(e) => {
         if (e.key === "Escape") setHelp(null);
       }}
     >
-      <div className="realism__head">
-        <h3 className="realism__heading">Print realism</h3>
+      <div className="flex items-baseline justify-between">
+        <h3 className={PANEL_HEADING}>Print realism</h3>
         <button
-          className="btn btn-ghost"
+          className="btn btn-ghost min-h-0 p-0 phone:px-3 phone:py-0 phone:[.app\_\_controls_&]:min-h-[44px]"
           onClick={() => onChange({ ...MARIGOLD_DEFAULTS.config.appearance })}
         >
           Reset
         </button>
       </div>
       {(Object.keys(fields) as (keyof Appearance)[]).map((key) => (
-        <div className="realism__pass" key={key}>
-          <div className="mg-field-title">
+        <div className="flex flex-col gap-1" key={key}>
+          <div className="flex items-center gap-1 [&_label]:m-0">
             <label
-              className={key === "lighting_source" ? "mg-label" : "realism__title mg-slider-label"}
+              className={
+                key === "lighting_source"
+                  ? "text-sm"
+                  : "mr-auto cursor-pointer text-sm font-semibold"
+              }
               htmlFor={`realism-${key}`}
             >
               {fields[key].label}
             </label>
             <button
               type="button"
-              className="mg-info"
+              className="btn-icon aria-expanded:bg-accent-100 aria-expanded:text-accent-800 phone:m-[-8px]"
               aria-label={`About ${fields[key].label}`}
               aria-expanded={help === key}
               aria-controls={`help-${key}`}
@@ -89,7 +94,7 @@ export function MarigoldRealismPanel({
             </select>
           ) : (
             <>
-              <div className="realism__row">
+              <div className={ROW}>
                 <input
                   id={`realism-${key}`}
                   type="range"
@@ -98,15 +103,18 @@ export function MarigoldRealismPanel({
                   value={Math.round(value[key] * 100)}
                   onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) / 100 })}
                 />
-                <span className="realism__value">{Math.round(value[key] * 100)}%</span>
+                <span className={VALUE}>{Math.round(value[key] * 100)}%</span>
               </div>
-              <p className="realism__scale">
+              <p className={SCALE}>
                 {fields[key].low} <span aria-hidden="true">—</span> {fields[key].high}
               </p>
             </>
           )}
           {help === key && (
-            <p className="mg-info-text" id={`help-${key}`}>
+            <p
+              className="m-0 rounded-sm border-l-2 border-l-accent bg-bg p-2 text-sm leading-[1.5]"
+              id={`help-${key}`}
+            >
               {fields[key].help}
             </p>
           )}

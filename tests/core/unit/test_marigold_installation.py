@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 
 from etsy_listings.core.preparation.installation import REVISIONS, NativeInstaller
 
@@ -66,8 +67,6 @@ def test_status_reuses_verified_report_and_changed_weights_invalidate_it(tmp_pat
 
 def test_same_size_damage_is_caught_by_explicit_verification_only(tmp_path):
     """The trade-off: everyday status trusts unchanged sizes and times."""
-    import os
-
     target = tmp_path / "installation"
     (target / "distribution").mkdir(parents=True)
     (target / "distribution" / "uv.lock").write_text(

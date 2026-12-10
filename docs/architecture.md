@@ -40,7 +40,7 @@ Versions here describe this checkout, not the latest vendor releases.
 | Web server | FastAPI (0.141.1), python-multipart and uvicorn; `ui` runs the application under uvicorn in the foreground and the user opens the printed URL in any browser |
 | Frontend | React/React DOM 19, React Router 7, Phosphor icons and openapi-fetch; TypeScript 5 and Vite 8 build the SPA; openapi-typescript generates `src/ui/src/api/schema.ts` from `docs/openapi.json` (ADR-0011) |
 | Development | uv/hatchling, ruff, strict mypy, Import Linter, pytest/pytest-cov, Playwright; frontend ESLint, Prettier, Vitest, Testing Library and V8 coverage; marver is a design dependency |
-| AI processes | Installed, signed-in `codex`, `claude` and `grok` CLIs, invoked behind `AiProvider`; these are external executables, not Python SDK dependencies |
+| AI processes | A running T3 Code and its `t3` CLI, invoked behind `AiProvider`: each AI task is a T3 thread on a provider and model T3 Code offers |
 
 There is no native window or GUI toolkit: the module-structure specification
 removed pywebview and the `--browser`/`--debug` flags, and that removal is the
@@ -111,7 +111,7 @@ package never drags in OpenCV, FastAPI or Typer to reach one name.
 | Module | Owns | Boundary |
 |---|---|---|
 | `cli` | Typer commands, terminal presentation of engine reports (`cli/render.py`), command options, prompts and the `auth`/`setup`/`new` wizards' question order (`cli/auth.py`, `cli/setup.py`, `cli/new.py`, with `cli/credentials.py` and `cli/pickers.py`) | Uses engine reports rather than computing a second diff; wizards call core operations for every decision and write; only `cli/ui.py` imports the server, and only `server.hosting` |
-| `server` | FastAPI routing and wire schemas (`server/api/`), the one refusal-to-status table (`REFUSAL_STATUS` in `server/api/refusal_status.py`), SSE framing (`server/api/sse.py`), reconnect and disconnect polling, request-serving caches (`imagecache`, `etsystate`, thumbnails), static SPA serving and app startup/shutdown (`server/hosting.py`, the lifespan in `server/api/app.py`) | Constructs one of each core coordinator and store per process and starts and stops them; decides no workflow rule itself |
+| `server` | FastAPI routing and wire schemas (`server/api/`), the one refusal-to-status table (`REFUSAL_STATUS` in `server/api/refusal_status.py`), SSE framing (`server/api/sse.py`), reconnect and disconnect polling, request-serving caches (`imagecache`, `etsystate`), workspace files and their thumbnails (`server/api/files.py`), static SPA serving and app startup/shutdown (`server/hosting.py`, the lifespan in `server/api/app.py`) | Constructs one of each core coordinator and store per process and starts and stops them; decides no workflow rule itself |
 | `core/application` | Operations shared by server and CLI: listing reads, edits, creation, rename/delete and pricing plans; the wizards' reusable operations (credentials, workspace setup, shop discovery, garment profiles); mockup-template calibration and preview scenes; listing-template library; batch staging and workflow; deployment runs (`deploy/`); AI runs, batch AI queue, readiness and proposals (`ai/`); host-supplied seams (`dependencies.py`) and typed refusals (`refusals.py`) | Owns the records that follow a listing or listing template, and holds a listing template's lock around each of its check-then-writes; listing documents and listing-keyed files are edited only through `core/workspace/listing_documents.py` and `core/listing_artifacts.py`; answers with results or typed refusals, never status codes or terminal text; constructing a coordinator starts no thread; takes decoded images and upload streams, never request objects or caches |
 | `core/engine` | Stage protocol, comparison, lockfile, lifecycle, runs, previews and status; `stages/etsy_settings.py` resolves a listing's Etsy settings (shipping profile, return policy, production partner, section, processing profile) for the draft, listing and inventory stages | Stages return values; the engine decides execution and records progress. A setting the shop lacks refuses every asking stage with the same reason after that stage's consequence |
 | `core/workspace` | Root discovery, layout, reference resolution, file loading, atomic writes, in-place YAML edits (ADR-0055), video probes, Cygwin path translation and request facts; `locks.py`, the process-wide keyed locks for listings, mockup templates and listing templates; `listing_documents.py` is the one reader and writer of `listing.yaml` and takes each listing's lock | Owns workspace layout and containment; callers may do I/O on paths it supplies, except `listing.yaml`, which every writer edits through `ListingDocuments` |
@@ -222,10 +222,8 @@ Local commands are reached through one injected host, `core/ai/host.py`.
 `CommandHost` finds a command (`which`) and runs it to completion (`run`);
 `CliHost` adds `run_managed`, the process-tree owner in `ai/process.py`.
 `LOCAL_CLI_HOST` is the machine itself, through `shutil.which`,
-`subprocess.run` and `run_managed`, adding no policy of its own. The Codex,
-Claude and Grok adapters take it as their `host` field, `default_ai_providers`
-passes one through to every adapter it builds, and `ModelDiscovery` takes one
-at construction. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
+`subprocess.run` and `run_managed`, adding no policy of its own. `t3_providers`
+passes one to the `T3Client` every AI task waits through. `cli/prompts.py` wraps a `CommandHost` in a `PromptHost`
 with the rest of what choosing a backend asks: whether this is Windows,
 whether prompt_toolkit can draw, and how a plain line is read. Its two-step
 fzf lookup (`shutil.which`, then cygwin's `sh.exe` beside `cygpath`) asks
@@ -600,43 +598,39 @@ buffering, retention and the blocking `wait_for_events`; `server/api/runs.py`
 and `server/api/airuns.py` translate requests into commands, frame events as
 SSE, honour `Last-Event-ID` replay and poll for disconnects. Closing an SSE
 connection never cancels work. AI runs have their own registry and thread per
-run, with cancellation propagated to provider subprocess trees. Both registries
+run; cancelling one kills the waiting `t3` process tree and discards the answer,
+while the T3 turn itself may still finish in T3 Code (`t3` cannot interrupt one). Both registries
 live in memory and are lost on process restart; listing state, cached
 proposals and batch records persist on disk. There is no run-history recorder.
 
 The AI runner optionally drafts an empty brief, extracts three buyer queries,
 researches comparable Etsy listings, then generates and validates a proposal.
-`settings.yaml`'s ordered `ai.providers` configures enabled providers and each
-provider's model and effort for all tasks (ADR-0056). Missing AI settings use
-Codex, Claude, Grok and account defaults; omitted providers are off. The factory
-captures adapters before scheduling a run, so edits affect subsequent runs and
-readiness checks, while repairs and fallback keep their captured preferences.
-Availability or rejected saved model/effort permits fallback. There is
-one same-provider repair for invalid output. Time limits come from
+`settings.yaml`'s ordered `ai.providers` lists T3 entries for all tasks (ADR-0056):
+each holds a T3 provider instance id (`name`), `enabled`, a `model` and the model
+`options` passed as `--option` (*AI tasks in T3 Code* below). Missing AI settings use
+Codex, Claude and Grok at their default models; omitted providers are off. The factory captures entries
+before scheduling a run, so edits affect subsequent runs and readiness checks,
+while repairs and fallback keep their captured preferences. A turn that fails,
+stops to ask, or finds T3 Code stopped lets the next entry try, as does a provider
+instance T3 Code has turned off (`t3` refuses it before a thread exists, and the
+refusal is the reason the run reports). Readiness cannot see that ahead of a run: `t3`
+has no command that lists provider instances. There is one
+same-thread repair for invalid output. Time limits come from
 `settings.yaml` and are captured with the providers (ADR-0057): each provider
 tried gets a fresh step (`ai.step_limit_minutes`, default 5) that its repair
 shares, clipped to the whole run (`ai.run_limit_minutes`, default 20). One
 `RunBudget` covers a run's tasks, fallbacks and market research; the runner's
-watchdog reads the same deadline and stops the process tree. Readiness
-(`application/ai/readiness.py`) decides whether a run may start. Market
+watchdog reads the same deadline and stops the waiting `t3`. Readiness
+(`application/ai/readiness.py`) decides whether a run may start: T3 Code must be
+running and hold the workspace's T3 project (`custom_designs.design_runs.t3_project`,
+or the workspace root), the project custom-design runs use, asked once per check. Market
 search/stat caches live for seven days; the latest per-listing evidence
 snapshot is separate. Research is read-only and supplies wording evidence
 rather than new garment facts (ADR-0044). The runner may save an automatically
 drafted brief after rechecking that it is still empty; SEO suggestions enter
 the listing through the seller's acceptance workflow (ADR-0003).
 
-The server owns one advisory `ai/discovery.ModelDiscovery` instance. Construction
-starts no thread. The lifespan starts a background discovery attempt and cancels
-it on shutdown, waiting at most six seconds. Startup can serve the dashboard
-while that attempt is running. Startup, 30-minute cache expiry and explicit
-Refresh read the installed Codex/Grok model catalogs; Claude uses pinned ids.
-One refresh shares a 15-second monotonic probe budget across both CLIs and uses
-the generation adapters' managed process-tree runner, with at most five further
-seconds for cleanup. The cache lock covers state publication, never a process
-wait. Concurrent catalog reads retain successful choices with an in-progress
-status instead of queuing behind the probe. Failed discovery retains earlier
-catalog values and reports the failure. It never validates or rewrites preferences.
-The shared process owner ends remaining descendants on launcher completion,
+The process owner (`ai/process.py`) ends remaining descendants on launcher completion,
 timeout or cancellation and drains its pipe readers before returning. On
 Windows 10 or later, process creation atomically assigns an unnamed,
 non-inherited kill-on-close Job Object through `PROC_THREAD_ATTRIBUTE_JOB_LIST`;
@@ -645,42 +639,36 @@ job's active-process count within the same five-second allowance. POSIX uses
 a new session and observes exit with `waitid(WNOWAIT)`, retaining the unreaped
 leader until group termination so its PID/PGID cannot be reused. Children must
 remain in that process group on POSIX. Platform details stay inside the
-process owner; discovery and generation use the same public runner
+process owner; the waiting `t3` and Real-ESRGAN use the same public runner
 (ADR-0056, ADR-0057).
-Admin retains stale saved model/effort choices and warns without blocking runs.
-Omitted preferences pass no model/effort flags, preserving CLI account defaults.
+Admin offers a fixed model list per provider; a saved model outside it is kept, passed
+as it is, and warned about without blocking runs.
 Invalid saved settings become the coordinator's `AiNotReadyError` refusal before a
 run is registered. Listing readiness and run start report the same file/key
 detail; batch readiness carries that detail and a correction remedy while
 keeping staging. Only configuration-loading failures are adapted this way.
 
-### AI provider CLI flags
+### AI tasks in T3 Code
 
-Each adapter checks the flags it depends on against the installed CLI's
-`--help` at readiness time and reports an older CLI unready rather than
-launching it. The adapters' unit tests pin the full command line. The flags
-were checked against Claude Code 2.1.273, codex-cli 0.155.0 and Grok 1.0.41.
+`application/ai/t3_provider.py` runs each task (brief, Etsy searches, SEO copy) as one
+thread in the workspace's T3 project, titled `AI SEO: <listing> · <task>`:
+`t3 thread start <project> - --provider <p> --model <m> [--option k=v] --title <t>
+--output-schema <file> --wait --json`, with the prompt on stdin and the design image's
+absolute path appended for the agent to open (threads run in the project folder, which
+holds the flattened copy under `.cache/`). `--wait --json` prints `threadId`, `status`,
+`reply`, `error` and `output`, the object matching the schema; exit 1 is a failed run
+and 2 an agent waiting for an answer. Validation stays the app's: the one repair is
+`t3 thread send <thread> - --output-schema <file> --wait --json` carrying only the
+reasons, since the thread holds the first answer. The waiting `t3` runs under
+`run_managed`, so a timeout or Stop kills it and its `node` child.
 
-| Provider | Flag | Why |
-|---|---|---|
-| Claude | `-p`, prompt on stdin, no positional prompt | The prompt also echoes the response schema, and an argv element would risk Windows' ~32K command-line limit |
-| Claude | `--output-format json` | One envelope on stdout, `{"type": "result", "is_error": …, "result": "<final text>"}`; `is_error` is checked before `result` is trusted |
-| Claude | `--no-session-persistence` | No durable provider session |
-| Claude | `--tools Read,Grep,Glob` | The read-only guarantee: Write, Edit, NotebookEdit and Bash are never offered, whatever the permission mode |
-| Claude | `--permission-mode dontAsk`, `--permission-prompts none` | Anything that would still prompt is denied instead of hanging a non-interactive process |
-| Claude | `--json-schema <json>` | Inline only; Claude has no file form |
-| Claude | no `--add-dir`, no image flag | The child's cwd is the workspace, which `-p` reads by default; the prompt names the design's absolute path for `Read`, which opens images |
-| Codex | `exec -s read-only` | The documented read-only sandbox |
-| Codex | `--ephemeral` | No session files persisted |
-| Codex | no `-a/--ask-for-approval` | `exec` rejects the option and never asks for approval |
-| Codex | `--output-schema <file>`, `-o <file>` | The schema is a file only; the final message goes to a file rather than being scraped from stdout's transcript |
-| Codex | `-` as the prompt | The prompt goes on stdin, clear of argv-length limits |
-| Codex | `-i <image>` | The design image |
-| Grok | `--prompt-file <file>` | The prompt is too long for Windows' command line |
-| Grok | `--json-schema <json>` | Implies JSON output; the schema-valid object is `structuredOutput`, and `text` is only a rendering of it |
-| Grok | `--tools read_file,grep,list_dir` | The read-only guarantee: `--sandbox read-only` is documented for Linux and macOS only |
-| Grok | no session or image flag | Grok has neither: it writes a session under its home directory although nothing resumes one, and the prompt names the design's path for `read_file` |
-| All | `--model`, and `--effort`, `-c model_reasoning_effort=…` or `--reasoning-effort` | Passed only when set; omitted preferences keep the account defaults (ADR-0056) |
+Rows saved in the retired CLI shape (`name: codex|claude|grok`, optional `model` and
+`effort`) load as their T3 entries, and Admin's next save writes the new shape:
+`codex` stays provider `codex` (default model `gpt-6.2-sol`, effort as the
+`reasoningEffort` option), `claude` becomes `claudeAgent` (`claude-opus-5-5`, effort as
+`effort`) and `grok` becomes `cursor`, T3 Code's Grok Build (`grok-4.7`; T3 Code
+publishes no effort option for it, so a Grok effort is dropped). A saved model is kept
+as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
@@ -794,13 +782,19 @@ Prepare jobs stay queued on disk for the next start.
 ### Shop administration
 
 The SPA's `/admin` route owns Shop navigation and serializes blur saves against
-`GET` and `PATCH /api/admin/shop`. Separate `/connections` and `/lookups` reads
+`GET` and `PATCH /api/admin/shop`. Shop and Settings saves share one write contract: the
+body is a merge patch of only the fields changed, the revision goes in `If-Match`, and a
+refusal's `field_errors` are keyed by patch path (`weights.reviews`, `renewal`), so the
+page's save queue (`useSaveQueue`) tracks, supersedes and retries each leaf on its own.
+Separate `/connections` and `/lookups` reads
 build their clients through the app's `ClientFactories` (`app_state.clients`).
-`core/application/shop_settings.py` owns whole-document validation,
-configured-identity retention and the editable key set. `core/workspace/revisions.py` owns exact-byte hashes and a per-path process
+`core/application/shop_settings.py` owns configured-identity retention and the
+editable key set; `core/application/yaml_documents.py` is the one editor it and
+`workspace_settings.py` share for `shop.yaml` and `settings.yaml`: whole-document
+validation, field errors keyed by dotted path, and one refusal pair. `core/workspace/revisions.py` owns exact-byte hashes and a per-path process
 lock around read, revision comparison, validation and atomic replace. A stale
 revision refuses with 412 and `kind: "stale"`; invalid values refuse with field
-errors and 422. Both are a typed `ShopSaveRefusal` body rather than
+errors and 422. Both are a typed `SaveRefusal` body (`server/api/refusal_status.py`) rather than
 `{"detail": ...}`, so the page tells a conflict from field errors without
 parsing text.
 Semantic no-ops leave the source bytes and file untouched, per ADR-0055. A
@@ -1016,7 +1010,7 @@ a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`
 run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
 `core/application/backup_rewrites.py` to have the backup rewrite those folders and
 the conversation out of its snapshots, each named from `.state/` (`orders/<receipt>/photo`,
-`conversations/<receipt>.jsonl`, `records_move.record_name`) so the pattern also matches
+`conversations/<receipt>.jsonl`, `retention.record_name`) so the pattern also matches
 snapshots taken before orders moved there; the requests wait in
 `.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
 conversation with that rewrite, and the next backup takes it in again.
@@ -1043,45 +1037,10 @@ under the receipt's `conversation` lock in `core/workspace/locks.py`, which call
 take while holding the order's lock, never the other way round. The order points into it
 by message id and keeps only its own state, so it holds none of the buyer's words.
 
-**The conversation migration** (`core/application/conversation_migration.py`,
-`etsy-listings migrate conversations [--root] [--dry-run]`). A workspace an older app kept
-holds message and reading lines in `events.jsonl` and schema-1 follow-ups with the words.
-The migration reads both as raw JSON and keeps each buyer reply by its Etsy message id.
-A hand-marked send has no Etsy id, so its drafted words can link it to a captured seller
-message. The migration then rewrites the log without the
-moved lines and the follow-up as schema 2, under the locks the app takes. It copies every
-file it changes to `.state/migrations/conversations-<UTC time>/` first and writes the
-conversation before the other two, so a run cut short is finished by the next; a second run
-finds nothing. A line that doesn't convert stays in its log and is reported. `create_app`
-refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `simulator`
-print the command, because the app reads conversations only from their own record. It works on
-each record where it is, at the top level if `migrate orders` hasn't moved it yet. The app
-keeps no lock another process can see, so the server must be stopped while it runs.
-
-**The orders migration** (`core/application/order_migration.py`,
-`etsy-listings migrate orders [--root] [--dry-run]`, ADR-0070). A workspace an older app kept
-holds `orders/` and `conversations/` at its top level, a schema-1 `order.json` for each custom
-order alone and a `follow-ups/<receipt>.json` for every receipt. The migration first renames
-the two folders' entries under `.state/` (`core/application/records_move.py`), merging into
-what a run cut short left there: a file with the same bytes on both sides is kept once, one that
-differs stops the run before anything moves, and `moves.json` in the run's migrations folder
-lists each rename instead of copying the photos and proofs. It then reads the old records as
-raw JSON, makes the custom order the order's custom
-part, merges the follow-up's fields and follow-up part in (creating `.state/orders/<receipt>/`
-for a regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
-and removes the follow-up file only after the order is written. A file that doesn't convert
-stays with its reason. It refuses to run until the conversations migration has, since that
-reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
-retention job deletes a cleared receipt's copies from both migrations.
-
-**The cache-records migration** (`core/application/cache_records_migration.py`,
-`etsy-listings migrate cache-records [--root] [--dry-run]`, ADR-0071). `.cache/` holds only
-data the app can make again; its records live in `.state/`. An older workspace kept its
-confirmed batches in `.cache/batches/` and its AI proposals in `.cache/proposals/`, and this
-migration renames them to `.state/batches/` and `.state/proposals/` through `records_move`, with the same merge, clash and `moves.json` rules as the orders
-migration (`.state/migrations/cache-records-<UTC time>/`). It reads no other record, so it
-runs before or after the other two; the refusal and the help ask for it last. `create_app`
-refuses a workspace that still has either old folder.
+**Retired migrations** (ADR-0073). The one-off `migrate conversations`, `migrate orders` and
+`migrate cache-records` commands that moved a workspace kept before 2026-12-08 to this layout
+are gone; they run from the release tagged `workspace-migrations-final`, by hand, before the
+app opens such a workspace. The copies the migrations kept in `.state/migrations/` stay, and the retention job still clears a cleared receipt's files from them.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1131,8 +1090,7 @@ is flagged to the seller instead.
 `custom-order-design` skill in T3 Code (ADR-0065), in one thread per order and one per
 custom listing's samples. The same order thread takes the reading turns (*One receipt*
 below). The
-owner's thread is `thread.json` in its runs folder; one from before keeps its
-newest run's thread, adopted the first time a job needs it. `core/clients/t3.py`
+owner's thread is `thread.json` in its runs folder. `core/clients/t3.py`
 runs, through the injected `CliHost`, `t3 thread start <project> - --json` for
 the owner's first job and `t3 thread send <thread> - --json` for every later
 one (a busy thread queues it as its next turn), both with the brief on stdin and
@@ -1263,8 +1221,8 @@ id is the event's place in the log, so `Last-Event-ID` replays the rest, and
 the stream ends once the order is closed or cancelled. Each version
 `add-version` saves and each `log` line is also an `app` event with `run` and
 `step`, so a run's progress reaches the page while it works.
-`GET /api/orders/{receipt}/images/{path}/file|thumbnail` serves pictures under
-the order's `photo/` and `versions/` only (`Workspace.order_image`).
+`GET /api/files/orders/{receipt}/{path}` (with `?thumbnail=1` for the small one) serves
+pictures under the order's `photo/`, `versions/` and `print/` only (`Workspace.order_image`).
 
 **The order pages**. `/orders` (`CustomOrdersPage`) and `/orders/:receipt`
 (`OrderPage`, parts in `src/ui/src/pages/orders/`) read the orders API. The
@@ -1413,8 +1371,8 @@ message marked sent, a custom message through `orders/proofs.py`, the seller's o
 recorded). `readings.py` is the one reading job (`follow_up_replies`, every minute): each
 unread buyer reply, and each seller message the classifier couldn't place, goes as a turn
 into the order's one T3 Code thread, started for an order that has none, and the agent
-answers with `etsy-listings design reading <receipt> <message> <value>`
-(`reply-reading` is its deprecated old name for one release). `vocabularies.py` holds the
+answers with `etsy-listings design reading <receipt> <message> <value>`.
+`vocabularies.py` holds the
 three vocabularies: the custom one before shipping, the follow-up's after, and the
 message kinds for a seller message. Each says which captured messages it claims and which
 of its turns it reads now. The order's turns change only through its own methods
@@ -1427,9 +1385,10 @@ conversation, each message once by its id, tagged with its kind, with its readin
 either vocabulary and, for a reply to the check-in, the order's T3 Code thread; a
 hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper's stages, which `shown.py` composes: the custom order's
 five stages, then the follow-up's from Delivered on once the receipt is in its follow-ups
-phase; a regular order's are the follow-up's. `OrderPage.entries`,
-`OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
-them, so the SPA only lays them out. Each stage carries a short note and its date when the
+phase; a regular order's are the follow-up's. `OrderPage.entries`, `OrderPage.stages` and
+`OrderRow.stages` serve them, so the SPA only lays them out. `OrderPage` is one payload for
+every receipt, with its `custom` part (or `null`) and its `follow_up` part, and every order
+page action answers with it (ADR-0074). Each stage carries a short note and its date when the
 record has them (the proof count, Printify, the carrier, the check-in, the review's stars),
 for the stage's hover card. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
@@ -1993,7 +1952,7 @@ prototype frame exercising production components is not production coverage.
 Real-API E2E stays in its separate main/manual workflow.
 
 The CLI exposes `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `simulator`, `backup`,
-`design`, `migrate` and `marigold`. A persisted run-history recorder and a general persisted
+`design` and `marigold`. A persisted run-history recorder and a general persisted
 rate-budget module are absent.
 Current transports already share retries, and Etsy has a per-transport,
 header-driven `RateGate`; their existence does not imply those future modules.
@@ -2151,7 +2110,7 @@ owns backups. `create_app` builds it with the `JobGate`. The lifespan starts it
 after the other coordinators and stops it right after the gate, which stops
 restic part way and records the run as stopped. It runs one backup operation
 at a time, a run or a repair, so a repair never meets a run's copy at a
-destination. A second operation is refused with `BackupBusyError`, a 409. A
+destination. A second operation is refused with a 409 (`ConflictError`). A
 backup is due `interval_hours` after the newest snapshot restic lists, or at
 once when there is none. A failed run is tried again an hour later, not at
 every check. The scheduler checks at start-up and then every five minutes. Each
@@ -2169,8 +2128,9 @@ warnings*. Nothing is stored, so a warning clears as soon as its problem does.
 for the Backup page, the banner and the nav icons. The router also has
 `GET /api/backup/history`, with each run's retention bucket, and `POST` for
 `run`, `setup` and `repair`. Setup's edits save through
-`PATCH /api/admin/settings` as `backup.destinations`, `backup.interval_hours`
-and `backup.retention`. The destinations are known by their path (`ITSELF` in
+`PATCH /api/admin/settings` as `backup_destinations`, `backup_interval_hours`
+and `backup_retention` (written to `backup.destinations`, `backup.interval_hours` and
+`backup.retention`). The destinations are known by their path (`ITSELF` in
 `yaml_source`), so a comment stays with its path. A destination folder is
 created only by set-up or by the save that adds it, and only inside a folder
 that exists (`core/application/settings_save.py`).
@@ -2275,7 +2235,7 @@ the first backup. `POST /api/backup/connect` copies an existing one, usually a
 destination. Connect holds the backup slot while it copies. The status's
 `repository.password_stored` tells the page whether to ask for a password.
 `repair_destination` refuses a destination whose `config` differs or is
-missing while restic files remain (`ForeignCopyError`). The ordinary copy also
+missing while restic files remain (a `ConflictError`). The ordinary copy also
 stops in these cases.
 
 First-time set-up connects too. `backup_setup.prepare_set_up` refuses what

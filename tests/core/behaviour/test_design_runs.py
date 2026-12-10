@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import itertools
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
@@ -18,16 +18,19 @@ import yaml
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
     add_version,
+    context,
     finish,
     log,
+    open_session,
     photo_crop,
+    print_file,
+    request_generate,
 )
 from etsy_listings.core.application.orders.design_runs import (
     STILL_OPEN,
     DesignRuns,
-    RunNotFinishableError,
     TurnEnd,
-    TurnEndRefusedError,
+    finish_resumed,
     request_run,
 )
 from etsy_listings.core.application.orders.t3_project import (
@@ -37,20 +40,25 @@ from etsy_listings.core.application.orders.t3_project import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
+    AgentThread,
+    RunJob,
     RunLogLine,
+    RunState,
     load_run,
-    new_run,
     order_runs,
     order_thread,
+    run_dir,
     save_run,
+    save_thread,
 )
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.orders import assert_regular_order_untouched, seed_regular_order
+from tests.support.orders import assert_regular_order_untouched, order_run, seed_regular_order
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -126,10 +134,19 @@ def _queue(
     )
 
 
-@pytest.fixture
-def started() -> Iterator[list[DesignRuns]]:
+class Started(list[DesignRuns]):
     """Queues a test made; their run threads are waited for at the end."""
-    queues: list[DesignRuns] = []
+
+    def queue(self, agent: DesignAgent, **options: Any) -> DesignRuns:
+        """A queue over ``agent`` (see ``_queue``), waited for at the end."""
+        queue = _queue(agent, **options)
+        self.append(queue)
+        return queue
+
+
+@pytest.fixture
+def started() -> Iterator[Started]:
+    queues = Started()
     yield queues
     for queue in queues:
         assert queue.wait(timeout=10)
@@ -151,6 +168,11 @@ def _saves_a_version(workspace: Workspace) -> JobAnswer:
     return generate
 
 
+def _jobs(workspace: Workspace, **answers: JobAnswer) -> dict[str, JobAnswer]:
+    """A photo check that passes and a generate that saves one version, and ``answers``."""
+    return {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace), **answers}
+
+
 def _status(workspace: Workspace) -> str:
     return OrderStore(workspace).require_custom(RECEIPT).status
 
@@ -168,15 +190,14 @@ def _run_until_idle(queue: DesignRuns) -> None:
 
 
 def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     def generate(run: str) -> Turn:
         add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
         return turn_finished({"summary": "One version; the markings match.", "spend": 0.12})
 
-    agent = DesignAgent(workspace, {"photo-check": _photo_ok(workspace), "generate": generate})
-    queue = _queue(agent)
-    started.append(queue)
+    agent = DesignAgent(workspace, _jobs(workspace, generate=generate))
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -197,13 +218,10 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
 
 
 def test_an_order_s_jobs_share_one_thread_the_first_starts(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
-    agent = DesignAgent(
-        workspace, {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)}
-    )
-    queue = _queue(agent)
-    started.append(queue)
+    agent = DesignAgent(workspace, _jobs(workspace))
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -219,37 +237,14 @@ def test_an_order_s_jobs_share_one_thread_the_first_starts(
     ]
 
 
-def test_an_order_from_before_adopts_its_newest_run_s_thread(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    """Older runs keep their own links on the timeline."""
-    old = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    ended = {"state": "failed", "thread_id": OTHER_THREAD, "link": OTHER_LINK}
-    save_run(workspace, old.model_copy(update=ended))
-    agent = DesignAgent(
-        workspace, {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)}
-    )
-    queue = _queue(agent)
-    started.append(queue)
-
-    _run_until_idle(queue)
-
-    assert agent.sent[0] == ("send", OTHER_THREAD)
-    thread = order_thread(workspace, RECEIPT)
-    assert thread is not None
-    assert (thread.thread_id, thread.link) == (OTHER_THREAD, OTHER_LINK)
-    assert load_run(workspace, old.id).link == OTHER_LINK
-
-
 def test_an_edit_run_makes_the_version_it_saved_current(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     save = _saves_a_version(workspace)
     agent = DesignAgent(
         workspace, {"photo-check": _photo_ok(workspace), "generate": save, "edit": save}
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
     store = OrderStore(workspace)
@@ -270,7 +265,7 @@ def test_an_edit_run_makes_the_version_it_saved_current(
 
 
 def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     seen: list[str] = []
 
@@ -280,9 +275,8 @@ def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
         add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Second"))
         return turn_finished({"summary": "Two versions."})
 
-    agent = DesignAgent(workspace, {"photo-check": _photo_ok(workspace), "generate": generate})
-    queue = _queue(agent)
-    started.append(queue)
+    agent = DesignAgent(workspace, _jobs(workspace, generate=generate))
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -295,15 +289,14 @@ def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
 
 
 def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     agent = DesignAgent(
         workspace,
-        {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)},
+        _jobs(workspace),
         refuse=t3_refused(),
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -328,7 +321,7 @@ def _waiting_on_the_buyer(workspace: Workspace, queue: DesignRuns) -> None:
 
 
 def test_a_classify_run_left_from_before_is_never_sent(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """Reading turns read buyer replies now (ADR-0070): the reading job takes such a run over."""
     answers: dict[str, JobAnswer] = {
@@ -336,11 +329,10 @@ def test_a_classify_run_left_from_before_is_never_sent(
         "generate": _saves_a_version(workspace),
     }
     agent = DesignAgent(workspace, answers)
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     _waiting_on_the_buyer(workspace, queue)
     sent = len(agent.sent)
-    left = new_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
+    left = order_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
 
     _run_until_idle(queue)
     queue.retry_blocked()
@@ -352,17 +344,16 @@ def test_a_classify_run_left_from_before_is_never_sent(
 
 
 def test_a_turn_that_goes_idle_without_finish_keeps_its_run_open_and_says_so(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """An agent ends its turn while a render runs and carries on when it is done: an idle
     thread isn't the end of the run, and the later ``design finish`` still lands."""
     clock = Clock()
-    queue = _queue(
+    queue = started.queue(
         DesignAgent(workspace, {"photo-check": lambda _run: turn_idle()}),
         clock=clock,
         idle_grace=5.0,
     )
-    started.append(queue)
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     queue.tick()
@@ -383,9 +374,7 @@ def test_a_turn_that_goes_idle_without_finish_keeps_its_run_open_and_says_so(
     assert [line.text for line in load_run(workspace, record.id).log] == [STILL_OPEN]
 
 
-def test_a_stuck_run_is_stopped_at_its_timeout(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
+def test_a_stuck_run_is_stopped_at_its_timeout(workspace: Workspace, started: Started) -> None:
     _design_runs(workspace.root, timeout_minutes=20)
     clock = Clock()
     polled = threading.Event()
@@ -394,8 +383,7 @@ def test_a_stuck_run_is_stopped_at_its_timeout(
         polled.set()
         return turn_busy()
 
-    queue = _queue(DesignAgent(workspace, {"photo-check": busy_turn}), clock=clock)
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": busy_turn}), clock=clock)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     queue.tick()
@@ -428,14 +416,13 @@ def _new_order(workspace: Workspace, receipt: int) -> None:
 
 
 def test_no_more_than_max_concurrent_runs_run_at_once(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     _design_runs(workspace.root, max_concurrent=2)
     for receipt in (RECEIPT + 1, RECEIPT + 2):
         _new_order(workspace, receipt)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    queue = _queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_busy()}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_busy()}))
 
     queue.tick()
     queue.tick()
@@ -448,14 +435,14 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
 
 
 def test_a_restart_watches_a_sent_run_again_rather_than_sending_it_twice(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     sent = {"state": "running", "started_at": NOW, "sent_at": NOW, "thread_id": THREAD}
     save_run(workspace, record.model_copy(update=sent))
+    save_thread(workspace, record.id, AgentThread(thread_id=THREAD))
     agent = DesignAgent(workspace, {"generate": _saves_a_version(workspace)})
-    queue = _queue(agent, idle_grace=3600)
-    started.append(queue)
+    queue = started.queue(agent, idle_grace=3600)
 
     queue.tick()
     assert not queue.wait(timeout=0.2)
@@ -469,15 +456,12 @@ def test_a_restart_watches_a_sent_run_again_rather_than_sending_it_twice(
 
 
 def test_a_restart_sends_a_run_whose_turn_was_never_sent(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     save_run(workspace, record.model_copy(update={"state": "running", "started_at": NOW}))
-    agent = DesignAgent(
-        workspace, {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)}
-    )
-    queue = _queue(agent)
-    started.append(queue)
+    agent = DesignAgent(workspace, _jobs(workspace))
+    queue = started.queue(agent)
 
     _run_until_idle(queue)
 
@@ -487,7 +471,7 @@ def test_a_restart_sends_a_run_whose_turn_was_never_sent(
 
 
 def test_a_generate_run_that_saved_no_version_blocks_the_order(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     agent = DesignAgent(
         workspace,
@@ -496,8 +480,7 @@ def test_a_generate_run_that_saved_no_version_blocks_the_order(
             "generate": lambda _run: turn_finished({"summary": "Nothing saved."}),
         },
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -509,7 +492,7 @@ def test_a_generate_run_that_saved_no_version_blocks_the_order(
 
 
 def test_a_run_whose_watch_raises_ends_failed_instead_of_starting_again(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     calls: list[str] = []
 
@@ -517,8 +500,7 @@ def test_a_run_whose_watch_raises_ends_failed_instead_of_starting_again(
         calls.append(run)
         raise RuntimeError("brief.txt vanished")
 
-    queue = _queue(DesignAgent(workspace, {"photo-check": crashes}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": crashes}))
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -531,11 +513,12 @@ def test_a_run_whose_watch_raises_ends_failed_instead_of_starting_again(
 
 
 def test_finish_asking_records_the_question_and_leaves_the_order_waiting(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     question = "Which of the two dogs is Maple?"
-    queue = _queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_asking(question)}))
-    started.append(queue)
+    queue = started.queue(
+        DesignAgent(workspace, {"photo-check": lambda _run: turn_asking(question)})
+    )
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -548,14 +531,13 @@ def test_finish_asking_records_the_question_and_leaves_the_order_waiting(
 
 
 def test_the_seller_s_answer_continues_the_same_run_until_it_finishes(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     agent = DesignAgent(
         workspace,
         {"photo-check": lambda _run: turn_asking(), "generate": _saves_a_version(workspace)},
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
 
@@ -571,29 +553,28 @@ def test_the_seller_s_answer_continues_the_same_run_until_it_finishes(
 
 
 def test_finish_is_refused_for_an_ended_run_and_without_a_summary(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     queue = _queue(DesignAgent(workspace, {"photo-check": _photo_ok(workspace)}))
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     save_run(workspace, record.model_copy(update={"state": "running"}))
 
-    with pytest.raises(TurnEndRefusedError):
+    with pytest.raises(RefusedError):
         finish(workspace, record.id, TurnEnd(summary=" "))
     finish(workspace, record.id, TurnEnd(summary="Too dark.", photo_problem="Too dark."))
-    with pytest.raises(RunNotFinishableError):
+    with pytest.raises(ConflictError, match="design run"):
         finish(workspace, record.id, TurnEnd(summary="Again."))
     del queue
 
 
 def test_a_photo_check_that_passed_the_photo_without_a_crop_blocks_the_order(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """The generate run works from the crop, so a check that saved none can't hand on."""
     agent = DesignAgent(
         workspace, {"photo-check": lambda _run: turn_finished({"summary": "Looks fine."})}
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -609,14 +590,13 @@ def test_a_photo_check_that_passed_the_photo_without_a_crop_blocks_the_order(
 
 
 def test_a_photo_check_that_failed_the_photo_needs_no_crop(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     def too_dark(run: str) -> Turn:
         photo_crop(workspace, run, None, "Half of Maple's face is in shadow.")
         return turn_finished({"summary": "Too dark."})
 
-    queue = _queue(DesignAgent(workspace, {"photo-check": too_dark}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": too_dark}))
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -625,14 +605,13 @@ def test_a_photo_check_that_failed_the_photo_needs_no_crop(
 
 
 def test_a_question_unanswered_for_four_hours_stops_the_run_and_blocks_the_order(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     wall = [NOW]
     agent = DesignAgent(
         workspace, {"photo-check": lambda _run: turn_asking()}, clock=lambda: wall[0]
     )
-    queue = _queue(agent, wall=wall)
-    started.append(queue)
+    queue = started.queue(agent, wall=wall)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
 
@@ -655,14 +634,13 @@ def test_a_question_unanswered_for_four_hours_stops_the_run_and_blocks_the_order
 
 
 def test_a_question_the_seller_answered_is_not_stopped(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     wall = [NOW]
     agent = DesignAgent(
         workspace, {"photo-check": lambda _run: turn_asking()}, clock=lambda: wall[0]
     )
-    queue = _queue(agent, wall=wall)
-    started.append(queue)
+    queue = started.queue(agent, wall=wall)
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
     log(workspace, record.id, "Thanks, cropping to the left dog.", at=NOW + timedelta(hours=1))
@@ -675,12 +653,11 @@ def test_a_question_the_seller_answered_is_not_stopped(
 
 
 def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """``add-version`` and ``log`` write ``run.json`` under the order's lock; a queue that read
     the run before taking the lock would write back a copy without what they added."""
-    queue = _queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()}))
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     tick = threading.Thread(target=queue.tick)
     line = RunLogLine(at=NOW, text="Written while the queue waited.")
@@ -697,14 +674,13 @@ def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(
 
 
 def test_each_turn_sends_its_brief_with_this_server_s_checkout(
-    workspace: Workspace, started: list[DesignRuns], monkeypatch: pytest.MonkeyPatch
+    workspace: Workspace, started: Started, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(SERVER_VAR, "http://127.0.0.1:8123")
     agent = DesignAgent(
         workspace, {"photo-check": _photo_ok(workspace), "generate": lambda _run: turn_asking()}
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW, notes="Crop to Bella")
 
     _run_until_idle(queue)
@@ -732,11 +708,10 @@ def test_each_turn_sends_its_brief_with_this_server_s_checkout(
 
 
 def test_a_cancelled_order_drops_its_queued_run_and_stops_watching_its_running_one(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     _design_runs(workspace.root, max_concurrent=1)
-    queue = _queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_busy()}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_busy()}))
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _new_order(workspace, RECEIPT + 1)
     queue.tick()
@@ -752,12 +727,11 @@ def test_a_cancelled_order_drops_its_queued_run_and_stops_watching_its_running_o
 
 
 def test_a_restart_skips_the_runs_of_a_cancelled_order(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     transitions.cancelled(OrderStore(workspace), RECEIPT, at=NOW)
-    queue = _queue(DesignAgent(workspace, {}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {}))
 
     _run_until_idle(queue)
 
@@ -765,7 +739,7 @@ def test_a_restart_skips_the_runs_of_a_cancelled_order(
 
 
 def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     sentence = "Two dogs are in the photo; which one should the design show?"
 
@@ -774,8 +748,7 @@ def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
         photo_crop(workspace, run, None, sentence)
         return turn_finished({"summary": "Two subjects."})
 
-    queue = _queue(DesignAgent(workspace, {"photo-check": unclear}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": unclear}))
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -786,7 +759,7 @@ def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
 
 
 def test_a_sent_turn_saves_its_thread_with_a_silent_changed_event(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """So the order page's **Open agent session** shows while the run works."""
     seen: list[Any] = []
@@ -795,8 +768,7 @@ def test_a_sent_turn_saves_its_thread_with_a_silent_changed_event(
         seen.append(load_run(workspace, run))
         return turn_finished({"summary": "Too dark.", "photo_problem": "Too dark."})
 
-    queue = _queue(DesignAgent(workspace, {"photo-check": check}))
-    started.append(queue)
+    queue = started.queue(DesignAgent(workspace, {"photo-check": check}))
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -812,13 +784,12 @@ def test_a_sent_turn_saves_its_thread_with_a_silent_changed_event(
 
 
 def test_without_a_named_t3_project_the_thread_starts_in_the_workspace_s(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     """``t3`` takes a path inside a project, so the workspace root names its project."""
     _design_runs(workspace.root, t3_project=None)
     agent = DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()})
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -828,15 +799,14 @@ def test_without_a_named_t3_project_the_thread_starts_in_the_workspace_s(
 
 
 def test_a_regular_order_beside_a_custom_one_is_never_tended(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: Started
 ) -> None:
     before = seed_regular_order(workspace, at=NOW)
     agent = DesignAgent(
         workspace,
-        {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)},
+        _jobs(workspace),
     )
-    queue = _queue(agent)
-    started.append(queue)
+    queue = started.queue(agent)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     _run_until_idle(queue)
@@ -844,3 +814,142 @@ def test_a_regular_order_beside_a_custom_one_is_never_tended(
 
     assert _agent_runs(workspace)
     assert_regular_order_untouched(workspace, before)
+
+
+class _Refused(NamedTuple):
+    job: RunJob
+    state: RunState
+    write: Callable[[Workspace, str], object]
+    refusal: type[Exception]
+    says: str | None = None
+
+
+def _agent_run(workspace: Workspace, job: RunJob, state: RunState) -> str:
+    """A run as the queue leaves it once its T3 thread has started."""
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW, notes="Crop to Bella")
+    if job != "photo-check":
+        store = OrderStore(workspace)
+        transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
+        record = order_run(workspace, RECEIPT, job=job, notes="", at=NOW)
+        (run_dir(workspace, record) / "brief.txt").write_bytes(b"Use the skill.")
+    save_run(workspace, record.model_copy(update={"state": state, "started_at": NOW}))
+    return record.id
+
+
+def _version(model: str) -> Callable[[Workspace, str], object]:
+    return lambda w, run: add_version(w, run, key_design(), AgentVersion(model, "Likeness ok"))
+
+
+def _finish(receipt: int) -> Callable[[Workspace, str], object]:
+    return lambda w, run: finish_resumed(w, receipt, run, at=NOW)
+
+
+def _settled_photo_check(w: Workspace, _run: str) -> object:
+    return photo_crop(w, open_session(w, str(RECEIPT)).id, key_design(), None)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            _Refused("generate", "running", _version("gpt-image-2"), RefusedError, "gpt-image-2"),
+            id="version-model-not-allowed",
+        ),
+        pytest.param(
+            _Refused("photo-check", "finished", _version("nano-banana-2.1"), ConflictError),
+            id="version-after-the-run-ended",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", _version("nano-banana-2.1"), ConflictError),
+            id="version-from-a-photo-check",
+        ),
+        pytest.param(
+            # Left from before reading turns: the buyer's words must never reach the order.
+            _Refused("classify", "running", _version("nano-banana-2.1"), ConflictError),
+            id="version-from-a-classify-run",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check",
+                "running",
+                lambda w, run: print_file(w, run, key_design()),
+                ConflictError,
+            ),
+            id="print-file-from-a-photo-check",
+        ),
+        pytest.param(
+            _Refused("photo-check", "finished", lambda w, run: log(w, run, "x"), ConflictError),
+            id="log-after-it-ended",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", lambda w, run: log(w, run, "   "), RefusedError),
+            id="blank-log-line",
+        ),
+        pytest.param(
+            _Refused(
+                "generate", "running", lambda w, run: photo_crop(w, run, None, "x"), ConflictError
+            ),
+            id="photo-crop-off-a-photo-check",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check",
+                "running",
+                lambda w, run: request_generate(w, run, ""),
+                ConflictError,
+                "only a seller session",
+            ),
+            id="generate-off-a-seller-session",
+        ),
+        pytest.param(
+            _Refused(
+                "generate",
+                "running",
+                _settled_photo_check,
+                ConflictError,
+                "not waiting for a photo",
+            ),
+            id="session-photo-check-once-the-photo-is-settled",
+        ),
+        pytest.param(
+            _Refused("generate", "asking", _finish(RECEIPT), ConflictError, "hasn't resumed"),
+            id="finish-not-resumed",
+        ),
+        pytest.param(
+            _Refused("generate", "running", _finish(RECEIPT), ConflictError, "not stopped to ask"),
+            id="finish-running",
+        ),
+        pytest.param(
+            _Refused("generate", "asking", _finish(RECEIPT + 1), MissingError, "no design run"),
+            id="finish-another-order-s-run",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check", "running", lambda w, _: context(w, f"{RECEIPT}-9"), MissingError
+            ),
+            id="context-of-an-unknown-run",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", lambda w, _: context(w, "not-a-run"), MissingError),
+            id="context-of-no-run",
+        ),
+    ],
+)
+def test_a_refused_agent_write_changes_nothing(workspace: Workspace, case: _Refused) -> None:
+    run = _agent_run(workspace, case.job, case.state)
+    before = load_run(workspace, run).model_dump(exclude={"written_at"})
+    order = OrderStore(workspace).require(RECEIPT)
+
+    with pytest.raises(case.refusal, match=case.says):
+        case.write(workspace, run)
+
+    assert load_run(workspace, run).model_dump(exclude={"written_at"}) == before
+    assert OrderStore(workspace).require(RECEIPT) == order
+
+
+def test_finishing_a_resumed_run_needs_a_version_it_saved(workspace: Workspace) -> None:
+    run = load_run(workspace, _agent_run(workspace, "generate", "asking"))
+    save_run(workspace, run.model_copy(update={"resumed_at": NOW}))
+
+    with pytest.raises(ConflictError, match="has added no versions yet"):
+        finish_resumed(workspace, RECEIPT, run.id, at=NOW)

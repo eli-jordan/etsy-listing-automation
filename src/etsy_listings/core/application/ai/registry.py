@@ -9,7 +9,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Literal
 
 from etsy_listings.core.application.ai.events import (
@@ -23,7 +23,9 @@ from etsy_listings.core.application.ai.events import (
     TerminalPhase,
     WorkflowStep,
 )
+from etsy_listings.core.application.event_log import EventLog
 from etsy_listings.core.application.job_gate import Ticket
+from etsy_listings.core.clock import utc_now
 
 StopReason = Literal["cancelled", "timeout", "shutdown", "deploy"]
 """Why a run was asked to stop. ``deploy`` is a UI deploy taking the listing
@@ -36,26 +38,17 @@ and SEO. Both share the run's cancellation and time limit."""
 FinishListener = Callable[["AiRun"], None]
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 @dataclass(eq=False)
-class AiRun:
-    """``condition`` is the lock the run's thread appends under and the SSE
-    route waits on."""
-
+class AiRun(EventLog[AnyAiRunEvent]):
     id: str
     listing: str
     draft_brief: bool
     origin: RunOrigin = "manual"
-    created_at: datetime = field(default_factory=_now)
+    created_at: datetime = field(default_factory=utc_now)
     started_at: datetime | None = None
     finished_at: datetime | None = None
-    events: list[AnyAiRunEvent] = field(default_factory=list)
     cancel_event: threading.Event = field(default_factory=threading.Event, repr=False)
     stop_reason: StopReason | None = None
-    condition: threading.Condition = field(default_factory=threading.Condition, repr=False)
     on_finish: tuple[FinishListener, ...] = field(default=(), repr=False)
     """Called outside ``condition``: a listener takes the batch store's lock,
     and a request holding that may be reading this run."""
@@ -84,7 +77,7 @@ class AiRun:
         with self.condition:
             if self._phase == "queued":
                 self._phase = "running"
-                self.started_at = _now()
+                self.started_at = utc_now()
                 self._ticket = ticket
                 return True
         ticket.release()
@@ -102,13 +95,11 @@ class AiRun:
 
     def emit(self, make_event: Callable[[int], AnyAiRunEvent]) -> None:
         with self.condition:
-            event = make_event(len(self.events) + 1)
-            self.events.append(event)
+            event = self._append_locked(make_event)
             if isinstance(event, AiStepEvent):
                 self._steps[event.id] = WorkflowStep(
                     id=event.id, state=event.state, detail=event.detail
                 )
-            self.condition.notify_all()
 
     def step(self, step: StepId, state: StepState, detail: str | None = None) -> None:
         self.emit(lambda seq: AiStepEvent(seq=seq, id=step, state=state, detail=detail))
@@ -119,7 +110,7 @@ class AiRun:
                 return
             self.emit(lambda seq: AiPhaseEvent(seq=seq, phase=phase, message=message))
             self._phase = phase
-            self.finished_at = _now()
+            self.finished_at = utc_now()
         try:
             for listener in self.on_finish:
                 listener(self)
@@ -147,16 +138,6 @@ class AiRun:
         if held:
             self.finish("cancelled")
         return True
-
-    def wait_for_events(
-        self, after_seq: int, *, timeout: float
-    ) -> tuple[list[AnyAiRunEvent], bool]:
-        with self.condition:
-            pending = self.events[after_seq:]
-            if not pending and not self.finished:
-                self.condition.wait(timeout=timeout)
-                pending = self.events[after_seq:]
-            return pending, not pending and self.finished
 
 
 @dataclass(frozen=True)

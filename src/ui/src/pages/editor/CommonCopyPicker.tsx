@@ -4,6 +4,13 @@ import { PencilSimpleLineIcon } from "@phosphor-icons/react/dist/csr/PencilSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useIsPhone } from "../../phone/usePhone";
+import "./buyerMessages/buyerMessages.css";
+
+/** Tests find the detailed trigger's picker (a message's text source) by `bm-picker`;
+ * buyerMessages.css widens its trigger and lengthens its list. */
+const PICKER = "bm-picker relative";
+const OPT =
+  "[.bm-picker_&]:items-stretch [.bm-picker_&]:gap-[1px] [.bm-picker_&]:text-left aria-selected:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]";
 
 /** One `common-copy/*.md` file the picker offers. */
 export interface CopyItem {
@@ -89,12 +96,7 @@ export function CommonCopyPicker({
 
   const selected = items.find((item) => item.ref === value);
   return (
-    <div
-      className={
-        detailedTrigger ? "description-source-picker bm-picker" : "description-source-picker"
-      }
-      ref={root}
-    >
+    <div className={detailedTrigger ? PICKER : "relative"} ref={root}>
       <button
         id={id}
         ref={trigger}
@@ -108,10 +110,16 @@ export function CommonCopyPicker({
         }}
       >
         <TriggerLabel value={value} selected={selected} own={own} detailed={detailedTrigger} />
-        <span aria-hidden="true" className="description-source-picker__chevron" />
+        <span
+          aria-hidden="true"
+          className="size-[7px] flex-none [border-right:1.5px_solid_currentColor] [border-bottom:1.5px_solid_currentColor] [transform:rotate(45deg)_translateY(-2px)]"
+        />
       </button>
       {open && (
-        <div className="description-source-picker__menu" ref={menu}>
+        <div
+          className="description-source-picker__menu phone:max-h-[60dvh] phone:overflow-y-auto phone:scroll-mb-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:[&_[role=option]]:min-h-[44px]"
+          ref={menu}
+        >
           <input
             className="input"
             type="search"
@@ -135,14 +143,14 @@ export function CommonCopyPicker({
                 type="button"
                 role="option"
                 aria-selected={value === null}
-                className="bm-opt"
+                className={OPT}
                 onClick={() => choose(null)}
               >
-                <span className="bm-opt__top">
+                <span className="flex items-center gap-[8px]">
                   {detailedTrigger ? <strong>{own.title}</strong> : own.title}
                   {detailedTrigger && value === null && <CheckIcon size={14} />}
                 </span>
-                {own.summary && <span className="bm-opt__summary">{own.summary}</span>}
+                {own.summary && <span className="text-sm text-ink-muted">{own.summary}</span>}
               </button>
             )}
             {matches.map((item, index) => (
@@ -161,7 +169,7 @@ export function CommonCopyPicker({
           {create && (
             <button
               type="button"
-              className="bm-new"
+              className="mt-[6px] flex w-full cursor-pointer items-center justify-start gap-[6px] p-[9px] [background:transparent] [border-color:var(--color-divider)_currentColor_currentColor] [border-style:solid_none_none] [border-width:1px_0_0] text-left font-[inherit] text-md leading-[inherit] font-semibold text-accent-700 hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 create.onCreate();
                 close();
@@ -204,8 +212,8 @@ function TriggerLabel({
   return (
     <>
       {value === null ? <PencilSimpleLineIcon size={16} /> : <FileTextIcon size={16} />}
-      <span className="bm-picker__label">
-        <strong>{title}</strong> {meta && <span className="bm-picker__meta">{meta}</span>}
+      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap [&_strong]:font-semibold">
+        <strong>{title}</strong> {meta && <span className="text-sm text-ink-faint">{meta}</span>}
       </span>
     </>
   );
@@ -229,22 +237,28 @@ function Option({
   const pathId = `copy-path-${item.ref.replace(/[^a-z0-9]+/gi, "-")}`;
   return (
     <>
-      {heading && <span className="bm-group">{item.group}</span>}
+      {heading && (
+        <span className="block px-[9px] pt-[8px] pb-[4px] text-xs font-bold text-ink-soft">
+          {item.group}
+        </span>
+      )}
       <button
         type="button"
         role="option"
         aria-selected={selected}
         aria-label={item.title}
         aria-describedby={pathId}
-        className="bm-opt"
+        className={OPT}
         onClick={onChoose}
       >
-        <span className="bm-opt__top">
+        <span className="flex items-center gap-[8px]">
           <strong>{item.title}</strong>
           {item.tag && <span className="tag tag-neutral">{item.tag}</span>}
           {checked && <CheckIcon size={14} />}
         </span>
-        {showSummary && item.summary && <span className="bm-opt__summary">{item.summary}</span>}
+        {showSummary && item.summary && (
+          <span className="text-sm text-ink-muted">{item.summary}</span>
+        )}
         <span id={pathId} className="description-source-picker__path">
           {item.ref}
         </span>

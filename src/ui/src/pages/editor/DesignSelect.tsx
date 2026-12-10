@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { designThumbnailUrl, listDesigns, uploadDesign } from "../../api/calibrator";
-import { listingDesignThumbnailUrl, listListingDesigns } from "../../api/listings";
-import type { DesignSummary, ListingDesignSummary } from "../../types";
+import { useRef, useState } from "react";
+import { designThumbnailUrl, uploadDesign } from "../../api/calibrator";
+import { listingDesignThumbnailUrl } from "../../api/listings";
+import { designLibraryQuery, NO_DESIGNS, testDesignsQuery } from "../../api/queries";
+import { queryClient, useData } from "../../shell/query";
+import type { DesignSummary } from "../../types";
 import { type PreviewDesign, samePreview } from "./previewDesign";
+import { ROW, ROW_NAME, ROW_TEXT, SELECT } from "./designRow";
 
 interface Props {
   preview: PreviewDesign;
@@ -10,22 +13,14 @@ interface Props {
 }
 
 const RECENT_DESIGNS_OFFERED = 4;
+const NO_TESTS: DesignSummary[] = [];
 
 export function DesignSelect({ preview, onPreview }: Props) {
-  const [tests, setTests] = useState<DesignSummary[]>([]);
+  const tests = useData(testDesignsQuery).data ?? NO_TESTS;
   const input = useRef<HTMLInputElement>(null);
-  const [designs, setDesigns] = useState<ListingDesignSummary[]>([]);
+  const designs = useData(designLibraryQuery).data ?? NO_DESIGNS;
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState("");
-
-  useEffect(() => {
-    listDesigns()
-      .then(setTests)
-      .catch(() => setTests([]));
-    listListingDesigns()
-      .then(setDesigns)
-      .catch(() => setDesigns([]));
-  }, []);
 
   const label =
     preview.kind === "test"
@@ -42,7 +37,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
     setStatus("uploading…");
     uploadDesign(file)
       .then((added) => {
-        setTests((current) =>
+        queryClient.setQueryData(testDesignsQuery.queryKey, (current = NO_TESTS) =>
           current.some((d) => d.id === added.id) ? current : [...current, added],
         );
         setStatus("");
@@ -54,8 +49,8 @@ export function DesignSelect({ preview, onPreview }: Props) {
   const isOn = (candidate: PreviewDesign) => samePreview(candidate, preview);
 
   return (
-    <div className="design-select">
-      <div className="design-row">
+    <div className={SELECT}>
+      <div className={ROW}>
         <img
           className="design-thumb"
           src={
@@ -66,15 +61,15 @@ export function DesignSelect({ preview, onPreview }: Props) {
           alt=""
           loading="lazy"
         />
-        <div className="design-row__text">
-          <div className="design-row__name">Preview design: {label}</div>
-          <div className="design-row__file">
+        <div className={ROW_TEXT}>
+          <div className={ROW_NAME}>Preview design: {label}</div>
+          <div className="text-xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere]">
             Only for previewing this template — each listing in a batch gets its own design
           </div>
         </div>
         <button
           type="button"
-          className="design-row__change"
+          className="btn-link ml-auto text-xs"
           aria-label="Change preview design"
           aria-expanded={picking}
           onClick={() => setPicking((open) => !open)}
@@ -85,7 +80,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
 
       {picking && (
         <div className="add-panel">
-          <span className="section-label">Preview designs</span>
+          <span className="eyebrow m-0 mb-1 block">Preview designs</span>
           <div className="template-grid">
             {tests.map((d) => {
               const candidate: PreviewDesign = { kind: "test", id: d.id };
@@ -124,7 +119,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
           </div>
           <button
             type="button"
-            className="btn-like btn-like--ghost btn-sm"
+            className="btn btn-secondary btn-sm"
             onClick={() => input.current?.click()}
           >
             Upload a PNG to preview…
@@ -141,7 +136,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
             }}
           />
           {status && (
-            <span className="bc-small bc-muted" role="status">
+            <span className="text-sm text-ink-soft" role="status">
               {status}
             </span>
           )}

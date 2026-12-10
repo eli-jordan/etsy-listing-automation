@@ -11,8 +11,7 @@ import { PreviewPane } from "./PreviewPane";
 import { TemplateLocator, TemplateRow } from "./TemplateLocator";
 import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
 import { useTemplates } from "./useProofColour";
-import "../pages/editor/positions/positions.css";
-import "./MockupPicker.css";
+import { Chip } from "../components/ui/Chip";
 
 export type { MockupChoice };
 
@@ -88,14 +87,14 @@ export function MockupPicker({
   return (
     <>
       {locked !== null && (
-        <p className="mockup-picker__locked" role="status">
+        <p className="mx-0 mt-0 mb-3 rounded-sm bg-neutral-200 p-3 text-md" role="status">
           {locked}
         </p>
       )}
-      <div className="images-tab mockup-picker">
+      <div className="images-tab mockup-picker grid-cols-[300px_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]">
         {/* A disabled fieldset makes every control in it read-only at once. */}
-        <fieldset className="mockup-picker__fields" disabled={locked !== null}>
-          <div className="locator">
+        <fieldset className="contents" disabled={locked !== null}>
+          <div className="locator [align-self:start]">
             <div className="locator__head">
               <span className="locator__title">Mockup template</span>
             </div>
@@ -131,7 +130,7 @@ export function MockupPicker({
               )}
             />
           </div>
-          <div className="images-right">
+          <div className="images-right phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-tabs) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
             <ChoicePreview
               design={design}
               summary={summary}
@@ -266,35 +265,29 @@ function ColourChips({
   onPreview: (colour: string) => void;
 }) {
   return (
-    <div className="cchips">
+    <div className="chips">
       {colours.map((c) => {
         const photo = hasPhoto(template, c);
         return (
-          <button
+          <Chip
             key={c}
-            type="button"
-            className={chipClass(photo, c === shown)}
+            on={c === shown}
             disabled={!photo}
-            aria-pressed={c === shown}
+            className={photo ? "" : "line-through"}
             title={photo ? `Preview on ${c}` : `No ${c} photo`}
             onClick={() => onPreview(c)}
           >
             {c}
-          </button>
+          </Chip>
         );
       })}
     </div>
   );
 }
 
-function chipClass(photo: boolean, on: boolean): string {
-  if (!photo) return "cchip cchip--none";
-  return on ? "cchip cchip--in" : "cchip";
-}
-
 function UseButton({ mode, onUse }: { mode: Props["mode"]; onUse: () => void }) {
   return (
-    <button type="button" className="btn-like btn-like--primary btn-sm" onClick={onUse}>
+    <button type="button" className="btn btn-primary btn-sm" onClick={onUse}>
       {mode === "order" ? "Use for this order" : "Use as proof mockup"}
     </button>
   );
@@ -361,7 +354,7 @@ function ChoicePreview({
       actions={
         <>
           {resetToListing !== null && (
-            <button type="button" className="tp-link" onClick={resetToListing}>
+            <button type="button" className="btn-link text-md" onClick={resetToListing}>
               Reset to listing
             </button>
           )}

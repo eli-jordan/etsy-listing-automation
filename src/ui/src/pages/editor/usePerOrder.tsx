@@ -1,6 +1,8 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { styleReferenceUrl } from "../../api/customListings";
-import { listSamples, type Sample } from "../../api/samples";
+import { client, dataOf } from "../../api/client";
+import { listingPath, type Sample } from "../../api/samples";
+import { keepWhile, useData } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { TurnOffDialog } from "./DesignSource";
 import { EMPTY_CUSTOM, keptSetup, type SetupCounts } from "./perOrder";
@@ -24,21 +26,19 @@ export interface PerOrder {
 /** The listing's samples while it designs per order, fetched again whenever `tab` changes,
  * since the Customisation tab adds and generates them; `null` until they load. */
 function useListingSamples(name: string, custom: boolean, tab: string): Sample[] | null {
-  const [loaded, setLoaded] = useState<{ name: string; samples: Sample[] } | null>(null);
-  useEffect(() => {
-    if (!custom || name === "") return;
-    let live = true;
-    listSamples(name).then(
-      (page) => live && setLoaded({ name, samples: page.samples }),
-      () => live && setLoaded({ name, samples: [] }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [name, custom, tab]);
+  const samples = useData({
+    queryKey: ["samples", name, tab],
+    queryFn: () =>
+      dataOf(client.GET("/api/listings/{name}/samples", listingPath(name))).then(
+        (page) => page.samples,
+        (): Sample[] => [],
+      ),
+    enabled: custom && name !== "",
+    placeholderData: keepWhile(["samples", name]),
+  });
   if (!custom) return null;
   if (name === "") return [];
-  return loaded?.name === name ? loaded.samples : null;
+  return samples.data ?? null;
 }
 
 /**

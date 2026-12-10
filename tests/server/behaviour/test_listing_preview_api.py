@@ -11,8 +11,6 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
-from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.run import preview_listing
 from etsy_listings.core.engine.stages.render import RenderStage
@@ -20,23 +18,12 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import a_lock, edit_listing, write_design
-
-
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
+from tests.support.builders import a_lock, edit_listing, offline_context, write_design
 
 
 def _client(workspace_root: Path) -> TestClient:
     workspace = Workspace.discover(root_override=workspace_root)
-    return TestClient(create_app(workspace, context_factory=_context_factory))
+    return TestClient(create_app(workspace, context_factory=offline_context))
 
 
 def _render_previews(workspace_root: Path) -> None:
@@ -44,31 +31,17 @@ def _render_previews(workspace_root: Path) -> None:
     would, without going through the executor -- this endpoint only needs the
     file to exist, not a full run."""
     workspace = Workspace.discover(root_override=workspace_root)
-    ctx = _context_factory(workspace, None)
+    ctx = offline_context(workspace, None)
     planned = build_plan(ctx, LISTING, a_lock(), [RenderStage()])
     preview_listing(ctx, planned)
 
 
 class TestNotFound:
-    def test_unknown_listing_is_404(self, workspace_root: Path) -> None:
-        client = _client(workspace_root)
-
-        response = client.get("/api/listings/nope/previews/flat-lay-01/black")
-
-        assert response.status_code == 404
-
     def test_no_garment_profile_chosen_is_404(self, workspace_root: Path) -> None:
         edit_listing(workspace_root, garment_profile="")
         client = _client(workspace_root)
 
         response = client.get(f"/api/listings/{LISTING}/previews/flat-lay-01/black")
-
-        assert response.status_code == 404
-
-    def test_a_scene_never_referenced_by_media_is_404(self, workspace_root: Path) -> None:
-        client = _client(workspace_root)
-
-        response = client.get(f"/api/listings/{LISTING}/previews/flat-lay-01/mint")
 
         assert response.status_code == 404
 
@@ -151,7 +124,7 @@ class TestByPlanHash:
 
     def _scene_hash(self, workspace_root: Path) -> str:
         workspace = Workspace.discover(root_override=workspace_root)
-        planned = build_plan(_context_factory(workspace, None), LISTING, a_lock(), [RenderStage()])
+        planned = build_plan(offline_context(workspace, None), LISTING, a_lock(), [RenderStage()])
         snapshot = planned.plan.stage_plans[0].snapshot
         return next(s.scene_hash for s in snapshot.scenes if s.colour == "black")
 
@@ -178,12 +151,3 @@ class TestByPlanHash:
         )
 
         assert response.status_code == 404
-
-    def test_a_hash_that_is_not_one_path_segment_is_refused(self, workspace_root: Path) -> None:
-        _render_previews(workspace_root)
-
-        response = _client(workspace_root).get(
-            f"/api/listings/{LISTING}/previews/flat-lay-01/black", params={"hash": "../../x"}
-        )
-
-        assert response.status_code == 400

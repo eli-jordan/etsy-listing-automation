@@ -1,5 +1,5 @@
-import type { FollowUpKind, FollowUpRow, FollowUpStep, Reading } from "../../api/followUps";
-import { monthDay } from "../orders/orderText";
+import type { FollowUpKind, Reading } from "../../api/followUps";
+import type { OrderPage } from "../../api/orders";
 
 export const READING_LABEL: Record<Reading, string> = {
   happy: "Happy",
@@ -8,11 +8,6 @@ export const READING_LABEL: Record<Reading, string> = {
   unclear: "Unclear",
 };
 
-/** "Sent 2 Dec", "From 6 Dec", "Off". */
-export function stepNote(step: FollowUpStep): string {
-  return step.at ? `${step.note} ${monthDay(step.at)}` : step.note;
-}
-
 /** The order page's Next card heading for the message due. */
 export function dueTitle(kind: FollowUpKind, name: string): string {
   if (kind === "shipped") return `Send ${name} the shipped note`;
@@ -20,6 +15,6 @@ export function dueTitle(kind: FollowUpKind, name: string): string {
   return `Ask ${name} for a review`;
 }
 
-export function who(row: FollowUpRow): string {
-  return row.buyer_first_name ?? `Order #${row.receipt}`;
+export function who(page: OrderPage): string {
+  return page.follow_up.buyer_first_name ?? `Order #${page.receipt}`;
 }

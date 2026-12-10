@@ -11,38 +11,31 @@ import { MediaLocator } from "./MediaLocator";
  * first frame.
  */
 
-const BACK: MediaFileSummary = {
-  name: "shots/back.png",
-  file: "listings/take-a-hike/shots/back.png",
-  ref: "./shots/back.png",
-  kind: "image",
-};
-const CLOSE_UP: MediaFileSummary = {
-  name: "close-up.mp4",
-  file: "listings/take-a-hike/close-up.mp4",
-  ref: "./close-up.mp4",
-  kind: "video",
-};
-const SIZING: MediaFileSummary = {
-  name: "size-guide.png",
-  file: "common-media/size-guide.png",
-  ref: "common-media/size-guide.png",
-  kind: "image",
-};
-const GUIDE: MediaFileSummary = {
-  name: "videos/size-guide.mp4",
-  file: "common-media/videos/size-guide.mp4",
-  ref: "common-media/videos/size-guide.mp4",
-  kind: "video",
-};
+function own(name: string, kind: MediaFileSummary["kind"] = "image"): MediaFileSummary {
+  return { name, file: `listings/take-a-hike/${name}`, ref: `./${name}`, kind };
+}
 
-function locator(
-  over: {
-    media?: ListingDetail["media"];
-    local?: MediaFileSummary[] | null;
-    shared?: MediaFileSummary[];
-    owner?: MediaOwner | null;
-  } = {},
+function shared(name: string, kind: MediaFileSummary["kind"] = "image"): MediaFileSummary {
+  return { name, file: `common-media/${name}`, ref: `common-media/${name}`, kind };
+}
+
+const BACK = own("shots/back.png");
+const CLOSE_UP = own("close-up.mp4", "video");
+const SIZING = shared("size-guide.png");
+const GUIDE = shared("videos/size-guide.mp4", "video");
+
+interface LocatorOptions {
+  media?: ListingDetail["media"];
+  templates?: TemplateSummary[];
+  local?: MediaFileSummary[] | null;
+  shared?: MediaFileSummary[];
+  owner?: MediaOwner | null;
+  scope?: string | null;
+}
+
+function renderLocator(
+  over: LocatorOptions,
+  defaults: { local: MediaFileSummary[]; shared: MediaFileSummary[] },
 ) {
   const onToggleFile = vi.fn();
   const onFocus = vi.fn();
@@ -52,22 +45,29 @@ function locator(
     colors: ["black"],
     etsy: { variation_images: null },
   } as unknown as ListingDetail;
-  render(
+  const view = render(
     <MediaLocator
       detail={detail}
-      templates={[]}
-      local={over.local === undefined ? [BACK, CLOSE_UP] : over.local}
-      shared={over.shared ?? [SIZING, GUIDE]}
+      templates={over.templates ?? []}
+      local={over.local === undefined ? defaults.local : over.local}
+      shared={over.shared ?? defaults.shared}
       onToggleTemplate={vi.fn()}
       onToggleFile={onToggleFile}
       onAddMissingColours={vi.fn()}
       onToggleSwatchSource={vi.fn()}
       onFocus={onFocus}
       {...(over.owner === undefined ? {} : { owner: over.owner })}
+      {...(over.scope === undefined ? {} : { scope: over.scope })}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Files" }));
-  return { onToggleFile, onFocus };
+  return { ...view, onToggleFile, onFocus };
+}
+
+/** The Files half, over the two roots' default files. */
+function locator(over: LocatorOptions = {}) {
+  const view = renderLocator(over, { local: [BACK, CLOSE_UP], shared: [SIZING, GUIDE] });
+  fireEvent.click(screen.getByRole("tab", { name: "Files" }));
+  return view;
 }
 
 function group(label: RegExp): HTMLElement {
@@ -91,26 +91,7 @@ function template(over: Partial<TemplateSummary> & { name: string }): TemplateSu
 
 /** The Mockup templates half, as a listing named by `scope` would open it. */
 function templatesLocator(templates: TemplateSummary[], scope: string | null = null) {
-  const detail = {
-    name: "take-a-hike",
-    media: [],
-    colors: ["black"],
-    etsy: { variation_images: null },
-  } as unknown as ListingDetail;
-  return render(
-    <MediaLocator
-      detail={detail}
-      templates={templates}
-      local={[BACK]}
-      shared={[SIZING]}
-      onToggleTemplate={vi.fn()}
-      onToggleFile={vi.fn()}
-      onAddMissingColours={vi.fn()}
-      onToggleSwatchSource={vi.fn()}
-      onFocus={vi.fn()}
-      scope={scope}
-    />,
-  );
+  return renderLocator({ templates, scope }, { local: [BACK], shared: [SIZING] });
 }
 
 afterEach(() => {
@@ -218,10 +199,15 @@ describe("MediaLocator's label pills in view memory", () => {
   const tree = template({ name: "woman-by-tree", labels: ["theme:christmas"] });
   const beach = template({ name: "beach", labels: ["theme:summer"] });
 
-  it("keeps the pills through a remount, as a move to Pricing and back causes", () => {
+  /** Picks the Christmas pill on this listing, then leaves the tab. */
+  function pickChristmasThenLeave() {
     const first = templatesLocator([tree, beach], SCOPE);
     pickLabel("theme:christmas");
     first.unmount();
+  }
+
+  it("keeps the pills through a remount, as a move to Pricing and back causes", () => {
+    pickChristmasThenLeave();
 
     templatesLocator([tree, beach], SCOPE);
 
@@ -242,9 +228,7 @@ describe("MediaLocator's label pills in view memory", () => {
   });
 
   it("keeps each listing's pills apart", () => {
-    const first = templatesLocator([tree, beach], SCOPE);
-    pickLabel("theme:christmas");
-    first.unmount();
+    pickChristmasThenLeave();
 
     const second = templatesLocator([tree, beach], "listing:santa-cookie-crew");
     expect(screen.queryByRole("button", { name: /^Remove / })).not.toBeInTheDocument();
@@ -257,9 +241,7 @@ describe("MediaLocator's label pills in view memory", () => {
   });
 
   it("keeps a listing's pills apart from a listing template of the same name", () => {
-    const first = templatesLocator([tree, beach], SCOPE);
-    pickLabel("theme:christmas");
-    first.unmount();
+    pickChristmasThenLeave();
 
     templatesLocator([tree, beach], "listing-template:take-a-hike");
 
@@ -282,9 +264,7 @@ describe("MediaLocator's label pills in view memory", () => {
   });
 
   it("keeps a pill no template holds any more, so the seller can see why the list is empty", () => {
-    const first = templatesLocator([tree, beach], SCOPE);
-    pickLabel("theme:christmas");
-    first.unmount();
+    pickChristmasThenLeave();
 
     templatesLocator([beach], SCOPE);
 
@@ -297,8 +277,8 @@ describe("MediaLocator's label pills in view memory", () => {
 describe("MediaLocator's switch to Files", () => {
   const tree = template({ name: "woman-by-tree", labels: ["theme:christmas"] });
   const beach = template({ name: "beach", labels: ["theme:summer"] });
-  const files = () => screen.getByRole("button", { name: "Files" });
-  const mockups = () => screen.getByRole("button", { name: "Mockup templates" });
+  const files = () => screen.getByRole("tab", { name: "Files" });
+  const mockups = () => screen.getByRole("tab", { name: "Mockup templates" });
 
   it("keeps the pills and clears the text", () => {
     templatesLocator([tree, beach]);
@@ -374,7 +354,7 @@ describe("MediaLocator's file list", () => {
     ]);
     expect(group(/This template/).querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listing-templates/tee/media-files/assets/shots/back.png/thumbnail",
+      "/api/files/listing-templates/tee/assets%2Fshots%2Fback.png?thumbnail=1",
     );
   });
 
@@ -411,24 +391,21 @@ describe("MediaLocator's file list", () => {
   it("draws an image from its thumbnail, under the directory it lives in", () => {
     locator();
 
-    const back = screen.getByRole("button", { name: "shots/back.png" });
-    expect(back.querySelector("img")).toHaveAttribute(
-      "src",
-      "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail",
-    );
-    const sizing = screen.getByRole("button", { name: "size-guide.png" });
-    expect(sizing.querySelector("img")).toHaveAttribute(
-      "src",
-      "/api/common-media/size-guide.png/thumbnail",
-    );
+    for (const [name, src] of [
+      ["shots/back.png", "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1"],
+      ["size-guide.png", "/api/files/common-media/shop/size-guide.png?thumbnail=1"],
+    ] as const) {
+      expect(screen.getByRole("button", { name }).querySelector("img")).toHaveAttribute("src", src);
+    }
   });
+
+  const searchFiles = (value: string) =>
+    fireEvent.change(screen.getByPlaceholderText("Search files…"), { target: { value } });
 
   it("searches both groups by name", () => {
     locator();
 
-    fireEvent.change(screen.getByPlaceholderText("Search files…"), {
-      target: { value: "size" },
-    });
+    searchFiles("size");
 
     expect(screen.queryByText("shots/back.png")).not.toBeInTheDocument();
     expect(screen.getByText("size-guide.png")).toBeInTheDocument();
@@ -438,9 +415,7 @@ describe("MediaLocator's file list", () => {
   it("says so when a search matches nothing in either group", () => {
     locator();
 
-    fireEvent.change(screen.getByPlaceholderText("Search files…"), {
-      target: { value: "zzz" },
-    });
+    searchFiles("zzz");
 
     expect(screen.getByText("No file matches that search.")).toBeInTheDocument();
   });
@@ -471,10 +446,7 @@ describe("MediaLocator's video rows", () => {
     locator();
 
     const clip = video("close-up.mp4");
-    expect(clip).toHaveAttribute(
-      "src",
-      "/api/listings/take-a-hike/media-files/close-up.mp4/file#t=0.5",
-    );
+    expect(clip).toHaveAttribute("src", "/api/files/listings/take-a-hike/close-up.mp4#t=0.5");
     expect(clip).toHaveAttribute("preload", "metadata");
     expect(clip.muted).toBe(true);
     expect(screen.getByRole("button", { name: "close-up.mp4" }).querySelector("img")).toBeNull();

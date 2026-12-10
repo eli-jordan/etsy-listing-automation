@@ -1,0 +1,158 @@
+/* Tailwind's utilities, and only those: no preflight and no default theme, so
+   nothing here restyles an element that doesn't name a utility. Imported last
+   in main.tsx, unlayered, so a utility beats the plain stylesheets' rules of
+   equal specificity. A rule in a phone stylesheet overrides a desktop rule, so
+   convert the two together: a desktop utility would otherwise beat the phone
+   rule meant to replace it. */
+@import "tailwindcss/utilities.css" source("./");
+
+/* The theme names the design system's own variables in index.css rather
+   than copying their values, so the tokens keep one home. */
+@theme inline reference {
+  --*: initial;
+
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-text: var(--color-text);
+  --color-divider: var(--color-divider);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--color-accent);
+  --color-accent-2: var(--color-accent-2);
+  --color-warning: var(--color-warning);
+  --color-warning-ink: var(--color-warning-ink);
+  --color-danger: var(--color-danger);
+  --color-danger-600: var(--color-danger-600);
+  --color-danger-700: var(--color-danger-700);
+  --color-neutral-100: var(--color-neutral-100);
+  --color-neutral-200: var(--color-neutral-200);
+  --color-neutral-300: var(--color-neutral-300);
+  --color-neutral-400: var(--color-neutral-400);
+  --color-neutral-500: var(--color-neutral-500);
+  --color-neutral-600: var(--color-neutral-600);
+  --color-neutral-700: var(--color-neutral-700);
+  --color-neutral-800: var(--color-neutral-800);
+  --color-neutral-900: var(--color-neutral-900);
+  --color-accent-100: var(--color-accent-100);
+  --color-accent-200: var(--color-accent-200);
+  --color-accent-300: var(--color-accent-300);
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+  --color-accent-700: var(--color-accent-700);
+  --color-accent-800: var(--color-accent-800);
+  --color-accent-900: var(--color-accent-900);
+  --color-accent-2-100: var(--color-accent-2-100);
+  --color-accent-2-200: var(--color-accent-2-200);
+  --color-accent-2-300: var(--color-accent-2-300);
+  --color-accent-2-400: var(--color-accent-2-400);
+  --color-accent-2-500: var(--color-accent-2-500);
+  --color-accent-2-600: var(--color-accent-2-600);
+  --color-accent-2-700: var(--color-accent-2-700);
+  --color-accent-2-800: var(--color-accent-2-800);
+  --color-accent-2-900: var(--color-accent-2-900);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* The design system's spacing steps are multiples of --space-1, so p-3 is
+     --space-3 and gap-6 is --space-6. */
+  --spacing: var(--space-1);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: 999px;
+}
+
+/* Hover as the stylesheets write it, a plain :hover. Tailwind's own also wants
+   (hover: hover), which a phone lacks, so a tapped control would lose its hover look. */
+@custom-variant hover (&:hover);
+
+/* No shadow-* utilities: Tailwind's stack several shadows, so none computes like a
+   stylesheet's box-shadow. Write [box-shadow:var(--shadow-md)]. */
+
+/* Ink at a strength: text-ink-60 is the text colour at 60% over whatever is behind it. Mixed
+   in sRGB like the stylesheets, where Tailwind's text-text/60 mixes in OKLab. */
+@utility text-ink-* {
+  color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+@utility bg-ink-* {
+  background-color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+@utility border-ink-* {
+  border-color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+/* The type scale in index.css (--text-2xs to --text-xl). Font size only: no theme
+   --text-* tokens, which would also set a line-height. */
+@utility text-2xs {
+  font-size: var(--text-2xs);
+}
+
+@utility text-xs {
+  font-size: var(--text-xs);
+}
+
+@utility text-sm {
+  font-size: var(--text-sm);
+}
+
+@utility text-md {
+  font-size: var(--text-md);
+}
+
+@utility text-base {
+  font-size: var(--text-base);
+}
+
+@utility text-lg {
+  font-size: var(--text-lg);
+}
+
+@utility text-xl {
+  font-size: var(--text-xl);
+}
+
+/* PHONE_QUERY and PHONE_LANDSCAPE_QUERY in phone/usePhone.ts, spelled out:
+   phoneQuery.test.ts holds them to it. */
+@custom-variant phone {
+  @media (max-width: 700px),
+    (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
+
+@custom-variant phone-landscape {
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
+
+/* The phone lists' chevron, a rotated corner: on its own, or as a row's after:chevron. */
+@utility chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 2px;
+  border-top: 2px solid color-mix(in srgb, var(--color-text) 35%, transparent);
+  border-right: 2px solid color-mix(in srgb, var(--color-text) 35%, transparent);
+  transform: rotate(45deg);
+}
+
+/* EditableName's phone pencil, Phosphor's PencilSimple as a mask over its colour. */
+@utility pencil-mask {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M227.3 73.4 182.6 28.7a16 16 0 0 0-22.6 0L36.7 152A15.9 15.9 0 0 0 32 163.3V208a16 16 0 0 0 16 16h44.7a15.9 15.9 0 0 0 11.3-4.7L227.3 96a16 16 0 0 0 0-22.6ZM92.7 208H48v-44.7l88-88L180.7 120ZM192 108.7 147.3 64l24-24L216 84.7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M227.3 73.4 182.6 28.7a16 16 0 0 0-22.6 0L36.7 152A15.9 15.9 0 0 0 32 163.3V208a16 16 0 0 0 16 16h44.7a15.9 15.9 0 0 0 11.3-4.7L227.3 96a16 16 0 0 0 0-22.6ZM92.7 208H48v-44.7l88-88L180.7 120ZM192 108.7 147.3 64l24-24L216 84.7Z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}

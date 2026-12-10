@@ -12,10 +12,17 @@ export interface MaskControls {
   undo: () => void;
   reset: () => void;
 }
+/** The brushes' floating toolbar under the photo. Its buttons' looks are in marigold.css: they
+ * are classless, so the app's `button:not([class])` hover still reaches them. */
+const DOCK =
+  "mg-mask-dock relative z-8 mx-auto my-[8px] flex w-fit max-w-[calc(100%-12px)] flex-wrap items-center justify-center gap-[4px] rounded-[10px] border border-divider bg-bg p-[7px] [font:12px_var(--font-body)] [box-shadow:0_4px_16px_#30282020] max-[600px]:gap-[2px] max-[600px]:p-[5px] phone:gap-2";
+
+const DIVIDER = "mx-[2px] my-0 h-[22px] w-px shrink-0 bg-divider phone:hidden";
+
 export function MaskBrushDock({ controls: c }: { controls: MaskControls }) {
   if (!c.editing) {
     return (
-      <div className="mg-mask-dock">
+      <div className={DOCK}>
         <button
           type="button"
           className="mg-mask-edit"
@@ -30,7 +37,7 @@ export function MaskBrushDock({ controls: c }: { controls: MaskControls }) {
   }
   return (
     <div
-      className="mg-mask-dock"
+      className={DOCK}
       role="toolbar"
       aria-label="Mask brushes"
       onKeyDown={(e) => {
@@ -40,7 +47,7 @@ export function MaskBrushDock({ controls: c }: { controls: MaskControls }) {
         }
       }}
     >
-      <span className="mg-mask-legend">
+      <span className="mg-mask-legend inline-flex basis-full items-center justify-center gap-[6px] text-2xs text-neutral-700 [&_i]:size-[9px] [&_i]:rounded-[2px] [&_i]:border [&_i]:border-[#df5050] [&_i]:bg-[rgba(237,55,55,0.38)]">
         <i />
         Red = hidden print
       </span>
@@ -52,8 +59,8 @@ export function MaskBrushDock({ controls: c }: { controls: MaskControls }) {
         <EraserIcon />
         Unmask
       </button>
-      <span className="mg-mask-divider" />
-      <label className="mg-mask-size">
+      <span className={DIVIDER} />
+      <label className="flex items-center gap-[6px] text-2xs whitespace-nowrap max-[600px]:[&_input]:w-[40px] phone:flex-[1_1_100%] phone:gap-2 phone:[&_input]:h-[36px] phone:[&_input]:flex-1 [&_input]:w-[55px] [&_input]:accent-accent">
         {" "}
         <input
           aria-label="Brush size"
@@ -65,7 +72,7 @@ export function MaskBrushDock({ controls: c }: { controls: MaskControls }) {
         />
         <span>{c.diameter}px</span>
       </label>
-      <span className="mg-mask-divider" />
+      <span className={DIVIDER} />
       <button type="button" aria-label="Undo brush stroke" disabled={!c.canUndo} onClick={c.undo}>
         Undo
       </button>

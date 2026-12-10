@@ -15,6 +15,7 @@ import { SamplePicker } from "./SamplePicker";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 /**
  * The listing's gallery in the order Etsy will show it, reorderable by drag.
@@ -77,23 +78,29 @@ export function MediaReel({
 
   return (
     <div className="reel">
-      <div className="reel__head">
-        <span className="reel__title">Listing gallery</span>
-        <span className="reel__count">
+      <div className="flex items-baseline gap-2 flex-wrap mb-2 phone:items-center">
+        <span className="eyebrow">Listing gallery</span>
+        <span className="text-xs text-ink-soft">
           {images} of {MAX_IMAGES} images
         </span>
-        <span className="reel__count">
+        <span className="text-xs text-ink-soft">
           {videos} of {MAX_VIDEOS} videos
         </span>
-        <span className="reel__hint">{reelHint(images, phone)}</span>
+        <span className="ml-auto text-2xs text-ink-faint phone:[flex-basis:100%] phone:[order:5]">
+          {reelHint(images, phone)}
+        </span>
         {onAdd !== undefined && (
-          <button type="button" className="btn btn-primary reel__add" onClick={onAdd}>
+          <button
+            type="button"
+            className="btn btn-primary phone:ml-auto phone:min-h-[40px]"
+            onClick={onAdd}
+          >
             <PlusIcon weight="bold" aria-hidden="true" />
             Add media
           </button>
         )}
       </div>
-      <div className="reel__track">
+      <div className="reel__track phone:[&_.rtile]:w-[calc((100%-2*var(--space-2))/3)]">
         {media.map((entry, index) => {
           const over = dragIndex !== null && dragIndex !== index && dragOverIndex === index;
           return (
@@ -135,11 +142,11 @@ export function MediaReel({
           );
         })}
         {media.length === 0 && (
-          <p className="reel__empty">
+          <EmptyState>
             {phone
               ? "Nothing here yet — tap Add media to add a mockup template."
               : "Nothing here yet — add a mockup template from the left."}
-          </p>
+          </EmptyState>
         )}
       </div>
       {phone && selectedIndex !== null && media[selectedIndex] !== undefined && (
@@ -168,7 +175,7 @@ function tilePicker(
       choice={entry.sample ?? null}
       samples={samples}
       scene={mediaLabel(entry)}
-      className="rtile__sample"
+      className="block w-full min-h-[24px] mt-[3px] py-[1px] px-[4px] text-2xs phone:min-h-[36px] phone:text-md"
       onChoose={onChoose}
     />
   );
@@ -212,9 +219,13 @@ function ReelMoves({
   const stuck = earlier === null && later === null && first === null;
   useEscape(onDone);
   return (
-    <div className="reel-moves" role="group" aria-label={`Move ${label}`}>
-      <div className="reel-moves__head">
-        <span className="reel-moves__what">
+    <div
+      className="reel-moves sticky bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] z-6 [box-shadow:var(--shadow-md)] flex flex-col gap-2 mt-3 py-2 px-3 rounded-md bg-neutral-100 border border-divider [&_.btn]:border [&_.btn]:border-divider [&_.btn]:[background:var(--color-surface)] [&_.btn]:font-body [&_.btn]:font-semibold [&_.btn]:text-text [&_.btn]:inline-flex [&_.btn]:items-center [&_.btn]:gap-[4px] [&_.btn]:justify-center [&_.btn]:min-w-[44px] [&_.btn]:min-h-[44px] [&_.btn]:px-[10px] [&_.btn]:text-md [&_.btn_svg]:size-[20px] phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center"
+      role="group"
+      aria-label={`Move ${label}`}
+    >
+      <div className="flex items-center gap-1 phone-landscape:flex-[1_1_0] phone-landscape:min-w-0">
+        <span className="flex-[1_1_auto] min-w-0 text-md whitespace-nowrap overflow-hidden text-ellipsis">
           {`${video ? "Video" : "Image"} ${index + 1}: `}
           <strong>{label}</strong>
         </span>
@@ -229,22 +240,17 @@ function ReelMoves({
           </button>
         )}
         {onDone !== undefined && (
-          <button
-            type="button"
-            className="btn btn-ghost reel-moves__done"
-            aria-label="Done"
-            onClick={onDone}
-          >
+          <button type="button" className="btn btn-ghost" aria-label="Done" onClick={onDone}>
             <XIcon aria-hidden="true" />
           </button>
         )}
       </div>
       {video && stuck && (
-        <span className="reel-moves__why">
+        <span className="text-md text-ink-muted phone-landscape:order-1 phone-landscape:basis-full">
           Etsy shows a listing&rsquo;s video second, so it stays in that place
         </span>
       )}
-      <div className="reel-moves__buttons">
+      <div className="flex gap-1 phone-landscape:flex-none">
         <button
           type="button"
           className="btn btn-ghost"
@@ -273,7 +279,7 @@ function ReelMoves({
         </button>
         <button
           type="button"
-          className="btn btn-ghost reel-moves__remove"
+          className="btn btn-ghost ml-auto phone-landscape:ml-0"
           aria-label={`Remove ${label}`}
           onClick={() => onRemove(index)}
         >
@@ -362,7 +368,7 @@ function ReelTile({
       onDragEnd={onDragEnd}
     >
       <div
-        className="rtile__face"
+        className="rtile__face phone:w-full phone:h-auto phone:aspect-[1] phone:[&_img]:[-webkit-touch-callout:none] phone:[&_img]:select-none"
         // A click, not a hover: the pointer crosses the reel on its way below,
         // and each tile it passed would start another full render.
         onClick={onFocus}
@@ -389,14 +395,14 @@ function ReelTile({
         )}
         {positioned && (
           <span
-            className="tp-tile-badge"
+            className="absolute right-[5px] bottom-[28px] grid h-[19px] w-[19px] place-items-center rounded-[50%] bg-bg text-accent-700 [box-shadow:var(--shadow-sm)]"
             title="This listing positions the design on this template"
           >
             <PositionGlyph />
           </span>
         )}
         <span
-          className="rtile__x"
+          className="absolute bottom-[5px] right-[5px] size-[19px] rounded-sm [background:color-mix(in_srgb,_var(--color-neutral-900)_78%,_transparent)] text-bg text-sm leading-none flex items-center justify-center cursor-pointer phone:hidden"
           role="button"
           aria-label={`Remove ${label}`}
           // The × sits inside the face, which points the preview at it -- so
@@ -414,7 +420,9 @@ function ReelTile({
           <span className="rtile__first rtile__first--featured">Featured · shown 2nd</span>
         )}
       </div>
-      <span className="rtile__label">{label}</span>
+      <span className="block mt-[4px] text-2xs leading-[1.25] text-center text-ink-soft">
+        {label}
+      </span>
       {picker}
     </div>
   );

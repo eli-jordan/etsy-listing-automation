@@ -1,4 +1,5 @@
-import type { RunDetail, RunEvent, RunKind, RunPhase, RunSummary, StagePlanDTO } from "../types";
+import { initialRunView } from "../pages/deploy/deployState";
+import type { RunDetail, RunKind, RunPhase, RunSummary, RunView, StagePlanDTO } from "../types";
 
 /** Narrows away `undefined`/`null` in tests without the `!` non-null
  * assertion operator (forbidden by this repo's eslint config) -- throws with
@@ -86,6 +87,7 @@ export interface RunSummaryOverrides {
   created_at?: string;
   publish?: boolean;
   waiting_for_backup?: boolean;
+  finished?: boolean;
 }
 
 export function runSummary(overrides: RunSummaryOverrides = {}): RunSummary {
@@ -100,13 +102,12 @@ export function runSummary(overrides: RunSummaryOverrides = {}): RunSummary {
     created_at: "2026-09-21T10:00:00Z",
     publish: false,
     waiting_for_backup: false,
+    finished: false,
     ...overrides,
   } as RunSummary;
 }
 
-export function runDetail(
-  overrides: RunSummaryOverrides & { events?: RunEvent[] } = {},
-): RunDetail {
-  const { events = [], ...summary } = overrides;
-  return { ...runSummary(summary), events } as RunDetail;
+export function runDetail(overrides: RunSummaryOverrides & { view?: RunView } = {}): RunDetail {
+  const { view = initialRunView, ...summary } = overrides;
+  return { ...runSummary(summary), view } as RunDetail;
 }

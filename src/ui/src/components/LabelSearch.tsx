@@ -2,7 +2,6 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Fragment, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { holdsLabels } from "./labelRules";
-import "./LabelSearch.css";
 
 interface Option {
   tag: string;
@@ -61,7 +60,7 @@ function Marked({ tag, term }: { tag: string; term: string }) {
   return (
     <span>
       {tag.slice(0, at)}
-      <strong>{tag.slice(at, at + term.length)}</strong>
+      <strong className="font-bold">{tag.slice(at, at + term.length)}</strong>
       {tag.slice(at + term.length)}
     </span>
   );
@@ -145,9 +144,9 @@ export function LabelSearch({
   };
 
   return (
-    <div className="label-search" ref={box}>
+    <div className="label-search relative" ref={box}>
       <div
-        className="input label-search__box"
+        className="input flex min-h-[36px] w-full cursor-text flex-wrap items-center gap-1 bg-neutral-100 px-2 py-[4px] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent [&>svg]:size-[15px] [&>svg]:flex-none [&>svg]:text-ink-soft"
         onClick={() => {
           field.current?.focus();
           setMenu(true);
@@ -155,11 +154,14 @@ export function LabelSearch({
       >
         <MagnifyingGlassIcon weight="bold" />
         {on.map((tag) => (
-          <span key={tag} className="tag tag-accent label-search__pill">
+          <span
+            key={tag}
+            className="tag tag-accent max-w-full gap-1 border border-divider pr-[4px] text-sm [overflow-wrap:anywhere]"
+          >
             {tag}
             <button
               type="button"
-              className="label-search__x"
+              className="inline-flex size-[16px] flex-none cursor-pointer rounded-pill bg-transparent p-[3px] text-inherit [border:none] hover:[background:color-mix(in_srgb,var(--color-accent)_20%,transparent)] [&_svg]:size-full"
               aria-label={`Remove ${tag}`}
               onClick={(event) => {
                 event.stopPropagation();
@@ -194,14 +196,22 @@ export function LabelSearch({
         />
       </div>
       {menuOpen && (
-        <div className="label-search__menu" id={menuId} role="listbox" aria-label="Labels">
+        <div
+          className="absolute top-[calc(100%+4px)] right-0 left-0 z-20 flex max-h-[340px] flex-col overflow-y-auto rounded-md bg-neutral-100 p-1 [box-shadow:var(--shadow-lg)]"
+          id={menuId}
+          role="listbox"
+          aria-label="Labels"
+        >
           {options.map((option, index) => {
             const group = groupOf(option.tag);
             const startsGroup = index === 0 || groupOf(options[index - 1]?.tag ?? "") !== group;
             return (
               <Fragment key={option.tag}>
                 {grouped && startsGroup && (
-                  <div className="label-search__group" role="presentation">
+                  <div
+                    className="px-2 pt-2 pb-[2px] text-sm font-semibold text-ink-muted capitalize"
+                    role="presentation"
+                  >
                     {group ?? "Other"}
                   </div>
                 )}
@@ -210,15 +220,17 @@ export function LabelSearch({
                   ref={index === active ? activeRow : undefined}
                   role="option"
                   aria-selected={index === active}
-                  className={`label-search__item${index === active ? " label-search__item--active" : ""}`}
+                  className={`flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm px-2 py-[6px] text-md ${index === active ? "[background:color-mix(in_srgb,var(--color-accent)_16%,transparent)]" : "hover:[background:color-mix(in_srgb,var(--color-accent)_8%,transparent)]"}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => take(option)}
                 >
                   <Marked tag={option.tag} term={term} />
                   {option.swap && (
-                    <span className="label-search__swap">replaces {on.join(", ")}</span>
+                    <span className="text-sm text-ink-muted">replaces {on.join(", ")}</span>
                   )}
-                  <span className="label-search__count">{option.count}</span>
+                  <span className="ml-auto text-ink-soft [font-variant-numeric:tabular-nums]">
+                    {option.count}
+                  </span>
                 </div>
               </Fragment>
             );

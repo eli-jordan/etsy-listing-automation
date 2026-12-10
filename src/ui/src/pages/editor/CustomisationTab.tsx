@@ -12,7 +12,6 @@ import { ProofsPerOrder } from "./customisation/ProofsPerOrder";
 import { QuestionsEditor } from "./customisation/QuestionsEditor";
 import { BriefField, StyleReference } from "./customisation/StyleFields";
 import { EMPTY_CUSTOM, proofFile } from "./perOrder";
-import "./customisation/customisation.css";
 
 /**
  * A custom listing's Customisation tab (interactions, *Customisation tab*): one page in two
@@ -29,7 +28,7 @@ export function CustomisationTab({
   detail: ListingDetail;
   onUpdate: (patch: Record<string, unknown>) => void;
   onFlush: () => void;
-  /** The samples panel: the whole dock, its `.lse-dock__head` (the Samples heading and the
+  /** The samples panel: the whole dock, its head (the Samples heading and the
    * run bar) included, given the `custom:` block as edited so far, so its form asks the
    * current questions, and `onSamples` to report the samples as they change. */
   samples: (custom: CustomListing, onSamples: (samples: readonly Sample[]) => void) => ReactNode;
@@ -77,8 +76,8 @@ export function CustomisationTab({
   );
 
   return (
-    <div className="lse">
-      <div className="lse-sheet">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(400px,42%)] gap-6 [align-items:start] max-[900px]:grid-cols-[minmax(0,1fr)] max-[900px]:[&_.mockup-picker]:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] phone-landscape:gap-4 [&_.btn.btn-sm]:gap-[6px] [&_.btn.btn-sm]:[padding:5px_12px] [&_.btn.btn-sm]:text-md">
+      <div className="flex min-w-0 flex-col gap-2">
         <Group title="Inputs" help="What every order starts from" />
         <Row title="Buyer questions" help="What the buyer fills in on Etsy.">
           <QuestionsEditor
@@ -104,7 +103,7 @@ export function CustomisationTab({
         </Row>
         <Row title="Proof mockup" help="The shirt photo each proof is shown on.">
           {preview === null ? (
-            <p className="le-help">
+            <p className="hint block">
               Upload a style reference or add a sample to preview the proof mockup on it.
             </p>
           ) : (
@@ -145,7 +144,10 @@ export function CustomisationTab({
         ))}
 
       {/* Stays in view beside the sheet (interactions, *Samples*). */}
-      <aside className="lse-dock" aria-label="Samples">
+      <aside
+        className="lse-dock sticky top-0 flex max-h-[calc(100vh-2*var(--space-6))] flex-col gap-3 overflow-auto rounded-lg border border-divider bg-neutral-100 p-3 max-[900px]:static max-[900px]:max-h-none phone-landscape:sticky phone-landscape:max-h-[calc(100vh-var(--space-4))] phone-landscape:[&>*]:shrink-0"
+        aria-label="Samples"
+      >
         {samples(custom, setLoadedSamples)}
       </aside>
     </div>
@@ -201,6 +203,8 @@ function ProofMockupDialog({
   );
 }
 
+const MOCK_SUM = "flex items-start gap-4 phone:items-center phone:gap-3";
+
 /** The proof mockup as one row: the template on the reference, in the colour samples are
  * shown in, its picker a dialog (or on a phone a sheet) away. */
 function ProofMockupSummary({
@@ -217,9 +221,9 @@ function ProofMockupSummary({
   const colour = useProofColour(value?.template, colours);
   if (value === null)
     return (
-      <div className="lse-mock-sum">
-        <span className="lse-mock-sum__text">
-          <span className="le-help">No proof mockup yet.</span>
+      <div className={MOCK_SUM}>
+        <span className="flex min-w-0 flex-col items-start gap-[6px]">
+          <span className="hint block">No proof mockup yet.</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
             Choose a mockup…
           </button>
@@ -227,15 +231,15 @@ function ProofMockupSummary({
       </div>
     );
   return (
-    <div className="lse-mock-sum">
+    <div className={MOCK_SUM}>
       <img
-        className="lse-mock-sum__img"
+        className="lse-mock-sum__img h-[132px] w-[132px] flex-none rounded-sm bg-neutral-200 object-cover phone:h-[96px] phone:w-[96px]"
         src={previewUrl(preview, value, colour)}
         alt={`${value.template} mockup`}
       />
-      <span className="lse-mock-sum__text">
-        <strong className="lse-mock-sum__name">{value.template}</strong>
-        <span className="le-help">
+      <span className="flex min-w-0 flex-col items-start gap-[6px]">
+        <strong className="[overflow-wrap:anywhere]">{value.template}</strong>
+        <span className="hint block">
           {`Shown on ${preview.on}, in the colour each buyer ordered · ${value.position == null ? "default position" : "position adjusted"}`}
         </span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
@@ -248,21 +252,24 @@ function ProofMockupSummary({
 
 function Group({ title, help }: { title: string; help: string }) {
   return (
-    <div className="lse-group">
+    <div className="mx-0 mt-3 mb-0 flex items-baseline gap-3 border-b-2 border-b-text pb-[6px] first:mt-0 [&_h2]:m-0 [&_h2]:text-lg">
       <h2>{title}</h2>
-      <span className="le-help">{help}</span>
+      <span className="hint block">{help}</span>
     </div>
   );
 }
 
 function Row({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
-    <section className="lse-row" aria-label={title}>
-      <div className="lse-row__label">
-        <span className="lse-row__title">{title}</span>
-        <span className="le-help">{help}</span>
+    <section
+      className="grid grid-cols-[150px_minmax(0,1fr)] gap-4 border-b border-b-divider py-3 max-[900px]:grid-cols-[minmax(0,1fr)]"
+      aria-label={title}
+    >
+      <div className="flex flex-col gap-[4px]">
+        <span className="text-base font-bold">{title}</span>
+        <span className="hint block">{help}</span>
       </div>
-      <div className="lse-row__body">{children}</div>
+      <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>
   );
 }

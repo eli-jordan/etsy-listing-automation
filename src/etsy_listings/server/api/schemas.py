@@ -25,20 +25,23 @@ from etsy_listings.core.application.backup_overview import BackupOverview, Histo
 from etsy_listings.core.application.deploy.events import (
     ApplyRunPhase,
     PlanRunPhase,
-    RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.deploy.run_view import RunView
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
+from etsy_listings.core.application.preparation_views import PlacementState
 from etsy_listings.core.application.receipts.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.backup.destinations import CopyOutcome
-from etsy_listings.core.batches import AiState
+from etsy_listings.core.batches import BatchRow
+from etsy_listings.core.batches.staging import RowReview
 from etsy_listings.core.config.custom_designs import (
     CustomDesignsSettings,
     DesignBudgetSettings,
 )
 from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPolicyDefaults
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -51,18 +54,30 @@ from etsy_listings.core.config.settings import (
     RetentionSettings,
     TemplatePositionLimits,
 )
-from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.engine.status import DeployChange, ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
 
 class ApiModel(BaseModel):
     """A wire model whose field docstrings are its OpenAPI field descriptions."""
 
-    model_config = ConfigDict(use_attribute_docstrings=True)
+    model_config = ConfigDict(use_attribute_docstrings=True, from_attributes=True)
+
+
+def from_object[M: BaseModel](model: type[M], source: object, /, **computed: object) -> M:
+    """A wire model of ``source``: each field ``source`` has an attribute for, with
+    ``computed`` over them. Nested wire models are read from attributes too."""
+    copied = {
+        name: getattr(source, name)
+        for name in model.model_fields
+        if name not in computed and hasattr(source, name)
+    }
+    return model.model_validate(copied | computed, from_attributes=True)
 
 
 TemplateKind = Literal["colour-matrix", "multiple", "single"]
@@ -157,20 +172,6 @@ class PositionedListingResponse(ApiModel):
     placements: list[str]
 
 
-class ColourReportRow(ApiModel):
-    """What one photo in a candidate ``colour-matrix`` set will be taken as.
-
-    Reporting only: the filename is the source of truth, so nothing here
-    changes a name.
-    """
-
-    filename: str
-    colour: str
-    clean: bool
-    """False when the filename is not already the slug: ``Heather Grey.png``
-    yields ``heather-grey``."""
-
-
 class ColourMatrixPreviewRequest(ApiModel):
     """A colour-matrix template's preview body. All three preview shapes take
     ``labels``: an editor preview names the labels of its
@@ -239,7 +240,7 @@ class ListingSummary(ApiModel):
     garment_profile: str
     design: str | None
     """The representative artwork's name, as
-    `GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null
+    `GET /api/files/designs/shop/{name}` takes it: the first non-null
     of ``default``, ``on-light``, ``on-dark``, never a colour's own design.
     ``None`` with no base file chosen."""
     colour_count: int
@@ -254,6 +255,8 @@ class ListingSummary(ApiModel):
     """The shop section the listing files under, by name; ``None`` with none chosen."""
     kind: ListingKind = "stock"
     """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
+    deploy: DeployChange | None = None
+    """What deploying every listing would do to this one on Etsy; ``None`` for nothing."""
 
 
 class ResolvedPrice(ApiModel):
@@ -551,28 +554,6 @@ class CreateListingTemplateRequest(ApiModel):
         return self
 
 
-class StagingRowDetail(ApiModel):
-    """One unique design on the staging page."""
-
-    id: str
-    sources: list[str]
-    """Every uploaded file with these bytes; more than one is a merge."""
-    name: str
-    typed: bool
-    state: Literal["ready", "name", "invalid"]
-    """``ready`` will be created; ``name`` blocks Create until fixed;
-    ``invalid`` will not be created and blocks nothing."""
-    message: str | None
-    note: str | None
-    suggestion: str | None
-    reuse: str | None
-    """The ``designs/`` stem with this row's exact bytes, which its listing
-    will name instead of writing its own."""
-    in_batch: str | None = None
-    """For an add: the batch's listing already made from these bytes. The row
-    is ``invalid``, and Create is refused until it is removed."""
-
-
 class StagingDetail(ApiModel):
     id: str
     listing_template: str
@@ -580,7 +561,7 @@ class StagingDetail(ApiModel):
     template_saved_at: datetime
     """When the frozen listing template was last saved."""
     expires_at: datetime
-    rows: list[StagingRowDetail]
+    rows: list[RowReview]
     ignored: list[str]
     """A ZIP's files that are not PNGs, by their path in it."""
     ai_blocked: AiReadinessBlock | None = None
@@ -593,13 +574,6 @@ class StagingDetail(ApiModel):
     """That batch's current label."""
 
 
-class StagingRefusal(ApiModel):
-    """A ``422``'s ``detail`` for an upload refused before staging."""
-
-    message: str
-    remedy: str
-
-
 class StagingPatch(ApiModel):
     """Every staging edit, applied in order: label, names, removals."""
 
@@ -608,19 +582,17 @@ class StagingPatch(ApiModel):
     remove: list[str] = []
 
 
-class BatchRowDetail(ApiModel):
-    id: str
-    sources: list[str]
-    name: str
-    """The name actually created, which confirm may have suffixed."""
-    design: str
-    creation: Literal["pending", "created", "failed"]
-    error: str | None
-    ai: AiState | None = None
-    """The row's AI work; ``None`` until its listing exists."""
-    ai_steps: list[WorkflowStep] = []
+class BatchRowDetail(BatchRow):
+    """A batch row as the Batches page shows it: the stored row less its bookkeeping, and
+    what the queue and the listing say about it now."""
+
+    model_config = WIRE
+
+    sha256: str = Field(exclude=True)
+    base: str = Field(exclude=True)
+    claimed: bool = Field(default=False, exclude=True)
+    ai_steps: list[WorkflowStep] = Field(default_factory=list)  # type: ignore[assignment]  # -- the stored row keeps loose steps; the wire narrows them
     """The live run's nodes while running, else the last run's as it ended."""
-    ai_error: str | None = None
     queue_position: int | None = None
     """1 for the next row to start, across every batch; ``None`` unless
     queued."""
@@ -630,14 +602,10 @@ class BatchRowDetail(ApiModel):
     proposal: Literal["ready", "stale", "resolved"] | None = None
     """The listing's cached proposal: sections waiting and current,
     waiting but out of date, or every section dealt with."""
-    stale_reasons: list[str] = []
-    reviewed: bool = False
-    """The seller's own judgement."""
+    stale_reasons: list[str] = Field(default_factory=list)
     reviewable: bool = False
     """Whether Mark reviewed is offered: not on a queued, drafting, deleted
     or never-created row."""
-    deleted: bool = False
-    """The listing was deleted; the row stays, struck through."""
     deployable: bool = False
     """Whether Deploy reviewed takes this row: reviewed, with changes its
     last apply did not deploy."""
@@ -786,6 +754,8 @@ class _RunSummary(ApiModel):
     waiting_for_backup: bool = False
     """Held by a backup's pause: accepted and queued, starting once the backup
     step ends. Never stored."""
+    finished: bool = False
+    """The run is in a terminal phase and will send no more events."""
 
 
 class PlanRunSummary(_RunSummary):
@@ -803,23 +773,16 @@ RunSummary = Annotated[PlanRunSummary | ApplyRunSummary, Field(discriminator="ki
 
 
 class PlanRunDetail(PlanRunSummary):
-    events: list[RunEvent]
-    """Every event this run has produced so far, in order: what a client
-    reattaching to the run replays."""
+    view: RunView
+    """What the deploy page shows of this run so far; its event stream sends what each
+    later event changes, from ``view.version`` on."""
 
 
 class ApplyRunDetail(ApplyRunSummary):
-    events: list[RunEvent]
+    view: RunView
 
 
 RunDetail = Annotated[PlanRunDetail | ApplyRunDetail, Field(discriminator="kind")]
-
-
-class RunConflict(ApiModel):
-    """The run already holding one of the listings: reattach to it with
-    ``GET /api/runs/{active_run}`` rather than retrying."""
-
-    active_run: str
 
 
 class SeoReadinessResponse(ApiModel):
@@ -860,15 +823,6 @@ class CreateAiRunRequest(ApiModel):
     a run whose listing already has one skips the Brief node."""
 
 
-class AiRunRefusal(ApiModel):
-    """A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.
-    ``active_run`` names the run to reattach to; ``reason`` says which
-    readiness rule failed."""
-
-    active_run: str | None = None
-    reason: str | None = None
-
-
 class AiRunSummary(ApiModel):
     id: str
     listing: str
@@ -907,13 +861,6 @@ class MapReadinessResponse(ApiModel):
     can_render: bool
 
 
-class PreparationPlacementResponse(ApiModel):
-    placement_id: str | None
-    mask_available: bool
-    mask_reason: str | None
-    undo_count: int
-
-
 class PreparationJobResponse(ApiModel):
     config_revision: str
     id: str
@@ -938,7 +885,7 @@ class PreparationResponse(ApiModel):
     config_revision: str
     main_photo: str
     maps: MapReadinessResponse
-    placements: list[PreparationPlacementResponse]
+    placements: list[PlacementState]
     active_job: PreparationJobResponse | None
     latest_job: PreparationJobResponse | None
     renderer_settings: dict[str, Any]
@@ -987,27 +934,9 @@ class PreparationResyncResponse(ApiModel):
     resync: Literal[True] = True
 
 
-class ReturnPolicyTermsBody(ApiModel):
-    """``etsy.listing_defaults.return_policy``: a policy by its terms."""
-
-    accepts_returns: bool
-    accepts_exchanges: bool
-    within_days: int | None = None
-
-
 class CurrencyOption(ApiModel):
     code: str
     name: str
-
-
-class ShopListingDefaults(ApiModel):
-    who_made: str
-    when_made: str
-    is_supply: bool
-    production_partner: str | None
-    shipping_profile: str | None
-    return_policy: ReturnPolicyTermsBody | None
-    renewal: str
 
 
 class ShopSettingsResponse(ApiModel):
@@ -1016,7 +945,7 @@ class ShopSettingsResponse(ApiModel):
     currency: str
     supported_currencies: list[CurrencyOption]
     """Etsy Payments' currencies, in the order the page offers them."""
-    listing_defaults: ShopListingDefaults
+    listing_defaults: EtsyListingDefaults
     preferred_print_provider: str | None
 
 
@@ -1033,23 +962,9 @@ class ShopChanges(ApiModel):
     is_supply: bool | None = None
     production_partner: str | None = None
     shipping_profile: str | None = None
-    return_policy: ReturnPolicyTermsBody | None = None
+    return_policy: EtsyReturnPolicyDefaults | None = None
     renewal: str | None = None
     preferred_print_provider: str | None = None
-
-
-class ShopPatchRequest(ApiModel):
-    revision: str
-    changes: ShopChanges
-
-
-class ShopSaveRefusal(ApiModel):
-    """A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:
-    each refused dotted shop.yaml key to its reason). Nothing was written."""
-
-    kind: Literal["stale", "invalid"]
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
 
 
 class ProcessingTime(ApiModel):
@@ -1145,33 +1060,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
 
 
-class WorkspaceSettingsPatch(ApiModel):
-    revision: str
-    changes: WorkspaceSettingsChanges
-
-
-class SettingsSaveRefusal(ApiModel):
-    kind: Literal["stale", "invalid"]
-    """``stale`` (412): settings.yaml changed since the page read it, so
-    reload; ``invalid`` (422): ``field_errors`` say what to change."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-
-class BackupRefusal(ApiModel):
-    """Set-up's, create's and connect's refusals."""
-
-    kind: Literal["stale", "conflict", "invalid"]
-    """As a settings save's, plus ``conflict`` (409): a folder that holds
-    files or a repository's copy."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-    connect_from: str | None = None
-    """Create refused because this destination holds a repository's copy:
-    connect it instead."""
-
-
 class TemplatePositionImpactRequest(ApiModel):
     limits: dict[str, Any]
     """Candidate limits, shaped as ``template_positions`` in settings.yaml."""
@@ -1190,52 +1078,6 @@ class TemplatePositionImpactResponse(ApiModel):
     templates_needing_inference: list[str]
     """Marigold templates whose preparation evidence would need model inference
     to cover the wider limits."""
-
-
-class ConnectionRowBody(ApiModel):
-    state: Literal["connected", "not_connected", "lookup_failed"]
-    shop_name: str | None
-    shop_id: int | None
-    commands: list[str]
-    """What to run in a terminal, in order, when ``not_connected``."""
-    problem: str | None
-    signed_in_user_id: int | None
-    sales_channel: str | None
-    shop_currency: str | None
-    """The live Etsy shop's own currency, when a lookup read it."""
-    sign_in_ends_at: datetime | None
-    """Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it."""
-    sign_in_ending_in_days: int | None
-    """Etsy only, within two weeks of that end: the days left, for the warning."""
-
-
-class ShopConnectionsResponse(ApiModel):
-    etsy: ConnectionRowBody
-    printify: ConnectionRowBody
-
-
-class ReturnPolicyChoiceBody(ApiModel):
-    terms: ReturnPolicyTermsBody
-    label: str
-
-
-class EtsyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    production_partners: list[str]
-    shipping_profiles: list[str]
-    return_policies: list[ReturnPolicyChoiceBody]
-
-
-class PrintifyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    print_providers: list[str]
-
-
-class ShopLookupsResponse(ApiModel):
-    etsy: EtsyLookupsBody
-    printify: PrintifyLookupsBody
 
 
 class BackupSetUpRequest(ApiModel):

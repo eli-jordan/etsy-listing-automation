@@ -1,8 +1,10 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useState } from "react";
-import { syncOrders, type OrderList } from "../../api/orders";
-import { announceOrdersChanged } from "./useOrderList";
+import { client, dataOf } from "../../api/client";
+import type { OrderList } from "../../api/orders";
 import "./orders.css";
+import { errorMessage } from "../../errors";
+import { Alert } from "../../components/ui/Alert";
 
 /** **Sync orders**: takes in new receipts and cancellations from Etsy now. */
 export function SyncButton({
@@ -18,14 +20,9 @@ export function SyncButton({
   function sync() {
     setSyncing(true);
     setError("");
-    syncOrders()
-      .then((list) => {
-        onSynced(list);
-        announceOrdersChanged(); // the nav's count of orders that need the seller too
-      })
-      .catch((failure: unknown) =>
-        setError(failure instanceof Error ? failure.message : "The orders were not synced."),
-      )
+    dataOf(client.POST("/api/orders/sync"))
+      .then(onSynced) // the shared list, so the nav's count of orders that need the seller too
+      .catch((failure: unknown) => setError(errorMessage(failure)))
       .finally(() => setSyncing(false));
   }
 
@@ -42,7 +39,7 @@ export function SyncButton({
         {syncing ? "Syncing…" : label}
       </button>
       {error && (
-        <p className="app__status co-sync-error" role="alert">
+        <p className="app__status m-0" role="alert">
           {error}
         </p>
       )}
@@ -61,9 +58,9 @@ export function IntakeAlert({
 }) {
   if (!list?.intake_alert) return null;
   return (
-    <div className="co-intake-alert" role="alert">
-      <p className="app__status co-sync-error">{list.intake_alert}</p>
+    <Alert tone="warn" className="co-intake-alert mb-4 flex-wrap items-center gap-x-3 gap-y-2">
+      <p className="m-0 flex-[1_1_20rem] [overflow-wrap:anywhere]">{list.intake_alert}</p>
       <SyncButton onSynced={onSynced} label="Sync now" />
-    </div>
+    </Alert>
   );
 }

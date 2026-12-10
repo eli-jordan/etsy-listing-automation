@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalibratorPage } from "./App";
-import * as calibrator from "./api/calibrator";
-import * as prep from "./api/preparation";
 import { AUTOSAVE_DEBOUNCE_MS } from "./hooks/writeLoop";
 import { PREVIEW_DEBOUNCE_MS } from "./hooks/usePreview";
+import { calibratorServer, RUNTIME, summary } from "./test/calibratorServer";
 import { controlledClock } from "./test/clock";
 import { deferred } from "./test/helpers";
 import { READY, SINGLE } from "./test/marigold";
+import type { TemplateConfigState } from "./types";
 
 const PHOTOWARP = {
   type: "photo-warp" as const,
@@ -16,63 +16,39 @@ const PHOTOWARP = {
     shade: { enabled: true, opacity: 0.8, blend: "multiply" as const },
   },
 };
+
+let server: ReturnType<typeof calibratorServer>;
+
+function opening(config: TemplateConfigState) {
+  server.disk.set("tee", { config, revision: "sha256:revision" });
+}
+
+/** How many requests went to paths ending `suffix`. */
+function sent(suffix: string) {
+  return server.log().filter((line) => line.endsWith(suffix)).length;
+}
+
+const SAVED_MARIGOLD = expect.objectContaining({
+  name: "tee",
+  ifMatch: '"sha256:revision"',
+  body: expect.objectContaining({ mask_edits: [] }),
+});
+
 beforeEach(() => {
-  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-    {
-      name: "tee",
-      kind: "single",
-      colours: [],
-      photos: [],
-      has_config: true,
-      labels: [],
-      status: "calibrated",
-      status_reason: null,
-      width: 400,
-      height: 200,
-    },
+  server = calibratorServer([
+    summary({ name: "tee", kind: "single", colours: [], width: 400, height: 200 }),
   ]);
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
-  vi.spyOn(calibrator, "getPositionedListings").mockResolvedValue([]);
-  vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
-  vi.spyOn(calibrator, "getTemplateConfig").mockResolvedValue({
-    config: { ...SINGLE, renderer: PHOTOWARP },
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: "sha256:revision",
-  });
-  vi.spyOn(calibrator, "saveTemplateConfig").mockImplementation(async (_name, config) => ({
-    config,
-    revision: "sha256:saved",
-  }));
-  vi.spyOn(prep, "getPreparation").mockResolvedValue({
+  opening({ ...SINGLE, renderer: PHOTOWARP });
+  server.preparation = {
     ...READY,
     maps: { ...READY.maps, can_render: false, state: "needs_preparation" },
-    renderer_settings: {},
-  });
-  vi.spyOn(prep, "getRuntime").mockResolvedValue({
-    available: true,
-    problem: null,
-    engine_version: "engine",
-    required_engine: "engine",
-    installation_id: "installed",
-    max_num_inference_steps: 50,
-    max_ensemble_size: 10,
-    max_image_dimension: 4096,
-    update_available: false,
-  });
-  vi.spyOn(prep, "listPreparationJobs").mockResolvedValue([]);
-  vi.spyOn(prep, "getMaskHistory").mockResolvedValue({
-    checksum: "mask",
-    undo_count: 0,
-    strokes: [],
-  });
+  };
 });
 afterEach(() => {
-  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 describe("App Marigold workflow", () => {
   it("restores inactive renderer settings and never prepares on selection", async () => {
-    const start = vi.spyOn(prep, "prepareTemplate");
     render(<CalibratorPage />);
     await screen.findByLabelText("Renderer");
     fireEvent.change(screen.getByLabelText("Renderer"), { target: { value: "marigold" } });
@@ -83,12 +59,11 @@ describe("App Marigold workflow", () => {
     expect(screen.getByLabelText("Wrinkle strength")).toHaveValue("20");
     fireEvent.change(screen.getByLabelText("Renderer"), { target: { value: "marigold" } });
     expect(screen.getByLabelText("Fabric texture")).toHaveValue("62");
-    expect(start).not.toHaveBeenCalled();
+    expect(server.jobs).toEqual([]);
   });
   it("loads last saved inactive settings after reopening, and explicitly saves before preparation", async () => {
-    vi.mocked(prep.getPreparation).mockResolvedValue({
-      ...READY,
-      maps: { ...READY.maps, can_render: false, state: "needs_preparation" },
+    server.preparation = {
+      ...server.preparation,
       renderer_settings: {
         marigold: {
           appearance: {
@@ -100,85 +75,51 @@ describe("App Marigold workflow", () => {
           inference: { num_inference_steps: 12, ensemble_size: 5 },
         },
       },
-    });
-    const events: string[] = [];
-    vi.mocked(calibrator.saveTemplateConfig).mockImplementation(async (_name, config) => {
-      events.push("save");
-      return { config, revision: "sha256:saved" };
-    });
-    vi.spyOn(prep, "prepareTemplate").mockImplementation(async (request) => {
-      events.push("prepare");
-      expect(request.config_revision).toBe(READY.config_revision);
-      return {
-        id: "job",
-        template: "tee",
-        kind: "prepare",
-        phase: "queued",
-        step: "queued",
-        elapsed: 0,
-        placements_completed: 0,
-        config_revision: "sha256:revision",
-        placements_total: 1,
-        error: null,
-        last_event_sequence: 0,
-        queue_position: 1,
-        waiting_for_backup: false,
-        engine_version: null,
-      };
-    });
+    };
     render(<CalibratorPage />);
     await screen.findByLabelText("Renderer");
-    await waitFor(() => expect(prep.getPreparation).toHaveBeenCalled());
+    await waitFor(() => expect(sent("/preparation")).toBeGreaterThan(0));
     fireEvent.change(screen.getByLabelText("Renderer"), { target: { value: "marigold" } });
     expect(screen.getByLabelText("Fabric texture")).toHaveValue("40");
     const button = await screen.findByRole("button", { name: "Prepare template" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await waitFor(() => expect(events).toEqual(["save", "prepare"]));
-    expect(calibrator.saveTemplateConfig).toHaveBeenCalledWith(
-      "tee",
-      expect.objectContaining({ renderer: expect.objectContaining({ type: "marigold" }) }),
-      [],
-      "sha256:revision",
+    await waitFor(() => expect(server.jobs).toHaveLength(1));
+    expect(server.log().indexOf("PUT /api/templates/tee/config")).toBeLessThan(
+      server.log().indexOf("POST /api/preparation/jobs"),
     );
+    expect(server.jobs[0]?.config_revision).toBe(READY.config_revision);
+    expect(server.puts).toEqual([SAVED_MARIGOLD]);
+    expect(server.puts[0]?.body.config).toMatchObject({ renderer: { type: "marigold" } });
   });
   it("refuses to enqueue when the revision save failed", async () => {
-    vi.mocked(calibrator.saveTemplateConfig).mockRejectedValue(
-      new calibrator.TemplateConflictError(),
-    );
-    const start = vi.spyOn(prep, "prepareTemplate");
+    server.onPut = () => Response.json({ detail: "stale" }, { status: 412 });
     render(<CalibratorPage />);
     fireEvent.change(await screen.findByLabelText("Renderer"), { target: { value: "marigold" } });
     const button = screen.getByRole("button", { name: "Prepare template" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await screen.findByRole("alert");
-    expect(start).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Template changed elsewhere");
+    const alerts = await screen.findAllByRole("alert");
+    expect(server.jobs).toEqual([]);
+    expect(alerts.map((alert) => alert.textContent)).toContainEqual(
+      expect.stringContaining("stale"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reload template" }));
-    await waitFor(() => expect(calibrator.getTemplateConfig).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(sent("/tee/config")).toBe(3)); // read, refused PUT, read
   });
   it("does not invalidate unchanged advanced settings", async () => {
-    vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-      config: SINGLE,
-      modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-      revision: "sha256:revision",
-    });
+    opening(SINGLE);
     render(<CalibratorPage />);
     fireEvent.click(await screen.findByText("Advanced settings", { exact: false }));
     fireEvent.click(screen.getByText("Save settings"));
     await act(async () => {});
-    expect(calibrator.saveTemplateConfig).not.toHaveBeenCalled();
+    expect(server.puts).toEqual([]);
   });
 });
 
 it("authorizes changed-photo mask recovery explicitly and preserves calibration edits", async () => {
-  vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-    config: SINGLE,
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: "sha256:revision",
-  });
-  vi.mocked(prep.getPreparation).mockResolvedValue({
+  opening(SINGLE);
+  server.preparation = {
     ...READY,
     maps: {
       ...READY.maps,
@@ -190,23 +131,7 @@ it("authorizes changed-photo mask recovery explicitly and preserves calibration 
     placements: [
       { placement_id: null, mask_available: false, mask_reason: "photo mismatch", undo_count: 0 },
     ],
-  });
-  const start = vi.spyOn(prep, "prepareTemplate").mockResolvedValue({
-    id: "recovery",
-    template: "tee",
-    kind: "prepare",
-    phase: "queued",
-    step: "queued",
-    elapsed: 0,
-    placements_completed: 0,
-    config_revision: "sha256:revision",
-    placements_total: 1,
-    error: null,
-    last_event_sequence: 0,
-    queue_position: 1,
-    waiting_for_backup: false,
-    engine_version: null,
-  });
+  };
   render(<CalibratorPage />);
   await screen.findByLabelText("Renderer");
   fireEvent.change(screen.getByLabelText("Fabric texture"), { target: { value: "51" } });
@@ -214,60 +139,44 @@ it("authorizes changed-photo mask recovery explicitly and preserves calibration 
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   await waitFor(() =>
-    expect(start).toHaveBeenCalledWith(
+    expect(server.jobs).toEqual([
       expect.objectContaining({ action: "prepare_again", reset_masks_for_photo: true }),
-    ),
+    ]),
   );
-  expect(calibrator.saveTemplateConfig).toHaveBeenCalledWith(
-    "tee",
-    expect.objectContaining({
-      renderer: expect.objectContaining({
-        config: expect.objectContaining({
-          appearance: expect.objectContaining({ fabric_texture: 0.51 }),
-        }),
-      }),
-    }),
-    [],
-    "sha256:revision",
-  );
+  expect(server.puts).toEqual([SAVED_MARIGOLD]);
+  expect(server.puts[0]?.body.config).toMatchObject({
+    renderer: { config: { appearance: { fabric_texture: 0.51 } } },
+  });
 });
 
 it("shows loading while a saved template config is pending instead of kind assignment", async () => {
-  let finish!: (value: Awaited<ReturnType<typeof calibrator.getTemplateConfig>>) => void;
-  const pending = new Promise<Awaited<ReturnType<typeof calibrator.getTemplateConfig>>>(
-    (resolve) => {
-      finish = resolve;
-    },
-  );
-  vi.mocked(calibrator.getTemplateConfig).mockReturnValue(pending);
+  const held = deferred<undefined>();
+  server.on("GET", "/api/templates/{name}/config", async () => {
+    await held.promise;
+    return Response.json(
+      { ...SINGLE, renderer: PHOTOWARP },
+      { headers: { ETag: '"sha256:revision"', "Last-Modified": "Wed, 17 Sep 2026 18:30:00 GMT" } },
+    );
+  });
   render(<CalibratorPage />);
   await screen.findByText("Loading template...");
   expect(screen.queryByText(/Choose a template kind/)).not.toBeInTheDocument();
   expect(screen.queryByLabelText("Renderer")).not.toBeInTheDocument();
-  await act(async () =>
-    finish({
-      config: { ...SINGLE, renderer: PHOTOWARP },
-      modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-      revision: "sha256:revision",
-    }),
-  );
+  held.resolve(undefined);
   expect(await screen.findByLabelText("Renderer")).toHaveValue("photo-warp");
 });
 
 it("never treats retained Photo warp readiness as prepared Marigold maps", async () => {
-  vi.mocked(prep.getPreparation).mockResolvedValue({
+  server.preparation = {
     ...READY,
     maps: { state: "not_required", can_render: true },
     placements: [
       { placement_id: null, mask_available: false, mask_reason: "Prepare first", undo_count: 0 },
     ],
-    latest_job: null,
-    active_job: null,
-  });
-  const submit = vi.spyOn(prep, "prepareTemplate");
+  };
   render(<CalibratorPage />);
   await screen.findByLabelText("Renderer");
-  await waitFor(() => expect(prep.getPreparation).toHaveBeenCalled());
+  await waitFor(() => expect(sent("/preparation")).toBeGreaterThan(0));
   fireEvent.change(screen.getByLabelText("Renderer"), { target: { value: "marigold" } });
   await waitFor(() =>
     expect(document.querySelector(".mg-preparation .mg-status")).toHaveTextContent(
@@ -276,91 +185,83 @@ it("never treats retained Photo warp readiness as prepared Marigold maps", async
   );
   expect(screen.queryByRole("button", { name: "Prepare again" })).not.toBeInTheDocument();
   expect(await screen.findByRole("button", { name: "Prepare template" })).toBeInTheDocument();
-  expect(submit).not.toHaveBeenCalled();
+  expect(server.jobs).toEqual([]);
 });
 
 it("shows Preparing while an explicit prepare request is pending", async () => {
-  vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-    config: SINGLE,
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: "sha256:revision",
-  });
-  vi.mocked(prep.getPreparation).mockResolvedValue(READY);
-  vi.spyOn(prep, "prepareTemplate").mockImplementation(() => new Promise(() => {}));
-  const runtime = await prep.getRuntime();
-  let finishRuntime!: (value: prep.Runtime) => void;
-  const pendingRuntime = new Promise<prep.Runtime>((resolve) => {
-    finishRuntime = resolve;
-  });
-  vi.mocked(prep.getRuntime).mockReturnValue(pendingRuntime);
+  opening(SINGLE);
+  server.preparation = READY;
+  const runtime = deferred<undefined>();
+  server
+    .on("POST", "/api/preparation/jobs", () => new Promise(() => {}))
+    .on("GET", "/api/marigold/runtime", async () => {
+      await runtime.promise;
+      return RUNTIME;
+    });
   render(<CalibratorPage />);
   const button = await screen.findByRole("button", { name: "Prepare again" });
   expect(button).toBeDisabled();
-  expect(prep.prepareTemplate).not.toHaveBeenCalled();
-  await act(async () => finishRuntime(runtime));
+  expect(server.log()).not.toContain("POST /api/preparation/jobs");
+  runtime.resolve(undefined);
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
-  await waitFor(() => expect(prep.prepareTemplate).toHaveBeenCalled());
+  await waitFor(() => expect(server.log()).toContain("POST /api/preparation/jobs"));
   expect(document.querySelector(".mg-preparation .mg-status")).toHaveTextContent("Preparing");
   expect(button).toBeDisabled();
 });
 
 it("waits for the current composite before autosaving and refreshing readiness", async () => {
-  vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-    config: SINGLE,
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: "sha256:revision",
-  });
-  vi.mocked(prep.getPreparation).mockResolvedValue(READY);
+  opening(SINGLE);
+  server.preparation = READY;
   const clock = controlledClock();
-  const edited = deferred<string>();
-  vi.mocked(calibrator.renderPreview)
-    .mockResolvedValueOnce("blob:initial")
-    .mockReturnValue(edited.promise);
+  const edited = deferred<undefined>();
+  server.on("POST", "/api/templates/{name}/preview", async () => {
+    if (sent("/preview") > 1) await edited.promise;
+    return new Response(new Blob(["png"]));
+  });
   render(<CalibratorPage />);
   const texture = await screen.findByLabelText("Fabric texture");
-  await waitFor(() => expect(calibrator.renderPreview).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(sent("/preview")).toBe(1));
   fireEvent.change(texture, { target: { value: "62" } });
   await clock.advance(PREVIEW_DEBOUNCE_MS);
-  expect(calibrator.renderPreview).toHaveBeenCalledTimes(2);
+  expect(sent("/preview")).toBe(2);
   // The whole autosave debounce, measured from the edit: a save would be due
   // now were the composite not still out.
   await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-  expect(calibrator.saveTemplateConfig).not.toHaveBeenCalled();
-  const reads = vi.mocked(prep.getPreparation).mock.calls.length;
+  expect(server.puts).toEqual([]);
+  const reads = sent("/preparation");
   await act(async () => window.dispatchEvent(new Event("focus")));
-  expect(prep.getPreparation).toHaveBeenCalledTimes(reads);
-  await act(async () => edited.resolve("blob:edited"));
-  await waitFor(() =>
-    expect(vi.mocked(prep.getPreparation).mock.calls.length).toBeGreaterThan(reads),
-  );
+  expect(sent("/preparation")).toBe(reads);
+  edited.resolve(undefined);
+  await waitFor(() => expect(sent("/preparation")).toBeGreaterThan(reads));
   // Already past its debounce, so the save is due the moment the gate opens.
   await clock.advance(0);
-  expect(calibrator.saveTemplateConfig).toHaveBeenCalledTimes(1);
+  expect(server.puts).toHaveLength(1);
 });
 
 it("resumes fresh readiness when a pending Marigold preview is unmounted by renderer selection", async () => {
-  vi.mocked(calibrator.getTemplateConfig).mockResolvedValue({
-    config: SINGLE,
-    modifiedAt: "Wed, 17 Sep 2026 18:30:00 GMT",
-    revision: "sha256:revision",
+  opening(SINGLE);
+  server.preparation = READY;
+  const stale = deferred<undefined>();
+  server.on("POST", "/api/templates/{name}/preview", async () => {
+    if (sent("/preview") === 1) await stale.promise;
+    return new Response(new Blob(["png"]));
   });
-  vi.mocked(prep.getPreparation).mockResolvedValue(READY);
-  let finish!: (url: string) => void;
-  vi.mocked(calibrator.renderPreview)
-    .mockImplementationOnce(() => new Promise<string>((resolve) => (finish = resolve)))
-    .mockResolvedValue("blob:photo-warp");
+  // The Photo warp frame lands first, then the stale Marigold one.
+  vi.mocked(URL.createObjectURL)
+    .mockClear()
+    .mockReturnValueOnce("blob:photo-warp")
+    .mockReturnValueOnce("blob:stale-marigold");
   render(<CalibratorPage />);
   await screen.findByLabelText("Fabric texture");
-  await waitFor(() => expect(calibrator.renderPreview).toHaveBeenCalledTimes(1));
-  const reads = vi.mocked(prep.getPreparation).mock.calls.length;
+  await waitFor(() => expect(sent("/preview")).toBe(1));
+  const reads = sent("/preparation");
   fireEvent.change(screen.getByLabelText("Renderer"), { target: { value: "photo-warp" } });
   await screen.findByLabelText("Wrinkle strength");
   await act(async () => window.dispatchEvent(new Event("focus")));
-  await waitFor(() =>
-    expect(vi.mocked(prep.getPreparation).mock.calls.length).toBeGreaterThan(reads),
-  );
-  await act(async () => finish("blob:stale-marigold"));
+  await waitFor(() => expect(sent("/preparation")).toBeGreaterThan(reads));
+  await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+  stale.resolve(undefined);
+  await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:stale-marigold"));
   expect(screen.getByLabelText("Renderer")).toHaveValue("photo-warp");
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:stale-marigold");
 });

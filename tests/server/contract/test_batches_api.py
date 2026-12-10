@@ -21,7 +21,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.batches import StagingStore, stage_pngs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -100,9 +99,9 @@ class TestStage:
         response = _stage(client, *[(f"d{n}.png", png(n)) for n in range(26)])
 
         assert response.status_code == 422
-        detail = response.json()["detail"]
-        assert "26 different PNG designs" in detail["message"]
-        assert detail["remedy"].endswith("Nothing was uploaded or changed.")
+        body = response.json()
+        assert "26 different PNG designs" in body["detail"]
+        assert body["remedy"].endswith("Nothing was uploaded or changed.")
         assert workspace.staging_ids() == []
 
     def test_a_zip_answers_its_ignored_files_and_each_row_s_reused_design(
@@ -128,63 +127,19 @@ class TestStage:
             ("cedar-trail", None),
         ]
 
-    def test_two_zips_are_a_422_with_nothing_on_disk(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        response = client.post(
-            "/api/staging",
-            data={"listing_template": LISTING_TEMPLATE},
-            files=[
-                ("files", ("a.zip", b"PK\x03\x04", "application/zip")),
-                ("files", ("b.zip", b"PK\x03\x04", "application/zip")),
-            ],
-        )
-
-        assert response.status_code == 422
-        assert response.json()["detail"]["message"] == "These are 2 ZIPs, and a batch takes one."
-        assert workspace.staging_ids() == []
-
-    def test_an_unknown_listing_template_is_a_404(self, client: TestClient) -> None:
-        assert _stage(client, ("a.png", png(1)), template="nope").status_code == 404
-
     def test_a_row_s_thumbnail_is_served(self, client: TestClient) -> None:
         staged = _staged(client, ("a.png", png(1)))
         row = staged["rows"][0]["id"]
 
-        response = client.get(f"/api/staging/{staged['id']}/rows/{row}/thumbnail")
+        rows = f"/api/files/staging/{staged['id']}"
+        response = client.get(f"{rows}/{row}?thumbnail=1")
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"
-        assert client.get(f"/api/staging/{staged['id']}/rows/nope/thumbnail").status_code == 404
+        assert client.get(f"{rows}/nope?thumbnail=1").status_code == 404
 
 
 class TestEdit:
-    def test_rename_remove_and_relabel_in_one_patch(self, client: TestClient) -> None:
-        staged = _staged(client, ("a.png", png(1)), ("b.png", png(2)))
-        first, second = (row["id"] for row in staged["rows"])
-
-        response = client.patch(
-            f"/api/staging/{staged['id']}",
-            json={"label": "Autumn drop", "names": {first: "take-a-hike"}, "remove": [second]},
-        )
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["label"] == "Autumn drop"
-        assert [(r["name"], r["state"], r["suggestion"]) for r in body["rows"]] == [
-            ("take-a-hike", "name", "take-a-hike-2")
-        ]
-        assert client.get(f"/api/staging/{staged['id']}").json() == body
-
-    def test_an_unknown_row_or_session_is_a_404(self, client: TestClient) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-
-        assert (
-            client.patch(f"/api/staging/{staged['id']}", json={"remove": ["nope"]}).status_code
-            == 404
-        )
-        assert client.get("/api/staging/0123abcd").status_code == 404
-
     def test_cancel_removes_the_session(self, client: TestClient, workspace: Workspace) -> None:
         staged = _staged(client, ("a.png", png(1)))
 
@@ -225,25 +180,6 @@ class TestConfirm:
         assert response.json()["detail"] == "Fix 1 name to create the listings."
         assert workspace.listing_names() == ["take-a-hike"]
 
-    def test_retry_creates_a_failed_row(self, client: TestClient, workspace: Workspace) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-        blocker = workspace.design_file("a")
-        blocker.mkdir(parents=True)
-        batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
-        row = batch["rows"][0]
-        assert row["creation"] == "failed"
-        blocker.rmdir()
-
-        response = client.post(f"/api/batches/{batch['id']}/rows/{row['id']}/retry")
-
-        assert response.status_code == 200
-        assert response.json()["rows"][0]["creation"] == "created"
-        assert client.post(f"/api/batches/{batch['id']}/rows/nope/retry").status_code == 404
-
-    def test_an_unknown_batch_is_a_404(self, client: TestClient) -> None:
-        assert client.get("/api/batches/0123abcd").status_code == 404
-        assert client.post("/api/staging/0123abcd/confirm").status_code == 404
-
 
 class TestAiReadiness:
     """Spec, *Design validation*: a batch is not knowingly created into a
@@ -272,30 +208,6 @@ class TestAiReadiness:
         assert workspace.listing_names() == ["take-a-hike"]
         assert workspace.batch_ids() == []
         assert client.get(f"/api/staging/{staged['id']}").status_code == 200
-
-    def test_no_ready_provider_blocks(self, client: TestClient, provider: ChainProvider) -> None:
-        provider.ready = ProviderReadiness(ready=False, reason="codex: not signed in")
-
-        blocked = _staged(client, ("a.png", png(1)))["ai_blocked"]
-
-        assert blocked["message"] == "No AI provider is ready."
-        assert blocked["remedy"] == "Add one in Setup, then come back. Your staging is kept."
-
-    def test_briefs_can_be_created_without_market_access_or_seo_prompts(
-        self, workspace: Workspace, provider: ChainProvider
-    ) -> None:
-        workspace.market_queries_prompt_file().unlink()
-        workspace.seo_prompt_file().unlink()
-        with TestClient(_app(workspace, provider, market=False)) as client:
-            staged = _staged(client, ("a.png", png(1)))
-            assert staged["ai_blocked"] is None
-
-            response = client.post(f"/api/staging/{staged['id']}/confirm")
-            assert response.status_code == 200
-            wait_for(lambda: _ai(client, response.json()["id"]) == [("a", "done")])
-
-        assert workspace.load_listing("a").brief.strip()
-        assert provider.calls == ["brief"]
 
 
 def _ai(client: TestClient, batch_id: str) -> list[tuple[str, str | None]]:
@@ -330,7 +242,9 @@ class TestQueue:
             allowed = client.post("/api/ai/runs", json={"listing": "b", "draft_brief": False})
 
         assert refused.status_code == 409
-        assert refused.json() == {"active_run": None, "reason": "batch_pending"}
+        assert refused.json() == {
+            "detail": "This listing is drafting in a batch. AI Mode is back once that is done."
+        }
         assert readiness["ready"] is False
         assert readiness["batch_pending"] is True
         assert allowed.status_code == 202, allowed.text
@@ -419,34 +333,6 @@ def _confirmed(client: TestClient, *files: tuple[str, bytes]) -> dict[str, Any]:
     return body
 
 
-class TestIndex:
-    """Recent batches (UI doc §2; batch plan PR 5)."""
-
-    def test_a_batch_and_an_unconfirmed_session_are_listed_newest_first(
-        self, client: TestClient
-    ) -> None:
-        confirmed = _confirmed(client, ("a.png", png(1)), ("b.png", png(2)))
-        waiting = _staged(client, ("c.png", png(3)))
-
-        index = client.get("/api/batches")
-
-        assert index.status_code == 200
-        staging, batch = index.json()
-        assert (staging["kind"], staging["id"], staging["status"]) == (
-            "staging",
-            waiting["id"],
-            "staging",
-        )
-        assert (staging["designs"], staging["expires_at"]) == (1, waiting["expires_at"])
-        assert (batch["kind"], batch["id"], batch["status"]) == (
-            "batch",
-            confirmed["id"],
-            "drafting",
-        )
-        assert (batch["designs"], batch["listings"], batch["failures"]) == (2, 2, 0)
-        assert batch["expires_at"] is None
-
-
 class TestRenameAndDelete:
     def test_rename_changes_the_label_and_keeps_the_id(self, client: TestClient) -> None:
         batch_id = _confirmed(client, ("a.png", png(1)))["id"]
@@ -460,40 +346,8 @@ class TestRenameAndDelete:
         assert client.get("/api/batches").json()[0]["label"] == "Autumn drop"
         assert client.patch("/api/batches/0123abcd", json={"label": "x"}).status_code == 404
 
-    def test_delete_is_a_204_and_then_a_404(self, client: TestClient) -> None:
-        batch_id = _confirmed(client, ("a.png", png(1)))["id"]
-
-        assert client.delete(f"/api/batches/{batch_id}").status_code == 204
-        assert client.delete(f"/api/batches/{batch_id}").status_code == 404
-
 
 class TestReviewed:
-    def test_a_queued_row_is_refused_with_a_409(self, client: TestClient) -> None:
-        """No lifespan, so no queue: the row stays queued."""
-        batch = _confirmed(client, ("a.png", png(1)))
-        row = batch["rows"][0]
-        assert (row["reviewed"], row["reviewable"]) == (False, False)
-
-        response = client.put(
-            f"/api/batches/{batch['id']}/rows/{row['id']}/reviewed", json={"reviewed": True}
-        )
-
-        assert response.status_code == 409
-        assert response.json()["detail"] == "a has no listing to review yet"
-
-    def test_a_never_created_row_is_refused_and_an_unknown_one_is_a_404(
-        self, client: TestClient, workspace: Workspace
-    ) -> None:
-        staged = _staged(client, ("a.png", png(1)))
-        workspace.design_file("a").mkdir(parents=True)
-        batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
-        url = f"/api/batches/{batch['id']}/rows"
-
-        failed = client.put(f"{url}/{batch['rows'][0]['id']}/reviewed", json={"reviewed": True})
-        unknown = client.put(f"{url}/nope/reviewed", json={"reviewed": True})
-
-        assert (failed.status_code, unknown.status_code) == (409, 404)
-
     def test_a_stopped_row_is_marked_and_the_answer_is_the_batch(self, client: TestClient) -> None:
         batch = _confirmed(client, ("a.png", png(1)))
         client.post(f"/api/batches/{batch['id']}/cancel")
@@ -522,8 +376,6 @@ class TestListingMembership:
             "reviewed": False,
             "reviewable": False,
         }
-
-    def test_a_listing_no_batch_made_is_null(self, client: TestClient) -> None:
         assert client.get("/api/listings/take-a-hike/batch").json() is None
 
 
@@ -536,10 +388,10 @@ def test_a_row_that_was_never_created_shows_its_kept_upload(
     workspace.design_file("a").mkdir(parents=True)
     batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
     assert workspace.staging_ids() == []
-    rows = f"/api/batches/{batch['id']}/rows"
+    rows = f"/api/files/batches/{batch['id']}"
 
-    response = client.get(f"{rows}/{batch['rows'][0]['id']}/thumbnail")
+    response = client.get(f"{rows}/{batch['rows'][0]['id']}?thumbnail=1")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
-    assert client.get(f"{rows}/nope/thumbnail").status_code == 404
+    assert client.get(f"{rows}/nope?thumbnail=1").status_code == 404

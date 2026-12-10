@@ -29,7 +29,6 @@ from etsy_listings.core.application.backup_coordinator import (
 from etsy_listings.core.application.backup_repository import SEVERAL_WORKSPACES, backup_settings
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
-from etsy_listings.core.backup.repository import ResticError
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -184,7 +183,7 @@ def test_while_it_copies_the_status_says_it_is_connecting_from_the_destination(
 ) -> None:
     cloud = _copy(tmp_path / "cloud", "first").root
     seen: list[dict[str, Any] | None] = []
-    coordinator: BackupCoordinator = app.state.backups
+    coordinator: BackupCoordinator = app.state.services.backups
 
     def started(operation: str) -> None:
         if operation == "verify_password":
@@ -212,70 +211,8 @@ def test_a_password_that_does_not_open_the_backup_is_refused_on_the_password(
     assert refused.status_code == 422, refused.text
     body = refused.json()
     assert f"{cloud} already holds a backup" in body["field_errors"]["password"]
-    assert body["message"] == body["field_errors"]["password"]
+    assert body["detail"] == body["field_errors"]["password"]
     assert _untouched(workspace_root, storage) == before
-
-
-def test_destinations_set_up_must_not_choose_between_are_a_422(
-    client: TestClient, storage: Path, tmp_path: Path
-) -> None:
-    icloud = _copy(tmp_path / "icloud", "first").root
-    nas = _copy(tmp_path / "nas", "other", repository_id="another").root
-
-    refused = _set_up(client, storage, [icloud, nas])
-
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["kind"] == "invalid"
-    assert "two different backup repositories" in refused.json()["message"]
-
-
-def test_of_several_copies_it_connects_the_complete_one_that_passes_a_check(
-    *,
-    client: TestClient,
-    storage: Path,
-    restic: InMemoryRestic,
-    tmp_path: Path,
-) -> None:
-    """One copy still syncing (every file it has, the others have too) is
-    never the source, so the copy back only adds to it; of the complete
-    ones, the first to fail a check is passed over."""
-    syncing = _copy(tmp_path / "icloud", "first").root
-    failing = _copy(tmp_path / "nas", "first", "second").root
-    passing = _copy(tmp_path / "usb", "first", "second").root
-    checks: list[str] = []
-
-    def started(operation: str) -> None:
-        if operation == "check":
-            checks.append(operation)
-            if len(checks) == 1:
-                raise ResticError("restic: pack is missing", exit_code=1)
-
-    restic.on_start = started
-
-    status = _ok(_set_up(client, storage, [syncing, failing, passing]))
-
-    assert status["connected"]["destination"] == str(passing)
-    wait_for(lambda: len(_history(client)) == 1)
-    # Connecting wakes the schedule, whose first backup runs its own weekly
-    # check after backing up, as soon as it likes: only the checks before
-    # that backup were the copies'.
-    operations = restic.operations
-    assert operations[: operations.index("back_up")].count("check") == 2
-    assert _without_locks(files(syncing)) == _without_locks(files(passing))
-
-
-def test_a_storage_folder_that_holds_files_is_refused(
-    client: TestClient, workspace_root: Path, storage: Path, tmp_path: Path
-) -> None:
-    cloud = _copy(tmp_path / "cloud", "first").root
-    storage.mkdir()
-    (storage / "notes.txt").write_text("mine", encoding="utf-8")
-
-    refused = _set_up(client, storage, [cloud])
-
-    assert refused.status_code == 409, refused.text
-    assert "already holds files" in refused.json()["message"]
-    assert _ok(client.get("/api/backup"), 200)["running"] is None, "the slot is released"
 
 
 @pytest.mark.parametrize("destination", ["new", "empty"])

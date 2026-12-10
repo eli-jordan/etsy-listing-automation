@@ -4,7 +4,7 @@ missing-repository endpoints."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -15,17 +15,16 @@ from etsy_listings.core.application.backup_missing import Replacement
 from etsy_listings.core.application.backup_overview import BackupOverview
 from etsy_listings.core.application.backup_provisioning import DestinationHoldsRepositoryError
 from etsy_listings.core.application.backup_restore import default_target
-from etsy_listings.core.application.refusals import InvalidSettingsEditError
+from etsy_listings.core.application.refusals import InvalidDocumentEditError
 from etsy_listings.core.errors import ConflictError, RefusedError, StaleError
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import refusal_status, refusals
+from etsy_listings.server.api.refusal_status import BackupRefusal, refusal_status, refusals
 from etsy_listings.server.api.schemas import (
     BackupConnected,
     BackupConnectRequest,
     BackupHistoryResponse,
     BackupNewRepositoryRequest,
-    BackupRefusal,
     BackupRepairRequest,
     BackupRepairResponse,
     BackupRestoreRequest,
@@ -33,6 +32,7 @@ from etsy_listings.server.api.schemas import (
     BackupSetUpResponse,
     BackupSnapshot,
     BackupSnapshotsResponse,
+    from_object,
 )
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
@@ -40,31 +40,24 @@ router = APIRouter(prefix="/api/backup", tags=["backup"])
 
 @router.get("")
 def backup_status(request: Request) -> BackupOverview:
-    return app_state.backups(request).overview()
+    return app_state.services(request).backups.overview()
 
 
 @router.get("/history")
 def backup_history(request: Request) -> BackupHistoryResponse:
-    return BackupHistoryResponse(runs=app_state.backups(request).history())
+    return BackupHistoryResponse(runs=app_state.services(request).backups.history())
 
 
 @router.get("/snapshots")
 def backup_snapshots(request: Request) -> BackupSnapshotsResponse:
     """restic's snapshots, for the restore dialog: a run's history entry
     may be gone, and a snapshot made by hand has none."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     workspace = app_state.workspace(request).root
     return BackupSnapshotsResponse(
         workspace=str(workspace),
         snapshots=[
-            BackupSnapshot(
-                id=s.id,
-                short_id=s.short_id,
-                time=s.time,
-                files=s.files,
-                size=s.size,
-                restore_target=str(default_target(workspace, s)),
-            )
+            from_object(BackupSnapshot, s, restore_target=str(default_target(workspace, s)))
             for s in reversed(backups.snapshots())
         ],
     )
@@ -79,7 +72,7 @@ def backup_snapshots(request: Request) -> BackupSnapshotsResponse:
 )
 def start_restore(request: Request, body: BackupRestoreRequest) -> BackupOverview:
     """Restore a snapshot into a new folder."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     backups.start_restore(body.snapshot, to_native_path(body.target))
     return backups.overview()
 
@@ -87,7 +80,7 @@ def start_restore(request: Request, body: BackupRestoreRequest) -> BackupOvervie
 @router.post("/restore/stop")
 def stop_restore(request: Request) -> BackupOverview:
     """Stop the restore, answering once it has."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     backups.stop_restore()
     return backups.overview()
 
@@ -97,7 +90,7 @@ def stop_restore(request: Request) -> BackupOverview:
 )
 def back_up_now(request: Request) -> BackupOverview:
     """Start a backup."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     backups.run_now()
     return backups.overview()
 
@@ -133,7 +126,7 @@ def set_up(request: Request, body: BackupSetUpRequest) -> BackupSetUpResponse | 
     When a destination already holds a backup, connects it instead, as
     ``/connect`` does, answering once it is copied: ``connected`` names the
     destination."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     answers = backup_setup.BackupSetUp(
         repository=to_native_path(body.repository),
         destinations=tuple(to_native_path(path) for path in body.destinations),
@@ -174,7 +167,7 @@ def create_repository(
 ) -> BackupOverview | JSONResponse:
     """Create a new repository while the configured one is missing, save
     its folder, and start the first backup."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     answers = Replacement(to_native_path(body.repository), body.password, body.revision)
     return _answer(backups, lambda: backups.create_repository(answers))
 
@@ -195,7 +188,7 @@ def connect_repository(
     """Copy an existing repository to local disk, check the password opens
     it, then use it; answers once it is connected and saves nothing on a
     refusal."""
-    backups = app_state.backups(request)
+    backups = app_state.services(request).backups
     answers = Replacement(to_native_path(body.repository), body.password, body.revision)
     return _answer(backups, lambda: backups.connect(to_native_path(body.source), answers))
 
@@ -214,7 +207,7 @@ def _answer(
 def repair(request: Request, body: BackupRepairRequest) -> BackupRepairResponse:
     """Set aside a destination's changed and unexpected files and copy it
     again (spec, *Changed and unexpected files*). Answers when it ends."""
-    result = app_state.backups(request).repair(to_native_path(body.destination))
+    result = app_state.services(request).backups.repair(to_native_path(body.destination))
     return BackupRepairResponse(
         set_aside=None if result.set_aside is None else str(result.set_aside),
         moved=list(result.moved),
@@ -223,19 +216,10 @@ def repair(request: Request, body: BackupRepairRequest) -> BackupRepairResponse:
     )
 
 
-_REFUSAL_KINDS: dict[type[Exception], Literal["stale", "conflict", "invalid"]] = {
-    StaleError: "stale",
-    ConflictError: "conflict",
-    RefusedError: "invalid",
-}
-
-
 def _refusal(exc: StaleError | ConflictError | RefusedError) -> JSONResponse:
-    kind = next(kind for category, kind in _REFUSAL_KINDS.items() if isinstance(exc, category))
     refusal = BackupRefusal(
-        kind=kind,
-        message=str(exc),
-        field_errors=exc.field_errors if isinstance(exc, InvalidSettingsEditError) else {},
+        detail=str(exc),
+        field_errors=exc.field_errors if isinstance(exc, InvalidDocumentEditError) else {},
         connect_from=(
             str(exc.destination) if isinstance(exc, DestinationHoldsRepositoryError) else None
         ),

@@ -12,7 +12,7 @@ export function ActionLink({
   children: ReactNode;
   tone?: "danger" | "done";
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  const classes = ["action-link", tone ? `action-link--${tone}` : "", className ?? ""]
+  const classes = ["btn-quiet", tone ? `btn-quiet--${tone}` : "", className ?? ""]
     .filter(Boolean)
     .join(" ");
   return (
@@ -24,5 +24,10 @@ export function ActionLink({
 }
 
 export function ActionDivider() {
-  return <span className="action-row__divider" aria-hidden="true" />;
+  return (
+    <span
+      className="w-[1px] h-[14px] bg-divider phone:[.head-more\_\_list_&]:hidden"
+      aria-hidden="true"
+    />
+  );
 }

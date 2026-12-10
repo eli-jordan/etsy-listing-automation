@@ -7,6 +7,7 @@ fake-backed by the browser suite; no remote client is called.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -47,18 +48,18 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
 
     page.goto(f"{origin}/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    page.locator(".tabs .seg-opt", has_text="Listing Images").click()
+    page.locator(".tabs .line-tab", has_text="Listing Images").click()
     page.locator(".rtile video").wait_for(state="visible")
     # On a phone the locator is a sheet behind Add media.
     page.get_by_role("button", name="Add media").click()
-    page.get_by_role("button", name="Files", exact=True).wait_for(state="visible")
+    page.get_by_role("tab", name="Files", exact=True).wait_for(state="visible")
     assert_mobile_page_fits(page)
     page.get_by_role("button", name="Done").click()
 
     page.get_by_role("button", name="Deploy changes →").click()
-    page.wait_for_url("**/listings/take-a-hike/deploy")
-    page.get_by_role("heading", name="Deploy").wait_for(state="visible")
-    page.get_by_text("Render mockups").wait_for(state="visible")
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    drawer.get_by_text("Render mockups").first.wait_for(state="visible")
     assert_mobile_page_fits(page)
 
 

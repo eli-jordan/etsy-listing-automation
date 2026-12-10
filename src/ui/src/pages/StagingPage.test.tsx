@@ -1,9 +1,24 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import * as batchesApi from "../api/batches";
-import type { StagingDetail, StagingRow } from "../api/batches";
+import type { StagingDetail, StagingPatch, StagingRow } from "../api/batches";
 import { StagingPage } from "./StagingPage";
+import { renderAt } from "../test/router";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+import { refusal } from "../test/api";
+
+let batches: FakeBatches;
+
+/** A staging edit as the page sends it: the whole patch, with what it leaves alone empty. */
+const edit = (over: Partial<StagingPatch>): StagingPatch => ({
+  names: {},
+  remove: [],
+  label: null,
+  ...over,
+});
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function row(over: Partial<StagingRow> & { id: string }): StagingRow {
   return {
@@ -15,6 +30,7 @@ function row(over: Partial<StagingRow> & { id: string }): StagingRow {
     note: null,
     suggestion: null,
     reuse: null,
+    in_batch: null,
     ...over,
   };
 }
@@ -62,28 +78,22 @@ const TAKEN = row({
 });
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/batches/staging/s1"]}>
-      <Routes>
-        <Route path="/batches/staging/:id" element={<StagingPage />} />
-        <Route path="/batches" element={<p>batches page</p>} />
-        <Route path="/batches/new" element={<p>new batch page</p>} />
-        <Route path="/batches/:id" element={<p>summary page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/batches/staging/s1", {
+    "/batches/staging/:id": <StagingPage />,
+    "/batches": <p>batches page</p>,
+    "/batches/new": <p>new batch page</p>,
+    "/batches/:id": <p>summary page</p>,
+  });
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("StagingPage", () => {
   it("counts the rows and creates only the ready ones (UI doc §5)", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(
-      session([READY, SUFFIXED, MERGED, INVALID]),
-    );
-    const confirm = vi
-      .spyOn(batchesApi, "confirmStaging")
-      .mockResolvedValue({ id: "s1" } as batchesApi.BatchDetail);
+    batches.getStaging.mockResolvedValue(session([READY, SUFFIXED, MERGED, INVALID]));
+    const confirm = batches.confirmStaging.mockResolvedValue({
+      id: "s1",
+    } as batchesApi.BatchDetail);
     renderPage();
 
     await screen.findByText("Review 4 designs");
@@ -101,7 +111,7 @@ describe("StagingPage", () => {
 
   it("counts a ZIP's ignored files and lists them on demand (UI doc §5)", async () => {
     const ignored = ["__MACOSX/._cedar-trail.png", "readme.txt", "preview.jpg"];
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY], ignored));
+    batches.getStaging.mockResolvedValue(session([READY], ignored));
     renderPage();
 
     const summary = await screen.findByText(/other files ignored/);
@@ -113,7 +123,7 @@ describe("StagingPage", () => {
   });
 
   it("says nothing of ignored files when there were none", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
+    batches.getStaging.mockResolvedValue(session([READY]));
     renderPage();
 
     await screen.findByText("Review 1 design");
@@ -128,7 +138,7 @@ describe("StagingPage", () => {
       reuse: "fjord-mornings",
       note: "Same image as designs/fjord-mornings.png. The listing reuses that file",
     });
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([reused]));
+    batches.getStaging.mockResolvedValue(session([reused]));
     renderPage();
 
     expect(
@@ -138,7 +148,7 @@ describe("StagingPage", () => {
   });
 
   it("says nothing about AI while it can run, and blocks Create when it cannot", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue({
+    batches.getStaging.mockResolvedValue({
       ...session([READY]),
       ai_blocked: {
         message: "No AI provider is ready.",
@@ -156,10 +166,10 @@ describe("StagingPage", () => {
   });
 
   it("blocks Create on a name to fix, and Use suggestion sends it", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY, TAKEN]));
-    const patch = vi
-      .spyOn(batchesApi, "patchStaging")
-      .mockResolvedValue(session([READY, { ...TAKEN, name: "take-a-hike-2", state: "ready" }]));
+    batches.getStaging.mockResolvedValue(session([READY, TAKEN]));
+    const patch = batches.patchStaging.mockResolvedValue(
+      session([READY, { ...TAKEN, name: "take-a-hike-2", state: "ready" }]),
+    );
     renderPage();
 
     const create = await screen.findByRole("button", { name: "Create 2 listings" });
@@ -169,15 +179,15 @@ describe("StagingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Use take-a-hike-2" }));
 
     await waitFor(() => expect(create).toBeEnabled());
-    expect(patch).toHaveBeenCalledWith("s1", { names: { r5: "take-a-hike-2" } });
+    expect(patch).toHaveBeenCalledWith("s1", edit({ names: { r5: "take-a-hike-2" } }));
     expect(screen.getByLabelText("Listing name for moss and miles.png")).toHaveValue(
       "take-a-hike-2",
     );
   });
 
   it("sends a typed name, a label and a removal only when committed", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY, SUFFIXED]));
-    const patch = vi.spyOn(batchesApi, "patchStaging").mockResolvedValue(session([READY]));
+    batches.getStaging.mockResolvedValue(session([READY, SUFFIXED]));
+    const patch = batches.patchStaging.mockResolvedValue(session([READY, SUFFIXED]));
     renderPage();
 
     const name = await screen.findByLabelText("Listing name for night-hike-club.png");
@@ -186,19 +196,24 @@ describe("StagingPage", () => {
     fireEvent.change(name, { target: { value: "night-club" } });
     fireEvent.keyDown(name, { key: "Enter" });
     fireEvent.blur(name);
-    expect(patch).toHaveBeenCalledWith("s1", { names: { "night-hike-club": "night-club" } });
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith(
+        "s1",
+        edit({ names: { "night-hike-club": "night-club" } }),
+      ),
+    );
 
     const label = screen.getByLabelText("Batch label");
     fireEvent.change(label, { target: { value: "Autumn drop" } });
     fireEvent.blur(label);
-    expect(patch).toHaveBeenCalledWith("s1", { label: "Autumn drop" });
+    await waitFor(() => expect(patch).toHaveBeenCalledWith("s1", edit({ label: "Autumn drop" })));
 
     fireEvent.click(screen.getByRole("button", { name: "Remove after_rain_trail.png" }));
-    expect(patch).toHaveBeenCalledWith("s1", { remove: ["r2"] });
+    await waitFor(() => expect(patch).toHaveBeenCalledWith("s1", edit({ remove: ["r2"] })));
   });
 
   it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
+    batches.getStaging.mockResolvedValue(session([READY]));
     renderPage();
 
     expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
@@ -208,8 +223,8 @@ describe("StagingPage", () => {
   });
 
   it("cancel discards the session and returns to New batch", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
-    const cancel = vi.spyOn(batchesApi, "cancelStaging").mockResolvedValue();
+    batches.getStaging.mockResolvedValue(session([READY]));
+    const cancel = batches.cancelStaging;
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel staging" }));
@@ -219,8 +234,8 @@ describe("StagingPage", () => {
   });
 
   it("shows why a confirm or a load was refused", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
-    vi.spyOn(batchesApi, "confirmStaging").mockRejectedValue(new Error("can no longer make"));
+    batches.getStaging.mockResolvedValue(session([READY]));
+    batches.confirmStaging.mockResolvedValue(refusal(409, "can no longer make"));
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Create 1 listing" }));
@@ -229,7 +244,7 @@ describe("StagingPage", () => {
   });
 
   it("says a session that has gone has gone", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockRejectedValue(new Error("This staging has gone."));
+    batches.getStaging.mockResolvedValue(refusal(404, "This staging has gone."));
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This staging has gone.");
@@ -262,9 +277,9 @@ function bhm(): batchesApi.BatchDetail {
 
 describe("StagingPage adding to a batch", () => {
   it("names the batch, its frozen copy and the cap, and adds the rows to it", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY, SUFFIXED, INVALID]));
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
-    const confirm = vi.spyOn(batchesApi, "confirmStaging").mockResolvedValue(bhm());
+    batches.getStaging.mockResolvedValue(addSession([READY, SUFFIXED, INVALID]));
+    batches.getBatch.mockResolvedValue(bhm());
+    const confirm = batches.confirmStaging.mockResolvedValue(bhm());
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Add designs" })).toBeInTheDocument();
@@ -296,8 +311,8 @@ describe("StagingPage adding to a batch", () => {
       message: "Already in this batch as night-hike-club.",
       in_batch: "night-hike-club",
     });
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY, twin]));
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
+    batches.getStaging.mockResolvedValue(addSession([READY, twin]));
+    batches.getBatch.mockResolvedValue(bhm());
     renderPage();
 
     expect(await screen.findByText(/Already in this batch as night-hike-club/)).toBeInTheDocument();
@@ -305,9 +320,9 @@ describe("StagingPage adding to a batch", () => {
   });
 
   it("cancel discards the add and returns to the Batches page", async () => {
-    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY]));
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
-    const cancel = vi.spyOn(batchesApi, "cancelStaging").mockResolvedValue();
+    batches.getStaging.mockResolvedValue(addSession([READY]));
+    batches.getBatch.mockResolvedValue(bhm());
+    const cancel = batches.cancelStaging;
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancel staging" }));

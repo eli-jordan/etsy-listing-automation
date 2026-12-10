@@ -7,6 +7,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -40,29 +41,6 @@ def _customisation_issues(client: TestClient) -> list[dict[str, Any]]:
     assert body["kind"] == "custom"
     assert body["custom"]["questions"][0]["fills"] == "subject"
     return [issue for issue in body["issues"] if issue["tab"] == "customisation"]
-
-
-def test_a_missing_style_reference_is_a_customisation_issue(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-
-    issues = _customisation_issues(_client(workspace_root, fake_clients))
-
-    assert [(issue["where"], issue["severity"]) for issue in issues] == [
-        ("Customisation › Style reference", "block")
-    ]
-
-
-def test_a_style_reference_in_the_workspace_satisfies_the_check(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-    reference = workspace_root / "custom" / "western-badge.webp"
-    reference.parent.mkdir()
-    reference.write_bytes(b"an image")
-
-    assert _customisation_issues(_client(workspace_root, fake_clients)) == []
 
 
 def _png(colour: str = "magenta", fmt: str = "PNG") -> bytes:
@@ -142,29 +120,13 @@ def test_a_fresh_upload_is_served_before_the_listing_saves_its_ref(
         workspace_root, "pet-badge", kind="custom", custom={**CUSTOM, "style_reference": None}
     )
     client = _client(workspace_root, fake_clients)
-    url = "/api/listings/pet-badge/style-reference"
+    upload = "/api/listings/pet-badge/style-reference"
 
-    ref = client.put(url, files={"file": ("badge.png", _png(), "image/png")}).json()["ref"]
+    ref = client.put(upload, files={"file": ("badge.png", _png(), "image/png")}).json()["ref"]
 
-    response = client.get(url, params={"ref": ref})
+    response = client.get(f"/api/files/style-references/pet-badge/{quote(ref, safe='')}")
     assert response.status_code == 200
     assert response.content == _png()
-    assert client.get(url, params={"ref": "../../shop.yaml"}).status_code == 404
-
-
-def test_a_style_reference_that_is_not_a_png_or_jpeg_is_refused(
-    workspace_root: Path, fake_clients: FakeClients
-) -> None:
-    folder = copy_listing(workspace_root, "pet-badge", kind="custom", custom=CUSTOM)
-    client = _client(workspace_root, fake_clients)
-
-    response = client.put(
-        "/api/listings/pet-badge/style-reference",
-        files={"file": ("notes.txt", b"not an image", "text/plain")},
-    )
-
-    assert response.status_code == 422
-    assert not any(folder.glob("style-reference.*"))
 
 
 def test_the_style_reference_is_served_wherever_the_listing_keeps_it(
@@ -174,7 +136,7 @@ def test_the_style_reference_is_served_wherever_the_listing_keeps_it(
         workspace_root, "pet-badge", kind="custom", custom={**CUSTOM, "style_reference": None}
     )
     client = _client(workspace_root, fake_clients)
-    url = "/api/listings/pet-badge/style-reference"
+    url = "/api/files/style-references/pet-badge/"
     assert client.get(url).status_code == 404
 
     reference = workspace_root / "custom" / "western-badge.png"

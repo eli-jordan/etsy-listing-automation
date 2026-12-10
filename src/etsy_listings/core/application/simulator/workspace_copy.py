@@ -1,8 +1,7 @@
 """Copies the live workspace into the simulator's own, caches included so renders and
 Marigold preparations aren't made again, leaving out what could reach the real shop or
 belongs to real buyers: the server's state, which holds the orders (every receipt's one record
-since ADR-0070) and the conversations, any orders, conversations or follow-up files an
-unmigrated workspace still has at its top level, Etsy's sign-in and backups. Of the server's
+since ADR-0070) and the conversations, Etsy's sign-in and backups. Of the server's
 state it copies only the confirmed batches and the AI proposals, which hold no buyer's data
 (ADR-0071)."""
 
@@ -18,8 +17,6 @@ from typing import Final
 import yaml
 from pydantic import BaseModel
 
-from etsy_listings.core.application.conversation_migration import OLD_FOLLOW_UPS_DIR
-from etsy_listings.core.application.records_move import OLD_CONVERSATIONS_DIR, OLD_ORDERS_DIR
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -29,9 +26,6 @@ LEFT_OUT: Final = frozenset(
     {
         layout.STATE_DIR,
         layout.AUTH_DIR,
-        OLD_ORDERS_DIR,
-        OLD_FOLLOW_UPS_DIR,
-        OLD_CONVERSATIONS_DIR,
         layout.SIMULATOR_DIR,
         ".git",
     }
@@ -41,10 +35,6 @@ nothing in it can rotate the live shop's refresh token."""
 
 DROPPED_SECRETS: Final = frozenset({"ETSY_LISTINGS_BACKUP_PASSWORD"})
 SUFFIX: Final = "-sim"
-
-
-class SimulatorWorkspaceError(RefusedError):
-    pass
 
 
 class CopyRecord(BaseModel):
@@ -81,20 +71,20 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
     is never deleted or written to."""
     live, copy = live.resolve(), copy.resolve()
     if copy == live or copy.is_relative_to(live) or live.is_relative_to(copy):
-        raise SimulatorWorkspaceError(
+        raise RefusedError(
             f"the simulator's workspace {copy} must be outside the live workspace {live}"
         )
     if copy.exists():
         record = read_record(copy)
         if record is None:
-            raise SimulatorWorkspaceError(
+            raise RefusedError(
                 f"{copy} exists but is not a simulator workspace; choose another --workspace"
             )
         if not reset:
             return Prepared(copy, record, copied=False)
         remove_tree(copy)
     if not (live / layout.SHOP_FILE).is_file():
-        raise SimulatorWorkspaceError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
+        raise RefusedError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
     shutil.copytree(live, copy, ignore=_top_level(live))
     _copy_kept_records(live, copy)
     _drop_backups(copy / layout.SETTINGS_FILE)
