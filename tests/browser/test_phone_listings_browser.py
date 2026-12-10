@@ -82,6 +82,11 @@ def test_listings_are_a_tappable_list(phone_page) -> None:
     reach = (44 - box["height"]) / 2
     for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
         assert _hit(page, box["x"] + box["width"] / 2, y).startswith("All"), y
+    # Each pill has the same room either side of its label and count.
+    padding = page.get_by_role("radio", name=re.compile("^Draft")).evaluate(
+        "el => [getComputedStyle(el).paddingLeft, getComputedStyle(el).paddingRight]"
+    )
+    assert padding == ["14px", "14px"]
 
     # Search narrows the list; the whole row opens the listing.
     page.get_by_placeholder("Search listings…").fill("nothing-like-this")
@@ -415,6 +420,10 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     expect(reviewed).to_have_attribute("aria-checked", "true")
     expect(page.locator(".bc-counts")).to_contain_text("1 of 2 reviewed")
     assert reviewed.bounding_box()["height"] >= 44
+    # The track sits whole inside the card, before its label.
+    track, box = reviewed.locator(".switch__track").bounding_box(), card.bounding_box()
+    assert track["x"] >= box["x"]
+    assert track["width"] >= 40
 
     # The Batches page is a list whose rows open the batch.
     page.goto(f"{_origin(page).split('/batches', 1)[0]}/batches")

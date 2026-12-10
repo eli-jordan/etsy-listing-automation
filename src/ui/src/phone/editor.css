@@ -16,34 +16,6 @@
     --editor-under-tabs: calc(var(--editor-tabs-top) + var(--editor-tabs-h) + var(--space-2));
   }
 
-  /* A bigger switch, with a tap area past its edges. Every switch, not only
-     the editor's. */
-  .switch {
-    position: relative;
-    width: 42px;
-    height: 24px;
-  }
-
-  .switch::after {
-    content: "";
-    position: absolute;
-    inset: -10px -6px;
-  }
-
-  .switch__knob {
-    width: 20px;
-    height: 20px;
-  }
-
-  .switch--on .switch__knob {
-    transform: translateX(18px);
-  }
-
-  .chip {
-    font-size: var(--text-md);
-    padding: 6px 4px 6px 12px;
-  }
-
   /* A tap leaves focus in the anchor, so the hover card would stay over the
      Brief until something else took focus: on a phone it shows for the
      keyboard only. */
