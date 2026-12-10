@@ -20,7 +20,6 @@ from etsy_listings.core.application.mockup_templates import (
     read_config,
     require_template,
     save_calibration,
-    template_photo,
     template_swatch,
 )
 from etsy_listings.core.application.scene_previews import (
@@ -64,7 +63,6 @@ from etsy_listings.server.api.schemas import (
     TemplateSummary,
     from_object,
 )
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/templates", tags=["templates"])
 
@@ -172,28 +170,6 @@ def assign_kind(
     """The first calibration step: say what this template is, and get the
     starting ``template.yaml`` for that shape."""
     return calibration.assign_kind(template.workspace, template.name, body.kind)
-
-
-def _photo(template: Target, colour: str | None) -> Path:
-    return template_photo(template.workspace, template.name, colour)
-
-
-@router.get("/{name}/thumbnail")
-def thumbnail(template: Annotated[Target, Depends(target)], colour: str | None = None) -> Response:
-    """The template's own photo, downscaled, for the rail -- not a render, so
-    opening the calibrator stays cheap. ``colour`` narrows it to one photo of
-    a colour-matrix set, for the listings editor's reel."""
-    return thumbnail_response(_photo(template, colour))
-
-
-@router.get("/{name}/photo")
-def photo(template: Annotated[Target, Depends(target)], colour: str | None = None) -> Response:
-    """The same photo at its own resolution, for the listing editors' large
-    preview stage when no design is picked yet."""
-    source = _photo(template, colour)
-    return Response(
-        content=source.read_bytes(), media_type="image/png", headers={"Cache-Control": "no-cache"}
-    )
 
 
 def _queue_preparation(name: str, after: app_state.AfterResponse) -> None:

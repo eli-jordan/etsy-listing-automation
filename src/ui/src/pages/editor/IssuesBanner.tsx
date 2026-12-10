@@ -77,7 +77,7 @@ export function IssuesBanner({
         {phone && (
           <button
             type="button"
-            className="issues__toggle"
+            className="flex-none min-h-[36px] my-[-6px] mr-0 ml-auto px-2 py-0 [border:none] [background:none] font-body text-md font-bold text-accent-700 cursor-pointer aria-expanded:mb-1"
             aria-expanded={!folded}
             onClick={() => setUnfolded(folded)}
           >
@@ -132,7 +132,7 @@ function RowAction({
     return (
       <button
         type="button"
-        className="btn-link issue__fix text-xs font-bold"
+        className="btn-link issue__fix text-xs font-bold phone:min-h-[36px]"
         aria-label={`Remove ${issue.where}`}
         onClick={() => onRemovePosition(target.template, target.placement)}
       >
@@ -141,11 +141,13 @@ function RowAction({
     );
   }
   if (issue.tab === activeTab)
-    return <span className="issue__fix text-xs font-bold text-ink-faint">Below</span>;
+    return (
+      <span className="issue__fix text-xs font-bold text-ink-faint phone:min-h-[36px]">Below</span>
+    );
   return (
     <button
       type="button"
-      className="btn-link issue__fix text-xs font-bold"
+      className="btn-link issue__fix text-xs font-bold phone:min-h-[36px]"
       aria-label={`Fix: ${issue.message}`}
       onClick={() => onJumpTo(issue.tab)}
     >

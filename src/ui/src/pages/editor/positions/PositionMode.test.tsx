@@ -2,10 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../../api/calibrator";
 import { fakeCalibrator } from "../../../test/calibrator";
-import * as listingsApi from "../../../api/listings";
 import * as preparationApi from "../../../api/preparation";
 import { serveSettings, workspaceSettings } from "../../../test/settings";
-import { listingDetail } from "../../../test/listings";
+import { listingDetail, fakeListings } from "../../../test/listings";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import { must } from "../../../test/helpers";
 import { onPhone } from "../../../test/touch";
@@ -112,8 +111,8 @@ function folded(pose: Partial<Pose>): ListingDetail {
 
 beforeEach(() => {
   vi.mocked(createLiveRenderer).mockReturnValue(null);
-  vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([]);
+  fakeListings().listCommonMedia.mockResolvedValue([]);
+  fakeListings().listListingMediaFiles.mockResolvedValue([]);
   fakeCalibrator().listTemplates.mockResolvedValue([
     summary("folded"),
     summary("pair"),
@@ -223,7 +222,7 @@ describe("the Adjust position switch", () => {
   });
 
   it("is absent for a file ref", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([SIZE_CHART]);
+    fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();
     await selectTile("folded · black");
     await adjustSwitch();
@@ -487,7 +486,7 @@ describe("the live scene", () => {
     const box = await adjust("folded · black");
     drag(box, [200, 250], [210, 250]);
 
-    expect(stageImages().some((href) => href.includes("/templates/folded/photo"))).toBe(true);
+    expect(stageImages().some((href) => href.includes("/api/files/templates/folded/"))).toBe(true);
     const artwork = document.querySelector(".tp-overlay img")?.getAttribute("src");
     expect(artwork).toContain("/scene-artwork?");
     expect(artwork).toContain("colour=black");
@@ -766,7 +765,7 @@ describe("on a phone held upright", () => {
   });
 
   it("offers no Adjust for a file, which has no design to position", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([SIZE_CHART]);
+    fakeListings().listCommonMedia.mockResolvedValue([SIZE_CHART]);
     mount();
     await selectTile("size-chart");
     await within(bar()).findByRole("button", { name: "View" });

@@ -46,11 +46,12 @@ def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
     assert page.get_by_text("Stray lettering in the lower corner").is_visible()
 
 
-def test_at_half_a_laptop_s_width_the_order_page_stacks_and_long_words_wrap(
+def test_narrow_windows_stack_the_order_page_and_wrap_the_orders_table(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:
     """A 900 px window leaves too little room for the design beside the timeline, so the design
-    stacks above it; a pasted tracking link wraps instead of scrolling the timeline sideways."""
+    stacks above it; a pasted tracking link wraps instead of scrolling the timeline sideways.
+    At 800 px the orders table wraps its cells instead of overlapping them."""
     store = OrderStore(Workspace.discover(root_override=workspace_root))
     link = "https://tools.usps.com/go/TrackConfirmAction?tLabels=" + "9400111202555842" * 4
     now = datetime.now(UTC)
@@ -67,10 +68,6 @@ def test_at_half_a_laptop_s_width_the_order_page_stacks_and_long_words_wrap(
     scroller = page.get_by_test_id("timeline-scroll")
     assert scroller.evaluate("e => e.scrollWidth <= e.clientWidth")
 
-
-def test_at_800_px_the_orders_table_wraps_its_cells_instead_of_overlapping(
-    page, calibrator_server: str
-) -> None:
     page.set_viewport_size({"width": 800, "height": 800})
     page.goto(f"{calibrator_server}/orders")
     page.get_by_role("region", name="Needs you").get_by_text("#4271093384").wait_for()

@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
-import { listCommonMedia, listListingMediaFiles, listingSceneArtworkUrl } from "../../api/listings";
-import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
+import { listingSceneArtworkUrl } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
 import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
@@ -79,7 +79,10 @@ const NO_FILES: MediaFileSummary[] = [];
 
 export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
   const templatesRead = useData(templatesQuery);
-  const sharedRead = useData({ queryKey: ["common-media"], queryFn: () => listCommonMedia() });
+  const sharedRead = useData({
+    queryKey: ["common-media"],
+    queryFn: () => dataOf(client.GET("/api/common-media")),
+  });
   const landscape = useIsPhoneLandscape();
   const templates = templatesRead.data ?? NO_TEMPLATES;
   const shared = sharedRead.data ?? NO_FILES;
@@ -123,8 +126,16 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     queryKey: ["media-files", directoryKind, directoryName],
     queryFn: () =>
       directoryKind === "listing-template"
-        ? listListingTemplateMediaFiles(directoryName ?? "")
-        : listListingMediaFiles(directoryName ?? ""),
+        ? dataOf(
+            client.GET("/api/listing-templates/{template}/media-files", {
+              params: { path: { template: directoryName ?? "" } },
+            }),
+          )
+        : dataOf(
+            client.GET("/api/listings/{listing}/media-files", {
+              params: { path: { listing: directoryName ?? "" } },
+            }),
+          ),
     enabled: directoryName !== null,
   });
   const local = localRead.data ?? NO_FILES;
@@ -241,13 +252,13 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
   }
 
   return (
-    <div className="images-tab">
+    <div className="images-tab phone:grid-cols-[minmax(0,1fr)]">
       {phone ? (
         <PhoneSheet
           open={adding}
           title="Add media"
           onClose={closeAdding}
-          className="add-media-sheet"
+          className="[&_.locator]:p-0 [&_.locator]:[border:none] [&_.locator]:[background:transparent] [&_.locator\_\_title]:hidden [&_.locator\_\_list]:min-h-0 [&_.locator\_\_list]:overflow-visible [&_.loc-tmpl\_\_head]:min-h-[52px] [&_.loc-tmpl_.btn-like]:min-h-[40px] [&_.locator\_\_modes_.seg-opt]:min-h-[44px]"
         >
           {locator}
         </PhoneSheet>
@@ -255,7 +266,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
         locator
       )}
 
-      <div className="images-right">
+      <div className="images-right phone:[&>.reel]:-order-1 phone-landscape:grid phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start] phone-landscape:[&>.preview-pane]:row-[1/span_2] phone-landscape:[&>.preview-pane]:col-[1] phone-landscape:[&>.preview-pane]:sticky phone-landscape:[&>.preview-pane]:top-(--editor-under-tabs) phone-landscape:[&>.preview-pane]:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:[&>.preview-pane]:overflow-y-auto phone-landscape:[&>.preview-pane]:overscroll-contain phone-landscape:[&>.reel]:row-[1] phone-landscape:[&>.reel]:col-[2] phone-landscape:[&>.app\_\_status]:row-[2] phone-landscape:[&>.app\_\_status]:col-[2]">
         {upright ? null : pane}
 
         <MediaReel
@@ -379,7 +390,11 @@ function AdjustScreen({
 }) {
   if (!open || target === null || view === null) return null;
   return (
-    <PhoneScreen title={view.title} onClose={onClose} className="adjust-screen">
+    <PhoneScreen
+      title={view.title}
+      onClose={onClose}
+      className="adjust-screen phone:[&_.phone-screen\_\_body]:p-[var(--space-3)_var(--space-3)_calc(var(--space-3)+env(safe-area-inset-bottom,0px))]"
+    >
       {children}
     </PhoneScreen>
   );

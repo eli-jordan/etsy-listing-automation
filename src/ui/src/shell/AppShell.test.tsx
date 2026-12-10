@@ -7,9 +7,10 @@ import {
   Route,
   RouterProvider,
 } from "react-router-dom";
-import * as backupApi from "../api/backup";
+import { fakeBackup } from "../test/backup";
 import type { BackupStatus } from "../api/backup";
-import * as listingsApi from "../api/listings";
+import { fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { type FakePush, installPush } from "../test/push";
@@ -34,11 +35,11 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+  fakeListings().getWorkspace.mockResolvedValue({
     shop_name: null,
     storage_id: "workspace-1",
   });
-  vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(HEALTHY);
+  fakeBackup().getBackupStatus.mockResolvedValue(HEALTHY);
   serveOrders();
 });
 
@@ -51,7 +52,7 @@ describe("AppShell", () => {
   it("names the shop this workspace is for", async () => {
     /* One workspace is one shop, and the difference between the test shop and
        the real one is worth seeing before an edit, not after an apply. */
-    vi.spyOn(listingsApi, "getWorkspace").mockResolvedValue({
+    fakeListings().getWorkspace.mockResolvedValue({
       shop_name: "TakeAHikeTees",
       storage_id: "workspace-1",
     });
@@ -67,7 +68,7 @@ describe("AppShell", () => {
   });
 
   it("says nothing, and shows no error, when the shop's name cannot be read", async () => {
-    vi.spyOn(listingsApi, "getWorkspace").mockRejectedValue(new Error("offline"));
+    fakeListings().getWorkspace.mockResolvedValue(refusal(422, "offline"));
     renderAt("/");
     await waitFor(() => expect(screen.getByText("dashboard content")).toBeInTheDocument());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -173,7 +174,7 @@ async function untilFastPolling(status: { mock: { calls: unknown[] } }) {
 
 describe("AppShell backup warning", () => {
   it("shows the warning above the page, with Open Backup, and a dot on Admin", async () => {
-    vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+    fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
     renderAt("/listings");
 
     const banner = await screen.findByRole("alert");
@@ -188,7 +189,7 @@ describe("AppShell backup warning", () => {
   });
 
   it("keeps the dot but not the banner on Admin, which has its own warnings", async () => {
-    vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+    fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
     renderAt("/admin");
 
     expect(await screen.findByRole("img", { name: "Backups need attention" })).toBeInTheDocument();
@@ -198,7 +199,7 @@ describe("AppShell backup warning", () => {
   it("clears the banner when the problem does", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(FAILING);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
       renderAt("/");
       await screen.findByRole("alert");
       status.mockResolvedValue(HEALTHY);
@@ -213,9 +214,8 @@ describe("AppShell backup warning", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const slow = deferred<BackupStatus>();
-      const status = vi
-        .spyOn(backupApi, "getBackupStatus")
-        .mockResolvedValue(HEALTHY)
+      const status = fakeBackup()
+        .getBackupStatus.mockResolvedValue(HEALTHY)
         .mockReturnValueOnce(slow.promise);
       renderAt("/");
       await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS * 2));
@@ -237,7 +237,7 @@ describe("AppShell backup warning", () => {
         ...HEALTHY,
         running: { operation: "backup", started_at: "2026-11-23T10:00:00Z", step: "backing_up" },
       };
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(running);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(running);
       renderAt("/");
       await untilFastPolling(status);
       const before = status.mock.calls.length;
@@ -269,7 +269,7 @@ describe("AppShell backup warning", () => {
           fraction: 0.1,
         },
       };
-      const status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(restoring);
+      const status = fakeBackup().getBackupStatus.mockResolvedValue(restoring);
       renderAt("/");
       await untilFastPolling(status);
       const before = status.mock.calls.length;

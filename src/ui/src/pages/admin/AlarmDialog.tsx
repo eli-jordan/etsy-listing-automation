@@ -37,7 +37,7 @@ export function AlarmDialog({
     >
       <div
         ref={dialog}
-        className="sa-modal w-[600px] overflow-hidden rounded-md bg-bg [box-shadow:0_24px_60px_rgb(40_30_20/0.3)] phone:max-h-[calc(100dvh-40px)] phone:w-full phone:max-w-full phone:overflow-y-auto phone:overscroll-contain phone:rounded-[18px_18px_0_0] phone:pb-[env(safe-area-inset-bottom,0px)] phone-landscape:max-h-[calc(100dvh-12px)] phone-landscape:w-[min(100%,600px)]"
+        className="sa-modal phone:[&_.sheet-grabber]:m-0 w-[600px] overflow-hidden rounded-md bg-bg [box-shadow:0_24px_60px_rgb(40_30_20/0.3)] phone:max-h-[calc(100dvh-40px)] phone:w-full phone:max-w-full phone:overflow-y-auto phone:overscroll-contain phone:rounded-[18px_18px_0_0] phone:pb-[env(safe-area-inset-bottom,0px)] phone-landscape:max-h-[calc(100dvh-12px)] phone-landscape:w-[min(100%,600px)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

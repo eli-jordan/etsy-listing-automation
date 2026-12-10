@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as backupApi from "../../../api/backup";
+import { type FakeBackup, fakeBackup } from "../../../test/backup";
 import type { BackupStatus } from "../../../api/backup";
 import { BACKUP_ICLOUD, BACKUP_REPOSITORY, backupsMissing, backupsOn } from "../../../test/backup";
 import { renderAdminPage } from "../../../test/admin";
@@ -24,7 +25,7 @@ const HEALTHY: BackupStatus = backupsOn({
 
 const weights = { reviews: 100 };
 
-let status: MockInstance<typeof backupApi.getBackupStatus>;
+let status: FakeBackup["getBackupStatus"];
 
 beforeEach(() => {
   serveSettings(
@@ -34,8 +35,8 @@ beforeEach(() => {
       backup: { repository: REPO, destinations: [], interval_hours: 12 },
     }),
   );
-  status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backupsMissing(true));
-  vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
+  status = fakeBackup().getBackupStatus.mockResolvedValue(backupsMissing(true));
+  fakeBackup().getBackupHistory.mockResolvedValue([]);
 });
 
 afterEach(() => vi.restoreAllMocks());

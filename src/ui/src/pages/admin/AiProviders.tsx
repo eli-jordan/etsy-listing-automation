@@ -2,32 +2,46 @@ import { useRef, useState } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { getModelCatalogs, type ProviderPreference } from "../../api/workspaceSettings";
-import type { components } from "../../api/schema";
+import type { ProviderPreference } from "../../api/workspaceSettings";
 import { useIsPhone } from "../../phone/usePhone";
-import { queryClient, useData } from "../../shell/query";
-import { DISCOVERY, Panel, SELECT } from "./Panel";
+import { Panel, SELECT } from "./Panel";
 import { Alert } from "../../components/ui/Alert";
 
-type ProviderCatalog = components["schemas"]["ProviderCatalog"];
-type ModelChoice = components["schemas"]["ModelChoice"];
-
-const names = ["codex", "claude", "grok"] as const;
-type ProviderName = (typeof names)[number];
-const labels = { codex: "Codex", claude: "Claude", grok: "Grok" };
-const sources = {
-  codex: "from codex debug models",
-  claude: "curated list",
-  grok: "from grok models",
+type Catalog = {
+  label: string;
+  effortOption: string | null;
+  models: string[];
+  efforts: string[];
 };
-const complete = (initial: ProviderPreference[]): ProviderPreference[] => [
-  ...initial,
-  ...names
-    .filter((name) => !initial.some((p) => p.name === name))
-    .map((name) => ({ name, enabled: false })),
-];
 
-const CATALOGS = ["model-catalogs"];
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+
+/** The T3 Code providers AI Mode offers, by provider instance id, with the models and the
+ * model option a reasoning choice is passed as, when T3 Code publishes one. A saved model
+ * outside the list still runs. */
+const CATALOG: Record<string, Catalog> = {
+  codex: {
+    label: "Codex",
+    effortOption: "reasoningEffort",
+    models: ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6-astra"],
+    efforts: EFFORTS,
+  },
+  claudeAgent: {
+    label: "Claude",
+    effortOption: "effort",
+    models: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-haiku-5-5"],
+    efforts: EFFORTS,
+  },
+  cursor: {
+    label: "Grok",
+    effortOption: null,
+    models: ["grok-4.7", "grok-4.6", "grok-build"],
+    efforts: [],
+  },
+};
+
+const catalogOf = (name: string): Catalog =>
+  CATALOG[name] ?? { label: name, effortOption: null, models: [], efforts: [] };
 
 export function AiProviders({
   initial,
@@ -38,31 +52,20 @@ export function AiProviders({
   onSave: (providers: ProviderPreference[]) => void;
   locked: boolean;
 }) {
-  const [rows, setRows] = useState(() => complete(initial));
-  const committed = useRef(JSON.stringify(complete(initial)));
+  const [rows, setRows] = useState(initial);
+  const committed = useRef(JSON.stringify(initial));
   const [blocked, setBlocked] = useState(false);
-  const read = useData({ queryKey: CATALOGS, queryFn: () => getModelCatalogs() });
-  const catalogs = read.data ?? null;
-  const busy = read.isFetching;
-  const problem = read.error !== null;
   const drag = useRef<string | null>(null);
 
-  // Asks every CLI again rather than the server's cached answer.
-  const refresh = () => {
-    if (busy) return;
-    void queryClient
-      .fetchQuery({ queryKey: CATALOGS, queryFn: () => getModelCatalogs(true) })
-      .catch(() => undefined);
-  };
   const commit = (next = rows) => {
     if (locked || JSON.stringify(next) === committed.current) return;
     committed.current = JSON.stringify(next);
     onSave(
-      next.map(({ name, enabled, model, effort }) => ({
+      next.map(({ name, enabled, model, options }) => ({
         name,
-        enabled: enabled ?? true,
-        ...(model ? { model } : {}),
-        ...(effort ? { effort } : {}),
+        enabled,
+        model,
+        ...(options && Object.keys(options).length > 0 ? { options } : {}),
       })),
     );
   };
@@ -80,81 +83,54 @@ export function AiProviders({
     setRows(next);
     commit(next);
   };
-  const count = rows.filter((p) => p.enabled !== false).length;
-  const failed = problem || Object.values(catalogs?.providers ?? {}).some((p) => p?.problem);
-  const allFailed = problem || (!!catalogs && names.every((n) => catalogs.providers?.[n]?.problem));
+  const count = rows.filter((p) => p.enabled).length;
   let number = 0;
   return (
     <Panel id="settings-providers" title="AI providers" lede={<ProvidersLede />}>
-      <div className={DISCOVERY}>
-        <span role="status">{discoveryStatus(busy, failed)}</span>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          disabled={busy}
-          onClick={() => void refresh()}
-        >
-          {busy ? "Refreshing…" : "Refresh lists"}
-        </button>
-      </div>
-      {allFailed && (
-        <Alert tone="warn">
-          <span>
-            Could not read the model lists. You can keep a saved choice or use Account default.
-            Refresh to try again.
-          </span>
-        </Alert>
-      )}
       {blocked && (
         <Alert tone="warn" role="status">
           At least one provider stays on
         </Alert>
       )}
       <ol className="b-chain relative m-0 list-none p-0 before:absolute before:top-[22px] before:bottom-[22px] before:left-[15px] before:w-[2px] before:bg-ink-14">
-        {rows.map((p, index) => {
-          const enabled = p.enabled !== false;
-          return (
-            <ProviderRow
-              key={p.name}
-              preference={p}
-              step={enabled ? ++number : null}
-              catalog={catalogs?.providers?.[p.name]}
-              problem={problem}
-              allFailed={allFailed}
-              locked={locked}
-              onToggle={() => {
-                if (enabled && count === 1) {
-                  setBlocked(true);
-                  return;
-                }
-                setBlocked(false);
-                update(p.name, { enabled: !enabled }, true);
-              }}
-              onChange={(patch) => update(p.name, patch, false)}
-              onCommit={() => commit()}
-              drag={{
-                start: () => {
-                  drag.current = p.name;
-                },
-                end: () => {
-                  drag.current = null;
-                },
-                drop: () => {
-                  if (drag.current)
-                    move(
-                      rows.findIndex((row) => row.name === drag.current),
-                      index,
-                    );
-                  drag.current = null;
-                },
-                active: () => drag.current !== null,
-                move: (by) => move(index, index + by),
-                first: index === 0,
-                last: index === rows.length - 1,
-              }}
-            />
-          );
-        })}
+        {rows.map((p, index) => (
+          <ProviderRow
+            key={p.name}
+            preference={p}
+            step={p.enabled ? ++number : null}
+            locked={locked}
+            onToggle={() => {
+              if (p.enabled && count === 1) {
+                setBlocked(true);
+                return;
+              }
+              setBlocked(false);
+              update(p.name, { enabled: !p.enabled }, true);
+            }}
+            onChange={(patch) => update(p.name, patch, false)}
+            onCommit={() => commit()}
+            drag={{
+              start: () => {
+                drag.current = p.name;
+              },
+              end: () => {
+                drag.current = null;
+              },
+              drop: () => {
+                if (drag.current)
+                  move(
+                    rows.findIndex((row) => row.name === drag.current),
+                    index,
+                  );
+                drag.current = null;
+              },
+              active: () => drag.current !== null,
+              move: (by) => move(index, index + by),
+              first: index === 0,
+              last: index === rows.length - 1,
+            }}
+          />
+        ))}
       </ol>
     </Panel>
   );
@@ -165,40 +141,6 @@ const REORDER_BUTTON =
 // A provider's number is a button; on a phone, a 44px hit area around the circle.
 const STEP_NUMBER =
   "relative z-1 grid h-[32px] w-[32px] cursor-pointer place-items-center rounded-[50%] font-[inherit] text-[length:inherit] leading-[inherit] font-bold hover:[box-shadow:0_0_0_2px_var(--color-accent)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-3 phone:h-[36px] phone:w-[36px] phone:after:absolute phone:after:inset-[-4px] phone:after:rounded-[50%]";
-
-function discoveryStatus(busy: boolean, failed: boolean): string {
-  if (busy) return "Checking installed CLIs…";
-  if (failed) return "Model lists unavailable. Saved choices are kept.";
-  return "Model lists loaded. Cached for 30 minutes.";
-}
-
-type Choices = {
-  models: ModelChoice[];
-  selectedModel: ModelChoice | undefined;
-  efforts: string[];
-  staleModel: boolean;
-  staleEffort: boolean;
-};
-
-function choicesFor(
-  p: ProviderPreference,
-  catalog: ProviderCatalog | undefined,
-  problem: boolean,
-): Choices {
-  const available = !!catalog && !catalog.problem && !problem;
-  const models = available ? (catalog.models ?? []) : [];
-  const selectedModel = models.find((m) => m.id === p.model);
-  let efforts: string[] = [];
-  if (p.name === "codex" && p.model) efforts = selectedModel?.efforts ?? [];
-  else if (available) efforts = catalog.efforts ?? [];
-  return {
-    models,
-    selectedModel,
-    efforts,
-    staleModel: available && !!p.model && !selectedModel,
-    staleEffort: available && !!p.effort && !efforts.includes(p.effort),
-  };
-}
 
 type RowDrag = {
   start: () => void;
@@ -212,20 +154,14 @@ type RowDrag = {
 
 function ProvidersLede() {
   const isPhone = useIsPhone();
-  if (isPhone) {
-    return (
-      <>
-        Each run starts at the top and falls through if a provider is unavailable or rejects its
-        saved model or reasoning. Tap a number to turn it off, or a dash to turn it on. Use the
-        arrows to reorder. Changes start with the next run.
-      </>
-    );
-  }
+  const how = isPhone
+    ? "Tap a number to turn it off, or a dash to turn it on. Use the arrows to reorder."
+    : "Click a number to turn it off, or a dash to turn it on. Drag a handle or use its Up/Down keys to reorder.";
   return (
     <>
-      Each run starts at the top and falls through if a provider is unavailable or rejects its saved
-      model or reasoning. Click a number to turn it off, or a dash to turn it on. Drag a handle or
-      use its Up/Down keys to reorder. Changes start with the next run.
+      Each task runs as a thread in T3 Code, so T3 Code must be running. A run starts at the top and
+      falls through when a provider&apos;s turn fails, including a provider turned off in T3 Code,
+      whose run shows T3 Code&apos;s reason. {how} Changes start with the next run.
     </>
   );
 }
@@ -292,9 +228,6 @@ function ReorderControl({
 function ProviderRow({
   preference: p,
   step,
-  catalog,
-  problem,
-  allFailed,
   locked,
   onToggle,
   onChange,
@@ -303,9 +236,6 @@ function ProviderRow({
 }: {
   preference: ProviderPreference;
   step: number | null;
-  catalog: ProviderCatalog | undefined;
-  problem: boolean;
-  allFailed: boolean;
   locked: boolean;
   onToggle: () => void;
   onChange: (patch: Partial<ProviderPreference>) => void;
@@ -313,13 +243,15 @@ function ProviderRow({
   drag: RowDrag;
 }) {
   const enabled = step !== null;
-  const name = p.name as ProviderName;
-  const label = labels[name];
-  const { models, selectedModel, efforts, staleModel, staleEffort } = choicesFor(
-    p,
-    catalog,
-    problem,
-  );
+  const { label, effortOption, models, efforts } = catalogOf(p.name);
+  const effort = effortOption === null ? null : (p.options?.[effortOption] ?? null);
+  const unlisted = !models.includes(p.model);
+  const withEffort = (option: string, value: string | null) => {
+    const options = Object.fromEntries(
+      Object.entries(p.options ?? {}).filter(([key]) => key !== option),
+    );
+    return value === null ? options : { ...options, [option]: value };
+  };
   return (
     <li
       className="relative grid grid-cols-[32px_minmax(0,1fr)] gap-3 py-2 phone:grid-cols-[36px_minmax(0,1fr)] phone:gap-2"
@@ -351,50 +283,38 @@ function ProviderRow({
           <span className="flex-1" />
           {!enabled && <span className="text-md text-ink-soft">Off — runs skip it</span>}
         </div>
-        {catalog?.problem && !allFailed && (
-          <Alert tone="warn">
-            <span>{catalog.problem} Keep a saved choice or use Account default.</span>
-          </Alert>
-        )}
         {enabled && (
           <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-3 [@media(max-width:580px)]:grid-cols-[1fr]">
             <ChoiceSelect
               id={`model-${p.name}`}
-              label={`Model · ${sources[name]}`}
+              label="Model"
               ariaLabel={`${label} model`}
-              saved={p.model}
-              offered={!!selectedModel}
-              stale={staleModel}
-              options={models.map((model) => ({ value: model.id, label: model.label }))}
-              onChange={(value) => onChange({ model: value })}
+              value={p.model}
+              options={unlisted ? [p.model, ...models] : models}
+              onChange={(value) => onChange({ model: value ?? p.model })}
               onCommit={onCommit}
             />
-            <ChoiceSelect
-              id={`effort-${p.name}`}
-              label="Reasoning"
-              ariaLabel={`${label} reasoning`}
-              saved={p.effort}
-              offered={!!p.effort && efforts.includes(p.effort)}
-              stale={staleEffort}
-              options={efforts.map((effort) => ({ value: effort, label: effort }))}
-              onChange={(value) => onChange({ effort: value })}
-              onCommit={onCommit}
-            />
+            {effortOption !== null && (
+              <ChoiceSelect
+                id={`effort-${p.name}`}
+                label="Reasoning"
+                ariaLabel={`${label} reasoning`}
+                value={effort}
+                empty="Model default"
+                options={
+                  effort === null || efforts.includes(effort) ? efforts : [effort, ...efforts]
+                }
+                onChange={(value) => onChange({ options: withEffort(effortOption, value) })}
+                onCommit={onCommit}
+              />
+            )}
           </div>
         )}
-        {staleModel && (
+        {enabled && unlisted && (
           <Alert tone="warn" role="status">
             <span>
-              {p.model} is no longer offered by the {label} CLI. Runs still pass it; if {label}{" "}
-              refuses it, the chain moves on.
-            </span>
-          </Alert>
-        )}
-        {staleEffort && (
-          <Alert tone="warn" role="status">
-            <span>
-              {p.effort} is no longer offered for this model. Runs still pass it; if {label} refuses
-              it, the chain moves on.
+              {p.model} isn&apos;t in this list. Runs still pass it; if T3 Code refuses it, the
+              chain moves on.
             </span>
           </Alert>
         )}
@@ -407,9 +327,8 @@ function ChoiceSelect({
   id,
   label,
   ariaLabel,
-  saved,
-  offered,
-  stale,
+  value,
+  empty,
   options,
   onChange,
   onCommit,
@@ -417,10 +336,9 @@ function ChoiceSelect({
   id: string;
   label: string;
   ariaLabel: string;
-  saved: string | null | undefined;
-  offered: boolean;
-  stale: boolean;
-  options: { value: string; label: string }[];
+  value: string | null;
+  empty?: string;
+  options: string[];
   onChange: (value: string | null) => void;
   onCommit: () => void;
 }) {
@@ -432,18 +350,15 @@ function ChoiceSelect({
       <select
         id={id}
         aria-label={ariaLabel}
-        className={`${SELECT} ${stale ? "border-warning" : ""}`}
-        value={saved ?? ""}
+        className={SELECT}
+        value={value ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
         onBlur={onCommit}
       >
-        <option value="">Account default</option>
-        {saved && !offered && (
-          <option value={saved}>{stale ? `${saved} (not offered)` : saved}</option>
-        )}
+        {empty !== undefined && <option value="">{empty}</option>}
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
+          <option key={option} value={option}>
+            {option}
           </option>
         ))}
       </select>

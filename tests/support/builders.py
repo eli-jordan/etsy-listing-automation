@@ -29,7 +29,7 @@ from etsy_listings import __about__
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
-from etsy_listings.core.engine.context import Event, RunContext
+from etsy_listings.core.engine.context import Event, EventSink, RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -78,6 +78,15 @@ def a_context(
         printify=printify,
         etsy=etsy,
         **sink,
+    )
+
+
+def offline_context(workspace: Workspace, on_event: EventSink | None) -> RunContext:
+    """A ``context_factory`` with no Printify or Etsy client: the fixture workspace has no
+    shop, so every stage but ``render`` reports itself blocked."""
+    sink = {"on_event": on_event} if on_event is not None else {}
+    return RunContext(
+        workspace=workspace, catalog=FakeCatalogClient([], {}, {}), printify=None, etsy=None, **sink
     )
 
 

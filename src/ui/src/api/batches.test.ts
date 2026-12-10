@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  batchRowThumbnailUrl,
-  controlBatch,
-  patchStaging,
-  stageDesigns,
-  stageIntoBatch,
-  stagingThumbnailUrl,
-} from "./batches";
+import { controlBatch, patchStaging, stageDesigns, stageIntoBatch } from "./batches";
 import { ApiError } from "./client";
 import { fakeApi, refusal } from "../test/api";
 import { stagingRefusal } from "../test/batches";
@@ -66,9 +59,4 @@ it("posts each batch control to its own route", async () => {
     "/api/batches/b1/resume",
     "/api/batches/b1/retry",
   ]);
-});
-
-it("escapes a row's thumbnail url", () => {
-  expect(stagingThumbnailUrl("s 1", "r/2")).toBe("/api/staging/s%201/rows/r%2F2/thumbnail");
-  expect(batchRowThumbnailUrl("b 1", "r/2")).toBe("/api/batches/b%201/rows/r%2F2/thumbnail");
 });

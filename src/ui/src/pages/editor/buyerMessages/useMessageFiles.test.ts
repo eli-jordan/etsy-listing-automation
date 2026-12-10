@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../../api/client";
 import * as api from "../../../api/messageFiles";
 import type { MessageFile } from "../../../api/messageFiles";
 import { useMessageFiles } from "./useMessageFiles";
@@ -81,7 +82,7 @@ describe("useMessageFiles", () => {
 
   it("drops what is held on a stale write, and asks for the files again", async () => {
     vi.spyOn(api, "saveMessageFile").mockRejectedValue(
-      new api.MessageFileError("proof.md changed on disk, nothing overwritten", true),
+      new ApiError(412, "proof.md changed on disk, nothing overwritten"),
     );
     const onStale = vi.fn();
     const { result } = opened(onStale);

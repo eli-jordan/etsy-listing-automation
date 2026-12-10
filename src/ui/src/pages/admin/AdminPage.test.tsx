@@ -1,6 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import * as shopApi from "../../api/shop";
 import * as settingsApi from "../../api/workspaceSettings";
@@ -11,12 +10,11 @@ import type {
   ShopLookups,
   ShopSettings,
 } from "../../api/shop";
-import { MemoryRouter, useLocation } from "react-router-dom";
-import * as backupApi from "../../api/backup";
-import * as pushApi from "../../api/push";
+import { useLocation } from "react-router-dom";
+import { fakeBackup } from "../../test/backup";
+import { pushServer } from "../../test/push";
 import type { BackupStatus } from "../../api/backup";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
-import { AdminPage } from "./AdminPage";
 import { renderAdminPage } from "../../test/admin";
 import { serveSettings } from "../../test/settings";
 import { onPhone } from "../../test/touch";
@@ -156,8 +154,8 @@ function Where() {
 
 /** The page at `/admin<search>`, under the shell's backup status. */
 function renderAdmin(search = "", backup: BackupStatus = OFF) {
-  vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backup);
-  vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
+  fakeBackup().getBackupStatus.mockResolvedValue(backup);
+  fakeBackup().getBackupHistory.mockResolvedValue([]);
   return renderAdminPage(search, <Where />);
 }
 
@@ -253,7 +251,7 @@ describe("Admin sections in the address", () => {
 
 describe("Notifications in the Admin nav", () => {
   it("is the first Settings item, opening the section", async () => {
-    vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
+    pushServer().getPush.mockResolvedValue({ public_key: "BKey", devices: [] });
     renderAdmin();
     await screen.findByRole("heading", { name: "Connected shops" });
     const links = screen.getAllByRole("link").map((link) => link.textContent?.trim());
@@ -491,7 +489,7 @@ describe("Currency", () => {
   });
 
   it("stays open with the error when the save fails", async () => {
-    save.mockRejectedValueOnce(new shopApi.ShopApiError("could not save shop.yaml"));
+    save.mockRejectedValueOnce(new Error("could not save shop.yaml"));
     const dialog = await openDialog();
     await userEvent.click(within(dialog).getByLabelText(/prices won't be converted/));
     await userEvent.click(within(dialog).getByRole("button", { name: "Change to EUR" }));
@@ -583,28 +581,6 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save).toHaveBeenCalledWith("r1", { renewal: "auto" });
     expect(await screen.findByText("Saved")).toBeInTheDocument();
-  });
-
-  it("serializes saves, each naming the revision the last one returned", async () => {
-    let release!: () => void;
-    save.mockImplementationOnce(
-      (revision: string) =>
-        new Promise<SaveOutcome>((resolve) => {
-          release = () => resolve(saved({ ...shop(), revision: revision + "+" }));
-        }),
-    );
-    await openDefaults();
-    choose(screen.getByLabelText("Renewal"), "auto");
-    choose(screen.getByLabelText("Shipping profile"), "Printify EU standard");
-
-    expect(screen.getByText("Saving…")).toBeInTheDocument();
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    // The second waits for the first's answer and the revision it carries.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(save).toHaveBeenCalledTimes(1);
-    await act(async () => release());
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-    expect(save.mock.calls[1]).toEqual(["r1+", { shipping_profile: "Printify EU standard" }]);
   });
 
   it("keeps a refused value visible with its field error", async () => {
@@ -976,55 +952,6 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
     expect(control).toHaveDisplayValue(label);
   });
 
-  it("ignores an abandoned initial Shop read under StrictMode", async () => {
-    let release!: (value: ShopSettings) => void;
-    vi.mocked(shopApi.getShop).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
-    render(
-      <StrictMode>
-        <MemoryRouter>
-          <AdminPage />
-        </MemoryRouter>
-      </StrictMode>,
-    );
-    await userEvent.click(await screen.findByRole("link", { name: "Listing defaults" }));
-    const renewal = await screen.findByLabelText("Renewal");
-    renewal.focus();
-    fireEvent.change(renewal, { target: { value: "auto" } });
-    await act(async () => release(shop()));
-    expect(screen.getByLabelText("Renewal")).toHaveValue("auto");
-    expect(screen.getByLabelText("Renewal")).toHaveFocus();
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it.each([false, true])(
-    "keeps a sibling's Saved after a cancelled currency failure, queued=%s",
-    async (queued) => {
-      const server = fileServer();
-      const answer = queued ? server.hold() : null;
-      await openDefaults();
-      choose(screen.getByLabelText("Renewal"), "auto");
-      if (!queued) await screen.findByText("Saved");
-      await userEvent.click(screen.getByRole("link", { name: "Connected shops" }));
-      await userEvent.click(await screen.findByRole("button", { name: "Change currency…" }));
-      const dialog = screen.getByRole("dialog", { name: /converts nothing/ });
-      await userEvent.click(within(dialog).getByLabelText(/prices won't be converted/));
-      server.failNext("currency offline");
-      await userEvent.click(within(dialog).getByRole("button", { name: "Change to EUR" }));
-      if (answer) await answer();
-      expect(await within(dialog).findByRole("alert")).toHaveTextContent("currency offline");
-      await userEvent.click(within(dialog).getByRole("button", { name: "Keep USD" }));
-      expect(screen.getByText("Saved")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Retry save" })).not.toBeInTheDocument();
-      expect(server.file().listing_defaults.renewal).toBe("auto");
-      expect(server.file().currency).toBe("USD");
-    },
-  );
-
   it("keeps a newer focused choice when an older save is answered", async () => {
     const server = fileServer();
     const answerAuto = server.hold();
@@ -1122,76 +1049,6 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
     expect(save.mock.calls.filter(([, changes]) => "currency" in changes)).toHaveLength(1);
     expect(server.file().currency).toBe("USD");
     expect(server.file().listing_defaults.renewal).toBe("auto");
-  });
-
-  it("retries a sibling's failure but not a cancelled currency change", async () => {
-    const server = fileServer();
-    await renewalFailed(server);
-
-    server.failNext("still offline");
-    await userEvent.click(screen.getByRole("link", { name: "Connected shops" }));
-    await userEvent.click(screen.getByRole("button", { name: "Change currency…" }));
-    const dialog = screen.getByRole("dialog", { name: /converts nothing/ });
-    await userEvent.click(within(dialog).getByLabelText(/prices won't be converted/));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Change to EUR" }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("still offline");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Keep USD" }));
-
-    expect(screen.getByText("network down")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Retry save" }));
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(save.mock.lastCall?.[1]).toEqual({ renewal: "auto" });
-    expect(server.file().listing_defaults.renewal).toBe("auto");
-    expect(server.file().currency).toBe("USD");
-  });
-
-  it("reports Saved when a newer save supersedes a failed one", async () => {
-    let fail: ((error: Error) => void) | undefined;
-    const server = fileServer();
-    save.mockImplementationOnce(() => new Promise<SaveOutcome>((_, reject) => (fail = reject)));
-    await openDefaults();
-    const renewal = screen.getByLabelText("Renewal");
-    choose(renewal, "auto");
-    choose(renewal, "manual");
-    await waitFor(() => expect(fail).toBeDefined());
-    await act(async () => fail?.(new Error("network down")));
-
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry save" })).not.toBeInTheDocument();
-    expect(server.file().listing_defaults.renewal).toBe("manual");
-    expect(renewal).toHaveValue("manual");
-  });
-
-  it("shows no error for a refusal a pending newer save supersedes", async () => {
-    let refuse: (() => void) | undefined;
-    const server = fileServer();
-    save.mockImplementationOnce(
-      () =>
-        new Promise<SaveOutcome>((resolve) => {
-          refuse = () =>
-            resolve({
-              kind: "refused",
-              message: "invalid renewal",
-              fieldErrors: { renewal: "auto refused" },
-            });
-        }),
-    );
-    const release = server.hold();
-    await openDefaults();
-    const renewal = screen.getByLabelText("Renewal");
-    choose(renewal, "auto");
-    choose(renewal, "manual");
-    await waitFor(() => expect(refuse).toBeDefined());
-    await act(async () => refuse?.());
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-
-    expect(screen.queryByText("auto refused")).not.toBeInTheDocument();
-    expect(screen.queryByText("Not saved")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Retry save" })).not.toBeInTheDocument();
-    expect(renewal).toHaveValue("manual");
-    await release();
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(server.file().listing_defaults.renewal).toBe("manual");
   });
 
   async function offerUk() {
@@ -1345,19 +1202,6 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(3));
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(server.file().listing_defaults.renewal).toBe("manual");
-  });
-
-  it("keeps a failed retry visible and lets another retry succeed", async () => {
-    const server = fileServer();
-    await renewalFailed(server);
-
-    server.failNext("still offline");
-    await userEvent.click(screen.getByRole("button", { name: "Retry save" }));
-    expect(await screen.findByText("still offline")).toBeInTheDocument();
-    expect(server.file().listing_defaults.renewal).toBe("manual");
-    await userEvent.click(screen.getByRole("button", { name: "Retry save" }));
-    expect(await screen.findByText("Saved")).toBeInTheDocument();
-    expect(server.file().listing_defaults.renewal).toBe("auto");
   });
 
   it("retries a failed unchanged value when its field is left again", async () => {

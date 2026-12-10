@@ -131,11 +131,12 @@ class TestStage:
         staged = _staged(client, ("a.png", png(1)))
         row = staged["rows"][0]["id"]
 
-        response = client.get(f"/api/staging/{staged['id']}/rows/{row}/thumbnail")
+        rows = f"/api/files/staging/{staged['id']}"
+        response = client.get(f"{rows}/{row}?thumbnail=1")
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"
-        assert client.get(f"/api/staging/{staged['id']}/rows/nope/thumbnail").status_code == 404
+        assert client.get(f"{rows}/nope?thumbnail=1").status_code == 404
 
 
 class TestEdit:
@@ -387,10 +388,10 @@ def test_a_row_that_was_never_created_shows_its_kept_upload(
     workspace.design_file("a").mkdir(parents=True)
     batch = client.post(f"/api/staging/{staged['id']}/confirm").json()
     assert workspace.staging_ids() == []
-    rows = f"/api/batches/{batch['id']}/rows"
+    rows = f"/api/files/batches/{batch['id']}"
 
-    response = client.get(f"{rows}/{batch['rows'][0]['id']}/thumbnail")
+    response = client.get(f"{rows}/{batch['rows'][0]['id']}?thumbnail=1")
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
-    assert client.get(f"{rows}/nope/thumbnail").status_code == 404
+    assert client.get(f"{rows}/nope?thumbnail=1").status_code == 404

@@ -60,6 +60,26 @@ const DRAG_TARGETS = ".quad-editor__polygon, .quad-editor__handle, .quad-editor_
  * `pan-y` a drag followed a few pixels and then scrolled. Cancelling the
  * touchstart is the one signal it honours, and needs a non-passive listener,
  * which React's are not. A second finger is held too, so it cannot pinch the page. */
+/** The box's outline and corner handles keep their width at any zoom; a finger owns them. */
+const SVG_LINE = "[stroke-width:2] [vector-effect:non-scaling-stroke] phone:[touch-action:none]";
+
+/** A box's caption, pinned under its top edge. A phone pads it to a 44px target with a
+ * transparent border, keeping the drawn 32px pill; the margin keeps it where it was drawn. */
+const LABEL =
+  "pointer-events-auto absolute max-w-[40%] cursor-text overflow-hidden rounded-pill [border:none] px-[9px] py-[2px] text-center font-body text-xs text-ellipsis whitespace-nowrap [transform:translate(-50%,6px)] hover:[background:var(--color-accent)] phone:mt-[-6px] phone:min-h-[44px] phone:[border-block:6px_solid_transparent] phone:[border-radius:16px/22px] phone:bg-clip-padding phone:text-md";
+
+/** Unassigned says so quietly; the selected box's caption wears its outline's accent. */
+function labelLook(named: boolean, active: boolean): string {
+  if (active)
+    return named ? "[background:var(--color-accent)]" : "italic [background:var(--color-accent)]";
+  return named
+    ? "[background:color-mix(in_srgb,var(--color-neutral-900)_85%,transparent)]"
+    : "italic [background:color-mix(in_srgb,var(--color-neutral-900)_60%,transparent)]";
+}
+
+/** The phone's row of box actions, under the photo; a size up from the Marigold frame's buttons. */
+const PHONE_ACTION = "min-h-[44px] flex-1 px-2 py-0 [.mg-frame_&]:text-md";
+
 function useTouchClaim(
   svg: SVGSVGElement | null,
   enabled: boolean,
@@ -139,26 +159,34 @@ function BoxActions({
   onDelete: (() => void) | undefined;
 }) {
   return (
-    <div className="quad-editor__phone-actions" role="toolbar" aria-label="Boxes">
+    <div
+      className="flex gap-2 p-2 leading-[1.2] phone-landscape:grid phone-landscape:grid-cols-[repeat(2,minmax(0,1fr))]"
+      role="toolbar"
+      aria-label="Boxes"
+    >
       {onAdd && (
-        <button type="button" className="btn btn-primary" onClick={onAdd}>
+        <button type="button" className={`btn btn-primary ${PHONE_ACTION}`} onClick={onAdd}>
           + Add box
         </button>
       )}
       {onDuplicate && (
-        <button type="button" className="btn btn-secondary" onClick={onDuplicate}>
+        <button type="button" className={`btn btn-secondary ${PHONE_ACTION}`} onClick={onDuplicate}>
           Duplicate
         </button>
       )}
       {onBringToFront && (
-        <button type="button" className="btn btn-secondary" onClick={onBringToFront}>
+        <button
+          type="button"
+          className={`btn btn-secondary ${PHONE_ACTION}`}
+          onClick={onBringToFront}
+        >
           Bring to front
         </button>
       )}
       {onDelete && (
         <button
           type="button"
-          className="btn btn-secondary quad-editor__phone-danger"
+          className={`btn btn-secondary quad-editor__phone-danger ${PHONE_ACTION} text-accent-700`}
           onClick={onDelete}
         >
           Delete
@@ -293,7 +321,7 @@ export function QuadEditor({
 
   const canvas = (
     <div
-      className="quad-editor"
+      className="quad-editor relative leading-[0]"
       tabIndex={0}
       onKeyDown={handleKeyDown}
       onClick={() => setMenu(null)}
@@ -302,12 +330,12 @@ export function QuadEditor({
         src={imageUrl}
         alt="Rendered preview"
         onLoad={() => setImageLaidOut(true)}
-        className="quad-editor__image"
+        className="quad-editor__image block w-full"
       />
       {imageLaidOut && (
         <svg
           ref={attachSvg}
-          className="quad-editor__overlay"
+          className="quad-editor__overlay absolute inset-0 size-full [touch-action:none] phone:[touch-action:pan-y_pinch-zoom] [.mg-stage_&]:z-2"
           viewBox={`0 0 ${space[0]} ${space[1]}`}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
@@ -321,9 +349,7 @@ export function QuadEditor({
             return (
               <g
                 key={boxIndex}
-                className={
-                  active ? "quad-editor__box" : "quad-editor__box quad-editor__box--dimmed"
-                }
+                className={active ? "quad-editor__box" : "quad-editor__box cursor-pointer"}
                 onClick={() => {
                   if (interactive) onSelect(boxIndex);
                 }}
@@ -336,7 +362,7 @@ export function QuadEditor({
               >
                 <polygon
                   points={box.map((p) => `${p.x},${p.y}`).join(" ")}
-                  className="quad-editor__polygon"
+                  className={`quad-editor__polygon ${SVG_LINE} cursor-move ${active ? "[fill:color-mix(in_srgb,var(--color-accent)_15%,transparent)] [stroke:var(--color-accent)]" : "[fill:color-mix(in_srgb,var(--color-neutral-700)_10%,transparent)] [stroke:color-mix(in_srgb,var(--color-neutral-700)_50%,transparent)]"}`}
                   pointerEvents={interactive ? undefined : "none"}
                   onPointerDown={handleBoxPointerDown(boxIndex)}
                 />
@@ -347,7 +373,7 @@ export function QuadEditor({
                       cx={p.x}
                       cy={p.y}
                       r={Math.max(space[0], space[1]) * 0.015}
-                      className="quad-editor__handle"
+                      className={`quad-editor__handle ${SVG_LINE} cursor-grab fill-accent stroke-bg`}
                       pointerEvents={interactive ? undefined : "none"}
                       onPointerDown={handleCornerPointerDown(pointIndex)}
                     />
@@ -363,7 +389,7 @@ export function QuadEditor({
                         cx={at.x}
                         cy={at.y}
                         r={gripR}
-                        className="quad-editor__grip"
+                        className="quad-editor__grip [fill:transparent] [stroke:none] [pointer-events:all] [touch-action:none]"
                         data-corner={pointIndex}
                         onPointerDown={handleCornerPointerDown(pointIndex)}
                       />
@@ -376,7 +402,7 @@ export function QuadEditor({
       )}
 
       {imageLaidOut && labels && (
-        <div className="quad-editor__labels">
+        <div className="quad-editor__labels pointer-events-none absolute inset-0 [line-height:normal] [.mg-frame_&]:z-3">
           {boxes.map((box, boxIndex) => {
             if (!chromeVisible(boxIndex)) return null;
             const anchor = labelAnchor(box);
@@ -390,7 +416,7 @@ export function QuadEditor({
                 <input
                   key={boxIndex}
                   autoFocus
-                  className="quad-editor__label quad-editor__label--editing"
+                  className={`quad-editor__label ${LABEL} w-[120px] [background:var(--color-bg)] text-text [box-shadow:var(--shadow-md)] [outline:2px_solid_var(--color-accent)]`}
                   style={style}
                   value={text}
                   aria-label={`Colour for box ${boxIndex + 1}`}
@@ -409,13 +435,7 @@ export function QuadEditor({
                 key={boxIndex}
                 type="button"
                 style={style}
-                className={[
-                  "quad-editor__label",
-                  text ? "" : "quad-editor__label--empty",
-                  boxIndex === selectedIndex ? "quad-editor__label--active" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
+                className={`quad-editor__label ${text ? "" : "quad-editor__label--empty"} ${LABEL} text-bg ${labelLook(Boolean(text), boxIndex === selectedIndex)}`}
                 title={onLabelChange ? "Click to edit" : undefined}
                 onClick={() => {
                   onSelect(boxIndex);
@@ -437,13 +457,20 @@ export function QuadEditor({
       )}
 
       {onAddBox && interactive && !phone && (
-        <button type="button" className="btn btn-primary quad-editor__add" onClick={onAddBox}>
+        <button
+          type="button"
+          className="btn btn-primary quad-editor__add absolute top-2 right-2 px-[12px] py-[5px] text-sm [box-shadow:var(--shadow-md)]"
+          onClick={onAddBox}
+        >
           + Add box
         </button>
       )}
 
       {menu && (
-        <Menu className="quad-editor__menu" menuRef={menuRef}>
+        <Menu
+          className="quad-editor__menu absolute z-2 phone:[&_.menu__item]:min-h-[44px] phone:[&_.menu__item]:text-base"
+          menuRef={menuRef}
+        >
           {onDuplicateSelected && <MenuItem onClick={onDuplicateSelected}>Duplicate</MenuItem>}
           {onBringSelectedToFront && (
             <MenuItem onClick={onBringSelectedToFront}>Bring to front</MenuItem>

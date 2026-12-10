@@ -156,7 +156,7 @@ export function PrintsCard({
   const name = cap(colour);
   if (!enabled) {
     return (
-      <p className="variants-preview__hint">
+      <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
         {name} isn’t sold on this listing. Switch it on to choose what it prints.
       </p>
     );
@@ -169,19 +169,17 @@ export function PrintsCard({
   const own = resolution.kind === "resolved" && resolution.source === "colour";
   return (
     <div
-      className={
-        resolution.kind === "unclassified" ? "color-prints color-prints--blocked" : "color-prints"
-      }
+      className={`color-prints ${resolution.kind === "unclassified" ? "color-prints--blocked" : ""} phone-landscape:flex-none phone-landscape:flex-wrap phone-landscape:gap-2 phone-landscape:p-2`}
     >
       {file !== null ? (
         <span
-          className="color-prints__thumb"
+          className="color-prints__thumb phone-landscape:size-[40px]"
           style={{ background: clothFor(colour, swatch, design, tones) }}
         >
           <img src={listingDesignThumbnailUrl(refName(file))} alt="" />
         </span>
       ) : (
-        <EmptyThumb className="color-prints__thumb" />
+        <EmptyThumb className="color-prints__thumb phone-landscape:size-[40px]" />
       )}
       <div className="flex-1 min-w-0">
         <div className="font-bold text-md">{title}</div>
@@ -193,7 +191,7 @@ export function PrintsCard({
         )}
       </div>
       {resolution.kind !== "unclassified" && canHaveOwnDesign(design) && (
-        <div className="flex flex-col items-stretch gap-[6px] flex-none phone-landscape:[.layout--variants_&]:flex-row phone-landscape:[.layout--variants_&]:flex-wrap phone-landscape:[.layout--variants_&]:[flex-basis:100%]">
+        <div className="flex flex-col items-stretch gap-[6px] flex-none phone-landscape:[&_.color-prints\_\_btn]:min-h-[36px] phone-landscape:[.layout--variants_&]:flex-row phone-landscape:[.layout--variants_&]:flex-wrap phone-landscape:[.layout--variants_&]:[flex-basis:100%]">
           <PrintsActions
             own={own}
             emptySlot={resolution.kind === "slot-empty" ? resolution.tone : null}

@@ -4,8 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
 import { fakeCalibrator } from "../../../test/calibrator";
 import * as samplesApi from "../../../api/samples";
+import { fakeSamples } from "../../../test/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { must } from "../../../test/helpers";
+import { onPhone } from "../../../test/touch";
 import type { TemplateSummary } from "../../../types";
 import { SamplesPanel } from "./SamplesPanel";
 
@@ -116,7 +118,7 @@ function renderPanel(
   colours: string[] = ["ivory"],
   media?: ComponentProps<typeof SamplesPanel>["media"],
 ) {
-  if (page !== null) vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
+  if (page !== null) fakeSamples().listSamples.mockResolvedValue(page);
   const view = render(
     <SamplesPanel
       listing="western-pet-tee"
@@ -141,6 +143,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /** Opens the sample form from the button named `button`. */
@@ -319,9 +322,9 @@ describe("the mockup colour", () => {
 
 describe("the run bar", () => {
   it("Generate starts a run with the cap and shows the proofs being made", async () => {
-    const generate = vi
-      .spyOn(samplesApi, "generateSamples")
-      .mockResolvedValue(pageOf([sample("s1", "Golden"), sample("s2", "Calico")], { run: run() }));
+    const generate = fakeSamples().generateSamples.mockResolvedValue(
+      pageOf([sample("s1", "Golden"), sample("s2", "Calico")], { run: run() }),
+    );
     renderPanel(pageOf([sample("s1", "Golden"), sample("s2", "Calico")]));
     const cap = await screen.findByLabelText("Spending cap for this run");
     expect(cap).toHaveValue("0.60");
@@ -356,9 +359,8 @@ describe("the run bar", () => {
   it("Agent session shows once the working run's turn has started the thread", async () => {
     const working = run({ id: "samples-western-pet-tee-1", state: "running", started_at: AT });
     const thread = { thread_id: "t2", link: "https://app.t3.codes/threads/t2", started_at: AT };
-    const list = vi
-      .spyOn(samplesApi, "listSamples")
-      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
+    const list = fakeSamples()
+      .listSamples.mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
       .mockResolvedValue(pageOf([sample("s1", "Golden")], { run: working, thread }));
     renderPanel(null);
 
@@ -378,10 +380,10 @@ describe("removing a sample", () => {
   ];
 
   function renderWithGallery() {
-    vi.spyOn(samplesApi, "listSamples").mockResolvedValue(
+    fakeSamples().listSamples.mockResolvedValue(
       pageOf([sample("s1", "Golden"), sample("s2", "Calico")]),
     );
-    return vi.spyOn(samplesApi, "removeSample").mockResolvedValue(pageOf([sample("s2", "Calico")]));
+    return fakeSamples().removeSample.mockResolvedValue(pageOf([sample("s2", "Calico")]));
   }
 
   it("warns which listing images print it before removing it", async () => {
@@ -404,6 +406,50 @@ describe("removing a sample", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
     await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+/** On a phone (interactions, *Phone*): Add sample and Edit inputs open the form as a
+ * full-screen sheet over the panel. */
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("on a phone held %s", (_held, sideways) => {
+  const REQUIRED_NAME = { ...NAME, required: true };
+  const golden = sample("s1", "Golden", { answers: { name: "BISCUIT" }, proofs: [], run: null });
+
+  beforeEach(() => onPhone({ sideways }));
+
+  it("adds a sample in a full-screen sheet, the panel kept behind it", async () => {
+    const save = vi.spyOn(samplesApi, "saveSample").mockResolvedValue(pageOf([golden]));
+    renderPanel(pageOf([]), [REQUIRED_NAME]);
+
+    const sheet = await openForm("Add sample");
+    expect(sheet).toHaveClass("phone-screen");
+    expect(within(sheet).queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.getByRole("listbox", { name: "Samples" })).toBeInTheDocument();
+    fireEvent.change(within(sheet).getByLabelText(/Name on the shirt/), {
+      target: { value: "BISCUIT" },
+    });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Save sample" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith("western-pet-tee", {
+      id: null,
+      label: "Sample 1",
+      answers: { name: "BISCUIT" },
+      photo: null,
+    });
+  });
+
+  it("edits a sample's inputs in the sheet, which Cancel closes", async () => {
+    renderPanel(pageOf([golden]), [REQUIRED_NAME]);
+
+    const sheet = await openForm("Edit inputs", "Edit sample");
+    expect(sheet).toHaveClass("phone-screen");
+    expect(within(sheet).getByLabelText(/Name on the shirt/)).toHaveValue("BISCUIT");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

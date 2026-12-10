@@ -6,7 +6,6 @@ with the orders (``order_list``)."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Final
 
 from fastapi import APIRouter, Request
@@ -17,6 +16,7 @@ from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.receipts import readings
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
@@ -109,7 +109,7 @@ def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> OrderPa
     workspace = app_state.workspace(request)
     f = FollowUp.of(OrderStore(workspace).require(receipt))
     text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
-    actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=_now())
+    actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=utc_now())
     return order_page(app_state.workspace(request), receipt)
 
 
@@ -122,7 +122,7 @@ def skip(request: Request, receipt: int, body: FollowUpKindBody) -> OrderPage:
 @router.post("/{receipt}/prepare-review-request", responses=refusals(_REFUSED))
 def prepare_review_request(request: Request, receipt: int) -> OrderPage:
     """Prepare the review request while an order is waiting for a reply."""
-    actions.prepare_review_request(app_state.workspace(request), receipt, at=_now())
+    actions.prepare_review_request(app_state.workspace(request), receipt, at=utc_now())
     return order_page(app_state.workspace(request), receipt)
 
 
@@ -138,9 +138,7 @@ def read_as(request: Request, receipt: int, body: ReadingBody) -> OrderPage:
     """The seller's reading of the buyer's reply: *happy* queues the review request, and any
     other closes the order."""
     workspace = app_state.workspace(request)
-    readings.read_as_seller(workspace, receipt, "follow_up", body.reading, message=None, at=_now())
+    readings.read_as_seller(
+        workspace, receipt, "follow_up", body.reading, message=None, at=utc_now()
+    )
     return order_page(app_state.workspace(request), receipt)
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)

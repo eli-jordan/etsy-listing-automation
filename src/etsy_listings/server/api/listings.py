@@ -95,7 +95,6 @@ from etsy_listings.server.api.schemas import (
     WorkspaceSummary,
     from_object,
 )
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/listings", tags=["listings"])
 
@@ -642,17 +641,3 @@ async def upload_listing_design(request: Request, file: UploadFile) -> ListingDe
     payload = await file.read()
     name = save_listing_design(app_state.workspace(request), file.filename or "", payload)
     return ListingDesignSummary(name=name, file=f"designs/{name}.png")
-
-
-@support_router.get("/api/listing-designs/{name}/thumbnail")
-def listing_design_thumbnail(request: Request, name: str) -> Response:
-    """The artwork itself, downscaled -- what the listings table, its hover
-    card and the editor's design strip all show.
-
-    Served from ``designs/``, never the calibrator's ``test-designs/``.
-    """
-    workspace = app_state.workspace(request)
-    path = workspace.design_file(name)
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail=f"no design {name!r}")
-    return thumbnail_response(path)

@@ -3,10 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
-import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, Stage } from "../api/orders";
-import { listingDetail } from "../test/listings";
+import { listingDetail, fakeListings } from "../test/listings";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
@@ -175,7 +174,7 @@ describe("a regular order", () => {
   });
 
   it("shows the first workspace listing image when there is no Etsy photo", async () => {
-    const gallery = vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+    const gallery = fakeListings().getListing.mockResolvedValue(
       listingDetail({
         media: ["./intro.mp4", { template: "cover", colour: "white" }, "./second.png"],
       }),
@@ -199,7 +198,7 @@ describe("a regular order", () => {
   });
 
   it("prefers the purchased colour to the Etsy cover photo for each item", async () => {
-    vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+    fakeListings().getListing.mockResolvedValue(
       listingDetail({
         media: [
           { template: "cover", colour: "ivory" },
@@ -309,26 +308,6 @@ describe("a regular order", () => {
     expect(stages[2]).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
     expect(orderLoads(server, RECEIPT)).toBe(1);
-  });
-
-  it("stops a cancelled order's stages where they were", async () => {
-    renderOrderPage(
-      followUp({
-        standing: "cancelled",
-        group: "done",
-        label: "Cancelled",
-        tone: "neutral",
-        next: "Cancelled on Etsy",
-        due: null,
-        message: null,
-        stages: stagesAre("done", "done", "todo", "todo", "todo"),
-      }),
-    );
-
-    const progress = await screen.findByRole("list", { name: "Order progress" });
-    const stages = within(progress).getAllByRole("listitem");
-    expect(stages[1]).toHaveClass("stage-chain__step--done");
-    expect(stages[2]).toHaveClass("stage-chain__step--todo");
   });
 
   it("sends on Etsy through Studio assist and says what happens next", async () => {

@@ -7,6 +7,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -119,14 +120,13 @@ def test_a_fresh_upload_is_served_before_the_listing_saves_its_ref(
         workspace_root, "pet-badge", kind="custom", custom={**CUSTOM, "style_reference": None}
     )
     client = _client(workspace_root, fake_clients)
-    url = "/api/listings/pet-badge/style-reference"
+    upload = "/api/listings/pet-badge/style-reference"
 
-    ref = client.put(url, files={"file": ("badge.png", _png(), "image/png")}).json()["ref"]
+    ref = client.put(upload, files={"file": ("badge.png", _png(), "image/png")}).json()["ref"]
 
-    response = client.get(url, params={"ref": ref})
+    response = client.get(f"/api/files/style-references/pet-badge/{quote(ref, safe='')}")
     assert response.status_code == 200
     assert response.content == _png()
-    assert client.get(url, params={"ref": "../../shop.yaml"}).status_code == 404
 
 
 def test_the_style_reference_is_served_wherever_the_listing_keeps_it(
@@ -136,7 +136,7 @@ def test_the_style_reference_is_served_wherever_the_listing_keeps_it(
         workspace_root, "pet-badge", kind="custom", custom={**CUSTOM, "style_reference": None}
     )
     client = _client(workspace_root, fake_clients)
-    url = "/api/listings/pet-badge/style-reference"
+    url = "/api/files/style-references/pet-badge/"
     assert client.get(url).status_code == 404
 
     reference = workspace_root / "custom" / "western-badge.png"

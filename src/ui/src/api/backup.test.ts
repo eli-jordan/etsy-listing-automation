@@ -1,10 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { connectRepository, createRepository, setUpBackup, startRestore } from "./backup";
-import { api } from "./client";
+import { fakeApi, refusal } from "../test/api";
 
-/* The backup writes through the typed client's `api` seam. Each answers
-   `started` or one refusal vocabulary (`api/refusal.ts`), read from the
-   body's `kind`: the status code alone decides nothing. */
+/* Each write answers `started` or a refusal (`api/refusal.ts`), told by the status: a 412 is
+   stale, a 409 or 422 refused with the answers it names. */
 
 const ANSWERS = {
   revision: "s1",
@@ -15,15 +14,10 @@ const ANSWERS = {
 };
 const NEW = { revision: "s1", repository: "D:/backups", password: null };
 
-function answer(status: number, error: unknown) {
-  vi.spyOn(api, "POST").mockResolvedValue({
-    data: undefined,
-    error,
-    response: new Response(null, { status }),
-  } as never);
+/** Every request answered with `body` at `status`. */
+function answer(status: number, body: object) {
+  return fakeApi().otherwise(() => Response.json(body, { status }));
 }
-
-afterEach(() => vi.restoreAllMocks());
 
 describe("set-up, create and connect", () => {
   const writes = [
@@ -33,31 +27,31 @@ describe("set-up, create and connect", () => {
   ];
 
   it.each([
-    [
-      "stale (412)",
-      412,
-      { kind: "stale", message: "changed" },
-      { kind: "stale", message: "changed" },
-    ],
+    ["stale (412)", 412, { detail: "changed" }, { kind: "stale", message: "changed" }],
     [
       "conflict (409)",
       409,
-      { kind: "conflict", message: "Holds files.", field_errors: {} },
+      { detail: "Holds files." },
       { kind: "refused", message: "Holds files.", fieldErrors: {} },
     ],
     [
       "invalid (422)",
       422,
-      { kind: "invalid", message: "Refused", field_errors: { password: "Too short" } },
+      { detail: "Refused", field_errors: { password: "Too short" } },
       { kind: "refused", message: "Refused", fieldErrors: { password: "Too short" } },
     ],
-  ])("read a %s refusal by its kind", async (_name, status, body, outcome) => {
-    answer(status, body);
+  ])("read a %s refusal by its status", async (_name, status, body, outcome) => {
+    const { taken } = answer(status, body);
     for (const write of writes) expect(await write()).toEqual(outcome);
+    expect(taken.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "POST /api/backup/setup",
+      "POST /api/backup/repository",
+      "POST /api/backup/connect",
+    ]);
   });
 
   it("carry the destination a refused Create names to connect instead", async () => {
-    answer(409, { kind: "conflict", message: "Holds a copy.", connect_from: "E:/copy" });
+    answer(409, { detail: "Holds a copy.", connect_from: "E:/copy" });
     expect(await createRepository(NEW)).toEqual({
       kind: "refused",
       message: "Holds a copy.",
@@ -69,10 +63,7 @@ describe("set-up, create and connect", () => {
   it("carry the destination set-up connected instead of creating", async () => {
     const status = { enabled: true, destinations: [], warnings: [], password_min_length: 12 };
     const connected = { destination: "E:/iCloud/backups", snapshots: 12 };
-    vi.spyOn(api, "POST").mockResolvedValue({
-      data: { ...status, connected },
-      response: new Response(null, { status: 202 }),
-    } as never);
+    answer(202, { ...status, connected });
     expect(await setUpBackup(ANSWERS)).toEqual({
       kind: "started",
       status: { ...status, connected },
@@ -81,18 +72,21 @@ describe("set-up, create and connect", () => {
   });
 
   it("throw on an answer that is no refusal", async () => {
-    answer(500, { detail: "boom" });
+    fakeApi().otherwise(() => refusal(500, "boom"));
     await expect(setUpBackup(ANSWERS)).rejects.toThrow("boom");
   });
 });
 
 describe("startRestore", () => {
   it("reads the domain's refused target as a refusal", async () => {
-    answer(409, { detail: "That's your live workspace. Choose a new, empty folder." });
+    const { taken } = answer(409, {
+      detail: "That's your live workspace. Choose a new, empty folder.",
+    });
     expect(await startRestore("latest", "C:/live")).toEqual({
       kind: "refused",
       message: "That's your live workspace. Choose a new, empty folder.",
       fieldErrors: {},
     });
+    expect(taken[0]).toMatchObject({ body: { snapshot: "latest", target: "C:/live" } });
   });
 });

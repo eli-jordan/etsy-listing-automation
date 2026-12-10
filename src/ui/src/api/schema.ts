@@ -26,23 +26,6 @@ export interface paths {
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
   };
-  "/api/admin/settings/models": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Model Catalogs */
-    get: operations["model_catalogs_api_admin_settings_models_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/admin/settings/provider-balances": {
     parameters: {
       query?: never;
@@ -630,28 +613,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/batches/{batch_id}/rows/{row}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Batch Row Thumbnail
-     * @description A row that was never created has no listing design to show, so the
-     *     summary shows the upload it was made from, kept beside the batch for
-     *     Retry.
-     */
-    get: operations["batch_row_thumbnail_api_batches__batch_id__rows__row__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/batches/{batch_id}/staging": {
     parameters: {
       query?: never;
@@ -715,45 +676,6 @@ export interface paths {
      *     files uploaded to Etsy as-is, never rendered onto a garment.
      */
     get: operations["list_common_media_api_common_media_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/common-media/{name}/file": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Common Media File
-     * @description The shared file at its own size, for the preview pane and the
-     *     lightbox -- the bytes as they sit on disk, which are exactly what Etsy
-     *     would receive.
-     */
-    get: operations["common_media_file_api_common_media__name__file_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/common-media/{name}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Common Media Thumbnail */
-    get: operations["common_media_thumbnail_api_common_media__name__thumbnail_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1042,27 +964,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/designs/{design}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Design Thumbnail
-     * @description A test design, small: what the listing-template editor's
-     *     preview-design row shows beside *Preview design: …* (UI doc §3).
-     */
-    get: operations["design_thumbnail_api_designs__design__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/etsy/sections": {
     parameters: {
       query?: never;
@@ -1238,6 +1139,28 @@ export interface paths {
      * @description The built extension's stamp, which the extension reloads itself to match.
      */
     get: operations["extension_version_api_extension_version_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/files/{scope}/{owner}/{path}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Workspace File
+     * @description The file as it is on disk -- exactly what Etsy would receive -- or with
+     *     ``thumbnail`` a picture small enough to pick it out of a list. A video answers
+     *     ``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.
+     */
+    get: operations["workspace_file_api_files__scope___owner___path__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1441,29 +1364,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listing-designs/{name}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Listing Design Thumbnail
-     * @description The artwork itself, downscaled -- what the listings table, its hover
-     *     card and the editor's design strip all show.
-     *
-     *     Served from ``designs/``, never the calibrator's ``test-designs/``.
-     */
-    get: operations["listing_design_thumbnail_api_listing_designs__name__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listing-draft": {
     parameters: {
       query?: never;
@@ -1613,45 +1513,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listing-templates/{template}/media-files/{path}/file": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Listing Template Media File */
-    get: operations["listing_template_media_file_api_listing_templates__template__media_files__path__file_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listing-templates/{template}/media-files/{path}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Listing Template Media Thumbnail
-     * @description A listing template's own file (its ``./`` root, ADR-0047) -- the pictures on
-     *     its card. The same boundary as a listing's: the directory also holds
-     *     ``template.yaml``.
-     */
-    get: operations["listing_template_media_thumbnail_api_listing_templates__template__media_files__path__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listings": {
     parameters: {
       query?: never;
@@ -1694,40 +1555,6 @@ export interface paths {
      *     ``./`` ref that names it.
      */
     get: operations["list_listing_media_files_api_listings__listing__media_files_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listings/{listing}/media-files/{path}/file": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Listing Media File */
-    get: operations["listing_media_file_api_listings__listing__media_files__path__file_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listings/{listing}/media-files/{path}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Listing Media Thumbnail */
-    get: operations["listing_media_thumbnail_api_listings__listing__media_files__path__thumbnail_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2156,13 +1983,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Get Style Reference
-     * @description The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the
-     *     workspace it is. The editor passes the ref an upload answered, since it shows the image
-     *     before its autosave writes that ref into ``listing.yaml``.
-     */
-    get: operations["get_style_reference_api_listings__name__style_reference_get"];
+    get?: never;
     /**
      * Upload Style Reference
      * @description **Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the
@@ -2400,44 +2221,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/orders/{receipt}/images/{path}/file": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Order Image
-     * @description The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
-     *     versions (``versions/<id>.png``).
-     */
-    get: operations["order_image_api_orders__receipt__images__path__file_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/orders/{receipt}/images/{path}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Order Image Thumbnail */
-    get: operations["order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/orders/{receipt}/messages/{message}/classification": {
     parameters: {
       query?: never;
@@ -2665,26 +2448,6 @@ export interface paths {
      * @description Finish a run that stopped to ask and carried on in its T3 thread, on what it saved.
      */
     post: operations["finish_run_api_orders__receipt__runs__run__finish_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/orders/{receipt}/style-reference": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Style Reference
-     * @description The listing's style reference, which the Design editor shows beside the buyer's photo.
-     */
-    get: operations["style_reference_api_orders__receipt__style_reference_get"];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3249,23 +3012,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/staging/{session_id}/rows/{row}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Staging Row Thumbnail */
-    get: operations["staging_row_thumbnail_api_staging__session_id__rows__row__thumbnail_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/templates": {
     parameters: {
       query?: never;
@@ -3434,27 +3180,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/templates/{name}/photo": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Photo
-     * @description The same photo at its own resolution, for the listing editors' large
-     *     preview stage when no design is picked yet.
-     */
-    get: operations["photo_api_templates__name__photo_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/templates/{name}/placements/{placement_id}/mask": {
     parameters: {
       query?: never;
@@ -3582,28 +3307,6 @@ export interface paths {
      *     memo. Any kind but colour-matrix 404s, as a photo-less colour does.
      */
     get: operations["swatch_api_templates__name__swatch_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/templates/{name}/thumbnail": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Thumbnail
-     * @description The template's own photo, downscaled, for the rail -- not a render, so
-     *     opening the calibrator stays cheap. ``colour`` narrows it to one photo of
-     *     a colour-matrix set, for the listings editor's reel.
-     */
-    get: operations["thumbnail_api_templates__name__thumbnail_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3759,23 +3462,23 @@ export interface components {
     };
     /**
      * AiProviderSettings
-     * @description One provider's preferences for every task.
+     * @description One fallback entry for every task: a T3 Code provider instance, its model and the
+     *     model's options.
      */
     AiProviderSettings: {
-      /** Effort */
-      effort?: string | null;
       /**
        * Enabled
        * @default true
        */
       enabled: boolean;
       /** Model */
-      model?: string | null;
-      /**
-       * Name
-       * @enum {string}
-       */
-      name: "codex" | "claude" | "grok";
+      model: string;
+      /** Name */
+      name: string;
+      /** Options */
+      options?: {
+        [key: string]: string;
+      };
     };
     /**
      * AiQueriesEvent
@@ -4232,28 +3935,18 @@ export interface components {
     };
     /**
      * BackupRefusal
-     * @description Set-up's, create's and connect's refusals.
+     * @description A backup set-up's, create's or connect's refusal: a save's, plus a
+     *     ``409`` for a folder that holds files or a repository's copy.
      */
     BackupRefusal: {
-      /**
-       * Connect From
-       * @description Create refused because this destination holds a repository's copy:
-       *     connect it instead.
-       */
+      /** Connect From */
       connect_from?: string | null;
+      /** Detail */
+      detail: string;
       /** Field Errors */
       field_errors?: {
         [key: string]: string;
       };
-      /**
-       * Kind
-       * @description As a settings save's, plus ``conflict`` (409): a folder that holds
-       *     files or a repository's copy.
-       * @enum {string}
-       */
-      kind: "stale" | "conflict" | "invalid";
-      /** Message */
-      message: string;
     };
     /** BackupRepairRequest */
     BackupRepairRequest: {
@@ -6600,6 +6293,32 @@ export interface components {
       /** Path */
       path: string;
     };
+    /**
+     * FileScope
+     * @description Where a file lives, and so what ``owner`` and ``path`` name.
+     *
+     *     * ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a
+     *       calibration design's id): owner ``shop``.
+     *     * ``listings``, ``listing-templates``: a media file under that folder.
+     *     * ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.
+     *     * ``staging``, ``batches``: a session's or batch's row id, its uploaded design.
+     *     * ``templates``: a mockup template's photo of a colour, or with no path the photo
+     *       that stands for the whole template.
+     *     * ``style-references``: the image a ref names for a listing, or with no path the one
+     *       its ``custom.style_reference`` names.
+     * @enum {string}
+     */
+    FileScope:
+      | "common-media"
+      | "designs"
+      | "test-designs"
+      | "listings"
+      | "listing-templates"
+      | "orders"
+      | "staging"
+      | "batches"
+      | "templates"
+      | "style-references";
     /** FilledSegment */
     FilledSegment: {
       /** Placeholder */
@@ -7350,7 +7069,7 @@ export interface components {
       /**
        * Design
        * @description The representative artwork's name, as
-       *     `GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null
+       *     `GET /api/files/designs/shop/{name}` takes it: the first non-null
        *     of ``default``, ``on-light``, ``on-dark``, never a colour's own design.
        *     ``None`` with no base file chosen.
        */
@@ -7922,30 +7641,6 @@ export interface components {
       ref?: string | null;
       /** Text */
       text?: string | null;
-    };
-    /** ModelCatalogs */
-    ModelCatalogs: {
-      /**
-       * Cache Seconds
-       * @default 1800
-       */
-      cache_seconds: number;
-      /** Providers */
-      providers?: {
-        [key: string]: components["schemas"]["ProviderCatalog"];
-      };
-    };
-    /** ModelChoice */
-    ModelChoice: {
-      /**
-       * Efforts
-       * @default []
-       */
-      efforts: string[];
-      /** Id */
-      id: string;
-      /** Label */
-      label: string;
     };
     /** MultiplePreviewRequest */
     MultiplePreviewRequest: {
@@ -9302,21 +8997,6 @@ export interface components {
       /** Seen At */
       seen_at?: string | null;
     };
-    /** ProviderCatalog */
-    ProviderCatalog: {
-      /**
-       * Efforts
-       * @default []
-       */
-      efforts: string[];
-      /**
-       * Models
-       * @default []
-       */
-      models: components["schemas"]["ModelChoice"][];
-      /** Problem */
-      problem?: string | null;
-    };
     /**
      * PublishSnapshot
      * @description Domain facts for the review: only the rows the stage's own
@@ -10108,22 +9788,16 @@ export interface components {
     };
     /**
      * SaveRefusal
-     * @description Why a document save wrote nothing: ``stale`` (412: the file changed since the page
-     *     read it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key
-     *     to its reason).
+     * @description Why a document save wrote nothing: a ``412`` when the file changed since
+     *     the page read it (reload), a ``422`` for an edit it refuses.
      */
     SaveRefusal: {
+      /** Detail */
+      detail: string;
       /** Field Errors */
       field_errors?: {
         [key: string]: string;
       };
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind: "stale" | "invalid";
-      /** Message */
-      message: string;
     };
     /**
      * SceneCheckResponse
@@ -11469,37 +11143,6 @@ export interface operations {
       };
     };
   };
-  model_catalogs_api_admin_settings_models_get: {
-    parameters: {
-      query?: {
-        refresh?: boolean;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ModelCatalogs"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   read_provider_balances_api_admin_settings_provider_balances_get: {
     parameters: {
       query?: never;
@@ -12565,38 +12208,6 @@ export interface operations {
       };
     };
   };
-  batch_row_thumbnail_api_batches__batch_id__rows__row__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        batch_id: string;
-        row: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   add_to_batch_api_batches__batch_id__staging_post: {
     parameters: {
       query?: never;
@@ -12675,68 +12286,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MediaFileSummary"][];
-        };
-      };
-    };
-  };
-  common_media_file_api_common_media__name__file_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  common_media_thumbnail_api_common_media__name__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -13435,37 +12984,6 @@ export interface operations {
       };
     };
   };
-  design_thumbnail_api_designs__design__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        design: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   list_etsy_sections_api_etsy_sections_get: {
     parameters: {
       query?: never;
@@ -13846,6 +13364,68 @@ export interface operations {
       };
     };
   };
+  workspace_file_api_files__scope___owner___path__get: {
+    parameters: {
+      query?: {
+        thumbnail?: boolean;
+      };
+      header?: never;
+      path: {
+        scope: components["schemas"]["FileScope"];
+        owner: string;
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description A path that is not a media file inside its folder, or leaves it */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such owner or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A thumbnail of a video */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   follow_up_messages_api_follow_ups_messages_get: {
     parameters: {
       query?: never;
@@ -14210,37 +13790,6 @@ export interface operations {
       };
     };
   };
-  listing_design_thumbnail_api_listing_designs__name__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   listing_draft_api_listing_draft_get: {
     parameters: {
       query?: {
@@ -14571,70 +14120,6 @@ export interface operations {
       };
     };
   };
-  listing_template_media_file_api_listing_templates__template__media_files__path__file_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        template: string;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  listing_template_media_thumbnail_api_listing_templates__template__media_files__path__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        template: string;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   list_listings_api_listings_get: {
     parameters: {
       query?: never;
@@ -14733,70 +14218,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  listing_media_file_api_listings__listing__media_files__path__file_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        listing: string;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  listing_media_thumbnail_api_listings__listing__media_files__path__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        listing: string;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
         };
       };
       /** @description Validation Error */
@@ -15710,48 +15131,6 @@ export interface operations {
       };
     };
   };
-  get_style_reference_api_listings__name__style_reference_get: {
-    parameters: {
-      query?: {
-        ref?: string | null;
-      };
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description No such listing, or it has no style reference */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   upload_style_reference_api_listings__name__style_reference_put: {
     parameters: {
       query?: never;
@@ -16276,106 +15655,6 @@ export interface operations {
       };
       /** @description No extra revision request is waiting */
       409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  order_image_api_orders__receipt__images__path__file_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Not a picture in the order's photo/ or versions/ folder */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description No such picture */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-        path: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Not a picture in the order's photo/ or versions/ folder */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description No such picture */
-      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -16973,46 +16252,6 @@ export interface operations {
       };
       /** @description The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on */
       409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  style_reference_api_orders__receipt__style_reference_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description No such custom order, or its listing has no style reference */
-      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -18203,38 +17442,6 @@ export interface operations {
       };
     };
   };
-  staging_row_thumbnail_api_staging__session_id__rows__row__thumbnail_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        session_id: string;
-        row: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   list_templates_api_templates_get: {
     parameters: {
       query?: never;
@@ -18569,39 +17776,6 @@ export interface operations {
       };
     };
   };
-  photo_api_templates__name__photo_get: {
-    parameters: {
-      query?: {
-        colour?: string | null;
-      };
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   placement_mask_api_templates__name__placements__placement_id__mask_get: {
     parameters: {
       query?: {
@@ -18843,39 +18017,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SwatchResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  thumbnail_api_templates__name__thumbnail_get: {
-    parameters: {
-      query?: {
-        colour?: string | null;
-      };
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
         };
       };
       /** @description Validation Error */

@@ -2,13 +2,14 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
-import * as listingsApi from "../api/listings";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow, serveOrders } from "../test/orders";
-import { listingDetail, listingEtsy } from "../test/listings";
+import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
 import { type FakeApi, refusal } from "../test/api";
+import { must } from "../test/helpers";
+import { onPhone } from "../test/touch";
 
 /** A regular order with its shipped note due. */
 const REGULAR = orderRow({
@@ -90,14 +91,13 @@ function group(name: string) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   server = serveOrders(LIST);
-  vi.spyOn(listingsApi, "getListing").mockResolvedValue(
-    listingDetail({ media: ["common-media/cover.png"] }),
-  );
+  fakeListings().getListing.mockResolvedValue(listingDetail({ media: ["common-media/cover.png"] }));
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("OrdersPage", () => {
@@ -124,7 +124,7 @@ describe("OrdersPage", () => {
   });
 
   it("uses the purchased colour from the listing's variation mockups", async () => {
-    vi.mocked(listingsApi.getListing).mockResolvedValueOnce(
+    fakeListings().getListing.mockResolvedValueOnce(
       listingDetail({
         etsy: listingEtsy({ variation_images: "folded" }),
         media: [
@@ -234,7 +234,7 @@ describe("OrdersPage", () => {
     await waitFor(() =>
       expect(regular.querySelector("img")).toHaveAttribute(
         "src",
-        "/api/common-media/cover.png/file",
+        "/api/files/common-media/shop/cover.png",
       ),
     );
   });
@@ -478,5 +478,114 @@ describe("OrdersPage", () => {
 
     expect(await screen.findByText("No orders yet")).toBeInTheDocument();
     expect(screen.getByText("Not synced with Etsy yet")).toBeInTheDocument();
+  });
+});
+
+/** Orders on a phone (interactions, *Phone*): one card per order, filtered by the status
+ * chips. */
+describe("Orders on a phone", () => {
+  beforeEach(() => onPhone());
+
+  it("opens on what needs you, one card per order with its status, item, next step and ship-by", async () => {
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    const row = must(rows.find((r) => within(r).queryByText("Hannah") !== null));
+    expect(within(row).getAllByText("Pick a proof")).toHaveLength(1);
+    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
+    expect(within(row).getByText("Ship by 9 Dec")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("heads a card with its status, not the name of a stage still to come", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [
+        orderRow({
+          custom: false,
+          phase: "follow_ups",
+          label: "Waiting to ship",
+          group: "waiting",
+          next: "Printify ships it by 12 Dec",
+          stages: [
+            { name: "Ordered", state: "done" },
+            { name: "Shipped", state: "now" },
+            { name: "Delivered", state: "todo" },
+            { name: "Check-in", state: "todo" },
+            { name: "Review", state: "todo" },
+          ],
+        }),
+      ],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "All orders" });
+    const card = must(within(list).getAllByRole("listitem")[0]);
+    expect(within(card).getAllByText("Waiting to ship")).toHaveLength(1);
+    expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
+  });
+
+  it("sends a due message from the order its card's Send button opens", async () => {
+    serveOrders({ ...LIST, orders: [REGULAR] });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
+
+    expect(screen.getByText("order page")).toBeInTheDocument();
+  });
+
+  it("filters by the status chips, each with its count", async () => {
+    renderPage();
+
+    const chips = await screen.findByRole("radiogroup", { name: "Status" });
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toBeChecked();
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toHaveTextContent(
+      "Needs you3",
+    );
+    await userEvent.click(within(chips).getByRole("radio", { name: /^All/ }));
+    expect(
+      within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
+    ).toHaveLength(5);
+    await userEvent.click(within(chips).getByRole("radio", { name: /^Waiting/ }));
+    expect(screen.getByText("Lena")).toBeInTheDocument();
+    expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
+  });
+
+  it("opens all orders when none needs you", async () => {
+    serveOrders({ ...LIST, orders: LIST.orders.filter((row) => row.group !== "needs_you") });
+    renderPage();
+
+    expect(await screen.findByRole("list", { name: "All orders" })).toBeInTheDocument();
+  });
+
+  it("opens an order from its row", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Hannah/ }));
+
+    expect(screen.getByText("order page")).toBeInTheDocument();
+  });
+
+  it("syncs orders", async () => {
+    server.on("POST", "/api/orders/sync", () => LIST);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
+
+    await waitFor(() => expect(server.sent("POST", "/api/orders/sync")).toHaveLength(1));
+  });
+
+  it("shows the listing the Listings page opened it on, which can be cleared", async () => {
+    renderPage("/orders?listing=Metal%20Pet%20Tee");
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Noor")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Metal Pet Tee: show every order" }));
+    expect(screen.getByText("Hannah")).toBeInTheDocument();
   });
 });

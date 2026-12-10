@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
@@ -41,9 +40,10 @@ from etsy_listings.core.orders import (
 from etsy_listings.core.orders.presentation import STAGES
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import custom_order_to_review, send_proof, ship_custom_order
+from tests.support.orders import (
+    advance_to,
+)
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -52,24 +52,21 @@ BUYER_KIND = "photo-request"
 FOLLOW_UP_KIND = "delivered"
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 def _proof_sent(workspace: Workspace) -> OrderStore:
     """A custom order with its proof sent, waiting on the buyer's reply."""
     store = OrderStore(workspace)
     ordered = NOW - timedelta(days=6)
-    custom_order_to_review(store, RECEIPT, at=ordered, model=MODEL)
-    send_proof(store, RECEIPT, at=ordered)
+    advance_to(store, RECEIPT, "awaiting_review", at=ordered, model=MODEL)
+    advance_to(store, RECEIPT, "proof_sent", at=ordered)
     return store
 
 
 def _shipped(workspace: Workspace) -> OrderStore:
     store = _proof_sent(workspace)
-    ship_custom_order(store, RECEIPT, at=NOW - timedelta(days=4))
+    advance_to(store, RECEIPT, "shipped", at=NOW - timedelta(days=4))
     return store
 
 

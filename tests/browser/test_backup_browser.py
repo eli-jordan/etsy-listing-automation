@@ -38,13 +38,6 @@ def app_options(
     return {"backup": BackupEnvironment(home=tmp_path / "home")}
 
 
-@pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
-
-
 def test_setting_up_backups_makes_the_first_backup_and_lists_it(
     page, expect, calibrator_server: str, tmp_path: Path, workspace_root: Path
 ) -> None:

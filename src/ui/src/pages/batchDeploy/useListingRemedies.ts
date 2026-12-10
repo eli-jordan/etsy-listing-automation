@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
-import { patchListing, relinkDeletedListing } from "../../api/listings";
+import { client } from "../../api/client";
+import { listingPath, patchListing } from "../../api/listings";
 import type { Relink } from "../deploy/Callouts";
 import type { DriftedField } from "../deploy/comparison";
 
@@ -13,7 +14,8 @@ export function useListingRemedies(
   /** A listing deleted on Etsy: plan again to create it, or back to the editor, unlinked. */
   async function relink(listing: string, choice: Relink) {
     try {
-      await relinkDeletedListing(listing, choice);
+      const body = { choice };
+      await client.POST("/api/listings/{name}/deleted-on-etsy", { ...listingPath(listing), body });
     } catch (failure) {
       onError(failure instanceof Error ? failure.message : "The listing was not changed.");
       return;

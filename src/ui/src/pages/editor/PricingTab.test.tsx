@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as listingsApi from "../../api/listings";
 import type { ListingDetail } from "../../types";
 import { PricingTab } from "./PricingTab";
-import { listingDetail } from "../../test/listings";
+import { listingDetail, fakeListings } from "../../test/listings";
 import { onPhone } from "../../test/touch";
 
 afterEach(() => {
@@ -21,7 +20,7 @@ function detail(over: Partial<ListingDetail> = {}): ListingDetail {
 
 describe("PricingTab", () => {
   it("shows the resolved pricing plan and price table", async () => {
-    vi.spyOn(listingsApi, "listPricingPlans").mockResolvedValue([
+    fakeListings().listPricingPlans.mockResolvedValue([
       {
         name: "tee-basic",
         garment_profile: "comfort-colors-1717",
@@ -47,7 +46,7 @@ describe("PricingTab", () => {
   it("selecting a different pricing plan patches pricing_plan with its ref", async () => {
     const onUpdate = vi.fn();
     const onFlush = vi.fn();
-    vi.spyOn(listingsApi, "listPricingPlans").mockResolvedValue([
+    fakeListings().listPricingPlans.mockResolvedValue([
       {
         name: "tee-basic",
         garment_profile: "comfort-colors-1717",
@@ -94,7 +93,7 @@ describe("PricingTab", () => {
   });
 
   it("does not claim every plan is for a different garment when none is chosen", async () => {
-    vi.spyOn(listingsApi, "listPricingPlans").mockResolvedValue([
+    fakeListings().listPricingPlans.mockResolvedValue([
       { name: "tee-basic", garment_profile: "comfort-colors-1717", compatible: false, ref: "r" },
     ]);
     render(

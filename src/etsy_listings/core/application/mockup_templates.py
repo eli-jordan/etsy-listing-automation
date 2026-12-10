@@ -313,11 +313,6 @@ def read_config(workspace: Workspace, name: str) -> SavedConfig:
         return SavedConfig(config=saved.config, modified_at=modified_at, revision=saved.revision)
 
 
-def save_config(workspace: Workspace, name: str, config: AnyTemplate) -> None:
-    require_template(workspace, name)
-    CalibrationStore(workspace).write_config(name, config)
-
-
 @dataclass(frozen=True)
 class CalibrationSave:
     config: AnyTemplate

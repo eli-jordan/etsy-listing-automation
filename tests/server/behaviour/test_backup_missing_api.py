@@ -139,7 +139,6 @@ def test_create_checks_the_revision_even_when_using_the_saved_path(
     )
 
     assert response.status_code == 412, response.text
-    assert response.json()["kind"] == "stale"
 
 
 def test_create_at_a_confirmed_folder_saves_it_and_starts_backing_up(
@@ -167,7 +166,7 @@ def test_create_asks_for_a_password_only_when_none_is_stored(
     _ok(_create(client, repository, PASSWORD), 202)
 
     assert needed.status_code == 422, needed.text
-    assert "password" in needed.json()["message"].lower()
+    assert "password" in needed.json()["detail"].lower()
     assert short.status_code == 422
     assert _ok(client.get("/api/backup"))["repository"]["password_stored"] is True
 

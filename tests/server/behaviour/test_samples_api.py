@@ -16,11 +16,9 @@ from PIL import Image
 
 from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.clients import FakeClients
 from tests.support.t3 import key_design
 
 PHOTO = {
@@ -59,11 +57,6 @@ def workspace(workspace_root: Path) -> Workspace:
         },
     )
     return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
 
 
 def _save(
@@ -117,7 +110,7 @@ def test_sample_files_are_not_the_listings_media(client: TestClient) -> None:
     files = client.get(f"/api/listings/{LISTING}/media-files").json()
 
     assert not [f for f in files if f["ref"].startswith("./samples/")]
-    photo = client.get(f"/api/listings/{LISTING}/media-files/samples/s1/photo.jpg/file")
+    photo = client.get(f"/api/files/listings/{LISTING}/samples%2Fs1%2Fphoto.jpg")
     assert photo.status_code == 200
 
 
@@ -203,5 +196,5 @@ def test_a_webp_sample_photo_is_kept_as_png_so_it_can_be_shown(
     [sample] = _save(client, {}, photo=buffer.getvalue()).json()["samples"]
 
     assert sample["answers"]["photo"] == "photo.png"
-    served = client.get(f"/api/listings/{LISTING}/media-files/samples/s1/photo.png/file")
+    served = client.get(f"/api/files/listings/{LISTING}/samples%2Fs1%2Fphoto.png")
     assert served.status_code == 200

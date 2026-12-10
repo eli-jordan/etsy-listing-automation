@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps 
 import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { batchPath } from "../api/batches";
-import { listListings } from "../api/listings";
 import { client, dataOf } from "../api/client";
 import { getRun, startRun } from "../api/runs";
 import type { ListingSummary, RunDetail, RunView } from "../types";
@@ -292,7 +291,7 @@ export function BatchDeployPage() {
     activeRunRef.current = runId;
     seenRef.current = null;
     let current = true;
-    void listListings()
+    void dataOf(client.GET("/api/listings"))
       .then((loaded) => {
         if (current) setSummaries(loaded);
       })
@@ -337,7 +336,7 @@ export function BatchDeployPage() {
   useEffect(() => {
     if (state.overview.stage !== "applied") return;
     let current = true;
-    void listListings()
+    void dataOf(client.GET("/api/listings"))
       .then((loaded) => {
         if (current) setSummaries(loaded);
       })
@@ -490,7 +489,7 @@ export function BatchDeployPage() {
   );
 
   return (
-    <div className="editor batch-deploy-page grid gap-4">
+    <div className="editor batch-deploy-page grid gap-4 phone:overflow-x-clip">
       <BatchDeployHead
         phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
         back={back}

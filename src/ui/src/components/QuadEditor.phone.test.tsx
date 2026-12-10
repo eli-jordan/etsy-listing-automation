@@ -6,9 +6,10 @@ import { onPhone } from "../test/touch";
 /** The phone layout's additions to the canvas: finger-sized grips over the
  * corner dots, and the box actions a right-click gives on the desktop. */
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe("QuadEditor on a phone", () => {
   beforeEach(() => onPhone());
-  afterEach(() => vi.unstubAllGlobals());
 
   it("lays a grip over each corner of the selected box", () => {
     const { container } = renderQuad();
@@ -83,7 +84,6 @@ describe("QuadEditor on a phone", () => {
 
 describe("QuadEditor off the phone", () => {
   beforeEach(() => onPhone({ phone: false }));
-  afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the desktop canvas: no grips, Add box on the photo, no action row", () => {
     const { container } = renderQuad({ onAddBox: vi.fn(), onDeleteSelected: vi.fn() });

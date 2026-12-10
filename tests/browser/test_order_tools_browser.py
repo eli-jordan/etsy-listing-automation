@@ -3,27 +3,29 @@ scripted T3 host and the new version becomes current."""
 
 from __future__ import annotations
 
-import itertools
 import threading
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
 
-from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
-from etsy_listings.core.application.orders.design_runs import DesignRuns
-from etsy_listings.core.application.scheduler import TimedJob
-from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
 from tests.support.clients import FakeClients
 from tests.support.orders import seed_custom_orders
-from tests.support.t3 import LINK, DesignAgent, key_design, turn_finished
+from tests.support.t3 import (
+    LINK,
+    JobAnswer,
+    Turn,
+    design_run_queue,
+    key_design,
+    name_t3_project,
+    nothing_saved,
+    turn_finished,
+)
 
 pytestmark = pytest.mark.browser
 
@@ -33,12 +35,7 @@ AGENT_WAIT_SECONDS = 60
 @pytest.fixture
 def workspace_root(workspace_root: Path) -> Path:
     seed_custom_orders(workspace_root)
-    settings = workspace_root / "settings.yaml"
-    document = (
-        (yaml.safe_load(settings.read_text(encoding="utf-8")) or {}) if settings.exists() else {}
-    )
-    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
-    settings.write_bytes(yaml.safe_dump(document).encode())
+    name_t3_project(workspace_root)
     return workspace_root
 
 
@@ -53,26 +50,15 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
     """The design-run queue on a short interval, over a ``t3`` whose edit run saves one
     version through the agent API, as the skill would."""
 
-    def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
-        def edit(run: str) -> Any:
+    def jobs(workspace: Workspace) -> dict[str, JobAnswer]:
+        def edit(run: str) -> Turn:
             agent_may_finish.wait(AGENT_WAIT_SECONDS)
             add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Greener"))
             return turn_finished({"summary": "Eyes greener; the rest kept.", "spend": 0.03})
 
-        def untouched(_run: str) -> Any:
-            """The seeded Generating order's run, which this test leaves alone."""
-            return turn_finished({"summary": "Nothing saved."})
+        return {"edit": edit, "generate": nothing_saved}
 
-        agent = DesignAgent(workspace, {"edit": edit, "generate": untouched})
-        runs = DesignRuns(
-            workspace,
-            T3Client(agent.host()),
-            delays=lambda: itertools.repeat(0.05),
-            idle_grace=0,
-        )
-        return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
-
-    return {"clients": FakeClients().factories(), "timed_jobs": timed_jobs}
+    return {"clients": FakeClients().factories(), "timed_jobs": design_run_queue(jobs)}
 
 
 def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(

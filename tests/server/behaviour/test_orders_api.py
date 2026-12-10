@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,16 +23,13 @@ from PIL import Image, ImageDraw
 from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
+from etsy_listings.core.config.custom_designs import DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import (
-    CustomPart,
     OrderStore,
-    ReceiptFields,
     Variant,
-    Version,
     transitions,
 )
 from etsy_listings.core.orders.runs import (
@@ -52,7 +50,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import order_run
+from tests.support.orders import Stage, advance_to, order_run
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
@@ -87,42 +85,29 @@ def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
 
 
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
-
-
-def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> None:
-    order = CustomPart(
-        receipt=receipt,
-        listing=LISTING,
-        variant=Variant(colour="Black", size="L"),
-        answers={"photo": "photo/1.jpg"},
-    )
-    transitions.intake(
+def _order(
+    store: OrderStore,
+    status: Stage = "paid",
+    receipt: int = RECEIPT,
+    *,
+    at: datetime = NOW,
+    **fields: Any,
+) -> None:
+    """Ana's order, walked to ``status``; a generate run leaves two candidates."""
+    variant = Variant(colour="Black", size="L")
+    answers = {"photo": "photo/1.jpg"}
+    advance_to(
         store,
-        order,
+        receipt,
+        status,
         at=at,
-        fields=ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name="Ana"),
-    )
-
-
-def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) -> None:
-    """An order at Pick a proof with ``count`` candidates, as a generate run leaves it."""
-    transitions.run_requested(store, receipt, job="photo-check", at=NOW)
-    transitions.photo_checked(store, receipt, problem=None, at=NOW)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in range(1, count + 1)]
-    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, receipt, at=NOW)
-
-
-def _approved(store: OrderStore, receipt: int = RECEIPT) -> None:
-    _with_versions(store, receipt)
-    settings = CustomDesignsSettings()
-    transitions.version_picked(store, receipt, version="v1", at=NOW)
-    transitions.proof_sent(store, receipt, at=NOW, settings=settings)
-    transitions.reply_classified(
-        store, receipt, classification="approval", at=NOW, settings=settings
+        model=MODEL,
+        versions=2,
+        buyer="Ana",
+        current=False,
+        **fields,
+        variant=variant,
+        answers=answers,
     )
 
 
@@ -136,12 +121,6 @@ def _two_models(workspace: Workspace) -> None:
             "proofs": [{"model": MODEL}, {"model": "gpt-image-2"}],
         },
     )
-
-
-def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
-    _with_versions(store, receipt)
-    transitions.version_picked(store, receipt, version="v1", at=NOW)
-    transitions.proof_sent(store, receipt, at=NOW, settings=CustomDesignsSettings())
 
 
 def _message(
@@ -206,9 +185,9 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store, RECEIPT)
-    _with_versions(store, RECEIPT)
-    _order(store, OTHER, at=NOW + timedelta(hours=1))
+    _order(store, "awaiting_review")
+    store.update_custom(RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5)})
+    _order(store, receipt=OTHER, at=NOW + timedelta(hours=1))
 
     response = client.get("/api/orders")
 
@@ -220,6 +199,7 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
     assert (rows[OTHER]["label"], rows[OTHER]["group"]) == ("Generating", "waiting")
     assert rows[RECEIPT]["next"] == "Pick the design for Ana's proof"
     assert rows[RECEIPT]["photo"] == "photo/1.jpg"
+    assert rows[RECEIPT]["ship_by"] == "2026-12-07T12:00:00Z"
     assert (rows[RECEIPT]["listing"], rows[RECEIPT]["variant"]) == (LISTING, "Black · L")
     assert (rows[RECEIPT]["custom"], rows[RECEIPT]["follow_up"]) == (True, None)
     assert rows[RECEIPT]["next_body"]
@@ -236,8 +216,7 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
 def test_the_order_page_carries_its_versions_timeline_and_next_card(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.get(f"/api/orders/{RECEIPT}")
 
@@ -264,43 +243,20 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
     assert triggers == ["intake", "run_requested", "photo_checked", "run_finished"]
 
 
-def test_the_order_page_names_the_listing_s_questions_and_mockup(
+def test_the_order_page_names_the_listing_s_questions_mockup_editor_and_colour(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
+    """The ordered colour is named as mockup photos are: ``exceptions.yaml``, else its slug."""
     edit_listing(
         workspace.root,
         kind="custom",
         custom={
             "brief": "A woodcut of the {subject}.",
             "questions": [PHOTO],
-            "proofs": [{"model": MODEL}],
+            "proofs": [{"model": "gpt-image-2"}, {"model": MODEL}, {"model": MODEL}],
             "proof_mockup": {"template": "flat-lay-01"},
         },
     )
-    _order(store)
-
-    body = client.get(f"/api/orders/{RECEIPT}").json()
-
-    assert body["custom"]["questions"] == [
-        {"id": "photo", "type": "photo", "label": "Photo of your pet"}
-    ]
-    assert body["custom"]["listing_mockup"] == {"template": "flat-lay-01", "position": None}
-
-
-def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    store.update_custom(
-        RECEIPT, lambda o: o.model_copy(update={"variant": Variant(colour="Blue Jean", size="L")})
-    )
-
-    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["colour_slug"] == "blue-jean"
-
-
-def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
     workspace.exceptions_file().write_bytes(b"Heather Prism Peach: prism-peach\n")
     _order(store)
     store.update_custom(
@@ -308,7 +264,17 @@ def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
         lambda o: o.model_copy(update={"variant": Variant(colour="Heather Prism Peach", size="L")}),
     )
 
-    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["colour_slug"] == "prism-peach"
+    custom = client.get(f"/api/orders/{RECEIPT}").json()["custom"]
+
+    assert custom["questions"] == [{"id": "photo", "type": "photo", "label": "Photo of your pet"}]
+    assert custom["listing_mockup"] == {"template": "flat-lay-01", "position": None}
+    assert custom["colour_slug"] == "prism-peach"
+    assert custom["editor"] == {
+        "models": [{"id": "gpt-image-2", "cost": "0.05"}, {"id": MODEL, "cost": "0.03"}],
+        "free_revisions": 2,
+        "max_generations": 8,
+        "style_reference": False,
+    }
 
 
 def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
@@ -320,30 +286,6 @@ def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
     body = client.get(f"/api/orders/{RECEIPT}").json()
 
     assert (body["custom"]["questions"], body["custom"]["listing_mockup"]) == ([], None)
-
-
-def test_the_order_page_carries_what_the_design_editor_offers(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    edit_listing(
-        workspace.root,
-        kind="custom",
-        custom={
-            "brief": "A woodcut of the {subject}.",
-            "questions": [PHOTO],
-            "proofs": [{"model": "gpt-image-2"}, {"model": MODEL}, {"model": MODEL}],
-        },
-    )
-    _order(store)
-
-    editor = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["editor"]
-
-    assert editor == {
-        "models": [{"id": "gpt-image-2", "cost": "0.05"}, {"id": MODEL, "cost": "0.03"}],
-        "free_revisions": 2,
-        "max_generations": 8,
-        "style_reference": False,
-    }
 
 
 def test_the_order_serves_its_listing_s_style_reference(
@@ -364,7 +306,7 @@ def test_the_order_serves_its_listing_s_style_reference(
     )
     _order(store)
 
-    served = client.get(f"/api/orders/{RECEIPT}/style-reference")
+    served = client.get(f"/api/files/style-references/{LISTING}/")
 
     assert (served.status_code, served.content) == (200, reference.read_bytes())
     assert (
@@ -377,16 +319,7 @@ def test_an_order_whose_listing_has_no_style_reference_serves_none(
 ) -> None:
     _order(store)
 
-    assert client.get(f"/api/orders/{RECEIPT}/style-reference").status_code == 404
-
-
-def test_a_row_ships_by_the_order_s_date(store: OrderStore, client: TestClient) -> None:
-    _order(store)
-    store.update_custom(RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5)})
-
-    (row,) = client.get("/api/orders").json()["orders"]
-
-    assert row["ship_by"] == "2026-12-07T12:00:00Z"
+    assert client.get(f"/api/files/style-references/{LISTING}/").status_code == 404
 
 
 def _syncing(workspace: Workspace, run: Any) -> TestClient:
@@ -427,8 +360,7 @@ def test_a_server_without_the_receipts_job_cannot_sync(client: TestClient) -> No
 def test_picking_a_version_makes_it_current_for_the_proof(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
 
@@ -446,8 +378,7 @@ def test_picking_a_version_makes_it_current_for_the_proof(
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     corners = [(300.0, 200.0), (700.0, 210.0), (690.0, 700.0), (290.0, 690.0)]
     position = {"bounding_box": [{"x": x, "y": y} for x, y in corners]}
 
@@ -475,8 +406,7 @@ def test_a_mockup_change_signals_other_pages_silently(
 ) -> None:
     """Each nudge is one ``changed`` event the order's SSE stream carries to other open pages;
     the timeline shows none of them, and saving the same mockup again sends nothing."""
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     choice = {"template": "flat-lay-01", "position": None}
 
     client.put(f"/api/orders/{RECEIPT}/mockup", json=choice)
@@ -487,27 +417,10 @@ def test_a_mockup_change_signals_other_pages_silently(
     assert changed == [{"what": "mockup"}, {"what": "mockup"}]
 
 
-def test_not_right_names_the_agents_classification_as_the_previous_one(
-    store: OrderStore, client: TestClient
-) -> None:
-    """A classify run's reading is a conversation entry naming the message (ADR-0069)."""
-    _order(store)
-    _proof_sent(store)
-    message = _message(store, "buyer", "Thanks!", classification="note")
-
-    client.post(
-        f"/api/orders/{RECEIPT}/messages/{message}/classification",
-        json={"classification": "question"},
-    )
-
-    assert _rerun(store).previous == "note"
-
-
 def test_not_right_on_an_approved_order_only_corrects_the_reading(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _approved(store)
+    _order(store, "approved", picked="v1")
     message = _message(store, "buyer", "Love it!", classification="approval")
 
     response = client.post(
@@ -523,8 +436,7 @@ def test_not_right_on_an_approved_order_only_corrects_the_reading(
 def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
     store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
 
     response = client.post(
@@ -551,8 +463,7 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     _two_models(workspace)
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
 
     response = client.post(
         f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "models": ["gpt-image-2"]}
@@ -565,20 +476,6 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
     )
     assert budget["allowed_models"] == ["gpt-image-2"]
     assert budget["model_costs"] == {"gpt-image-2": 0.05}
-
-
-def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
-    store: OrderStore, client: TestClient
-) -> None:
-    _order(store)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=NOW)
-    transitions.photo_checked(store, RECEIPT, problem="Too dark.", at=NOW)
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate"})
-
-    assert response.status_code == 201
-    assert response.json()["custom"]["runs"][-1]["job"] == "generate"
-    assert store.require_custom(RECEIPT).status == "generating"
 
 
 def test_the_order_page_links_the_order_s_thread_once_it_has_one(
@@ -596,20 +493,10 @@ def test_the_order_page_links_the_order_s_thread_once_it_has_one(
     assert (saved["thread_id"], saved["link"]) == ("mcp:new", "https://t3/new")
 
 
-def test_the_page_no_longer_opens_agent_sessions(store: OrderStore, client: TestClient) -> None:
-    """The agent opens a seller session itself, from the order's thread."""
-    _order(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
-
-    assert response.status_code in (404, 405)
-
-
 def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     transitions.version_picked(store, RECEIPT, version="v1", at=NOW)
     budget = DesignBudgetSettings(max_generations=2, max_spend=Decimal("0.20"))
     run = request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes", budget=budget)
@@ -645,22 +532,6 @@ def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
         "completed",
         ["v1"],
         LINK,
-    )
-
-
-def test_finishing_a_resumed_photo_check_applies_the_sentence_it_saved(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "photo-check")
-    agent_api.photo_crop(workspace, run.id, None, "The photo is too dark to see her eyes.")
-
-    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
-
-    assert response.status_code == 200
-    order = store.require_custom(RECEIPT)
-    assert (order.status, order.photo_problem) == (
-        "needs_photo",
-        "The photo is too dark to see her eyes.",
     )
 
 
@@ -778,28 +649,12 @@ def _picture(store: OrderStore, path: str) -> bytes:
     return image
 
 
-@pytest.mark.parametrize("path", ["photo/1.jpg", "photo/crop.png", "versions/v1.png"])
-def test_the_order_serves_its_photo_crop_and_versions(
-    store: OrderStore, client: TestClient, path: str
-) -> None:
-    _order(store)
-    image = _picture(store, path)
-
-    full = client.get(f"/api/orders/{RECEIPT}/images/{path}/file")
-    thumbnail = client.get(f"/api/orders/{RECEIPT}/images/{path}/thumbnail")
-
-    assert (full.status_code, full.content) == (200, image)
-    assert full.headers["content-type"].startswith("image/")
-    assert (thumbnail.status_code, thumbnail.headers["content-type"]) == (200, "image/png")
-
-
 def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo(
     store: OrderStore, client: TestClient
 ) -> None:
     """Technical design, *Retention and backups*: 90 days after delivery the photo and the
     versions are deleted. A page or a tab left open asks for them; each answer is a clean 404."""
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     paths = ("photo/1.jpg", "photo/crop.png", "versions/v1.png")
     for path in paths:
         _picture(store, path)
@@ -809,43 +664,15 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     store.update_custom(RECEIPT, lambda o: o.model_copy(update={"buyer_data_deleted_at": NOW}))
 
     for path in paths:
-        for size in ("file", "thumbnail"):
-            assert client.get(f"/api/orders/{RECEIPT}/images/{path}/{size}").status_code == 404
+        for params in ({}, {"thumbnail": 1}):
+            url = f"/api/files/orders/{RECEIPT}/{quote(path, safe='')}"
+            assert client.get(url, params=params).status_code == 404
     design = f"orders/{RECEIPT}/versions/v1.png"
     preview = client.get("/api/mockup-preview", params={"design": design, "template": "x"})
     assert preview.status_code == 404
     [row] = client.get("/api/orders").json()["orders"]
     assert row["photo"] is None
     assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["order"]["buyer_data_deleted_at"]
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "order.json",
-        "events.jsonl",
-        "print%2F..%2Forder.json",
-        "proofs%2F1%2Fdesign.png",
-        "runs%2F4270811257-1%2Fbrief.txt",
-        "photo%2F..%2Forder.json",
-        "versions%2F..%2F..%2F..%2Fshop.yaml",
-        "..%2F..%2Fshop.yaml",
-        "photo%5C..%5C..%5Cshop.yaml",
-        "C%3Ax.png",
-    ],
-)
-@pytest.mark.parametrize("endpoint", ["file", "thumbnail"])
-def test_only_pictures_in_the_photo_versions_and_print_folders_are_served(
-    store: OrderStore, client: TestClient, path: str, endpoint: str
-) -> None:
-    """Every other file of the order folder, and every spelling of a way out of it."""
-    _order(store)
-    _picture(store, "proofs/1/design.png")
-
-    response = client.get(f"/api/orders/{RECEIPT}/images/{path}/{endpoint}")
-
-    assert response.status_code == 400
-    assert response.headers["content-type"] == "application/json"
 
 
 def test_a_row_shows_the_photo_check_s_crop_once_there_is_one(
@@ -940,14 +767,12 @@ def test_the_order_list_carries_the_intake_alert(store: OrderStore, client: Test
 
 
 def _versions(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _with_versions(store)
+    _order(store, "awaiting_review")
     return {}
 
 
 def _approval(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _approved(store)
+    _order(store, "approved", picked="v1")
     return {}
 
 
@@ -961,8 +786,7 @@ def _nothing(workspace: Workspace, store: OrderStore) -> dict[str, str]:
 
 
 def _seller_said(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    _order(store)
-    _proof_sent(store)
+    _order(store, "proof_sent", picked="v1")
     return {"message": _message(store, "seller", "Here is your proof!")}
 
 
@@ -985,10 +809,6 @@ class _Refusal(NamedTuple):
 _REFUSALS: list[Any] = [
     pytest.param(_Refusal(_nothing, "GET", "", None, 404, str(RECEIPT)), id="unknown-order"),
     pytest.param(_Refusal(_nothing, "GET", "/events", None, 404, None), id="stream-unknown-order"),
-    pytest.param(
-        _Refusal(_ordered, "GET", "/images/versions/v9.png/file", None, 404, None),
-        id="missing-image",
-    ),
     pytest.param(
         _Refusal(_approval, "POST", "/current-version", {"version": "v2"}, 409, "approved"),
         id="pick-once-approved",

@@ -37,10 +37,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from etsy_listings.core.ai.errors import (
-    ProviderCancelledError,
-    ProviderGenerationError,
-)
+from etsy_listings.core.ai.errors import ProviderCancelledError, SeoTryAgainError
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
 from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
 from etsy_listings.core.ai.providers import AiProvider
@@ -469,7 +466,7 @@ def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
     _seed_brief_prompt(workspace_root)
     edit_listing(workspace_root, brief="")
     provider = _ready_provider()
-    provider.failures["brief"] = ProviderGenerationError("codex", 1, "not valid json")
+    provider.failures["brief"] = SeoTryAgainError("codex: the response was not valid JSON")
 
     with seo_app([provider]) as page:
         _open_details_tab(page)
@@ -823,7 +820,7 @@ def test_only_the_representative_artwork_shows_in_the_table_and_starts_ai(
     provider = _ready_provider()
 
     with seo_app([provider], path="/listings") as page:
-        assert "/listing-designs/a-light/thumbnail" in _listing_thumbnail(page)
+        assert "/files/designs/shop/a-light?thumbnail=1" in _listing_thumbnail(page)
 
         page.goto(LISTING_PATH)
         page.get_by_role("heading", name=LISTING).wait_for(state="visible")
@@ -860,7 +857,7 @@ def test_only_the_representative_artwork_shows_in_the_table_and_starts_ai(
         assert provider.calls == ["brief", "queries", "seo"]
         assert {task.design_image.name for task in provider.tasks} == {"b-light.png"}
 
-        assert "/listing-designs/b-light/thumbnail" in _listing_thumbnail(page)
+        assert "/files/designs/shop/b-light?thumbnail=1" in _listing_thumbnail(page)
 
 
 def test_a_workspace_without_the_brief_prompt_says_so_and_stops(

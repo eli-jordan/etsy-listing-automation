@@ -282,7 +282,7 @@ export function EditorHead({
     <HeadAlertSlot value={isPhone ? alertSlot : null}>
       <div className={inlineActions ? "editor-head editor-head--actions" : "editor-head"}>
         <PageHead
-          className="page-head--editor"
+          className="page-head--editor phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_crumb]:-order-3 phone:[&>.head-more]:-order-2 phone:[&>.head-more]:ml-auto phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone:[&>.page-head\_\_actions]:order-2 phone:[&>.page-head\_\_actions]:w-auto phone:[&>.page-head\_\_actions]:ml-auto phone:[&>.page-head\_\_actions]:flex-nowrap phone:[&>.page-head\_\_actions_.btn]:min-h-[38px] phone:[&>.page-head\_\_actions_.btn]:py-[6px] phone:[&>.page-head\_\_actions_.btn]:px-[14px] phone:[&>.page-head\_\_actions_.btn]:text-md phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:[&>.page-head\_\_actions]:ml-0 phone-landscape:[&>.page-head\_\_actions_.review-btn]:px-[10px] phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.page-head\_\_crumb]:flex-none phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap phone-landscape:[&>.head-more]:order-3 phone-landscape:[&>.head-more]:ml-0"
           crumbs={[back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack }]}
           title={title}
           badges={
@@ -308,7 +308,12 @@ export function EditorHead({
           }
           actionsClassName="self-center"
         />
-        {isPhone && <div className="head-alerts" ref={setAlertSlot} />}
+        {isPhone && (
+          <div
+            className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"
+            ref={setAlertSlot}
+          />
+        )}
         {inlineActions && (
           <div
             className="flex items-center flex-wrap gap-y-1 gap-x-4 mb-4 pb-3 border-b border-b-divider text-md"
@@ -453,12 +458,15 @@ export function ListingEditorShell(props: ShellProps) {
   });
 
   return (
-    <div className="editor">
+    <div className="editor phone:overflow-x-clip">
       {aiSeo !== null &&
         aiSeo.run.autoNotice &&
         aiSeo.run.busy &&
         createPortal(
-          <div className="ai-auto-toast" role="status">
+          <div
+            className="ai-auto-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="status"
+          >
             <p>AI Mode is writing a title, tags and a description from this design.</p>
             <button type="button" aria-label="Dismiss" onClick={aiSeo.run.dismissAutoNotice}>
               ×
@@ -498,7 +506,7 @@ export function ListingEditorShell(props: ShellProps) {
 
       <Tabs
         label="Listing sections"
-        className="tabs"
+        className="tabs phone:sticky phone:top-(--editor-tabs-top) phone:z-30 phone:flex phone:gap-0 phone:w-full phone:h-(--editor-tabs-h) phone:mt-3 phone:bg-surface phone:[box-shadow:0_0_0_var(--space-3)_var(--color-bg)] phone-landscape:mt-2 phone:[&_.line-tab]:flex-[1_1_auto] phone:[&_.line-tab]:justify-center phone:[&_.line-tab]:min-w-0 phone:[&_.line-tab]:gap-[2px] phone:[&_.line-tab]:px-[clamp(2px,calc((100vw-320px)/10+2px),6px)] phone:[&_.line-tab]:text-[length:clamp(13px,3.6vw,14px)] phone:[&_.line-tab]:whitespace-nowrap"
         listRef={tabStrip}
         value={tab}
         onChange={pickTab}
@@ -510,7 +518,11 @@ export function ListingEditorShell(props: ShellProps) {
               <>
                 <TabLabel tab={t} phone={isPhone} />
                 {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-                {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
+                {count > 0 && (
+                  <span className="tab-badge tab-badge--warn phone:flex-none phone:ml-[3px]">
+                    {count}
+                  </span>
+                )}
               </>
             ),
           };
@@ -621,7 +633,10 @@ function TabPanel({
 }) {
   if (!phone) return children;
   return (
-    <div ref={pager} className="editor-pager">
+    <div
+      ref={pager}
+      className="editor-pager min-h-[calc(100dvh-var(--phone-tabbar-h)-var(--editor-under-tabs))]"
+    >
       {children}
     </div>
   );
@@ -633,7 +648,7 @@ function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }
   if (!phone) return `${tab.desktopPrefix}${tab.label}`;
   return (
     <>
-      <span className="line-tab__lead">{tab.desktopPrefix}</span>
+      <span className="phone:hidden">{tab.desktopPrefix}</span>
       {tab.label}
     </>
   );

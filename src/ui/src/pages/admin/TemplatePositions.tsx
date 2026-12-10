@@ -2,9 +2,10 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useRef, useState } from "react";
 import type {
   SettingsChanges,
-  SettingsOutcome,
   TemplatePositionLimits,
+  WorkspaceSettings,
 } from "../../api/workspaceSettings";
+import type { FileSave } from "../../hooks/useSettingsFile";
 import { TemplateLimitsDialog } from "./TemplateLimitsDialog";
 import { ROWS, toDraft, toLimits } from "./templateLimits";
 import { Panel } from "./Panel";
@@ -14,7 +15,7 @@ import { SaveState } from "../../components/ui/SaveState";
 
 const FOOT_BUTTON = "phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center";
 
-type Confirmed = Promise<(SettingsOutcome & { revision?: string }) | null>;
+type Confirmed = Promise<FileSave<WorkspaceSettings> | null>;
 
 const LIMITS_NOTE = (
   <span>
@@ -48,7 +49,7 @@ export function TemplatePositions({
   const save = async () => {
     const outcome = await onConfirm({ template_positions: toLimits(draft) });
     if (outcome?.kind === "saved") {
-      const next = toDraft(outcome.settings.template_positions);
+      const next = toDraft(outcome.file.template_positions);
       setSaved(next);
       setDraft(next);
       setReviewing(false);

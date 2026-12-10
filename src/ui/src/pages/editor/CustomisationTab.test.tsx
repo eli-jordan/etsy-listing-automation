@@ -7,7 +7,8 @@ import type { CustomListing, CustomQuestion } from "../../api/customListings";
 import type { Sample } from "../../api/samples";
 import { must } from "../../test/helpers";
 import { listingDetail } from "../../test/listings";
-import type { ListingDetail } from "../../types";
+import { onPhone } from "../../test/touch";
+import type { ListingDetail, TemplateSummary } from "../../types";
 import { CustomisationTab } from "./CustomisationTab";
 
 // The picker has its own tests (MockupPicker.test.tsx); here only what the tab passes and saves.
@@ -62,11 +63,12 @@ function renderTab(
   over: Partial<CustomListing> = {},
   name = "western-pet-tee",
   samples?: (custom: CustomListing, onSamples: (samples: readonly Sample[]) => void) => ReactNode,
+  colors = ["ivory", "black"],
 ) {
   const saves: CustomListing[] = [];
   function Harness() {
     const [detail, setDetail] = useState<ListingDetail>(
-      listingDetail({ name, kind: "custom", colors: ["ivory", "black"], custom: custom(over) }),
+      listingDetail({ name, kind: "custom", colors, custom: custom(over) }),
     );
     return (
       <CustomisationTab
@@ -95,7 +97,10 @@ beforeEach(() => {
   ]);
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const questions = () => screen.getByRole("region", { name: "Buyer questions" });
 
@@ -111,6 +116,8 @@ function addQuestion(text: string, fills: string, type?: "Text" | "Choice") {
   change("Fills", fills);
 }
 const proofs = () => screen.getByRole("region", { name: "Proofs per order" });
+const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
+const FOLDED = { proof_mockup: { template: "folded", position: null } };
 
 describe("Buyer questions", () => {
   it("lists each question's type, text, required, limit and variable", () => {
@@ -220,7 +227,7 @@ describe("Style reference", () => {
   it("shows the reference with Replace and Remove, and Remove clears it", () => {
     const { last } = renderTab();
     const img = screen.getByRole("img", { name: "Style reference" });
-    expect(img.getAttribute("src")).toContain("/api/listings/western-pet-tee/style-reference");
+    expect(img.getAttribute("src")).toContain("/api/files/style-references/western-pet-tee/");
     expect(screen.getByText("style-reference.png")).toBeInTheDocument();
     expect(screen.getByText(/No lettering in the image/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
@@ -344,9 +351,6 @@ it("says when the proof models couldn't be loaded", async () => {
 });
 
 describe("Proof mockup", () => {
-  const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
-  const FOLDED = { proof_mockup: { template: "folded", position: null } };
-
   /** The listing's proof mockup with the picker dialog opened on it. */
   function openPicker() {
     const tab = renderTab(FOLDED);
@@ -354,15 +358,32 @@ describe("Proof mockup", () => {
     return { ...tab, dialog: screen.getByRole("dialog", { name: "Proof mockup" }) };
   }
 
-  it("is one row: the template on the reference and its position, the picker closed", () => {
-    renderTab(FOLDED);
-    expect(within(mockup()).getByText("folded")).toBeInTheDocument();
-    expect(within(mockup()).getByRole("img", { name: "folded mockup" })).toHaveAttribute(
-      "src",
-      "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
-    );
-    expect(mockup()).toHaveTextContent("default position");
-    expect(screen.queryByTestId("picker")).toBeNull();
+  describe.each([
+    ["on a desktop", null],
+    ["on a phone held upright", false],
+    ["on a phone held on its side", true],
+  ])("%s", (_layout, sideways) => {
+    beforeEach(() => {
+      if (sideways !== null) onPhone({ sideways });
+    });
+
+    it("is one row: the template on the reference and its position, the picker closed", () => {
+      renderTab(FOLDED);
+      expect(within(mockup()).getByText("folded")).toBeInTheDocument();
+      expect(within(mockup()).getByRole("img", { name: "folded mockup" })).toHaveAttribute(
+        "src",
+        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
+      );
+      expect(mockup()).toHaveTextContent("default position");
+      expect(screen.queryByTestId("picker")).toBeNull();
+    });
+
+    it("asks for a mockup when the listing has none yet", () => {
+      renderTab();
+      expect(within(mockup()).getByText("No proof mockup yet.")).toBeInTheDocument();
+      fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
+      expect(screen.getByRole("dialog", { name: "Proof mockup" })).toBeInTheDocument();
+    });
   });
 
   it("opens the picker in a wide dialog on the listing's colours, and saves on Use this mockup", () => {
@@ -423,13 +444,6 @@ describe("Proof mockup", () => {
       },
     });
     expect(mockup()).toHaveTextContent("position adjusted");
-  });
-
-  it("asks for a mockup when the listing has none yet", () => {
-    renderTab();
-    expect(within(mockup()).getByText("No proof mockup yet.")).toBeInTheDocument();
-    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
-    expect(screen.getByRole("dialog", { name: "Proof mockup" })).toBeInTheDocument();
   });
 
   it("asks for a reference before it can preview", () => {
@@ -528,5 +542,56 @@ describe("Samples dock", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove question 2" }));
     expect(dock).toHaveTextContent("panel asks subject");
     expect(dock).not.toHaveTextContent("name");
+  });
+});
+
+/** On a phone (interactions, *Phone*): Inputs, Outputs, then Samples, with the proof mockup's
+ * picker in a full-screen sheet. */
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("on a phone held %s", (_held, sideways) => {
+  beforeEach(() => onPhone({ sideways }));
+
+  it("shows the mockup in the first listing colour the template has a photo for, as samples are", async () => {
+    fakeCalibrator().listTemplates.mockResolvedValue([
+      {
+        name: "folded",
+        kind: "colour-matrix",
+        photos: [{ colour: "comfort-colors-ivory", file: "mockup-templates/folded/ivory.png" }],
+      } as unknown as TemplateSummary,
+    ]);
+    renderTab(FOLDED, "western-pet-tee", undefined, ["black", "ivory"]);
+
+    const img = within(mockup()).getByRole("img", { name: "folded mockup" });
+    await waitFor(() =>
+      expect(img).toHaveAttribute("src", expect.stringContaining("colour=ivory")),
+    );
+  });
+
+  it("opens the picker in a full-screen sheet, and saves the template picked there", () => {
+    const { last } = renderTab(FOLDED);
+
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+    const sheet = screen.getByRole("dialog", { name: "Proof mockup" });
+    expect(sheet).toHaveClass("phone-screen");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Use porch" }));
+    expect(last().proof_mockup).toEqual({ template: "porch", position: null });
+    expect(within(mockup()).getByText("porch")).toBeInTheDocument();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("puts Inputs, then Outputs, then the samples", () => {
+    renderTab();
+
+    const inputs = screen.getByRole("heading", { name: "Inputs" });
+    const outputs = screen.getByRole("heading", { name: "Outputs" });
+    const samples = screen.getByRole("complementary", { name: "Samples" });
+    expect(inputs.compareDocumentPosition(outputs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      outputs.compareDocumentPosition(samples) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

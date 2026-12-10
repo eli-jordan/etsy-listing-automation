@@ -12,7 +12,11 @@ export function BackupDialog({
   children: ReactNode;
 }) {
   return (
-    <Dialog labelledBy={labelledBy} onClose={onDismiss} className="bk-dialog">
+    <Dialog
+      labelledBy={labelledBy}
+      onClose={onDismiss}
+      className="bk-dialog phone:[&_.sheet-grabber]:mb-[calc(-1*var(--space-4))]"
+    >
       {children}
     </Dialog>
   );

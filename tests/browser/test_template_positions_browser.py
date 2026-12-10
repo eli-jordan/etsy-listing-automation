@@ -24,7 +24,8 @@ from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.render.config import BoundingBox
 from etsy_listings.core.render.positions import Pose, compose, decompose
 
-from tests.support.builders import edit_listing
+from tests.support.browser import drag, listing_yaml, open_listing, origin, wait_for_listing
+from tests.support.builders import edit_listing, listing_file
 from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
@@ -32,15 +33,6 @@ pytestmark = pytest.mark.browser
 LISTING = "take-a-hike"
 TEMPLATE = "flat-lay-01"
 LIMITS = TemplatePositionLimits()
-
-
-def _listing_file(root: Path) -> Path:
-    return root / "listings" / LISTING / "listing.yaml"
-
-
-def _listing(root: Path) -> dict[str, Any]:
-    document: dict[str, Any] = read_workspace_yaml(_listing_file(root))
-    return document
 
 
 def _template_box(root: Path) -> BoundingBox:
@@ -53,20 +45,9 @@ def _corners(box: BoundingBox) -> list[dict[str, float]]:
 
 
 def _write_positions(root: Path, positions: dict[str, Any]) -> None:
-    listing = _listing(root)
+    listing = listing_yaml(root)
     listing["template_positions"] = positions
-    _listing_file(root).write_text(yaml.safe_dump(listing, sort_keys=False), encoding="utf-8")
-
-
-def _wait_for(page: Any, root: Path, done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
-    """Poll ``listing.yaml`` until ``done`` holds: the file is the effect."""
-    listing = _listing(root)
-    for _ in range(150):
-        listing = _listing(root)
-        if done(listing):
-            return listing
-        page.wait_for_timeout(100)
-    raise AssertionError(f"listing.yaml never settled: {listing.get('template_positions')}")
+    listing_file(root).write_text(yaml.safe_dump(listing, sort_keys=False), encoding="utf-8")
 
 
 def _pose(root: Path, listing: dict[str, Any]) -> Pose:
@@ -87,7 +68,7 @@ def _positioned(root: Path, check: Callable[[Pose], bool]) -> Callable[[dict[str
 
 
 def _position_issues(page: Any) -> list[str]:
-    response = page.request.get(page.url.split("/listings/")[0] + f"/api/listings/{LISTING}")
+    response = page.request.get(f"{origin(page)}/api/listings/{LISTING}")
     return [
         issue["message"]
         for issue in response.json()["issues"]
@@ -96,21 +77,8 @@ def _position_issues(page: Any) -> list[str]:
 
 
 def _open_images(page: Any) -> None:
-    page.goto(page.url.rsplit("/", 1)[0] + f"/listings/{LISTING}")
-    page.get_by_role("heading", name=LISTING).wait_for(state="visible")
-    page.locator(".tabs .line-tab", has_text="Listing Images").click()
+    open_listing(page, LISTING, tab="Listing Images")
     page.locator(f".rtile img[alt='{TEMPLATE} · black']").click()
-
-
-def _drag(page: Any, target: Any, dx: float, dy: float) -> None:
-    box = target.bounding_box()
-    x = box["x"] + box["width"] / 2
-    y = box["y"] + box["height"] / 2
-    page.mouse.move(x, y)
-    page.mouse.down()
-    page.mouse.move(x + dx / 2, y + dy / 2, steps=4)
-    page.mouse.move(x + dx, y + dy, steps=4)
-    page.mouse.up()
 
 
 def test_move_resize_tilt_nudge_and_reset(page: Any, workspace_root: Path) -> None:
@@ -122,23 +90,25 @@ def test_move_resize_tilt_nudge_and_reset(page: Any, workspace_root: Path) -> No
     assert page.get_by_text("Applies to all 4 flat-lay-01 colours in this listing").is_visible()
 
     # Move: a short drag right, saved on release.
-    _drag(page, box, 12, 0)
-    listing = _wait_for(page, workspace_root, _positioned(workspace_root, lambda p: p.offset_x > 0))
+    drag(page, box, 12, 0, steps=8)
+    listing = wait_for_listing(
+        page, workspace_root, _positioned(workspace_root, lambda p: p.offset_x > 0)
+    )
     pose = _pose(workspace_root, listing)
     assert abs(pose.offset_y) < 0.02
     assert pose.scale == pytest.approx(1, abs=1e-6)
 
     # Resize: a corner pulled far out stops at the largest scale.
-    _drag(page, page.get_by_label("Drag to resize").nth(2), 300, 300)
-    _wait_for(
+    drag(page, page.get_by_label("Drag to resize").nth(2), 300, 300, steps=8)
+    wait_for_listing(
         page,
         workspace_root,
         _positioned(workspace_root, lambda p: p.scale == pytest.approx(LIMITS.scale.max)),
     )
 
     # Tilt: the round handle pulled far right stops at the rotation limit.
-    _drag(page, page.get_by_label("Drag to tilt"), 400, 120)
-    _wait_for(
+    drag(page, page.get_by_label("Drag to tilt"), 400, 120, steps=8)
+    wait_for_listing(
         page,
         workspace_root,
         _positioned(workspace_root, lambda p: p.rotation == pytest.approx(LIMITS.rotation)),
@@ -148,7 +118,7 @@ def test_move_resize_tilt_nudge_and_reset(page: Any, workspace_root: Path) -> No
     box.focus()
     for _ in range(6):
         page.keyboard.press("Shift+ArrowLeft")
-    listing = _wait_for(
+    listing = wait_for_listing(
         page,
         workspace_root,
         _positioned(workspace_root, lambda p: p.offset_x == pytest.approx(-LIMITS.offset)),
@@ -157,7 +127,7 @@ def test_move_resize_tilt_nudge_and_reset(page: Any, workspace_root: Path) -> No
 
     # Reset removes the entry rather than writing the template's box.
     page.get_by_role("button", name="Reset to template").click()
-    _wait_for(page, workspace_root, lambda listing: "template_positions" not in listing)
+    wait_for_listing(page, workspace_root, lambda listing: "template_positions" not in listing)
     assert page.get_by_role("button", name="Reset to template").count() == 0
 
 
@@ -199,8 +169,8 @@ def test_a_gesture_shows_its_position_while_the_render_is_still_coming(
         held.append(route)
 
     page.route("**/scene-preview**", hold)
-    _drag(page, box, 60, 0)
-    _wait_for(page, workspace_root, _positioned(workspace_root, lambda p: p.offset_x > 0))
+    drag(page, box, 60, 0, steps=8)
+    wait_for_listing(page, workspace_root, _positioned(workspace_root, lambda p: p.offset_x > 0))
     for _ in range(50):
         if held:
             break
@@ -221,19 +191,30 @@ def test_a_gesture_shows_its_position_while_the_render_is_still_coming(
     page.wait_for_function("!document.querySelector('.tp-live--on, .tp-overlay')")
 
 
-def test_fit_within_limits_repairs_a_refused_position(page: Any, workspace_root: Path) -> None:
+def test_fit_within_limits_repairs_a_refused_position_and_a_stale_key_is_removed(
+    page: Any, workspace_root: Path
+) -> None:
     template_box = _template_box(workspace_root)
     stale = compose(template_box, Pose(scale=1.2, offset_x=-0.11, offset_y=0.0, rotation=0.0))
-    _write_positions(workspace_root, {TEMPLATE: {"bounding_box": _corners(stale)}})
+    other = TypeAdapter(BoundingBox).validate_python(
+        [{"x": 10, "y": 20}, {"x": 110, "y": 20}, {"x": 110, "y": 220}, {"x": 10, "y": 220}]
+    )
+    _write_positions(
+        workspace_root,
+        {
+            TEMPLATE: {"bounding_box": _corners(stale)},
+            "gone": {"bounding_box": _corners(other)},
+        },
+    )
 
     _open_images(page)
-    assert len(_position_issues(page)) == 2  # the scale and the offset
+    assert len(_position_issues(page)) == 3  # the scale, the offset and the stale key
     switch = page.get_by_role("switch", name="Adjust position")
     assert switch.get_attribute("aria-checked") == "true"
     assert page.get_by_text("Outside the limits since the template's box moved").is_visible()
 
     page.get_by_role("button", name="Fit within limits").click()
-    _wait_for(
+    wait_for_listing(
         page,
         workspace_root,
         _positioned(
@@ -242,6 +223,12 @@ def test_fit_within_limits_repairs_a_refused_position(page: Any, workspace_root:
         ),
     )
     assert switch.get_attribute("aria-checked") == "true"
+    assert len(_position_issues(page)) == 1
+
+    page.get_by_role("button", name="Remove template_positions.gone").click()
+    wait_for_listing(
+        page, workspace_root, lambda listing: "gone" not in listing["template_positions"]
+    )
     assert _position_issues(page) == []
 
 
@@ -264,7 +251,7 @@ def test_a_keyboard_repair_keeps_position_mode_and_focus(page: Any, workspace_ro
             break
     assert page.evaluate("document.activeElement.matches(':focus-visible')")
     page.keyboard.press("ArrowRight")
-    _wait_for(
+    wait_for_listing(
         page,
         workspace_root,
         _positioned(workspace_root, lambda p: p.offset_x == pytest.approx(-0.1)),
@@ -274,16 +261,4 @@ def test_a_keyboard_repair_keeps_position_mode_and_focus(page: Any, workspace_ro
     assert (page.evaluate("document.activeElement.getAttribute('aria-label')") or "").startswith(
         "Design position"
     )
-    assert _position_issues(page) == []
-
-
-def test_a_stale_key_is_removed_from_its_issue_row(page: Any, workspace_root: Path) -> None:
-    other = TypeAdapter(BoundingBox).validate_python(
-        [{"x": 10, "y": 20}, {"x": 110, "y": 20}, {"x": 110, "y": 220}, {"x": 10, "y": 220}]
-    )
-    _write_positions(workspace_root, {"gone": {"bounding_box": _corners(other)}})
-
-    _open_images(page)
-    page.get_by_role("button", name="Remove template_positions.gone").click()
-    _wait_for(page, workspace_root, lambda listing: "template_positions" not in listing)
     assert _position_issues(page) == []

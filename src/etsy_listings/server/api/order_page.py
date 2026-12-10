@@ -103,7 +103,7 @@ class DesignEditorFacts(BaseModel):
     max_generations: int
     """The shop's budget for one run, the editor's starting most."""
     style_reference: bool
-    """Whether ``/style-reference`` serves the listing's reference image."""
+    """Whether ``/api/files/style-references/<listing>/`` serves the listing's reference image."""
 
 
 class OrderView(CustomPart):

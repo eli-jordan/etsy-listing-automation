@@ -9,6 +9,7 @@ import {
   type Preparation,
 } from "../api/preparation";
 import { usePreview } from "../hooks/usePreview";
+import { useData } from "../shell/query";
 import { templatePhotoUrl } from "../api/calibrator";
 import { PreviewPanel, type PreviewJob } from "../components/PreviewPanel";
 import { MarigoldRealismPanel } from "../components/MarigoldRealismPanel";
@@ -78,12 +79,12 @@ function PreviewBar({
 }) {
   const calibrating = tab === "calibrate";
   return (
-    <div className="app__preview-bar">
+    <div className="app__preview-bar flex flex-wrap items-center gap-2 px-3 py-2 phone:p-2 phone-landscape:m-0 phone-landscape:rounded-lg phone-landscape:bg-surface phone-landscape:[box-shadow:var(--shadow-sm)]">
       <ViewTabs value={tab} onChange={onTabChange} />
-      <TestDesignPicker compact value={design} onChange={onDesignChange} />
+      <TestDesignPicker value={design} onChange={onDesignChange} />
       {calibrating && <ColourPicker colour={colour} colours={colours} onChange={onColourChange} />}
       {calibrating && (
-        <div className="app__outline-toggle">
+        <div className="ml-auto phone:ml-0 phone:flex-[1_1_100%]">
           <BoxToggle checked={showBox} onChange={onShowBoxChange} />
         </div>
       )}
@@ -152,6 +153,11 @@ function PlacementOverlays({
 
 const NO_LABELS: string[] = [];
 
+const NO_HISTORIES: { revision: string; values: Record<string, MaskHistory> } = {
+  revision: "",
+  values: {},
+};
+
 export function MarigoldEditor({
   templateName,
   config,
@@ -172,10 +178,6 @@ export function MarigoldEditor({
   onPrepare,
   onPreviewPending,
 }: Props) {
-  const [histories, setHistories] = useState<{
-    revision: string;
-    values: Record<string, MaskHistory>;
-  }>({ revision: "", values: {} });
   const [tab, setTab] = useState<View>("calibrate");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedColour, setSelectedColour] = useState<string | null>(null);
@@ -343,23 +345,22 @@ export function MarigoldEditor({
   const placementKey = JSON.stringify(
     preparation?.placements.filter((p) => p.mask_available).map((p) => p.placement_id) ?? [],
   );
-  useEffect(() => {
-    let active = true;
-    const ids: (string | null)[] = JSON.parse(placementKey) as (string | null)[];
-    void Promise.all(
-      ids.map(
-        async (id) =>
-          [id ?? IMPLICIT_PLACEMENT_ID, await getMaskHistory(templateName, id)] as const,
-      ),
-    )
-      .then((rows) => {
-        if (active) setHistories({ revision, values: Object.fromEntries(rows) });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [templateName, revision, placementKey]);
+  const { data: histories = NO_HISTORIES } = useData({
+    queryKey: ["mask-histories", templateName, revision, placementKey],
+    queryFn: async () => {
+      const ids: (string | null)[] = JSON.parse(placementKey) as (string | null)[];
+      const rows = await Promise.all(
+        ids.map(
+          async (id) =>
+            [id ?? IMPLICIT_PLACEMENT_ID, await getMaskHistory(templateName, id)] as const,
+        ),
+      );
+      return { revision, values: Object.fromEntries(rows) };
+    },
+    // An older revision's histories stay on show until these load; `undoBases` ignores them.
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
   const unsavedMaps =
     marigoldMapInputs(config) !== marigoldMapInputs(savedConfig) || maskEdits.length > 0;
   const awaitingSavedRevision =
@@ -388,7 +389,7 @@ export function MarigoldEditor({
         />
         {tab === "calibrate" && (
           <>
-            <div className="mg-stage mg-editor-stage">
+            <div className="mg-stage relative">
               {space ? (
                 calibrationCanvas(space)
               ) : (
@@ -416,7 +417,7 @@ export function MarigoldEditor({
           identity={preparation?.maps.content_digest ?? ""}
         />
       </div>
-      <aside className="app__controls">
+      <aside className="app__controls flex flex-col gap-3">
         {rendererControls}
         <MarigoldRealismPanel
           value={config.renderer.config.appearance}

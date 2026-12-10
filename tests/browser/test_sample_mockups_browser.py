@@ -11,9 +11,9 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing, write_sample
+from tests.support.browser import eventually, listing_yaml, open_listing
+from tests.support.builders import edit_listing, write_sample
 from tests.support.mobile import assert_mobile_page_fits
-from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
@@ -50,28 +50,17 @@ def workspace_root(workspace_root: Path) -> Path:
     return workspace_root
 
 
-def _listing_file(root: Path) -> Path:
-    return root / "listings" / FIXTURE_LISTING / "listing.yaml"
-
-
 def _media(root: Path) -> list[Any]:
-    media: list[Any] = read_workspace_yaml(_listing_file(root))["media"]
+    media: list[Any] = listing_yaml(root)["media"]
     return media
 
 
 def _eventually(page, check: Callable[[], bool]) -> None:
-    for _ in range(50):
-        if check():
-            return
-        page.wait_for_timeout(200)
-    assert check()
+    eventually(page, check, "the mockup's sample", attempts=50, interval_ms=200)
 
 
 def _open_images(page) -> None:
-    origin = urlparse(page.url)
-    page.goto(f"{origin.scheme}://{origin.netloc}/listings/{FIXTURE_LISTING}")
-    page.get_by_role("heading", name=FIXTURE_LISTING).wait_for(state="visible")
-    page.locator(".tabs .line-tab", has_text="Listing Images").click()
+    open_listing(page, tab="Listing Images")
     page.locator(".reel").wait_for(state="visible")
 
 
@@ -123,8 +112,13 @@ def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> Non
     _eventually(page, lambda: _preview_ink(page) == "blue")
 
 
-def test_a_tile_switches_to_another_samples_proof(page, workspace_root: Path) -> None:
+def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_mockup_prints_one(
+    page, workspace_root: Path
+) -> None:
     _open_images(page)
+    issues = page.locator(".issues")
+    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="visible")
+    issues.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="visible")
     page.locator(".rtile__face").first.click()
 
     _tile_picker(page, "flat-lay-01 · black").select_option("s1/v2")
@@ -134,20 +128,9 @@ def test_a_tile_switches_to_another_samples_proof(page, workspace_root: Path) ->
     assert "sample" not in _media(workspace_root)[1]
     _eventually(page, lambda: "s1/v2" in _preview_version(page))
     _eventually(page, lambda: _preview_ink(page) == "red")
-
-
-def test_the_blocking_issue_clears_once_every_mockup_prints_a_sample(
-    page, workspace_root: Path
-) -> None:
-    _open_images(page)
-    issues = page.locator(".issues")
-    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="visible")
-    issues.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="visible")
-
-    _tile_picker(page, "flat-lay-01 · black").select_option("s2/v1")
     issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="hidden")
-    _tile_picker(page, "flat-lay-01 · ivory").select_option("s1/v1")
 
+    _tile_picker(page, "flat-lay-01 · ivory").select_option("s1/v1")
     page.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="hidden")
     assert page.get_by_text("Choose a sample for").count() == 0
 

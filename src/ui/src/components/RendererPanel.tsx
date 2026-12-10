@@ -1,3 +1,6 @@
+import { PANEL_HEADING, REALISM } from "./calibratorUi";
+
+const PROGRESS = "flex gap-2 border-y border-y-divider py-2";
 import { PreparationProgress } from "./PreparationProgress";
 import { preparationLabel, marigoldMapsReady } from "./preparationLabel";
 import type { ReactNode } from "react";
@@ -41,8 +44,8 @@ export function RendererPanel({
   const recovery = preparation?.maps.reason === "photo_changed";
   const action = preparationAction(preparation);
   return (
-    <section className="realism mg-preparation">
-      <h3 className="realism__heading">Renderer</h3>
+    <section className={`mg-preparation ${REALISM} [&_select]:w-full`}>
+      <h3 className={PANEL_HEADING}>Renderer</h3>
       <select
         id="template-renderer"
         aria-label="Renderer"
@@ -54,21 +57,21 @@ export function RendererPanel({
       </select>
       {renderer.type === "marigold" && (
         <>
-          <div className="mg-row">
+          <div className="flex items-center justify-between gap-2 text-sm">
             <strong>Template maps</strong>
-            <span className={`tag mg-status${mapStatusClass(label)}`}>{label}</span>
+            <span className={mapStatusClass(label)}>{label}</span>
           </div>
           {!job && preparation?.maps.state === "out_of_date" && preparation.maps.reason && (
             <p className="hint m-0">{preparation.maps.message}</p>
           )}
           {rebuilding && (
-            <div className="mg-progress mg-rebuild" role="status">
+            <div className={`${PROGRESS} flex-row items-center text-sm`} role="status">
               <Spinner />
               Rebuilding maps
             </div>
           )}
           {!rebuilding && job && (
-            <div className="mg-progress">
+            <div className={`${PROGRESS} flex-col`}>
               <PreparationProgress job={job} />
               <button
                 className="btn btn-secondary w-full"

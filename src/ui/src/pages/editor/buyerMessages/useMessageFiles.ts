@@ -3,9 +3,9 @@ import {
   createMessageFile,
   type MessageFamily,
   type MessageFile,
-  MessageFileError,
   saveMessageFile,
 } from "../../../api/messageFiles";
+import { ApiError } from "../../../api/client";
 import type { SaveStatus } from "../../../components/ui/SaveState";
 import { WRITTEN, WriteLoop } from "../../../hooks/writeLoop";
 import { without } from "./model";
@@ -95,7 +95,8 @@ class MessageFileWrites {
   private failed(error: unknown): string {
     const message = failure(error);
     this.show({ status: { kind: "error", message } });
-    if (error instanceof MessageFileError && error.stale) {
+    // A 412: the file changed on disk and nothing was written.
+    if (error instanceof ApiError && error.status === 412) {
       this.loop.discard();
       this.onStale();
     }

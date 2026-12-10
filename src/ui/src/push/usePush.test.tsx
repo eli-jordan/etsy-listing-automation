@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as pushApi from "../api/push";
-import { device, ENDPOINT, type FakePush, installPush } from "../test/push";
+import { refusal } from "../test/api";
+import { device, ENDPOINT, type FakePush, installPush, pushServer } from "../test/push";
 import { onPushChanged } from "./support";
 import { usePush } from "./usePush";
 
@@ -12,11 +12,11 @@ const install = (options?: Parameters<typeof installPush>[0]) => {
 };
 
 beforeEach(() => {
-  vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [device()] });
-  vi.spyOn(pushApi, "lookupDevice").mockResolvedValue(device());
-  vi.spyOn(pushApi, "addDevice").mockResolvedValue(device({ id: "new" }));
-  vi.spyOn(pushApi, "removeDevice").mockResolvedValue();
-  vi.spyOn(pushApi, "sendTest").mockResolvedValue({
+  pushServer().getPush.mockResolvedValue({ public_key: "BKey", devices: [device()] });
+  pushServer().lookupDevice.mockResolvedValue(device());
+  pushServer().addDevice.mockResolvedValue(device({ id: "new" }));
+  pushServer().removeDevice.mockResolvedValue(undefined);
+  pushServer().sendTest.mockResolvedValue({
     ok: true,
     status: 201,
     gone: false,
@@ -63,13 +63,13 @@ describe("the state of this device", () => {
     const { result } = await settled();
     expect(result.current.state).toBe("on");
     expect(result.current.thisDevice).toBe("d1");
-    expect(pushApi.lookupDevice).toHaveBeenCalledWith(ENDPOINT);
+    expect(pushServer().lookupDevice).toHaveBeenCalledWith(ENDPOINT);
   });
 
   it("is off, unsubscribed here, when the server has forgotten the subscription", async () => {
     const push = install({ permission: "granted", subscribed: true });
     const unsubscribe = push.subscription?.unsubscribe;
-    vi.mocked(pushApi.lookupDevice).mockResolvedValue(null);
+    pushServer().lookupDevice.mockResolvedValue(null);
     expect((await settled()).result.current.state).toBe("off");
     expect(unsubscribe).toHaveBeenCalled();
   });
@@ -99,7 +99,7 @@ describe("turning on", () => {
       userVisibleOnly: true,
       applicationServerKey: expect.any(Uint8Array),
     });
-    expect(pushApi.addDevice).toHaveBeenCalledWith(
+    expect(pushServer().addDevice).toHaveBeenCalledWith(
       { endpoint: ENDPOINT, keys: { p256dh: "p256", auth: "auth" } },
       "iPhone",
     );
@@ -130,7 +130,7 @@ describe("turning on", () => {
 
   it("says why when the server doesn't keep the device, and stays off", async () => {
     install();
-    vi.mocked(pushApi.addDevice).mockRejectedValue(new Error("not an https origin"));
+    pushServer().addDevice.mockResolvedValue(refusal(422, "not an https origin"));
     const { result } = await settled();
     await act(async () => expect(await result.current.turnOn()).toBe(false));
     expect(result.current.state).toBe("off");
@@ -151,7 +151,7 @@ describe("turning on", () => {
     const { result } = await settled();
     await act(async () => result.current.checkAgain());
     expect(result.current.state).toBe("denied");
-    expect(pushApi.addDevice).not.toHaveBeenCalled();
+    expect(pushServer().addDevice).not.toHaveBeenCalled();
   });
 });
 
@@ -162,7 +162,7 @@ describe("on a subscribed iPhone", () => {
     const { result } = await settled();
     await act(async () => result.current.turnOff());
     expect(unsubscribe).toHaveBeenCalled();
-    expect(pushApi.removeDevice).toHaveBeenCalledWith("d1");
+    expect(pushServer().removeDevice).toHaveBeenCalledWith("d1");
     expect(push.clearAppBadge).toHaveBeenCalled();
     expect(result.current.state).toBe("off");
     expect(result.current.devices).toEqual([]);
@@ -172,12 +172,12 @@ describe("on a subscribed iPhone", () => {
     install({ permission: "granted", subscribed: true });
     const { result } = await settled();
     await act(async () => expect((await result.current.test())?.ok).toBe(true));
-    expect(pushApi.sendTest).toHaveBeenCalledExactlyOnceWith("d1");
+    expect(pushServer().sendTest).toHaveBeenCalledExactlyOnceWith("d1");
   });
 
   it("reads as off when the test finds the subscription gone", async () => {
     install({ permission: "granted", subscribed: true });
-    vi.mocked(pushApi.sendTest).mockResolvedValue({
+    pushServer().sendTest.mockResolvedValue({
       ok: false,
       status: 410,
       gone: true,
@@ -192,14 +192,14 @@ describe("on a subscribed iPhone", () => {
 
   it("removes another device", async () => {
     install({ permission: "granted", subscribed: true });
-    vi.mocked(pushApi.getPush).mockResolvedValue({
+    pushServer().getPush.mockResolvedValue({
       public_key: "BKey",
       devices: [device(), device({ id: "old" })],
     });
     const { result } = await settled();
     await waitFor(() => expect(result.current.devices).toHaveLength(2));
     await act(async () => result.current.remove("old"));
-    expect(pushApi.removeDevice).toHaveBeenCalledWith("old");
+    expect(pushServer().removeDevice).toHaveBeenCalledWith("old");
     expect(result.current.devices?.map((d) => d.id)).toEqual(["d1"]);
   });
 });

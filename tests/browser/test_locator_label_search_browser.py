@@ -17,6 +17,7 @@ from playwright.sync_api import expect
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import GARMENT_PROFILE, LISTING_TEMPLATE, a_listing_template
+from tests.support.browser import css_token, editor_tab, open_listing, origin
 from tests.support.builders import edit_garment_profile, edit_listing
 from tests.support.marigold import wait_until
 from tests.support.workspace_files import read_workspace_yaml
@@ -45,12 +46,8 @@ def _media(path: Path) -> list[object]:
     return media
 
 
-def _tab(page, name: str) -> None:
-    page.locator(".tabs .line-tab", has_text=name).click()
-
-
 def _open_images(page) -> None:
-    _tab(page, "Images")
+    editor_tab(page, "Images").click()
     page.locator(".locator").wait_for(state="visible")
 
 
@@ -77,7 +74,7 @@ def _add_moss_through_the_filter(page) -> None:
 
 
 def _pricing_and_back_then_refresh(page) -> None:
-    _tab(page, "Pricing")
+    editor_tab(page, "Pricing").click()
     page.locator(".locator").wait_for(state="detached")
     _open_images(page)
     _filter_is_intact(page)
@@ -87,11 +84,12 @@ def _pricing_and_back_then_refresh(page) -> None:
     _filter_is_intact(page)
 
 
-def test_a_listings_filter_outlasts_pricing_and_a_refresh(page, workspace_root: Path) -> None:
+def test_a_listings_filter_outlasts_pricing_a_refresh_and_the_files_half(
+    page, workspace_root: Path
+) -> None:
     edit_listing(workspace_root, media=THREE_COLOURS)
     _label_templates(workspace_root)
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
+    open_listing(page)
     _open_images(page)
     expect(_result_line(page)).to_have_text("2 of 2 templates")
     expect(page.locator(".loc-tmpl", has_text=LABELLED)).to_contain_text("theme:christmas")
@@ -111,6 +109,26 @@ def test_a_listings_filter_outlasts_pricing_and_a_refresh(page, workspace_root: 
     # View memory, not the document: only the colour reached the file.
     assert "theme:christmas" not in listing.read_text("utf-8")
 
+    # The box keeps its own styles over the app's `.input` and `.tag` rules: the
+    # bundle puts `index.css` after the component's stylesheet, which the design
+    # canvas does not, so only a built page shows them winning.
+    box = _box(page).locator("xpath=..")
+    expect(box).to_have_css("padding-top", "4px")
+    expect(box).to_have_css(
+        "background-color", page.locator(".loc-tmpl").first.evaluate(_BACKGROUND)
+    )
+    pill = page.get_by_role("button", name="Remove theme:christmas").locator("xpath=..")
+    expect(pill).to_have_css("font-size", css_token(page, "--text-sm"))
+
+    # Switching to files keeps the pill and clears the text.
+    page.get_by_role("tab", name="Files", exact=True).click()
+    expect(_box(page)).to_have_count(0)
+    page.get_by_role("tab", name="Mockup templates").click()
+
+    expect(page.get_by_role("button", name="Remove theme:christmas")).to_be_visible()
+    expect(_box(page)).to_have_value("")
+    expect(_result_line(page)).to_have_text("1 of 2 templates")
+
 
 def test_a_listing_templates_filter_outlasts_pricing_and_a_refresh(
     page, workspace_root: Path
@@ -123,7 +141,7 @@ def test_a_listing_templates_filter_outlasts_pricing_and_a_refresh(
         colors=dict.fromkeys(("black", "blue-jean", "ivory", "moss"), "dark"),
     )
     _label_templates(workspace_root)
-    page.goto(page.url.rsplit("/", 1)[0] + f"/listing-templates/{LISTING_TEMPLATE}")
+    page.goto(f"{origin(page)}/listing-templates/{LISTING_TEMPLATE}")
     _open_images(page)
 
     _box(page).click()
@@ -135,47 +153,3 @@ def test_a_listing_templates_filter_outlasts_pricing_and_a_refresh(
     _box(page).fill("flat")
 
     _pricing_and_back_then_refresh(page)
-
-
-def test_switching_to_files_keeps_the_pill_and_clears_the_text(page, workspace_root: Path) -> None:
-    _label_templates(workspace_root)
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    _open_images(page)
-    _box(page).click()
-    page.get_by_role("option", name="theme:christmas").click()
-    _box(page).fill("flat")
-
-    page.get_by_role("tab", name="Files", exact=True).click()
-    expect(_box(page)).to_have_count(0)
-    page.get_by_role("tab", name="Mockup templates").click()
-
-    expect(page.get_by_role("button", name="Remove theme:christmas")).to_be_visible()
-    expect(_box(page)).to_have_value("")
-    expect(_result_line(page)).to_have_text("1 of 2 templates")
-
-
-def test_the_box_keeps_its_own_styles_over_the_apps_input_and_tag_rules(
-    page, workspace_root: Path
-) -> None:
-    """The bundle puts `index.css` after the component's stylesheet, which the
-    design canvas does not, so only a built page shows `.input` and `.tag` winning."""
-    _label_templates(workspace_root)
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    _open_images(page)
-    _box(page).click()
-    page.get_by_role("option", name="theme:christmas").click()
-
-    box = _box(page).locator("xpath=..")
-    expect(box).to_have_css("padding-top", "4px")
-    expect(box).to_have_css(
-        "background-color", page.locator(".loc-tmpl").first.evaluate(_BACKGROUND)
-    )
-    pill = page.get_by_role("button", name="Remove theme:christmas").locator("xpath=..")
-    expect(pill).to_have_css(
-        "font-size",
-        page.evaluate(
-            "() => getComputedStyle(document.documentElement).getPropertyValue('--text-sm').trim()"
-        ),
-    )

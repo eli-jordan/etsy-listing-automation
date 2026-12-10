@@ -29,7 +29,6 @@ from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing
 from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, approved_order, key_design
 
@@ -52,10 +51,7 @@ class FakeUpscaler:
             image.resize((image.width * 2, image.height * 2)).save(target)
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 @pytest.fixture

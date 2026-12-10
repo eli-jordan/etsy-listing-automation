@@ -197,20 +197,35 @@ class TestBatchAi:
 
 
 def test_ai_defaults_and_ordered_preferences(workspace: Workspace) -> None:
-    assert [p.name for p in workspace.capture_settings().ai.providers] == [
-        "codex",
-        "claude",
-        "grok",
+    assert [(p.name, p.model) for p in workspace.capture_settings().ai.providers] == [
+        ("codex", "gpt-6.2-sol"),
+        ("claudeAgent", "claude-opus-5-5"),
+        ("cursor", "grok-4.7"),
     ]
     _write(
         workspace,
-        "ai:\n  providers:\n    - name: grok\n      model: retired-model\n"
-        "      effort: retired-effort\n    - name: codex\n      enabled: false\n",
+        "ai:\n  providers:\n    - name: claudeAgent\n      model: claude-haiku-5-5\n"
+        "      options: {effort: low}\n    - name: codex\n      model: gpt-6-luna\n",
     )
     providers = workspace.capture_settings().ai.providers
-    assert [(p.name, p.enabled, p.model, p.effort) for p in providers] == [
-        ("grok", True, "retired-model", "retired-effort"),
-        ("codex", False, None, None),
+    assert [(p.name, p.enabled, p.model, p.options) for p in providers] == [
+        ("claudeAgent", True, "claude-haiku-5-5", {"effort": "low"}),
+        ("codex", True, "gpt-6-luna", {}),
+    ]
+
+
+def test_provider_cli_entries_load_as_their_t3_entries(workspace: Workspace) -> None:
+    _write(
+        workspace,
+        "ai:\n  providers:\n    - name: grok\n      model: retired-model\n"
+        "      effort: retired-effort\n    - name: codex\n      enabled: false\n"
+        "    - name: claude\n      effort: high\n",
+    )
+    providers = workspace.capture_settings().ai.providers
+    assert [(p.name, p.enabled, p.model, p.options) for p in providers] == [
+        ("cursor", True, "retired-model", {}),
+        ("codex", False, "gpt-6.2-sol", {}),
+        ("claudeAgent", True, "claude-opus-5-5", {"effort": "high"}),
     ]
 
 
@@ -220,7 +235,8 @@ def test_ai_defaults_and_ordered_preferences(workspace: Workspace) -> None:
         ("providers: []", "ai.providers"),
         ("providers: [{name: codex, enabled: false}]", "ai.providers"),
         ("providers: [{name: codex}, {name: codex}]", "ai.providers"),
-        ("providers: [{name: unknown}]", "ai.providers.0.name"),
+        ("providers: [{name: unknown}]", "ai.providers.0.model"),
+        ("providers: [{name: '', model: m}]", "ai.providers.0.name"),
         ("providers: [{name: codex, tier: fast}]", "ai.providers.0.tier"),
         ("provider: []", "ai.provider"),
     ],

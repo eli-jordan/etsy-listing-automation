@@ -15,7 +15,7 @@ import pytest
 from etsy_listings.core.clients.etsy.shops import HttpEtsyShopClient
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 
-from tests.support.http import etsy_transport
+from tests.support.http import Recorder, etsy_transport
 
 SHOP = {
     "shop_id": 12345678,
@@ -36,16 +36,11 @@ def _client(handler) -> HttpEtsyShopClient:
 
 
 def test_a_search_sends_the_name_as_a_query_parameter() -> None:
-    seen: dict[str, str] = {}
+    seen = Recorder({"count": 1, "results": [SHOP]})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["path"] = request.url.path
-        seen["name"] = request.url.params["shop_name"]
-        return httpx.Response(200, json={"count": 1, "results": [SHOP]})
+    found = _client(seen).find_shops("TakeAHikeTees")
 
-    found = _client(handler).find_shops("TakeAHikeTees")
-
-    assert seen == {"path": "/v3/application/shops", "name": "TakeAHikeTees"}
+    assert (seen.path, seen.params["shop_name"]) == ("/v3/application/shops", "TakeAHikeTees")
     assert [shop.shop_id for shop in found] == [12345678]
     assert found[0].currency_code == "NOK"
 
@@ -71,12 +66,11 @@ def test_the_forty_odd_fields_we_do_not_model_are_ignored() -> None:
 
 
 def test_the_owner_lookup_reads_the_single_shop_it_returns() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v3/application/users/87654321/shops"
-        return httpx.Response(200, json=SHOP)
+    seen = Recorder(SHOP)
 
-    shop = _client(handler).shop_by_owner(87654321)
+    shop = _client(seen).shop_by_owner(87654321)
 
+    assert seen.path == "/v3/application/users/87654321/shops"
     assert shop is not None
     assert shop.shop_id == 12345678
 
@@ -108,12 +102,11 @@ def test_sections_come_back_with_their_titles() -> None:
         ],
     }
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v3/application/shops/12345678/sections"
-        return httpx.Response(200, json=payload)
+    seen = Recorder(payload)
 
-    sections = _client(handler).shop_sections(12345678)
+    sections = _client(seen).shop_sections(12345678)
 
+    assert seen.path == "/v3/application/shops/12345678/sections"
     assert [(s.shop_section_id, s.title) for s in sections] == [(44, "Tees"), (45, "Hoodies")]
 
 

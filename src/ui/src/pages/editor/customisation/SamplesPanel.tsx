@@ -7,6 +7,7 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { errorMessage } from "../../../errors";
 import { loadFailure, showAnswer, useData } from "../../../shell/query";
+import { client, dataOf } from "../../../api/client";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -14,10 +15,8 @@ import {
   type SampleDraft,
   type SampleProof,
   type SamplesPage,
-  generateSamples,
   isWorking,
-  listSamples,
-  removeSample,
+  listingPath,
   sampleFileUrl,
   saveSample,
 } from "../../../api/samples";
@@ -80,7 +79,7 @@ export function SamplesPanel({
   // leaving any error on show.
   const read = useData<SamplesPage>({
     queryKey,
-    queryFn: () => listSamples(listing),
+    queryFn: () => dataOf(client.GET("/api/listings/{name}/samples", listingPath(listing))),
     refetchInterval: (query) => (isWorking(query.state.data?.run ?? null) ? POLL_MS : false),
   });
   const page = read.data ?? null;
@@ -109,6 +108,14 @@ export function SamplesPanel({
     },
     [listing],
   );
+  const remove = (sample: string) =>
+    act(() =>
+      dataOf(
+        client.DELETE("/api/listings/{name}/samples/{sample}", {
+          params: { path: { name: listing, sample } },
+        }),
+      ),
+    );
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
@@ -125,7 +132,11 @@ export function SamplesPanel({
       return;
     }
     setStarting(true);
-    void act(() => generateSamples(listing, cap.trim())).finally(() => setStarting(false));
+    // **Generate**: one design run over every sample, spending at most `cap` dollars.
+    const body = { max_spend: cap.trim() };
+    void act(() =>
+      dataOf(client.POST("/api/listings/{name}/samples/runs", { ...listingPath(listing), body })),
+    ).finally(() => setStarting(false));
   }
 
   const head = (busyBar: boolean) => (
@@ -217,7 +228,7 @@ export function SamplesPanel({
           }
           onRemove={() => {
             const images = imagesUsing(media, current.id);
-            if (images.length === 0) void act(() => removeSample(listing, current.id));
+            if (images.length === 0) void remove(current.id);
             else setRemoving({ sample: current, images });
           }}
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
@@ -264,7 +275,7 @@ export function SamplesPanel({
           images={removing.images}
           onConfirm={() => {
             setRemoving(null);
-            void act(() => removeSample(listing, removing.sample.id));
+            void remove(removing.sample.id);
           }}
           onCancel={() => setRemoving(null)}
         />

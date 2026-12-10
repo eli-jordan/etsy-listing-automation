@@ -2,6 +2,11 @@ import { templatePath } from "../api/calibrator";
 import { client, dataOf } from "../api/client";
 import { useIsPhone } from "../phone/usePhone";
 import { keepWhile, useData } from "../shell/query";
+import { WARN } from "./calibratorUi";
+
+/** Above the workbench rather than under one kind's canvas: every kind can have positioned
+ * listings (spec, *Recalibration*). */
+const NOTE = `mx-0 mt-0 mb-3 rounded-lg bg-surface ${WARN} phone:m-0 phone:text-md phone:wrap-anywhere`;
 
 export function PositionedListingsNote({
   templateName,
@@ -32,7 +37,10 @@ export function PositionedListingsNote({
   const lead = count === 1 ? "1 listing holds its" : `${count} listings hold their`;
   if (phone) {
     return (
-      <details className="app__warn app__positions-note app__positions-note--phone" role="note">
+      <details
+        className={`${NOTE} [&_p]:mx-0 [&_p]:mt-2 [&_p]:mb-0 [&_summary]:min-h-[24px] [&_summary]:cursor-pointer`}
+        role="note"
+      >
         <summary>{`${lead} own position on this template`}</summary>
         <p>
           {names}. Changing the box does not move {them}; the next plan re-checks {them} against the
@@ -42,7 +50,7 @@ export function PositionedListingsNote({
     );
   }
   return (
-    <p className="app__warn app__positions-note" role="note">
+    <p className={NOTE} role="note">
       {count === 1 ? "1 listing holds its" : `${count} listings hold their`} own position on this
       template: {names}. Changing the box does not move {them}; the next plan re-checks {them}{" "}
       against the position limits.

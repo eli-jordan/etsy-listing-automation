@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { client } from "../../api/client";
+import { $api } from "../../api/client";
+import { queryClient } from "../../shell/query";
 import { type AskingCard as Asking, type SellerTag } from "../../api/orders";
 import { errorMessage } from "../../errors";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
@@ -24,22 +25,17 @@ function choiceLabel({ kind, label }: { kind: string; label: string }): string {
 
 /** Tags a seller message as `kind`; `done` runs once the order took it. */
 function useTagging(receipt: number, message: string, done: () => void) {
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState("");
+  const tagging = $api.useMutation(
+    "post",
+    "/api/orders/{receipt}/messages/{message}/kind",
+    { onSuccess: done },
+    queryClient,
+  );
+  const busy = tagging.isPending;
   const tag = (kind: string) => {
-    if (busy) return;
-    setBusy(true);
-    setRefusal("");
-    client
-      .POST("/api/orders/{receipt}/messages/{message}/kind", {
-        params: { path: { receipt, message } },
-        body: { kind },
-      })
-      .then(done)
-      .catch((failure: unknown) => setRefusal(errorMessage(failure)))
-      .finally(() => setBusy(false));
+    if (!busy) tagging.mutate({ params: { path: { receipt, message } }, body: { kind } });
   };
-  return { busy, refusal, tag };
+  return { busy, refusal: tagging.error ? errorMessage(tagging.error) : "", tag };
 }
 
 /** *What was this message?*: a message the seller sent that neither the classifier nor its

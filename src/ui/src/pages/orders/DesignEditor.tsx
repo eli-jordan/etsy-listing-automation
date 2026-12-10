@@ -3,14 +3,9 @@ import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { client } from "../../api/client";
+import { styleReferenceUrl } from "../../api/customListings";
 import { ZoomImage } from "../../components/ZoomImage";
-import {
-  orderPath,
-  orderImageUrl,
-  type CustomOrderPage,
-  type StartRun,
-  styleReferenceUrl,
-} from "../../api/orders";
+import { orderPath, orderImageUrl, type CustomOrderPage, type StartRun } from "../../api/orders";
 import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
 import { workingStep } from "./tools";
@@ -311,9 +306,9 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
       </figure>
       <figure className={REF_FIGURE}>
         {page.custom.editor.style_reference ? (
-          <ZoomImage full={styleReferenceUrl(order.receipt)} label="the listing's style reference">
+          <ZoomImage full={styleReferenceUrl(order.listing)} label="the listing's style reference">
             <img
-              src={styleReferenceUrl(order.receipt)}
+              src={styleReferenceUrl(order.listing)}
               alt="The listing's style reference"
               className={`${REF} bg-[#fd01fc] object-contain`}
             />

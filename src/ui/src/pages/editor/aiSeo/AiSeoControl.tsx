@@ -20,7 +20,7 @@ export function AiSeoControl({
   return (
     <>
       <div
-        className="seo-ai-mode-anchor"
+        className="seo-ai-mode-anchor phone:col-[1] phone:row-[3] phone:[justify-self:end]"
         tabIndex={!mode.available ? 0 : undefined}
         role="group"
         aria-label="AI Mode requirements"
@@ -58,7 +58,11 @@ export function AiSeoControl({
           {mode.run.origin === "batch" ? (
             <span className="seo-ai-mode-elapsed">Drafting as part of a batch</span>
           ) : (
-            <button type="button" onClick={mode.cancel}>
+            <button
+              type="button"
+              title="Stops waiting and discards the answer. The T3 thread may still finish in T3 Code."
+              onClick={mode.cancel}
+            >
               Cancel
             </button>
           )}
@@ -75,7 +79,10 @@ export function AiSeoControl({
 
       {failure !== null && failure !== dismissed && (
         <OnBodyOnPhone phone={phone}>
-          <div className="ai-failure-toast" role="alert">
+          <div
+            className="ai-failure-toast phone:top-auto phone:right-3 phone:bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] phone:left-3 phone:w-auto"
+            role="alert"
+          >
             <p>{failure}</p>
             <button type="button" aria-label="Dismiss" onClick={() => setDismissed(failure)}>
               ×

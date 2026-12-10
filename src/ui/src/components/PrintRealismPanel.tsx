@@ -1,3 +1,4 @@
+import { PANEL_HEADING, REALISM, ROW, SCALE, VALUE } from "./calibratorUi";
 import type { DisplaceConfig, ShadeBlend, ShadeConfig } from "../types";
 import { Switch } from "./ui/Switch";
 import { Chip } from "./ui/Chip";
@@ -47,14 +48,14 @@ function Pass({
   children,
 }: PassProps) {
   return (
-    <div className="realism__pass">
-      <div className="realism__row">
-        <label className="realism__title" htmlFor={id}>
+    <div className="flex flex-col gap-1">
+      <div className={ROW}>
+        <label className="mr-auto cursor-pointer text-md font-semibold" htmlFor={id}>
           {title}
         </label>
         <Switch id={id} checked={enabled} onChange={onToggle} />
       </div>
-      <div className="realism__row">
+      <div className={ROW}>
         <input
           aria-label={sliderLabel}
           type="range"
@@ -65,9 +66,9 @@ function Pass({
           disabled={!enabled}
           onChange={(e) => onValue(Number(e.target.value) / 100)}
         />
-        <span className="realism__value">{`${percent(value)}%`}</span>
+        <span className={VALUE}>{`${percent(value)}%`}</span>
       </div>
-      <p className="realism__scale">
+      <p className={SCALE}>
         {low} <span aria-hidden="true">———</span> {high}
       </p>
       {children}
@@ -84,12 +85,12 @@ interface Props {
 
 export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeChange }: Props) {
   return (
-    <section className="realism" aria-label="Print realism">
-      <div className="realism__head">
-        <h3 className="realism__heading">Print realism</h3>
+    <section className={REALISM} aria-label="Print realism">
+      <div className="flex items-baseline justify-between">
+        <h3 className={PANEL_HEADING}>Print realism</h3>
         <button
           type="button"
-          className="btn btn-ghost"
+          className="btn btn-ghost min-h-0 p-0 phone:px-3 phone:py-0 phone:[.app\_\_controls_&]:min-h-[44px]"
           aria-label="Reset print realism"
           onClick={() => {
             onDisplaceChange(DISPLACE_DEFAULT);
@@ -125,18 +126,19 @@ export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeCh
         onToggle={(enabled) => onShadeChange({ ...shade, enabled })}
         onValue={(opacity) => onShadeChange({ ...shade, opacity })}
       >
-        <div className="realism__presets">
+        <div className="mt-1 flex flex-wrap gap-1">
           {SHADE_PRESETS.map(({ label, blend }) => (
             <Chip
               key={blend}
               on={shade.blend === blend}
+              className="phone:min-h-[40px] phone:px-[16px] phone:py-0"
               onClick={() => onShadeChange({ ...shade, blend })}
             >
               {label}
             </Chip>
           ))}
         </div>
-        <p className="realism__scale">shading style</p>
+        <p className={SCALE}>shading style</p>
       </Pass>
 
       <details className="text-xs [border-top:1px_dashed_var(--color-divider)] pt-2 [&_summary]:cursor-pointer [&_summary]:text-ink-soft">

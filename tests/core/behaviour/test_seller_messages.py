@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Literal
 
 import pytest
@@ -37,9 +36,10 @@ from etsy_listings.core.orders.events import Drafted
 from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import custom_order_to_review, send_proof, take_in_custom_order
+from tests.support.orders import (
+    advance_to,
+)
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -48,10 +48,7 @@ MODEL = "nano-banana-2.1"
 OWN = "Sounds good! I'll have another look at the colours tonight and get back to you."
 
 
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
-    return Workspace.discover(root_override=workspace_root)
+pytestmark = pytest.mark.custom_listing
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +61,7 @@ def _settings(workspace: Workspace):
 
 def _taken_in(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    take_in_custom_order(store, RECEIPT, at=ORDERED)
+    advance_to(store, RECEIPT, "photo_check", at=ORDERED)
     return store
 
 
@@ -75,13 +72,13 @@ def _photo_refused(workspace: Workspace) -> None:
 
 def _proof_ready(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL)
+    advance_to(store, RECEIPT, "awaiting_review", at=ORDERED, model=MODEL)
     return store
 
 
 def _proof_sent(workspace: Workspace) -> OrderStore:
     store = _proof_ready(workspace)
-    send_proof(store, RECEIPT, at=ORDERED)
+    advance_to(store, RECEIPT, "proof_sent", at=ORDERED)
     return store
 
 

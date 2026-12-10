@@ -1,16 +1,15 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   type BackupConnected,
   type BackupSettings,
   type DestinationStatus,
-  getBackupHistory,
   type HistoryEntry,
   type RetentionSettings,
-  repairDestination,
-  runBackup,
   type SetUpOutcome,
 } from "../../../api/backup";
+import { client, dataOf } from "../../../api/client";
+import { useData } from "../../../shell/query";
 import type { Refusal } from "../../../api/refusal";
 import type { SettingsChanges } from "../../../api/workspaceSettings";
 import type { BackupsOn } from "../../../shell/backupAttention";
@@ -213,7 +212,9 @@ function StatusPage({
 
   const backUp = () => {
     setNote(null);
-    runBackup().then(refresh, (e: unknown) => setNote(errorMessage(e, "Could not start a backup")));
+    dataOf(client.POST("/api/backup/run")).then(refresh, (e: unknown) =>
+      setNote(errorMessage(e, "Could not start a backup")),
+    );
   };
   const replace = async (action: RepositoryAction): Promise<Refused | null> => {
     try {
@@ -234,7 +235,9 @@ function StatusPage({
   const runRepair = async (destination: DestinationStatus) => {
     setRepair({ destination, working: true, error: null });
     try {
-      const result = await repairDestination(destination.path);
+      const result = await dataOf(
+        client.POST("/api/backup/repair", { body: { destination: destination.path } }),
+      );
       setRepair(null);
       setNote(repairNote(destination, result));
       void refresh();
@@ -351,31 +354,20 @@ function StatusPage({
 
 /** The history, read again whenever a run starts or ends. The newest run,
  * when it finished after the page opened, is `fresh`: briefly highlighted. */
+const NO_ENTRIES: HistoryEntry[] = [];
+
 function useHistory({ status, running }: BackupsOn) {
-  const [entries, setEntries] = useState<HistoryEntry[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<string | undefined>();
-  const opened = useRef<number | null>(null);
+  const [opened] = useState(Date.now);
   const key = `${running ? "running" : "idle"} ${status.last_success ?? ""}`;
-  useEffect(() => {
-    opened.current ??= Date.now();
-    const since = opened.current;
-    let active = true;
-    getBackupHistory().then(
-      (list) => {
-        if (!active) return;
-        const top = list[0]?.run;
-        if (top && Date.parse(top.finished_at) > since) setFresh(top.started_at);
-        setEntries(list);
-        setError(null);
-      },
-      (e: unknown) => {
-        if (active) setError(errorMessage(e, "Could not read the backup history"));
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [key]);
+  const read = useData({
+    queryKey: ["backup-history", key],
+    queryFn: () => dataOf(client.GET("/api/backup/history")),
+    placeholderData: (previous) => previous,
+    gcTime: 0,
+  });
+  const entries = read.data?.runs ?? NO_ENTRIES;
+  const top = entries[0]?.run;
+  const fresh = top && Date.parse(top.finished_at) > opened ? top.started_at : undefined;
+  const error = read.error && errorMessage(read.error, "Could not read the backup history");
   return { entries, error, fresh };
 }

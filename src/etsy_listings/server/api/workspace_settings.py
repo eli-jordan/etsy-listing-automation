@@ -3,7 +3,6 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from etsy_listings.core.ai.discovery import ModelCatalogs
 from etsy_listings.core.application import (
     settings_save,
     template_position_impact,
@@ -18,8 +17,7 @@ from etsy_listings.core.application.yaml_documents import DocumentView
 from etsy_listings.core.clients.etsy.listings import CUSTOM_PROCESSING_DAYS
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.settings import (
-    PROVIDER_NAMES,
-    AiProviderSettings,
+    DEFAULT_PROVIDERS,
     Settings,
     SettingsProblem,
 )
@@ -42,12 +40,6 @@ from etsy_listings.server.api.schemas import (
 router = APIRouter(prefix="/api/admin/settings", tags=["admin"])
 
 
-@router.get("/models")
-def model_catalogs(request: Request, *, refresh: bool = False) -> ModelCatalogs:
-    discovery = app_state.services(request).model_discovery
-    return discovery.read(refresh=refresh)
-
-
 def _response(view: DocumentView[Settings]) -> WorkspaceSettingsResponse:
     """Every section the Admin page edits, defaults included."""
     return WorkspaceSettingsResponse(
@@ -58,9 +50,9 @@ def _response(view: DocumentView[Settings]) -> WorkspaceSettingsResponse:
         default_weights=workspace_settings.default_weights(),
         providers=list(view.model.ai.providers)
         + [
-            AiProviderSettings(name=name, enabled=False)
-            for name in PROVIDER_NAMES
-            if name not in {p.name for p in view.model.ai.providers}
+            default.model_copy(update={"enabled": False})
+            for default in DEFAULT_PROVIDERS
+            if default.name not in {p.name for p in view.model.ai.providers}
         ],
         step_limit_minutes=view.model.ai.step_limit_minutes,
         run_limit_minutes=view.model.ai.run_limit_minutes,
@@ -147,7 +139,7 @@ def template_positions_impact(
     if isinstance(impact, SettingsProblem):
         return JSONResponse(
             status_code=422,
-            content=SaveRefusal(kind="invalid", message=impact.message).model_dump(),
+            content=SaveRefusal(detail=impact.message).model_dump(),
         )
     return TemplatePositionImpactResponse(
         outside=[

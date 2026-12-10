@@ -14,7 +14,7 @@ import {
   type BatchRow,
 } from "../api/batches";
 import { client, dataOf } from "../api/client";
-import { listingDesignThumbnailUrl, listListings, patchListing } from "../api/listings";
+import { listingDesignThumbnailUrl, patchListing } from "../api/listings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { StatusTag } from "../components/StatusTag";
@@ -141,7 +141,7 @@ const NO_SUMMARIES = new Map<string, ListingSummary>();
 
 /** Every listing's summary by name; none when the read fails. */
 const loadSummaries = () =>
-  listListings()
+  dataOf(client.GET("/api/listings"))
     .then((all) => new Map(all.map((summary) => [summary.name, summary])))
     .catch(() => NO_SUMMARIES);
 

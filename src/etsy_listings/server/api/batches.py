@@ -45,7 +45,6 @@ from etsy_listings.server.api.schemas import (
     WorkflowStep,
     from_object,
 )
-from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(tags=["batches"])
 
@@ -203,14 +202,6 @@ def cancel_staging(request: Request, session_id: str) -> Response:
         app_state.workspace(request), app_state.services(request).staging_store, session_id
     )
     return Response(status_code=204)
-
-
-@router.get("/api/staging/{session_id}/rows/{row}/thumbnail")
-def staging_row_thumbnail(request: Request, session_id: str, row: str) -> Response:
-    path = batch_staging.staged_upload(
-        app_state.workspace(request), app_state.services(request).staging_store, session_id, row
-    )
-    return thumbnail_response(path)
 
 
 @router.post(
@@ -371,17 +362,6 @@ def set_reviewed(request: Request, batch_id: str, row: str, body: ReviewedReques
         reviewed=body.reviewed,
     )
     return _batch_detail(request, batch)
-
-
-@router.get("/api/batches/{batch_id}/rows/{row}/thumbnail")
-def batch_row_thumbnail(request: Request, batch_id: str, row: str) -> Response:
-    """A row that was never created has no listing design to show, so the
-    summary shows the upload it was made from, kept beside the batch for
-    Retry."""
-    path = batch_workflow.batch_row_upload(
-        app_state.workspace(request), app_state.services(request).batch_store, batch_id, row
-    )
-    return thumbnail_response(path)
 
 
 @router.get("/api/listings/{name}/batch", response_model=ListingBatch | None)

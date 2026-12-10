@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.workspace_files import read_workspace_yaml
+from tests.support.browser import listing_yaml, open_listing, wait_for_listing
 
 pytestmark = pytest.mark.browser
 
@@ -32,42 +32,16 @@ def _image(colour: str) -> dict[str, str]:
     return {"template": "flat-lay-01", "colour": colour}
 
 
-def _listing_on_disk(workspace_root: Path) -> dict[str, object]:
-    path = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    document: dict[str, object] = read_workspace_yaml(path)
-    return document
-
-
-def _wait_for_media(page, workspace_root: Path, expected: list[object]) -> None:
-    """Poll the file, not the page: "Autosaved" already reads true during the
-    debounce before the save is sent (see `test_listings_browser.py`).
-
-    On Windows a read that lands while autosave's atomic replace swaps the
-    file in is refused with PermissionError; that is "not saved yet", so the
-    poll tries again rather than failing."""
-    for _ in range(100):
-        try:
-            if _listing_on_disk(workspace_root)["media"] == expected:
-                return
-        except PermissionError:
-            pass
-        page.wait_for_timeout(100)
-    raise AssertionError(
-        f"media: never reached {expected}: {_listing_on_disk(workspace_root)['media']}"
-    )
-
-
-def test_add_two_videos_drag_the_second_and_autosave_the_gallery(
+def test_add_two_videos_drag_one_remove_the_featured_and_autosave_the_gallery(
     page,
     workspace_root: Path,
 ) -> None:
+    before = listing_yaml(workspace_root)
     (workspace_root / "common-media").mkdir()
     shutil.copy(VIDEOS / "valid-3s-512.mp4", workspace_root / SHARED)
     shutil.copy(VIDEOS / "valid-3s-512.mp4", workspace_root / "listings" / "take-a-hike" / OWN[2:])
 
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    page.locator(".tabs .line-tab", has_text="Images").click()
+    open_listing(page, tab="Images")
     page.get_by_role("tab", name="Files", exact=True).click()
 
     # The first video lands at position 2, where Etsy pins the featured one.
@@ -96,29 +70,13 @@ def test_add_two_videos_drag_the_second_and_autosave_the_gallery(
     )
     assert width == FIXTURE_WIDTH
 
-
-def test_remove_featured_video_promotes_the_second(
-    page,
-    workspace_root: Path,
-) -> None:
-    before = _listing_on_disk(workspace_root)
-    (workspace_root / "common-media").mkdir()
-    shutil.copy(VIDEOS / "valid-3s-512.mp4", workspace_root / SHARED)
-    shutil.copy(VIDEOS / "valid-3s-512.mp4", workspace_root / "listings" / "take-a-hike" / OWN[2:])
-
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    page.locator(".tabs .line-tab", has_text="Images").click()
-    page.get_by_role("tab", name="Files", exact=True).click()
-    page.get_by_role("button", name="size-guide.mp4").click()
-    page.get_by_role("button", name="how-it-fits.mp4").click()
-
-    black, blue_jean, ivory, moss = (_image(c) for c in ("black", "blue-jean", "ivory", "moss"))
-    _wait_for_media(page, workspace_root, [black, SHARED, blue_jean, ivory, moss, OWN])
-
+    # Removing the featured video promotes the other one to position 2.
     page.get_by_role("button", name="Remove size-guide", exact=True).click()
-
     expected_media = [black, OWN, blue_jean, ivory, moss]
     _wait_for_media(page, workspace_root, expected_media)
-    assert "Featured · shown 2nd" in (page.locator(".rtile").nth(1).text_content() or "")
-    assert _listing_on_disk(workspace_root) == {**before, "media": expected_media}
+    assert "Featured · shown 2nd" in (reel.nth(1).text_content() or "")
+    assert listing_yaml(workspace_root) == {**before, "media": expected_media}
+
+
+def _wait_for_media(page, workspace_root: Path, expected: list[object]) -> None:
+    wait_for_listing(page, workspace_root, lambda listing: listing["media"] == expected)

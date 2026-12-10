@@ -38,7 +38,9 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_follow_up_message
 from tests.support.follow_ups import FollowUps
-from tests.support.orders import custom_order_to_review, send_proof, ship_custom_order
+from tests.support.orders import (
+    advance_to,
+)
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -65,13 +67,13 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
     store = OrderStore(workspace)
-    custom_order_to_review(store, RECEIPT, at=ORDERED, model=MODEL, buyer=buyer)
+    advance_to(store, RECEIPT, "awaiting_review", at=ORDERED, model=MODEL, buyer=buyer)
     return store
 
 
 def _ship(workspace: Workspace, store: OrderStore) -> None:
-    send_proof(store, RECEIPT, at=ORDERED)
-    ship_custom_order(store, RECEIPT, at=NOW - timedelta(days=5))
+    advance_to(store, RECEIPT, "proof_sent", at=ORDERED)
+    advance_to(store, RECEIPT, "shipped", at=NOW - timedelta(days=5))
 
 
 def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:

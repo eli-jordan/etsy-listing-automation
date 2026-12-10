@@ -3,7 +3,7 @@ follow-up messages as its phase says (order follow-ups spec, *Orders page*)."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request
@@ -19,6 +19,7 @@ from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.receipts.shown import FollowUpView, ReceiptShown
 from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.browser_extension import capture_alert
+from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import CustomPart, Status
@@ -79,8 +80,8 @@ class OrderRow(BaseModel):
     action: NextAction | None = None
     """The Next card's action, when the row offers one."""
     photo: str | None
-    """A custom order's picture under ``/images/``: the photo check's crop once there is one,
-    else the buyer's first photo."""
+    """A custom order's picture, its path under ``/api/files/orders/<receipt>/``: the photo
+    check's crop once there is one, else the buyer's first photo."""
     design: str | None
     """A regular order's workspace listing, whose design is its picture."""
     listing_image_url: str | None = None
@@ -113,7 +114,7 @@ def list_orders(request: Request) -> OrderList:
     synced = sync_state(workspace)
     rows = [
         _row(workspace, shown, synced.listing_images)
-        for shown in receipts.listed(workspace, now=_now())
+        for shown in receipts.listed(workspace, now=utc_now())
     ]
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
@@ -232,7 +233,3 @@ def _synced_at(request: Request, follow_ups_synced: datetime | None) -> datetime
     """The later of the two syncs that read Etsy's orders."""
     stamps = [app_state.services(request).scheduler.last_completed(RECEIPTS_JOB), follow_ups_synced]
     return max((s for s in stamps if s is not None), default=None)
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)

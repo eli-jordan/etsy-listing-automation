@@ -9,35 +9,26 @@ from typing import Any
 
 import pytest
 
-from tests.support.workspace_files import read_workspace_yaml
+from tests.support.browser import editor_tab, origin, wait_for_listing
 
 pytestmark = pytest.mark.browser
 
-
-def _custom_block(workspace_root: Path, name: str) -> dict[str, Any]:
-    path = workspace_root / "listings" / name / "listing.yaml"
-    if not path.is_file():
-        return {}
-    block: dict[str, Any] = read_workspace_yaml(path).get("custom") or {}
-    return block
+LISTING = "pet-portrait-tee"
 
 
-def _wait_for_custom(page, workspace_root: Path, name: str, done) -> dict[str, Any]:
-    """Poll `listing.yaml` until its `custom:` block passes ``done``: autosave waits out its
-    debounce before it writes, so the file, not the page, says when an edit landed."""
-    block: dict[str, Any] = {}
-    for _ in range(100):
-        block = _custom_block(workspace_root, name)
-        if done(block):
-            return block
-        page.wait_for_timeout(100)
-    raise AssertionError(f"{name}/listing.yaml never got there: {block}")
+def _wait_for_custom(page, workspace_root: Path, done) -> dict[str, Any]:
+    """`listing.yaml`'s `custom:` block once it passes ``done``."""
+    listing = wait_for_listing(
+        page, workspace_root, lambda listing: done(listing.get("custom") or {}), LISTING
+    )
+    custom: dict[str, Any] = listing["custom"]
+    return custom
 
 
 def test_a_custom_listing_from_the_switch_saves_its_questions_and_proofs(
-    page, calibrator_server: str, workspace_root: Path
+    page, workspace_root: Path
 ) -> None:
-    page.goto(f"{calibrator_server}/listings")
+    page.goto(f"{origin(page)}/listings")
     page.get_by_role("button", name="+ New listing").click()
 
     page.get_by_label("Listing name").fill("pet-portrait-tee")
@@ -45,13 +36,15 @@ def test_a_custom_listing_from_the_switch_saves_its_questions_and_proofs(
     page.wait_for_url("**/listings/pet-portrait-tee")
     switch = page.get_by_role("radiogroup", name="Where the design comes from")
     switch.get_by_role("radio", name="Designed per order").click()
-    _wait_for_custom(
-        page, workspace_root, "pet-portrait-tee", lambda block: bool(block.get("proofs"))
+    listing = wait_for_listing(
+        page,
+        workspace_root,
+        lambda listing: bool((listing.get("custom") or {}).get("proofs")),
+        LISTING,
     )
-    listing = workspace_root / "listings" / "pet-portrait-tee" / "listing.yaml"
-    assert read_workspace_yaml(listing)["kind"] == "custom"
+    assert listing["kind"] == "custom"
 
-    page.locator(".tabs .line-tab", has_text="Customisation").click()
+    editor_tab(page, "Customisation").click()
     page.get_by_role("button", name="Add question").click()
     page.get_by_label("Question the buyer sees").fill("Upload a clear photo of your pet")
     page.get_by_label("Fills").fill("subject")
@@ -61,7 +54,6 @@ def test_a_custom_listing_from_the_switch_saves_its_questions_and_proofs(
     custom = _wait_for_custom(
         page,
         workspace_root,
-        "pet-portrait-tee",
         lambda block: len(block.get("questions", [])) == 1 and len(block.get("proofs", [])) == 3,
     )
     assert custom["questions"][0]["type"] == "photo"

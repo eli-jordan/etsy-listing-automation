@@ -83,6 +83,7 @@ class ListingAiInputs:
             garment=GarmentContext(brand=snapshot.garment_brand, model=snapshot.garment_model),
             design_image=viewable,
             custom=design.custom,
+            listing=self._name,
         )
         return PreparedSeo(request, snapshot)
 

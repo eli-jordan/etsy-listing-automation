@@ -50,7 +50,7 @@ describe("uploadStyleReference", () => {
 describe("styleReferenceUrl", () => {
   it("names the listing and changes with the ref, so a replaced file reloads", () => {
     expect(styleReferenceUrl("pet tee", "./style-reference.png")).toBe(
-      "/api/listings/pet%20tee/style-reference?ref=.%2Fstyle-reference.png",
+      "/api/files/style-references/pet%20tee/.%2Fstyle-reference.png",
     );
   });
 });

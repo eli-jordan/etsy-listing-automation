@@ -154,7 +154,7 @@ export function AiWorkflowIndicator({
                 />
               )}
               <span
-                className={`aiflow__node aiflow__node--${step.state}`}
+                className={`aiflow__node aiflow__node--${step.state} phone:after:absolute phone:after:inset-[-12px_-8px] phone:after:content-['']`}
                 tabIndex={0}
                 aria-describedby={tipId}
                 aria-label={`${meta.name}: ${STATE_WORD[step.state]}`}

@@ -354,7 +354,7 @@ describe("MediaLocator's file list", () => {
     ]);
     expect(group(/This template/).querySelector("img")).toHaveAttribute(
       "src",
-      "/api/listing-templates/tee/media-files/assets/shots/back.png/thumbnail",
+      "/api/files/listing-templates/tee/assets%2Fshots%2Fback.png?thumbnail=1",
     );
   });
 
@@ -392,8 +392,8 @@ describe("MediaLocator's file list", () => {
     locator();
 
     for (const [name, src] of [
-      ["shots/back.png", "/api/listings/take-a-hike/media-files/shots/back.png/thumbnail"],
-      ["size-guide.png", "/api/common-media/size-guide.png/thumbnail"],
+      ["shots/back.png", "/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1"],
+      ["size-guide.png", "/api/files/common-media/shop/size-guide.png?thumbnail=1"],
     ] as const) {
       expect(screen.getByRole("button", { name }).querySelector("img")).toHaveAttribute("src", src);
     }
@@ -446,10 +446,7 @@ describe("MediaLocator's video rows", () => {
     locator();
 
     const clip = video("close-up.mp4");
-    expect(clip).toHaveAttribute(
-      "src",
-      "/api/listings/take-a-hike/media-files/close-up.mp4/file#t=0.5",
-    );
+    expect(clip).toHaveAttribute("src", "/api/files/listings/take-a-hike/close-up.mp4#t=0.5");
     expect(clip).toHaveAttribute("preload", "metadata");
     expect(clip.muted).toBe(true);
     expect(screen.getByRole("button", { name: "close-up.mp4" }).querySelector("img")).toBeNull();

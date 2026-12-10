@@ -1,0 +1,45 @@
+{
+  "listing_id": 1406100023,
+  "user_id": 1,
+  "shop_id": 20025200,
+  "title": "Blue Ridge Mountains Sweatshirt, Father&#39;s Day Gift",
+  "description": "Celebrate Dad&#39;s trail days.\n\nPrinted to order.",
+  "state": "active",
+  "original_creation_timestamp": 1675076729,
+  "creation_timestamp": 1716000000,
+  "url": "https://www.etsy.com/listing/1406100023/blue-ridge-mountains-sweatshirt",
+  "num_favorers": 6,
+  "views": 462,
+  "tags": [
+    "hiking shirt",
+    "retro sunset",
+    "dad&#39;s gift"
+  ],
+  "price": {
+    "amount": 3499,
+    "divisor": 100,
+    "currency_code": "USD"
+  },
+  "shop": {
+    "shop_id": 20025200,
+    "shop_name": "SoulangeDesigns",
+    "transaction_sold_count": 5243,
+    "review_average": 4.92,
+    "review_count": 1852,
+    "currency_code": "USD"
+  },
+  "images": [
+    {
+      "listing_image_id": 3908130649,
+      "rank": 1,
+      "url_75x75": "https://i.etsystatic.com/il_75x75.3908130649.jpg",
+      "url_170x135": "https://i.etsystatic.com/il_170x135.3908130649.jpg",
+      "url_570xN": "https://i.etsystatic.com/il_570xN.3908130649.jpg"
+    },
+    {
+      "listing_image_id": 3908130650,
+      "rank": 2,
+      "url_170x135": "https://i.etsystatic.com/il_170x135.3908130650.jpg"
+    }
+  ]
+}

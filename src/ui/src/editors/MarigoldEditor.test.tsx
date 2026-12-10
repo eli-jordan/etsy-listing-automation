@@ -215,7 +215,7 @@ describe("MarigoldEditor", () => {
     expect(screen.queryByText(/Main photo/)).not.toBeInTheDocument();
     expect(screen.getByAltText("Rendered preview")).toHaveAttribute(
       "src",
-      "/api/templates/tee/photo?colour=black",
+      "/api/files/templates/tee/black",
     );
     fireEvent.change(screen.getByRole("combobox", { name: "Colour" }), {
       target: { value: "white" },
@@ -230,7 +230,7 @@ describe("MarigoldEditor", () => {
     );
     expect(screen.getByAltText("Rendered preview")).toHaveAttribute(
       "src",
-      "/api/templates/tee/photo?colour=white",
+      "/api/files/templates/tee/white",
     );
     expect(view.config()).toEqual(config);
     expect(view.edits()).toEqual([]);

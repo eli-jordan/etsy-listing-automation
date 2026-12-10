@@ -202,9 +202,7 @@ export function ArtworkStrip({
       )}
 
       <div
-        className={
-          holding ? "design-strip__card design-strip__card--holding" : "design-strip__card"
-        }
+        className={`design-strip__card ${holding ? "design-strip__card--holding" : ""} phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center`}
         onDragEnter={(e) => hold.enter(e)}
         onDragLeave={() => hold.leave()}
         // A drop nobody takes, the browser opens as a page.
@@ -217,9 +215,7 @@ export function ArtworkStrip({
         }}
       >
         <div
-          className={
-            split ? "design-strip__slots design-strip__slots--split" : "design-strip__slots"
-          }
+          className={`design-strip__slots ${split ? "design-strip__slots--split phone:grid-cols-[minmax(0,1fr)] phone-landscape:grid-cols-[repeat(2,minmax(0,1fr))]" : ""} phone-landscape:flex-[1_1_360px] phone-landscape:min-w-0`}
         >
           {targets.map((target) => (
             <Slot
@@ -230,10 +226,10 @@ export function ArtworkStrip({
             />
           ))}
         </div>
-        <div className="design-strip__foot">
+        <div className="design-strip__foot phone:justify-start phone:p-[2px_6px_0] phone-landscape:flex-[0_1_auto] phone-landscape:p-[0_8px] phone-landscape:[border-top:none]">
           <button
             type="button"
-            className="design-strip__mode"
+            className="design-strip__mode phone:min-h-[36px] phone:text-left"
             onClick={() => {
               onOpen(null);
               if (split) link();
@@ -258,7 +254,7 @@ export function ArtworkStrip({
       {open !== null && (
         <div className="add-panel">
           <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
-          <div className="template-grid">
+          <div className="template-grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]">
             {library.slice(0, RECENT).map((d) => (
               <button
                 key={d.file}
@@ -275,7 +271,7 @@ export function ArtworkStrip({
               </button>
             ))}
           </div>
-          <div className="design-strip__panel-actions">
+          <div className="design-strip__panel-actions phone:[&_.btn-like]:min-h-[40px]">
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -386,7 +382,7 @@ function Slot({
   const artwork = file === null ? null : listingDesignThumbnailUrl(refName(file));
   const cls = [
     "design-row",
-    "design-row--slot",
+    "design-row--slot phone:gap-2 phone:p-[4px_8px_4px_4px]",
     neededButEmpty ? "design-row--missing" : "",
     open ? "design-row--open" : "",
     holding ? "design-row--target" : "",
@@ -428,7 +424,7 @@ function Slot({
         </div>
         <button
           type="button"
-          className="btn-link design-row__change text-xs"
+          className="btn-link design-row__change text-xs phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}

@@ -17,6 +17,11 @@ tell a turn that ended without ``etsy-listings design finish``. ``t3 thread`` ha
 command that interrupts or stops a thread (only ``list``, ``start``, ``send`` and
 ``show``), so a run stopped here leaves its turn to finish in T3 Code.
 
+AI SEO tasks wait on their turn instead: ``--output-schema <file> --wait --json`` prints
+``{"threadId", "runId", "status", "reply", "error", "output"}`` once the turn ends, with
+``output`` matching the schema, and exits 1 when the run fails and 2 when the agent waits for
+an answer (checked 2026-12-09). Stopping that wait kills the waiting ``t3``, not the turn.
+
 ``t3 project`` has only ``add``, ``remove`` and ``rename``: there is no list. ``thread
 start`` and ``thread list --project`` take a path inside a project, and ``thread list``
 exits 1 with :data:`NO_PROJECT_MESSAGE` when no project holds that path (checked
@@ -27,14 +32,18 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.host import CliHost, CommandHost
+from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.ai.process import CliProcessError, ProcessResult
 
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
 NO_PROJECT_MESSAGE: Final = "No T3 Code project matches"
@@ -71,6 +80,17 @@ class ThreadRun:
     link: str | None = None
     output: JsonValue = None
     error: str | None = None
+    reply: str | None = None
+    """A waited turn's last message, beside the ``output`` its schema asked for."""
+
+
+@dataclass(frozen=True)
+class Wait:
+    """How long a waited turn may run, and what stops waiting on it sooner."""
+
+    schema: Mapping[str, Any]
+    deadline: Deadline
+    cancel_event: threading.Event | None = None
 
 
 class T3Client:
@@ -101,6 +121,37 @@ class T3Client:
         argv = [executable, "thread", "send", thread_id, "-", "--json"]
         sent = self._sent(argv, message)
         return sent if isinstance(sent, ThreadRun) else ThreadRun("started", thread_id)
+
+    def start_and_wait(self, start: ThreadStart, wait: Wait) -> ThreadRun:
+        """Start a thread and wait for its first turn's schema-shaped output."""
+        executable = self._host.which(self._command)
+        if executable is None:
+            return ThreadRun("not_running", error=_NOT_INSTALLED)
+        return self._waited(_argv(executable, start), start.brief, wait)
+
+    def send_and_wait(self, thread_id: str, message: str, wait: Wait) -> ThreadRun:
+        """Send the thread its next turn and wait for that turn's schema-shaped output."""
+        executable = self._host.which(self._command)
+        if executable is None:
+            return ThreadRun("not_running", error=_NOT_INSTALLED)
+        return self._waited([executable, "thread", "send", thread_id, "-", "--json"], message, wait)
+
+    def _waited(self, argv: list[str], message: str, wait: Wait) -> ThreadRun:
+        with tempfile.TemporaryDirectory(prefix="etsy-listings-t3-") as folder:
+            schema = Path(folder) / "schema.json"
+            schema.write_bytes(json.dumps(dict(wait.schema)).encode("utf-8"))
+            waiting = [*argv[:-1], "--output-schema", str(schema), "--wait", "--json"]
+            try:
+                result = self._host.run_managed(
+                    waiting,
+                    cwd=Path(folder),
+                    input_text=message,
+                    deadline=wait.deadline,
+                    cancel_event=wait.cancel_event,
+                )
+            except CliProcessError as exc:
+                return ThreadRun("failed", error=str(exc))
+        return _waited_run(result)
 
     def activity(self, thread_id: str) -> Activity:
         """Busy while a turn runs (``activeRunId`` set, or ``status`` ``running``), idle
@@ -216,6 +267,28 @@ def _argv(executable: str, start: ThreadStart) -> list[str]:
         for key, value in start.options.items():
             argv += ["--option", f"{key}={value}"]
     return [*argv, "--json"]
+
+
+def _waited_run(result: ProcessResult) -> ThreadRun:
+    if result.cancelled:
+        return ThreadRun("cancelled")
+    if result.timed_out:
+        return ThreadRun("timed_out")
+    said = result.stderr or result.stdout
+    if NOT_RUNNING_MESSAGE in result.stderr or NOT_RUNNING_MESSAGE in result.stdout:
+        return ThreadRun("not_running", error=_last_line(said))
+    payload = _payload(result.stdout)
+    thread = _text(payload, "threadId")
+    if result.returncode == 0:
+        reply = _text(payload, "reply")
+        return ThreadRun("completed", thread, output=payload.get("output"), reply=reply)
+    said_why = _text(payload, "error") or _text(payload, "reply") if payload else _last_line(said)
+    error = said_why or f"t3 exited {result.returncode}"
+    return ThreadRun("asking" if result.returncode == _ASKING else "failed", thread, error=error)
+
+
+_ASKING: Final = 2
+"""``--wait``'s exit status when the agent stopped to ask a question."""
 
 
 def _payload(stdout: str) -> dict[str, JsonValue]:

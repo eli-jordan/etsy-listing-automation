@@ -145,18 +145,3 @@ def _keep(
     if len(kept) != len(items):
         config.hook.pytest_deselected(items=[i for i in items if not wanted(i)])
         items[:] = kept
-
-
-@pytest.fixture(autouse=True)
-def advisory_models_in_host_tests(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Host tests replace external discovery processes, leaving the owner's
-    lifecycle real. A server/browser test must never probe signed-in CLIs."""
-    if not {"server", "browser"}.intersection(request.path.parts):
-        return
-    from tests.support.ai_processes import ModelCli
-
-    # Process-wide on purpose: every app a host test builds constructs its own
-    # `ModelDiscovery()`, which reads this default when it is constructed.
-    monkeypatch.setattr("etsy_listings.core.ai.discovery.LOCAL_CLI_HOST", ModelCli().host)

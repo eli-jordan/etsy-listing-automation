@@ -162,8 +162,8 @@ export function VariantsTab({
   const ownable = printsOwnArtwork && canHaveOwnDesign(detail.design);
 
   return (
-    <div className="layout--variants">
-      <fieldset>
+    <div className="layout--variants phone:grid-cols-[minmax(0,1fr)] phone:gap-3 phone-landscape:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone-landscape:[align-items:start]">
+      <fieldset className="phone-landscape:row-[1] phone-landscape:col-[2]">
         <legend>Variants</legend>
 
         <div className="field">
@@ -211,7 +211,7 @@ export function VariantsTab({
           </div>
 
           {hasShades && (
-            <div className="shade-picker">
+            <div className="shade-picker phone:[&_.btn]:min-h-[36px]">
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -236,7 +236,7 @@ export function VariantsTab({
             const file = resolvedFile(detail.design, colour, tones);
             const own = (detail.design[colour] ?? null) !== null;
             const rowClass = [
-              "color-row",
+              "color-row phone:min-h-[46px] phone:py-[4px]",
               colour === shown ? "color-row--selected" : "",
               enabled ? "" : "color-row--off",
             ]
@@ -266,7 +266,7 @@ export function VariantsTab({
                   <button
                     type="button"
                     className={[
-                      "color-row__chip",
+                      "color-row__chip phone:size-[34px]",
                       own ? "color-row__chip--own" : "",
                       file === null ? "color-row__chip--empty" : "",
                     ]
@@ -307,8 +307,8 @@ export function VariantsTab({
         </div>
       </fieldset>
 
-      <div className="variants-preview">
-        <div className="preview-stage preview-stage--large">
+      <div className="variants-preview phone:contents phone-landscape:flex phone-landscape:row-[1] phone-landscape:col-[1] phone-landscape:sticky phone-landscape:top-(--editor-under-tabs) phone-landscape:max-h-[calc(100dvh-var(--editor-under-tabs)-var(--space-2))] phone-landscape:overflow-y-auto phone-landscape:overscroll-contain">
+        <div className="preview-stage preview-stage--large phone:sticky phone:top-(--editor-under-tabs) phone:z-5 phone:-order-1 phone:h-[190px] phone:min-h-0 phone:p-[4px] phone:[&_img]:max-w-full phone:[&_img]:max-h-full! phone:[&_img]:object-contain phone-landscape:static phone-landscape:flex-[0_1_auto] phone-landscape:h-[320px] phone-landscape:min-h-[140px]">
           <Stage
             listing={detail.name}
             template={template}
@@ -330,12 +330,12 @@ export function VariantsTab({
             onUseAutomatic={() => onUpdate({ design: automatic(detail.design, shown) })}
           />
         )}
-        <p className="variants-preview__hint">
+        <p className="variants-preview__hint phone:-order-1 phone:-mt-2 phone-landscape:hidden">
           {phone
             ? "Tap a colour to preview it — helps judge whether it suits the design."
             : "Click a colour to preview it — helps judge whether it suits the design."}
         </p>
-        <p role="status" className="app__status">
+        <p role="status" className="app__status phone-landscape:empty:hidden">
           {status}
         </p>
       </div>

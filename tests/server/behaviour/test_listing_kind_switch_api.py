@@ -7,16 +7,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, a_lock, edit_listing
-from tests.support.clients import FakeClients
 from tests.support.workspace_files import read_workspace_yaml
 
 URL = f"/api/listings/{FIXTURE_LISTING}"
@@ -27,12 +22,6 @@ CUSTOM: dict[str, Any] = {
     ],
     "proofs": [{"model": "gpt-image-2"}],
 }
-
-
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    workspace = Workspace.discover(root_override=workspace_root)
-    return TestClient(create_app(workspace, clients=fake_clients.factories()))
 
 
 def _written(root: Path) -> dict[str, Any]:
@@ -76,18 +65,8 @@ def test_a_draft_that_kept_its_custom_block_has_no_customisation_issue(
 
     body = client.post("/api/listing-draft", json={"document": document}).json()
 
-    assert body["kind"] == "stock"
+    assert (body["kind"], body["kind_locked"]) == ("stock", False)
     assert [i for i in body["issues"] if i["tab"] == "customisation"] == []
-
-
-def test_a_listing_never_deployed_can_switch(client: TestClient) -> None:
-    body = client.get(URL).json()
-
-    assert (body["kind_locked"], body["kind_lock_reason"]) == (False, None)
-
-
-def test_the_unsaved_draft_can_switch(client: TestClient) -> None:
-    assert client.get("/api/listing-draft").json()["kind_locked"] is False
 
 
 def _deployed(root: Path, **lock: Any) -> None:
@@ -95,29 +74,11 @@ def _deployed(root: Path, **lock: Any) -> None:
 
 
 def test_a_stock_deploy_locks_one_design_file(client: TestClient, workspace_root: Path) -> None:
+    """Which deploys lock which kind is core's (``test_custom_listing_deploy.py``)."""
+    assert client.get(URL).json()["kind_locked"] is False
     _deployed(workspace_root, remote={PRODUCT_ID_KEY: "p-1"})
 
     body = client.get(URL).json()
 
     assert body["kind_locked"] is True
     assert "Make a new listing to design per order" in body["kind_lock_reason"]
-
-
-def test_a_custom_deploy_locks_designed_per_order(client: TestClient, workspace_root: Path) -> None:
-    edit_listing(workspace_root, kind="custom", custom=CUSTOM)
-    _deployed(workspace_root, applied={EtsyDraftStage.name: {}})
-
-    body = client.get(URL).json()
-
-    assert body["kind_locked"] is True
-    assert "Make a new listing for one design file" in body["kind_lock_reason"]
-
-
-def test_a_listing_switched_off_its_deployed_kind_can_switch_back(
-    client: TestClient, workspace_root: Path
-) -> None:
-    """The deploy refuses it (``kind_switch_refused``), so the switch stays open to undo."""
-    edit_listing(workspace_root, kind="custom", custom=CUSTOM)
-    _deployed(workspace_root, remote={PRODUCT_ID_KEY: "p-1"})
-
-    assert client.get(URL).json()["kind_locked"] is False

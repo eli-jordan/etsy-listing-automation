@@ -1,5 +1,5 @@
 // The buyer simulator's calls to the server it is served by.
-import { api, detailMessage, formBody } from "../api/client";
+import { client, dataOf, formBody } from "../api/client";
 import type { components } from "../api/schema";
 
 export type Overview = components["schemas"]["SimulatorOverview"];
@@ -13,56 +13,40 @@ export type OrderControls = components["schemas"]["SimOrderControls"];
 export type OrderAction = components["schemas"]["SimAction"]["action"];
 export type Sender = Message["sender"];
 
-function failure(error: unknown, fallback: string): Error {
-  return new Error(detailMessage(error, fallback));
+const receiptPath = (receipt: number) => ({ params: { path: { receipt } } });
+
+export function getOverview(): Promise<Overview> {
+  return dataOf(client.GET("/api/simulator"));
 }
 
-export async function getOverview(): Promise<Overview> {
-  const { data, error } = await api.GET("/api/simulator");
-  if (data) return data;
-  throw failure(error, "The simulator didn't answer. Is it still running?");
+export function getConversation(receipt: number): Promise<Conversation> {
+  return dataOf(client.GET("/api/simulator/conversations/{receipt}", receiptPath(receipt)));
 }
 
-export async function getConversation(receipt: number): Promise<Conversation> {
-  const { data, error } = await api.GET("/api/simulator/conversations/{receipt}", {
-    params: { path: { receipt } },
-  });
-  if (data) return data;
-  throw failure(error, "Couldn't load the conversation");
+export function getListings(): Promise<Listing[]> {
+  return dataOf(client.GET("/api/simulator/listings"));
 }
 
-export async function getListings(): Promise<Listing[]> {
-  const { data, error } = await api.GET("/api/simulator/listings");
-  if (data) return data;
-  throw failure(error, "Couldn't load the listings");
-}
-
-export async function sendMessage(receipt: number, sender: Sender, text: string, files: File[]) {
+export function sendMessage(receipt: number, sender: Sender, text: string, files: File[]) {
   const form = new FormData();
   form.append("sender", sender);
   form.append("text", text);
   for (const file of files) form.append("files", file);
-  const { data, error } = await api.POST("/api/simulator/conversations/{receipt}/messages", {
-    params: { path: { receipt } },
-    body: formBody(form),
-  });
-  if (data) return data;
-  throw failure(error, "The message wasn't sent");
+  return dataOf(
+    client.POST("/api/simulator/conversations/{receipt}/messages", {
+      ...receiptPath(receipt),
+      body: formBody(form),
+    }),
+  );
 }
 
 export async function markConversations(receipts: number[], unread: boolean): Promise<void> {
-  const { error, response } = await api.POST("/api/simulator/conversations/mark", {
-    body: { receipts, unread },
-  });
-  if (!response.ok) throw failure(error, "Couldn't mark the conversations");
+  await client.POST("/api/simulator/conversations/mark", { body: { receipts, unread } });
 }
 
-export async function skipDeadline(receipt: number) {
-  const { data, error } = await api.POST("/api/simulator/conversations/{receipt}/skip-deadline", {
-    params: { path: { receipt } },
-  });
-  if (data) return data;
-  throw failure(error, "Couldn't skip the deadline");
+export function skipDeadline(receipt: number) {
+  const route = "/api/simulator/conversations/{receipt}/skip-deadline";
+  return dataOf(client.POST(route, receiptPath(receipt)));
 }
 
 export interface PurchaseForm {
@@ -77,7 +61,7 @@ export interface PurchaseForm {
   skipDesign: boolean;
 }
 
-export async function purchase(form: PurchaseForm) {
+export function purchase(form: PurchaseForm) {
   const body = new FormData();
   body.append("listing", form.listing);
   body.append("buyer", form.buyer);
@@ -91,28 +75,22 @@ export async function purchase(form: PurchaseForm) {
     body.append("photo_question", form.photo.question);
     body.append("photo", form.photo.file);
   }
-  const { data, error } = await api.POST("/api/simulator/purchases", { body: formBody(body) });
-  if (data) return data;
-  throw failure(error, "The purchase didn't go through");
+  return dataOf(client.POST("/api/simulator/purchases", { body: formBody(body) }));
 }
 
-export async function getControls(receipt: number): Promise<OrderControls> {
-  const { data, error } = await api.GET("/api/simulator/orders/{receipt}", {
-    params: { path: { receipt } },
-  });
-  if (data) return data;
-  throw failure(error, "Couldn't load the order's controls");
+export function getControls(receipt: number): Promise<OrderControls> {
+  return dataOf(client.GET("/api/simulator/orders/{receipt}", receiptPath(receipt)));
 }
 
-export async function act(
+export function act(
   receipt: number,
   action: OrderAction,
   review?: { rating: number; text: string },
 ) {
-  const { data, error } = await api.POST("/api/simulator/orders/{receipt}/{action}", {
-    params: { path: { receipt, action } },
-    body: review ?? null,
-  });
-  if (data) return data;
-  throw failure(error, "That didn't work");
+  return dataOf(
+    client.POST("/api/simulator/orders/{receipt}/{action}", {
+      params: { path: { receipt, action } },
+      body: review ?? null,
+    }),
+  );
 }

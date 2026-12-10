@@ -1,4 +1,4 @@
-import { listPricingPlans } from "../../api/listings";
+import { client, dataOf } from "../../api/client";
 import { useIsPhone } from "../../phone/usePhone";
 import { useData } from "../../shell/query";
 import type { ListingDetail, PricingPlanSummary } from "../../types";
@@ -22,7 +22,12 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
   const plans =
     useData({
       queryKey: ["pricing-plans", detail.garment_profile],
-      queryFn: () => listPricingPlans(detail.garment_profile).catch(() => NO_PLANS),
+      queryFn: () =>
+        dataOf(
+          client.GET("/api/pricing-plans", {
+            params: { query: { garment_profile: detail.garment_profile } },
+          }),
+        ).catch(() => NO_PLANS),
     }).data ?? NO_PLANS;
   const phone = useIsPhone();
 

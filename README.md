@@ -255,7 +255,7 @@ a workspace whose `.env` carries the credentials:
 
 ```bash
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e
-E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py   # with signed-in Codex/Claude
+E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py   # through T3 Code
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_phase3_publish_e2e.py::test_the_full_cycle_from_nothing_to_a_media_complete_draft   # the Phase 3 journey alone
 E2E_REAL_T3=1 env -u ETSY_LISTINGS_ROOT uv run pytest -m e2e -s tests/e2e/test_custom_design_real_t3_e2e.py   # a custom order's design runs through real T3 Code (local only)
 gh workflow run e2e --ref <branch> -f k=test_custom_deploy_e2e   # one part of the layer on GitHub

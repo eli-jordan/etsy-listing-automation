@@ -35,10 +35,10 @@ describe("addresses", () => {
     expect(orderEventsUrl(4270811257)).toBe("/api/orders/4270811257/events");
   });
 
-  it("names a picture by its path in the order folder, each segment escaped", () => {
-    expect(orderImageUrl(1, "photo/crop.png")).toBe("/api/orders/1/images/photo/crop.png/file");
+  it("names a picture by its path in the order folder", () => {
+    expect(orderImageUrl(1, "photo/crop.png")).toBe("/api/files/orders/1/photo%2Fcrop.png");
     expect(orderImageUrl(1, "versions/v 2.png", "thumbnail")).toBe(
-      "/api/orders/1/images/versions/v%202.png/thumbnail",
+      "/api/files/orders/1/versions%2Fv%202.png?thumbnail=1",
     );
   });
 });

@@ -96,7 +96,9 @@ class _Run[Result]:
                     self.task,
                     step,
                     repair=RepairContext(
-                        prior_raw_output=raw.raw_output, reasons=first_error.reasons
+                        prior_raw_output=raw.raw_output,
+                        reasons=first_error.reasons,
+                        thread_id=raw.thread_id,
                     ),
                     cancel_event=self.cancel_event,
                 )

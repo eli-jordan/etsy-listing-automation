@@ -240,7 +240,7 @@ class ListingSummary(ApiModel):
     garment_profile: str
     design: str | None
     """The representative artwork's name, as
-    `GET /api/listing-designs/{name}/thumbnail` takes it: the first non-null
+    `GET /api/files/designs/shop/{name}` takes it: the first non-null
     of ``default``, ``on-light``, ``on-dark``, never a colour's own design.
     ``None`` with no base file chosen."""
     colour_count: int
@@ -1058,20 +1058,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
     notifications: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class BackupRefusal(ApiModel):
-    """Set-up's, create's and connect's refusals."""
-
-    kind: Literal["stale", "conflict", "invalid"]
-    """As a settings save's, plus ``conflict`` (409): a folder that holds
-    files or a repository's copy."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-    connect_from: str | None = None
-    """Create refused because this destination holds a repository's copy:
-    connect it instead."""
 
 
 class TemplatePositionImpactRequest(ApiModel):

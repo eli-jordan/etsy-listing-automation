@@ -5,7 +5,14 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getShopConnections } from "../../api/shop";
+import {
+  getShop,
+  getShopConnections,
+  saveShop,
+  type ShopChanges,
+  type ShopSettings,
+} from "../../api/shop";
+import { type SettingsFile, useSettingsFile } from "../../hooks/useSettingsFile";
 import { errorMessage } from "../../errors";
 import { useBackupStatus } from "../../shell/backupStatus";
 import { useData } from "../../shell/query";
@@ -29,8 +36,20 @@ import { usePager } from "../../phone/usePager";
 import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
-import { useShopSettings } from "./useShopSettings";
 import { Alert } from "../../components/ui/Alert";
+
+const SHOP_FILE = {
+  key: ["admin-shop"],
+  // Resolved at call time, so a reload reads whatever `getShop` is then.
+  load: () => getShop(),
+  send: (revision: string, changes: ShopChanges) =>
+    saveShop(revision, changes).then((outcome) =>
+      outcome.kind === "saved" ? { kind: "saved" as const, file: outcome.shop } : outcome,
+    ),
+  readFailed: "could not read shop.yaml",
+  saveFailed: "could not save shop.yaml",
+  adoptSaved: true,
+} satisfies SettingsFile<ShopSettings, ShopChanges>;
 
 export function AdminPage() {
   const [params, setParams] = useSearchParams();
@@ -47,7 +66,7 @@ export function AdminPage() {
     ? errorMessage(shops.error, "could not read the shops")
     : null;
   const currencyButton = useRef<HTMLButtonElement>(null);
-  const settings = useShopSettings();
+  const settings = useSettingsFile(SHOP_FILE);
   const lookups = useShopLookups();
   const isPhone = useIsPhone();
   const content = useRef<HTMLDivElement>(null);
@@ -85,7 +104,7 @@ export function AdminPage() {
     currencyWasOpen.current = currencyOpen;
   }, [currencyOpen]);
 
-  const { shop, save } = settings;
+  const { file: shop, save } = settings;
   const changeCurrency = async (code: string) => {
     const outcome = await save({ currency: code }, { retain: false });
     if (outcome?.kind === "refused") return outcome.fieldErrors.currency ?? outcome.message;
@@ -94,7 +113,7 @@ export function AdminPage() {
   };
 
   return (
-    <div className="adm-page" onClick={onRootClick}>
+    <div className="adm-page phone:[&_.page-head]:mb-2" onClick={onRootClick}>
       <PageHead
         title="Admin"
         meta="Changes save when you leave a field"
@@ -230,7 +249,11 @@ function PhoneSaveToast({
       </>
     );
   return (
-    <div className={quiet ? "adm-save-toast adm-save-toast--quiet" : "adm-save-toast"}>{body}</div>
+    <div
+      className={`adm-save-toast fixed rounded-md right-3 bottom-[calc(var(--phone-tabbar-h)+var(--space-3))] left-3 z-40 flex items-center gap-3 [&_.adm-save]:flex-1 [&_.adm-save]:min-w-0 [&_.adm-save]:text-md [&_.adm-save]:whitespace-normal [&_.btn]:flex-none [&_.btn]:min-h-[44px] phone-landscape:left-[calc(var(--phone-rail-w)+var(--space-3))] phone-landscape:right-[max(var(--space-3),env(safe-area-inset-right,0px))] phone-landscape:max-w-[600px] ${quiet ? "min-h-0 p-0 [border:0] [background:none] [box-shadow:none] pointer-events-none" : "min-h-[48px] p-[var(--space-2)_var(--space-2)_var(--space-2)_var(--space-4)] border border-divider bg-surface [box-shadow:0_8px_24px_rgb(40_30_20/0.18)]"}`}
+    >
+      {body}
+    </div>
   );
 }
 

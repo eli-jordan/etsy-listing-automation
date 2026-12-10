@@ -198,11 +198,7 @@ export function ReviewButton({
     <>
       <button
         type="button"
-        className={
-          member.reviewed
-            ? "btn btn-secondary review-btn review-btn--done"
-            : "btn btn-secondary review-btn"
-        }
+        className={`btn btn-secondary review-btn inline-flex items-center justify-center gap-[6px] whitespace-nowrap [&_svg]:flex-none [&_svg]:size-[18px] ${member.reviewed ? "text-accent-2-700" : ""}`}
         aria-label={label}
         aria-pressed={member.reviewed}
         title={reviewTitle(member)}
@@ -210,7 +206,7 @@ export function ReviewButton({
         onClick={() => review(!member.reviewed)}
       >
         <CheckCircleIcon weight={member.reviewed ? "fill" : "regular"} aria-hidden="true" />
-        <span className="review-btn__label">{label}</span>
+        <span className="phone-landscape:hidden">{label}</span>
       </button>
       {error && <HeadAlert>{error}</HeadAlert>}
     </>
