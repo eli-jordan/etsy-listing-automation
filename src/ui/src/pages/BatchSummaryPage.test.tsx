@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { type FakeRuns, fakeRuns } from "../test/runs";
 import { runSummary } from "../test/helpers";
 import { listingSummary, fakeListings } from "../test/listings";
-import { onPhone } from "../test/touch";
+import { onPhone, swipeCardOpen } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingDetail, ListingSummary, WorkflowStep } from "../types";
 import { BatchSummaryPage, POLL_MS } from "./BatchSummaryPage";
@@ -590,14 +590,92 @@ describe("BatchSummaryPage, adding designs", () => {
     );
   });
 
-  it("keeps Add designs on a phone, where the batch page is its only home", async () => {
+  it("keeps Add designs on a phone, in the pinned ⋯", async () => {
     onPhone();
     batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
     renderPage();
 
-    expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("link", { name: "Add designs" })).toHaveAttribute(
       "href",
       "/batches/b1/add",
     );
+  });
+});
+
+describe("BatchSummaryPage on a phone", () => {
+  beforeEach(() => onPhone());
+
+  async function loadedOnPhone(rows: BatchRow[], listings: ListingSummary[] = []) {
+    batches.getBatch.mockResolvedValue(batch(rows, { status: "in_review" }));
+    fakeListings().listListings.mockResolvedValue(listings);
+    renderPage();
+    return screen.findByRole("list", { name: "Listings in this batch" });
+  }
+
+  function cardFor(list: HTMLElement, name: string): HTMLElement {
+    const found = within(list).getByText(name).closest("li");
+    if (found === null) throw new Error(`no card ${name}`);
+    return found;
+  }
+
+  it("shows one card per listing with its review state, and no Created line", async () => {
+    const list = await loadedOnPhone(IN_REVIEW);
+
+    expect(within(cardFor(list, "night-hike-club")).getByText("Reviewed")).toBeInTheDocument();
+    expect(
+      within(cardFor(list, "after-rain-trail-2")).getByText("Needs review"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Created /)).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("approves a listing from its card's swipe", async () => {
+    batches.setReviewed.mockResolvedValue(batch(IN_REVIEW));
+    const list = await loadedOnPhone(IN_REVIEW);
+
+    swipeCardOpen(cardFor(list, "after-rain-trail-2"));
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() =>
+      expect(batches.setReviewed).toHaveBeenCalledWith("b1", "after-rain-trail-2", true),
+    );
+  });
+
+  it("asks before deleting a listing from its card's swipe", async () => {
+    const list = await loadedOnPhone(IN_REVIEW, [drafted("after-rain-trail-2")]);
+
+    swipeCardOpen(cardFor(list, "after-rain-trail-2"));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Delete/ }));
+
+    await waitFor(() =>
+      expect(fakeListings().deleteListing).toHaveBeenCalledWith("after-rain-trail-2"),
+    );
+  });
+
+  it("moves every listing to one shop section, showing Mixed while they differ", async () => {
+    fakeListings().listEtsySections.mockResolvedValue({
+      available: true,
+      sections: [
+        { id: 1, title: "Outdoors" },
+        { id: 2, title: "Valentine's Day" },
+      ],
+    });
+    batches.setSection.mockResolvedValue(batch(IN_REVIEW));
+    await loadedOnPhone(IN_REVIEW, [
+      drafted("night-hike-club", { section: "Outdoors" }),
+      drafted("after-rain-trail-2", { section: null }),
+    ]);
+
+    const picker = await screen.findByRole("combobox", {
+      name: "Shop section for every listing in this batch",
+    });
+    await waitFor(() => expect(picker).toHaveValue(" mixed"));
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+
+    fireEvent.change(picker, { target: { value: "Outdoors" } });
+    await waitFor(() => expect(batches.setSection).toHaveBeenCalledWith("b1", "Outdoors"));
   });
 });

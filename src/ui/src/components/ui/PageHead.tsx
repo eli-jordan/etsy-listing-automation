@@ -8,31 +8,39 @@ export type Crumb = { label: ReactNode; title?: string } & (
   { to: string } | { onClick: () => void }
 );
 
-/** The one back link: muted text that turns accent on hover. */
-export function BackLink({ crumb, className = "" }: { crumb: Crumb; className?: string }) {
+/** A page's way back on a phone: a clear glass capsule pinned top left over the page. */
+const PINNED =
+  "glass-press phone:fixed phone:top-(--phone-pin-top) phone:left-(--phone-pin-left) phone:z-[62] phone:m-0 phone:min-h-[36px] phone:rounded-pill phone:pr-[14px] phone:pl-3 phone:text-text phone:glass-clear";
+
+/** The one back link: muted text that turns accent on hover; `pinned` for the page's own. */
+export function BackLink({
+  crumb,
+  pinned = false,
+  className = "",
+}: {
+  crumb: Crumb;
+  pinned?: boolean;
+  className?: string;
+}) {
   const titled = crumb.title === undefined ? {} : { title: crumb.title };
+  const classes = `page-head__crumb ${pinned ? PINNED : ""} ${className}`;
   if ("to" in crumb) {
     return (
-      <Link className={`page-head__crumb ${className}`} to={crumb.to} {...titled}>
+      <Link className={classes} to={crumb.to} {...titled}>
         {crumb.label}
       </Link>
     );
   }
   return (
-    <button
-      type="button"
-      className={`page-head__crumb ${className}`}
-      onClick={crumb.onClick}
-      {...titled}
-    >
+    <button type="button" className={classes} onClick={crumb.onClick} {...titled}>
       {crumb.label}
     </button>
   );
 }
 
 /** The one page head: the trail back (oldest first), the title (a string becomes the h1), then
- * `badges`, `meta`, `after` and the `actions` at the end of the line. On a phone `more` goes in
- * the "⋯" sheet, titled `moreTitle`. */
+ * `badges`, `meta`, `after` and the `actions` at the end of the line. On a phone the nearest
+ * crumb is pinned top left, and `more` goes in the "⋯" menu pinned top right. */
 export function PageHead({
   crumbs = [],
   title,
@@ -59,12 +67,15 @@ export function PageHead({
   const isPhone = useIsPhone();
   return (
     <div className={`page-head ${className}`}>
-      {crumbs.map((crumb, at) => (
-        <Fragment key={at}>
-          <BackLink crumb={crumb} />
-          <span className="page-head__sep">/</span>
-        </Fragment>
-      ))}
+      {crumbs.map((crumb, at) => {
+        const nearest = at === crumbs.length - 1;
+        return (
+          <Fragment key={at}>
+            <BackLink crumb={crumb} pinned={nearest} className={nearest ? "" : "phone:hidden"} />
+            <span className="page-head__sep phone:hidden!">/</span>
+          </Fragment>
+        );
+      })}
       {typeof title === "string" ? <h1 className="page-head__title">{title}</h1> : title}
       {badges}
       {isPhone && more !== undefined && more !== null && more !== false && (

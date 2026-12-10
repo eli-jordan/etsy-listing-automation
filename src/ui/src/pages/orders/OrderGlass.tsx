@@ -1,0 +1,107 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { ChatCircleIcon } from "@phosphor-icons/react/dist/csr/ChatCircle";
+import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
+import type { ReactNode } from "react";
+import { useAppConfig } from "../../api/appConfig";
+import { isCustomOrder, type OrderPage } from "../../api/orders";
+import { HeadMore } from "../../components/ui/HeadMore";
+import { GlassDetail, PANEL } from "../../phone/GlassDetail";
+import { mockupOf, versionFile } from "./versionUrls";
+import { etsyConversationUrl, etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
+import { ItemPicture } from "./RegularOrder";
+
+const PHOTO = "size-full object-cover";
+const ART =
+  "max-h-[78%] max-w-[78%] object-contain [filter:drop-shadow(0_12px_24px_rgb(32_30_29/25%))]";
+const CHECKER =
+  "place-items-center pt-[env(safe-area-inset-top,0px)] [background:repeating-conic-gradient(var(--color-neutral-200)_0_25%,var(--color-neutral-100)_0_50%)_0_0/18px_18px]";
+
+/** The picture across the top: a regular order's item; a custom order's current proof on its
+ * mockup, or the bare design on a checkerboard before there's a mockup. */
+function hero(page: OrderPage): { picture: ReactNode; className: string } {
+  if (!isCustomOrder(page)) {
+    const item = page.follow_up.items[0];
+    if (!item) return { picture: null, className: "bg-surface" };
+    const picture = (
+      <ItemPicture
+        listing={item.listing}
+        variant={item.variant}
+        imageUrl={item.listing_image_url}
+        className={PHOTO}
+      />
+    );
+    return { picture, className: "bg-surface" };
+  }
+  const { order } = page.custom;
+  const current = order.versions.find((version) => version.id === order.current_version);
+  const mockup = current ? mockupOf(page, current) : null;
+  if (mockup) return { picture: <img className={PHOTO} src={mockup} alt="" />, className: "" };
+  if (!current) return { picture: null, className: "bg-surface" };
+  const picture = <img className={ART} src={versionFile(order, current)} alt="" />;
+  return { picture, className: CHECKER };
+}
+
+/** ⋯'s links out of the app: the order and its conversation on Etsy, the order on Printify. */
+function OrderLinks({ page }: { page: OrderPage }) {
+  const { simulator } = useAppConfig();
+  const thread = page.conversation_id ?? (simulator ? page.receipt : null);
+  const printify = isCustomOrder(page)
+    ? PRINTIFY_ORDERS_URL
+    : (page.follow_up.printify_approval_url ?? PRINTIFY_ORDERS_URL);
+  return (
+    <>
+      <a
+        className="btn-quiet action-link"
+        href={etsyOrderUrl(page.receipt)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <ArrowSquareOutIcon aria-hidden="true" /> Open order on Etsy
+      </a>
+      {thread !== null && thread !== undefined && (
+        <a
+          className="btn-quiet action-link"
+          href={etsyConversationUrl(thread)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <ChatCircleIcon aria-hidden="true" /> Open conversation on Etsy
+        </a>
+      )}
+      <a className="btn-quiet action-link" href={printify} target="_blank" rel="noreferrer">
+        <PackageIcon aria-hidden="true" /> Open order on Printify
+      </a>
+    </>
+  );
+}
+
+/** An order on a phone, upright or sideways: its picture under the pinned Back and ⋯, then a
+ * sheet with the head, the Next card, the order's parts and the timeline. */
+export function OrderGlass({
+  page,
+  top,
+  next,
+  left,
+  timeline,
+}: {
+  page: OrderPage;
+  top: ReactNode;
+  next: ReactNode;
+  left: ReactNode;
+  timeline: ReactNode;
+}) {
+  const { picture, className } = hero(page);
+  // A regular order's item is the hero already: its card keeps only the caption.
+  const parts = isCustomOrder(page) ? "" : "[&_figure>:first-child]:hidden";
+  return (
+    <GlassDetail hero={picture} heroClassName={className}>
+      <HeadMore title={`Order #${page.receipt}`}>
+        <OrderLinks page={page} />
+      </HeadMore>
+      <div className="flex flex-col gap-2">{top}</div>
+      <div className="ox-column flex flex-col gap-3">{next}</div>
+      <div className={`${PANEL} ox-column ${parts}`}>{left}</div>
+      <div className={PANEL}>{timeline}</div>
+    </GlassDetail>
+  );
+}

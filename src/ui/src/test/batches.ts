@@ -25,6 +25,8 @@ export interface FakeBatches {
   retryBatchRow: Mock<(id: string, row: string) => Answer<BatchDetail>>;
   /** `PUT /api/batches/{id}/rows/{row}/reviewed`. */
   setReviewed: Mock<(id: string, row: string, reviewed: boolean) => Answer<BatchDetail>>;
+  /** `PUT /api/batches/{id}/section`: every listing the batch made into one section. */
+  setSection: Mock<(id: string, section: string | null) => Answer<BatchDetail>>;
   /** `GET /api/listings/{name}/batch`: the listing's batch, `null` when it is in none. */
   getListingBatch: Mock<(name: string) => Answer<ListingBatch | null>>;
   /** `GET /api/staging/{id}`. */
@@ -55,6 +57,7 @@ export function fakeBatches(): FakeBatches {
     controlBatch: vi.fn(gone("batch")),
     retryBatchRow: vi.fn(gone("batch")),
     setReviewed: vi.fn(gone("batch")),
+    setSection: vi.fn(gone("batch")),
     getListingBatch: vi.fn(async () => null),
     getStaging: vi.fn(gone("staging")),
     patchStaging: vi.fn(gone("staging")),
@@ -86,6 +89,9 @@ export function fakeBatches(): FakeBatches {
         params.row ?? "",
         (body as { reviewed: boolean }).reviewed,
       ),
+    )
+    .on("PUT", "/api/batches/{batch_id}/section", ({ params, body }) =>
+      b.setSection(params.batch_id ?? "", (body as { section: string | null }).section),
     )
     .on("GET", "/api/listings/{name}/batch", ({ params }) => b.getListingBatch(params.name ?? ""))
     .on("GET", "/api/staging/{session_id}", ({ params }) => b.getStaging(params.session_id ?? ""))

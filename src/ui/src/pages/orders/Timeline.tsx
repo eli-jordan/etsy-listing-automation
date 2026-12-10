@@ -42,22 +42,14 @@ const ICON_KIND: Record<string, string> = {
 };
 const ICON_OTHER = "bg-neutral-200 text-base text-ink-muted";
 
-/** Where the timeline sits: the desktop's side panel, which stacks in a narrow window; the
- * phone's on its side, a fixed height beside the design; or the upright phone's drawer. */
-export type TimelinePlace = "desktop" | "phone" | "drawer";
+/** Where the timeline sits: the desktop's side panel (a fixed height once a narrow window
+ * stacks it), or a phone's page, at its full length. */
+export type TimelinePlace = "desktop" | "phone";
 
-const PLACE: Record<TimelinePlace, { bar: string; scroll: string }> = {
-  desktop: {
-    bar: "",
-    scroll:
-      "min-h-0 flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
-  },
-  phone: { bar: "", scroll: "min-h-0 flex-1 phone-landscape:h-[250px] phone-landscape:flex-none" },
-  drawer: {
-    bar: "pr-8",
-    // The browser checks touch-action only up to the scroll container.
-    scroll: "min-h-0 flex-1 [border-top:1px_solid_var(--color-divider)] [touch-action:inherit]",
-  },
+const SCROLL: Record<TimelinePlace, string> = {
+  desktop:
+    "min-h-0 flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
+  phone: "",
 };
 
 function isMessage(entry: TimelineEntry): boolean {
@@ -312,9 +304,7 @@ export function Timeline({
 
   return (
     <>
-      <div
-        className={`flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px] ${PLACE[place].bar}`}
-      >
+      <div className={`flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]`}>
         <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>
@@ -326,7 +316,7 @@ export function Timeline({
         />
         {thread !== null && (
           <a
-            className={`${LINK} ml-auto`}
+            className={`${LINK} ml-auto phone:hidden`}
             href={etsyConversationUrl(thread)}
             target="_blank"
             rel="noreferrer"
@@ -336,7 +326,7 @@ export function Timeline({
         )}
       </div>
       <div
-        className={`ox-tl-scroll relative flex flex-col overflow-auto pr-[4px] ${PLACE[place].scroll}`}
+        className={`ox-tl-scroll relative flex flex-col overflow-auto pr-[4px] ${SCROLL[place]}`}
         data-testid="timeline-scroll"
         ref={scroller}
         onScroll={(e) => setOlder(olderHidden(e.currentTarget))}

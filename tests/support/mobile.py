@@ -6,7 +6,8 @@ MOBILE_VIEWPORT = {"width": 390, "height": 844}
 
 
 def assert_mobile_page_fits(page) -> None:
-    """The page fits a phone: no sideways scroll, main spans it, nav is there."""
+    """The page fits a phone: no sideways scroll, main spans it, nav is there
+    (except on a detail page, which hides it)."""
     dimensions = page.evaluate(
         """() => ({
             innerWidth: window.innerWidth,
@@ -30,6 +31,8 @@ def assert_mobile_page_fits(page) -> None:
     assert dimensions["main"]["right"] <= dimensions["innerWidth"] + 1, dimensions
     assert dimensions["main"]["width"] >= dimensions["innerWidth"] - 1, dimensions
 
+    if page.locator(".shell--detail").count():
+        return  # A detail page hides the tab bar behind its pinned Back.
     navigation = page.get_by_role("navigation")
     navigation.get_by_role("link", name="Dashboard").wait_for(state="visible")
     navigation.get_by_role("link", name="Listings").wait_for(state="visible")

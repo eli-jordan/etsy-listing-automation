@@ -785,9 +785,9 @@ describe("an order cleared by retention", () => {
       );
       expect(screen.queryByRole("radiogroup", { name: "Versions" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
-      // Upright on a phone the Next card leads; otherwise the design keeps the left column.
+      // On a phone the Next card leads; on the desktop the design keeps the left column.
       const next = screen.getByRole("region", { name: "Next step" });
-      const leads = sideways === false ? [next, stage] : [stage, next];
+      const leads = sideways === null ? [stage, next] : [next, stage];
       expect(must(leads[0]).compareDocumentPosition(must(leads[1]))).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );

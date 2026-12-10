@@ -1,30 +1,17 @@
 import { PageHead } from "../components/ui/PageHead";
-import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { Link, useNavigate } from "react-router-dom";
+import { FilterSearch } from "../components/FilterSearch";
+import { type FilterGroup, optionsOf } from "../components/filterTokens";
+import { useAddressFilters } from "../hooks/useAddressFilters";
 import type { BatchIndexEntry, BatchStatus } from "../api/batches";
 import { $api, apiQuery } from "../api/client";
-import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
+import { useIsPhone } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
-import { Fab } from "./phoneLists/Fab";
-import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
-import { StatusChips } from "./phoneLists/StatusChips";
-import {
-  CHIPS,
-  LIST,
-  ROW,
-  ROW_MAIN,
-  ROW_NAME,
-  ROW_SUB,
-  ROW_TEXT,
-  SEARCH,
-  TOOLBAR,
-} from "./phoneLists/styles";
+import { LIST, ROW, ROW_MAIN, ROW_NAME, ROW_SUB, ROW_TEXT } from "./phoneLists/styles";
 import { useData } from "../shell/query";
-import { Chip } from "../components/ui/Chip";
 import { EmptyState } from "../components/ui/EmptyState";
-
-type Filter = "all" | BatchStatus;
 
 const STATUSES = Object.keys(STATUS_LABELS) as BatchStatus[];
 
@@ -46,35 +33,42 @@ function matches(entry: BatchIndexEntry, query: string): boolean {
   );
 }
 
-/** Search and Status live in state; Template lives in `?template=`, where a
- * template card's Used by N batches sets it. */
+const TEMPLATE = "template";
+
+/** Search, Status and Template live in the address (`?q=`, `?status=`, `?template=`), where
+ * a template card's Used by N batches sets the template. */
 function useBatchFilters(entries: BatchIndexEntry[]) {
-  const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<Filter>("all");
-  const template = params.get("template") ?? "";
-
-  function setTemplate(next: string) {
-    const updated = new URLSearchParams(params);
-    if (next === "") updated.delete("template");
-    else updated.set("template", next);
-    setParams(updated, { replace: true });
-  }
-
-  const inTemplate = useMemo(
-    () => entries.filter((entry) => template === "" || entry.listing_template === template),
-    [entries, template],
+  const { param, set, query, setQuery } = useAddressFilters();
+  const status = STATUSES.find((s) => s === param("status")) ?? "all";
+  const template = param(TEMPLATE) || "all";
+  const templates = Object.fromEntries(
+    [...new Set(entries.map((entry) => entry.listing_template))]
+      .sort((x, y) => x.localeCompare(y))
+      .map((name) => [name, name]),
   );
-  const rows = inTemplate.filter(
-    (entry) => matches(entry, query) && (status === "all" || entry.status === status),
+  const groups: FilterGroup[] = [
+    {
+      key: "status",
+      title: "Status",
+      value: status,
+      options: optionsOf(entries, (entry) => entry.status, STATUS_LABELS, status),
+      onChange: (value) => set("status", value === "all" ? "" : value),
+    },
+    {
+      key: TEMPLATE,
+      title: "Listing template",
+      value: template,
+      options: optionsOf(entries, (entry) => entry.listing_template, templates, template),
+      onChange: (value) => set(TEMPLATE, value === "all" ? "" : value),
+    },
+  ];
+  const rows = entries.filter(
+    (entry) =>
+      matches(entry, query) &&
+      (status === "all" || entry.status === status) &&
+      (template === "all" || entry.listing_template === template),
   );
-  return { query, setQuery, status, setStatus, template, setTemplate, inTemplate, rows };
-}
-
-function templateOptions(entries: BatchIndexEntry[], chosen: string): string[] {
-  const names = new Set(entries.map((entry) => entry.listing_template));
-  if (chosen !== "") names.add(chosen);
-  return [...names].sort((a, b) => a.localeCompare(b));
+  return { query, setQuery, groups, rows };
 }
 
 function RowAction({ entry }: { entry: BatchIndexEntry }) {
@@ -180,62 +174,6 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
   );
 }
 
-/** A phone has no Template filter, but a `?template=` link from a template
- * card still filters; this chip names that template and clears it. */
-function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
-  return (
-    <div className={CHIPS}>
-      <Chip on ariaLabel={`Clear template ${template}`} onClick={onClear}>
-        {template}
-        <span aria-hidden="true">×</span>
-      </Chip>
-    </div>
-  );
-}
-
-function DesktopFilters({
-  entries,
-  filters,
-}: {
-  entries: BatchIndexEntry[];
-  filters: ReturnType<typeof useBatchFilters>;
-}) {
-  return (
-    <>
-      <label className="toolbar__filter">
-        <span className="toolbar__filter-label">Status</span>
-        <select
-          className="input"
-          value={filters.status}
-          onChange={(event) => filters.setStatus(event.target.value as Filter)}
-        >
-          <option value="all">All</option>
-          {STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="toolbar__filter">
-        <span className="toolbar__filter-label">Template</span>
-        <select
-          className="input"
-          value={filters.template}
-          onChange={(event) => filters.setTemplate(event.target.value)}
-        >
-          <option value="">Any</option>
-          {templateOptions(entries, filters.template).map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
-    </>
-  );
-}
-
 function NoBatches() {
   return (
     <EmptyState
@@ -264,10 +202,6 @@ export function BatchesPage() {
   const all = entries ?? [];
   const filters = useBatchFilters(all);
   const isPhone = useIsPhone();
-  const isPhoneSideways = useIsPhoneLandscape();
-  const floatingNew = isPhone && !isPhoneSideways;
-  const fabHidden = useFabHiddenOnScroll(floatingNew);
-  const navigate = useNavigate();
   const empty = entries !== null && entries.length === 0;
 
   return (
@@ -275,8 +209,15 @@ export function BatchesPage() {
       <PageHead
         title="Batches"
         {...(entries !== null && !empty ? { meta: `${filters.rows.length} shown` } : {})}
+        moreTitle="Batches"
+        more={
+          <Link className="btn-quiet action-link" to="/batches/new">
+            <PlusIcon weight="bold" aria-hidden="true" />
+            New batch
+          </Link>
+        }
         actions={
-          !floatingNew &&
+          !isPhone &&
           !empty && (
             <Link className="btn btn-primary" to="/batches/new">
               + New batch
@@ -295,29 +236,14 @@ export function BatchesPage() {
 
       {entries !== null && !empty && (
         <>
-          <div className={TOOLBAR}>
-            <input
-              className={SEARCH}
-              type="text"
-              placeholder="Search batches…"
-              value={filters.query}
-              onChange={(event) => filters.setQuery(event.target.value)}
-            />
-            {isPhone ? (
-              <StatusChips
-                statuses={filters.inTemplate.map((entry) => entry.status)}
-                labels={STATUS_LABELS}
-                value={filters.status}
-                onChange={filters.setStatus}
-              />
-            ) : (
-              <DesktopFilters entries={all} filters={filters} />
-            )}
-          </div>
-          {isPhone && filters.template !== "" && (
-            <TemplateChip template={filters.template} onClear={() => filters.setTemplate("")} />
-          )}
-
+          <FilterSearch
+            groups={filters.groups}
+            query={filters.query}
+            onQuery={filters.setQuery}
+            label="batches"
+            placeholder="Search batches…"
+            total={all.length}
+          />
           {isPhone ? (
             <PhoneBatchList rows={filters.rows} />
           ) : (
@@ -325,10 +251,6 @@ export function BatchesPage() {
           )}
           {filters.rows.length === 0 && <p className="text-ink-soft">No batches match.</p>}
         </>
-      )}
-
-      {floatingNew && !empty && (
-        <Fab label="New batch" hidden={fabHidden} onClick={() => navigate("/batches/new")} />
       )}
     </>
   );

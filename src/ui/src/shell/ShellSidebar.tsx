@@ -45,11 +45,9 @@ export function ShellSidebar({
       {children}
 
       {footer !== undefined ? (
-        <div className="mt-auto pt-3 border-t border-t-divider phone:flex-[1_1_0] phone:min-w-0 phone:flex phone:m-0 phone:p-0 phone:[border:0] phone-landscape:flex-[0_0_auto]">
-          {footer}
-        </div>
+        <div className="mt-auto pt-3 border-t border-t-divider phone:hidden">{footer}</div>
       ) : (
-        <div className="mt-auto pt-3 border-t border-t-divider phone:flex-[1_1_0] phone:min-w-0 phone:flex phone:m-0 phone:p-0 phone:[border:0] phone-landscape:flex-[0_0_auto]">
+        <div className="mt-auto pt-3 border-t border-t-divider phone:hidden">
           <div className="nav-item nav-item--secondary">
             <svg
               viewBox="0 0 24 24"

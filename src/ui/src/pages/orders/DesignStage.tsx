@@ -3,16 +3,11 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState, type ReactNode } from "react";
 import { client } from "../../api/client";
-import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ZoomImage } from "../../components/ZoomImage";
-import {
-  orderImageUrl,
-  orderPath,
-  type CustomOrderPage,
-  type OrderVersion,
-} from "../../api/orders";
+import { orderImageUrl, orderPath, type CustomOrderPage } from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
+import { mockupOf, type Order, versionFile } from "./versionUrls";
 import { workingStep } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 import { OrderStatusTag } from "./OrderStatusTag";
@@ -20,27 +15,6 @@ import { CAPTION, FIGURE, WARN_ICON } from "./ui";
 
 const NONE = "p-3 text-center text-sm text-ink-soft";
 const STAGE_IMAGE = "relative grid aspect-square place-items-center overflow-hidden rounded-sm";
-
-type Order = CustomOrderPage["custom"]["order"];
-
-function versionFile(order: Order, version: OrderVersion, size: "file" | "thumbnail" = "file") {
-  return orderImageUrl(order.receipt, `versions/${version.id}.png`, size);
-}
-
-/** The version on the order's proof mockup in the ordered colour, at full size; none until
- * the order or its listing has a mockup. */
-function mockupOf(page: CustomOrderPage, version: OrderVersion): string | null {
-  const { order } = page.custom;
-  const choice = order.mockup ?? page.custom.listing_mockup;
-  return choice
-    ? mockupPreviewUrl(
-        orderDesign(order.receipt, `versions/${version.id}.png`),
-        choice.template,
-        page.custom.colour_slug,
-        choice.position ?? null,
-      )
-    : null;
-}
 
 /** An image that opens full size in the Lightbox. */
 function Zoom({

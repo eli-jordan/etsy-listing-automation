@@ -3,15 +3,14 @@ import { ordersQuery } from "../../api/queries";
 import { useData } from "../../shell/query";
 import type { ListingSummary } from "../../types";
 
-/** interactions, *Listings page*: which listings the Kind filter keeps, and each custom
+/** interactions, *Listings page*: which listings the type filter keeps, and each custom
  * listing's open orders for its orders link. */
 
 export type Kind = "all" | "stock" | "custom";
 export const KINDS: Kind[] = ["all", "stock", "custom"];
-export const KIND_LABELS: Record<Kind, string> = {
-  all: "All kinds",
+export const KIND_LABELS: Record<Exclude<Kind, "all">, string> = {
   stock: "Stock",
-  custom: "Custom designs",
+  custom: "Custom",
 };
 
 export function isKind(kind: Kind, row: ListingSummary): boolean {

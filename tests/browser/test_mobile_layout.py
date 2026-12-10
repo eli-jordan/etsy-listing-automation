@@ -43,8 +43,11 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
 
     page.get_by_role("navigation").get_by_role("link", name="Listings").click()
     page.get_by_role("heading", name="Listings").wait_for(state="visible")
-    page.get_by_role("button", name="New listing").wait_for(state="visible")
     assert_mobile_page_fits(page)
+    # On a phone New listing is behind the head's pinned "⋯".
+    page.get_by_role("button", name="More actions").click()
+    page.get_by_role("dialog", name="Listings").get_by_text("New listing").wait_for(state="visible")
+    page.keyboard.press("Escape")
 
     page.goto(f"{origin}/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
@@ -70,7 +73,9 @@ def test_mobile_shell_reaches_admin_settings(page) -> None:
     page.goto(origin)
     page.get_by_role("heading", name="Dashboard").wait_for(state="visible")
 
-    page.locator(".sidebar").get_by_role("link", name="Admin").click()
+    # Admin is behind the tab bar's More.
+    page.locator(".sidebar").get_by_role("button", name="More").click()
+    page.get_by_role("menuitem", name=re.compile("^Admin")).click()
     page.wait_for_url("**/admin")
     page.get_by_role("heading", name="Admin", exact=True).wait_for(state="visible")
     page.get_by_test_id("connection-etsy").wait_for(state="visible")

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
 import type { BatchIndexEntry } from "../api/batches";
 import { fakeApi } from "../test/api";
+import { choiceTexts, filterChoices, pickFilter, removeFilter } from "../test/filters";
 import { onPhone } from "../test/touch";
 import { BatchesPage } from "./BatchesPage";
 import { renderAt } from "../test/router";
@@ -207,29 +208,24 @@ describe("BatchesPage", () => {
   ])("filters to %s", async (status, labels) => {
     await loaded();
 
-    const select = screen.getByLabelText("Status");
-    fireEvent.change(select, {
-      target: {
-        value: within(select).getByRole("option", { name: status }).getAttribute("value"),
-      },
-    });
+    pickFilter("Status", status);
     expect(shown()).toEqual(labels);
   });
 
   it("filters to a template and keeps it in the address", async () => {
     await loaded();
 
-    const select = screen.getByLabelText("Template");
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Any", "everyday-tee", "heavyweight-tee", "trail-hoodie"]);
-    fireEvent.change(select, { target: { value: "everyday-tee" } });
+    expect(choiceTexts("Listing template")).toEqual([
+      "Any5",
+      "everyday-tee2",
+      "heavyweight-tee2",
+      "trail-hoodie1",
+    ]);
+    pickFilter("Listing template", "everyday-tee");
     expect(shown()).toEqual(["Winter staging", "Summer basics"]);
     expect(screen.getByTestId("where")).toHaveTextContent("/batches?template=everyday-tee");
 
-    fireEvent.change(select, { target: { value: "" } });
+    removeFilter("template:everyday-tee");
     expect(shown()).toHaveLength(5);
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/batches$/);
   });
@@ -237,19 +233,20 @@ describe("BatchesPage", () => {
   it("opens filtered to ?template= (acceptance 8)", async () => {
     await loaded("/batches?template=heavyweight-tee");
 
-    expect(screen.getByLabelText("Template")).toHaveValue("heavyweight-tee");
+    expect(screen.getByRole("button", { name: "Remove template:heavyweight-tee" })).toBeVisible();
     expect(shown()).toEqual(["Night hikes", "Spring restock"]);
   });
 
   it("combines search, status and template", async () => {
     await loaded("/batches?template=heavyweight-tee");
 
-    fireEvent.change(screen.getByLabelText("Status"), { target: { value: "stopped" } });
+    pickFilter("Status", "Stopped");
     expect(shown()).toEqual(["Spring restock"]);
+    expect(screen.getByTestId("where")).toHaveTextContent(
+      "/batches?template=heavyweight-tee&status=stopped",
+    );
 
-    fireEvent.change(screen.getByPlaceholderText("Search batches…"), {
-      target: { value: "night" },
-    });
+    fireEvent.change(screen.getByPlaceholderText("Search…"), { target: { value: "night" } });
     expect(screen.queryAllByRole("row")).toHaveLength(0);
     expect(screen.getByText("No batches match.")).toBeInTheDocument();
   });
@@ -306,45 +303,42 @@ describe("BatchesPage on a phone", () => {
     expect(drafting).toHaveTextContent("heavyweight-tee · 9 listings · Today 11:42");
   });
 
-  it("filters by status chips, counting only the statuses some batch has", async () => {
+  it("filters in a sheet, counting only the statuses some batch has", async () => {
     await loadedOnPhone();
 
-    const chips = within(screen.getByRole("radiogroup", { name: "Status" }));
-    expect(chips.getAllByRole("radio").map((chip) => chip.textContent)).toEqual([
-      "All5",
+    expect(choiceTexts("Status")).toEqual([
+      "Any5",
       "Staging1",
       "Drafting1",
       "Stopped1",
       "In review1",
       "Complete1",
     ]);
-    expect(chips.getByRole("radio", { name: /All/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("dialog", { name: "Filter batches" })).toBeVisible();
 
-    fireEvent.click(chips.getByRole("radio", { name: /Stopped/ }));
+    pickFilter("Status", "Stopped");
     expect(phoneRows()).toEqual(["Spring restock"]);
-    expect(chips.getByRole("radio", { name: /Stopped/ })).toHaveAttribute("aria-checked", "true");
+    expect(filterChoices("Status").getByRole("radio", { name: /Stopped/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
   });
 
-  it("has no Template filter, and shows a ?template= link as a chip that clears", async () => {
+  it("filters to a ?template= link's template, shown as a chip that clears", async () => {
     await loadedOnPhone("/batches?template=everyday-tee");
 
-    expect(screen.queryByLabelText("Template")).toBeNull();
     expect(phoneRows()).toEqual(["Winter staging", "Summer basics"]);
-    const chips = within(screen.getByRole("radiogroup", { name: "Status" }));
-    expect(chips.getByRole("radio", { name: /All/ })).toHaveTextContent("All2");
-
-    fireEvent.click(screen.getByRole("button", { name: "Clear template everyday-tee" }));
+    removeFilter("template:everyday-tee");
     expect(phoneRows()).toHaveLength(5);
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/batches$/);
-    expect(screen.queryByRole("button", { name: /Clear template/ })).toBeNull();
   });
 
-  it("puts New batch on the round + button, not in the head", async () => {
+  it("puts New batch in the pinned ⋯, not in the head", async () => {
     await loadedOnPhone();
 
     expect(screen.queryByRole("link", { name: "+ New batch" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "New batch" }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/batches/new");
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("link", { name: "New batch" })).toHaveAttribute("href", "/batches/new");
   });
 
   it("has no Add designs on a row", async () => {

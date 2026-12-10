@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { serveOrders } from "../test/orders";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -14,6 +14,7 @@ import { refusal } from "../test/api";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { type FakePush, installPush } from "../test/push";
+import { onPhone } from "../test/touch";
 import { AppShell } from "./AppShell";
 import { FAST_POLL_MS, SLOW_POLL_MS } from "./backupStatus";
 
@@ -301,5 +302,46 @@ describe("push in the shell", () => {
     serveOrders({ needs_you: 4 });
     renderAt("/");
     await waitFor(() => expect(push?.setAppBadge).toHaveBeenCalledWith(4));
+  });
+});
+
+describe("the phone's tab bar", () => {
+  beforeEach(() => onPhone());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the rarer pages under More, with the backup warning", async () => {
+    fakeBackup().getBackupStatus.mockResolvedValue(FAILING);
+    renderAt("/");
+
+    const more = await screen.findByRole("button", { name: /More/ });
+    await waitFor(() =>
+      expect(within(more).getByLabelText("Backups need attention")).toBeVisible(),
+    );
+    fireEvent.click(more);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /Mockups/ })).toHaveAttribute(
+      "href",
+      "/templates",
+    );
+    expect(within(menu).getByRole("menuitem", { name: /Listing templates/ })).toHaveAttribute(
+      "href",
+      "/listing-templates",
+    );
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Admin/ }));
+
+    expect(await screen.findByText("admin content")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("goes on a page below a section, which has only Back", async () => {
+    const { container } = renderAt("/listings/night-hike");
+    await screen.findByText("editor content");
+    expect(container.querySelector(".shell")).toHaveClass("shell--detail");
+  });
+
+  it("stays on a section's own page", async () => {
+    const { container } = renderAt("/listings");
+    await screen.findByText("listings content");
+    expect(container.querySelector(".shell")).not.toHaveClass("shell--detail");
   });
 });

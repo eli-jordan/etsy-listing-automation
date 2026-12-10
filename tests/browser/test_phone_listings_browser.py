@@ -1,6 +1,7 @@
 """The lists and batch pages on a phone, driven with a finger: the Listings
-list and its action sheet, the Dashboard's counts as shortcuts, and a batch
-from New batch through staging to the summary, renamed with a tap.
+cards, their swipe actions and the filter sheet, the Dashboard's counts as
+shortcuts, and a batch from New batch through staging to the summary, renamed
+with a tap.
 
 The app is served with a ready AI provider and the in-memory Etsy market,
 as ``test_batch_creation_browser`` serves it, so staging can create a batch
@@ -60,101 +61,72 @@ def _hit(page, x: float, y: float) -> str:
     )
 
 
+def _search(page):
+    return page.get_by_role("searchbox", name="Search listings")
+
+
 def test_listings_are_a_tappable_list(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
     page.get_by_role("heading", name="Listings").wait_for(state="visible")
 
-    # No table on a phone: one row per listing, and the filter is chips.
+    # No table on a phone: one card per listing, filtered by typing.
     expect(page.locator("table.listings")).to_have_count(0)
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
     expect(rows).to_have_count(1)
-    expect(
-        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
-    ).to_have_attribute("aria-checked", "true")
     assert_mobile_page_fits(page)
-    # The status chips are 44px tall to a finger, though the pill is drawn smaller.
-    box = (
-        page.get_by_role("radiogroup", name="Status")
-        .get_by_role("radio", name=re.compile("^All"))
-        .bounding_box()
-    )
-    reach = (44 - box["height"]) / 2
-    for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
-        assert _hit(page, box["x"] + box["width"] / 2, y).startswith("All"), y
-    # Each pill has the same room either side of its label and count.
-    padding = page.get_by_role("radio", name=re.compile("^Draft")).evaluate(
-        "el => [getComputedStyle(el).paddingLeft, getComputedStyle(el).paddingRight]"
-    )
-    assert padding == ["14px", "14px"]
+    assert page.get_by_role("button", name="Filters").bounding_box()["height"] >= 44
 
-    # Search narrows the list; the whole row opens the listing.
-    page.get_by_placeholder("Search listings…").fill("nothing-like-this")
+    # Search narrows the list; the card opens the listing.
+    _search(page).fill("nothing-like-this")
     expect(rows).to_have_count(0)
-    page.get_by_placeholder("Search listings…").fill("hike")
-    rows.first.locator(".m-row__main").tap()
+    _search(page).fill("hike")
+    rows.first.get_by_role("link", name=re.compile("take-a-hike")).tap()
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     assert page.url.endswith("/listings/take-a-hike")
 
 
-def test_a_rows_actions_are_a_bottom_sheet(phone_page) -> None:
+def test_a_swipe_left_reveals_delete_behind_the_usual_confirm(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    more = page.get_by_role("button", name="More actions for take-a-hike")
-    more.tap()
-    sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
-    action = sheet.get_by_role("button", name=re.compile("^(Delete|Mark for deletion)$"))
-    # An action closes the sheet and goes through the usual confirm.
-    action.tap()
-    sheet.wait_for(state="detached")
+    card = page.get_by_role("list", name="Listings").get_by_role("listitem").first
+    card.wait_for(state="visible")
+    box = card.bounding_box()
+    y = box["y"] + box["height"] / 2
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 60, y))
+    action = card.get_by_role("button", name=re.compile("^(Delete|Mark for deletion)$"))
+    expect(action).to_be_visible()
+    assert action.bounding_box()["width"] >= 44
+    action.click()
     confirm = page.get_by_role("dialog", name=re.compile("^Are you sure"))
-    confirm.get_by_role("button", name="Cancel").tap()
+    confirm.get_by_role("button", name="Cancel").click()
     confirm.wait_for(state="detached")
-
-    # Cancel and a swipe down both dismiss it. (The swipe comes last: the
-    # first tap after a CDP-dispatched swipe produces no click.)
-    more.tap()
-    sheet.get_by_role("button", name="Cancel").tap()
-    sheet.wait_for(state="detached")
-    more.tap()
-    sheet.wait_for(state="visible")
-    page.wait_for_function("() => document.getAnimations().length === 0")
-    grabber = page.locator(".sheet-grabber").bounding_box()
-    x = grabber["x"] + grabber["width"] / 2
-    y = grabber["y"] + grabber["height"] / 2
-    swipe(page, (x, y), (x, y + 260))
-    sheet.wait_for(state="detached")
     expect(page.get_by_role("list", name="Listings").get_by_role("listitem")).to_have_count(1)
 
 
 def _tall_page(page) -> None:
     """Room to scroll: the fixture has one listing, so the page is short."""
-    page.evaluate(
-        """() => {
-            const spacer = document.createElement('div');
-            spacer.style.height = '2000px';
-            document.querySelector('main').append(spacer);
-        }"""
-    )
+    page.evaluate("() => { document.body.style.minHeight = '3000px'; }")
 
 
 def test_a_sheet_is_modal_and_keeps_the_page_still(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    more = page.get_by_role("button", name="More actions for take-a-hike")
-    more.wait_for(state="visible")
+    filters = page.get_by_role("button", name="Filters")
+    filters.wait_for(state="visible")
     _tall_page(page)
-    page.evaluate("window.scrollTo(0, 120)")
-    page.wait_for_function("() => window.scrollY === 120")
-    more.click()
-    sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
+    # Not so far that Filters slides under the pinned "⋯".
+    page.evaluate("window.scrollTo(0, 60)")
+    page.wait_for_function("() => window.scrollY === 60")
+    filters.click()
+    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
     sheet.wait_for(state="visible")
     page.wait_for_function("() => document.getAnimations().length === 0")
 
     # A drag on the dimmed page behind it does not scroll that page.
-    swipe(page, (195, 120), (195, 20), steps=6)
+    swipe(page, (195, 60), (195, 20), steps=6)
     page.wait_for_timeout(300)
-    assert page.evaluate("window.scrollY") == 120
+    assert page.evaluate("window.scrollY") == 60
 
     # Focus is in the sheet, and Tab keeps it there.
     inside = "() => document.querySelector('[role=dialog]').contains(document.activeElement)"
@@ -163,28 +135,21 @@ def test_a_sheet_is_modal_and_keeps_the_page_still(phone_page) -> None:
         page.keyboard.press("Tab")
         assert page.evaluate(inside)
 
-    # Escape closes it, hands focus back to the ⋯ and leaves the page where it was.
+    # Escape closes it, hands focus back to Filters and leaves the page where it was.
     page.keyboard.press("Escape")
     sheet.wait_for(state="detached")
-    expect(more).to_be_focused()
-    assert page.evaluate("window.scrollY") == 120
+    expect(filters).to_be_focused()
+    assert page.evaluate("window.scrollY") == 60
 
 
-def test_a_sheet_of_full_width_rows_drags_away_by_its_title(phone_page) -> None:
+def test_a_sheet_drags_away_by_its_title(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    radii = page.locator(".m-row__main").evaluate_all(
-        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
-    )
-    page.get_by_role("button", name="More actions for take-a-hike").tap()
-    sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
+    page.get_by_role("button", name="Filters").tap()
+    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
     sheet.wait_for(state="visible")
-    radii += page.locator(".m-sheet__actions .m-sheet__action").evaluate_all(
-        "(els) => els.map((el) => getComputedStyle(el).borderRadius)"
-    )
-    assert set(radii) == {"0px"}, radii
     page.wait_for_function("() => document.getAnimations().length === 0")
-    title = page.locator(".phone-sheet__title").bounding_box()
+    title = sheet.locator(".phone-sheet__title").bounding_box()
     x, y = title["x"] + 20, title["y"] + title["height"] / 2
     swipe(page, (x, y), (x, y + 250))
     sheet.wait_for(state="detached")
@@ -194,90 +159,23 @@ def test_back_closes_a_sheet_and_not_the_page(phone_page) -> None:
     page = phone_page
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
     page.wait_for_url("**/listings")
-    more = page.get_by_role("button", name="More actions for take-a-hike")
-    sheet = page.get_by_role("dialog", name="take-a-hike", exact=True)
+    filters = page.get_by_role("button", name="Filters")
+    sheet = page.get_by_role("dialog", name="Filter listings", exact=True)
 
-    more.tap()
+    filters.tap()
     sheet.wait_for(state="visible")
     page.go_back()
     sheet.wait_for(state="detached")
     assert page.url.endswith("/listings")
 
-    # A sheet that hands over to a confirm: Back closes the confirm, and
-    # the next Back still leaves in one press.
-    more.tap()
-    sheet.get_by_role("button", name=re.compile("^(Delete|Mark for deletion)$")).tap()
-    confirm = page.get_by_role("dialog", name=re.compile("^Are you sure"))
-    confirm.wait_for(state="visible")
-    page.go_back()
-    confirm.wait_for(state="detached")
-    assert page.url.endswith("/listings")
-    page.go_back()
-    page.get_by_role("heading", name="Dashboard").wait_for(state="visible")
-
     # Closed some other way, its history entry goes too: one Back leaves.
-    page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
-    page.wait_for_url("**/listings")
-    more.tap()
-    sheet.get_by_role("button", name="Cancel").tap()
+    filters.tap()
+    sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="detached")
     page.wait_for_timeout(200)
     assert page.url.endswith("/listings")
     page.go_back()
     page.get_by_role("heading", name="Dashboard").wait_for(state="visible")
-
-
-def test_new_listing_floats_above_the_tab_bar(phone_page) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/listings")
-    fab = page.get_by_role("button", name="New listing", exact=True)
-    fab.wait_for(state="visible")
-    bar = page.locator(".sidebar").bounding_box()
-    box = fab.bounding_box()
-    assert box["y"] + box["height"] < bar["y"]
-    assert box["width"] >= 44
-    fab.tap()
-    page.wait_for_url("**/listings/new")
-
-
-def test_new_listing_steps_aside_while_the_list_scrolls_down(phone_page) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/listings")
-    fab = page.get_by_role("button", name="New listing", exact=True)
-    # The button shows at once, the list only when /api/listings answers.
-    # Arriving mid-gesture, the row and the status chips above it moved the
-    # page under the swipes and scrolls below.
-    expect(page.get_by_role("button", name="More actions for take-a-hike")).to_be_visible()
-    fab.wait_for(state="visible")
-    # One fixture listing does not scroll: a spacer over the list makes the
-    # page as long as a real shop's.
-    page.evaluate(
-        """() => {
-            const spacer = document.createElement('div');
-            spacer.style.height = '2400px';
-            document.querySelector('.m-list').before(spacer);
-        }"""
-    )
-
-    swipe(page, (200, 700), (200, 250))
-    expect(fab).to_have_class(re.compile("m-fab--hidden"))
-    page.wait_for_function("() => document.getAnimations().length === 0")
-    box = fab.bounding_box()
-    assert _hit(page, box["x"] + box["width"] / 2, box["y"] + box["height"] / 2) != "New listing"
-
-    swipe(page, (200, 300), (200, 500))
-    expect(fab).not_to_have_class(re.compile("m-fab--hidden"))
-
-    # Back at the list's end, it leaves the last row's ⋯ clear.
-    page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-    expect(fab).to_have_class(re.compile("m-fab--hidden"))
-    page.evaluate("window.scrollBy(0, -20)")
-    expect(fab).not_to_have_class(re.compile("m-fab--hidden"))
-    page.wait_for_function("() => document.getAnimations().length === 0")
-    more = page.get_by_role("button", name="More actions for take-a-hike").bounding_box()
-    centre = (more["x"] + more["width"] / 2, more["y"] + more["height"] / 2)
-    assert _hit(page, *centre) == "More actions for take-a-hike"
-    assert more["y"] + more["height"] <= fab.bounding_box()["y"]
 
 
 def test_candidate_changes_open_from_their_counts_without_a_plan(phone_page) -> None:
@@ -317,33 +215,20 @@ def test_back_from_a_listing_keeps_the_filter_and_the_search(phone_page) -> None
     page.locator("a.stat-card", has_text="Draft").tap()
     page.wait_for_url(re.compile(r"/listings\?status=draft$"))
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
+    token = page.get_by_role("button", name="Remove status:draft")
+    expect(token).to_be_visible()
 
-    page.get_by_role("radiogroup", name="Status").get_by_role(
-        "radio", name=re.compile("^All")
-    ).tap()
-    page.get_by_placeholder("Search listings…").fill("hike")
-    page.wait_for_url(re.compile(r"/listings\?q=hike$"))
-    rows.first.locator(".m-row__main").tap()
+    _search(page).fill("hike")
+    page.wait_for_url(re.compile(r"/listings\?status=draft&q=hike$"))
+    rows.first.get_by_role("link", name=re.compile("take-a-hike")).tap()
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.go_back()
-    expect(
-        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
-    ).to_have_attribute("aria-checked", "true")
-    expect(page.get_by_placeholder("Search listings…")).to_have_value("hike")
+    expect(token).to_be_visible()
+    expect(_search(page)).to_have_value("hike")
 
-    # A chip is kept the same way, and the Listings tab drops it.
-    page.get_by_role("radio", name=re.compile("^Draft")).tap()
-    page.wait_for_url(re.compile(r"status=draft"))
-    rows.first.locator(".m-row__main").tap()
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    page.go_back()
-    expect(page.get_by_role("radio", name=re.compile("^Draft"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    # The Listings tab drops the filter.
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
-    expect(
-        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
-    ).to_have_attribute("aria-checked", "true")
+    expect(token).to_have_count(0)
 
 
 def test_a_dashboard_count_opens_the_listings_it_counts(phone_page) -> None:
@@ -352,14 +237,11 @@ def test_a_dashboard_count_opens_the_listings_it_counts(phone_page) -> None:
     card = page.locator("a.stat-card", has_text="Draft")
     card.tap()
     page.wait_for_url(re.compile(r"/listings\?status=draft$"))
-    expect(page.get_by_role("radio", name=re.compile("^Draft"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    token = page.get_by_role("button", name="Remove status:draft")
+    expect(token).to_be_visible()
     # The Listings tab drops the filter again.
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
-    expect(
-        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
-    ).to_have_attribute("aria-checked", "true")
+    expect(token).to_have_count(0)
     assert_mobile_page_fits(page)
 
 
@@ -403,27 +285,25 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     summary = page.get_by_role("list", name="Listings in this batch")
     expect(summary.get_by_role("listitem")).to_have_count(2)
     expect(page.locator(".bc-counts")).to_contain_text("2 drafted")
-    page.get_by_text("Tap the name to rename it").wait_for(state="visible")
     assert_mobile_page_fits(page)
-    _assert_over_the_title(page)
-    page.locator("h1.page-head__title").tap()
+    # Back pinned over the hero, the name in the sheet below it.
+    back = page.locator(".page-head__crumb").bounding_box()
+    name_title = page.get_by_title("Tap to rename")
+    assert back["y"] + back["height"] <= name_title.bounding_box()["y"]
+    name_title.tap()
     label = page.get_by_label("Batch label")
     label.fill("Trail runs")
     label.press("Enter")
     expect(page.get_by_role("heading", name="Trail runs")).to_be_visible()
 
+    # A swipe left on a card reveals Approve, which marks it reviewed.
     card = summary.get_by_role("listitem").filter(has_text="lake-loop")
-    # Reviewed is a labelled switch, so a tap that clears it is no surprise.
-    reviewed = card.get_by_role("switch", name="Reviewed")
-    expect(reviewed).to_have_attribute("aria-checked", "false")
-    reviewed.tap()
-    expect(reviewed).to_have_attribute("aria-checked", "true")
+    card.scroll_into_view_if_needed()
+    box = card.bounding_box()
+    y = box["y"] + box["height"] / 2
+    swipe(page, (box["x"] + box["width"] - 30, y), (box["x"] + 60, y))
+    card.get_by_role("button", name="Approve").click()
     expect(page.locator(".bc-counts")).to_contain_text("1 of 2 reviewed")
-    assert reviewed.bounding_box()["height"] >= 44
-    # The track sits whole inside the card, before its label.
-    track, box = reviewed.locator(".switch__track").bounding_box(), card.bounding_box()
-    assert track["x"] >= box["x"]
-    assert track["width"] >= 40
 
     # The Batches page is a list whose rows open the batch.
     page.goto(f"{_origin(page).split('/batches', 1)[0]}/batches")

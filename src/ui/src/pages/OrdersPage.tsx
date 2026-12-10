@@ -1,9 +1,13 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { FilterSearch } from "../components/FilterSearch";
+import { type FilterGroup, optionsOf } from "../components/filterTokens";
+import { errorMessage } from "../errors";
+import { useAddressFilters } from "../hooks/useAddressFilters";
+import { type CardTint, ListCard, ListCards } from "../phone/ListCard";
 import { orderImageUrl, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
@@ -15,9 +19,8 @@ import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
 import { NAV_COUNT } from "./orders/ui";
-import { useOrderList } from "./orders/useOrderList";
-import { StatusChips } from "./phoneLists/StatusChips";
-import { SEARCH, TOOLBAR } from "./phoneLists/styles";
+import { announceOrdersChanged, useOrderList } from "./orders/useOrderList";
+import { orderActions, type Run } from "./orders/orderSwipe";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
@@ -31,8 +34,6 @@ const GROUPS = [
 /** Done shows the latest few until the seller asks for the rest, or searches. */
 const DONE_SHOWN = 8;
 
-type Show = "all" | "custom" | "regular" | `listing:${string}`;
-
 function matches(row: OrderRow, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (needle === "") return true;
@@ -40,18 +41,6 @@ function matches(row: OrderRow, query: string): boolean {
   return [String(row.receipt), row.buyer_first_name ?? "", row.listing, ...answers].some((text) =>
     text.toLowerCase().includes(needle),
   );
-}
-
-function shown(row: OrderRow, show: Show): boolean {
-  if (show === "all") return true;
-  if (show === "custom") return row.custom;
-  if (show === "regular") return !row.custom;
-  return row.custom && row.listing === show.slice("listing:".length);
-}
-
-function showLabel(show: Show): string {
-  if (show.startsWith("listing:")) return show.slice("listing:".length);
-  return show === "custom" ? "Custom orders" : "Regular orders";
 }
 
 const THUMB = "flex-none rounded-sm";
@@ -156,6 +145,8 @@ const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ key, title }) => [key, tit
   string
 >;
 
+const TYPE_LABELS: Record<string, string> = { custom: "Custom", regular: "Regular" };
+
 /** Custom or regular as a badge on the picture's corner. */
 function KindBadge({ custom }: { custom: boolean }) {
   return (
@@ -168,100 +159,75 @@ function KindBadge({ custom }: { custom: boolean }) {
   );
 }
 
-/** One order on the phone as a card: the stage chain and the status head it, then who, what
- * and what's next. The status, not the current stage's name: that names the step still to
- * come, so "Shipped" would head an order Printify hasn't shipped yet. A message due now has its own Send button,
- * which opens the order, where the message is copied and opened in the Sell on Etsy app. */
-function cardTint(row: OrderRow): string {
-  if (row.tone === "warn")
-    return "bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))]";
-  return row.group === "needs_you"
-    ? "bg-[color-mix(in_srgb,var(--color-accent)_9%,var(--color-bg))]"
-    : "bg-ink-4";
+function cardTint(row: OrderRow): CardTint {
+  if (row.tone === "warn") return "warn";
+  return row.group === "needs_you" ? "needs" : "quiet";
 }
 
-function OrderCard({ row }: { row: OrderRow }) {
+/** One order on the phone as a card: the stage chain and the status head it, then who, what
+ * and what's next. The status, not the current stage's name: that names the step still to
+ * come, so "Shipped" would head an order Printify hasn't shipped yet. Swiped, it offers what
+ * its Next step can do from the list. */
+function OrderCard({ row, run }: { row: OrderRow; run: Run }) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
+  const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
   return (
-    <li className="relative overflow-hidden rounded-[12px] border border-divider bg-surface">
-      <button
-        type="button"
-        className="block w-full cursor-pointer rounded-none p-0 text-left [border:0] [background:transparent] [color:inherit] [font:inherit] [-webkit-tap-highlight-color:transparent] active:[background:color-mix(in_srgb,var(--color-text)_4%,transparent)]"
-        onClick={open}
-      >
+    <ListCard
+      title={<CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />}
+      aside={<OrderStatusTag tone={row.tone} label={row.label} className="flex-none" />}
+      tint={cardTint(row)}
+      open={`/orders/${row.receipt}`}
+      openLabel={`${who}: ${row.label}`}
+      actions={orderActions(row, run, open)}
+    >
+      <span className="relative flex flex-none self-start">
+        <Thumb row={row} size="h-[52px] w-[52px]" />
+        <KindBadge custom={row.custom} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
+        <span className="flex items-baseline justify-between gap-[8px]">
+          <strong>{who}</strong>
+          {row.ship_by && (
+            <span className="flex-none text-sm font-semibold text-ink-muted [font-variant-numeric:tabular-nums]">
+              Ship by {monthDay(row.ship_by)}
+            </span>
+          )}
+        </span>
+        <span className="text-md text-ink-soft">
+          {[row.listing, row.variant].filter(Boolean).join(" · ")}
+        </span>
         <span
-          className={`flex items-center justify-between gap-[8px] px-[12px] py-[8px] [border-bottom:1px_solid_var(--color-divider)] ${cardTint(row)}`}
+          className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
         >
-          <CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />
-          <OrderStatusTag tone={row.tone} label={row.label} className="flex-none" />
+          {row.next}
         </span>
-        <span className="flex gap-[12px] px-[12px] pt-[10px] pb-[4px]">
-          <span className="relative flex flex-none self-start">
-            <Thumb row={row} size="h-[52px] w-[52px]" />
-            <KindBadge custom={row.custom} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-            <span className="flex items-baseline justify-between gap-[8px]">
-              <strong>{buyerName(row.buyer_first_name) || `#${row.receipt}`}</strong>
-              {row.ship_by && (
-                <span className="flex-none text-sm font-semibold text-ink-muted [font-variant-numeric:tabular-nums]">
-                  Ship by {monthDay(row.ship_by)}
-                </span>
-              )}
-            </span>
-            <span className="text-md text-ink-soft">
-              {[row.listing, row.variant].filter(Boolean).join(" · ")}
-            </span>
-            <span
-              className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
-            >
-              {row.next}
-            </span>
-          </span>
-        </span>
-        {row.follow_up?.due && ( // Room under the body for the Send button, which can't sit inside the card's own button.
-          <span className="block min-h-[44px]" aria-hidden="true" />
-        )}
-      </button>
-      {row.follow_up?.due && (
-        <button
-          type="button"
-          className="btn btn-primary btn-sm absolute right-[12px] bottom-[8px]"
-          onClick={open}
-        >
-          <PaperPlaneTiltIcon aria-hidden="true" />
-          Send
-        </button>
-      )}
-    </li>
+      </span>
+    </ListCard>
   );
 }
 
-/** The phone's list (interactions, *Phone*): one card per order under the status chips, on
- * what needs you until the seller picks another chip. */
-function PhoneOrders({ rows }: { rows: OrderRow[] }) {
-  const [picked, setPicked] = useState<"all" | Group | null>(null);
-  const filter = picked ?? (rows.some((row) => row.group === "needs_you") ? "needs_you" : "all");
-  const listed = rows.filter((row) => filter === "all" || row.group === filter);
+/** The phone's list (interactions, *Phone*): one swipeable card per order. */
+function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
+  const [error, setError] = useState("");
+  const run: Run = (action) => {
+    setError("");
+    action()
+      .then(announceOrdersChanged)
+      .catch((failure: unknown) => setError(errorMessage(failure, "That didn't work.")));
+  };
   return (
     <>
-      <div className="mb-2">
-        <StatusChips
-          statuses={rows.map((row) => row.group)}
-          labels={GROUP_LABELS}
-          value={filter}
-          onChange={setPicked}
-        />
-      </div>
-      <ul
-        className="m-0 flex list-none flex-col gap-[10px] px-0 pt-[4px] pb-[12px]"
-        aria-label={`${filter === "all" ? "All" : GROUP_LABELS[filter]} orders`}
-      >
-        {listed.map((row) => (
-          <OrderCard key={row.receipt} row={row} />
+      {error && (
+        <p className="app__status" role="alert">
+          {error}
+        </p>
+      )}
+      <ListCards label={label}>
+        {rows.map((row) => (
+          <OrderCard key={row.receipt} row={row} run={run} />
         ))}
-      </ul>
+      </ListCards>
     </>
   );
 }
@@ -299,19 +265,65 @@ function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boole
   );
 }
 
+/** The list's filters, in the address: `?status=`, `?type=` and `?listing=` (the Listings
+ * page's orders link). A bare address shows what needs the seller on a phone, when anything
+ * does, and every order on the desktop, which groups them. */
+function useOrderFilters(orders: OrderRow[]) {
+  const { param, set, query, setQuery } = useAddressFilters();
+  const phone = useIsPhone();
+  const fallback = phone && orders.some(needsYou) ? "needs_you" : "all";
+  const status = param("status") || fallback;
+  const type = param("type") in TYPE_LABELS ? param("type") : "all";
+  const listing = param("listing") || "all";
+  const listings = [
+    ...new Set(orders.filter((row) => row.custom).map((row) => row.listing)),
+  ].sort();
+  const groups: FilterGroup[] = [
+    {
+      key: "status",
+      title: "Status",
+      value: status,
+      options: optionsOf(orders, (row) => row.group, GROUP_LABELS, status),
+      onChange: (value) => set("status", value === fallback ? "" : value),
+    },
+    {
+      key: "type",
+      title: "Type",
+      value: type,
+      options: optionsOf(orders, (row) => (row.custom ? "custom" : "regular"), TYPE_LABELS, type),
+      onChange: (value) => set("type", value === "all" ? "" : value),
+    },
+    {
+      key: "listing",
+      title: "Custom listing",
+      value: listing,
+      options: optionsOf(
+        orders.filter((row) => row.custom),
+        (row) => row.listing,
+        Object.fromEntries(listings.map((name) => [name, name])),
+        listing,
+      ),
+      onChange: (value) => set("listing", value === "all" ? "" : value),
+    },
+  ];
+  const shown = (row: OrderRow) =>
+    matches(row, query) &&
+    (status === "all" || row.group === status) &&
+    (type === "all" || row.custom === (type === "custom")) &&
+    (listing === "all" || (row.custom && row.listing === listing));
+  const filtering = query.trim() !== "" || type !== "all" || listing !== "all" || status !== "all";
+  const label = `${status === "all" ? "All" : (GROUP_LABELS[status as Group] ?? status)} orders`;
+  return { groups, query, setQuery, shown, filtering, label };
+}
+
+const needsYou = (row: OrderRow) => row.group === "needs_you";
+
 function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }) {
   const { list, setList, error } = orderList;
-  const [query, setQuery] = useState("");
-  // The Listings page's orders link opens the page on its custom listing.
-  const named = useSearchParams()[0].get("listing");
-  const [show, setShow] = useState<Show>(named ? `listing:${named}` : "all");
   const phone = useIsPhone();
   const orders = useMemo(() => list?.orders ?? [], [list]);
-  const listings = useMemo(
-    () => [...new Set(orders.filter((row) => row.custom).map((row) => row.listing))].sort(),
-    [orders],
-  );
-  const rows = orders.filter((row) => matches(row, query) && shown(row, show));
+  const { groups, query, setQuery, shown, filtering, label } = useOrderFilters(orders);
+  const rows = orders.filter(shown);
 
   return (
     <>
@@ -342,54 +354,18 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
 
       {orders.length > 0 && (
         <>
-          <div className={TOOLBAR}>
-            <input
-              className={SEARCH}
-              type="text"
-              placeholder="Search by order, buyer, item or pet…"
-              aria-label="Search orders"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {phone ? (
-              show !== "all" && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  aria-label={`${showLabel(show)}: show every order`}
-                  onClick={() => setShow("all")}
-                >
-                  {showLabel(show)} ✕
-                </button>
-              )
-            ) : (
-              <label className="toolbar__filter">
-                <span className="toolbar__filter-label">Show</span>
-                <select
-                  className="input min-w-[180px]"
-                  value={show}
-                  onChange={(event) => setShow(event.target.value as Show)}
-                >
-                  <option value="all">All orders</option>
-                  <option value="custom">Custom orders</option>
-                  <option value="regular">Regular orders</option>
-                  {listings.length > 0 && (
-                    <optgroup label="Custom listing">
-                      {listings.map((name) => (
-                        <option key={name} value={`listing:${name}`}>
-                          {name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              </label>
-            )}
-          </div>
+          <FilterSearch
+            groups={groups}
+            query={query}
+            onQuery={setQuery}
+            label="orders"
+            placeholder="Search by order, buyer, item or pet…"
+            total={orders.length}
+          />
           {phone ? (
-            <PhoneOrders rows={rows} />
+            <PhoneOrders rows={rows} label={label} />
           ) : (
-            <DesktopGroups rows={rows} searching={query.trim() !== "" || show !== "all"} />
+            <DesktopGroups rows={rows} searching={filtering} />
           )}
           {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
         </>
@@ -404,6 +380,7 @@ export function OrdersPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "messages" ? "messages" : "orders";
   const now = useNow();
+  const phone = useIsPhone();
   const pick = (next: typeof tab) =>
     setParams(next === "orders" ? {} : { tab: next }, { replace: true });
 
@@ -419,7 +396,7 @@ export function OrdersPage() {
           </span>
         )}
         <div className="page-head__actions">
-          <SyncButton onSynced={setList} />
+          <SyncButton onSynced={setList} pinned={phone} />
         </div>
       </div>
 
