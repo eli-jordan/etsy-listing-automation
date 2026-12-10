@@ -17,6 +17,7 @@ import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
 import { NAV_COUNT } from "./orders/ui";
 import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
+import { SEARCH, TOOLBAR } from "./phoneLists/styles";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
@@ -341,9 +342,9 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
 
       {orders.length > 0 && (
         <>
-          <div className="toolbar">
+          <div className={TOOLBAR}>
             <input
-              className="input toolbar__search"
+              className={SEARCH}
               type="text"
               placeholder="Search by order, buyer, item or pet…"
               aria-label="Search orders"

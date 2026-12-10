@@ -25,6 +25,7 @@ import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
+import { CARD_HEAD, CARD_LINK, CARDS, card, ROW_NAME } from "./phoneLists/styles";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Switch } from "../components/ui/Switch";
@@ -131,7 +132,11 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
 
 function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   return (
-    <Switch checked={row.reviewed} onChange={onReview} className="m-switch">
+    <Switch
+      checked={row.reviewed}
+      onChange={onReview}
+      className="mr-auto min-h-[44px] pr-2 text-base font-semibold [-webkit-tap-highlight-color:transparent]"
+    >
       Reviewed
     </Switch>
   );
@@ -210,20 +215,20 @@ function PhoneRowCard({
   );
   const name = row.deleted ? <s>{row.name}</s> : row.name;
   return (
-    <li className={open ? "m-card" : "m-card m-card--muted"}>
+    <li className={card(!open)}>
       {open ? (
-        <Link className="m-card__head" to={editorUrl(batch, row)}>
+        <Link className={CARD_LINK} to={editorUrl(batch, row)}>
           {thumb}
-          <span className="m-row__name">{name}</span>
-          <span className="m-chevron" aria-hidden="true" />
+          <span className={`${ROW_NAME} flex-1`}>{name}</span>
+          <span className="chevron" aria-hidden="true" />
         </Link>
       ) : (
-        <span className="m-card__head">
+        <span className={CARD_HEAD}>
           {thumb}
-          <span className="m-row__name">{name}</span>
+          <span className={`${ROW_NAME} flex-1`}>{name}</span>
         </span>
       )}
-      <dl className="m-card__facts">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-y-[6px] gap-x-3 m-0 text-md [&_dt]:text-2xs [&_dt]:font-bold [&_dt]:tracking-[0.06em] [&_dt]:uppercase [&_dt]:text-ink-faint [&_dt]:pt-[2px] [&_dd]:m-0 [&_dd]:min-w-0">
         <dt>Status</dt>
         <dd>
           <StatusCell listing={listing} />
@@ -234,7 +239,7 @@ function PhoneRowCard({
         </dd>
       </dl>
       {(row.reviewable || retryable) && (
-        <div className="m-card__actions">
+        <div className="flex justify-end gap-2 [&_.btn]:min-h-[40px] [&_.btn]:py-0 [&_.btn]:px-4 [&_.btn]:text-md">
           {row.reviewable && <ReviewedSwitch row={row} onReview={onReview} />}
           {retryable && (
             <button type="button" className="btn btn-secondary" onClick={onRetry}>
@@ -482,7 +487,7 @@ export function BatchSummaryPage() {
           </p>
 
           {isPhone ? (
-            <ul className="m-cards" aria-label="Listings in this batch">
+            <ul className={CARDS} aria-label="Listings in this batch">
               {rows.map((row, index) => (
                 <PhoneRowCard
                   key={row.id}

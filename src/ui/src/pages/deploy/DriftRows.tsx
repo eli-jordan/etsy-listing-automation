@@ -109,7 +109,7 @@ export function DriftTextRow({
         // Stretched over the row, so the whole field is the click target.
         <button
           type="button"
-          className="dv-drift-toggle"
+          className="dv-drift-toggle phone:min-h-[40px]"
           aria-expanded={false}
           aria-label={`Compare ${field.label}`}
           onClick={onToggle}

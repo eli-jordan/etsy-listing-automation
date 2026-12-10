@@ -21,6 +21,7 @@ import { clock, dayMonth } from "../dates";
 import { useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
 import { Alert } from "../components/ui/Alert";
+import { CARD_HEAD, CARDS, card, NAME } from "./phoneLists/styles";
 import {
   CELL,
   CELL_TEXT,
@@ -136,13 +137,17 @@ function PhoneStagingCard({
   onEdit: (body: Parameters<typeof patchStaging>[1]) => void;
 }) {
   return (
-    <li className={row.state === "invalid" ? "m-card m-card--muted" : "m-card"}>
-      <span className="m-card__head">
+    <li className={card(row.state === "invalid")}>
+      <span className={CARD_HEAD}>
         <img className="listing-thumb" src={stagingThumbnailUrl(session, row.id)} alt="" />
-        <span className="m-row__name m-row__name--file">{row.sources[0]}</span>
+        <span
+          className={`${NAME} flex-1 [font-family:ui-monospace,monospace] text-md font-medium [overflow-wrap:anywhere]`}
+        >
+          {row.sources[0]}
+        </span>
         <button
           type="button"
-          className="m-card__remove"
+          className="flex-none grid place-items-center size-[40px] m-[-6px_-6px_-6px_0] [border:0] rounded-pill [background:transparent] text-ink-soft cursor-pointer"
           aria-label={`Remove ${row.sources[0]}`}
           onClick={() => onEdit({ remove: [row.id] })}
         >
@@ -444,7 +449,7 @@ export function StagingPage() {
           </div>
 
           {isPhone ? (
-            <ul className="m-cards" aria-label="Staged designs">
+            <ul className={CARDS} aria-label="Staged designs">
               {rows.map((row) => (
                 <PhoneStagingCard key={row.id} session={id} row={row} onEdit={edit} />
               ))}

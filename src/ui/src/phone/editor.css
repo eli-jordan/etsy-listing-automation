@@ -57,8 +57,9 @@
   /* A long name gives way to the controls in the one-line head, and keeps a
      few letters however long it is: at most its own width, so a short name
      leaves no gap after it. The first min-width is the fallback for a
-     browser without calc-size(). */
-  .page-head--editor > .page-head__title {
+     browser without calc-size(). Two classes, to beat the head's own
+     [&>.page-head__title] utilities. */
+  .page-head.page-head--editor > .page-head__title {
     min-width: 0;
     min-width: calc-size(max-content, min(size, 5em));
   }

@@ -82,7 +82,7 @@ export function Lightbox({
   const box = (
     <div
       ref={root}
-      className="lightbox phone:z-70"
+      className="lightbox fixed inset-0 z-50 flex flex-col [background:color-mix(in_srgb,var(--color-neutral-900)_90%,transparent)] phone:z-70"
       role="dialog"
       aria-modal="true"
       aria-label={`${item.label}, preview ${index + 1} of ${items.length}`}
@@ -93,9 +93,9 @@ export function Lightbox({
       <div className="flex items-center gap-2 py-2 px-3 text-bg font-body text-sm phone:flex-wrap phone:gap-y-1 phone:pt-[calc(var(--space-2)+env(safe-area-inset-top,_0px))] phone-landscape:p-[var(--space-1)_max(var(--space-3),_env(safe-area-inset-right,_0px))_var(--space-1)_max(var(--space-3),_env(safe-area-inset-left,_0px))]">
         <span className="font-semibold">{item.label}</span>
         {items.length > 1 && (
-          <span className="lightbox__count">{`${index + 1} / ${items.length}`}</span>
+          <span className="lightbox__count [color:color-mix(in_srgb,var(--color-bg)_65%,transparent)]">{`${index + 1} / ${items.length}`}</span>
         )}
-        <div className="lightbox__actions phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
+        <div className="ml-auto flex gap-1 [&_button]:font-body [&_button]:text-sm [&_button]:py-[4px] [&_button]:px-[10px] [&_button]:rounded-sm [&_button]:[border:1px_solid_color-mix(in_srgb,var(--color-bg)_35%,transparent)] [&_button]:[background:transparent] [&_button]:text-bg [&_button]:cursor-pointer [&_button:hover]:[background:color-mix(in_srgb,var(--color-bg)_15%,transparent)] phone:[&_button]:min-w-[40px] phone:[&_button]:min-h-[40px]">
           {items.length > 1 && (
             <>
               <button type="button" onClick={() => step(-1)} aria-label="Previous preview">
@@ -120,18 +120,18 @@ export function Lightbox({
         </div>
       </div>
 
-      <div
-        ref={stage}
-        className={`lightbox__stage ${actualSize ? "lightbox__stage--actual" : ""} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`}
-      >
+      <div ref={stage} className={stageClass(actualSize, swipesEnabled)}>
         {swipesEnabled ? (
-          <div ref={track} className="lightbox__track">
+          <div
+            ref={track}
+            className="lightbox__track relative self-stretch flex-1 will-change-transform [--lightbox-gap:var(--space-4)]"
+          >
             {slides.map(({ at, position }) => {
               const slide = items[position] as LightboxItem;
               return (
                 <div
                   key={slide.id}
-                  className={`lightbox__slide lightbox__slide--${at}`}
+                  className={SLIDE[at]}
                   aria-hidden={at === "current" ? undefined : true}
                   inert={at !== "current"}
                 >
@@ -151,19 +151,45 @@ export function Lightbox({
 
 type SlidePlace = "previous" | "current" | "next";
 
+/* The phone's carousel (phone/useCarousel.ts): the neighbours wait a track's width plus a gap
+   either side, and the finger drags the whole strip, so a part-swipe shows both pictures. */
+const SLIDE_BOX = "absolute inset-0 flex items-center justify-center";
+const SLIDE: Record<SlidePlace, string> = {
+  previous: `lightbox__slide--previous ${SLIDE_BOX} [transform:translateX(calc(-100%_-_var(--lightbox-gap)))]`,
+  current: `lightbox__slide--current ${SLIDE_BOX}`,
+  next: `lightbox__slide--next ${SLIDE_BOX} [transform:translateX(calc(100%_+_var(--lightbox-gap)))]`,
+};
+
+/* 1:1. Fit-to-screen has the browser downsampling a 4000px render, which is the one thing
+   guaranteed to hide a resampling artefact, so the true-pixel view scrolls rather than shrinking. */
+const ACTUAL =
+  "lightbox__stage--actual items-start justify-start [&_:is(img,video)]:max-w-none [&_:is(img,video)]:max-h-none [&_:is(img,video)]:object-none";
+
+/** The carousel's strip clips its neighbours even at 1:1, which otherwise scrolls. */
+function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
+  let overflow = "";
+  if (swipesEnabled) overflow = "overflow-hidden";
+  else if (actualSize) overflow = "overflow-auto";
+  return `lightbox__stage flex-1 min-h-0 flex pt-0 px-3 pb-3 ${actualSize ? ACTUAL : "items-center justify-center"} ${overflow} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`;
+}
+
 function Picture({ item }: { item: LightboxItem }) {
   const url = useCheckedPicture(item.url);
   return item.kind === "video" ? (
     <video
       src={item.url}
       aria-label={item.label}
-      className="lightbox__image"
+      className="lightbox__image max-w-full max-h-full object-contain"
       controls
       playsInline
       preload="metadata"
     />
   ) : (
-    <img src={url} alt={item.label} className="lightbox__image" />
+    <img
+      src={url}
+      alt={item.label}
+      className="lightbox__image max-w-full max-h-full object-contain"
+    />
   );
 }
 

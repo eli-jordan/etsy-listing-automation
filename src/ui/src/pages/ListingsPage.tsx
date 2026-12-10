@@ -25,6 +25,8 @@ import {
 } from "./listingLifecycle";
 import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/customListings";
 import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
+import { Fab } from "./phoneLists/Fab";
+import { SEARCH, TOOLBAR } from "./phoneLists/styles";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
 import { useData } from "../shell/query";
@@ -356,9 +358,9 @@ export function ListingsPage() {
         }
       />
 
-      <div className="toolbar">
+      <div className={TOOLBAR}>
         <input
-          className="input toolbar__search"
+          className={SEARCH}
           type="text"
           placeholder="Search listings…"
           value={query}
@@ -403,14 +405,7 @@ export function ListingsPage() {
       )}
 
       {floatingNew && (
-        <button
-          type="button"
-          className={fabHidden ? "m-fab m-fab--hidden" : "m-fab"}
-          aria-label="New listing"
-          onClick={() => navigate("/listings/new")}
-        >
-          <span aria-hidden="true">+</span>
-        </button>
+        <Fab label="New listing" hidden={fabHidden} onClick={() => navigate("/listings/new")} />
       )}
 
       {pendingDelete !== null && (

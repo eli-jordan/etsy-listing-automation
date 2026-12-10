@@ -92,7 +92,7 @@ export function PreviewPane({
               <span className="preview-meta__title phone:[.adjust-screen_&]:hidden">
                 {view.title}
               </span>
-              <span className="preview-meta__path phone:[.adjust-screen_&]:hidden [.tp-foot_&]:overflow-hidden [.tp-foot_&]:text-ellipsis [.tp-foot_&]:whitespace-nowrap">
+              <span className="block text-2xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere] phone:[.adjust-screen_&]:hidden [.tp-foot_&]:overflow-hidden [.tp-foot_&]:text-ellipsis [.tp-foot_&]:whitespace-nowrap">
                 {view.path}
               </span>
               {view.notes.map((note) => (

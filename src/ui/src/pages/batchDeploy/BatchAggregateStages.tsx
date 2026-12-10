@@ -3,6 +3,10 @@ import { StateIcon, type StepState } from "../../components/ui/StateIcon";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { STEP, STEP_TOP, STEPS, stepName, stepWhy } from "../deploy/ui";
 
+/** Six stages across, three on a narrow window and two on a phone. The phone's is important:
+ * the arbitrary 1000px query sorts after phone: and a sideways phone can be wider than 700px. */
+const STRIP = `${STEPS} grid-cols-[repeat(6,minmax(130px,1fr))] [@media(max-width:1000px)]:grid-cols-[repeat(3,minmax(140px,1fr))] phone:grid-cols-[repeat(2,minmax(0,1fr))]!`;
+
 const ICON: Record<StageOverview["state"], StepState> = {
   queued: "todo",
   running: "running",
@@ -85,7 +89,7 @@ export function BatchAggregateStages({
       {stages.length === 0 ? (
         <EmptyState>No stages were returned by the plan.</EmptyState>
       ) : (
-        <div className={`${STEPS} batch-aggregate__steps`}>
+        <div className={STRIP}>
           {stages.map((stage) => (
             <AggregateStage key={stage.stage} stage={stage} onOpenListing={onOpenListing} />
           ))}
