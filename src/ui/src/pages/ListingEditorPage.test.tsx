@@ -1218,7 +1218,7 @@ describe("ListingEditorPage renaming", () => {
     await renameTo("taken");
 
     expect(await screen.findByText(/already a listing called/i)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/already a listing called/i).closest('[role="alert"]')).not.toBeNull();
   });
 
   it("stays on the tab it was on after a refresh", async () => {
