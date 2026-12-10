@@ -1,4 +1,5 @@
 import { BoundingBoxIcon } from "@phosphor-icons/react/dist/csr/BoundingBox";
+import { Switch } from "./ui/Switch";
 
 export function BoxToggle({
   checked,
@@ -12,16 +13,7 @@ export function BoxToggle({
   return (
     <div className="box-toggle" title={label}>
       <BoundingBoxIcon aria-hidden="true" />
-      <button
-        type="button"
-        className="box-toggle__switch"
-        role="switch"
-        aria-label={label}
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-      >
-        <i />
-      </button>
+      <Switch checked={checked} onChange={onChange} label={label} />
     </div>
   );
 }

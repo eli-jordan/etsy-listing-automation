@@ -17,12 +17,12 @@ describe("the batch result callout", () => {
     [
       "partial",
       { partial: true, succeeded: 1, failed: 1 },
-      "drift",
+      "info",
       "Batch partially applied.",
       true,
     ],
-    ["stale and failed", { stale: 1, failed: 1 }, "blocked", "Some listings became stale.", true],
-    ["failed", { failed: 1 }, "blocked", "Batch apply failed.", true],
+    ["stale and failed", { stale: 1, failed: 1 }, "danger", "Some listings became stale.", true],
+    ["failed", { failed: 1 }, "danger", "Batch apply failed.", true],
     ["clean", { succeeded: 1 }, "ok", "All planned work finished.", false],
   ])("reads a %s result", (_label, counts, tone, headline, attention) => {
     const shown = result(counts);

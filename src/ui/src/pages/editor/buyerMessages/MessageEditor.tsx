@@ -1,4 +1,5 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { ErrorText } from "../../../components/ui/ErrorText";
 import { type ReactNode, useRef, useState } from "react";
 import { SaveState, type SaveStatus } from "../../../components/ui/SaveState";
 import { useIsPhone } from "../../../phone/usePhone";
@@ -15,7 +16,6 @@ import {
   LINK,
   LIST,
   PANE,
-  PREVIEW_ERROR,
   SOURCE,
   SOURCE_LABEL,
   SPLIT,
@@ -169,11 +169,7 @@ export function MessagePane({
           create={{ label: "New common-copy file from this text", onCreate: picker.onCreate }}
         />
       </div>
-      {problem && (
-        <p className={PREVIEW_ERROR} role="alert">
-          {problem}
-        </p>
-      )}
+      {problem && <ErrorText>{problem}</ErrorText>}
       {mode === "edit" && notice}
       {mode === "preview" ? (
         preview("As the buyer would read it")
@@ -235,10 +231,10 @@ function TextEditor({ label, message }: { label: string; message: MessageText })
 }
 
 const CHIP_BASE =
-  "cursor-pointer rounded-pill border border-dashed px-[10px] py-[3px] font-[inherit] text-[12px] leading-[inherit] [font-weight:inherit]";
+  "cursor-pointer rounded-pill border border-dashed px-[10px] py-[3px] font-[inherit] text-sm leading-[inherit] [font-weight:inherit]";
 const CHIP = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)] text-accent-800 [background:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[background:color-mix(in_srgb,var(--color-accent)_18%,transparent)]`;
 const CHIP_QUESTION = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent-2)_70%,transparent)] text-accent-2-800 [background:var(--color-accent-2-100)] hover:[background:var(--color-accent-2-200)]`;
-const CHIPS_LABEL = "mr-[2px] text-[12.5px] font-semibold text-ink-60";
+const CHIPS_LABEL = "mr-[2px] text-sm font-semibold text-ink-soft";
 
 export function PlaceholderChips({
   order,

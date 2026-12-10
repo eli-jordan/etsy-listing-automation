@@ -69,7 +69,7 @@ export function MarigoldRealismPanel({
             </label>
             <button
               type="button"
-              className="inline-flex size-[24px] flex-none items-center justify-center rounded-[50%] p-[3px] text-neutral-700 [background:transparent] [border:0] aria-expanded:[background:var(--color-accent-100)] aria-expanded:text-accent-800 phone:m-[-8px] phone:size-[40px] [&_svg]:size-[15px]"
+              className="btn-icon aria-expanded:bg-accent-100 aria-expanded:text-accent-800 phone:m-[-8px]"
               aria-label={`About ${fields[key].label}`}
               aria-expanded={help === key}
               aria-controls={`help-${key}`}

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import type { ProviderPreference, SettingsChanges } from "../../api/workspaceSettings";
 import { AiProviders } from "./AiProviders";
 import { Panel } from "./Panel";
 import { Range, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
+import { Alert } from "../../components/ui/Alert";
 
 const STEP_MIN = 1;
 const STEP_MAX = 15;
@@ -185,12 +185,11 @@ function TimeLimits({
         {enabled === 1 ? "provider" : "providers"} × {step} minutes per step
         {enabled * step < RUN_MIN ? ` (${RUN_MIN}-minute minimum)` : ""}.
       </p>
-      <div role="status" className={notice ? "adm-warn mb-4" : undefined}>
+      <div role="status">
         {notice && (
-          <>
-            <WarningIcon size={18} />
+          <Alert tone="warn" role="none" className="mb-4">
             <span>{notice} Both values save together.</span>
-          </>
+          </Alert>
         )}
       </div>
       <p className="hint mt-2 mb-3">

@@ -2,6 +2,8 @@ import { isInMedia, missingColours } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
+import { Switch } from "../../components/ui/Switch";
+import { Chip } from "../../components/ui/Chip";
 
 interface TemplateActions {
   onToggleTemplate: (template: string, colour: string | null) => void;
@@ -26,27 +28,13 @@ function ColourChip({
   inListing: boolean;
 } & Pick<TemplateActions, "onToggleTemplate" | "onFocus">) {
   return (
-    <button
-      type="button"
-      className={inListing ? "cchip cchip--in" : "cchip"}
-      aria-pressed={inListing}
+    <Chip
+      on={inListing}
       onClick={() => onToggleTemplate(template, colour)}
       onMouseEnter={() => onFocus({ kind: "template", template, colour })}
     >
       {colour}
-      {inListing && (
-        <svg
-          className="cchip__tick"
-          viewBox="0 0 24 24"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M5 13l4 4L19 7" />
-        </svg>
-      )}
-    </button>
+    </Chip>
   );
 }
 
@@ -94,16 +82,11 @@ function SwatchSource({
           Use for Etsy colour swatches
           <span className="tmpl-swatch__sub">{swatchSubtitle(template, swatchTemplate)}</span>
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-labelledby={`swatch-${template}`}
-          className={on ? "switch switch--on" : "switch"}
-          onClick={() => onToggleSwatchSource(template)}
-        >
-          <span className="switch__knob" />
-        </button>
+        <Switch
+          checked={on}
+          onChange={() => onToggleSwatchSource(template)}
+          labelledBy={`swatch-${template}`}
+        />
       </div>
       {on && <SwatchCoverage colours={colours} uncovered={missing} />}
     </div>
@@ -126,7 +109,7 @@ function ColourMatrixBody({
   const missing = missingColours(detail.media, detail.colors, template);
   return (
     <>
-      <div className="cchips phone:[&_.cchip]:min-h-[36px] phone:[&_.cchip]:px-[12px] phone:[&_.cchip]:text-md">
+      <div className="chips">
         {/* The listing's own colours, not `t.colours`: a template whose photos
             share a filename prefix reports each whole stem (`{template}-{colour}`)
             as its colour, while `media[]` stores the listing's bare slug. */}
@@ -145,7 +128,7 @@ function ColourMatrixBody({
       {missing.length > 1 && (
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm"
+          className="btn btn-secondary btn-sm"
           onClick={() => actions.onAddMissingColours(template)}
         >
           + Add all {missing.length} remaining colours
@@ -187,9 +170,7 @@ function FixedTemplateBody({
       </p>
       <button
         type="button"
-        className={
-          inListing ? "btn-like btn-like--ghost btn-sm" : "btn-like btn-like--primary btn-sm"
-        }
+        className={inListing ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
         onClick={() => onToggleTemplate(template.name, null)}
       >
         {inListing ? "Remove from listing" : "+ Add"}

@@ -19,6 +19,9 @@ import { DriftTextRow, DriftValueRow } from "./DriftRows";
 import { previewKey } from "./deployState";
 import { BLOCK_LABEL, DIFF } from "./ui";
 import { wordDiff } from "./wordDiff";
+import { Spinner } from "../../components/ui/Spinner";
+import { Chip } from "../../components/ui/Chip";
+import { EmptyThumb } from "../../components/ui/EmptyState";
 
 const THUMB_WRAP = "m-0";
 /** A square tile its picture or clip fills; a mark (`--new`, `--gone`) outlines it. */
@@ -31,8 +34,6 @@ const GONE =
  * over the image, which would cover an inset shadow. */
 const REPLACED =
   "dv-thumb--replaced after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-danger after:content-['']";
-const EMPTY =
-  "block h-full w-full [background:linear-gradient(135deg,var(--color-neutral-200),var(--color-neutral-300))]";
 const CAPTION = "mt-[3px] text-2xs leading-[1.25] text-ink-soft";
 const BADGE =
   "absolute inset-x-[4px] bottom-[4px] rounded-[3px] text-center text-2xs leading-[16px] font-bold";
@@ -129,11 +130,7 @@ function AfterTile({
         className={thumb(tile.badge === "new" && NEW, tile.reRendered && REPLACED)}
         title={tile.reRendered ? "Changed" : undefined}
       >
-        {pending ? (
-          <span className="dv-spinner" aria-hidden="true" />
-        ) : (
-          <img alt={tile.ref} src={src ?? undefined} />
-        )}
+        {pending ? <Spinner /> : <img alt={tile.ref} src={src ?? undefined} />}
         {tile.badge === "new" && <span className={BADGES.new}>New</span>}
         {tile.badge === "moved" && <span className={BADGES.moved}>was {tile.movedFrom}</span>}
       </div>
@@ -163,7 +160,7 @@ function BeforeTile({ tile }: { tile: BeforeImageTile }) {
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing image"} src={tile.url} />
         ) : (
-          <span className={EMPTY} aria-hidden="true" />
+          <EmptyThumb className="size-full" />
         )}
         {tile.badge === "removed" && <span className={BADGES.gone}>Removed</span>}
       </div>
@@ -194,7 +191,7 @@ function BeforeVideo({ tile }: { tile: BeforeVideoTile }) {
         {tile.url !== null ? (
           <img alt={tile.ref ?? "listing video"} src={tile.url} />
         ) : (
-          <span className={EMPTY} aria-hidden="true" />
+          <EmptyThumb className="size-full" />
         )}
         {gone && <span className={BADGES.gone}>Removed</span>}
       </div>
@@ -211,13 +208,6 @@ const BLOCK_TINT = {
   before: "bg-[color-mix(in_srgb,var(--color-danger)_5%,transparent)]",
   after:
     "bg-[color-mix(in_srgb,var(--color-accent-2)_13%,transparent)] [box-shadow:inset_3px_0_0_var(--color-accent-2)]",
-};
-
-const CHIP = "rounded-pill border px-[9px] py-[2px] text-sm whitespace-nowrap";
-const CHIPS = {
-  plain: `${CHIP} border-divider bg-neutral-100`,
-  add: `${CHIP} border-[color-mix(in_srgb,var(--color-accent-2)_55%,transparent)] bg-[var(--dv-ins)] font-semibold text-accent-2-800 before:content-['+_']`,
-  rm: `${CHIP} border-[color-mix(in_srgb,var(--color-danger)_30%,transparent)] bg-[var(--dv-del)] text-danger-700 line-through`,
 };
 
 function Block({
@@ -263,13 +253,12 @@ function StringList({
     <Block label={label} changed={block.changed} side={side}>
       <div className="flex flex-wrap gap-[5px]">
         {(isAfter ? block.after : block.before).map((value) => {
-          let chip = CHIPS.plain;
-          if (isAfter && block.added.includes(value)) chip = CHIPS.add;
-          if (!isAfter && block.removed.includes(value)) chip = CHIPS.rm;
+          const added = isAfter && block.added.includes(value);
+          const removed = !isAfter && block.removed.includes(value);
           return (
-            <span key={value} className={chip}>
+            <Chip key={value} className={diffMark(added, removed)}>
               {value}
-            </span>
+            </Chip>
           );
         })}
       </div>
@@ -523,4 +512,9 @@ export function ComparisonView({
       )}
     </div>
   );
+}
+
+function diffMark(added: boolean, removed: boolean): string {
+  if (added) return "dv-chip--add";
+  return removed ? "dv-chip--rm" : "";
 }

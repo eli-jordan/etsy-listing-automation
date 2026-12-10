@@ -2,7 +2,6 @@ import { BackupDialog } from "./BackupDialog";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { FolderIcon } from "@phosphor-icons/react/dist/csr/Folder";
@@ -34,7 +33,6 @@ import {
   DIALOG_FOOT,
   DIALOG_LEDE,
   DIALOG_TITLE,
-  ERROR,
   FACTS,
   FACT_DETAIL,
   FACT_TERM,
@@ -44,6 +42,9 @@ import {
   SUB,
   WARN_TINT,
 } from "./ui";
+import { Spinner } from "../../../components/ui/Spinner";
+import { Alert } from "../../../components/ui/Alert";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 const PILL = {
   ok: "bg-accent-2-100 font-semibold text-accent-2-800",
@@ -172,7 +173,7 @@ export function StatusPanel({
         <p className={`${PANEL_LEDE} mt-[2px]`}>{detail}</p>
         {runningLine && (
           <p className={RUNNING} role="status">
-            <CircleNotchIcon size={14} className="adm-spin" /> {runningLine}
+            <Spinner /> {runningLine}
           </p>
         )}
       </div>
@@ -429,8 +430,7 @@ export function ChangedFilesBanner({
 }) {
   const { name } = destination;
   return (
-    <div className="adm-warn mb-4 phone:flex-wrap" role="alert">
-      <WarningIcon size={18} />
+    <Alert tone="warn" className="mb-4 phone:flex-wrap">
       <div className="grid min-w-0 gap-2">
         <span>
           <strong>Files in the {name} copy changed after they were copied.</strong> restic never
@@ -463,7 +463,7 @@ export function ChangedFilesBanner({
           </button>
         </div>
       </div>
-    </div>
+    </Alert>
   );
 }
 
@@ -505,14 +505,10 @@ export function RepairDialog({
       </dl>
       {working && (
         <p className={RUNNING} role="status">
-          <CircleNotchIcon size={14} className="adm-spin" /> Setting files aside and copying…
+          <Spinner /> Setting files aside and copying…
         </p>
       )}
-      {error && (
-        <p className={ERROR} role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
       <div className={DIALOG_FOOT}>
         <button
           type="button"

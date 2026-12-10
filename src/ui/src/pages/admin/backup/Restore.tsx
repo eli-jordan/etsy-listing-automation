@@ -21,7 +21,6 @@ import {
   DIALOG_FOOT,
   DIALOG_LEDE,
   DIALOG_TITLE,
-  ERROR,
   FACTS,
   FACT_DETAIL,
   FACT_TERM,
@@ -32,6 +31,7 @@ import {
   SUB,
 } from "./ui";
 import { MONO } from "../Panel";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 // bk-strip and bk-strip__text: on a phone a running restore puts its text on a line of its own
 // (backup.css).
@@ -87,13 +87,8 @@ function RestoreDialog({
     <span className={SUB}>A new folder. A folder that already has files in it isn't accepted.</span>
   );
   if (taken)
-    hint = <span className={ERROR}>That's your live workspace. Choose a new, empty folder.</span>;
-  else if (refusal)
-    hint = (
-      <span className={ERROR} role="alert">
-        {refusal}
-      </span>
-    );
+    hint = <ErrorText inline>That's your live workspace. Choose a new, empty folder.</ErrorText>;
+  else if (refusal) hint = <ErrorText inline>{refusal}</ErrorText>;
   const submit = async () => {
     if (!snapshot) return;
     setStarting(true);

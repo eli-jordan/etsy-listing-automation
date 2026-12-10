@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
@@ -7,6 +8,7 @@ import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
+import { Tip } from "../components/ui/Tip";
 import { hasOpenTargets } from "../components/openOn";
 import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
@@ -125,9 +127,7 @@ function ListingsTable({
                     >
                       <UndoMarkIcon />
                     </button>
-                    <span className={STATUS_HINT} role="tooltip">
-                      Undo mark for delete
-                    </span>
+                    <Tip className={STATUS_HINT}>Undo mark for delete</Tip>
                   </span>
                 )}
               </span>
@@ -326,35 +326,37 @@ export function ListingsPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="page-head__title">Listings</h1>
-        {listings !== null && <span className="page-head__meta">{rows.length} shown</span>}
-        <div className="page-head__actions">
-          {workspaceAction !== null && workspaceRun !== null && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => navigate(runReviewUrl(workspaceRun.id))}
-            >
-              {workspaceAction.prefix} · {workspaceAction.label} →
-            </button>
-          )}
-          <BatchCandidateControl
-            names={candidateNames(listings ?? [])}
-            onDeploy={() => void startBatchPlan()}
-          />
-          {/* The editor's design switch picks one design file or designed per order. */}
-          {!floatingNew && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => navigate("/listings/new")}
-            >
-              + New listing
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHead
+        title="Listings"
+        {...(listings === null ? {} : { meta: `${rows.length} shown` })}
+        actions={
+          <>
+            {workspaceAction !== null && workspaceRun !== null && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => navigate(runReviewUrl(workspaceRun.id))}
+              >
+                {workspaceAction.prefix} · {workspaceAction.label} →
+              </button>
+            )}
+            <BatchCandidateControl
+              names={candidateNames(listings ?? [])}
+              onDeploy={() => void startBatchPlan()}
+            />
+            {/* The editor's design switch picks one design file or designed per order. */}
+            {!floatingNew && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => navigate("/listings/new")}
+              >
+                + New listing
+              </button>
+            )}
+          </>
+        }
+      />
 
       <div className={TOOLBAR}>
         <input
@@ -410,6 +412,7 @@ export function ListingsPage() {
         <ConfirmDialog
           title={deleteTitle(pendingDelete)}
           confirmLabel={deleteLabel(pendingDelete)}
+          danger
           details={deleteDetails(pendingDelete)}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setPendingDelete(null)}

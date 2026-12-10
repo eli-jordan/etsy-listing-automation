@@ -18,6 +18,7 @@ import { SaveMeta } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { errorMessage } from "../errors";
 import { queryClient, useEditorDoc } from "../shell/query";
+import { LoadingLine } from "../components/ui/EmptyState";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -70,7 +71,7 @@ export function ListingTemplateEditorPage() {
 
   if (key === null) return <p className="app__status">{HOW_TO}</p>;
   if (loadError) return <p className="app__status">{loadError}</p>;
-  if (initial === null) return <p className="app__status">Loading…</p>;
+  if (initial === null) return <LoadingLine />;
 
   return (
     <ListingTemplateEditor
@@ -194,6 +195,7 @@ function ListingTemplateEditor({
         <ConfirmDialog
           title={templateDeleteTitle(savedName)}
           confirmLabel="Delete"
+          danger
           details={TEMPLATE_DELETE_DETAILS}
           onConfirm={() => confirmDelete(savedName)}
           onCancel={() => setDeleting(false)}

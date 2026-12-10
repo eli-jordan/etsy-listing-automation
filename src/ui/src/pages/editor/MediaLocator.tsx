@@ -16,6 +16,8 @@ import {
 import type { Focus } from "./focus";
 import { LocatorTemplate } from "./LocatorTemplate";
 import { MAX_VIDEOS } from "./mediaEdits";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { Segmented } from "../../components/ui/Segmented";
 
 interface Props {
   detail: ListingDetail;
@@ -150,27 +152,25 @@ export function MediaLocator({
     <div className="locator">
       <div className="locator__head">
         <span className="locator__title">Add media</span>
-        <span className="text-[10.5px] text-ink-48">
+        <span className="text-2xs text-ink-faint">
           {phone ? "Tap a template for its colours" : "Hover to preview · click to add"}
         </span>
       </div>
 
-      <div className="seg locator__modes">
-        {(["templates", "files"] as LocatorMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            className={mode === m ? "seg-opt seg-opt--on" : "seg-opt"}
-            aria-pressed={mode === m}
-            onClick={() => {
-              setMode(m);
-              setQuery("");
-            }}
-          >
-            {m === "templates" ? "Mockup templates" : "Files"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        tabs
+        label="Add from"
+        className="locator__modes"
+        value={mode}
+        options={[
+          { value: "templates", label: "Mockup templates" },
+          { value: "files", label: "Files" },
+        ]}
+        onChange={(m) => {
+          setMode(m);
+          setQuery("");
+        }}
+      />
 
       {mode === "templates" && (
         <TemplateLocator
@@ -245,7 +245,7 @@ export function MediaLocator({
               </div>
             );
           })}
-          {nothingMatches && <p className="locator__empty">No file matches that search.</p>}
+          {nothingMatches && <EmptyState>No file matches that search.</EmptyState>}
         </div>
       )}
     </div>

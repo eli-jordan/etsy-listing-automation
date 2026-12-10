@@ -6,17 +6,6 @@ export const HEADING = "eyebrow mx-0 mt-0 mb-1";
 /** A panel's heading in the inspector. */
 export const PANEL_HEADING = "eyebrow m-0";
 
-/** A filter or preset pill: a button wearing `.tag`, with the interactive states `.tag` lacks.
- * The Marigold frame sets it a size smaller. Add `pill(on)` for its state. */
-export const PILL =
-  "tag cursor-pointer border px-[9px] py-[3px] font-body text-xs hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)] [.mg-frame_&]:text-2xs";
-
-export function pill(on: boolean): string {
-  return on
-    ? "border-accent [background:var(--color-accent)] text-bg"
-    : "border-divider [background:transparent]";
-}
-
 /** A count or caveat under the photo, in the accent so it reads against it. */
 export const WARN = "px-3 py-2 text-xs text-accent-700";
 

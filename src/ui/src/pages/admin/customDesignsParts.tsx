@@ -2,6 +2,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { type ReactNode, useId } from "react";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 // The Custom designs section's pieces: cards, settings rows, numbers with their unit inside
 // the field, the segmented control, tone icons and the Kittl reserve meter.
@@ -79,11 +80,7 @@ export function Row({
           {name}
         </span>
         {hint && <span className="hint">{hint}</span>}
-        {error && (
-          <span className="text-sm text-danger" role="alert">
-            {error}
-          </span>
-        )}
+        {error && <ErrorText inline>{error}</ErrorText>}
       </div>
       <div className={`flex items-center gap-2 ${stack ? "justify-start" : "justify-end"}`}>
         {children}
@@ -135,40 +132,6 @@ export function UnitInput({
 }
 
 const AFFIX = "whitespace-nowrap text-ink-soft";
-
-/** The app's segmented control (`.seg`), as a radio group; two to a line on a phone. */
-export function Seg<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      className="seg phone:grid phone:w-full phone:grid-cols-2"
-      role="radiogroup"
-      aria-label={label}
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          className={`seg-opt phone:min-h-[44px] phone:justify-center ${option.value === value ? "seg-opt--on" : "text-inherit hover:bg-ink-7"}`}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export type Tone = "ok" | "warn" | "bad";
 

@@ -6,6 +6,7 @@ import { QuadEditor } from "../components/QuadEditor";
 import { TestDesignPicker } from "../components/TestDesignPicker";
 import { ViewTabs, type View } from "../components/ViewTabs";
 import type { BoundingBox, PhotoSpace, PhotoWarpRenderer } from "../types";
+import { LoadingLine } from "../components/ui/EmptyState";
 
 export interface PhotoWarpConfig {
   renderer: PhotoWarpRenderer;
@@ -72,7 +73,9 @@ export function EditorShell<T extends PhotoWarpConfig>({
           (previewUrl && space ? (
             canvas({ imageUrl: previewUrl, space, showOutlines })
           ) : (
-            <p className="app__loading m-0 px-3 py-6 text-sm text-ink-soft">Loading preview…</p>
+            <LoadingLine className="p-[var(--space-6)_var(--space-3)]">
+              Loading preview…
+            </LoadingLine>
           ))}
 
         <PreviewPanel

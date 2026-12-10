@@ -1,12 +1,5 @@
 /* The order pages' animations. Everything else on Orders and the order page is utilities. */
 
-/* A busy order's status dot pulses. */
-@keyframes co-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
 /* The order's current stage glows: "your move". */
 @keyframes stage-chain-glow {
   0%,

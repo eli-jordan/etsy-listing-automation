@@ -287,7 +287,7 @@ describe("ComparisonView's rendered scenes", () => {
     );
 
     expect(screen.queryByAltText("flat-lay:black")).toBeNull();
-    expect(document.querySelector(".dv-thumb .dv-spinner")).not.toBeNull();
+    expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
   });
 });
 

@@ -18,6 +18,21 @@ describe("ConfirmDialog", () => {
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
+  it("puts Cancel first and makes a destructive confirm red", () => {
+    render(
+      <ConfirmDialog
+        title="Delete it?"
+        confirmLabel="Delete"
+        danger
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const [cancel, confirm] = screen.getAllByRole("button");
+    expect(cancel).toHaveTextContent("Cancel");
+    expect(confirm).toHaveClass("btn-danger");
+  });
+
   it("renders a body between the question and the actions", () => {
     render(
       <ConfirmDialog title="Pick one" confirmLabel="Use it" onConfirm={vi.fn()} onCancel={vi.fn()}>

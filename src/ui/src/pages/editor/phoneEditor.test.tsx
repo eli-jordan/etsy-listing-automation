@@ -5,7 +5,7 @@ import { ActionLink } from "../../components/ActionLink";
 import type { Issue } from "../../types";
 import { HeadAlert } from "./HeadAlert";
 import { HeadAlertSlot } from "./headAlertSlot";
-import { HeadMore } from "./HeadMore";
+import { HeadMore } from "../../components/ui/HeadMore";
 import { IssuesBanner } from "./IssuesBanner";
 import { onPhone } from "../../test/touch";
 
@@ -70,7 +70,7 @@ describe("an action's error", () => {
       </div>,
     );
     expect(screen.getByTestId("row")).toHaveTextContent("Could not delete x");
-    expect(screen.getByRole("alert")).toHaveClass("action-row__error");
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not delete x");
   });
 });
 

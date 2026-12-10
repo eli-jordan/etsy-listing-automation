@@ -1,4 +1,3 @@
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
@@ -22,7 +21,6 @@ import {
   type SubmitFailure,
 } from "./backupText";
 import {
-  ERROR,
   FIELD_CONTROL,
   FIELD_LABEL,
   FOOT,
@@ -32,6 +30,10 @@ import {
   RUNNING,
   SUB,
 } from "./ui";
+import { Spinner } from "../../../components/ui/Spinner";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { SaveState } from "../../../components/ui/SaveState";
+import { Segmented } from "../../../components/ui/Segmented";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -102,11 +104,7 @@ export function BackupForm({
       title={create ? "Set up backups" : "Backup settings"}
       lede="Saved to the backup block in settings.yaml. The password goes in the workspace's .env file, never in settings.yaml."
     >
-      {savedNote && (
-        <div className="adm-save adm-save--ok mb-3" role="status">
-          {savedNote}
-        </div>
-      )}
+      {savedNote && <SaveState status={{ kind: "saved", note: savedNote }} className="mb-3" />}
       <div className="grid gap-4">
         <Field
           label="Backup storage folder"
@@ -154,14 +152,10 @@ export function BackupForm({
         </Field>
         {busy && create && (
           <p className={RUNNING} role="status">
-            <CircleNotchIcon size={14} className="adm-spin" /> {settingUpLine(status)}
+            <Spinner /> {settingUpLine(status)}
           </p>
         )}
-        {error && (
-          <p className={ERROR} role="alert">
-            {error}
-          </p>
-        )}
+        {error && <ErrorText>{error}</ErrorText>}
         <div className={FOOT}>
           {create && (
             <span className={FOOT_NOTE}>
@@ -264,20 +258,13 @@ function Interval({
 }) {
   return (
     <>
-      <div className="seg bk-seg" role="radiogroup" aria-label="Back up every">
-        {INTERVALS.map((h) => (
-          <button
-            key={h}
-            type="button"
-            role="radio"
-            aria-checked={value === h}
-            className={value === h ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => onChange(h)}
-          >
-            {intervalChoice(h)}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Back up every"
+        className="bk-seg"
+        value={String(value)}
+        options={INTERVALS.map((h) => ({ value: String(h), label: intervalChoice(h) }))}
+        onChange={(next) => onChange(Number(next) as IntervalHours)}
+      />
       <span className={SUB}>{intervalHint(value)}</span>
     </>
   );
@@ -323,7 +310,7 @@ export function PasswordFields({
           {show ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />} {show ? "Hide" : "Show"}
         </button>
       </div>
-      {value.typed !== "" && problem && <span className={ERROR}>{problem}</span>}
+      {value.typed !== "" && problem && <ErrorText inline>{problem}</ErrorText>}
       <label className="m-0 flex cursor-pointer items-start gap-2 text-md">
         <input
           className="mt-[3px] accent-accent"

@@ -1,7 +1,5 @@
 import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { BellSlashIcon } from "@phosphor-icons/react/dist/csr/BellSlash";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useEffect, useState } from "react";
 import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
@@ -9,6 +7,9 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { usePush } from "../../push/usePush";
 import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
+import { Spinner } from "../../components/ui/Spinner";
+import { Alert } from "../../components/ui/Alert";
+import { Switch } from "../../components/ui/Switch";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -44,10 +45,9 @@ const NOTE = "m-0 text-base leading-[1.5]";
 
 function Warn({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className={`adm-warn ${className}`} role="alert">
-      <WarningIcon size={16} weight="fill" aria-hidden="true" />
+    <Alert tone="warn" className={className}>
       <span>{children}</span>
-    </div>
+    </Alert>
   );
 }
 
@@ -104,7 +104,7 @@ function Row({
 function Busy({ busy, label }: { busy: boolean; label: string }) {
   return busy ? (
     <>
-      <CircleNotchIcon size={14} className="adm-spin" aria-hidden="true" /> {label}
+      <Spinner /> {label}
     </>
   ) : (
     label
@@ -269,19 +269,12 @@ function Kinds({
       <Group>Notify me about</Group>
       {KINDS.map(([kind, label, hint]) => (
         <Row key={kind} label={label} hint={hint}>
-          <span className="box-toggle">
-            <button
-              type="button"
-              className="box-toggle__switch"
-              role="switch"
-              aria-checked={values[kind]}
-              aria-label={label}
-              disabled={locked}
-              onClick={() => flip(kind)}
-            >
-              <i />
-            </button>
-          </span>
+          <Switch
+            checked={values[kind]}
+            onChange={() => flip(kind)}
+            label={label}
+            disabled={locked}
+          />
         </Row>
       ))}
       <Row label="Roll-up time" hint="Every day">
@@ -357,6 +350,7 @@ function Devices({ push }: { push: Push }) {
         <ConfirmDialog
           title="Stop notifications on this iPhone?"
           confirmLabel="Remove"
+          danger
           onConfirm={() => void remove(removing)}
           onCancel={() => setRemoving(null)}
         >

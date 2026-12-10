@@ -242,8 +242,8 @@ describe("MessagesTab", () => {
 
     expect(await screen.findByText("no follow-up fills {oops}")).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "unknown placeholder {oops}; use one of {buyer_first_name}",
+      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContainEqual(
+        expect.stringContaining("unknown placeholder {oops}; use one of {buyer_first_name}"),
       ),
     );
     expect(save).not.toHaveBeenCalled();

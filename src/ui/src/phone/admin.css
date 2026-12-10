@@ -26,8 +26,7 @@
 
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference),
   (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
-  .sa-modal,
-  .bk-dialog {
+  .sa-modal {
     animation: phone-admin-sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 

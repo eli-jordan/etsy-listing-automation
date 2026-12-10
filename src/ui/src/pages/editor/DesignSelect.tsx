@@ -5,7 +5,7 @@ import { designLibraryQuery, NO_DESIGNS, testDesignsQuery } from "../../api/quer
 import { queryClient, useData } from "../../shell/query";
 import type { DesignSummary } from "../../types";
 import { type PreviewDesign, samePreview } from "./previewDesign";
-import { ROW, ROW_CHANGE, ROW_NAME, ROW_TEXT, SELECT } from "./designRow";
+import { ROW, ROW_NAME, ROW_TEXT, SELECT } from "./designRow";
 
 interface Props {
   preview: PreviewDesign;
@@ -69,7 +69,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
         </div>
         <button
           type="button"
-          className={`${ROW_CHANGE} ml-auto`}
+          className="btn-link ml-auto text-xs"
           aria-label="Change preview design"
           aria-expanded={picking}
           onClick={() => setPicking((open) => !open)}
@@ -80,7 +80,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
 
       {picking && (
         <div className="add-panel">
-          <span className="section-label">Preview designs</span>
+          <span className="eyebrow m-0 mb-1 block">Preview designs</span>
           <div className="template-grid">
             {tests.map((d) => {
               const candidate: PreviewDesign = { kind: "test", id: d.id };
@@ -119,7 +119,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
           </div>
           <button
             type="button"
-            className="btn-like btn-like--ghost btn-sm"
+            className="btn btn-secondary btn-sm"
             onClick={() => input.current?.click()}
           >
             Upload a PNG to preview…

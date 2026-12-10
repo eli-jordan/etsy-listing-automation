@@ -1,17 +1,19 @@
-import { useEffect, type RefObject, type Dispatch, type SetStateAction } from "react";
+import { useEffect, type RefObject } from "react";
 
+/** Closes an open menu or popover on a press outside `rootRef` or on Escape. `close` should be
+ * stable (a state setter or a `useCallback`). */
 export function useMenuDismiss(
   open: boolean,
   rootRef: RefObject<HTMLElement | null>,
-  setOpen: Dispatch<SetStateAction<boolean>>,
+  close: () => void,
 ) {
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) close();
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") close();
     }
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKey);
@@ -19,5 +21,5 @@ export function useMenuDismiss(
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, rootRef, setOpen]);
+  }, [open, rootRef, close]);
 }

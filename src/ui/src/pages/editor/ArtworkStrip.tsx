@@ -1,5 +1,4 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { useLatest } from "../../hooks/useLatest";
@@ -26,16 +25,10 @@ import {
 } from "./artwork";
 import { ChooseBaseDialog } from "./ChooseBaseDialog";
 import { ShirtThumb } from "./ShirtThumb";
-import {
-  CARD,
-  LINK_BUTTON,
-  ROW_CHANGE,
-  ROW_TEXT,
-  ROW_TITLE,
-  SELECT,
-  slotBorder,
-} from "./designRow";
+import { CARD, LINK_BUTTON, ROW_TEXT, ROW_TITLE, SELECT, slotBorder } from "./designRow";
 import { errorMessage } from "../../errors";
+import { Spinner } from "../../components/ui/Spinner";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 interface Props {
   design: DesignMap;
@@ -249,11 +242,9 @@ export function ArtworkStrip({
               : "Use different designs on light & dark shirts"}
           </button>
           {failed !== null ? (
-            <span className="text-sm font-semibold text-danger-700" role="alert">
-              {failed}
-            </span>
+            <ErrorText inline>{failed}</ErrorText>
           ) : (
-            <span className="inline-flex items-center gap-[5px] text-[11.5px] text-ink-55 phone:hidden">
+            <span className="inline-flex items-center gap-[5px] text-xs text-ink-soft phone:hidden">
               <UploadSimpleIcon weight="bold" aria-hidden="true" />
               Drop a PNG on {split ? "a design" : "the design"} to upload it
             </span>
@@ -263,7 +254,7 @@ export function ArtworkStrip({
 
       {open !== null && (
         <div className="add-panel mt-0">
-          <span className="section-label">Recent designs for {targetLabel(open)}</span>
+          <span className="eyebrow m-0 mb-1 block">Recent designs for {targetLabel(open)}</span>
           <div className="template-grid phone:grid-cols-[repeat(2,minmax(0,1fr))] phone-landscape:grid-cols-[repeat(4,minmax(0,1fr))]">
             {library.slice(0, RECENT).map((d) => (
               <button
@@ -284,7 +275,7 @@ export function ArtworkStrip({
           <div className="flex gap-2 phone:[&_.btn-like]:min-h-[40px]">
             <button
               type="button"
-              className="btn-like btn-like--ghost btn-sm"
+              className="btn btn-secondary btn-sm"
               onClick={() => {
                 setFinding(open);
                 onOpen(null);
@@ -292,7 +283,7 @@ export function ArtworkStrip({
             >
               Find a design…
             </button>
-            <label className="btn-like btn-like--ghost btn-sm">
+            <label className="btn btn-secondary btn-sm">
               Upload a PNG…
               <input
                 type="file"
@@ -357,12 +348,12 @@ function SlotName({
   }
   if (file !== null)
     return (
-      <div className="design-row__name text-base max-w-full truncate font-bold">
+      <div className="design-row__name max-w-full truncate text-base font-bold">
         {refName(file)}
       </div>
     );
   return (
-    <div className="design-row__name text-base max-w-full truncate italic font-semibold text-ink-55">
+    <div className="design-row__name max-w-full truncate text-base font-semibold text-ink-soft italic">
       {emptyText}
     </div>
   );
@@ -428,13 +419,7 @@ function Slot({
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}
-        {uploading !== null && (
-          <CircleNotchIcon
-            className="absolute inset-0 m-auto size-[22px] text-accent animate-[design-strip-spin_0.9s_linear_infinite] motion-reduce:animate-none"
-            weight="bold"
-            aria-hidden="true"
-          />
-        )}
+        {uploading !== null && <Spinner size={22} className="absolute inset-0 m-auto" />}
       </div>
       <div className={`${ROW_TEXT} flex flex-col items-start gap-[1px]`}>
         <div className={ROW_TITLE}>{title}</div>
@@ -446,7 +431,7 @@ function Slot({
         </div>
         <button
           type="button"
-          className={`${ROW_CHANGE} inline-flex items-center gap-[4px] mt-[4px] mx-0 mb-0 focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']`}
+          className="btn-link mt-[4px] inline-flex items-center gap-[4px] text-xs phone:min-h-[28px] phone:after:absolute phone:after:inset-0 phone:after:content-['']"
           aria-label={`${file === null ? "Choose" : "Change"} design for ${label}`}
           aria-expanded={open}
           onClick={onChange}

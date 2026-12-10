@@ -2,10 +2,10 @@ import { useRef, useState } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import type { ProviderPreference } from "../../api/workspaceSettings";
 import { useIsPhone } from "../../phone/usePhone";
 import { Panel, SELECT } from "./Panel";
+import { Alert } from "../../components/ui/Alert";
 
 type Catalog = {
   label: string;
@@ -88,9 +88,9 @@ export function AiProviders({
   return (
     <Panel id="settings-providers" title="AI providers" lede={<ProvidersLede />}>
       {blocked && (
-        <p className="adm-warn" role="status">
+        <Alert tone="warn" role="status">
           At least one provider stays on
-        </p>
+        </Alert>
       )}
       <ol className="b-chain relative m-0 list-none p-0 before:absolute before:top-[22px] before:bottom-[22px] before:left-[15px] before:w-[2px] before:bg-ink-14">
         {rows.map((p, index) => (
@@ -311,13 +311,12 @@ function ProviderRow({
           </div>
         )}
         {enabled && unlisted && (
-          <p className="adm-warn" role="status">
-            <WarningIcon size={15} />
+          <Alert tone="warn" role="status">
             <span>
               {p.model} isn&apos;t in this list. Runs still pass it; if T3 Code refuses it, the
               chain moves on.
             </span>
-          </p>
+          </Alert>
         )}
       </div>
     </li>

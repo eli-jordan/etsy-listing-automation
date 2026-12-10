@@ -11,6 +11,7 @@ import type { CanvasPoint, PhotoPoint, PhotoPx, ScreenPx } from "../pixels";
 import type { BoundingBox, PhotoSpace } from "../types";
 import { useLatest } from "../hooks/useLatest";
 import { useIsPhone } from "../phone/usePhone";
+import { Menu, MenuItem } from "./ui/Menu";
 import {
   cornerDragged,
   gripCentre,
@@ -44,7 +45,7 @@ interface Props {
   labelSuggestions?: string[];
 }
 
-type Menu = CanvasPoint;
+type MenuAt = CanvasPoint;
 
 type Drag = { pointerId: number } & (
   | { kind: "corner"; pointIndex: number; start: BoundingBox }
@@ -117,7 +118,7 @@ function isTypingInField(event: React.KeyboardEvent): boolean {
   return (event.target as Element).closest("input, textarea") !== null;
 }
 
-function menuAnchor(clientX: ScreenPx, clientY: ScreenPx, svg: SVGSVGElement | null): Menu {
+function menuAnchor(clientX: ScreenPx, clientY: ScreenPx, svg: SVGSVGElement | null): MenuAt {
   const host = svg?.getBoundingClientRect();
   return { x: clientX - (host?.left ?? 0), y: clientY - (host?.top ?? 0) };
 }
@@ -137,7 +138,7 @@ function clipRect(from: HTMLElement): DOMRect {
 /** Place the menu at the click, then pull it back inside the clipping box.
  * Measured, in a layout effect before paint: the menu is ~90px tall and the
  * preview pane can be barely more. */
-function positionMenu(el: HTMLElement, menu: Menu): void {
+function positionMenu(el: HTMLElement, menu: MenuAt): void {
   Object.assign(el.style, { left: `${menu.x}px`, top: `${menu.y}px` });
   const rect = el.getBoundingClientRect();
   const host = { x: rect.left - menu.x, y: rect.top - menu.y };
@@ -227,7 +228,7 @@ export function QuadEditor({
   const phone = useIsPhone();
   const [imageLaidOut, setImageLaidOut] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
   const [editingLabel, setEditingLabel] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const suggestionsId = useId();
@@ -466,32 +467,20 @@ export function QuadEditor({
       )}
 
       {menu && (
-        <div
-          className="quad-editor__menu absolute z-2 flex min-w-[150px] flex-col rounded-md border border-divider bg-neutral-100 p-1 [box-shadow:var(--shadow-lg)] [&_button]:justify-start [&_button]:rounded-sm [&_button]:px-2 [&_button]:py-[5px] [&_button]:font-body [&_button]:text-sm [&_button:hover]:[background:color-mix(in_srgb,var(--color-accent)_12%,transparent)] phone:[&_button]:min-h-[44px] phone:[&_button]:text-base"
-          ref={menuRef}
-          role="menu"
+        <Menu
+          className="quad-editor__menu absolute z-2 phone:[&_.menu__item]:min-h-[44px] phone:[&_.menu__item]:text-base"
+          menuRef={menuRef}
         >
-          {onDuplicateSelected && (
-            <button type="button" role="menuitem" onClick={onDuplicateSelected}>
-              Duplicate
-            </button>
-          )}
+          {onDuplicateSelected && <MenuItem onClick={onDuplicateSelected}>Duplicate</MenuItem>}
           {onBringSelectedToFront && (
-            <button type="button" role="menuitem" onClick={onBringSelectedToFront}>
-              Bring to front
-            </button>
+            <MenuItem onClick={onBringSelectedToFront}>Bring to front</MenuItem>
           )}
           {onDeleteSelected && (
-            <button
-              type="button"
-              role="menuitem"
-              className="quad-editor__menu-danger [border-top:1px_dashed_var(--color-divider)] text-accent-700"
-              onClick={onDeleteSelected}
-            >
+            <MenuItem danger onClick={onDeleteSelected}>
               Delete ⌫
-            </button>
+            </MenuItem>
           )}
-        </div>
+        </Menu>
       )}
     </div>
   );

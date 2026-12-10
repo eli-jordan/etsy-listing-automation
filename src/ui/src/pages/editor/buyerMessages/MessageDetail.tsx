@@ -10,7 +10,7 @@ import type { BuyerMessages } from "./useBuyerMessages";
 
 /** A file other listings share, or the shop default, in Edit. */
 const SHARED =
-  "flex items-center gap-3 rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))] px-3 py-2 text-[13.5px] text-warning-ink phone:flex-wrap [&_.btn]:flex-none [&>span]:flex-1";
+  "flex items-center gap-3 rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))] px-3 py-2 text-md text-warning-ink phone:flex-wrap [&_.btn]:flex-none [&>span]:flex-1";
 
 const OWN_TEXT = {
   title: "Written for this listing",

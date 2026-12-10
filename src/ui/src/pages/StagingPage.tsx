@@ -1,12 +1,12 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { type ReactNode, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   batchQuery,
   patchStaging,
@@ -20,6 +20,7 @@ import { client, dataOf } from "../api/client";
 import { clock, dayMonth } from "../dates";
 import { useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
+import { Alert } from "../components/ui/Alert";
 import { CARD_HEAD, CARDS, card, NAME } from "./phoneLists/styles";
 import {
   CELL,
@@ -29,13 +30,11 @@ import {
   Count,
   END,
   ICON,
-  LINK,
   MUTED_ROW,
   OK_TEXT,
   ROW,
   STATUS_TEXT,
   Status,
-  QUIET,
 } from "./batches/ui";
 
 function time(iso: string): string {
@@ -66,7 +65,7 @@ function Check({ row, onUse }: { row: StagingRow; onUse: (name: string) => void 
               {" "}
               <button
                 type="button"
-                className={LINK}
+                className="btn-link"
                 onClick={() => onUse(row.suggestion as string)}
               >
                 Use {row.suggestion}
@@ -200,36 +199,32 @@ function NewBatchNote({ session }: { session: StagingDetail }) {
   );
 }
 
-function Crumbs({ session, count }: { session: StagingDetail | null; count: number }) {
+function StagingHead({
+  session,
+  count,
+  actions,
+}: {
+  session: StagingDetail | null;
+  count: number;
+  actions: ReactNode;
+}) {
   const isPhone = useIsPhone();
   const batch = session?.batch;
+  const crumbs: Crumb[] = isPhone ? [] : [{ label: "Batches", to: "/batches" }];
+  crumbs.push(
+    batch
+      ? { label: session.batch_label ?? session.label, to: `/batches/${encodeURIComponent(batch)}` }
+      : {
+          label: "New batch",
+          to: `/batches/new?template=${encodeURIComponent(session?.listing_template ?? "")}`,
+        },
+  );
   return (
-    <>
-      {!isPhone && (
-        <>
-          <Link className="page-head__crumb" to="/batches">
-            Batches
-          </Link>
-          <span className="page-head__sep">/</span>
-        </>
-      )}
-      {batch ? (
-        <Link className="page-head__crumb" to={`/batches/${encodeURIComponent(batch)}`}>
-          {session.batch_label ?? session.label}
-        </Link>
-      ) : (
-        <Link
-          className="page-head__crumb"
-          to={`/batches/new?template=${encodeURIComponent(session?.listing_template ?? "")}`}
-        >
-          New batch
-        </Link>
-      )}
-      <span className="page-head__sep">/</span>
-      <h1 className="page-head__title">
-        {batch ? "Add designs" : `Review ${plural(count, "design", "designs")}`}
-      </h1>
-    </>
+    <PageHead
+      crumbs={crumbs}
+      title={batch ? "Add designs" : `Review ${plural(count, "design", "designs")}`}
+      actions={actions}
+    />
   );
 }
 
@@ -347,15 +342,23 @@ export function StagingPage() {
 
   return (
     <>
-      <div className="page-head">
-        <Crumbs session={session} count={rows.length} />
-        <div className="page-head__actions">
-          <button type="button" className="btn btn-secondary" onClick={cancel} disabled={!session}>
-            Cancel staging
-          </button>
-          <ConfirmButton session={session} creating={creating} onConfirm={create} />
-        </div>
-      </div>
+      <StagingHead
+        session={session}
+        count={rows.length}
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={cancel}
+              disabled={!session}
+            >
+              Cancel staging
+            </button>
+            <ConfirmButton session={session} creating={creating} onConfirm={create} />
+          </>
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">
@@ -394,17 +397,12 @@ export function StagingPage() {
             {aiBlocked && (
               <>
                 <span className="flex-1" />
-                {/* In the strip's right side, so it keeps to the strip's height. */}
-                <div
-                  className="dv-callout dv-callout--blocked gap-[8px] items-center -my-1 py-[5px] px-[10px] text-md"
-                  role="alert"
-                >
-                  <WarningCircleIcon className="dv-callout__icon w-[16px] h-[16px] mt-0" />
+                <Alert tone="danger">
                   <div>
                     <strong>AI drafting can't run yet.</strong> {aiBlocked.message}{" "}
                     {aiBlocked.remedy}
                   </div>
-                </div>
+                </Alert>
               </>
             )}
           </div>
@@ -492,7 +490,7 @@ export function StagingPage() {
                     <td className={END}>
                       <button
                         type="button"
-                        className={QUIET}
+                        className="btn-icon"
                         aria-label={`Remove ${row.sources[0]}`}
                         title="Remove from batch"
                         onClick={() => edit({ remove: [row.id] })}

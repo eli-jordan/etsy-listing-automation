@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { PageHead } from "../components/ui/PageHead";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { batchPath } from "../api/batches";
 import { client, dataOf } from "../api/client";
@@ -38,6 +39,8 @@ import { PLANNING } from "./deploy/ui";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
+import { Spinner } from "../components/ui/Spinner";
+import { Alert } from "../components/ui/Alert";
 
 function formatGeneratedAt(value: string | null): string {
   if (value === null) return "";
@@ -153,34 +156,27 @@ function phoneBackLabel(run: RunDetail | null, batchLabel: string | null, gone: 
   return listing === null || gone ? "Listings" : listing;
 }
 
-function BatchDeployBack({
+/** A phone's back names the page it returns to; a desktop's says "Back to". */
+function BatchDeployHead({
   phoneLabel,
   back,
   onBack,
+  title,
+  meta,
 }: {
   phoneLabel: string;
   back: string;
   onBack: () => void;
+  title: string;
+  meta: string;
 }) {
   const isPhone = useIsPhone();
-  if (isPhone) {
-    return (
-      <button
-        type="button"
-        className="page-head__crumb basis-full min-h-[40px] mt-[-8px] mx-0 mb-[-6px] p-0 [border:0] [background:none] [font-family:inherit] justify-start text-left"
-        onClick={onBack}
-      >
-        {phoneLabel}
-      </button>
-    );
-  }
   return (
-    <>
-      <button type="button" className="btn btn-secondary mr-1" onClick={onBack}>
-        {back}
-      </button>
-      <span className="page-head__sep">/</span>
-    </>
+    <PageHead
+      crumbs={[{ label: isPhone ? phoneLabel : back, onClick: onBack }]}
+      title={title}
+      meta={meta}
+    />
   );
 }
 
@@ -500,23 +496,19 @@ export function BatchDeployPage() {
 
   return (
     <div className="editor batch-deploy-page grid gap-4 phone:overflow-x-clip">
-      <div className="page-head">
-        <BatchDeployBack
-          phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
-          back={back}
-          onBack={() => void handleBack()}
-        />
-        <h1 className="page-head__title">{copy.titles[stage]}</h1>
-        <span className="page-head__meta">
-          {pageMeta(batchId, batchLabel, formatGeneratedAt(visibleState.generatedAt))}
-        </span>
-      </div>
+      <BatchDeployHead
+        phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
+        back={back}
+        onBack={() => void handleBack()}
+        title={copy.titles[stage]}
+        meta={pageMeta(batchId, batchLabel, formatGeneratedAt(visibleState.generatedAt))}
+      />
 
       {planningNote}
 
       {phase === "previewing" && (
         <div className={PLANNING} role="status">
-          <span className="dv-spinner" aria-hidden="true" />
+          <Spinner />
           <div>
             <h2>Rendering previews…</h2>
             <p>
@@ -528,33 +520,30 @@ export function BatchDeployPage() {
       )}
 
       {facts.showPlanningFailure && (
-        <div className="dv-callout dv-callout--blocked" role="alert">
+        <Alert tone="danger">
           <strong>Planning could not finish.</strong>
           <p>
             Plan again to retry the {copy.noun} read, or {copy.returnTo}.
           </p>
-        </div>
+        </Alert>
       )}
 
       {facts.applying && (
-        <div className="dv-callout dv-callout--drift" role="status">
+        <Alert tone="info">
           <strong>Applying reviewed changes.</strong>
           <p>Listings are updated one at a time and the run continues if one listing fails.</p>
-        </div>
+        </Alert>
       )}
 
       {facts.terminalApply && <BatchResultCallout result={facts.result} />}
 
       {nothingToDo ? (
-        <div
-          className="dv-callout dv-callout--ok justify-between gap-3 [&_p]:[margin:var(--space-1)_0_0]"
-          role="status"
-        >
+        <Alert tone="ok" className="justify-between gap-3 [&_p]:[margin:var(--space-1)_0_0]">
           <div>
             <strong>Everything is up to date.</strong>
             <p>The {copy.plan} found no changes to apply.</p>
           </div>
-        </div>
+        </Alert>
       ) : (
         <>
           {facts.reviewing && (

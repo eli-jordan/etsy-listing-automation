@@ -10,6 +10,7 @@ import {
   wouldPrintAutomatically,
   type Tone,
 } from "./artwork";
+import { EmptyThumb } from "../../components/ui/EmptyState";
 
 interface Props {
   colour: string;
@@ -89,12 +90,16 @@ function PrintsActions({
   if (own) {
     return (
       <>
-        <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm color-prints__btn"
+          onClick={onPickColour}
+        >
           Change
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onUseAutomatic}
         >
           Use automatic design
@@ -107,14 +112,14 @@ function PrintsActions({
       <>
         <button
           type="button"
-          className="btn-like btn-like--primary btn-sm color-prints__btn"
+          className="btn btn-primary btn-sm color-prints__btn"
           onClick={() => onChooseSlot(emptySlot)}
         >
           Choose design for {toneLabel(emptySlot)}
         </button>
         <button
           type="button"
-          className="btn-like btn-like--ghost btn-sm color-prints__btn"
+          className="btn btn-secondary btn-sm color-prints__btn"
           onClick={onPickColour}
         >
           Select different design for {name}
@@ -123,7 +128,11 @@ function PrintsActions({
     );
   }
   return (
-    <button type="button" className="btn-like btn-sm color-prints__btn" onClick={onPickColour}>
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm color-prints__btn"
+      onClick={onPickColour}
+    >
       Select different design
     </button>
   );
@@ -170,13 +179,13 @@ export function PrintsCard({
           <img src={listingDesignThumbnailUrl(refName(file))} alt="" />
         </span>
       ) : (
-        <span className="color-prints__thumb design-tile--empty phone-landscape:size-[40px]" />
+        <EmptyThumb className="color-prints__thumb phone-landscape:size-[40px]" />
       )}
       <div className="flex-1 min-w-0">
-        <div className="font-bold text-[14px]">{title}</div>
-        <div className="text-[12.5px] leading-[1.45] text-ink-72 max-w-[62ch]">{why}</div>
+        <div className="font-bold text-md">{title}</div>
+        <div className="text-sm leading-[1.45] text-ink-muted max-w-[62ch]">{why}</div>
         {file !== null && (
-          <div className="mt-[4px] text-[11px] text-ink-55">
+          <div className="mt-[4px] text-xs text-ink-soft">
             Listing Images and Printify use this same file.
           </div>
         )}

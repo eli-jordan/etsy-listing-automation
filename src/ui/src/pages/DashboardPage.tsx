@@ -1,3 +1,4 @@
+import { PageHead } from "../components/ui/PageHead";
 import { Link, useNavigate } from "react-router-dom";
 import { listingsQuery } from "../api/queries";
 import { STATUS_LABELS } from "../components/StatusTag";
@@ -36,9 +37,9 @@ export function DashboardPage() {
 
   return (
     <div>
-      <div className="page-head">
-        <h1 className="page-head__title">Dashboard</h1>
-        <div className="page-head__actions">
+      <PageHead
+        title="Dashboard"
+        actions={
           <button
             type="button"
             className="btn btn-primary"
@@ -46,8 +47,8 @@ export function DashboardPage() {
           >
             + New listing
           </button>
-        </div>
-      </div>
+        }
+      />
 
       <TurnOnCard />
       <IntakeAlert list={orders.list} onSynced={orders.setList} />

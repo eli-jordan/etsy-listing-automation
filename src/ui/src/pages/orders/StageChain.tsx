@@ -1,3 +1,4 @@
+import { Tip } from "../../components/ui/Tip";
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { ChatCircleDotsIcon } from "@phosphor-icons/react/dist/csr/ChatCircleDots";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
@@ -133,7 +134,7 @@ function Badge({ state, size }: { state: Shown; size: Size }) {
   return null;
 }
 
-function Tip({
+function StageTip({
   id,
   stage,
   state,
@@ -149,10 +150,9 @@ function Tip({
   return (
     // The hover card, built like AI Mode's: under the node, opening towards the chain's middle.
     // Not visibility: a hidden card still widens its table cell.
-    <span
-      className={`pointer-events-none absolute top-[calc(100%+10px)] z-30 hidden w-[250px] gap-[5px] rounded-sm border border-divider bg-neutral-100 px-[12px] py-[10px] text-left text-xs leading-[1.4] font-normal whitespace-normal text-text [box-shadow:var(--shadow-md)] group-hover:grid group-focus:grid ${end ? "right-[-8px] left-auto" : "left-[-8px]"}`}
+    <Tip
+      className={`pointer-events-none absolute top-[calc(100%+10px)] z-30 hidden w-[250px] gap-[5px] group-hover:grid group-focus:grid ${end ? "right-[-8px] left-auto" : "left-[-8px]"}`}
       id={id}
-      role="tooltip"
     >
       <span className="flex items-baseline justify-between gap-[8px]">
         <strong className="text-sm">{stage.name}</strong>
@@ -166,7 +166,7 @@ function Tip({
           {detail}
         </span>
       )}
-    </span>
+    </Tip>
   );
 }
 
@@ -217,7 +217,7 @@ export function StageChain({
             >
               {ICON[stage.name] ?? <CircleIcon weight="bold" />}
               <Badge state={state} size={size} />
-              <Tip
+              <StageTip
                 id={tipId}
                 stage={stage}
                 state={state}

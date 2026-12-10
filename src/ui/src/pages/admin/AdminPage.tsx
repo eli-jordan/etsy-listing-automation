@@ -1,3 +1,4 @@
+import { PageHead } from "../../components/ui/PageHead";
 import { ArchiveIcon } from "@phosphor-icons/react/dist/csr/Archive";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
@@ -35,7 +36,7 @@ import { usePager } from "../../phone/usePager";
 import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
-import "./admin.css";
+import { Alert } from "../../components/ui/Alert";
 
 const SHOP_FILE = {
   key: ["admin-shop"],
@@ -113,18 +114,16 @@ export function AdminPage() {
 
   return (
     <div className="adm-page phone:[&_.page-head]:mb-2" onClick={onRootClick}>
-      <div className="page-head">
-        <h1 className="page-head__title">Admin</h1>
-        <span className="page-head__meta">Changes save when you leave a field</span>
-        <div className="page-head__actions">
-          {!isSettings(section) && !isPhone && (
-            <SaveState status={settings.status} onRetry={() => void settings.retry()} />
-          )}
-        </div>
-      </div>
+      <PageHead
+        title="Admin"
+        meta="Changes save when you leave a field"
+        actions={
+          !isSettings(section) &&
+          !isPhone && <SaveState status={settings.status} onRetry={() => void settings.retry()} />
+        }
+      />
       {!isSettings(section) && settings.status.kind === "conflict" && (
-        <div className="adm-warn mb-4" role="alert">
-          <WarningIcon size={18} />
+        <Alert tone="warn" className="mb-4">
           <span>
             shop.yaml changed on disk since this page loaded it. Nothing was overwritten. Reload it,
             then make your change again.
@@ -136,7 +135,7 @@ export function AdminPage() {
           >
             Reload shop.yaml
           </button>
-        </div>
+        </Alert>
       )}
       <div className="adm-body grid grid-cols-[200px_minmax(0,1fr)] [align-items:start] gap-8 phone:grid-cols-[minmax(0,1fr)] phone:gap-3">
         {isPhone ? (
@@ -151,8 +150,7 @@ export function AdminPage() {
         )}
         <div ref={content}>
           {!isSettings(section) && settings.loadError !== null && (
-            <div className="adm-warn" role="alert">
-              <WarningIcon size={18} />
+            <Alert tone="warn">
               <span>{settings.loadError}</span>
               <button
                 type="button"
@@ -161,7 +159,7 @@ export function AdminPage() {
               >
                 Check file again
               </button>
-            </div>
+            </Alert>
           )}
           <div hidden={section !== "connected"}>
             <ConnectedShops
@@ -242,9 +240,9 @@ function PhoneSaveToast({
   else if (status.kind === "conflict")
     body = (
       <>
-        <span className="adm-save adm-save--error" role="status">
-          <WarningIcon size={14} /> shop.yaml changed on disk. Nothing was overwritten.
-        </span>
+        <SaveState
+          status={{ kind: "error", message: "shop.yaml changed on disk. Nothing was overwritten." }}
+        />
         <button type="button" className="btn btn-secondary" onClick={onReload}>
           Reload shop.yaml
         </button>

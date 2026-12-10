@@ -16,6 +16,7 @@ import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
 import { BUYER_TINT, CHIP, LINK, MESSAGE, READING_ACTION, READING_ROW } from "./ui";
+import { Segmented } from "../../components/ui/Segmented";
 
 type Filter = "all" | "messages" | "app";
 
@@ -317,20 +318,12 @@ export function Timeline({
         <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>
-        <div className="seg" role="radiogroup" aria-label="Show">
-          {FILTERS.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={filter === key}
-              className={`seg-opt px-[9px] py-[3px] text-sm ${filter === key ? "seg-opt--on" : ""}`}
-              onClick={() => setFilter(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Show"
+          value={filter}
+          options={FILTERS.map(({ key, label }) => ({ value: key, label }))}
+          onChange={setFilter}
+        />
         {thread !== null && (
           <a
             className={`${LINK} ml-auto`}

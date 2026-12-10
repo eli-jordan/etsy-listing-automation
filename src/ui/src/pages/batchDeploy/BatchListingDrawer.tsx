@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -22,6 +21,8 @@ import { GROUP_LABELS } from "./batchDeployView";
 import type { BatchListingState } from "./batchDeployState";
 import { useDrawerSwipe } from "./useDrawerSwipe";
 import { useIsPhone } from "../../phone/usePhone";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { useModal } from "../../hooks/useModal";
 
 export type BatchDrawerMode = "review" | "applying" | "applied";
 
@@ -66,14 +67,6 @@ function drawerBounds(panel: HTMLElement): DrawerBounds {
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
-}
-
-function focusableElements(dialog: HTMLDialogElement): HTMLElement[] {
-  return Array.from(
-    dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
-    ),
-  );
 }
 
 function drawerSummary(
@@ -198,6 +191,7 @@ export function BatchListingDrawer({
   onClose: () => void;
 } & ListingRemedies) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useModal(dialogRef, onClose, open);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -258,32 +252,6 @@ export function BatchListingDrawer({
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
-
-  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.key !== "Tab") return;
-    const dialog = dialogRef.current;
-    if (dialog === null) return;
-    const focusable = focusableElements(dialog);
-    if (focusable.length === 0) {
-      event.preventDefault();
-      dialog.focus();
-      return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last?.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first?.focus();
-    }
-  }
 
   function handleScrimClick(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) onClose();
@@ -352,7 +320,6 @@ export function BatchListingDrawer({
       aria-labelledby={titleId}
       aria-hidden={!open}
       onClick={handleScrimClick}
-      onKeyDown={handleKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -360,7 +327,7 @@ export function BatchListingDrawer({
     >
       <div
         ref={panelRef}
-        className={`batch-drawer-panel absolute right-0 bottom-0 left-[var(--shell-sidebar-width)] flex flex-col [border-top:1px_solid_var(--color-divider)] rounded-t-md bg-bg [box-shadow:var(--shadow-lg)] [@media(max-width:1000px)]:left-0 phone:rounded-t-[18px] motion-reduce:[transition:none] motion-reduce:[&_.dv-spinner]:[animation:none] ${expanded ? "batch-drawer-panel--expanded h-[min(92vh,calc(100vh-var(--space-4)))]" : "h-[min(74vh,calc(100vh-var(--space-8)))]"} ${entered ? "[transform:translateY(0)]" : ""} ${dragging ? "[transition:none]" : ""}`}
+        className={`batch-drawer-panel absolute right-0 bottom-0 left-[var(--shell-sidebar-width)] flex flex-col [border-top:1px_solid_var(--color-divider)] rounded-t-md bg-bg [box-shadow:var(--shadow-lg)] [@media(max-width:1000px)]:left-0 phone:rounded-t-[18px] motion-reduce:[transition:none] motion-reduce:[&_.spinner]:[animation:none] ${expanded ? "batch-drawer-panel--expanded h-[min(92vh,calc(100vh-var(--space-4)))]" : "h-[min(74vh,calc(100vh-var(--space-8)))]"} ${entered ? "[transform:translateY(0)]" : ""} ${dragging ? "[transition:none]" : ""}`}
         style={drawerHeight === null ? undefined : { height: `${drawerHeight}px` }}
         onClick={(event) => event.stopPropagation()}
       >
@@ -397,10 +364,7 @@ export function BatchListingDrawer({
         >
           {plan === null || comparison === null ? (
             (pending ?? (
-              <div className="grid gap-2 rounded-sm border border-divider bg-neutral-100 p-6 [&_h3]:m-0 [&_p]:m-0 [&_p]:text-ink-soft">
-                <h3>{name}</h3>
-                <p>The reviewed plan is no longer available for this listing.</p>
-              </div>
+              <EmptyState>The reviewed plan is no longer available for this listing.</EmptyState>
             ))
           ) : (
             <DrawerPlan

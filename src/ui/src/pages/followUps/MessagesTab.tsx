@@ -1,3 +1,5 @@
+import { Alert } from "../../components/ui/Alert";
+import { ErrorText } from "../../components/ui/ErrorText";
 import { useCallback, useEffect, useState } from "react";
 import {
   getFollowUpMessages,
@@ -15,6 +17,7 @@ import { useFilled } from "../editor/buyerMessages/useFilled";
 import { type MessageFiles, useMessageFiles } from "../editor/buyerMessages/useMessageFiles";
 import { pickerItems } from "../editor/buyerMessages/model";
 import { MUTED, PREVIEW, PREVIEW_HEAD } from "../editor/buyerMessages/ui";
+import { LoadingLine } from "../../components/ui/EmptyState";
 
 type Changes = Record<string, unknown>;
 
@@ -83,7 +86,7 @@ export function MessagesTab() {
         {error}
       </p>
     );
-  if (!state.settings || !catalog) return <p role="status">Loading messages…</p>;
+  if (!state.settings || !catalog) return <LoadingLine>Loading messages…</LoadingLine>;
   const settings = state.settings.follow_ups;
   const errors = Object.entries(state.fieldErrors).filter(([key]) => key.startsWith("follow_ups"));
   return (
@@ -109,7 +112,7 @@ export function MessagesTab() {
         <SaveState status={state.status} onRetry={state.retry} />
       </div>
       {state.locked && (
-        <div className="adm-warn" role="alert">
+        <Alert tone="warn">
           <span>
             settings.yaml changed on disk. Nothing was overwritten. Reload, then make your change
             again.
@@ -117,12 +120,10 @@ export function MessagesTab() {
           <button type="button" className="btn btn-secondary" onClick={() => void state.reload()}>
             Reload
           </button>
-        </div>
+        </Alert>
       )}
       {errors.map(([key, message]) => (
-        <p key={key} className="app__status co-sync-error" role="alert">
-          {message}
-        </p>
+        <ErrorText key={key}>{message}</ErrorText>
       ))}
       <MessageEditor
         label="Follow-up messages"

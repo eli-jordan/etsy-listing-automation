@@ -1,4 +1,3 @@
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useRef, useState } from "react";
 import type {
@@ -11,10 +10,20 @@ import { TemplateLimitsDialog } from "./TemplateLimitsDialog";
 import { ROWS, toDraft, toLimits } from "./templateLimits";
 import { Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_VALUE } from "./Range";
+import { Alert } from "../../components/ui/Alert";
+import { SaveState } from "../../components/ui/SaveState";
 
 const FOOT_BUTTON = "phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center";
 
 type Confirmed = Promise<FileSave<WorkspaceSettings> | null>;
+
+const LIMITS_NOTE = (
+  <span>
+    <strong>Saving changes what every listing's position is checked against.</strong> Widening the
+    limits may need Marigold preparation to run again; narrowing blocks any listing whose saved
+    position falls outside.
+  </span>
+);
 
 export function TemplatePositions({
   limits,
@@ -61,14 +70,7 @@ export function TemplatePositions({
       title="Template positions"
       titleRef={title}
       lede="How far a listing may move the design away from a mockup template's own box. Mockups only: Printify always prints centred at full size, so keep these small enough that the photo stays honest."
-      aside={
-        shown &&
-        !changed && (
-          <span className="adm-save adm-save--ok">
-            <CheckCircleIcon size={14} /> Saved
-          </span>
-        )
-      }
+      aside={shown && !changed && <SaveState status={{ kind: "saved" }} />}
     >
       {ROWS.map((row) => (
         <div
@@ -101,19 +103,16 @@ export function TemplatePositions({
           </div>
         </div>
       ))}
-      <div
-        className={
-          changed ? "adm-warn mt-3" : "mt-3 flex items-start gap-2 text-md text-neutral-700"
-        }
-        role={changed ? "alert" : undefined}
-      >
-        <WarningIcon size={18} className="mt-[2px] flex-none" />
-        <span>
-          <strong>Saving changes what every listing's position is checked against.</strong> Widening
-          the limits may need Marigold preparation to run again; narrowing blocks any listing whose
-          saved position falls outside.
-        </span>
-      </div>
+      {changed ? (
+        <Alert tone="warn" className="mt-3">
+          {LIMITS_NOTE}
+        </Alert>
+      ) : (
+        <div className="mt-3 flex items-start gap-2 text-md text-neutral-700">
+          <WarningIcon size={18} className="mt-[2px] flex-none" />
+          {LIMITS_NOTE}
+        </div>
+      )}
       <div className="mt-4 flex justify-end gap-2">
         <button
           type="button"

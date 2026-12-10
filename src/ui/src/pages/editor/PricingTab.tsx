@@ -72,9 +72,9 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
                   key={price.size}
                   className="text-center py-[6px] px-[2px] rounded-sm bg-neutral-100"
                 >
-                  <span className="block text-[10px] font-bold text-ink-55">{price.size}</span>
+                  <span className="block text-2xs font-bold text-ink-soft">{price.size}</span>
                   <input
-                    className="input w-full mt-[2px] py-[3px] px-[4px] text-center text-[12px] font-semibold phone:min-h-[44px]"
+                    className="input w-full mt-[2px] py-[3px] px-[4px] text-center text-sm font-semibold phone:min-h-[44px]"
                     type="number"
                     {...(phone ? { inputMode: "decimal" as const } : {})}
                     step="0.01"
@@ -90,13 +90,13 @@ export function PricingTab({ detail, onUpdate, onFlush }: Props) {
                     }
                     onBlur={onFlush}
                   />
-                  <span className="block text-[9.5px] text-ink-55 mt-[2px]">{currency}</span>
+                  <span className="block text-2xs text-ink-soft mt-[2px]">{currency}</span>
                 </div>
               );
             })}
           </div>
         ) : (
-          <p className="text-muted">No resolved prices.</p>
+          <p className="text-ink-soft">No resolved prices.</p>
         )}
       </fieldset>
     </div>

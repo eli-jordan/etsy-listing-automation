@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useWorkspaceSettings } from "./useWorkspaceSettings";
 import { SaveState } from "../../components/ui/SaveState";
 import { MarketWeights } from "./MarketWeights";
@@ -11,6 +10,8 @@ import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
 import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
+import { Alert } from "../../components/ui/Alert";
+import { LoadingLine } from "../../components/ui/EmptyState";
 
 // Not the global fieldset card (index.css): its background would paint the gaps between panels.
 const FIELDS = "m-0 min-w-0 p-0 [border:0] [background:none] disabled:opacity-55";
@@ -37,10 +38,9 @@ export function SettingsPanel({
         <h2 className={PANEL_TITLE} id="settings-invalid">
           Settings could not be loaded
         </h2>
-        <div className="adm-warn my-4 flex-wrap" role="alert">
-          <WarningIcon size={20} />
+        <Alert tone="warn" className="my-4 flex-wrap">
           <span className={NOTICE_TEXT}>{state.loadError}</span>
-        </div>
+        </Alert>
         <p className={PANEL_LEDE}>
           Correct that key in settings.yaml, then check again. Your file has not been changed.
         </p>
@@ -49,11 +49,11 @@ export function SettingsPanel({
         </button>
       </section>
     );
-  if (!settings) return <p role="status">Loading settings…</p>;
+  if (!settings) return <LoadingLine>Loading settings…</LoadingLine>;
   return (
     <div className="relative max-w-[860px]">
       {state.locked && (
-        <div className="adm-warn flex-wrap" role="alert">
+        <Alert tone="warn" className="flex-wrap">
           <span className={NOTICE_TEXT}>
             Settings changed on disk. Nothing was overwritten. Reload, then make your change again.
           </span>
@@ -63,13 +63,19 @@ export function SettingsPanel({
           >
             Reload settings
           </button>
-        </div>
+        </Alert>
       )}
       <div
         hidden={section === "backup"}
-        className={status.kind === "error" ? "adm-warn flex-wrap" : "absolute top-4 right-6"}
+        className={status.kind === "error" ? undefined : "absolute top-4 right-6"}
       >
-        <SaveState status={status} onRetry={state.retry} />
+        {status.kind === "error" ? (
+          <Alert tone="warn" role="none" className="flex-wrap">
+            <SaveState status={status} onRetry={state.retry} />
+          </Alert>
+        ) : (
+          <SaveState status={status} onRetry={state.retry} />
+        )}
       </div>
       <fieldset disabled={state.locked} className={FIELDS} hidden={section !== "ai"}>
         <AiSettingsSections

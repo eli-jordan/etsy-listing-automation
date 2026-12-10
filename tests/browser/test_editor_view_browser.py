@@ -39,7 +39,7 @@ def _open_images(page) -> None:
 
 def _active_tab(page) -> str:
     # The first line: an issue count badge follows the label.
-    return page.locator(".tabs .seg-opt--on").inner_text().splitlines()[0]
+    return page.locator(".tabs .line-tab[aria-selected=true]").inner_text().splitlines()[0]
 
 
 def test_a_reload_keeps_the_colour_on_the_variants_stage_and_a_new_tab_starts_fresh(
@@ -121,7 +121,7 @@ def test_a_reload_keeps_a_file_until_the_file_has_gone(page, workspace_root: Pat
 
     open_listing(page)
     _open_images(page)
-    files = page.get_by_role("button", name="Files", exact=True)
+    files = page.get_by_role("tab", name="Files", exact=True)
     files.click()
     page.get_by_role("button", name="sizing.png").hover()
     title = page.locator(".preview-meta__title")
@@ -132,7 +132,7 @@ def test_a_reload_keeps_a_file_until_the_file_has_gone(page, workspace_root: Pat
 
     title.wait_for(state="visible")
     assert title.inner_text() == "sizing"
-    assert files.get_attribute("aria-pressed") == "true"
+    assert files.get_attribute("aria-selected") == "true"
     wait_for_decoded(page, ".preview-stage__open img")
     wait_until(lambda: _removed(shared), "the server letting go of the picture")
 

@@ -9,21 +9,6 @@ export const ROW = "flex items-center gap-2 flex-wrap";
 /** A 16px icon. */
 export const ICON = "w-[16px] h-[16px] flex-none";
 
-/** A small icon leading a button's label. */
-export const BUTTON_ICON = "flex-none w-[12px] h-[12px] align-[-2px] mr-[4px]";
-
-/** A quiet bordered button. */
-export const QUIET =
-  "font-body font-semibold text-sm leading-[1.2] py-[4px] px-[9px] border border-solid rounded-sm cursor-pointer whitespace-nowrap text-ink-muted [background:transparent] border-divider hover:not-disabled:text-text hover:not-disabled:[background:color-mix(in_srgb,var(--color-text)_8%,transparent)] hover:not-disabled:border-ink-40";
-
-/** A quiet button in a settled state (Reviewed). */
-export const QUIET_ON =
-  "font-body font-semibold text-sm leading-[1.2] py-[4px] px-[9px] border border-solid rounded-sm cursor-pointer whitespace-nowrap text-accent-2-800 [background:var(--color-accent-2-100)] border-accent-2-300 hover:not-disabled:text-accent-2-900 hover:not-disabled:[background:var(--color-accent-2-200)] hover:not-disabled:border-accent-2-400";
-
-/** An underlined text button in the accent ink. */
-export const LINK =
-  "[background:none] [border:0] p-0 [font:inherit] text-accent-700 cursor-pointer underline [text-underline-offset:2px] hover:text-accent-800";
-
 /** A table cell's thumbnail and text. */
 export const CELL = "flex items-center gap-[10px] min-w-0";
 

@@ -112,7 +112,7 @@ def test_yaml_source_refusal_keeps_the_attempt_and_explains_the_correction(
     assert refused.value.status == 422
     reason = refused.value.json()["field_errors"]["__root__"]
     assert "Edit this value in the file, then reload Settings." in reason
-    expect(page.get_by_role("status").filter(has_text="Edit this value")).to_contain_text(reason)
+    expect(page.get_by_role("alert").filter(has_text="Edit this value")).to_contain_text(reason)
     expect(model).to_have_value("gpt-6.2-astra")
     assert path.read_bytes() == source
     for width in (1280, 1024):

@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { KIND_LABELS, KINDS, type Kind, type OrderCount } from "./listingKinds";
+import { Segmented } from "../../components/ui/Segmented";
 
 /** interactions, *Listings page*: the Custom tag, the orders link and the Kind filter. */
 
@@ -37,20 +38,13 @@ export function PhoneKindSwitch({
   onChange: (kind: Kind) => void;
 }) {
   return (
-    <div className="seg self-start" role="radiogroup" aria-label="Kind">
-      {KINDS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="radio"
-          aria-checked={value === k}
-          className={value === k ? "seg-opt seg-opt--on" : "seg-opt"}
-          onClick={() => onChange(k)}
-        >
-          {PHONE_KIND_LABELS[k]}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="Kind"
+      className="self-start"
+      value={value}
+      options={KINDS.map((k) => ({ value: k, label: PHONE_KIND_LABELS[k] }))}
+      onChange={onChange}
+    />
   );
 }
 

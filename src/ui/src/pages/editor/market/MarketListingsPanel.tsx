@@ -11,6 +11,7 @@ import { useState } from "react";
 import type { MarketSnapshot, PhraseScore, ScoredListing, ProposalChoices } from "../../../types";
 import { useNow } from "../../../hooks/useNow";
 import { timeAgo } from "../../../components/ui/timeAgo";
+import { Segmented } from "../../../components/ui/Segmented";
 
 export type MarketPanelState =
   | { kind: "loading"; queries: string[] | null }
@@ -76,12 +77,12 @@ function ListingRow({
   return (
     <li className={open ? "mkt-row mkt-row--open" : "mkt-row"}>
       <button className="mkt-row__main" type="button" aria-expanded={open} onClick={onToggle}>
-        <span className="text-ink-45 text-[11px] font-bold [font-variant-numeric:tabular-nums] text-right">
+        <span className="text-ink-faint text-xs font-bold [font-variant-numeric:tabular-nums] text-right">
           {item.rank}
         </span>
         <Thumb url={item.thumbnail_url} />
         <span className="grid gap-[1px] min-w-0">
-          <span className="[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:1] text-[11.5px] font-semibold leading-[1.35] [.mkt-row--open_&]:[-webkit-line-clamp:3]">
+          <span className="[display:-webkit-box] overflow-hidden [-webkit-box-orient:vertical] [-webkit-line-clamp:1] text-xs font-semibold leading-[1.35] [.mkt-row--open_&]:[-webkit-line-clamp:3]">
             {item.title}
           </span>
           <span className="mkt-row__shop">
@@ -120,7 +121,7 @@ function ListingRow({
           className="grid gap-[3px] [justify-items:end]"
           title={`Market score ${item.score} of 100`}
         >
-          <span className="text-[var(--seo-ink)] text-[13px] font-bold [font-variant-numeric:tabular-nums]">
+          <span className="text-[var(--seo-ink)] text-md font-bold [font-variant-numeric:tabular-nums]">
             {item.score}
           </span>
           <span className="mkt-score__bar">
@@ -129,7 +130,7 @@ function ListingRow({
         </span>
         <CaretDownIcon
           weight="bold"
-          className="size-[10px] text-ink-40 [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
+          className="size-[10px] text-ink-faint [transition:transform_150ms_ease-out] [.mkt-row--open_&]:[transform:rotate(180deg)]"
           aria-hidden="true"
         />
       </button>
@@ -174,12 +175,12 @@ function Listings({ snapshot }: { snapshot: MarketSnapshot }) {
   );
   return (
     <>
-      <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">Examples shown to AI Mode</p>
+      <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">Examples shown to AI Mode</p>
       <ol className="mkt-list">{examples.map(row)}</ol>
       {rest.length > 0 &&
         (all ? (
           <>
-            <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">Also scored</p>
+            <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">Also scored</p>
             <ol className="mkt-list">{rest.map(row)}</ol>
           </>
         ) : (
@@ -212,7 +213,7 @@ function Phrases({
 }) {
   return (
     <>
-      <p className="m-0 mt-[4px] text-ink-58 text-[10.5px] font-bold">
+      <p className="m-0 mt-[4px] text-ink-soft text-2xs font-bold">
         Tags the top listings share, strongest first
       </p>
       <ol className="mkt-phrases">
@@ -247,20 +248,17 @@ type View = "listings" | "phrases";
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
-    <div className="seg mkt-seg" role="tablist" aria-label="Market view">
-      {(["listings", "phrases"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="tab"
-          aria-selected={view === option}
-          className={`seg-opt${view === option ? " seg-opt--on" : ""}`}
-          onClick={() => onChange(option)}
-        >
-          {option === "listings" ? "Listings" : "Phrases"}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      tabs
+      label="Market view"
+      className="mkt-seg"
+      value={view}
+      options={[
+        { value: "listings", label: "Listings" },
+        { value: "phrases", label: "Phrases" },
+      ]}
+      onChange={onChange}
+    />
   );
 }
 
@@ -276,7 +274,7 @@ export function MarketListingsPanel({
   return (
     <aside className="mkt-panel" aria-label="Similar Etsy Listings">
       <header className="grid gap-[2px]">
-        <h2 className="m-0 text-[17px] [text-wrap:balance]">Similar Etsy Listings</h2>
+        <h2 className="m-0 text-lg [text-wrap:balance]">Similar Etsy Listings</h2>
         {state.kind === "ready" && (
           <span className="mkt-head__meta">
             {state.snapshot.scored} scored from {state.snapshot.found} found · searched{" "}

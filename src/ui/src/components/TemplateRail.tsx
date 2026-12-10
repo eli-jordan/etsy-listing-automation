@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { templateThumbnailUrl } from "../api/calibrator";
 import { LabelSearch } from "./LabelSearch";
 import { holdsLabels } from "./labelRules";
-import { HEADING, PILL, pill } from "./calibratorUi";
+import { HEADING } from "./calibratorUi";
 import type { TemplateKind, TemplateSummary } from "../types";
+import { Chip } from "./ui/Chip";
+import { EmptyState, EmptyThumb } from "./ui/EmptyState";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -20,8 +22,6 @@ const ACTIVE = "border-accent [box-shadow:inset_0_0_0_1px_var(--color-accent)]";
 
 /** The rail's meta lines, larger in the phone's sheet. */
 const TSHEET_SMALL = "[.tsheet_&]:text-sm";
-
-const RAIL_PILL = `${PILL} [.tsheet_&]:min-h-[36px] [.tsheet_&]:px-[14px] [.tsheet_&]:py-0 [.tsheet_&]:text-md`;
 
 /** Rows per group before "+ N more", so a big workspace keeps the calibrate button on screen. */
 const VISIBLE_LIMIT = 5;
@@ -68,13 +68,7 @@ function jobLabel(job: PreparationJob): string {
  * stops the browser drawing its broken-image icon. */
 function Thumb({ name }: { name: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) {
-    return (
-      <span
-        className={`template-rail__thumb template-rail__thumb--empty ${THUMB} block border border-dashed border-neutral-400`}
-      />
-    );
-  }
+  if (failed) return <EmptyThumb className={`template-rail__thumb ${THUMB}`} />;
   return (
     <img
       className={`template-rail__thumb ${THUMB}`}
@@ -204,10 +198,7 @@ function RailGroups({
   jobs: PreparationJob[];
   selectedPreparationStatus: string | null;
 }) {
-  if (shown.length === 0)
-    return (
-      <p className="template-rail__empty text-center text-xs text-ink-soft">No templates match.</p>
-    );
+  if (shown.length === 0) return <EmptyState>No templates match.</EmptyState>;
   if (marigold) {
     return (
       <Group
@@ -320,29 +311,21 @@ export function TemplateRail({
             ["done", `${marigold ? "Ready" : "Done"} ${doneCount}`],
           ] as const
         ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            className={`${RAIL_PILL} ${pill(status === value)}`}
-            aria-pressed={status === value}
-            onClick={() => setStatus(value)}
-          >
+          <Chip key={value} on={status === value} onClick={() => setStatus(value)}>
             {label}
-          </button>
+          </Chip>
         ))}
       </div>
 
       <div className="template-rail__filters flex flex-wrap gap-1 [.tsheet_&]:gap-2">
         {(Object.keys(KIND_LABELS) as TemplateKind[]).map((value) => (
-          <button
+          <Chip
             key={value}
-            type="button"
-            className={`${RAIL_PILL} ${pill(kind === value)}`}
-            aria-pressed={kind === value}
+            on={kind === value}
             onClick={() => setKind((current) => (current === value ? null : value))}
           >
             {KIND_LABELS[value]}
-          </button>
+          </Chip>
         ))}
       </div>
 

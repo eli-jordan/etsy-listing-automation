@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
@@ -28,29 +27,6 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "../listingLifecycle";
-
-export function BackToBatch({
-  batch,
-  member,
-  onBack,
-}: {
-  batch: string;
-  member: ListingBatch | null;
-  onBack: (batch: string) => void;
-}) {
-  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
-  return (
-    <button
-      type="button"
-      className="back-crumb phone:min-h-[40px] phone:my-[-4px] phone:mr-0 phone:ml-[-6px] phone:py-0 phone:px-[6px] phone:[border:none] phone:text-md"
-      title={`Back to batch${label}`}
-      onClick={() => onBack(batch)}
-    >
-      <ArrowLeftIcon aria-hidden="true" />
-      Back to batch
-    </button>
-  );
-}
 
 const GESTURES: Record<Exclude<Gesture, "delete">, { label: string; icon: ReactNode }> = {
   cancel: {
@@ -175,6 +151,7 @@ export function ListingActions({
           <ConfirmDialog
             title={deleteTitle(detail)}
             confirmLabel={deleteLabel(detail)}
+            danger
             details={deleteDetails(detail)}
             onConfirm={() => void confirmDelete()}
             onCancel={() => setConfirming(false)}
@@ -251,7 +228,7 @@ function OpenInLinks({
     <>
       {etsyListingId !== null && etsyListingId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={etsyListingUrl(etsyListingId)}
           target="_blank"
           rel="noreferrer"
@@ -262,7 +239,7 @@ function OpenInLinks({
       )}
       {printifyProductId !== null && printifyProductId !== undefined && (
         <a
-          className="action-link"
+          className="btn-quiet"
           href={printifyProductUrl(printifyProductId)}
           target="_blank"
           rel="noreferrer"

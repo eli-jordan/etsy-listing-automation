@@ -7,6 +7,8 @@ import {
   resultTone,
   type BatchStage,
 } from "./batchDeployView";
+import { Alert } from "../../components/ui/Alert";
+import { Spinner } from "../../components/ui/Spinner";
 import { PLANNING } from "../deploy/ui";
 
 /** A footer action, a size up from a plain button. */
@@ -18,10 +20,7 @@ function countLabel(count: number, singular: string, plural = `${singular}s`): s
 
 export function BatchResultCallout({ result }: { result: RunResult }) {
   return (
-    <div
-      className={`dv-callout dv-callout--${resultTone(result)}`}
-      role={resultNeedsAttention(result) ? "alert" : "status"}
-    >
+    <Alert tone={resultTone(result)} role={resultNeedsAttention(result) ? "alert" : "status"}>
       <strong>{resultHeadline(result)}</strong>
       <p>
         {countLabel(result.succeeded, "listing")} succeeded
@@ -29,7 +28,7 @@ export function BatchResultCallout({ result }: { result: RunResult }) {
         {result.stale > 0 && ` · ${countLabel(result.stale, "listing")} stale`}
         {result.blocked > 0 && ` · ${countLabel(result.blocked, "listing")} blocked`}
       </p>
-    </div>
+    </Alert>
   );
 }
 
@@ -129,7 +128,7 @@ export function PlanningNote({
 }) {
   return (
     <div className={PLANNING} role="status">
-      <span className="dv-spinner" aria-hidden="true" />
+      <Spinner />
       {heldForBackup ? (
         <div>
           <h2>Waiting for backup</h2>

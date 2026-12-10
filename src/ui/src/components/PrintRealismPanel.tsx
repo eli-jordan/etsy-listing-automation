@@ -1,5 +1,7 @@
-import { PANEL_HEADING, PILL, REALISM, ROW, SCALE, VALUE, pill } from "./calibratorUi";
+import { PANEL_HEADING, REALISM, ROW, SCALE, VALUE } from "./calibratorUi";
 import type { DisplaceConfig, ShadeBlend, ShadeConfig } from "../types";
+import { Switch } from "./ui/Switch";
+import { Chip } from "./ui/Chip";
 
 /**
  * The two tunable passes, named for what they do to a photograph. The raw pass
@@ -51,12 +53,7 @@ function Pass({
         <label className="mr-auto cursor-pointer text-md font-semibold" htmlFor={id}>
           {title}
         </label>
-        <input
-          id={id}
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => onToggle(e.target.checked)}
-        />
+        <Switch id={id} checked={enabled} onChange={onToggle} />
       </div>
       <div className={ROW}>
         <input
@@ -131,15 +128,14 @@ export function PrintRealismPanel({ displace, shade, onDisplaceChange, onShadeCh
       >
         <div className="mt-1 flex flex-wrap gap-1">
           {SHADE_PRESETS.map(({ label, blend }) => (
-            <button
+            <Chip
               key={blend}
-              type="button"
-              className={`${PILL} ${pill(shade.blend === blend)} phone:min-h-[40px] phone:px-[16px] phone:py-0`}
-              aria-pressed={shade.blend === blend}
+              on={shade.blend === blend}
+              className="phone:min-h-[40px] phone:px-[16px] phone:py-0"
               onClick={() => onShadeChange({ ...shade, blend })}
             >
               {label}
-            </button>
+            </Chip>
           ))}
         </div>
         <p className={SCALE}>shading style</p>

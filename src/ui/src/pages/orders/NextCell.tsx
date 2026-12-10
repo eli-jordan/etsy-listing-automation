@@ -14,6 +14,7 @@ import { openOnEtsy } from "../followUps/send";
 import { useRun } from "../followUps/useRun";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 const KIND =
   "inline-flex items-center gap-[3px] px-[6px] py-0 align-[2px] text-xs [&_svg]:h-[12px] [&_svg]:w-[12px]";
@@ -72,11 +73,7 @@ function Mini({
           {children}
         </span>
       )}
-      {error && (
-        <span className="text-danger" role="alert">
-          {error}
-        </span>
-      )}
+      {error && <ErrorText inline>{error}</ErrorText>}
     </span>
   );
 }

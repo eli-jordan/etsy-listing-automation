@@ -31,7 +31,7 @@ export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: num
 
   const phone = useIsPhone();
   // The phone's sheet is portalled out of `rootRef`, so a tap on its Copy reads as outside.
-  useMenuDismiss(open && !phone, rootRef, setOpen);
+  useMenuDismiss(open && !phone, rootRef, close);
 
   useEffect(() => {
     if (!copied) return;
@@ -50,7 +50,7 @@ export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: num
   const card = (
     <>
       <div className="save-card__path phone:[.phone-sheet_&]:wrap-anywhere">
-        <span className="[font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] [.save-card\_\_path_&]:flex-1 [.save-card\_\_path_&]:text-[12px] [.save-card\_\_path_&]:wrap-anywhere [.save-card\_\_path_&]:[user-select:all]">
+        <span className="[font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] [.save-card\_\_path_&]:flex-1 [.save-card\_\_path_&]:text-sm [.save-card\_\_path_&]:wrap-anywhere [.save-card\_\_path_&]:[user-select:all]">
           {path}
         </span>
         <button
@@ -62,7 +62,7 @@ export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: num
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <div className="mt-2 text-[12.5px] text-ink-60 phone:[.phone-sheet_&]:mt-2">
+      <div className="mt-2 text-sm text-ink-soft phone:[.phone-sheet_&]:mt-2">
         <SavedAgo savedAt={savedAt} />, automatically
       </div>
     </>
@@ -96,7 +96,7 @@ export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: num
       )}
       {open && !phone && (
         <div className="save-card" id={cardId} role="dialog" aria-label={title}>
-          <div className="mb-2 text-[12.5px] font-semibold text-ink-60">{title}</div>
+          <div className="mb-2 text-sm font-semibold text-ink-soft">{title}</div>
           {card}
         </div>
       )}

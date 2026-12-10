@@ -1,6 +1,5 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { BackLink } from "../../components/ui/PageHead";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { Link } from "react-router-dom";
 import type { CustomOrderPage, OrderTone, Stage } from "../../api/orders";
 import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
@@ -49,10 +48,7 @@ export function OrderHeadRow({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3 phone:flex-col phone:items-start phone:gap-[4px] phone-landscape:flex-row phone-landscape:items-baseline phone-landscape:[gap:4px_12px]">
-      <Link to="/orders" className="back-crumb m-0 no-underline">
-        <ArrowLeftIcon aria-hidden="true" />
-        Orders
-      </Link>
+      <BackLink crumb={{ label: "Orders", to: "/orders" }} />
       <div className="page-head m-0 flex-wrap gap-y-[4px] p-0 [border:0] phone:mb-3 phone:gap-2">
         <h1 className="page-head__title text-xl [font-variant-numeric:tabular-nums] phone:text-lg phone-landscape:text-lg">
           #{receipt}

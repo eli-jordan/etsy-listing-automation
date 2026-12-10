@@ -1,3 +1,5 @@
+import { Chip } from "../../components/ui/Chip";
+
 export function PublishDraftsToggle({
   checked,
   disabled,
@@ -29,11 +31,8 @@ export function PublishDraftsToggle({
             aria-label="Listings that go live"
           >
             {goingLive.map((listing) => (
-              <li
-                key={listing}
-                className="rounded-pill border border-divider px-[8px] py-[1px] text-sm [overflow-wrap:anywhere]"
-              >
-                {listing}
+              <li key={listing}>
+                <Chip className="whitespace-normal [overflow-wrap:anywhere]">{listing}</Chip>
               </li>
             ))}
           </ul>

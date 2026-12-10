@@ -8,6 +8,7 @@ import { useData } from "../../shell/query";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
 import { AlarmDialog, DIALOG_BODY, DIALOG_BUTTON, DIALOG_FACTS, DIALOG_FOOT } from "./AlarmDialog";
 import type { SubmitFailure } from "./backup/backupText";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Impact =
   | { kind: "loading" }
@@ -91,11 +92,7 @@ export function TemplateLimitsDialog({
             <Outside impact={impact} />
           </li>
         </ul>
-        {error !== null && (
-          <p className="text-sm text-danger" role="alert">
-            {error}
-          </p>
-        )}
+        {error !== null && <ErrorText>{error}</ErrorText>}
       </div>
       <div className={DIALOG_FOOT}>
         <button

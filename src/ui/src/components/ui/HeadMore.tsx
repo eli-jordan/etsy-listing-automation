@@ -8,7 +8,7 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
 
   function picked(event: MouseEvent<HTMLDivElement>) {
     const target = event.target as Element;
-    const action = target.closest(".action-link");
+    const action = target.closest(".btn-quiet");
     if (action !== null && !action.hasAttribute("disabled")) setOpen(false);
   }
 

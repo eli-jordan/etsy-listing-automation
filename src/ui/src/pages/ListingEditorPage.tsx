@@ -35,12 +35,13 @@ import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
 import { withoutPosition } from "./editor/positions/document";
-import { BackToBatch, ListingActions, ReviewButton } from "./editor/ListingActions";
+import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
-import { HeadMore } from "./editor/HeadMore";
+import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
 import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
+import type { ListingBatch } from "../api/batches";
 import { VariantsTab } from "./editor/VariantsTab";
 import {
   isNullableString,
@@ -49,6 +50,8 @@ import {
   type ViewScope,
   viewScope,
 } from "./editor/editorView";
+import { LoadingLine } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 /** The issue tabs, and Buyer messages, which no issue points at. */
 type Tab = IssueTab | "messages";
@@ -113,7 +116,7 @@ export function ListingEditorPage() {
   if (shown !== loadError) setLoadError(shown);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
-  if (initial === null) return <p className="app__status">Loading…</p>;
+  if (initial === null) return <LoadingLine />;
 
   return (
     <ListingEditorPageContent
@@ -182,14 +185,12 @@ function ListingEditorPageContent({
           detail={detail}
           onBack={onBack}
           flush={flush}
-          crumb={
-            fromBatch !== null && (
-              <BackToBatch
-                batch={fromBatch}
-                member={member}
-                onBack={(batch) => navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`)}
-              />
-            )
+          back={
+            fromBatch === null
+              ? null
+              : backToBatch(fromBatch, member, (batch) =>
+                  navigateOnceWritten(`/batches/${encodeURIComponent(batch)}`),
+                )
           }
           actions={
             detail.name !== "" && (
@@ -235,6 +236,16 @@ function afterDelete(fromBatch: string | null): string {
   return fromBatch === null ? "/listings" : `/batches/${encodeURIComponent(fromBatch)}`;
 }
 
+/** The editor's way back when it was opened from a batch: to that batch, saving first. */
+function backToBatch(
+  batch: string,
+  member: ListingBatch | null,
+  onBack: (batch: string) => void,
+): Crumb {
+  const label = member !== null && member.batch_id === batch ? ` ${member.label}` : "";
+  return { label: "Back to batch", title: `Back to batch${label}`, onClick: () => onBack(batch) };
+}
+
 function newTemplateFromListingUrl(listing: string): string {
   return `/listing-templates/new?from_listing=${encodeURIComponent(listing)}`;
 }
@@ -246,7 +257,7 @@ export function EditorHead({
   meta,
   flush,
   activity,
-  crumb,
+  back = null,
   actions,
   phoneReview,
   kind = "listing",
@@ -257,7 +268,7 @@ export function EditorHead({
   meta: ReactNode;
   flush: () => Promise<Settled>;
   activity?: ReactNode;
-  crumb?: ReactNode;
+  back?: Crumb | null;
   actions?: ReactNode;
   phoneReview?: ReactNode;
   kind?: "listing" | "listing-template";
@@ -275,28 +286,33 @@ export function EditorHead({
             first (ellipsis, a million times the title's shrink), then the title. Once saved,
             the meta is the save chip, whose card must not be clipped. With inline actions the
             rule under the head moves to the action row. */}
-        <div className="page-head page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_crumb]:-order-3 phone:[&>.back-crumb]:-order-3 phone:[&>.head-more]:-order-2 phone:[&>.head-more]:ml-auto phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone:[&>.page-head\_\_actions]:order-2 phone:[&>.page-head\_\_actions]:w-auto phone:[&>.page-head\_\_actions]:ml-auto phone:[&>.page-head\_\_actions]:flex-nowrap phone:[&>.page-head\_\_actions_.btn]:min-h-[38px] phone:[&>.page-head\_\_actions_.btn]:py-[6px] phone:[&>.page-head\_\_actions_.btn]:px-[14px] phone:[&>.page-head\_\_actions_.btn]:text-md phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:[&>.page-head\_\_actions]:ml-0 phone-landscape:[&>.page-head\_\_actions_.review-btn]:px-[10px] phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.page-head\_\_crumb]:flex-none phone-landscape:[&>.back-crumb]:flex-none phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap phone-landscape:[&>.head-more]:order-3 phone-landscape:[&>.head-more]:ml-0">
-          {crumb || (
-            <span className="page-head__crumb" onClick={onBack}>
-              {listing ? "Listings" : "Listing templates"}
-            </span>
-          )}
-          <span className="page-head__sep">/</span>
-          {title}
-          {listing && detail.kind === "custom" && <span className="tag tag-accent">Custom</span>}
-          {isPhone && actions && <HeadMore title={detail.name || "Actions"}>{actions}</HeadMore>}
-
-          {listing && <StatusTag status={detail.status} />}
-          <span className="page-head__meta">{meta}</span>
-          {activity}
-
-          {listing && detail.name !== "" && (
-            <div className="page-head__actions self-center">
-              {phoneReview}
-              <DeployControl name={detail.name} flush={flush} />
-            </div>
-          )}
-        </div>
+        <PageHead
+          className="page-head--editor flex-nowrap [&>*]:shrink-0 [&>.page-head\_\_meta]:flex [&>.page-head\_\_meta]:items-baseline [&>.page-head\_\_meta]:shrink-[1000] [&>.page-head\_\_meta]:min-w-0 [&>.page-head\_\_meta]:overflow-hidden [&>.page-head\_\_meta]:whitespace-pre [&>.page-head\_\_meta:has(.save-chip)]:overflow-visible [&>.page-head\_\_title]:shrink-[0.001] [&>.page-head\_\_title]:min-w-0 [&>.page-head\_\_title]:overflow-hidden [&>.page-head\_\_title]:text-ellipsis [&>.page-head\_\_title]:whitespace-nowrap [.editor-head--actions>&]:items-center [.editor-head--actions>&]:mb-0 [.editor-head--actions>&]:pb-2 [.editor-head--actions>&]:[border-bottom:none] phone:flex-wrap phone:items-center phone:gap-2 phone:mb-3 phone:pb-3 phone:[&>.page-head\_\_crumb]:-order-3 phone:[&>.head-more]:-order-2 phone:[&>.head-more]:ml-auto phone:[&>.page-head\_\_title]:flex-[1_1_100%] phone:[&>.page-head\_\_title]:whitespace-normal phone:[&>.page-head\_\_title]:wrap-anywhere phone:[&>.page-head\_\_name-edit]:flex-[1_1_100%] phone:[&>.page-head\_\_name-edit]:min-w-0 phone:[&>.page-head\_\_name-edit]:flex-wrap phone:[&>.status-tag]:order-2 phone:[&>.aiflow]:order-2 phone:[&>.page-head\_\_meta]:order-2 phone:[&>.page-head\_\_meta]:flex-[1_1_auto] phone:[&>.page-head\_\_meta]:whitespace-normal phone:[&>.page-head\_\_actions]:order-2 phone:[&>.page-head\_\_actions]:w-auto phone:[&>.page-head\_\_actions]:ml-auto phone:[&>.page-head\_\_actions]:flex-nowrap phone:[&>.page-head\_\_actions_.btn]:min-h-[38px] phone:[&>.page-head\_\_actions_.btn]:py-[6px] phone:[&>.page-head\_\_actions_.btn]:px-[14px] phone:[&>.page-head\_\_actions_.btn]:text-md phone-landscape:[&>.page-head\_\_meta]:flex-[0_1000_auto] phone-landscape:[&>.page-head\_\_meta]:min-w-0 phone-landscape:[&>.page-head\_\_meta]:mr-auto phone-landscape:[&>.page-head\_\_meta]:whitespace-nowrap phone-landscape:[&>.page-head\_\_meta]:overflow-hidden! phone-landscape:[&>.page-head\_\_meta]:text-ellipsis phone-landscape:[&>.page-head\_\_actions]:ml-0 phone-landscape:[&>.page-head\_\_actions_.review-btn]:px-[10px] phone-landscape:flex-nowrap phone-landscape:mb-2 phone-landscape:pb-2 phone-landscape:[&>.page-head\_\_crumb]:flex-none phone-landscape:[&>.status-tag]:flex-none phone-landscape:[&>.aiflow]:flex-none phone-landscape:[&>.aiflow_.aiflow\_\_label]:hidden phone-landscape:[&>.page-head\_\_title]:flex-[0_1_auto] phone-landscape:[&>.page-head\_\_title]:text-lg phone-landscape:[&>.page-head\_\_title]:whitespace-nowrap phone-landscape:[&>.page-head\_\_title]:overflow-hidden phone-landscape:[&>.page-head\_\_title]:text-ellipsis phone-landscape:[&>.page-head\_\_name-edit]:flex-[1_1_0] phone-landscape:[&>.page-head\_\_name-edit]:flex-nowrap phone-landscape:[&>.head-more]:order-3 phone-landscape:[&>.head-more]:ml-0"
+          crumbs={[back ?? { label: listing ? "Listings" : "Listing templates", onClick: onBack }]}
+          title={title}
+          badges={
+            <>
+              {listing && detail.kind === "custom" && (
+                <span className="tag tag-accent">Custom</span>
+              )}
+              {listing && <StatusTag status={detail.status} />}
+            </>
+          }
+          more={actions}
+          moreTitle={detail.name || "Actions"}
+          meta={meta}
+          after={activity}
+          actions={
+            listing &&
+            detail.name !== "" && (
+              <>
+                {phoneReview}
+                <DeployControl name={detail.name} flush={flush} />
+              </>
+            )
+          }
+          actionsClassName="self-center"
+        />
         {isPhone && (
           <div
             className="head-alerts -mt-1 mb-3 empty:hidden [&_.action-row\_\_error]:block [&_.action-row\_\_error]:text-md"
@@ -493,29 +509,30 @@ export function ListingEditorShell(props: ShellProps) {
         />
       )}
 
-      <div
-        className="tabs seg phone:sticky phone:top-(--editor-tabs-top) phone:z-30 phone:flex phone:w-full phone:h-(--editor-tabs-h) phone:mt-3 phone:bg-surface phone:[box-shadow:0_0_0_var(--space-3)_var(--color-bg)] phone-landscape:mt-2"
-        ref={tabStrip}
-      >
-        {tabs.map((t) => {
+      <Tabs
+        label="Listing sections"
+        className="tabs phone:sticky phone:top-(--editor-tabs-top) phone:z-30 phone:flex phone:gap-0 phone:w-full phone:h-(--editor-tabs-h) phone:mt-3 phone:bg-surface phone:[box-shadow:0_0_0_var(--space-3)_var(--color-bg)] phone-landscape:mt-2 phone:[&_.line-tab]:flex-[1_1_auto] phone:[&_.line-tab]:justify-center phone:[&_.line-tab]:min-w-0 phone:[&_.line-tab]:gap-[2px] phone:[&_.line-tab]:px-[clamp(2px,calc((100vw-320px)/10+2px),6px)] phone:[&_.line-tab]:text-[length:clamp(13px,3.6vw,14px)] phone:[&_.line-tab]:whitespace-nowrap"
+        listRef={tabStrip}
+        value={tab}
+        onChange={pickTab}
+        tabs={tabs.map((t) => {
           const count = issueCount(detail.issues, t.id);
-          return (
-            <div
-              key={t.id}
-              className={`seg-opt ${tab === t.id ? "seg-opt--on" : ""} phone:flex-[1_1_auto] phone:justify-center phone:min-w-0 phone:gap-[2px] phone:px-[clamp(2px,calc((100vw-320px)/10+2px),6px)] phone:text-[length:clamp(13px,3.6vw,14px)] phone:whitespace-nowrap`}
-              onClick={() => pickTab(t.id)}
-            >
-              <TabLabel tab={t} phone={isPhone} />
-              {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-              {count > 0 && (
-                <span className="tab-badge tab-badge--warn phone:flex-none phone:ml-[3px]">
-                  {count}
-                </span>
-              )}
-            </div>
-          );
+          return {
+            id: t.id,
+            label: (
+              <>
+                <TabLabel tab={t} phone={isPhone} />
+                {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                {count > 0 && (
+                  <span className="tab-badge tab-badge--warn phone:flex-none phone:ml-[3px]">
+                    {count}
+                  </span>
+                )}
+              </>
+            ),
+          };
         })}
-      </div>
+      />
 
       <TabPanel phone={isPhone} pager={pager}>
         {tab === "variants" && (

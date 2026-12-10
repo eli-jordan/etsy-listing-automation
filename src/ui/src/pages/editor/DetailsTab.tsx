@@ -12,6 +12,8 @@ import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
+import { ErrorText } from "../../components/ui/ErrorText";
+import { Chip } from "../../components/ui/Chip";
 
 const INLINE_BODY = { title: "Write inline body" };
 
@@ -182,7 +184,11 @@ export function DetailsTab(props: Props) {
                     onChange={(event) => onUpdate({ etsy: { title: event.target.value } })}
                     onBlur={onFlush}
                   />
-                  {titleError && <span className="field__error">{titleError}</span>}
+                  {titleError && (
+                    <ErrorText inline className="block mt-[3px]">
+                      {titleError}
+                    </ErrorText>
+                  )}
                   {aiSeo.proposal?.resolution.title === "pending" && (
                     <div ref={titleDrawerRef}>
                       <AiChoiceDrawer
@@ -209,18 +215,12 @@ export function DetailsTab(props: Props) {
               <label htmlFor="details-tag-draft">Tags</label>
               <div className="chips">
                 {tags.map((tag) => (
-                  <span key={tag} className="chip">
+                  <Chip key={tag} onRemove={() => removeTag(tag)} removeLabel={`Remove ${tag}`}>
                     {tag}
-                    <span
-                      className="chip__x phone:relative phone:inline-flex phone:items-center phone:justify-center phone:min-w-[26px] phone:min-h-[26px] phone:my-[-6px] phone:mx-0 phone:text-base phone:after:absolute phone:after:inset-[-9px] phone:after:content-['']"
-                      onClick={() => removeTag(tag)}
-                    >
-                      ×
-                    </span>
-                  </span>
+                  </Chip>
                 ))}
                 {tags.length === 0 && (
-                  <span className="text-[11.5px] italic text-ink-45">No tags yet</span>
+                  <span className="text-xs italic text-ink-faint">No tags yet</span>
                 )}
               </div>
               <div className="field__line">
@@ -324,12 +324,12 @@ export function DetailsTab(props: Props) {
           )}
 
           {descriptionIssues.map((issue, index) => (
-            <span key={index} className="field__error">
+            <ErrorText key={index} inline className="block mt-[3px]">
               {issue.message}
-            </span>
+            </ErrorText>
           ))}
           {aiSeo === null && (
-            <span className="field__hint">
+            <span className="hint block mt-[3px]">
               Each listing's own description lead is placed above this body.
             </span>
           )}
@@ -339,7 +339,7 @@ export function DetailsTab(props: Props) {
           <button
             ref={previewButtonRef}
             type="button"
-            className="description-preview-control__link phone:min-h-[44px]"
+            className="btn-link text-md phone:min-h-[44px]"
             aria-expanded={previewOpen}
             aria-controls="details-description-preview"
             onClick={() => setPreviewOpen((open) => !open)}
@@ -441,13 +441,17 @@ export function DetailsTab(props: Props) {
                 Cancel
               </button>
               {sectionCreateError && (
-                <span className="field__error" role="alert">
+                <ErrorText inline className="block mt-[3px]">
                   {sectionCreateError}
-                </span>
+                </ErrorText>
               )}
             </form>
           )}
-          {sectionError && <span className="field__error">{sectionError}</span>}
+          {sectionError && (
+            <ErrorText inline className="block mt-[3px]">
+              {sectionError}
+            </ErrorText>
+          )}
         </div>
       </fieldset>
     </div>

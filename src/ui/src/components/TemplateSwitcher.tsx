@@ -7,6 +7,8 @@ import type { TemplateRename } from "../hooks/useTemplateRename";
 import { PhoneSheet } from "../phone/PhoneSheet";
 import { usePager } from "../phone/usePager";
 import { stepPosition } from "./templateStep";
+import { ErrorText } from "./ui/ErrorText";
+import { EmptyThumb } from "./ui/EmptyState";
 
 /** Swipes on the header only: on the photo a finger drags the box's corners. */
 
@@ -27,8 +29,7 @@ interface SwitcherProps {
 
 function Thumb({ name }: { name: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  if (failed === name)
-    return <span className="size-[44px] flex-none rounded-md bg-neutral-200 object-cover" />;
+  if (failed === name) return <EmptyThumb className="size-[44px] flex-none rounded-md" />;
   return (
     <img
       className="size-[44px] flex-none rounded-md bg-neutral-200 object-cover"
@@ -155,11 +156,7 @@ function RenameRow({ name, rename }: { name: string; rename: TemplateRename }) {
         autoFocus
         onChange={(event) => setText(event.target.value)}
       />
-      {refused && (
-        <p className="m-0 text-md text-danger" role="alert">
-          {rename.refusal?.message}
-        </p>
-      )}
+      {refused && <ErrorText className="text-md">{rename.refusal?.message}</ErrorText>}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost min-h-[44px]" onClick={() => setText(null)}>
           Cancel

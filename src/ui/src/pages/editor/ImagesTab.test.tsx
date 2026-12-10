@@ -55,7 +55,7 @@ async function openTemplate(name = "flat-lay-01") {
 }
 
 async function openFiles() {
-  fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Files" }));
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -294,7 +294,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
     await screen.findByText("flat-lay-01");
     expect(screen.queryByText("size-guide.png")).not.toBeInTheDocument();
 
-    fireEvent.click(button("Files"));
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
 
     expect(await screen.findByText("size-guide.png")).toBeInTheDocument();
     expect(screen.queryByText("flat-lay-01")).not.toBeInTheDocument();
@@ -711,14 +711,14 @@ describe("ImagesTab after a refresh", () => {
   it("comes back to a file, on the Files half of the locator", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([sharedFile("sizing.png")]);
     const first = renderTab({}, { templates: [] });
-    fireEvent.click(button("Files"));
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
     fireEvent.mouseEnter(await screen.findByRole("button", { name: "sizing.png" }));
     first.unmount();
 
     renderTab({}, { templates: [] });
 
     expect(await screen.findByAltText("sizing")).toBeInTheDocument();
-    expect(button("Files")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tab", { name: "Files" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("leaves the stage empty when the picture has gone since", async () => {

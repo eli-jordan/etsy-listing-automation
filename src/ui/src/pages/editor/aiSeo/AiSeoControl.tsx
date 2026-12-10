@@ -41,7 +41,7 @@ export function AiSeoControl({
           <SparkleIcon /> AI Mode
         </button>
 
-        <div id="seo-ai-mode-tip" className="seo-ai-mode-tip" role="tooltip">
+        <div id="seo-ai-mode-tip" className="tip seo-ai-mode-tip" role="tooltip">
           <AiModeTip mode={mode} loading={loading} />
         </div>
       </div>

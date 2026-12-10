@@ -78,7 +78,7 @@ describe("QuadEditor on a phone", () => {
     renderQuad({ onAddBox: vi.fn(), onDeleteSelected: vi.fn() });
     const remove = screen.getByRole("button", { name: "Delete" });
     expect(remove).toHaveClass("quad-editor__phone-danger");
-    expect(remove).not.toHaveClass("quad-editor__menu-danger");
+    expect(remove).not.toHaveClass("menu__item--danger");
   });
 });
 

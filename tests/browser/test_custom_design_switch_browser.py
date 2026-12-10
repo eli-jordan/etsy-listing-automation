@@ -107,7 +107,7 @@ def test_designed_per_order_swaps_the_picker_for_the_setup_and_adds_the_tab(
     card = page.locator(".design-source__summary")
     assert "No buyer questions" in card.inner_text()
     card.get_by_role("button", name="Set up in Customisation").click()
-    assert "seg-opt--on" in (editor_tab(page, "Customisation").get_attribute("class") or "")
+    assert editor_tab(page, "Customisation").get_attribute("aria-selected") == "true"
     assert page.get_by_role("region", name="Buyer questions").is_visible()
 
 
@@ -117,7 +117,7 @@ def test_a_listing_deployed_as_its_kind_cannot_switch(page, workspace_root: Path
 
     custom = _switch(page).get_by_role("radio", name="Designed per order")
     assert custom.is_disabled()
-    reason = page.locator(".design-source__hint")
+    reason = page.locator(".design-source .hint")
     assert "Make a new listing to design per order" in reason.inner_text()
     assert "Make a new listing" in (custom.get_attribute("title") or "")
 

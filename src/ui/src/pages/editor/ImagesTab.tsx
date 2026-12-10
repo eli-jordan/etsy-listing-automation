@@ -469,11 +469,7 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
   return (
     <button
       type="button"
-      className={
-        view.reelIndex !== null
-          ? "btn-like btn-like--ghost btn-sm"
-          : "btn-like btn-like--primary btn-sm"
-      }
+      className={view.reelIndex !== null ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
       onClick={onToggle}
     >
       {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}

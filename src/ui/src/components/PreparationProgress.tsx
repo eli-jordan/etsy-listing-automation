@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import type { PreparationJob } from "../api/preparation";
 import { activePreparationStep } from "./preparationPresentation";
+import { StateIcon, type StepState } from "./ui/StateIcon";
 
 /** A step, with a short rule joining it to the next. */
 const STEP =
@@ -26,6 +25,12 @@ function heading(job: PreparationJob, queuePosition: string): string {
   if (job.phase === "queued") return `Waiting in queue${queuePosition}`;
   return stepLabels[job.step] ?? job.step.replaceAll("_", " ");
 }
+/** A preparation step against the one running now. */
+function stepState(step: number, active: number): StepState {
+  if (step < active) return "done";
+  return step === active ? "running" : "idle";
+}
+
 export function PreparationProgress({ job }: { job: PreparationJob }) {
   const [ticks, setTicks] = useState(0);
   const [base, setBase] = useState({ elapsed: job.elapsed, ticks });
@@ -50,7 +55,7 @@ export function PreparationProgress({ job }: { job: PreparationJob }) {
         {["Surface direction", "Garment lighting", "Depth", "Build maps"].map((label, i) => {
           return (
             <li key={label} className={`${STEP} ${stepTone(i, active)}`}>
-              {i < active ? <CheckCircleIcon /> : <ClockIcon />}
+              <StateIcon state={stepState(i, active)} />
               {label}
             </li>
           );

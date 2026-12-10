@@ -15,6 +15,7 @@ import { SamplePicker } from "./SamplePicker";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 /**
  * The listing's gallery in the order Etsy will show it, reorderable by drag.
@@ -78,16 +79,14 @@ export function MediaReel({
   return (
     <div className="reel">
       <div className="flex items-baseline gap-2 flex-wrap mb-2 phone:items-center">
-        <span className="text-[10px] font-bold tracking-[0.09em] uppercase text-ink-60">
-          Listing gallery
-        </span>
-        <span className="text-[11px] text-ink-55">
+        <span className="eyebrow">Listing gallery</span>
+        <span className="text-xs text-ink-soft">
           {images} of {MAX_IMAGES} images
         </span>
-        <span className="text-[11px] text-ink-55">
+        <span className="text-xs text-ink-soft">
           {videos} of {MAX_VIDEOS} videos
         </span>
-        <span className="ml-auto text-[10.5px] text-ink-48 phone:[flex-basis:100%] phone:[order:5]">
+        <span className="ml-auto text-2xs text-ink-faint phone:[flex-basis:100%] phone:[order:5]">
           {reelHint(images, phone)}
         </span>
         {onAdd !== undefined && (
@@ -143,11 +142,11 @@ export function MediaReel({
           );
         })}
         {media.length === 0 && (
-          <p className="reel__empty">
+          <EmptyState>
             {phone
               ? "Nothing here yet — tap Add media to add a mockup template."
               : "Nothing here yet — add a mockup template from the left."}
-          </p>
+          </EmptyState>
         )}
       </div>
       {phone && selectedIndex !== null && media[selectedIndex] !== undefined && (
@@ -176,7 +175,7 @@ function tilePicker(
       choice={entry.sample ?? null}
       samples={samples}
       scene={mediaLabel(entry)}
-      className="block w-full min-h-[24px] mt-[3px] py-[1px] px-[4px] text-[10.5px] phone:min-h-[36px] phone:text-[13px]"
+      className="block w-full min-h-[24px] mt-[3px] py-[1px] px-[4px] text-2xs phone:min-h-[36px] phone:text-md"
       onChoose={onChoose}
     />
   );
@@ -403,7 +402,7 @@ function ReelTile({
           </span>
         )}
         <span
-          className="absolute bottom-[5px] right-[5px] size-[19px] rounded-sm [background:color-mix(in_srgb,_var(--color-neutral-900)_78%,_transparent)] text-bg text-[12px] leading-none flex items-center justify-center cursor-pointer phone:hidden"
+          className="absolute bottom-[5px] right-[5px] size-[19px] rounded-sm [background:color-mix(in_srgb,_var(--color-neutral-900)_78%,_transparent)] text-bg text-sm leading-none flex items-center justify-center cursor-pointer phone:hidden"
           role="button"
           aria-label={`Remove ${label}`}
           // The × sits inside the face, which points the preview at it -- so
@@ -421,7 +420,7 @@ function ReelTile({
           <span className="rtile__first rtile__first--featured">Featured · shown 2nd</span>
         )}
       </div>
-      <span className="block mt-[4px] text-[10.5px] leading-[1.25] text-center text-ink-62">
+      <span className="block mt-[4px] text-2xs leading-[1.25] text-center text-ink-soft">
         {label}
       </span>
       {picker}

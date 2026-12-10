@@ -54,12 +54,7 @@ describe("the phone query in the stylesheets", () => {
 
   it("finds the stylesheets it checks", () => {
     expect(Object.keys(stylesheets)).toEqual(
-      expect.arrayContaining([
-        "./shell.css",
-        "../index.css",
-        "../tailwind.css",
-        "../pages/admin/admin.css",
-      ]),
+      expect.arrayContaining(["./shell.css", "../index.css", "../tailwind.css"]),
     );
   });
 });

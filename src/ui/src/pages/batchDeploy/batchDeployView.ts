@@ -1,3 +1,4 @@
+import type { AlertTone } from "../../components/ui/Alert";
 import type {
   CreateRunRequest,
   ListingRunView,
@@ -118,9 +119,9 @@ export function resultNeedsAttention(result: RunResult): boolean {
   return result.partial || result.failed > 0 || result.stale > 0;
 }
 
-export function resultTone(result: RunResult): "drift" | "blocked" | "ok" {
-  if (result.partial) return "drift";
-  return resultNeedsAttention(result) ? "blocked" : "ok";
+export function resultTone(result: RunResult): AlertTone {
+  if (result.partial) return "info";
+  return resultNeedsAttention(result) ? "danger" : "ok";
 }
 
 export function resultHeadline(result: RunResult): string {

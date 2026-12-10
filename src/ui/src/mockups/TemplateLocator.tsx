@@ -3,6 +3,7 @@ import { templateThumbnailUrl } from "../api/calibrator";
 import { holdsLabels } from "../components/labelRules";
 import { LabelSearch } from "../components/LabelSearch";
 import type { TemplateSummary } from "../types";
+import { EmptyState } from "../components/ui/EmptyState";
 
 /**
  * The calibrated templates, found by label pills and a title search, each
@@ -39,7 +40,7 @@ export function TemplateLocator({
       </div>
       <div className="locator__list">
         {filtered.map(row)}
-        {filtered.length === 0 && <p className="locator__empty">No template matches.</p>}
+        {filtered.length === 0 && <EmptyState>No template matches.</EmptyState>}
       </div>
     </>
   );

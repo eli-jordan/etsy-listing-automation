@@ -221,7 +221,7 @@ def _focus_by_tab(presses: int) -> Action:
 
 def _editor_tab(label: str) -> Action:
     """``label`` is matched loosely: a phone shortens "Buyer messages" to "Messages"."""
-    return lambda page: page.locator(".tabs .seg-opt", has_text=label).first.click()
+    return lambda page: page.locator(".tabs .line-tab", has_text=label).first.click()
 
 
 @dataclass

@@ -25,6 +25,69 @@
     font-size: 16px !important;
   }
 
+  /* An icon button is small to the eye but a finger's size to the touch. */
+  .btn-icon {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* A segmented option is a finger's height. */
+  .seg-opt {
+    min-height: 44px;
+  }
+
+  /* A chip reads at body size, with a 44px hit area past its edges. */
+  .chip {
+    min-height: 36px;
+    padding-inline: 12px;
+    font-size: var(--text-md);
+  }
+
+  .chip:has(.chip__x) {
+    padding-right: 4px;
+  }
+
+  button.chip::after {
+    content: "";
+    position: absolute;
+    inset: -5px -1px;
+  }
+
+  .chip__x {
+    position: relative;
+    justify-content: center;
+    align-items: center;
+    min-width: 26px;
+    min-height: 26px;
+  }
+
+  .chip__x::after {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+
+  /* A bigger switch, with a tap area past its edges. */
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: -10px -6px;
+  }
+
+  .switch__track {
+    width: 42px;
+    height: 24px;
+  }
+
+  .switch__knob {
+    width: 20px;
+    height: 20px;
+  }
+
+  .switch[aria-checked="true"] .switch__knob {
+    transform: translateX(18px);
+  }
+
   /* No double-tap-to-zoom wait on things that are tapped. */
   a,
   button,
@@ -74,6 +137,9 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    /* A finger's height without growing the line. */
+    min-height: 40px;
+    margin-block: -8px -6px;
     font-size: var(--text-md);
   }
 

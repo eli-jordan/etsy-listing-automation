@@ -20,7 +20,7 @@ def origin(page: Any) -> str:
 
 def editor_tab(page: Any, label: str) -> Any:
     """A tab of the listing (or listing-template) editor."""
-    return page.locator(".tabs .seg-opt", has_text=label)
+    return page.locator(".tabs .line-tab", has_text=label)
 
 
 def open_listing(page: Any, name: str = FIXTURE_LISTING, *, tab: str | None = None) -> None:

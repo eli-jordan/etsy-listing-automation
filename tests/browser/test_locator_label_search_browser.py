@@ -121,9 +121,9 @@ def test_a_listings_filter_outlasts_pricing_a_refresh_and_the_files_half(
     expect(pill).to_have_css("font-size", css_token(page, "--text-sm"))
 
     # Switching to files keeps the pill and clears the text.
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
     expect(_box(page)).to_have_count(0)
-    page.get_by_role("button", name="Mockup templates").click()
+    page.get_by_role("tab", name="Mockup templates").click()
 
     expect(page.get_by_role("button", name="Remove theme:christmas")).to_be_visible()
     expect(_box(page)).to_have_value("")

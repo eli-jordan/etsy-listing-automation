@@ -79,7 +79,7 @@ async function pickDesign(user: User, button: RegExp, pick = /cosmic-cat/) {
 }
 
 const tabLabels = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll(".tabs .seg-opt")).map((t) => t.textContent);
+  Array.from(container.querySelectorAll(".tabs .line-tab")).map((t) => t.textContent);
 
 const colorPrintsCard = (container: HTMLElement) =>
   waitFor(() => {
@@ -520,7 +520,7 @@ describe("ListingEditorPage", () => {
     const { container } = await openListing({
       issues: [issue("block", "images", "no media", "Listing Images")],
     });
-    const imagesTabButton = Array.from(container.querySelectorAll(".seg-opt")).find((el) =>
+    const imagesTabButton = Array.from(container.querySelectorAll(".line-tab")).find((el) =>
       el.textContent?.startsWith("Listing Images"),
     ) as HTMLElement;
     // The tab only says there is something to look at, and none of it stops the save.
@@ -626,7 +626,7 @@ describe("ListingEditorPage", () => {
     ]);
     expect(container.querySelector(".page-head .tag-accent")).toHaveTextContent("Custom");
     expect(container.querySelector(".design-strip")).toBeNull();
-    fireEvent.click(must(container.querySelectorAll<HTMLElement>(".tabs .seg-opt")[4]));
+    fireEvent.click(must(container.querySelectorAll<HTMLElement>(".tabs .line-tab")[4]));
     expect(await screen.findByRole("region", { name: "Buyer questions" })).toBeInTheDocument();
   });
 
@@ -820,7 +820,7 @@ describe("ListingEditorPage", () => {
     await openListing({ status: "live", etsy_listing_id: 4572960161 });
 
     fireEvent.click(screen.getByRole("button", { name: "Open in" }));
-    expect(screen.getByRole("link", { name: /Etsy/ })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: /Etsy/ })).toHaveAttribute(
       "href",
       "https://www.etsy.com/your/shops/me/listing-editor/edit/4572960161",
     );
@@ -830,11 +830,11 @@ describe("ListingEditorPage", () => {
     await openListing({ status: "deployed", printify_product_id: "6aa332559f8d2ff30103b4c9" });
 
     fireEvent.click(screen.getByRole("button", { name: "Open in" }));
-    expect(screen.getByRole("link", { name: /Printify/ })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: /Printify/ })).toHaveAttribute(
       "href",
       "https://printify.com/app/product-details/6aa332559f8d2ff30103b4c9",
     );
-    expect(screen.queryByRole("link", { name: /Etsy/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Etsy/ })).not.toBeInTheDocument();
   });
 
   it("goes back to the listings page when the breadcrumb is clicked", async () => {
@@ -1165,7 +1165,7 @@ describe("ListingEditorPage renaming", () => {
     await renameTo("taken");
 
     expect(await screen.findByText(/already a listing called/i)).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText(/already a listing called/i).closest('[role="alert"]')).not.toBeNull();
   });
 
   it("stays on the tab it was on after a refresh, and opens another listing on Variants", async () => {

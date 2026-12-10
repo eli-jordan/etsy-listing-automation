@@ -162,7 +162,7 @@ describe("BatchListingDrawer", () => {
     };
     render(<BatchListingDrawer open listing={removed} onClose={vi.fn()} />);
 
-    expect(screen.getByRole("heading", { name: "removed-shirt", level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "removed-shirt", level: 2 })).toBeInTheDocument();
     expect(
       screen.getByText("The reviewed plan is no longer available for this listing."),
     ).toBeInTheDocument();

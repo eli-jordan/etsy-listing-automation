@@ -1,3 +1,4 @@
+import { Tip } from "../../../components/ui/Tip";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { NotePencilIcon } from "@phosphor-icons/react/dist/csr/NotePencil";
 import { SkipForwardIcon } from "@phosphor-icons/react/dist/csr/SkipForward";
@@ -160,16 +161,16 @@ export function AiWorkflowIndicator({
               >
                 {meta.icon}
                 <Badge state={step.state} />
-                <span className="aiflow__tip" id={tipId} role="tooltip">
+                <Tip className="aiflow__tip" id={tipId}>
                   <span className="flex items-baseline justify-between gap-[8px]">
                     <strong>{meta.name}</strong>
                     <span className={`aiflow__tip-state aiflow__tip-state--${step.state}`}>
                       {STATE_WORD[step.state]}
                     </span>
                   </span>
-                  <span className="text-ink-72">{meta.about}</span>
+                  <span className="text-ink-muted">{meta.about}</span>
                   {step.detail && <span className="aiflow__tip-detail">{step.detail}</span>}
-                </span>
+                </Tip>
               </span>
             </li>
           );

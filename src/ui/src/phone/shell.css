@@ -210,12 +210,6 @@
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference),
   (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
   .pull-refresh[data-busy] svg {
-    animation: pull-refresh-spin 0.8s linear infinite;
-  }
-
-  @keyframes pull-refresh-spin {
-    to {
-      transform: rotate(360deg);
-    }
+    animation: spin 0.8s linear infinite;
   }
 }

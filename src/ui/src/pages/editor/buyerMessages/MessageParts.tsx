@@ -1,14 +1,15 @@
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { BackLink } from "../../../components/ui/PageHead";
 import type { ReactNode } from "react";
 import type { Mode } from "./MessageEditor";
-import { LINK, MUTED, SEG } from "./ui";
+import { MUTED } from "./ui";
+import { Segmented } from "../../../components/ui/Segmented";
 
 const ITEM =
   "grid w-full cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-x-[10px] gap-y-[3px] rounded-sm px-3 py-2 text-left text-inherit [border:0] [font:inherit] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:min-h-[44px]";
 const STEP =
-  "mt-[2px] grid h-[18px] w-[18px] place-items-center [align-self:start] rounded-[50%] text-[10px] font-bold [grid-row:span_3]";
+  "mt-[2px] grid h-[18px] w-[18px] place-items-center [align-self:start] rounded-[50%] text-2xs font-bold [grid-row:span_3]";
 const EDITED =
-  "rounded-pill bg-accent-100 px-[8px] py-[1px] font-body text-[11px] font-semibold text-accent-800";
+  "rounded-pill bg-accent-100 px-[8px] py-[1px] font-body text-xs font-semibold text-accent-800";
 
 /** One message in the list: its place in the order, its name, when it goes, and a tag. The
  * Buyer messages tab and the Orders page's Follow-up messages tab share it. */
@@ -50,11 +51,11 @@ export function MessageListItem({
         >
           {step}
         </span>
-        <span className="flex items-center gap-[6px] text-[14px] font-semibold">
+        <span className="flex items-center gap-[6px] text-md font-semibold">
           {title}
           {edited && <span className={EDITED}>Edited</span>}
         </span>
-        <span className="text-[12.5px] text-ink-60">{when}</span>
+        <span className="text-sm text-ink-soft">{when}</span>
         <span className="mt-[2px]">{tag}</span>
       </button>
     </li>
@@ -81,13 +82,11 @@ export function MessageHead({
   return (
     <>
       {onBack && (
-        <button type="button" className={`btn btn-ghost ${LINK}`} onClick={onBack}>
-          <CaretLeftIcon size={14} /> All messages
-        </button>
+        <BackLink crumb={{ label: "All messages", onClick: onBack }} className="self-start" />
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="mx-0 mt-0 mb-[2px] text-[20px]">
+          <h3 className="mx-0 mt-0 mb-[2px] text-lg">
             {title} {edited && <span className={EDITED}>Edited</span>}
           </h3>
           <span className={MUTED}>{subtitle}</span>
@@ -100,19 +99,14 @@ export function MessageHead({
 
 export function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
-    <div className={SEG} role="radiogroup" aria-label="View">
-      {(["preview", "edit"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          className={`seg-opt${mode === m ? " seg-opt--on" : ""}`}
-          onClick={() => onMode(m)}
-        >
-          {m === "preview" ? "Preview" : "Edit"}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="View"
+      value={mode}
+      options={[
+        { value: "preview", label: "Preview" },
+        { value: "edit", label: "Edit" },
+      ]}
+      onChange={onMode}
+    />
   );
 }

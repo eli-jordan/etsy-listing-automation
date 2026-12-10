@@ -12,7 +12,8 @@ const said = (save: ListingSave, subject?: "listing-template", phone?: boolean) 
       {...(phone ? { phone } : {})}
     />,
   );
-  return screen.getByRole("status").textContent;
+  // A failure is announced as an alert, every other state as a status.
+  return (screen.queryByRole("alert") ?? screen.getByRole("status")).textContent;
 };
 
 describe("what the save line says", () => {

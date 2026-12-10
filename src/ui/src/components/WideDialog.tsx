@@ -1,6 +1,6 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useEffect, useRef } from "react";
-import { useModalKeys } from "./useModalKeys";
+import { useModal } from "../hooks/useModal";
 
 /** A tool over most of the screen, the page dimmed behind it: the order page's Design editor
  * and Mockup, and the Customisation tab's proof mockup. Escape, the backdrop, the close button
@@ -23,7 +23,7 @@ export function WideDialog({
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
-  useModalKeys(dialog, onClose);
+  useModal(dialog, onClose);
   useEffect(() => close.current?.focus(), []);
   return (
     <div className="fixed inset-0 z-20 grid place-items-center">
@@ -40,7 +40,7 @@ export function WideDialog({
           {meta !== undefined && <span className="text-sm text-ink-soft">{meta}</span>}
           <button
             type="button"
-            className="ml-auto p-[4px] [border:0] text-lg leading-none text-inherit"
+            className="btn-icon ml-auto"
             aria-label="Close"
             onClick={onClose}
             ref={close}

@@ -13,10 +13,6 @@ export const ROW_TITLE = "text-xs font-bold text-ink-muted";
 
 export const ROW_NAME = "design-row__name font-bold text-md";
 
-/** A quiet text button: Change, Choose. */
-export const ROW_CHANGE =
-  "p-0 [border:none] [background:transparent] font-body text-xs font-semibold text-accent-700 whitespace-nowrap cursor-pointer hover:underline";
-
 /** The strip's card: the slots over a foot line, or the design source's summary. */
 export const CARD =
   "design-strip__card flex border rounded-md bg-neutral-100 [transition:border-color_0.12s_ease]";

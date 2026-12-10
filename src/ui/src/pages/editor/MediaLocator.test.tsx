@@ -66,7 +66,7 @@ function renderLocator(
 /** The Files half, over the two roots' default files. */
 function locator(over: LocatorOptions = {}) {
   const view = renderLocator(over, { local: [BACK, CLOSE_UP], shared: [SIZING, GUIDE] });
-  fireEvent.click(screen.getByRole("button", { name: "Files" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Files" }));
   return view;
 }
 
@@ -277,8 +277,8 @@ describe("MediaLocator's label pills in view memory", () => {
 describe("MediaLocator's switch to Files", () => {
   const tree = template({ name: "woman-by-tree", labels: ["theme:christmas"] });
   const beach = template({ name: "beach", labels: ["theme:summer"] });
-  const files = () => screen.getByRole("button", { name: "Files" });
-  const mockups = () => screen.getByRole("button", { name: "Mockup templates" });
+  const files = () => screen.getByRole("tab", { name: "Files" });
+  const mockups = () => screen.getByRole("tab", { name: "Mockup templates" });
 
   it("keeps the pills and clears the text", () => {
     templatesLocator([tree, beach]);

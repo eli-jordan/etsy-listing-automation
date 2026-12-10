@@ -42,7 +42,7 @@ def test_add_two_videos_drag_one_remove_the_featured_and_autosave_the_gallery(
     shutil.copy(VIDEOS / "valid-3s-512.mp4", workspace_root / "listings" / "take-a-hike" / OWN[2:])
 
     open_listing(page, tab="Images")
-    page.get_by_role("button", name="Files", exact=True).click()
+    page.get_by_role("tab", name="Files", exact=True).click()
 
     # The first video lands at position 2, where Etsy pins the featured one.
     page.get_by_role("button", name="size-guide.mp4").click()

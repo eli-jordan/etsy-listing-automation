@@ -1,4 +1,3 @@
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { useRef, useState } from "react";
 import type { ProviderBalances, T3ProjectStatus } from "../../types";
@@ -11,7 +10,6 @@ import {
   Row,
   STATUS,
   STRONG,
-  Seg,
   ToneIcon,
   UnitInput,
 } from "./customDesignsParts";
@@ -27,6 +25,9 @@ import {
   wholeOf,
   wholeProblem,
 } from "./customDesignsPolicy";
+import { Spinner } from "../../components/ui/Spinner";
+import { ErrorText } from "../../components/ui/ErrorText";
+import { Segmented } from "../../components/ui/Segmented";
 
 // Custom designs → Design agent: the T3 project design runs start in, the image providers
 // with the balances the last run saw, and each run's limits.
@@ -80,12 +81,7 @@ export function AgentTab({
 /** The workspace's T3 project: ready, or what it lacks with Set up for what the app can do. */
 function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
   if (state.kind === "checking") return <p className="hint">Checking…</p>;
-  if (state.kind === "failed")
-    return (
-      <p className="text-sm text-danger" role="alert">
-        {state.message}
-      </p>
-    );
+  if (state.kind === "failed") return <ErrorText>{state.message}</ErrorText>;
   const { status, busy } = state;
   const fixable = status.gaps.some((gap) => gap.fixable);
   return (
@@ -99,7 +95,7 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
         <span className={STATUS} role="status">
           {busy ? (
             <>
-              <CircleNotchIcon size={16} className="adm-spin" /> Setting up…
+              <Spinner size={16} /> Setting up…
             </>
           ) : (
             <>
@@ -301,7 +297,13 @@ function Providers({
     <Card title="Image providers">
       <div>
         <Row name="Order" hint="The next is tried when one runs out of credits." stack>
-          <Seg label="Provider order" value={order} options={PROVIDER_ORDERS} onChange={pick} />
+          <Segmented
+            label="Provider order"
+            className="phone:grid phone:w-full phone:grid-cols-2"
+            value={order}
+            options={PROVIDER_ORDERS}
+            onChange={pick}
+          />
         </Row>
       </div>
       <div className="mt-2 grid gap-2">
@@ -341,11 +343,7 @@ function Providers({
                   />
                   for using Kittl yourself. 0 turns it off.
                 </span>
-                {reserveValue === null && (
-                  <span className="text-sm text-danger" role="alert">
-                    {wholeProblem(0)}
-                  </span>
-                )}
+                {reserveValue === null && <ErrorText inline>{wholeProblem(0)}</ErrorText>}
               </>
             )}
           </div>

@@ -1,0 +1,50 @@
+import type { ReactNode, Ref } from "react";
+
+/** The one dropdown menu panel. The caller places it (`absolute` and a side) with `className`
+ * and dismisses it with `useMenuDismiss`. */
+export function Menu({
+  className = "",
+  menuRef,
+  children,
+}: {
+  className?: string;
+  menuRef?: Ref<HTMLDivElement>;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`menu ${className}`} ref={menuRef} role="menu">
+      {children}
+    </div>
+  );
+}
+
+/** A menu row that does something; `danger` for a destructive one, set off below the rest. */
+export function MenuItem({
+  onClick,
+  danger = false,
+  children,
+}: {
+  onClick: () => void;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={danger ? "menu__item menu__item--danger" : "menu__item"}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A menu row that opens a page in a new tab. */
+export function MenuLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a className="menu__item" role="menuitem" href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}

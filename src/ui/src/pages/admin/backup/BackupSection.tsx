@@ -1,4 +1,3 @@
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
 import {
@@ -43,8 +42,11 @@ import {
   summary,
 } from "./backupText";
 import "./backup.css";
-import { BANNER, BANNER_TEXT, ERROR } from "./ui";
+import { BANNER, BANNER_TEXT } from "./ui";
 import { errorMessage } from "../../../errors";
+import { Alert } from "../../../components/ui/Alert";
+import { ErrorText } from "../../../components/ui/ErrorText";
+import { LoadingLine } from "../../../components/ui/EmptyState";
 
 export type BackupPage = "status" | "setup";
 
@@ -86,13 +88,13 @@ export function BackupSection({
   const { view, readAt, refresh } = useBackupStatus();
   const [creating, setCreating] = useState(false);
 
-  if (view.state === "loading") return <p role="status">Loading backups…</p>;
+  if (view.state === "loading") return <LoadingLine>Loading backups…</LoadingLine>;
   if (view.state === "error")
     return (
-      <div className="adm-warn" role="alert">
-        <WarningIcon size={18} />
+      <Alert tone="warn">
+        {" "}
         <span>{view.error}</span>
-      </div>
+      </Alert>
     );
 
   if (view.state === "off") {
@@ -126,7 +128,7 @@ export function BackupSection({
   }
 
   if (page === "setup") {
-    if (!saved) return <p role="status">Loading settings…</p>;
+    if (!saved) return <LoadingLine>Loading settings…</LoadingLine>;
     const edit = async (answers: BackupAnswers, base: BackupAnswers): Promise<SubmitFailure> => {
       try {
         const answer = await save(changes(answers, base));
@@ -267,8 +269,7 @@ function StatusPage({
         }
         const [first, ...rest] = item.warnings;
         return (
-          <div key="retry" className={BANNER} role="alert">
-            <WarningIcon size={18} />
+          <Alert key="retry" tone="warn" className={BANNER}>
             <span className={BANNER_TEXT}>
               <strong>{first?.message}</strong> {rest.map((w) => w.message).join(" ")}
             </span>
@@ -280,7 +281,7 @@ function StatusPage({
             >
               Try again
             </button>
-          </div>
+          </Alert>
         );
       })}
       <StatusPanel
@@ -296,11 +297,7 @@ function StatusPage({
         onBackup={backUp}
       >
         <RestoreStrip flow={restore} />
-        {restore.error && (
-          <p className={ERROR} role="alert">
-            {restore.error}
-          </p>
-        )}
+        {restore.error && <ErrorText>{restore.error}</ErrorText>}
         {note && (
           <Strip
             actions={
@@ -322,11 +319,7 @@ function StatusPage({
         )}
       </StatusPanel>
       <StoragePipeline view={view} now={now} onSetup={onSetup} />
-      {history.error && (
-        <p className={ERROR} role="alert">
-          {history.error}
-        </p>
-      )}
+      {history.error && <ErrorText>{history.error}</ErrorText>}
       <History
         entries={history.entries}
         retention={retention}

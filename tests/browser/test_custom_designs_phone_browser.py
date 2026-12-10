@@ -144,7 +144,7 @@ def test_the_add_sample_sheet_saves_a_sample(
 ) -> None:
     page = phone
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").tap()
+    page.locator(".tabs .line-tab", has_text="Customisation").tap()
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("button", name="Add sample").tap()
 

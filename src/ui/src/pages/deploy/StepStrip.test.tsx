@@ -68,7 +68,7 @@ describe("StepStrip", () => {
     expect(screen.getByText("Not reached")).toBeInTheDocument();
     expect(screen.getByLabelText("Elapsed 2s")).toBeInTheDocument();
     expect(screen.getByLabelText("Elapsed 12s")).toBeInTheDocument();
-    expect(document.querySelector(".dv-step--running .dv-spinner")).toBeInTheDocument();
+    expect(document.querySelector(".dv-step--running .spinner")).toBeInTheDocument();
   });
 
   it("updates a running stage's elapsed time and stops at the recorded finish time", () => {

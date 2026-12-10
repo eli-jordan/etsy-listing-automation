@@ -1,3 +1,4 @@
+import { PageHead } from "../components/ui/PageHead";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { BatchIndexEntry, BatchStatus } from "../api/batches";
@@ -10,7 +11,6 @@ import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
 import {
   CHIPS,
-  chip,
   LIST,
   ROW,
   ROW_MAIN,
@@ -21,6 +21,8 @@ import {
   TOOLBAR,
 } from "./phoneLists/styles";
 import { useData } from "../shell/query";
+import { Chip } from "../components/ui/Chip";
+import { EmptyState } from "../components/ui/EmptyState";
 
 type Filter = "all" | BatchStatus;
 
@@ -183,15 +185,10 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
 function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
   return (
     <div className={CHIPS}>
-      <button
-        type="button"
-        className={chip(true)}
-        aria-label={`Clear template ${template}`}
-        onClick={onClear}
-      >
+      <Chip on ariaLabel={`Clear template ${template}`} onClick={onClear}>
         {template}
         <span aria-hidden="true">×</span>
-      </button>
+      </Chip>
     </div>
   );
 }
@@ -239,17 +236,18 @@ function DesktopFilters({
   );
 }
 
-function EmptyState() {
+function NoBatches() {
   return (
-    <div className="flex flex-col items-start gap-2 py-6">
-      <p className="m-0 text-lg font-bold">No batches yet</p>
-      <p className="text-ink-soft text-sm">
-        Start one from a listing template, or upload designs to a new batch.
-      </p>
-      <Link className="btn btn-primary" to="/batches/new">
-        New batch
-      </Link>
-    </div>
+    <EmptyState
+      title="No batches yet"
+      action={
+        <Link className="btn btn-primary" to="/batches/new">
+          New batch
+        </Link>
+      }
+    >
+      Start one from a listing template, or upload designs to a new batch.
+    </EmptyState>
   );
 }
 
@@ -274,19 +272,18 @@ export function BatchesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="page-head__title">Batches</h1>
-        {entries !== null && !empty && (
-          <span className="page-head__meta">{filters.rows.length} shown</span>
-        )}
-        {!floatingNew && !empty && (
-          <div className="page-head__actions">
+      <PageHead
+        title="Batches"
+        {...(entries !== null && !empty ? { meta: `${filters.rows.length} shown` } : {})}
+        actions={
+          !floatingNew &&
+          !empty && (
             <Link className="btn btn-primary" to="/batches/new">
               + New batch
             </Link>
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">
@@ -294,7 +291,7 @@ export function BatchesPage() {
         </p>
       )}
 
-      {empty && <EmptyState />}
+      {empty && <NoBatches />}
 
       {entries !== null && !empty && (
         <>

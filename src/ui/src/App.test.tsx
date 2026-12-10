@@ -242,13 +242,13 @@ describe("App", () => {
     const strength = await screen.findByLabelText("Wrinkle strength");
     fireEvent.change(strength, { target: { value: "75" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("boom"));
+    await waitFor(() => expect(header().getByRole("alert")).toHaveTextContent("boom"));
     expect(screen.queryByRole("button", { name: "Reload template" })).not.toBeInTheDocument();
 
     server.onPut = () => Response.json({ detail: "stale" }, { status: 412 });
     fireEvent.change(strength, { target: { value: "50" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("stale"));
+    await waitFor(() => expect(header().getByRole("alert")).toHaveTextContent("stale"));
     await clock.user.click(screen.getByRole("button", { name: "Reload template" }));
     await waitFor(() => expect(asked(server, "GET /api/templates/flat-lay-01/config")).toBe(2));
     expect(await screen.findByText(/^Saved /)).toBeInTheDocument();
@@ -312,7 +312,7 @@ it("waits for the initial catalog before claiming the workspace is empty", async
     return [];
   });
   render(<CalibratorPage />);
-  expect(screen.getByText("Loading templates...")).toBeInTheDocument();
+  expect(screen.getByText("Loading templates…")).toBeInTheDocument();
   expect(screen.queryByText(/No templates yet/)).not.toBeInTheDocument();
   held.resolve(undefined);
   expect(await screen.findByText(/No templates yet/)).toBeInTheDocument();

@@ -1,6 +1,8 @@
 import { buildComparison } from "../deploy/comparison";
 import type { BatchListingState } from "./batchDeployState";
 import { GROUP_LABELS } from "./batchDeployView";
+import { Spinner } from "../../components/ui/Spinner";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 const ROW =
   "batch-listing-row flex w-full items-center justify-between gap-3 rounded-sm border border-divider p-3 text-left font-body hover:border-accent hover:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] focus-visible:border-accent focus-visible:[background:color-mix(in_srgb,var(--color-accent)_7%,var(--color-neutral-100))] phone:min-h-[56px]";
@@ -33,7 +35,7 @@ function ListingRow({
         </span>
       </span>
       <span className="inline-flex flex-none items-center gap-2 text-ink-soft text-sm [font-variant-numeric:tabular-nums] whitespace-nowrap">
-        {listing.checkingStage !== null && <span className="dv-spinner" aria-hidden="true" />}
+        {listing.checkingStage !== null && <Spinner />}
         <span>{status}</span>
         <span aria-hidden="true">→</span>
       </span>
@@ -71,7 +73,7 @@ export function BatchListingGroups({
               ))}
             </div>
           ) : (
-            <p className="m-0 text-md text-ink-soft">None</p>
+            <EmptyState>None</EmptyState>
           )}
         </section>
       ))}

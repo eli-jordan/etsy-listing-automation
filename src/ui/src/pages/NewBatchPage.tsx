@@ -1,8 +1,8 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { PageHead } from "../components/ui/PageHead";
 import { FileZipIcon } from "@phosphor-icons/react/dist/csr/FileZip";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   batchQuery,
   refusalOf,
@@ -17,6 +17,7 @@ import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
 import { loadFailure, useData } from "../shell/query";
 import { errorMessage } from "../errors";
+import { Alert } from "../components/ui/Alert";
 import { CELL_TEXT, ROW } from "./batches/ui";
 
 const STEP_TITLE = "text-lg mt-0 mx-0 mb-1";
@@ -117,18 +118,13 @@ function DesignsStep({
       </p>
 
       {refused && (
-        <div
-          className="dv-callout dv-callout--blocked"
-          style={{ marginBottom: "var(--space-3)" }}
-          role="alert"
-        >
-          <WarningCircleIcon className="dv-callout__icon" />
+        <Alert tone="danger" className="mb-3">
           <div>
             <strong>{refusedHeading(refused.fileNames)}</strong>
             <div>{refused.message}</div>
-            <div className="dv-callout__remedy">{refused.remedy}</div>
+            <div className="alert__remedy">{refused.remedy}</div>
           </div>
-        </div>
+        </Alert>
       )}
 
       <div
@@ -205,13 +201,7 @@ function NewBatch() {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        <h1 className="page-head__title">New batch</h1>
-      </div>
+      <PageHead crumbs={[{ label: "Batches", to: "/batches" }]} title="New batch" />
 
       <PageError error={error || (read.error ? "Could not load listing templates" : "")} />
 
@@ -293,21 +283,15 @@ function AddDesigns({ batchId }: { batchId: string }) {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        {batch && (
-          <>
-            <Link className="page-head__crumb" to={`/batches/${encodeURIComponent(batch.id)}`}>
-              {batch.label}
-            </Link>
-            <span className="page-head__sep">/</span>
-          </>
-        )}
-        <h1 className="page-head__title">Add designs</h1>
-      </div>
+      <PageHead
+        crumbs={[
+          { label: "Batches", to: "/batches" },
+          ...(batch
+            ? [{ label: batch.label, to: `/batches/${encodeURIComponent(batch.id)}` }]
+            : []),
+        ]}
+        title="Add designs"
+      />
 
       <PageError error={error || loadFailure(read)} />
 

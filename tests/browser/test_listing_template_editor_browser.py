@@ -93,7 +93,7 @@ def test_an_incomplete_listing_template_is_kept_off_disk_until_it_is_complete(
 
     page.get_by_text("Not saved — fix the highlighted field and it will be written").wait_for()
     assert page.get_by_text("Last complete version is kept until then").is_visible()
-    assert page.locator(".seg-opt", has_text="Variants").locator(".tab-badge").is_visible()
+    assert page.locator(".line-tab", has_text="Variants").locator(".tab-badge").is_visible()
     # The last switch left no colour at all, which is not written: the file
     # is still the last complete version.
     assert _colours(workspace_root) == ["moss"]

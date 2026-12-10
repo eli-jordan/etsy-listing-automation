@@ -11,12 +11,10 @@ import { CARD, ROW_NAME, ROW_TITLE } from "./designRow";
 const OPT =
   "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px] phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center phone:px-2 phone:py-0 phone-landscape:min-h-[40px] phone-landscape:flex-none";
 const OPT_ON = `${OPT} cursor-default text-[#fff] [background:var(--color-accent)]`;
-const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-40`;
-const HINT = "design-source__hint text-[13px] phone-landscape:text-[12px]";
+const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-faint`;
 const THUMB =
   "flex h-[64px] w-[64px] flex-none items-center justify-center overflow-hidden rounded-sm [&_img]:h-full [&_img]:w-full [&_img]:object-cover";
-const SUMMARY_BUTTON =
-  "btn-like btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
+const SUMMARY_BUTTON = "btn btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
 const TODO = "design-source__todo font-semibold text-accent-700";
 
 const HINTS: Record<ListingDetail["kind"], string> = {
@@ -80,9 +78,7 @@ export function DesignSource({
             "Designed per order",
           )}
         </div>
-        <span className={locked ? `${HINT} text-text` : `${HINT} text-ink-68`}>
-          {lockReason ?? HINTS[kind]}
-        </span>
+        <span className={locked ? "hint text-text" : "hint"}>{lockReason ?? HINTS[kind]}</span>
       </div>
       {children}
     </section>
@@ -113,7 +109,7 @@ export function CustomSummary({
       <span
         className={
           styleUrl === null
-            ? `design-source__thumb--empty ${THUMB} text-ink-55 [background:transparent] [border:1.5px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]`
+            ? `design-source__thumb--empty ${THUMB} text-ink-soft [background:transparent] [border:1.5px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]`
             : `${THUMB} [background:var(--color-surface)]`
         }
       >
@@ -128,7 +124,7 @@ export function CustomSummary({
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
         <div className={ROW_TITLE}>For every order</div>
         <div className={ROW_NAME}>A design made from the buyer&rsquo;s photo</div>
-        <ul className="mx-0 mt-[2px] mb-0 flex list-none flex-wrap gap-x-3 gap-y-[4px] p-0 text-[12.5px] text-ink-68 [&_li+li]:before:mr-3 [&_li+li]:before:text-ink-40 [&_li+li]:before:content-['·']">
+        <ul className="mx-0 mt-[2px] mb-0 flex list-none flex-wrap gap-x-3 gap-y-[4px] p-0 text-sm text-ink-muted [&_li+li]:before:mr-3 [&_li+li]:before:text-ink-faint [&_li+li]:before:content-['·']">
           <li className={styled ? "" : TODO}>
             {styled ? `Style: ${styleReference.split("/").pop() ?? ""}` : "Style not set"}
           </li>
@@ -138,7 +134,7 @@ export function CustomSummary({
       </div>
       <button
         type="button"
-        className={started ? SUMMARY_BUTTON : `${SUMMARY_BUTTON} btn-like--primary`}
+        className={`${SUMMARY_BUTTON} ${started ? "btn-secondary" : "btn-primary"}`}
         onClick={onOpen}
       >
         {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}

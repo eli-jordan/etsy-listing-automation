@@ -1,7 +1,8 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { LABEL_CAP_MESSAGE, MAX_LABELS, labelRefusal, tidiedLabel } from "./labelRules";
+import { ErrorText } from "./ui/ErrorText";
+import { Chip } from "./ui/Chip";
 
 const MAX_SUGGESTIONS = 6;
 
@@ -123,20 +124,13 @@ export function LabelsBar({
     >
       <span className="text-md font-semibold">Labels</span>
       {saved.map((label) => (
-        <span
+        <Chip
           key={label}
-          className="tag tag-neutral gap-1 border border-divider pr-[4px] text-sm phone:min-h-[40px]"
+          onRemove={() => onChange(draft.filter((held) => held !== label))}
+          removeLabel={`Remove ${label}`}
         >
           {label}
-          <button
-            type="button"
-            className="inline-flex size-[16px] cursor-pointer rounded-pill [border:none] [background:transparent] p-[3px] text-inherit hover:[background:color-mix(in_srgb,var(--color-accent)_20%,transparent)] phone:m-[-6px] phone:size-[44px] phone:p-[15px] [&_svg]:size-full"
-            aria-label={`Remove ${label}`}
-            onClick={() => onChange(draft.filter((held) => held !== label))}
-          >
-            <XIcon weight="bold" />
-          </button>
-        </span>
+        </Chip>
       ))}
       {adding ? (
         <AddLabel
@@ -161,11 +155,7 @@ export function LabelsBar({
         </button>
       )}
       {full && <span className="text-md text-ink-soft">{LABEL_CAP_MESSAGE}</span>}
-      {failure && (
-        <p className="m-0 text-md text-danger-700" role="alert">
-          {failure}
-        </p>
-      )}
+      {failure && <ErrorText className="text-md">{failure}</ErrorText>}
     </div>
   );
 }

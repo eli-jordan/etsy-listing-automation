@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { LINK_BASE, READING_ACTION } from "./ui";
+import { useCallback, useRef, useState } from "react";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { Menu, MenuItem } from "../../components/ui/Menu";
+import { READING_ACTION } from "./ui";
 
 const MENU_HEIGHT = 140;
-const PANEL =
-  "absolute right-0 left-auto z-[5] flex min-w-[220px] flex-col gap-[2px] rounded-md border border-divider bg-neutral-100 p-[5px] [box-shadow:var(--shadow-md)]";
 
 /** Up when the menu would run past the bottom of the timeline's scroll area. */
 function menuDirection(button: HTMLElement): "down" | "up" {
@@ -22,11 +22,14 @@ export function NotRightMenu<T extends string>({
   onPick: (value: T) => void;
 }) {
   const [menu, setMenu] = useState<"down" | "up" | null>(null);
+  const rootRef = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setMenu(null), []);
+  useMenuDismiss(menu !== null, rootRef, close);
   return (
-    <span className="relative ml-auto inline-block">
+    <span className="relative ml-auto inline-block" ref={rootRef}>
       <button
         type="button"
-        className={`${LINK_BASE} text-sm font-medium text-ink-soft`}
+        className="btn-link text-sm font-medium text-ink-soft"
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
@@ -34,28 +37,24 @@ export function NotRightMenu<T extends string>({
         Not right?
       </button>
       {menu && (
-        <span
+        <Menu
           className={
             // Opened near the bottom of the timeline's scroll area, it opens upward so none is cut off.
-            `${PANEL} ${menu === "up" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"}`
+            `absolute right-0 z-[5] min-w-[220px] ${menu === "up" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"}`
           }
-          role="menu"
         >
           {choices.map((choice) => (
-            <button
+            <MenuItem
               key={choice.value}
-              type="button"
-              role="menuitem"
-              className="flex w-full cursor-pointer items-center gap-[9px] rounded-sm [border:none] [background:transparent] p-[7px_8px] text-left font-body text-md font-semibold text-text no-underline hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 onPick(choice.value);
                 setMenu(null);
               }}
             >
               Mark as {choice.label.toLowerCase()}
-            </button>
+            </MenuItem>
           ))}
-        </span>
+        </Menu>
       )}
     </span>
   );

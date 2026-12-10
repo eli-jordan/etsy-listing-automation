@@ -1,3 +1,4 @@
+import { PageHead } from "../components/ui/PageHead";
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
@@ -15,7 +16,7 @@ import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateD
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
 import { errorMessage } from "../errors";
-import { ICON, QUIET, ROW } from "./batches/ui";
+import { ICON, ROW } from "./batches/ui";
 
 /** The gallery as a fanned stack of prints: the first whole in front (and first in the DOM, so
  * a screen reader meets them in order), the next two fanned behind it. */
@@ -28,8 +29,6 @@ const DECK = [
 const CARD =
   "bc-card relative flex flex-col border-solid rounded-sm bg-neutral-100 overflow-hidden [transition:border-color_0.12s_ease,box-shadow_0.12s_ease] hover:border-ink-40 hover:[box-shadow:var(--shadow-sm)]";
 
-/** An icon button at the card's foot: a 44px target on a phone. */
-const FOOT_ICON = `${QUIET} phone:grid phone:place-items-center phone:w-[44px] phone:h-[44px] phone:p-0`;
 const FOOT_SVG = "flex-none w-[14px] h-[14px] phone:w-[18px] phone:h-[18px]";
 
 function plural(count: number, one: string, many: string): string {
@@ -169,7 +168,7 @@ function TemplateCard({
         </Link>
         <span className="flex-1" />
         <Link
-          className={FOOT_ICON}
+          className="btn-icon inline-grid place-items-center"
           title="Clone listing template"
           aria-label={`Clone ${template.name}`}
           to={`/listing-templates/new?from_template=${encoded}`}
@@ -178,7 +177,7 @@ function TemplateCard({
         </Link>
         <button
           type="button"
-          className={FOOT_ICON}
+          className="btn-icon"
           title="Delete listing template"
           aria-label={`Delete ${template.name}`}
           onClick={onDelete}
@@ -241,12 +240,10 @@ export function ListingTemplatesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="page-head__title">Listing templates</h1>
-        {templates !== null && (
-          <span className="page-head__meta">{plural(rows.length, "template", "templates")}</span>
-        )}
-      </div>
+      <PageHead
+        title="Listing templates"
+        {...(templates === null ? {} : { meta: plural(rows.length, "template", "templates") })}
+      />
 
       {error && (
         <p className="app__status" role="alert">
@@ -278,6 +275,7 @@ export function ListingTemplatesPage() {
         <ConfirmDialog
           title={templateDeleteTitle(deleting)}
           confirmLabel="Delete"
+          danger
           details={TEMPLATE_DELETE_DETAILS}
           onConfirm={() => confirmDelete(deleting)}
           onCancel={() => setDeleting(null)}

@@ -19,6 +19,8 @@ import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
 import { SEARCH, TOOLBAR } from "./phoneLists/styles";
 import "./orders/orders.css";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 const GROUPS = [
   { key: "needs_you", title: "Needs you", hint: "" },
@@ -331,14 +333,11 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
       )}
 
       {list && orders.length === 0 && (
-        <div className="flex flex-col items-start gap-2 py-6">
-          <p className="m-0 text-lg font-bold">No orders yet</p>
-          <p className="text-ink-soft text-sm">
-            Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
-            note when it ships, a check-in once it arrives, and a review request if the buyer is
-            happy.
-          </p>
-        </div>
+        <EmptyState title="No orders yet">
+          Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
+          note when it ships, a check-in once it arrives, and a review request if the buyer is
+          happy.
+        </EmptyState>
       )}
 
       {orders.length > 0 && (
@@ -424,33 +423,26 @@ export function OrdersPage() {
         </div>
       </div>
 
-      <div className="line-tabs" role="tablist" aria-label="Orders">
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-orders"
-          aria-controls="orders-panel-orders"
-          aria-selected={tab === "orders"}
-          className="line-tab"
-          onClick={() => pick("orders")}
-        >
-          Orders
-          {list && list.needs_you > 0 && (
-            <span className={`ml-0 ${NAV_COUNT}`}>{list.needs_you}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-messages"
-          aria-controls="orders-panel-messages"
-          aria-selected={tab === "messages"}
-          className="line-tab"
-          onClick={() => pick("messages")}
-        >
-          Follow-up messages
-        </button>
-      </div>
+      <Tabs
+        label="Orders"
+        idPrefix="orders"
+        value={tab}
+        onChange={pick}
+        tabs={[
+          {
+            id: "orders",
+            label: (
+              <>
+                Orders
+                {list && list.needs_you > 0 && (
+                  <span className={`ml-0 ${NAV_COUNT}`}>{list.needs_you}</span>
+                )}
+              </>
+            ),
+          },
+          { id: "messages", label: "Follow-up messages" },
+        ]}
+      />
 
       {tab === "orders" ? (
         <div role="tabpanel" id="orders-panel-orders" aria-labelledby="orders-tab-orders">

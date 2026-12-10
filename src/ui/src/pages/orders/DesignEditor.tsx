@@ -10,8 +10,10 @@ import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
 import { workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
-import { BUYER_TINT, LINK_BASE, LOCKED, MESSAGE, REFUSED } from "./ui";
+import { BUYER_TINT, LOCKED, MESSAGE } from "./ui";
 import { OrderStatusTag } from "./OrderStatusTag";
+import { ErrorText } from "../../components/ui/ErrorText";
+import { Segmented } from "../../components/ui/Segmented";
 
 /** The dialog's two columns, or the phone sheet's one with the versions first; a phone on its
  * side has room for two again. */
@@ -138,27 +140,20 @@ export function DesignEditor({
         {locked && <p className={LOCKED}>{locked}</p>}
         <Context page={page} place={place} />
 
-        <div className="seg self-start" role="radiogroup" aria-label="Job">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={job === "edit"}
-            disabled={!hasCurrent}
-            className={job === "edit" ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => choose("edit")}
-          >
-            Edit {(order.current_version && labels[order.current_version]) ?? "current"}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={job === "generate"}
-            className={job === "generate" ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => choose("generate")}
-          >
-            Generate new
-          </button>
-        </div>
+        <Segmented
+          label="Job"
+          className="self-start"
+          value={job}
+          options={[
+            {
+              value: "edit",
+              label: `Edit ${(order.current_version && labels[order.current_version]) ?? "current"}`,
+              disabled: !hasCurrent,
+            },
+            { value: "generate", label: "Generate new" },
+          ]}
+          onChange={choose}
+        />
 
         <div className="field m-0">
           <label htmlFor="oxd-notes">Notes for the agent</label>
@@ -270,11 +265,7 @@ export function DesignEditor({
             <span className="text-ink-soft text-sm">{tools.revision_line}</span>
           </div>
         )}
-        {refusal && (
-          <p className={REFUSED} role="alert">
-            {refusal}
-          </p>
-        )}
+        {refusal && <ErrorText>{refusal}</ErrorText>}
       </div>
       <div
         className={`top-0 flex flex-col gap-2 rounded-md border border-divider bg-neutral-100 p-3 ${place.result}`}
@@ -327,10 +318,7 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
         )}
         <figcaption>
           Style ·{" "}
-          <Link
-            className={`${LINK_BASE} text-xs font-semibold text-accent-700`}
-            to={`/listings/${encodeURIComponent(order.listing)}`}
-          >
+          <Link className="btn-link text-xs" to={`/listings/${encodeURIComponent(order.listing)}`}>
             set on the listing
           </Link>
         </figcaption>

@@ -80,8 +80,10 @@ describe("the Labels bar", () => {
 
     render(<CalibratorPage />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "needs repair: the last save did not finish",
+    // The load failure and the header's save line are both alerts.
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.map((alert) => alert.textContent)).toContainEqual(
+      expect.stringContaining("needs repair: the last save did not finish"),
     );
     expect(screen.queryByText("What kind of template is this?")).not.toBeInTheDocument();
   });
@@ -187,7 +189,7 @@ describe("the Labels bar", () => {
     await clock.advance(PREVIEW_DEBOUNCE_MS);
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
-    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("boom"));
+    await waitFor(() => expect(header().getByRole("alert")).toHaveTextContent("boom"));
     expect(bar().queryByRole("alert")).not.toBeInTheDocument();
   });
 });

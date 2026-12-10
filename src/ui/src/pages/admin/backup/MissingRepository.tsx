@@ -1,8 +1,6 @@
 import { BackupDialog } from "./BackupDialog";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import type { BackupWarning } from "../../../api/backup";
 import type { RepositoryAction } from "../useWorkspaceSettings";
@@ -15,7 +13,6 @@ import {
   DIALOG_FOOT,
   DIALOG_LEDE,
   DIALOG_TITLE,
-  ERROR,
   FIELD_CONTROL,
   FIELD_LABEL,
   NOTE,
@@ -26,6 +23,9 @@ import {
   SUB,
 } from "./ui";
 import { MONO } from "../Panel";
+import { Spinner } from "../../../components/ui/Spinner";
+import { Alert } from "../../../components/ui/Alert";
+import { ErrorText } from "../../../components/ui/ErrorText";
 
 export type RepositoryMode = RepositoryAction["kind"];
 
@@ -40,8 +40,7 @@ export function MissingRepositoryBanner({
   onAction: (mode: RepositoryMode) => void;
 }) {
   return (
-    <div className={BANNER} role="alert">
-      <WarningIcon size={18} />
+    <Alert tone="warn" className={BANNER}>
       <span className={BANNER_TEXT}>
         <strong>{warning.message}</strong> Create a new, empty repository, or connect one you
         already have, such as a copy in iCloud Drive.
@@ -55,7 +54,7 @@ export function MissingRepositoryBanner({
           Connect an existing repository
         </button>
       </div>
-    </div>
+    </Alert>
   );
 }
 
@@ -198,14 +197,10 @@ export function RepositoryDialog({
       )}
       {working && (
         <p className={RUNNING} role="status">
-          <CircleNotchIcon size={14} className="adm-spin" /> {text.working}
+          <Spinner /> {text.working}
         </p>
       )}
-      {error && (
-        <p className={ERROR} role="alert">
-          {error.message}
-        </p>
-      )}
+      {error && <ErrorText>{error.message}</ErrorText>}
       {error?.connectFrom && (
         <button
           type="button"

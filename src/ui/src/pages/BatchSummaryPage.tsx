@@ -1,4 +1,5 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
+import { PageHead } from "../components/ui/PageHead";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
@@ -27,19 +28,9 @@ import { useIsPhone } from "../phone/usePhone";
 import { CARD_HEAD, CARD_LINK, CARDS, card, ROW_NAME } from "./phoneLists/styles";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
-import {
-  BUTTON_ICON,
-  CELL,
-  COUNTS,
-  Count,
-  END,
-  ICON,
-  LINK,
-  MUTED_ROW,
-  QUIET,
-  QUIET_ON,
-  ROW,
-} from "./batches/ui";
+import { Switch } from "../components/ui/Switch";
+import { Chip } from "../components/ui/Chip";
+import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
 
 export const POLL_MS = 2000;
 
@@ -127,43 +118,27 @@ const DELETE_DETAILS =
 
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   if (!row.reviewable) return <span className="text-ink-soft">—</span>;
-  if (row.reviewed) {
-    return (
-      <button
-        type="button"
-        className={QUIET_ON}
-        title="Mark needs review"
-        onClick={() => onReview(false)}
-      >
-        <CheckIcon className={BUTTON_ICON} />
-        Reviewed
-      </button>
-    );
-  }
   return (
-    <button type="button" className={QUIET} onClick={() => onReview(true)}>
-      Mark reviewed
-    </button>
+    <Chip
+      on={row.reviewed}
+      title={row.reviewed ? "Mark needs review" : "Mark reviewed"}
+      onClick={() => onReview(!row.reviewed)}
+    >
+      {row.reviewed && <CheckIcon size={12} weight="bold" aria-hidden="true" />}
+      {row.reviewed ? "Reviewed" : "Mark reviewed"}
+    </Chip>
   );
 }
 
 function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={row.reviewed}
-      className="group/switch inline-flex items-center gap-2 min-h-[44px] py-0 pr-2 pl-0 mr-auto [border:0] rounded-none [background:none] [color:inherit] [font-family:inherit] leading-[inherit] text-base font-semibold cursor-pointer [-webkit-tap-highlight-color:transparent] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
-      onClick={() => onReview(!row.reviewed)}
+    <Switch
+      checked={row.reviewed}
+      onChange={onReview}
+      className="mr-auto min-h-[44px] pr-2 text-base font-semibold [-webkit-tap-highlight-color:transparent]"
     >
-      <span
-        className="relative flex-none w-[46px] h-[28px] rounded-pill bg-ink-22 group-aria-checked/switch:[background:var(--color-accent-2-600,var(--color-accent))]"
-        aria-hidden="true"
-      >
-        <span className="absolute top-[3px] left-[3px] size-[22px] rounded-pill bg-[#fff] [box-shadow:0_1px_3px_rgb(40_30_20/0.3)] group-aria-checked/switch:[transform:translateX(18px)] motion-safe:[transition:transform_0.15s]" />
-      </span>
-      <span>Reviewed</span>
-    </button>
+      Reviewed
+    </Switch>
   );
 }
 
@@ -290,7 +265,7 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
   return (
     <p className="text-sm" style={{ margin: "0 0 var(--space-3)" }}>
       <strong>Add designs in progress</strong> ·{" "}
-      <Link className={LINK} to={addDesignsPath(batch.id, batch.pending_add)}>
+      <Link className="btn-link" to={addDesignsPath(batch.id, batch.pending_add)}>
         Continue
       </Link>
     </p>
@@ -382,13 +357,10 @@ export function BatchSummaryPage() {
 
   return (
     <>
-      <div className="page-head">
-        <Link className="page-head__crumb" to="/batches">
-          Batches
-        </Link>
-        <span className="page-head__sep">/</span>
-        {batch ? (
-          <>
+      <PageHead
+        crumbs={[{ label: "Batches", to: "/batches" }]}
+        title={
+          batch ? (
             <EditableName
               value={batch.label}
               onCommit={(label) => {
@@ -405,36 +377,38 @@ export function BatchSummaryPage() {
               label="Batch label"
               placeholder="Name this batch…"
             />
-            <span className="page-head__meta">
-              {isPhone ? "Tap the name to rename it" : "Double-click the label to rename it"}
-            </span>
-          </>
-        ) : (
-          <h1 className="page-head__title">Batch</h1>
-        )}
-        <div className="page-head__actions">
-          {batch && <AddDesignsLink batch={batch} />}
-          {busy ? (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => act(controlBatch(id, "cancel"))}
-            >
-              Cancel batch
-            </button>
           ) : (
-            count("stopped") > 0 && (
+            "Batch"
+          )
+        }
+        {...(batch
+          ? { meta: isPhone ? "Tap the name to rename it" : "Double-click the label to rename it" }
+          : {})}
+        actions={
+          <>
+            {batch && <AddDesignsLink batch={batch} />}
+            {busy ? (
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => act(controlBatch(id, "resume"))}
+                onClick={() => act(controlBatch(id, "cancel"))}
               >
-                Resume
+                Cancel batch
               </button>
-            )
-          )}
-        </div>
-      </div>
+            ) : (
+              count("stopped") > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => act(controlBatch(id, "resume"))}
+                >
+                  Resume
+                </button>
+              )
+            )}
+          </>
+        }
+      />
 
       {error && (
         <p className="app__status" role="alert">
@@ -620,10 +594,10 @@ export function BatchSummaryPage() {
             </span>
             <button
               type="button"
-              className={`${QUIET} phone:min-h-[44px] phone:text-md`}
+              className="btn btn-secondary btn-sm"
               onClick={() => setDeleting(true)}
             >
-              <TrashIcon className={BUTTON_ICON} />
+              <TrashIcon size={13} aria-hidden="true" />
               Delete batch record
             </button>
           </div>
@@ -634,6 +608,7 @@ export function BatchSummaryPage() {
         <ConfirmDialog
           title={`Delete the record of ${batch?.label ?? "this batch"}?`}
           confirmLabel="Delete record"
+          danger
           details={DELETE_DETAILS}
           onConfirm={deleteRecord}
           onCancel={() => setDeleting(false)}

@@ -46,10 +46,6 @@ export const CARD_LINK = `${CARD_HEAD} ${PRESS}`;
 export const CHIPS =
   "m-chips flex gap-2 w-[calc(100%+2*var(--space-3))] my-[-3px] mx-[calc(-1*var(--space-3))] py-[5px] px-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden phone-landscape:[.toolbar_&]:flex-[0_1_auto] phone-landscape:[.toolbar_&]:w-auto phone-landscape:[.toolbar_&]:min-w-0 phone-landscape:[.toolbar_&]:mx-0 phone-landscape:[.toolbar_&]:px-0";
 
-/** A 36px pill with a 44px hit area (its ::after, inset from inside its border). */
-export const chip = (on: boolean) =>
-  `m-chip relative flex-none inline-flex items-center gap-[6px] min-h-[36px] py-0 px-[14px] border rounded-pill [font-family:inherit] leading-[inherit] text-md font-semibold whitespace-nowrap cursor-pointer after:absolute after:inset-y-[-5px] after:inset-x-[-1px] ${on ? "border-accent [background:var(--color-accent)] text-[#fff]" : "border-divider [background:transparent] [color:inherit]"}`;
-
 /** The search over a list: the whole width on a phone, sharing its row with the chips sideways. */
 export const TOOLBAR = "toolbar phone:mb-2 phone-landscape:flex-nowrap";
 

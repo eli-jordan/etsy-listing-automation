@@ -2,7 +2,6 @@
 
 export const SUB = "block text-sm leading-[1.4] text-neutral-600";
 export const RUNNING = "m-0 mt-2 flex items-center gap-[6px] text-md text-neutral-700";
-export const ERROR = "text-sm text-danger";
 export const WARN_TINT = "bg-[color-mix(in_srgb,var(--color-warning)_18%,var(--color-bg))]";
 
 /** A form's or panel's closing row; on a phone its note takes a line of its own. */
@@ -11,7 +10,7 @@ export const FOOT =
 export const FOOT_NOTE = "mr-auto max-w-[52ch] text-md text-neutral-700 phone:basis-full";
 
 /** A warning across the section; its text wraps rather than push its actions off the page. */
-export const BANNER = "adm-warn mb-4 phone:flex-wrap";
+export const BANNER = "mb-4 phone:flex-wrap";
 export const BANNER_TEXT = "min-w-0 [overflow-wrap:anywhere]";
 export const FIELD_LABEL = "grid [align-content:start] gap-[2px] text-md font-semibold";
 export const FIELD_CONTROL = "grid min-w-0 gap-2";
