@@ -82,6 +82,11 @@ def test_listings_are_a_tappable_list(phone_page) -> None:
     reach = (44 - box["height"]) / 2
     for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
         assert _hit(page, box["x"] + box["width"] / 2, y).startswith("All"), y
+    # Each pill has the same room either side of its label and count.
+    padding = page.get_by_role("radio", name=re.compile("^Draft")).evaluate(
+        "el => [getComputedStyle(el).paddingLeft, getComputedStyle(el).paddingRight]"
+    )
+    assert padding == ["14px", "14px"]
 
     # Search narrows the list; the whole row opens the listing.
     page.get_by_placeholder("Search listings…").fill("nothing-like-this")

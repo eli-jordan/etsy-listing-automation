@@ -16,11 +16,6 @@
     --editor-under-tabs: calc(var(--editor-tabs-top) + var(--editor-tabs-h) + var(--space-2));
   }
 
-  .chip {
-    font-size: var(--text-md);
-    padding: 6px 4px 6px 12px;
-  }
-
   /* A tap leaves focus in the anchor, so the hover card would stay over the
      Brief until something else took focus: on a phone it shows for the
      keyboard only. */

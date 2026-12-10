@@ -47,6 +47,12 @@
     padding-right: 4px;
   }
 
+  /* A list's status filter: roomier, bolder pills. */
+  .m-chips > .chip {
+    padding-inline: 14px;
+    font-weight: 600;
+  }
+
   button.chip::after {
     content: "";
     position: absolute;
