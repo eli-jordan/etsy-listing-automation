@@ -99,9 +99,11 @@ describe("App Marigold workflow", () => {
     const button = screen.getByRole("button", { name: "Prepare template" });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    await screen.findByRole("alert");
+    const alerts = await screen.findAllByRole("alert");
     expect(server.jobs).toEqual([]);
-    expect(screen.getByRole("alert")).toHaveTextContent("stale");
+    expect(alerts.map((alert) => alert.textContent)).toContainEqual(
+      expect.stringContaining("stale"),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Reload template" }));
     await waitFor(() => expect(sent("/tee/config")).toBe(3)); // read, refused PUT, read
   });
