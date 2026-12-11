@@ -1,17 +1,21 @@
 from __future__ import annotations
 
+import io
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
+from PIL import Image
 from pydantic import ValidationError
 
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.refusals import ListingMissingError, field_errors_of
+from etsy_listings.core.application.scene_previews import SceneFrame, ScenePicture
 from etsy_listings.core.config.artwork import Resolved, resolve
 from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
@@ -26,14 +30,15 @@ from etsy_listings.core.config.listing_validation import (
     check_listing_yaml_present,
 )
 from etsy_listings.core.config.money import Money
-from etsy_listings.core.config.overlays import OverlayImage
+from etsy_listings.core.config.overlays import Overlay, OverlayImage
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
 from etsy_listings.core.engine.lifecycle import deployed_kind
-from etsy_listings.core.engine.lock import Lockfile
+from etsy_listings.core.engine.lock import Lockfile, hash_file
 from etsy_listings.core.engine.stage import Blocked
+from etsy_listings.core.engine.stages.render import overlay_hash
 from etsy_listings.core.engine.status import (
     ListingGesture,
     ListingStatus,
@@ -43,8 +48,10 @@ from etsy_listings.core.engine.status import (
     workspace_listing_status,
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
+from etsy_listings.core.overlays import apply_overlays
 from etsy_listings.core.overlays.images import resolve_overlay_image
 from etsy_listings.core.render.config import LayerBoxes
+from etsy_listings.core.render.io import encode_png
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import DescriptionResolution, InvalidRefError, Workspace
@@ -152,15 +159,56 @@ LayerArtwork = Callable[[str | None], Path | None]
 """``depicted colour -> design file`` for one layer, or ``None`` to leave it bare."""
 
 
+EncodedCache = Callable[[str, Callable[[], bytes]], bytes]
+"""``(key, encode) -> bytes``: a process memo for composed pictures."""
+
+
 @dataclass(frozen=True)
 class ListingScenes:
     artwork: Callable[[SampleChoice | None], LayerArtwork]
     """``sample -> what a gallery scene's layers print``: a custom listing's mockup prints its
     entry's sample, a stock listing's its design whatever the sample."""
     positions: TemplatePositions | None
+    overlay_image: Callable[[OverlayImage], Path | Blocked]
+    """:func:`resolve_overlay_image` for this listing."""
 
     def boxes(self, template: str) -> LayerBoxes:
         return layer_boxes(self.positions, template)
+
+    def overlaid(
+        self, picture: ScenePicture, overlays: Sequence[Overlay], cache: EncodedCache
+    ) -> ScenePicture | Blocked:
+        """``picture`` with an entry's overlays drawn on it, as the render stage draws them.
+        A full picture is cached and identified by :func:`overlay_hash` over its own
+        identity, so its ETag changes with any overlay, photo or proof."""
+        paths = []
+        for overlay in overlays:
+            path = self.overlay_image(overlay.image)
+            if isinstance(path, Blocked):
+                return path
+            paths.append(path)
+        if not overlays:
+            return picture
+
+        def draw(scene: Image.Image) -> Image.Image:
+            pictures = [Image.open(path) for path in paths]
+            try:
+                return apply_overlays(scene, overlays, pictures)
+            finally:
+                for opened in pictures:
+                    opened.close()
+
+        if isinstance(picture, SceneFrame):
+            return replace(picture, image=draw(picture.image))
+        identity = overlay_hash(
+            picture.render_identity, overlays, [hash_file(path) for path in paths]
+        )
+
+        def encode() -> bytes:
+            with Image.open(io.BytesIO(picture.png)) as scene:
+                return encode_png(draw(scene))
+
+        return replace(picture, png=cache(identity, encode), render_identity=identity)
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
@@ -169,12 +217,15 @@ def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
+    overlay_image = partial(resolve_overlay_image, workspace, name, listing)
     if listing.kind == "custom":
         return ListingScenes(
-            lambda sample: _proof_artwork(workspace, name, sample), listing.template_positions
+            lambda sample: _proof_artwork(workspace, name, sample),
+            listing.template_positions,
+            overlay_image,
         )
     stock = _artwork(workspace, name, listing)
-    return ListingScenes(lambda _sample: stock, listing.template_positions)
+    return ListingScenes(lambda _sample: stock, listing.template_positions, overlay_image)
 
 
 def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:
