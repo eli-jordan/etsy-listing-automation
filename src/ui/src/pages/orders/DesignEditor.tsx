@@ -9,7 +9,7 @@ import { orderPath, orderImageUrl, type CustomOrderPage, type StartRun } from ".
 import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
 import { workingStep } from "./tools";
-import type { OrderActions } from "./useOrderPage";
+import { useReceiptAction } from "./useOrderPage";
 import { BUYER_TINT, LOCKED, MESSAGE } from "./ui";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { ErrorText } from "../../components/ui/ErrorText";
@@ -72,15 +72,7 @@ function mostSpend(page: CustomOrderPage, models: string[], generations: number)
  * notes, the listing's models and a budget go to a headless run, or open the same skill in
  * T3 Code to work on it interactively. Either way new versions land in the strip. */
 /** `sheet`: in the phone's sheet, one column, the versions first; on its side, two again. */
-export function DesignEditor({
-  page,
-  act,
-  sheet = false,
-}: {
-  page: CustomOrderPage;
-  act: OrderActions;
-  sheet?: boolean;
-}) {
+export function DesignEditor({ page, sheet = false }: { page: CustomOrderPage; sheet?: boolean }) {
   const place = PLACE[sheet ? "sheet" : "dialog"];
   const { order } = page.custom;
   const hasCurrent = order.current_version !== null;
@@ -88,8 +80,7 @@ export function DesignEditor({
   const [notes, setNotes] = useState(page.custom.change_request);
   const [models, setModels] = useState(() => startingModels(page, job));
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));
-  const [refusal, setRefusal] = useState("");
-  const [sending, setSending] = useState(false);
+  const { run: runOnReceipt, busy, refusal } = useReceiptAction(order.receipt);
   const { tools, version_labels: labels } = page.custom.presentation;
   const locked = tools.design_lock;
   const step = workingStep(page);
@@ -112,27 +103,11 @@ export function DesignEditor({
     };
   }
 
-  // One request at a time: a second click would queue a second run.
-  function once(send: () => Promise<string>, then: (why: string) => void) {
-    if (sending) return;
-    setSending(true);
-    void send()
-      .then(then)
-      .finally(() => setSending(false));
-  }
-
-  function run() {
-    once(
-      () =>
-        act(() =>
-          client.POST("/api/orders/{receipt}/runs", {
-            ...orderPath(order.receipt),
-            body: request(),
-          }),
-        ),
-      setRefusal,
+  // A second click while this one is out would queue a second run; the receipt action drops it.
+  const run = () =>
+    void runOnReceipt(() =>
+      client.POST("/api/orders/{receipt}/runs", { ...orderPath(order.receipt), body: request() }),
     );
-  }
 
   return (
     <div className={`grid [align-items:start] ${place.design}`}>
@@ -244,7 +219,7 @@ export function DesignEditor({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={blocked || sending || models.length === 0}
+              disabled={blocked || busy || models.length === 0}
               onClick={run}
             >
               <RobotIcon aria-hidden="true" />
@@ -272,7 +247,7 @@ export function DesignEditor({
       >
         <span className="eyebrow">Versions</span>
         {hasCurrent ? (
-          <DesignStage page={page} act={act} compact />
+          <DesignStage page={page} compact />
         ) : (
           <p className="text-ink-soft text-sm">The agent&apos;s versions appear here.</p>
         )}

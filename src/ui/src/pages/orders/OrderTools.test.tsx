@@ -11,7 +11,7 @@ import { NextCard } from "./NextCard";
 describe("the tools", () => {
   it("opens a tool from the Next card when given one", async () => {
     const onTool = vi.fn();
-    render(<NextCard page={orderPage()} act={vi.fn()} refusal="" onTool={onTool} />);
+    render(<NextCard page={orderPage()} onTool={onTool} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Adjust mockup" }));
 
@@ -20,7 +20,7 @@ describe("the tools", () => {
 
   it("puts Edit pills on the design and the mockup when given a tool", async () => {
     const onTool = vi.fn();
-    render(<DesignStage page={orderPage()} act={vi.fn()} onTool={onTool} />);
+    render(<DesignStage page={orderPage()} onTool={onTool} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Edit design" }));
     await userEvent.click(screen.getByRole("button", { name: "Edit mockup" }));
@@ -37,23 +37,21 @@ describe("the tools", () => {
           { status: "on_hold_in_printify" },
           { presentation: presentation({ tools: { edit_pills: false } }) },
         )}
-        act={vi.fn()}
+
         onTool={vi.fn()}
       />,
     );
     expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
 
-    rerender(
-      <DesignStage page={orderPage({ status: "blocked" })} act={vi.fn()} onTool={vi.fn()} />,
-    );
+    rerender(<DesignStage page={orderPage({ status: "blocked" })} onTool={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
 
   it("shows no Edit pills and inert tool buttons without a tool", () => {
     render(
       <>
-        <DesignStage page={orderPage()} act={vi.fn()} />
-        <NextCard page={orderPage()} act={vi.fn()} refusal="" />
+        <DesignStage page={orderPage()} />
+        <NextCard page={orderPage()} />
       </>,
     );
 

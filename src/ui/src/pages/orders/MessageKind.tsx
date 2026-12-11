@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { $api } from "../../api/client";
-import { queryClient } from "../../shell/query";
+import { client } from "../../api/client";
 import { type AskingCard as Asking, type SellerTag } from "../../api/orders";
-import { errorMessage } from "../../errors";
+import { useReceiptAction } from "./useOrderPage";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import {
   CHIP,
@@ -23,33 +22,24 @@ function choiceLabel({ kind, label }: { kind: string; label: string }): string {
   return kind === OWN_WORDS ? "My own words" : label;
 }
 
-/** Tags a seller message as `kind`; `done` runs once the order took it. */
-function useTagging(receipt: number, message: string, done: () => void) {
-  const tagging = $api.useMutation(
-    "post",
-    "/api/orders/{receipt}/messages/{message}/kind",
-    { onSuccess: done },
-    queryClient,
-  );
-  const busy = tagging.isPending;
-  const tag = (kind: string) => {
-    if (!busy) tagging.mutate({ params: { path: { receipt, message } }, body: { kind } });
-  };
-  return { busy, refusal: tagging.error ? errorMessage(tagging.error) : "", tag };
+/** Tags a seller message as `kind`; the promise gives the refusal, empty once the order took
+ * it. */
+function useTagging(receipt: number, message: string) {
+  const { run, busy, refusal } = useReceiptAction(receipt);
+  const tag = (kind: string) =>
+    run(() =>
+      client.POST("/api/orders/{receipt}/messages/{message}/kind", {
+        params: { path: { receipt, message } },
+        body: { kind },
+      }),
+    );
+  return { busy, refusal, tag };
 }
 
 /** *What was this message?*: a message the seller sent that neither the classifier nor its
  * reading turns could place. Each button moves the order as that message would. */
-export function AskingCard({
-  asking,
-  receipt,
-  onTagged,
-}: {
-  asking: Asking;
-  receipt: number;
-  onTagged: () => void;
-}) {
-  const { busy, refusal, tag } = useTagging(receipt, asking.message_id, onTagged);
+export function AskingCard({ asking, receipt }: { asking: Asking; receipt: number }) {
+  const { busy, refusal, tag } = useTagging(receipt, asking.message_id);
   return (
     <section className={NEXT} aria-label="What was this message?">
       <div>
@@ -70,7 +60,7 @@ export function AskingCard({
             type="button"
             className={choice.kind === OWN_WORDS ? "btn btn-ghost" : "btn btn-secondary"}
             disabled={busy}
-            onClick={() => tag(choice.kind)}
+            onClick={() => void tag(choice.kind)}
           >
             {choiceLabel(choice)}
           </button>
@@ -93,18 +83,13 @@ export function PlacedTag({
   placed,
   receipt,
   message,
-  onTagged,
 }: {
   placed: SellerTag;
   receipt: number;
   message: string;
-  onTagged: () => void;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
-  const { busy, refusal, tag } = useTagging(receipt, message, () => {
-    setChosen(null);
-    onTagged();
-  });
+  const { busy, refusal, tag } = useTagging(receipt, message);
   const others = placed.others.map(({ kind, label }) => ({ value: kind, label }));
   const picked = others.find((other) => other.value === chosen);
   return (
@@ -115,7 +100,7 @@ export function PlacedTag({
         <ConfirmCorrection
           says={`→ Tag as ${picked.label.toLowerCase()}: a follow-up it was taken for is due again; a proof or reminder step it took stays where it moved.`}
           busy={busy}
-          onConfirm={() => tag(picked.value)}
+          onConfirm={() => void tag(picked.value).then((why) => why || setChosen(null))}
           onCancel={() => setChosen(null)}
         />
       )}

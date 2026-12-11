@@ -16,7 +16,7 @@ import {
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
-import type { OpenTool, OrderActions } from "./useOrderPage";
+import { type OpenTool, type RunOnReceipt, useReceiptAction } from "./useOrderPage";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
 import { ErrorText } from "../../components/ui/ErrorText";
 
@@ -73,14 +73,10 @@ function PrimaryAction({
  * computer, where the Chrome extension fills in the message (interactions, *Phone*). */
 export function NextCard({
   page,
-  act,
-  refusal,
   onTool,
   phone = false,
 }: {
   page: CustomOrderPage;
-  act: OrderActions;
-  refusal: string;
   onTool?: OpenTool;
   phone?: boolean;
 }) {
@@ -99,25 +95,11 @@ export function NextCard({
   const fromComputer = phone && primary?.does === "etsy";
   const handedOver = handedOverOn === title;
 
-  const [retrying, setRetrying] = useState(false);
-  function retry() {
-    if (retrying) return;
-    setRetrying(true);
-    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
-  }
-
-  const [making, setMaking] = useState(false);
-  function makeIt() {
-    if (making) return;
-    setMaking(true);
-    void act(() =>
-      client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
-    ).finally(() => setMaking(false));
-  }
+  const { run, busy, refusal } = useReceiptAction(order.receipt);
 
   function press(action: NextAction) {
     if (fromComputer) return setHandedOverOn(title);
-    if (action.does === "retry") return retry();
+    if (action.does === "retry") return void run(() => retryOrder(order.receipt));
     const url = nextUrl(action, order.receipt, order.parcels);
     if (url) window.open(url, "_blank", "noopener");
     setOpened({ does: action.does, on: title });
@@ -143,7 +125,16 @@ export function NextCard({
             />
           )}
           {makeAnyway && (
-            <button type="button" className="btn btn-secondary" disabled={making} onClick={makeIt}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() =>
+                void run(() =>
+                  client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
+                )
+              }
+            >
               Make it anyway
             </button>
           )}
@@ -177,11 +168,12 @@ export function NextCard({
         </p>
       )}
       <AgentSession page={page} />
-      <ResumedRuns page={page} act={act} />
+      <ResumedRuns page={page} run={run} busy={busy} />
       {page.custom.presentation.next.print_file && (
         <PrintFileFixes
           page={page}
-          act={act}
+          run={run}
+          busy={busy}
           problems={page.custom.presentation.next.print_file.problems}
         />
       )}
@@ -213,18 +205,22 @@ function AgentSession({ page }: { page: CustomOrderPage }) {
 
 /** A run that stopped to ask, then carried on in its T3 thread once the seller answered
  * there: its versions count only once the seller finishes it here. */
-function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
-  const [finishing, setFinishing] = useState<string | null>(null);
+function ResumedRuns({
+  page,
+  run: runOnReceipt,
+  busy,
+}: {
+  page: CustomOrderPage;
+  run: RunOnReceipt;
+  busy: boolean;
+}) {
   const resumed = page.custom.runs.filter((run) => run.state === "asking" && run.resumed_at);
-  const finish = (run: string) => {
-    if (finishing !== null) return;
-    setFinishing(run);
-    void act(() =>
+  const finish = (run: string) =>
+    void runOnReceipt(() =>
       client.POST("/api/orders/{receipt}/runs/{run}/finish", {
         params: { path: { receipt: page.receipt, run } },
       }),
-    ).finally(() => setFinishing(null));
-  };
+    );
   return resumed.map((run) => (
     <div key={run.id} className={NEXT_ACTIONS}>
       <p className={NEXT_BODY}>
@@ -234,7 +230,7 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={finishing !== null}
+        disabled={busy}
         onClick={() => finish(run.id)}
       >
         Finish the run
@@ -247,24 +243,20 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
  * the buyer saw never changes; only the file that prints does. */
 function PrintFileFixes({
   page,
-  act,
+  run,
+  busy,
   problems,
 }: {
   page: CustomOrderPage;
-  act: OrderActions;
+  run: RunOnReceipt;
+  busy: boolean;
   problems: string[];
 }) {
   const receipt = page.receipt;
   const picker = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const run = (action: Parameters<OrderActions>[0]) => {
-    if (busy) return;
-    setBusy(true);
-    void act(action).finally(() => setBusy(false));
-  };
   const supply = (file: File | undefined) => {
-    if (file) run(() => supplyPrintFile(receipt, file));
+    if (file) void run(() => supplyPrintFile(receipt, file));
   };
   const fixing = page.custom.runs.some(
     (r) => r.job === "print-file" && ["queued", "running", "asking"].includes(r.state),
@@ -295,7 +287,7 @@ function PrintFileFixes({
         className="btn btn-secondary"
         disabled={busy || fixing}
         onClick={() =>
-          run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
+          void run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
         }
         title="Sends a job into the order's T3 thread to make a print file that passes"
       >
@@ -318,7 +310,7 @@ function PrintFileFixes({
           details="The file goes to Printify as it is, with the checks it failed:"
           onConfirm={() => {
             setConfirming(false);
-            run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
+            void run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
           }}
           onCancel={() => setConfirming(false)}
         >

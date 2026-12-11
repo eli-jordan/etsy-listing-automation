@@ -1,55 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  getOrder,
-  openOrderEvents,
-  type OrderAnswer,
-  type OrderPage,
-  pageOf,
-} from "../../api/orders";
-import { onRefresh } from "../../shell/query";
+import { useIsMutating, useMutation } from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { withTuples } from "../../api/client";
+import { openOrderEvents, type OrderAnswer, type OrderPage } from "../../api/orders";
+import { orderPageQuery } from "../../api/queries";
+import { queryClient, showAnswer, useData } from "../../shell/query";
 import { announceOrdersChanged } from "./useOrderList";
 import { errorMessage } from "../../errors";
 
 /** One order page, custom or regular, kept current by the order's event stream, which reopens after it drops
- * (the server restarted, the laptop slept), and by a reload whenever the window regains focus.
- * Every load is numbered so a slow answer never replaces a newer one. Mount one per receipt
+ * (the server restarted, the laptop slept), and by the refresh signal. Mount one per receipt
  * (`key`). */
 export function useOrderPage(receipt: number) {
-  const [page, setPage] = useState<OrderPage | null>(null);
-  const [error, setError] = useState("");
-  const [refusal, setRefusal] = useState("");
-  const latest = useRef(0);
-
-  const show = useCallback((next: Promise<OrderPage>) => {
-    const ticket = ++latest.current;
-    return next.then((loaded) => {
-      if (ticket === latest.current) setPage(loaded);
-      return loaded;
-    });
-  }, []);
-
-  const reload = useCallback(() => show(getOrder(receipt)), [receipt, show]);
-
-  /** Shows the page an action answered with, numbered when it arrives so a refresh already on
-   * its way can't put the old status back. */
-  const shown = useCallback((next: OrderPage) => {
-    latest.current += 1;
-    setPage(next);
-  }, []);
+  const read = useData({ ...orderPageQuery(receipt), meta: { refresh: "page" } });
 
   useEffect(() => {
     let live = true;
     let close = () => {};
     let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = (fresh: boolean) =>
+      queryClient.fetchQuery({ ...orderPageQuery(receipt), staleTime: fresh ? 0 : Infinity });
     const follow = (seen: number) => {
       if (!live) return;
       const stream = openOrderEvents(receipt, {
         lastEventId: seen,
-        onEvent: (event) => {
-          if (event.kind === "status") announceOrdersChanged();
-          setRefusal(""); // the order changed, so an earlier refusal no longer says why
-          reload().catch(() => {});
-        },
+        onEvent: () => void queryClient.invalidateQueries(orderPageQuery(receipt)),
         onDone: () => reopen(),
         onError: () => reopen(),
       });
@@ -58,56 +32,101 @@ export function useOrderPage(receipt: number) {
     const reopen = () => {
       if (!live) return;
       retry = setTimeout(() => {
-        reload().then(
+        load(true).then(
           // The server ends the stream once nothing more will happen to the order.
           (loaded) => !loaded.ended && follow(loaded.timeline.length),
           () => reopen(),
         );
       }, STREAM_RETRY_MS);
     };
-    reload()
-      .then((loaded) => follow(loaded.timeline.length))
-      .catch((failure: unknown) => {
-        if (live) setError(errorMessage(failure, `Order ${receipt} could not be loaded.`));
-      });
-    const stopRefreshing = onRefresh(() => reload().catch(() => {}));
+    // The page's own load says why it failed; the stream waits for one that works.
+    load(false).then(
+      (loaded) => follow(loaded.timeline.length),
+      () => {},
+    );
     return () => {
       live = false;
       clearTimeout(retry);
-      stopRefreshing();
       close();
     };
-  }, [receipt, reload]);
+  }, [receipt]);
 
-  /** An order-page action: shows the page it answers, or why the order refused it, and then
-   * reloads, since a refusal means the page was out of date. The promise gives a dialog the
-   * refusal to show too: empty once the order took it. */
-  const act = useCallback(
-    (action: () => OrderAnswer): Promise<string> => {
-      setRefusal("");
-      const refused = (why: string) => {
-        setRefusal(why);
-        reload().catch(() => {});
-        return why;
-      };
-      return pageOf(action()).then(
-        (answer) => {
-          announceOrdersChanged();
-          shown(answer);
-          return "";
-        },
-        (failure: unknown) => refused(errorMessage(failure, "The order did not take that.")),
-      );
-    },
-    [reload, shown],
-  );
-
-  return { page, error, refusal, act, shown, reload };
+  const error =
+    read.error && read.data === undefined
+      ? errorMessage(read.error, `Order ${receipt} could not be loaded.`)
+      : "";
+  return { page: read.data ?? null, error };
 }
 
 const STREAM_RETRY_MS = 3000;
 
-export type OrderActions = ReturnType<typeof useOrderPage>["act"];
+const writesTo = (receipt: number) => ["receipt-write", receipt];
+
+/**
+ * Every write to a receipt, whichever route it takes (`/api/orders/{receipt}/…`,
+ * `/api/follow-ups/{receipt}/…`): shows the order page it answers with, or loads the page again
+ * when it answers with nothing. A refusal means the page was out of date, so the page loads
+ * again and the refusal throws. Either way the Orders list loads again.
+ */
+export async function writeReceipt(receipt: number, write: () => OrderAnswer): Promise<void> {
+  const { queryKey } = orderPageQuery(receipt);
+  try {
+    const { data } = await write();
+    if (data === undefined) void queryClient.invalidateQueries({ queryKey });
+    else showAnswer(queryKey, withTuples<OrderPage>(data));
+  } catch (failure) {
+    await queryClient.invalidateQueries({ queryKey });
+    throw failure;
+  } finally {
+    announceOrdersChanged();
+  }
+}
+
+/** How many lines the order's log held when the page last loaded; `undefined` when no page
+ * is loaded. */
+function logLength(receipt: number): number | undefined {
+  return queryClient.getQueryData<OrderPage>(orderPageQuery(receipt).queryKey)?.timeline.length;
+}
+
+/**
+ * A card's way to act on a receipt. `run` writes through {@link writeReceipt}, one write per
+ * receipt at a time: `busy` is true on every card of the receipt while one is out, and a `run`
+ * pressed meanwhile does nothing. A refusal shows on the card that ran it until the next run or
+ * until the order's log moves on, and the promise gives it too: empty once the order took it.
+ */
+export function useReceiptAction(receipt: number) {
+  const mutationKey = writesTo(receipt);
+  const busy = useIsMutating({ mutationKey }, queryClient) > 0;
+  const { mutateAsync } = useMutation(
+    { mutationKey, mutationFn: (write: () => OrderAnswer) => writeReceipt(receipt, write) },
+    queryClient,
+  );
+  const log = useData({
+    ...orderPageQuery(receipt),
+    enabled: false,
+    select: (page) => page.timeline.length,
+  }).data;
+  const [refused, setRefused] = useState<{ why: string; log: number | undefined } | null>(null);
+  const run = useCallback(
+    (write: () => OrderAnswer): Promise<string> => {
+      if (queryClient.isMutating({ mutationKey: writesTo(receipt) }) > 0)
+        return Promise.resolve("");
+      setRefused(null);
+      return mutateAsync(write).then(
+        () => "",
+        (failure: unknown) => {
+          const why = errorMessage(failure, "The order did not take that.");
+          setRefused({ why, log: logLength(receipt) });
+          return why;
+        },
+      );
+    },
+    [mutateAsync, receipt],
+  );
+  return { run, busy, refusal: refused && refused.log === log ? refused.why : "" };
+}
+
+export type RunOnReceipt = ReturnType<typeof useReceiptAction>["run"];
 
 /** Opens the Design editor or the Mockup dialog. */
 export type OpenTool = (tool: "design" | "mockup") => void;

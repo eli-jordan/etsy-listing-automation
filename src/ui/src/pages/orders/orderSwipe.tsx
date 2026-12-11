@@ -5,15 +5,15 @@ import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTil
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
-import { dataOf } from "../../api/client";
 import { prepareReviewRequest, readAs } from "../../api/followUps";
 import type { OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
 import { etsyAppUrl, sendHint } from "../followUps/send";
 import { printifyApproval, retryOrder } from "./nextPress";
+import { writeReceipt } from "./useOrderPage";
 
-/** Runs an action the card offers, then refreshes the list or says what went wrong. */
+/** Runs a write the card offers (`writeReceipt`), and says what went wrong. */
 export type Run = (action: () => Promise<unknown>) => void;
 
 /** What a swiped card's actions need from the list: run a request, open the order, or say
@@ -45,7 +45,7 @@ function nextAction(
         short: "Retry",
         icon: <ArrowsClockwiseIcon weight="bold" />,
         tone: "ok",
-        onPress: () => run(() => dataOf(retryOrder(row.receipt))),
+        onPress: () => run(() => writeReceipt(row.receipt, () => retryOrder(row.receipt))),
       },
     ];
   if (action.does === "printify") {
@@ -98,13 +98,13 @@ function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[
         short: "Happy",
         icon: <SmileyIcon weight="bold" />,
         tone: "ok",
-        onPress: () => run(() => readAs(row.receipt, "happy")),
+        onPress: () => run(() => writeReceipt(row.receipt, () => readAs(row.receipt, "happy"))),
       },
       {
         label: "Not happy",
         icon: <SmileySadIcon weight="bold" />,
         tone: "bad",
-        onPress: () => run(() => readAs(row.receipt, "unhappy")),
+        onPress: () => run(() => writeReceipt(row.receipt, () => readAs(row.receipt, "unhappy"))),
       },
     ];
   if (followUp?.can_prepare_review_request)
@@ -114,7 +114,8 @@ function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[
         short: "Review",
         icon: <StarIcon weight="bold" />,
         tone: "ok",
-        onPress: () => run(() => prepareReviewRequest(row.receipt)),
+        onPress: () =>
+          run(() => writeReceipt(row.receipt, () => prepareReviewRequest(row.receipt))),
       },
     ];
   return [];

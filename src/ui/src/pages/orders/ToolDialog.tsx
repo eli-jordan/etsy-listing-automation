@@ -6,7 +6,7 @@ import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { DesignEditor } from "./DesignEditor";
 import type { Tool } from "./tools";
-import type { OrderActions } from "./useOrderPage";
+import { useReceiptAction } from "./useOrderPage";
 import { LOCKED } from "./ui";
 import { ErrorText } from "../../components/ui/ErrorText";
 
@@ -18,22 +18,16 @@ const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" 
 export function ToolDialog({
   tool,
   page,
-  act,
   onClose,
   phone = false,
 }: {
   tool: Tool;
   page: CustomOrderPage;
-  act: OrderActions;
   onClose: () => void;
   phone?: boolean;
 }) {
   const body =
-    tool === "design" ? (
-      <DesignEditor page={page} act={act} sheet={phone} />
-    ) : (
-      <MockupTool page={page} act={act} />
-    );
+    tool === "design" ? <DesignEditor page={page} sheet={phone} /> : <MockupTool page={page} />;
   if (phone)
     return (
       <PhoneScreen title={TITLE[tool]} onClose={onClose} className="ox-sheet">
@@ -54,37 +48,42 @@ function facts({ order }: CustomOrderPage["custom"]): string {
 
 /** interactions, *Mockup*: the shared picker in order mode; changes stay on this order.
  * The picker shows the seller's own latest choice while saves are on their way, so a page
- * reload mid-save can't snap it back; saves go one at a time and a nudge made during one is
- * sent once it lands. With nothing pending it follows the page, so another open page's
- * change shows here too. */
-function MockupTool({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
+ * reload mid-save can't snap it back. A nudge made during a save is sent once it lands, in the
+ * same write. With nothing pending it follows the page, so another open page's change shows
+ * here too. */
+function MockupTool({ page }: { page: CustomOrderPage }) {
   const { order } = page.custom;
   const saved = order.mockup ?? null;
-  const [refusal, setRefusal] = useState("");
+  const { run, busy, refusal } = useReceiptAction(order.receipt);
   const [choice, setChoice] = useState<OrderMockup | null>(saved);
-  const [saving, setSaving] = useState(false);
   const [followed, setFollowed] = useState<OrderMockup | null | undefined>(saved);
-  const next = useRef<{ choice: OrderMockup | null } | null>(null);
-  if (!saving && saved !== followed) {
+  const queued = useRef<{ choice: OrderMockup | null } | null>(null);
+  const saving = useRef(false);
+  if (!busy && saved !== followed) {
     setFollowed(saved);
     setChoice(saved);
   }
-  const save = (wanted: OrderMockup | null) => {
-    setSaving(true);
-    void act(() => setOrderMockup(order.receipt, wanted)).then((why) => {
-      setRefusal(why);
-      const queued = next.current;
-      next.current = null;
-      if (queued && !why) return save(queued.choice);
-      // Follow the page again; after a refusal that is the order's real mockup.
-      setFollowed(undefined);
-      setSaving(false);
-    });
+  const save = async (wanted: OrderMockup | null) => {
+    let answer = await setOrderMockup(order.receipt, wanted);
+    for (let next = queued.current; next; next = queued.current) {
+      queued.current = null;
+      answer = await setOrderMockup(order.receipt, next.choice);
+    }
+    return answer;
   };
   const change = (wanted: OrderMockup | null) => {
     setChoice(wanted);
-    if (saving) next.current = { choice: wanted };
-    else save(wanted);
+    if (saving.current) {
+      queued.current = { choice: wanted };
+      return;
+    }
+    saving.current = true;
+    void run(() => save(wanted)).then(() => {
+      saving.current = false;
+      queued.current = null;
+      // Follow the page again; after a refusal that is the order's real mockup.
+      setFollowed(undefined);
+    });
   };
   if (order.current_version === null)
     return <p className={LOCKED}>No design yet. The mockup opens once there is a design.</p>;

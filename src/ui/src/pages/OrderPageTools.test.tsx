@@ -263,9 +263,7 @@ describe("the Design editor", () => {
       run({ log: [{ at: "2026-12-02T14:31:00Z", text: "Editing with Nano Banana 2.1" }] }),
     ];
     answerOrder(server, stepped);
-    act(() =>
-      stream.current?.onEvent({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }),
-    );
+    act(() => stream.send({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }));
     expect(await within(editor).findByText("Editing with Nano Banana 2.1")).toBeInTheDocument();
 
     const done = revision({
@@ -277,7 +275,7 @@ describe("the Design editor", () => {
     });
     done.custom.runs = [run({ state: "finished", versions: ["v3"] })];
     answerOrder(server, done);
-    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
+    act(() => stream.send({ ...orderEvent("status", {}), seq: 4 }));
 
     await waitFor(() =>
       expect(within(editor).queryByRole("status", { name: "Design agent working" })).toBeNull(),
@@ -353,7 +351,7 @@ describe("the Design editor", () => {
       },
     );
     answerOrder(server, approved);
-    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
+    act(() => stream.send({ ...orderEvent("status", {}), seq: 3 }));
 
     expect(
       await within(editor).findByText(

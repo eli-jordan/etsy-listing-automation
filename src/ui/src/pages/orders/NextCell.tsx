@@ -11,7 +11,7 @@ import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { dueTitle } from "../followUps/followUpText";
 import { openOnEtsy } from "../followUps/send";
-import { useRun } from "../followUps/useRun";
+import { useReceiptAction } from "./useOrderPage";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
 import { ErrorText } from "../../components/ui/ErrorText";
@@ -79,7 +79,7 @@ function Mini({
 }
 
 function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; message: string }) {
-  const { busy, refusal: error, run } = useRun();
+  const { busy, refusal: error, run } = useReceiptAction(row.receipt);
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
@@ -111,7 +111,7 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
         className="btn btn-ghost btn-sm"
         disabled={busy}
         title="You sent it another way"
-        onClick={stopping(() => run(() => markSent(row.receipt, kind)))}
+        onClick={stopping(() => void run(() => markSent(row.receipt, kind)))}
       >
         Mark as sent
       </button>
@@ -120,14 +120,14 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
 }
 
 function PrepareReviewMini({ row }: { row: OrderRow }) {
-  const { busy, refusal, run } = useRun();
+  const { busy, refusal, run } = useReceiptAction(row.receipt);
   return (
     <Mini title={row.next} body={null} error={refusal}>
       <button
         type="button"
         className="btn btn-secondary btn-sm"
         disabled={busy}
-        onClick={stopping(() => run(() => prepareReviewRequest(row.receipt)))}
+        onClick={stopping(() => void run(() => prepareReviewRequest(row.receipt)))}
       >
         Prepare review request
       </button>
@@ -137,9 +137,9 @@ function PrepareReviewMini({ row }: { row: OrderRow }) {
 
 /** A reply the app couldn't read: happy asks for a review, not happy closes the order. */
 function ReplyMini({ row }: { row: OrderRow }) {
-  const { busy, refusal: error, run } = useRun();
+  const { busy, refusal: error, run } = useReceiptAction(row.receipt);
   const read = (reading: "happy" | "unhappy") =>
-    stopping(() => run(() => readAs(row.receipt, reading)));
+    stopping(() => void run(() => readAs(row.receipt, reading)));
   return (
     <Mini
       title={`Is ${buyerName(row.buyer_first_name)} happy?`}

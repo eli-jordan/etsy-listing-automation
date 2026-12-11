@@ -100,7 +100,7 @@ describe("sending on a phone", () => {
     );
 
     act(() => {
-      stream.current?.onEvent({
+      stream.send({
         ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
         seq: 1,
       });

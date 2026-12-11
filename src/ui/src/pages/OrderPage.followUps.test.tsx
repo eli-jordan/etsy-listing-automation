@@ -1,10 +1,9 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
-import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, Stage } from "../api/orders";
+import { refusal } from "../test/api";
 import { listingDetail, fakeListings } from "../test/listings";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
 import { NOW, orderEvent, orderPage, regularPage, timelineEntry } from "../test/orders";
@@ -109,12 +108,8 @@ describe("a regular order", () => {
   it("loads again when its log streams a new fact, and follows on from it", async () => {
     const server = renderOrderPage(followUp());
     await screen.findByRole("region", { name: "Next step" });
-    await waitFor(() =>
-      expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(
-        RECEIPT,
-        expect.objectContaining({ lastEventId: 2 }),
-      ),
-    );
+    await waitFor(() => expect(stream.opened).toBe(1));
+    expect(stream.lastEventId).toBe(2);
     const delivered = orderEvent(
       "app",
       { fact: "delivered" },
@@ -131,25 +126,24 @@ describe("a regular order", () => {
       }),
     );
 
-    act(() => stream.current?.onEvent({ ...delivered, seq: 3 }));
+    act(() => stream.send({ ...delivered, seq: 3 }));
 
     expect((await screen.findAllByText("Check-in on 8 Dec"))[0]).toHaveClass("co-state");
-    act(() => stream.current?.onError?.(new Error("network")));
+    act(() => stream.drop());
     await act(() => vi.advanceTimersByTimeAsync(3000));
-    expect(ordersApi.openOrderEvents).toHaveBeenLastCalledWith(
-      RECEIPT,
-      expect.objectContaining({ lastEventId: 3 }),
-    );
+    await waitFor(() => expect(stream.opened).toBe(2));
+    expect(stream.lastEventId).toBe(3);
   });
 
   it("stops following a cancelled order once its stream ends", async () => {
     renderOrderPage(followUp({ standing: "cancelled", ended: true }));
     await screen.findByRole("region", { name: "Next step" });
+    await waitFor(() => expect(stream.opened).toBe(1));
 
-    act(() => stream.current?.onDone?.());
+    act(() => stream.end());
     await act(() => vi.advanceTimersByTimeAsync(3000));
 
-    expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(1);
+    expect(stream.opened).toBe(1);
   });
 
   it("links to the held order from the Next card", async () => {
@@ -326,13 +320,8 @@ describe("a regular order", () => {
 
   it("prepares the next message and opens the buyer's conversation for sending", async () => {
     const conversation_id = 1489203317;
-    const prepare = vi
-      .spyOn(followUpsApi, "prepareReviewRequest")
-      .mockResolvedValue(
-        followUp({ conversation_id, due: "review-request", message: "Would you leave a review?" }),
-      );
     const open = vi.spyOn(window, "open").mockReturnValue(null);
-    renderOrderPage(
+    const server = renderOrderPage(
       followUp({
         conversation_id,
         standing: "waiting_for_reply",
@@ -343,8 +332,13 @@ describe("a regular order", () => {
       }),
     );
 
+    server.on("POST", "/api/follow-ups/{receipt}/prepare-review-request", () =>
+      followUp({ conversation_id, due: "review-request", message: "Would you leave a review?" }),
+    );
     await userEvent.click(await screen.findByRole("button", { name: "Prepare review request" }));
-    expect(prepare).toHaveBeenCalledWith(RECEIPT);
+    expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/prepare-review-request`)).toHaveLength(
+      1,
+    );
     expect(await screen.findByText("Would you leave a review?")).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
 
@@ -357,7 +351,7 @@ describe("a regular order", () => {
   });
 
   it("marks a message sent or skips it, and shows the order as the server answers", async () => {
-    const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue(
+    const server = renderOrderPage(followUp()).on("POST", "/api/follow-ups/{receipt}/sent", () =>
       followUp({
         standing: "on_the_way",
         group: "waiting",
@@ -366,30 +360,35 @@ describe("a regular order", () => {
         message: null,
       }),
     );
-    const skip = vi.spyOn(followUpsApi, "skipMessage");
-    renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Mark as sent" }));
 
-    expect(sent).toHaveBeenCalledWith(RECEIPT, "shipped");
+    expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/sent`).map((t) => t.body)).toEqual([
+      { kind: "shipped" },
+    ]);
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "On the way" })).toBeInTheDocument(),
     );
-    expect(skip).not.toHaveBeenCalled();
+    expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/skip`)).toHaveLength(0);
   });
 
-  it("says why an action was refused", async () => {
-    vi.spyOn(followUpsApi, "skipMessage").mockRejectedValue(new Error("It wasn't skipped."));
-    renderOrderPage(followUp());
+  it("says on the Next card why an action was refused", async () => {
+    renderOrderPage(followUp()).on("POST", "/api/follow-ups/{receipt}/skip", () =>
+      refusal(409, "It wasn't skipped."),
+    );
 
     await userEvent.click(await screen.findByRole("button", { name: "Skip this message" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("It wasn't skipped.");
+    const next = screen.getByRole("region", { name: "Next step" });
+    expect(await within(next).findByRole("alert")).toHaveTextContent("It wasn't skipped.");
   });
 
   it("closes the order after a reply that isn't happy, and takes the seller's word over it", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
-    renderOrderPage(CLOSED);
+    const server = renderOrderPage(CLOSED).on(
+      "POST",
+      "/api/follow-ups/{receipt}/reading",
+      () => CLOSED,
+    );
 
     expect(await screen.findByRole("heading", { name: "Closed" })).toBeInTheDocument();
     const next = screen.getByRole("region", { name: "Next step" });
@@ -397,12 +396,15 @@ describe("a regular order", () => {
     expect(within(next).getByText("Not happy")).toBeInTheDocument();
     expect(within(next).queryByRole("link", { name: "Reply on Etsy" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy after all" }));
-    expect(read).toHaveBeenCalledWith(RECEIPT, "happy");
+    await waitFor(() =>
+      expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/reading`).map((t) => t.body)).toEqual([
+        { reading: "happy" },
+      ]),
+    );
   });
 
   it("asks whether a reply the app couldn't read is happy", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
-    renderOrderPage(
+    const server = renderOrderPage(
       followUp({
         ...CLOSED_ROW,
         standing: "reply_to_read",
@@ -415,9 +417,14 @@ describe("a regular order", () => {
 
     expect(await screen.findByRole("heading", { name: "Is Meagan happy?" })).toBeInTheDocument();
     expect(screen.getByText(/no provider/)).toBeInTheDocument();
+    server.on("POST", "/api/follow-ups/{receipt}/reading", () => CLOSED);
     await userEvent.click(screen.getByRole("button", { name: "Not happy" }));
 
-    expect(read).toHaveBeenCalledWith(RECEIPT, "unhappy");
+    await waitFor(() =>
+      expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/reading`).map((t) => t.body)).toEqual([
+        { reading: "unhappy" },
+      ]),
+    );
   });
 
   it("links the T3 Code thread a reply is being read in", async () => {
@@ -491,8 +498,7 @@ describe("a regular order", () => {
   });
 
   it("shows where a finished order stands, its review and an undo for a skip", async () => {
-    const unskip = vi.spyOn(followUpsApi, "unskipMessage").mockResolvedValue(followUp());
-    renderOrderPage(
+    const server = renderOrderPage(
       followUp({
         standing: "reviewed",
         group: "done",
@@ -519,10 +525,15 @@ describe("a regular order", () => {
     expect(await screen.findByRole("heading", { name: "Reviewed" })).toBeInTheDocument();
     expect(screen.getByLabelText("5 stars")).toBeInTheDocument();
     expect(screen.getByText("“Love it”")).toBeInTheDocument();
+    server.on("POST", "/api/follow-ups/{receipt}/unskip", () => followUp());
     await userEvent.click(
       screen.getByRole("button", { name: "Undo skipping the shipped message" }),
     );
-    expect(unskip).toHaveBeenCalledWith(RECEIPT, "shipped");
+    await waitFor(() =>
+      expect(server.sent("POST", `/api/follow-ups/${RECEIPT}/unskip`).map((t) => t.body)).toEqual([
+        { kind: "shipped" },
+      ]),
+    );
   });
 
   it("tracks a parcel on its way", async () => {
@@ -673,8 +684,9 @@ describe("a custom order", () => {
       { id: "e2", who: "You", icon: "seller", message: "Marked as sent by hand" },
       "2026-12-05T10:00:00Z",
     );
-    vi.spyOn(followUpsApi, "markSent").mockResolvedValue(shipped({ due: null }, [marked]));
-    const server = renderOrderPage(shipped());
+    const server = renderOrderPage(shipped()).on("POST", "/api/follow-ups/{receipt}/sent", () =>
+      shipped({ due: null }, [marked]),
+    );
 
     const timeline = await screen.findByTestId("timeline-scroll");
     expect(within(timeline).getAllByText("On its way")).toHaveLength(1);

@@ -19,7 +19,7 @@ import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
 import { DONE, NAV_COUNT } from "./orders/ui";
-import { announceOrdersChanged, useOrderList } from "./orders/useOrderList";
+import { useOrderList } from "./orders/useOrderList";
 import { orderActions, type ListActs, type Run } from "./orders/orderSwipe";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
@@ -214,9 +214,7 @@ function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
   const run: Run = (action) => {
     setError("");
     setNote("");
-    action()
-      .then(announceOrdersChanged)
-      .catch((failure: unknown) => setError(errorMessage(failure, "That didn't work.")));
+    action().catch((failure: unknown) => setError(errorMessage(failure, "That didn't work.")));
   };
   const notify = (text: string) => {
     setError("");

@@ -15,12 +15,12 @@ import {
   unskipMessage,
   type FollowUpKind,
 } from "../../api/followUps";
-import type { OrderPage } from "../../api/orders";
+import type { OrderAnswer, OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy, sendHint } from "./send";
-import { type Run, useRun } from "./useRun";
+import { type RunOnReceipt, useReceiptAction } from "../orders/useOrderPage";
 import {
   FOLLOW_UP_NEXT,
   LINK,
@@ -40,7 +40,10 @@ const LOOKS = {
   quiet: "btn btn-ghost btn-sm",
 } as const;
 
-const Running = createContext<{ busy: boolean; run: Run }>({ busy: false, run: () => undefined });
+const Running = createContext<{ busy: boolean; run: RunOnReceipt }>({
+  busy: false,
+  run: () => Promise.resolve(""),
+});
 
 /** A button that runs a follow-up action; disabled while one runs. */
 function Act({
@@ -53,7 +56,7 @@ function Act({
   look: keyof typeof LOOKS;
   icon?: typeof CheckIcon;
   title?: string;
-  action: () => Promise<OrderPage>;
+  action: () => OrderAnswer;
   children: ReactNode;
 }) {
   const { busy, run } = useContext(Running);
@@ -63,7 +66,7 @@ function Act({
       className={LOOKS[look]}
       disabled={busy}
       title={title}
-      onClick={() => run(action)}
+      onClick={() => void run(action)}
     >
       {Icon && <Icon aria-hidden="true" />}
       {children}
@@ -73,17 +76,9 @@ function Act({
 
 /** The order page's Next card once follow-ups have the order: the message due now and how to
  * send it, a reply that needs the seller, or where things stand. */
-export function FollowUpNext({
-  page,
-  phone,
-  onChange,
-}: {
-  page: OrderPage;
-  phone: boolean;
-  onChange: (page: OrderPage) => void;
-}) {
+export function FollowUpNext({ page, phone }: { page: OrderPage; phone: boolean }) {
   const row = page.follow_up;
-  const { busy, refusal, run } = useRun(onChange);
+  const { busy, refusal, run } = useReceiptAction(page.receipt);
   let body;
   if (row.printify_approval_url)
     body = (

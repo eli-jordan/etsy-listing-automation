@@ -14,19 +14,11 @@ import { OrderGlass } from "./orders/OrderGlass";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
 import type { Tool } from "./orders/tools";
-import { type OrderActions, useOrderPage } from "./orders/useOrderPage";
+import { useOrderPage } from "./orders/useOrderPage";
 import { BUYER_WRAP } from "./orders/ui";
 import "./orders/orders.css";
 
-function OrderLeft({
-  page,
-  act,
-  onTool,
-}: {
-  page: OrderPage;
-  act: OrderActions;
-  onTool: (tool: Tool) => void;
-}) {
+function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => void }) {
   if (!isCustomOrder(page))
     return (
       <>
@@ -36,7 +28,7 @@ function OrderLeft({
     );
   return (
     <>
-      <DesignStage page={page} act={act} onTool={onTool} />
+      <DesignStage page={page} onTool={onTool} />
       <div className={BUYER_WRAP}>
         <BuyerPanel page={page} />
       </div>
@@ -75,7 +67,7 @@ function OrderTop({ page, phone }: { page: OrderPage; phone: boolean }) {
  * order's from the start. A phone stacks them under the order's picture (interactions,
  * *Phone*). */
 function OrderView({ receipt }: { receipt: number }) {
-  const { page, error, refusal, act, shown, reload } = useOrderPage(receipt);
+  const { page, error } = useOrderPage(receipt);
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
   if (error)
@@ -88,17 +80,15 @@ function OrderView({ receipt }: { receipt: number }) {
   const custom = isCustomOrder(page) ? page : null;
   // Once the receipt's follow-ups own it, they take the Next card's place.
   const followed = page.phase === "follow_ups";
-  // A seller message's tag moves the custom part or the follow-up: the page carries both.
-  const onTagged = () => void reload().catch(() => {});
   const card =
     custom && !followed ? (
-      <NextCard page={custom} act={act} refusal={refusal} onTool={setTool} phone={phone} />
+      <NextCard page={custom} onTool={setTool} phone={phone} />
     ) : (
-      <FollowUpNext page={page} phone={phone} onChange={shown} />
+      <FollowUpNext page={page} phone={phone} />
     );
   const next = page.asking ? (
     <>
-      <AskingCard asking={page.asking} receipt={receipt} onTagged={onTagged} />
+      <AskingCard asking={page.asking} receipt={receipt} />
       {card}
     </>
   ) : (
@@ -109,14 +99,13 @@ function OrderView({ receipt }: { receipt: number }) {
       entries={page.entries}
       receipt={receipt}
       conversationId={page.conversation_id}
-      act={custom ? act : null}
-      onTagged={onTagged}
+      rerun={custom !== null}
       place={phone ? "phone" : "desktop"}
     />
   );
-  const left = <OrderLeft page={page} act={act} onTool={setTool} />;
+  const left = <OrderLeft page={page} onTool={setTool} />;
   const dialog = tool && custom && (
-    <ToolDialog tool={tool} page={custom} act={act} onClose={() => setTool(null)} phone={phone} />
+    <ToolDialog tool={tool} page={custom} onClose={() => setTool(null)} phone={phone} />
   );
   if (phone)
     return (
