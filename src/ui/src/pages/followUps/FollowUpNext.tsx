@@ -15,10 +15,10 @@ import {
   unskipMessage,
   type FollowUpKind,
 } from "../../api/followUps";
-import type { OrderAnswer, OrderPage } from "../../api/orders";
+import type { NextStep, OrderAnswer, OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
-import { dueTitle, READING_LABEL, who } from "./followUpText";
+import { READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy, sendHint } from "./send";
 import { type RunOnReceipt, useReceiptAction } from "../orders/useOrderPage";
 import {
@@ -77,38 +77,39 @@ function Act({
 /** The order page's Next card once follow-ups have the order: the message due now and how to
  * send it, a reply that needs the seller, or where things stand. */
 export function FollowUpNext({ page, phone }: { page: OrderPage; phone: boolean }) {
-  const row = page.follow_up;
   const { busy, refusal, run } = useReceiptAction(page.receipt);
-  let body;
-  if (row.printify_approval_url)
-    body = (
-      <PrintifyApproval
-        url={row.printify_approval_url}
-        next={row.next}
-        receipt={page.receipt}
-        phone={phone}
-      />
-    );
-  else if (row.due && row.message)
-    body = <DueMessage page={page} kind={row.due} message={row.message} phone={phone} />;
-  else if (row.reply_action && row.reply) body = <ReplyNeeds page={page} />;
-  else body = <Standing page={page} />;
   return (
     <section className={FOLLOW_UP_NEXT} aria-label="Next step">
-      <Running.Provider value={{ busy, run }}>{body}</Running.Provider>
+      <Running.Provider value={{ busy, run }}>
+        <StepBody page={page} phone={phone} />
+      </Running.Provider>
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }
 
+/** The step the server picked, with the buttons its kind brings. */
+function StepBody({ page, phone }: { page: OrderPage; phone: boolean }) {
+  const step = page.next_step;
+  const due = page.follow_up.due;
+  switch (step.kind) {
+    case "printify_approval":
+      return <PrintifyApproval step={step} receipt={page.receipt} phone={phone} />;
+    case "due_message":
+      return due ? <DueMessage page={page} kind={due} phone={phone} /> : <Standing page={page} />;
+    case "reply":
+      return <ReplyNeeds page={page} />;
+    default:
+      return <Standing page={page} />;
+  }
+}
+
 function PrintifyApproval({
-  url,
-  next,
+  step,
   receipt,
   phone,
 }: {
-  url: string;
-  next: string;
+  step: NextStep;
   receipt: number;
   phone: boolean;
 }) {
@@ -116,11 +117,11 @@ function PrintifyApproval({
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>Approve the order in Printify</h2>
+        <h2 className={NEXT_TITLE}>{step.title}</h2>
       </div>
-      <p className={NEXT_BODY}>{next}</p>
+      <p className={NEXT_BODY}>{step.body}</p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
-        <PrintifyApprovalLink url={url} receipt={receipt} phone={phone} />
+        <PrintifyApprovalLink url={step.primary?.url} receipt={receipt} phone={phone} />
       </div>
     </>
   );
@@ -129,14 +130,13 @@ function PrintifyApproval({
 function DueMessage({
   page,
   kind,
-  message,
   phone,
 }: {
   page: OrderPage;
   kind: FollowUpKind;
-  message: string;
   phone: boolean;
 }) {
+  const { title, body: message } = page.next_step;
   const { busy } = useContext(Running);
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -146,7 +146,7 @@ function DueMessage({
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>{dueTitle(kind, name)}</h2>
+        <h2 className={NEXT_TITLE}>{title}</h2>
       </div>
       <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-md leading-[1.5] [overflow-wrap:anywhere]">
         {message}
@@ -214,12 +214,11 @@ function ReplyNeeds({ page }: { page: OrderPage }) {
   const row = page.follow_up;
   const reply = row.reply;
   if (!reply) return null;
-  const name = who(page);
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>Is {name} happy?</h2>
+        <h2 className={NEXT_TITLE}>{page.next_step.title}</h2>
       </div>
       <figure className={QUOTE}>
         <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
@@ -279,13 +278,14 @@ function Standing({ page }: { page: OrderPage }) {
   const parcel = row.parcels.at(-1);
   const skipped = row.steps.find((s) => s.skipped === "seller");
   const tracking = parcel?.url && row.delivered_at === null && row.shipped_at !== null;
+  const review = page.next_step.kind === "review_request";
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Follow-ups</span>
-        <h2 className={NEXT_TITLE}>{row.label}</h2>
+        <h2 className={NEXT_TITLE}>{page.next_step.title}</h2>
         <p className={NEXT_BODY}>
-          {row.next}
+          {page.next_step.body}
           {row.review && (
             <span className="tracking-[1px] text-accent" aria-label={`${row.review.rating} stars`}>
               {" "}
@@ -305,9 +305,9 @@ function Standing({ page }: { page: OrderPage }) {
           <ArrowSquareOutIcon aria-hidden="true" /> Open the order's thread in T3 Code
         </a>
       )}
-      {(tracking || skipped || row.can_prepare_review_request) && (
+      {(tracking || skipped || review) && (
         <div className={`items-center ${NEXT_ACTIONS}`}>
-          {row.can_prepare_review_request && (
+          {review && (
             <Act look="secondary" action={() => prepareReviewRequest(page.receipt)}>
               Prepare review request
             </Act>

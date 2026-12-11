@@ -7,7 +7,7 @@ import { refusal } from "../test/api";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { serveSettings } from "../test/settings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import { nextCard, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import type { TemplateSummary } from "../types";
 
 // jsdom has no WebGL; the Mockup dialog's picker previews through it.
@@ -164,9 +164,13 @@ describe("the Next card's tools", () => {
   it("Generate anyway opens the Design editor on Generate new", async () => {
     const page = orderPage(
       { status: "needs_photo", versions: [], current_version: null },
-      { presentation: presentation({ tools: { can_edit: false } }) },
+      {
+        presentation: presentation({
+          tools: { can_edit: false },
+          next: nextCard({ secondary: [{ label: "Generate anyway", tool: "design" }] }),
+        }),
+      },
     );
-    page.custom.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
     renderOrderPage(page);
 
     await userEvent.click(await screen.findByRole("button", { name: "Generate anyway" }));

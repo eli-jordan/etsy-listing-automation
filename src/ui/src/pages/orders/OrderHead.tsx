@@ -8,15 +8,8 @@ import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
 import { LINK } from "./ui";
 
-/** `status` overrides the order's own once follow-ups have it. */
-export function OrderHead({
-  page,
-  status,
-}: {
-  page: CustomOrderPage;
-  status?: { tone: OrderTone; label: string } | null;
-}) {
-  const { order, presentation } = page.custom;
+export function OrderHead({ page }: { page: CustomOrderPage }) {
+  const { order } = page.custom;
   const facts = [
     buyerName(order.buyer_first_name),
     order.listing,
@@ -24,14 +17,7 @@ export function OrderHead({
     order.variant.size,
     ...(order.ship_by ? [`ship by ${monthDay(order.ship_by)}`] : []),
   ];
-  return (
-    <OrderHeadRow
-      receipt={order.receipt}
-      tone={status?.tone ?? presentation.tone}
-      label={status?.label ?? presentation.label}
-      facts={facts}
-    />
-  );
+  return <OrderHeadRow receipt={order.receipt} tone={page.tone} label={page.label} facts={facts} />;
 }
 
 /** Back to Orders, then the receipt, its status and its facts: every order page's head. */

@@ -19,6 +19,8 @@ export type TimelineEntry = components["schemas"]["TimelineEntry"];
 export type Stage = components["schemas"]["Stage"];
 export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
+/** The one thing to do now for a receipt, as the server decided it for the page and the list. */
+export type NextStep = components["schemas"]["NextStep"];
 export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type EditorModel = components["schemas"]["EditorModel"];

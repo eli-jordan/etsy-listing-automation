@@ -4,10 +4,11 @@ no page or list decides the phase itself."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cached_property
-from typing import Final
+from typing import Final, Literal
 
 from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load, load_all
@@ -17,6 +18,7 @@ from etsy_listings.core.application.receipts.timeline import (
     order_thread_link,
     receipt_timeline,
 )
+from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, open_reply, progress
@@ -37,6 +39,21 @@ ASKING: Final = "What was this message?"
 
 _DELIVERED: Final = 2
 """Where a custom order's stages hand over to the follow-up's: Ordered and Shipped are its own."""
+
+NextKind = Literal[
+    "printify_approval", "custom", "due_message", "reply", "review_request", "standing"
+]
+"""Which step a receipt's Next is, so a page or a list knows which buttons go with it."""
+
+
+class NextStep(NextCard):
+    """The one thing to do now for a receipt, in the custom part's Next card shape. The order
+    page and the Orders list both show it; neither picks it."""
+
+    kind: NextKind
+
+
+_SEND_ON_ETSY: Final = NextAction(label="Send on Etsy", does="etsy")
 
 
 @dataclass(frozen=True)
@@ -114,9 +131,20 @@ class ReceiptShown:
         return custom.next.title if custom else self.follow_up.progress.next
 
     @property
-    def action(self) -> NextAction | None:
-        custom = self._custom_now
-        return custom.next.primary if custom else self.follow_up.progress.action
+    def waiting(self) -> bool:
+        """Nothing for the seller to do until someone else acts: the stepper's waiting look."""
+        return self.group == "waiting"
+
+    @cached_property
+    def next_step(self) -> NextStep:
+        """The first that applies of: approving the order in Printify, the custom part's Next
+        card, the message due, a reply to read, a review request to prepare, and where the
+        follow-ups stand."""
+        for step in _NEXT_STEPS:
+            found = step(self)
+            if found is not None:
+                return found
+        return _standing(self)
 
     @cached_property
     def stages(self) -> list[Stage]:
@@ -195,3 +223,75 @@ def _view(context: _Context, found: Receipt) -> FollowUpView:
     message = draft(context.workspace, f, shown.due, settings) if shown.due else None
     latest = said[-1] if said else None
     return FollowUpView(f, shown, message, open_reply(f, said) or latest, said)
+
+
+def _name(shown: ReceiptShown) -> str:
+    return shown.receipt.follow_up.buyer_first_name or "the buyer"
+
+
+def _from_card(kind: NextKind, card: NextCard) -> NextStep:
+    return NextStep(kind=kind, **card.model_dump())
+
+
+def _printify_approval(shown: ReceiptShown) -> NextStep | None:
+    card = shown.card
+    if card is not None and card.primary is not None and card.primary.does == "printify":
+        return _from_card("printify_approval", card)
+    progress = shown.follow_up.progress
+    if progress.action is None or progress.action.does != "printify":
+        return None
+    return NextStep(
+        kind="printify_approval",
+        title="Approve the order in Printify",
+        body=progress.next,
+        primary=progress.action,
+    )
+
+
+def _custom(shown: ReceiptShown) -> NextStep | None:
+    card = shown.card
+    return _from_card("custom", card) if card is not None else None
+
+
+_DUE_TITLES: Final[dict[FollowUpKind, str]] = {
+    "shipped": "Send {name} the shipped note",
+    "delivered": "Check in with {name}",
+    "review-request": "Ask {name} for a review",
+}
+
+
+def _due_message(shown: ReceiptShown) -> NextStep | None:
+    view = shown.follow_up
+    due = view.progress.due
+    if due is None or view.message is None:
+        return None
+    title = _DUE_TITLES[due].format(name=_name(shown))
+    return NextStep(kind="due_message", title=title, body=view.message, primary=_SEND_ON_ETSY)
+
+
+def _reply(shown: ReceiptShown) -> NextStep | None:
+    view = shown.follow_up
+    if view.progress.reply_action is None or view.reply is None:
+        return None
+    return NextStep(kind="reply", title=f"Is {_name(shown)} happy?", body=view.progress.next)
+
+
+def _review_request(shown: ReceiptShown) -> NextStep | None:
+    progress = shown.follow_up.progress
+    if not progress.can_prepare_review_request:
+        return None
+    return NextStep(kind="review_request", title=progress.label, body=progress.next)
+
+
+def _standing(shown: ReceiptShown) -> NextStep:
+    progress = shown.follow_up.progress
+    return NextStep(kind="standing", title=progress.label, body=progress.next)
+
+
+_NEXT_STEPS: Final[tuple[Callable[[ReceiptShown], NextStep | None], ...]] = (
+    _printify_approval,
+    _custom,
+    _due_message,
+    _reply,
+    _review_request,
+)

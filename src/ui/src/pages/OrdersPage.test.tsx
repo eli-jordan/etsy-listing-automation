@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import * as clipboard from "../clipboard";
-import type { OrderList } from "../api/orders";
-import { NOW, orderRow, serveOrders } from "../test/orders";
+import type { OrderList, OrderRow } from "../api/orders";
+import { nextCard, NOW, orderRow, serveOrders } from "../test/orders";
 import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
@@ -14,29 +14,33 @@ import { choiceTexts, filterChoices, pickFilter, removeFilter } from "../test/fi
 import { onPhone, swipeCardOpen } from "../test/touch";
 
 /** A regular order with its shipped note due. */
-const REGULAR = orderRow({
-  receipt: 4238047463,
-  custom: false,
-  phase: "follow_ups",
-  buyer_first_name: "Meagan",
-  listing: "Accountant Christmas Shirt",
-  variant: "Crimson · M",
-  status: null,
-  label: "Send shipped note",
-  next: "Shipped 2 Dec with UPS",
-  answers: {},
-  photo: null,
-  design: "accountant-christmas",
-  ship_by: null,
-  follow_up: {
-    standing: "due",
-    due: "shipped",
-    message: "Hi Meagan,",
-    conversation_id: null,
-    reply_action: null,
-    can_prepare_review_request: false,
-  },
-});
+/** A regular order, its shipped note due unless `overrides` say. */
+const regular = (overrides: Partial<OrderRow> = {}) =>
+  orderRow({
+    receipt: 4238047463,
+    custom: false,
+    phase: "follow_ups",
+    buyer_first_name: "Meagan",
+    listing: "Accountant Christmas Shirt",
+    variant: "Crimson · M",
+    status: null,
+    label: "Send shipped note",
+    next: "Shipped 2 Dec with UPS",
+    answers: {},
+    photo: null,
+    design: "accountant-christmas",
+    ship_by: null,
+    follow_up: {
+      standing: "due",
+      due: "shipped",
+      message: "Hi Meagan,",
+      conversation_id: null,
+      reply_action: null,
+      can_prepare_review_request: false,
+    },
+    ...overrides,
+  });
+const REGULAR = regular();
 
 const LIST: OrderList = {
   needs_you: 2,
@@ -107,7 +111,7 @@ describe("OrdersPage", () => {
     const image = "https://i.etsystatic.com/il_570xN.123.jpg";
     serveOrders({
       ...LIST,
-      orders: [{ ...REGULAR, listing_image_url: image }],
+      orders: [regular({ listing_image_url: image })],
     });
     renderPage();
 
@@ -282,8 +286,7 @@ describe("OrdersPage", () => {
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           label: "Read Meagan's reply",
           next: "“The sleeves are too short”",
           follow_up: {
@@ -294,7 +297,7 @@ describe("OrdersPage", () => {
             reply_action: "read",
             can_prepare_review_request: false,
           },
-        },
+        }),
       ],
     });
     renderPage();
@@ -309,8 +312,7 @@ describe("OrdersPage", () => {
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           group: "waiting",
           label: "Waiting for a reply",
           follow_up: {
@@ -321,7 +323,7 @@ describe("OrdersPage", () => {
             reply_action: null,
             can_prepare_review_request: true,
           },
-        },
+        }),
       ],
     });
     renderPage();
@@ -336,12 +338,7 @@ describe("OrdersPage", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     serveOrders({
       ...LIST,
-      orders: [
-        orderRow({
-          next_body: "Pick a version and check the mockup.",
-          action: { label: "Send proof for approval", does: "etsy", message: "proof", url: null },
-        }),
-      ],
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
     });
     renderPage();
 
@@ -557,9 +554,7 @@ describe("Orders on a phone", () => {
   it("swipes a proof to send to Open, since the seller looks at a proof before sending it", async () => {
     serveOrders({
       ...LIST,
-      orders: [
-        orderRow({ action: { does: "etsy", label: "Send proof for approval", message: "proof" } }),
-      ],
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
     });
     renderPage();
 
@@ -575,8 +570,7 @@ describe("Orders on a phone", () => {
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           follow_up: {
             standing: "reply_to_read",
             due: null,
@@ -585,7 +579,7 @@ describe("Orders on a phone", () => {
             reply_action: "read",
             can_prepare_review_request: false,
           },
-        },
+        }),
       ],
     });
     renderPage();

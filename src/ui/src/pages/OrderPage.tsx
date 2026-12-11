@@ -36,27 +36,20 @@ function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => 
   );
 }
 
-/** The head and stepper; the follow-up's status replaces the custom part's once it owns the
- * receipt. */
+/** The head and stepper, with the receipt's status as the server shows it. */
 function OrderTop({ page, phone }: { page: OrderPage; phone: boolean }) {
   const row = page.follow_up;
-  const followed = page.phase === "follow_ups";
-  const custom = isCustomOrder(page) ? page : null;
   const facts = [who(page), row.product, row.items[0]?.variant].filter((fact): fact is string =>
     Boolean(fact),
   );
   return (
     <>
-      {custom ? (
-        <OrderHead page={custom} status={followed ? row : null} />
+      {isCustomOrder(page) ? (
+        <OrderHead page={page} />
       ) : (
-        <OrderHeadRow receipt={page.receipt} tone={row.tone} label={row.label} facts={facts} />
+        <OrderHeadRow receipt={page.receipt} tone={page.tone} label={page.label} facts={facts} />
       )}
-      <OrderStages
-        stages={page.stages}
-        phone={phone}
-        waiting={(custom && !followed ? custom.custom.presentation : row).group === "waiting"}
-      />
+      <OrderStages stages={page.stages} phone={phone} waiting={page.waiting} />
     </>
   );
 }

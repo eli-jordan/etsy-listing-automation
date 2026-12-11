@@ -7,13 +7,11 @@ import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
-import type { NextAction, OrderRow } from "../../api/orders";
+import type { NextAction, NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
-import { dueTitle } from "../followUps/followUpText";
 import { openOnEtsy } from "../followUps/send";
 import { useReceiptAction } from "./useOrderPage";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
-import { buyerName } from "./orderText";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 const KIND =
@@ -78,12 +76,13 @@ function Mini({
   );
 }
 
-function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; message: string }) {
+function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step: NextStep }) {
+  const message = step.body;
   const { busy, refusal: error, run } = useReceiptAction(row.receipt);
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
-    <Mini title={dueTitle(kind, buyerName(row.buyer_first_name))} body={message} error={error}>
+    <Mini title={step.title} body={message} error={error}>
       <button
         type="button"
         className="btn btn-primary btn-sm"
@@ -122,7 +121,7 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
 function PrepareReviewMini({ row }: { row: OrderRow }) {
   const { busy, refusal, run } = useReceiptAction(row.receipt);
   return (
-    <Mini title={row.next} body={null} error={refusal}>
+    <Mini title={row.next_step.body} body={null} error={refusal}>
       <button
         type="button"
         className="btn btn-secondary btn-sm"
@@ -141,12 +140,7 @@ function ReplyMini({ row }: { row: OrderRow }) {
   const read = (reading: "happy" | "unhappy") =>
     stopping(() => void run(() => readAs(row.receipt, reading)));
   return (
-    <Mini
-      title={`Is ${buyerName(row.buyer_first_name)} happy?`}
-      body={row.next}
-      quote
-      error={error}
-    >
+    <Mini title={row.next_step.title} body={row.next_step.body} quote error={error}>
       <button
         type="button"
         className="btn btn-primary btn-sm"
@@ -179,10 +173,11 @@ function actionUrl(receipt: number, action: NextAction): string | null {
 
 function ActionMini({ row }: { row: OrderRow }) {
   const [opened, setOpened] = useState(false);
-  const url = row.action ? actionUrl(row.receipt, row.action) : null;
+  const { title, body, primary } = row.next_step;
+  const url = primary ? actionUrl(row.receipt, primary) : null;
   return (
-    <Mini title={row.next} body={row.next_body ?? null}>
-      {row.action && url && (
+    <Mini title={title} body={body}>
+      {primary && url && (
         <button
           type="button"
           className={
@@ -194,22 +189,35 @@ function ActionMini({ row }: { row: OrderRow }) {
           })}
         >
           {opened && <CheckIcon aria-hidden="true" />}
-          {opened ? "Opened" : row.action.label}
+          {opened ? "Opened" : primary.label}
         </button>
       )}
     </Mini>
   );
 }
 
-/** The Next column: a condensed Next card. A due follow-up shows its message and sends from
- * here; a reply the app couldn't read shows what they said; Printify approval opens the order
- * there. A custom order shows its card's title, body and button. */
+/** The Next column: a condensed Next card, by the step the server picked. A due follow-up
+ * shows its message and sends from here; a reply the app couldn't read shows what they said;
+ * Printify approval opens the order there. A custom order shows its card's title, body and
+ * button. */
 export function NextCell({ row }: { row: OrderRow }) {
-  if (row.phase === "custom" || row.action) return <ActionMini row={row} />;
-  const followUp = row.follow_up;
-  if (followUp?.due && followUp.message)
-    return <DueMini row={row} kind={followUp.due} message={followUp.message} />;
-  if (followUp?.reply_action) return <ReplyMini row={row} />;
-  if (followUp?.can_prepare_review_request) return <PrepareReviewMini row={row} />;
-  return <Mini title={row.next} body={null} />;
+  const step = row.next_step;
+  const due = row.follow_up?.due;
+  switch (step.kind) {
+    case "printify_approval":
+    case "custom":
+      return <ActionMini row={row} />;
+    case "due_message":
+      return due ? (
+        <DueMini row={row} kind={due} step={step} />
+      ) : (
+        <Mini title={row.next} body={null} />
+      );
+    case "reply":
+      return <ReplyMini row={row} />;
+    case "review_request":
+      return <PrepareReviewMini row={row} />;
+    default:
+      return <Mini title={row.next} body={null} />;
+  }
 }

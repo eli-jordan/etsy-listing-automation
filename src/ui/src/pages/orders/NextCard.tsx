@@ -81,13 +81,7 @@ export function NextCard({
   phone?: boolean;
 }) {
   const { order } = page.custom;
-  const {
-    title,
-    body,
-    primary,
-    secondary,
-    make_anyway: makeAnyway,
-  } = page.custom.presentation.next;
+  const { title, body, primary, secondary, make_anyway: makeAnyway } = page.next_step;
   // Kept with the card it was opened from, like the hand-off note below.
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
   // The card it was handed over on: a live update to another card drops the note.
@@ -169,12 +163,12 @@ export function NextCard({
       )}
       <AgentSession page={page} />
       <ResumedRuns page={page} run={run} busy={busy} />
-      {page.custom.presentation.next.print_file && (
+      {page.next_step.print_file && (
         <PrintFileFixes
           page={page}
           run={run}
           busy={busy}
-          problems={page.custom.presentation.next.print_file.problems}
+          problems={page.next_step.print_file.problems}
         />
       )}
       {refusal && <ErrorText>{refusal}</ErrorText>}
