@@ -70,8 +70,9 @@ message as drafted when the seller marks it sent.
 **Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
 `etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
 Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pastes and
-sends; nothing more is needed. A phone has no extension to see the send, so the app learns of
-it when the extension next reads the conversation: a seller message with no kind that reads
+sends; nothing more is needed. A phone has no extension to see the send, so the press asks the
+extension to check every minute for the next ten: the order's conversation, or while none is
+known, the inbox's three newest threads. The app learns of the send when the extension reads it: a seller message with no kind that reads
 alike (85%) an unsent follow-up's draft is that follow-up, sent when Etsy shows. **Mark as
 sent** stays for a message sent too differently to recognise. Copying falls back to a
 selection copy because the app on the local network is plain http, where browsers withhold the

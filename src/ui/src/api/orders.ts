@@ -37,6 +37,12 @@ export function orderPath(receipt: number) {
   return { params: { path: { receipt } } };
 }
 
+/** A send the extension can't see (a phone's): it checks the order's conversation every
+ * minute for the next ten. Best effort: a failure leaves it to the hourly check. */
+export function watchSend(receipt: number): Promise<unknown> {
+  return client.POST("/api/orders/{receipt}/send-watch", orderPath(receipt)).catch(() => null);
+}
+
 /** A write's answer on a receipt: the updated page, or nothing (a 204). A refusal (the order's
  * status forbids it, 409; or the request names something it can't take, 422) throws the
  * server's reason. */

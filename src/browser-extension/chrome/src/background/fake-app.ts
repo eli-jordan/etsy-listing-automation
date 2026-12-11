@@ -14,6 +14,7 @@ export function fakeApp(overrides: Partial<AppClient> = {}) {
       throw new Error("unused");
     },
     needsYou: async () => ({ orders: [] }),
+    sendWatch: async () => ({ conversations: [], new_conversation: false }),
     messages: async (body) => {
       calls.push(["messages", body]);
       return {

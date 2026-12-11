@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from etsy_listings.core.application.orders import attachments
 from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
-from etsy_listings.core.application.receipts import panel, reports
+from etsy_listings.core.application.receipts import panel, reports, send_watch
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.panel import Proof
 from etsy_listings.core.application.receipts.reports import SentReport
@@ -37,6 +37,7 @@ from etsy_listings.server.api.schemas import (
     ExtensionOrder,
     ExtensionVersion,
     NeedsYouOrder,
+    SendWatch,
     StaleBuild,
     StaleExtension,
     from_object,
@@ -103,6 +104,13 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
             for shown in waiting
         ]
     )
+
+
+@checked.get("/send-watch")
+def extension_send_watch(request: Request) -> SendWatch:
+    """Polled every minute: what to check after sends the extension couldn't see."""
+    watching = send_watch.watching(app_state.workspace(request), now=utc_now())
+    return from_object(SendWatch, watching)
 
 
 @checked.get("/orders/{receipt}", responses=refusals(_NO_ORDER))

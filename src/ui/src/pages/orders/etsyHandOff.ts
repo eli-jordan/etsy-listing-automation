@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FollowUpKind } from "../../api/followUps";
-import type { NextAction } from "../../api/orders";
+import { watchSend, type NextAction } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { useIsPhone } from "../../phone/usePhone";
 import { etsyConversationUrl, etsyOrderUrl } from "./links";
@@ -135,9 +135,11 @@ export function useEtsyHandOff(
   const [pressed, setPressed] = useState<{ step: string; copied: boolean } | null>(null);
   const done = pressed?.step === step ? pressed : null;
   const press = () => {
-    if (handOff.copies !== null)
+    if (handOff.copies !== null) {
+      // Sent in Etsy's app, where the extension can't see it.
+      void watchSend(sending.receipt);
       void copyText(handOff.copies).then((copied) => setPressed({ step, copied }));
-    else {
+    } else {
       if (handOff.url) window.open(handOff.url, "_blank", "noopener");
       setPressed({ step, copied: false });
     }

@@ -1124,6 +1124,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/send-watch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Send Watch
+     * @description Polled every minute: what to check after sends the extension couldn't see.
+     */
+    get: operations["extension_send_watch_api_extension_send_watch_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/sent": {
     parameters: {
       query?: never;
@@ -2470,6 +2490,27 @@ export interface paths {
      * @description Finish a run that stopped to ask and carried on in its T3 thread, on what it saved.
      */
     post: operations["finish_run_api_orders__receipt__runs__run__finish_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/send-watch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Watch Send
+     * @description A send the extension can't see (a phone's): it checks the order's conversation every
+     *     minute for the next ten.
+     */
+    post: operations["watch_send_api_orders__receipt__send_watch_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -9977,6 +10018,19 @@ export interface components {
       /** Others */
       others: components["schemas"]["MessageKind"][];
     };
+    /**
+     * SendWatch
+     * @description The conversations to check this minute, for sends the extension couldn't see.
+     */
+    SendWatch: {
+      /** Conversations */
+      conversations: number[];
+      /**
+       * New Conversation
+       * @description A watched order has no conversation known yet: check the inbox's newest threads.
+       */
+      new_conversation: boolean;
+    };
     /** Sent */
     Sent: {
       /** Duplicate */
@@ -13417,6 +13471,46 @@ export interface operations {
       };
     };
   };
+  extension_send_watch_api_extension_send_watch_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SendWatch"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   message_sent_api_extension_sent_post: {
     parameters: {
       query?: never;
@@ -16379,6 +16473,44 @@ export interface operations {
       };
       /** @description The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  watch_send_api_orders__receipt__send_watch_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such order */
+      404: {
         headers: {
           [name: string]: unknown;
         };

@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as orders from "../../api/orders";
 import * as clipboard from "../../clipboard";
 import { onPhone } from "../../test/touch";
 import { etsyHandOff, type Sending, useEtsyHandOff } from "./etsyHandOff";
@@ -165,6 +166,7 @@ describe("etsyHandOff", () => {
 describe("useEtsyHandOff", () => {
   it("opens the URL in a new tab, and keeps the note until the step moves on", () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const watch = vi.spyOn(orders, "watchSend").mockResolvedValue(null);
     const { result, rerender } = renderHook(
       ({ step }) => useEtsyHandOff(FOLLOW_UP, { conversation: null, step }),
       { initialProps: { step: "Send Meagan the shipped note" } },
@@ -175,16 +177,18 @@ describe("useEtsyHandOff", () => {
     expect(open).toHaveBeenCalledWith(result.current.handOff.url, "_blank", "noopener");
     expect(result.current.pressed).toBe(true);
     expect(result.current.told).toMatch(/^Opened the order on Etsy/);
+    expect(watch).not.toHaveBeenCalled();
 
     rerender({ step: "Send Meagan the delivered note" });
     expect(result.current.pressed).toBe(false);
     expect(result.current.told).toBe(result.current.handOff.before);
   });
 
-  it("copies the words on a phone and opens nothing itself", async () => {
+  it("copies the words on a phone and has the extension watch for the send", async () => {
     onPhone();
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+    const watch = vi.spyOn(orders, "watchSend").mockResolvedValue(null);
     const { result } = renderHook(() =>
       useEtsyHandOff(FOLLOW_UP, { conversation: CONVERSATION, step: "Send" }),
     );
@@ -192,6 +196,7 @@ describe("useEtsyHandOff", () => {
     await act(async () => result.current.press());
 
     expect(copy).toHaveBeenCalledWith("Hi Meagan,");
+    expect(watch).toHaveBeenCalledWith(RECEIPT);
     expect(open).not.toHaveBeenCalled();
     expect(result.current.told).toMatch(/^Copied\./);
   });

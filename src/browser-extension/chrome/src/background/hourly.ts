@@ -56,6 +56,44 @@ export interface HourlyResult extends Partial<InboxScan> {
 }
 
 export async function runHourly(deps: HourlyDeps): Promise<HourlyResult> {
+  const result = await inInboxTab(deps, (tab, url, first) => check(deps, tab, deps.now(), url, first));
+  if (!result.skipped) await deps.store.set("lastHourly", result);
+  return result;
+}
+
+/** What the app watches after a send the extension couldn't see (a phone's). */
+export interface SendWatch {
+  conversations: number[];
+  new_conversation: boolean;
+}
+
+/** A seller's new thread tops the inbox: a send that starts a conversation lands in these. */
+const NEWEST = 3;
+
+/**
+ * The minute check after a send the extension couldn't see: only the watched conversations,
+ * and while one isn't known, the inbox's newest threads. Null when nothing is watched. The
+ * inbox's first page comes first, for the unread marks to restore.
+ */
+export async function runSendWatch(deps: HourlyDeps, watch: SendWatch): Promise<HourlyResult | null> {
+  if (!watch.conversations.length && !watch.new_conversation) return null;
+  return inInboxTab(deps, async (tab, url, inbox) => {
+    if (!inbox) throw new Error("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
+    const known = new Set(watch.conversations.map(String));
+    const rows = inbox.rows.filter(
+      (row, index) => known.has(row.conversationId) || (watch.new_conversation && index < NEWEST),
+    );
+    const listed = new Set(inbox.rows.map((row) => row.conversationId));
+    const offPage = [...known].filter((id) => !listed.has(id)).map((id) => ({ conversationId: id, unread: false }));
+    return { at: deps.now(), ...(await checkPage(deps, tab, url, [...rows, ...offPage])) };
+  });
+}
+
+/** ``work`` in a background tab on the inbox's first page, one check at a time. */
+async function inInboxTab(
+  deps: HourlyDeps,
+  work: (tab: number, url: string, first: TabResults["inbox"] | null) => Promise<HourlyResult>,
+): Promise<HourlyResult> {
   const { store, tabs } = deps;
   const at = deps.now();
   if (at - ((await store.get<number>("hourlyRunning")) ?? 0) < LOCK_MS) {
@@ -64,17 +102,16 @@ export async function runHourly(deps: HourlyDeps): Promise<HourlyResult> {
   try {
     await deps.ready(); // before any Etsy tab opens, so a check that can't land opens none
   } catch (error) {
-    return finish(store, { at, error: describe(error) });
+    return { at, error: describe(error) };
   }
   await store.set("hourlyRunning", at);
   let tab: number | null = null;
   try {
     const url = deps.inboxUrl ?? ALL_MESSAGES_URL;
     tab = await tabs.open(url + REFRESH_HASH);
-    const first = await deps.next(tab, "inbox");
-    return await finish(store, await check(deps, tab, at, url, first));
+    return await work(tab, url, await deps.next(tab, "inbox"));
   } catch (error) {
-    return finish(store, { at, error: describe(error) });
+    return { at, error: describe(error) };
   } finally {
     if (tab !== null) await tabs.close(tab).catch(() => {});
     await store.set("hourlyRunning", 0);
@@ -158,9 +195,4 @@ async function visit<K extends keyof TabResults>(deps: HourlyDeps, tab: number, 
   const report = deps.next(tab, kind);
   await deps.tabs.go(tab, url);
   return report;
-}
-
-async function finish(store: Store, result: HourlyResult) {
-  await store.set("lastHourly", result);
-  return result;
 }

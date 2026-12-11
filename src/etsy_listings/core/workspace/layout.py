@@ -107,6 +107,9 @@ FOLLOW_UPS_SYNC_FILE = "follow-ups-sync.json"
 listings' images. Its ``read_at`` from before the one intake (ADR-0070) is read once."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
+SEND_WATCH_FILE = "send-watch.json"
+"""Inside :data:`STATE_DIR`: the orders whose conversations the extension checks every minute
+after a send it can't see (a phone's)."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"
 """Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
 out of every snapshot (ADR-0063)."""

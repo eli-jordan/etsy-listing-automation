@@ -21,6 +21,7 @@ type Body<Op> = Op extends { requestBody: { content: { "application/json": infer
 type VersionOp = paths["/api/extension/version"]["get"];
 type OrderOp = paths["/api/extension/orders/{receipt}"]["get"];
 type NeedsYouOp = paths["/api/extension/needs-you"]["get"];
+type SendWatchOp = paths["/api/extension/send-watch"]["get"];
 type MessagesOp = paths["/api/extension/messages"]["post"];
 type SentOp = paths["/api/extension/sent"]["post"];
 type HealthOp = paths["/api/extension/health"]["post"];
@@ -69,6 +70,8 @@ export interface AppClient {
   order(receipt: number, message?: OrderQuery["message"]): Promise<Ok<OrderOp>>;
   /** The orders waiting on the seller, for the popup. */
   needsYou(): Promise<Ok<NeedsYouOp>>;
+  /** What to check this minute after sends the extension couldn't see (a phone's). */
+  sendWatch(): Promise<Ok<SendWatchOp>>;
   messages(body: Body<MessagesOp>): Promise<Ok<MessagesOp>>;
   sent(body: Body<SentOp>): Promise<Ok<SentOp>>;
   health(body: Body<HealthOp>): Promise<Ok<HealthOp>>;
@@ -117,6 +120,7 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
           (message ? `?message=${message}` : ""),
       ),
     needsYou: () => call(route("/api/extension/needs-you")),
+    sendWatch: () => call(route("/api/extension/send-watch")),
     messages: (body) => post(route("/api/extension/messages"), body),
     sent: (body) => post(route("/api/extension/sent"), body),
     health: (body) => post(route("/api/extension/health"), body),
