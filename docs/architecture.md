@@ -1218,7 +1218,8 @@ plain snapshot update, locked once approved and while blocked. The queue's
 minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
 `sse.event_stream` over the events log, polled five times a second; a frame's
 id is the event's place in the log, so `Last-Event-ID` replays the rest, and
-the stream ends once the order is closed or cancelled. Each version
+the stream ends once the order is cancelled (`transitions.finished`; a delivered
+custom order's carries on with its follow-up). Each version
 `add-version` saves and each `log` line is also an `app` event with `run` and
 `step`, so a run's progress reaches the page while it works.
 `GET /api/files/orders/{receipt}/{path}` (with `?thumbnail=1` for the small one) serves

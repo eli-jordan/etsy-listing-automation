@@ -20,6 +20,7 @@ from etsy_listings.core.orders import (
     BlockedReason,
     CustomPart,
     Deadlines,
+    Order,
     OrderNotFoundError,
     OrderStore,
     Parcel,
@@ -504,3 +505,47 @@ def test_cancelling_records_whether_printify_may_hold_an_order_to_cancel(
 def test_a_transition_on_a_missing_order_is_refused(store: OrderStore) -> None:
     with pytest.raises(OrderNotFoundError):
         transitions.run_finished(store, RECEIPT, at=NOW)
+
+
+QUESTIONS: dict[str, tuple[Callable[[CustomPart], bool], frozenset[Status]]] = {
+    "after_shipping": (transitions.after_shipping, frozenset({"shipped", "closed"})),
+    "awaiting_photo": (transitions.awaiting_photo, frozenset({"needs_photo"})),
+    "extra_revision_waiting": (
+        transitions.extra_revision_waiting,
+        frozenset({"extra_revision_requested"}),
+    ),
+    "edit_due": (transitions.edit_due, frozenset({"changes_requested"})),
+    "was_cancelled": (transitions.was_cancelled, frozenset({"cancelled"})),
+    "part_ended": (transitions.part_ended, frozenset({"closed", "cancelled"})),
+}
+"""Each lifecycle question the table answers, and the statuses it answers yes for."""
+
+
+@pytest.mark.parametrize("status", STATUSES)
+@pytest.mark.parametrize("question", QUESTIONS)
+def test_each_lifecycle_question_says_yes_only_for_its_statuses(
+    question: str, status: Status
+) -> None:
+    ask, yes = QUESTIONS[question]
+
+    assert ask(_order(status)) is (status in yes)
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_a_custom_order_is_finished_only_once_cancelled(status: Status) -> None:
+    """A delivered custom order is not finished: its follow-up carries on."""
+    fields = ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED)
+    order = Order(**dict(fields), custom=_order(status))
+
+    assert transitions.finished(order) is (status == "cancelled")
+
+
+@pytest.mark.parametrize(
+    ("cancelled_at", "finished"), [(None, False), (NOW, True)], ids=["open", "cancelled"]
+)
+def test_a_regular_order_is_finished_once_cancelled_on_etsy(
+    cancelled_at: datetime | None, *, finished: bool
+) -> None:
+    order = Order(receipt=RECEIPT, ordered_at=ORDERED, delivered_at=NOW, cancelled_at=cancelled_at)
+
+    assert transitions.finished(order) is finished

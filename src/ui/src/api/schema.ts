@@ -2187,8 +2187,8 @@ export interface paths {
     /**
      * Stream Events
      * @description ``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
-     *     as it is appended (status changes, agent runs, messages), until the order is closed or
-     *     cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
+     *     as it is appended (status changes, agent runs, messages), until the order is cancelled
+     *     (technical design, *UI › Live updates*). A regular order's log holds its facts,
      *     so its page hears them too (ADR-0070).
      */
     get: operations["stream_events_api_orders__receipt__events_get"];

@@ -305,7 +305,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
-        if record.job == "session" and order.status == "needs_photo":
+        if record.job == "session" and transitions.awaiting_photo(order):
             # A design the seller had made on the buyer's photo overrides the photo check.
             store.append(receipt, new_event(AppNote(run=run, note=PHOTO_ACCEPTED), at))
             order = transitions.photo_accepted(store, receipt, at=at)
@@ -477,7 +477,7 @@ def _session_photo_check(
     at: datetime,
 ) -> PhotoCheckSaved:
     order = store.require_custom(record.order_receipt)
-    if order.status != "needs_photo":
+    if not transitions.awaiting_photo(order):
         raise ConflictError(
             f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
             f"{record.id} saves a photo check only for an order that needs a photo"
@@ -561,7 +561,7 @@ def request_edit(
         record = _session(store, run, at)
         receipt = record.order_receipt
         notes = notes.strip()
-        if not notes and store.require_custom(receipt).status == "extra_revision_requested":
+        if not notes and transitions.extra_revision_waiting(store.require_custom(receipt)):
             return seller_actions.make_extra_revision(store, receipt, at=at)
         return design_runs.request_run(workspace, receipt, job="edit", notes=notes, at=at)
 
