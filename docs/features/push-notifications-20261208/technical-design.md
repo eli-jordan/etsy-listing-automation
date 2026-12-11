@@ -260,7 +260,10 @@ secure. It does three things, from the POC's `sw.js`:
   focus an open window and `postMessage({ open: path })`, or `openWindow(path)`.
 - `install`/`activate`: `skipWaiting` and `clients.claim`.
 
-The app listens for `{ open }` messages in the shell and calls react-router's `navigate`.
+The app starts listening for `{ open }` messages in `main.tsx`, before the first render, and the
+shell calls react-router's `navigate`. A tap that launches or wakes the app posts as the page
+loads, before the shell mounts, and the browser drops a message nobody is listening for; the
+early listener holds that path until the shell mounts.
 
 ### Push module
 

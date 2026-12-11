@@ -13,6 +13,7 @@ import { fakeListings } from "../test/listings";
 import { refusal } from "../test/api";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
+import { listenForPushOpens } from "../push/useOpenFromPush";
 import { type FakePush, installPush } from "../test/push";
 import { onPhone } from "../test/touch";
 import { AppShell } from "./AppShell";
@@ -284,16 +285,29 @@ describe("AppShell backup warning", () => {
 
 describe("push in the shell", () => {
   let push: FakePush | null = null;
+  let stopListening: () => void = () => undefined;
   afterEach(() => {
+    stopListening();
     push?.uninstall();
     push = null;
   });
 
   it("goes where a tapped notification opens, posted by the service worker", async () => {
     push = installPush({ permission: "granted", subscribed: true });
+    stopListening = listenForPushOpens();
     renderAt("/");
     await screen.findByText("dashboard content");
     act(() => push?.message({ open: "/orders/4270000101" }));
+    expect(await screen.findByText("orders content")).toBeInTheDocument();
+  });
+
+  it("goes there when the tap's message lands before the shell has mounted", async () => {
+    // A tap that launches or wakes the app: the worker posts as soon as the page loads, before
+    // React has rendered the shell.
+    push = installPush({ permission: "granted", subscribed: true });
+    stopListening = listenForPushOpens();
+    push.message({ open: "/orders/4270000101" });
+    renderAt("/");
     expect(await screen.findByText("orders content")).toBeInTheDocument();
   });
 
