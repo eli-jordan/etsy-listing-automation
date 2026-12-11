@@ -31,7 +31,7 @@ from typing import Final
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.application.orders import design_sessions, samples
+from etsy_listings.core.application.orders import design_sessions, run_outcome, samples
 from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
@@ -44,7 +44,7 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
-from etsy_listings.core.orders.model import CustomPart, Status, new_event
+from etsy_listings.core.orders.model import CustomPart, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
     BRIEF_FILE,
@@ -74,20 +74,12 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import RunJob as DesignJob
 from etsy_listings.core.orders.transitions import TransitionRefusedError
-from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.locks import keyed_lock
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-_JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
-"""An order in one of these with no run in hand gets this job."""
-_RUNS_IN: Final[dict[RunJob, Status]] = {
-    "photo-check": "photo_check",
-    "generate": "generating",
-    "edit": "generating",
-}
 _STOPPED: Final[frozenset[RunState]] = frozenset({"failed", "timed_out"})
 """Ended runs that block their order until the seller's Retry now."""
 _ENDED: Final[dict[str, RunState]] = {
@@ -174,7 +166,7 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
         order = transitions.retried(store, receipt, at=at)
         runs = order_runs(workspace, receipt)
         last = runs[-1] if runs else None
-        if last is None or _RUNS_IN.get(last.job) != order.status:
+        if last is None or not transitions.in_run_step(order, last.job):
             return order
         if last.state == "blocked":
             save_run(workspace, last.model_copy(update={"state": "queued", "ended_at": None}))
@@ -222,20 +214,6 @@ def request_print_file(workspace: Workspace, receipt: int, *, at: datetime) -> R
         detail = order.blocked_reason.detail if order.blocked_reason else ""
         words = _PRINT_FILE_JOB.format(version=order.current_version, detail=detail)
         return _queue_run(store, receipt, job="print-file", notes="", at=at, words=words)
-
-
-def _wanted(record: RunRecord, order: CustomPart) -> bool:
-    """Whether the run's job is still wanted. A run whose first version moved its order on to
-    ``awaiting_review`` carries on; a ``print-file`` job, once sent, is left to finish. A
-    ``classify`` run left from before reading turns is the reading job's to take over."""
-    if record.job == "classify":
-        return True
-    if record.job == "print-file":
-        return record.state != "queued" or transitions.blocked_on(order) == "print_file"
-    step = _RUNS_IN.get(record.job)
-    if step is None:
-        return True
-    return step == order.status or (bool(record.versions) and order.status == "awaiting_review")
 
 
 def _brief(record: RunRecord, words: str = "") -> str:
@@ -404,7 +382,7 @@ class DesignRuns:
             order = self._store.load_custom(order.receipt) or order
             runs = order_runs(self._workspace, order.receipt)
             tended = [self._tended(record, order) for record in runs]
-            job = _JOB_FOR.get(order.status)
+            job = transitions.run_due(order)
             # A run still watched here is in hand even once its end is on disk: its order's
             # transition comes just after.
             in_hand = any(
@@ -419,7 +397,7 @@ class DesignRuns:
         """A run a previous server left ``running`` before its turn was sent is queued again;
         one whose order moved on is dropped, or its watch stopped when it is watched here."""
         mine = self._running.get(record.id)
-        wanted = _wanted(record, order)
+        wanted = run_outcome.wanted(record, order)
         if mine is not None:
             if not wanted:
                 mine.cancel.set()
@@ -742,6 +720,7 @@ def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunReco
         record = update_run(workspace, run, ask)
         result = ThreadRun("asking", output={"summary": question})
         store.append(record.order_receipt, new_event(_agent_run(record, result), at))
+        run_outcome.run_ended(store, record, result, at)
         return record
 
 
@@ -799,69 +778,25 @@ def _end_run(
         ended = ended_now[-1]
         if result.outcome != "not_running":
             store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
-        try:
-            _apply(store, ended, result, at)
-        except TransitionRefusedError as refused:
-            logger.info("design run %s ended after its order moved on: %s", record.id, refused)
-
-
-def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    receipt = record.order_receipt
-    if record.job in ("classify", "print-file"):
-        # A classify run left from before reading turns moves nothing: the reading job reads
-        # its messages. The order stays blocked on its print file until a supplied one passes.
-        return  # the order stays blocked on its print file until a supplied one passes
-    if result.outcome == "completed":
-        _apply_completed(store, record, result, at)
-    elif result.outcome == "not_running":
-        detail = result.error or "T3 Code isn't running."
-        transitions.blocked(store, receipt, cause="t3_not_running", detail=detail, at=at)
-    elif result.outcome in ("failed", "timed_out"):
-        # Left in its step, the order would get a new run at every tick: a failed run
-        # waits for the seller's Retry now instead (ADR-0065 retries only T3 being down).
-        detail = result.error or "The design run failed."
-        transitions.blocked(store, receipt, cause="run_failed", detail=detail, at=at)
-
-
-def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    receipt = record.order_receipt
-    if record.job == "photo-check":
-        _apply_photo_check(store, record, result, at)
-    elif not record.versions:
-        transitions.blocked(store, receipt, cause="run_failed", detail=_NO_VERSIONS, at=at)
-    else:
-        transitions.run_finished(store, receipt, at=at, current=record.versions[0])
-
-
-_NO_VERSIONS: Final = "The design run ended without saving a version."
-_NO_CROP: Final = (
-    "The photo check passed the photo but saved no crop of it, so the design runs would have "
-    "nothing to work from."
-)
-
-
-def _apply_photo_check(
-    store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime
-) -> None:
-    """What ``design photo-crop`` saved wins over the output's copy (plan PR 8b). A photo the
-    check passed needs its crop: the generate run works from it."""
-    receipt = record.order_receipt
-    problem = record.photo_problem or output_text(result.output, "photo_problem")
-    crop = store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
-    if problem is None and not (record.crop_saved and crop.is_file()):
-        transitions.blocked(store, receipt, cause="run_failed", detail=_NO_CROP, at=at)
-        return
-    transitions.photo_checked(store, receipt, problem=problem, at=at)
+        run_outcome.run_ended(store, ended, result, at)
 
 
 @dataclass(frozen=True)
-class QueuedReplyRuns:
-    """A buyer reply's edit run, through this queue: the ``design_runs`` job starts it."""
+class QueuedRuns:
+    """The runs a buyer reply or an accepted photo asks for, through this queue: the
+    ``design_runs`` job starts them."""
 
     workspace: Workspace
 
     def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
         request_run(self.workspace, receipt, job="edit", notes=notes, at=at)
+
+    def generate(self, receipt: int, *, notes: str, at: datetime) -> None:
+        """The generate run for an order the seller moved on to generating; under the
+        order's lock, which the caller may already hold."""
+        store = OrderStore(self.workspace)
+        with store.lock(receipt):
+            _queue_run(store, receipt, job="generate", notes=notes, at=at)
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:

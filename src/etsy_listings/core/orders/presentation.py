@@ -79,7 +79,6 @@ _NEEDS_YOU: Final[frozenset[Status]] = frozenset(
         "blocked",
     }
 )
-_DONE: Final[frozenset[Status]] = frozenset({"shipped", "closed", "cancelled"})
 
 Tone = Literal["accent", "ok", "warn", "error", "neutral", "busy"]
 """The status tag's colour: the seller's turn, done, a warning, an error, waiting, working."""
@@ -205,7 +204,7 @@ def present(
     return Presentation(
         label=_label(order),
         tone=_TONE[order.status],
-        group=_group(order.status),
+        group=_group(order),
         stage=stage,
         stage_warning=order.status in ("needs_photo", "blocked"),
         next=card,
@@ -301,10 +300,11 @@ def _label(order: CustomPart) -> str:
     return _LABEL[order.status]
 
 
-def _group(status: Status) -> Group:
-    if status in _NEEDS_YOU:
+def _group(order: CustomPart) -> Group:
+    if order.status in _NEEDS_YOU:
         return "needs_you"
-    return "done" if status in _DONE else "waiting"
+    done = transitions.after_shipping(order) or transitions.was_cancelled(order)
+    return "done" if done else "waiting"
 
 
 def _checking_card(_order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:

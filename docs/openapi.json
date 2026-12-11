@@ -24069,7 +24069,7 @@
     },
     "/api/orders/{receipt}/events": {
       "get": {
-        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is closed or\ncancelled (technical design, *UI \u203a Live updates*). A regular order's log holds its facts,\nso its page hears them too (ADR-0070).",
+        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is cancelled\n(technical design, *UI \u203a Live updates*). A regular order's log holds its facts,\nso its page hears them too (ADR-0070).",
         "operationId": "stream_events_api_orders__receipt__events_get",
         "parameters": [
           {

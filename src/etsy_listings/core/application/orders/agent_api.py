@@ -4,8 +4,8 @@ ADR-0065, P7).
 
 The agent reads the order folder directly but writes only through these, so the
 server stays the only writer. Nothing here changes status, sends a message or
-touches Printify: a run's end moves the order, through the transition table, as does
-a run's first version on an order waiting on its first proof. A run takes writes while
+touches Printify: each write tells ``run_outcome`` what the run did, and it moves the
+order through the transition table. A run takes writes while
 it runs, after it stopped to ask (the seller answers in the thread and the agent
 carries on there), and while it is an open seller session. Each saved version
 and log line is also an ``app`` event with ``run`` and ``step``, so the order's
@@ -26,15 +26,11 @@ from pydantic import BaseModel, JsonValue
 from etsy_listings.core.application.orders import (
     design_runs,
     design_sessions,
+    run_outcome,
     samples,
     seller_actions,
 )
 from etsy_listings.core.application.orders.design_runs import TurnEnd
-from etsy_listings.core.application.orders.fulfilment import (
-    recheck_supplied,
-    save_supplied_print_file,
-    supply_print_file,
-)
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
@@ -101,9 +97,6 @@ def sample_not_named(run: str, *, samples_run: bool) -> RefusedError:
 
 def not_a_design_run(record: RunRecord) -> ConflictError:
     return ConflictError(f"design run {record.id} is a {record.job} run: it makes no designs")
-
-
-PHOTO_ACCEPTED: Final = "The seller accepted the buyer's photo in a seller session."
 
 
 class BlankLogLineError(RefusedError):
@@ -305,15 +298,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
-        if record.job == "session" and order.status == "needs_photo":
-            # A design the seller had made on the buyer's photo overrides the photo check.
-            store.append(receipt, new_event(AppNote(run=run, note=PHOTO_ACCEPTED), at))
-            order = transitions.photo_accepted(store, receipt, at=at)
-            transitions.run_finished(store, receipt, at=at, current=version.id)
-        elif not record.versions and order.status == "generating":
-            # The run's first version is the proof the order waits on: Proof ready now, as a
-            # generate run's end did; the run carries on.
-            transitions.run_finished(store, receipt, at=at, current=version.id)
+        run_outcome.version_saved(store, record, version.id, at=at)
         return version
 
 
@@ -402,32 +387,8 @@ def print_file(
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _supplying(store, run, at)
-        order = store.require_custom(receipt)
-        if record.job == "session" and transitions.blocked_on(order) == "print_file":
-            supply_print_file(workspace, receipt, image, at=at)
-            path = (
-                workspace.order_dir(receipt)
-                / layout.ORDER_PRINT_DIR
-                / layout.ORDER_SUPPLIED_PRINT_FILE
-            )
-            return PrintFileSaved(path=str(path), problems=problems)
-        version = _printed_version(record, order)
-        path = save_supplied_print_file(workspace, receipt, image, version)
-        note = f"The design agent supplied the print file for {version}."
-        store.append(receipt, new_event(AppNote(run=run, note=note, problems=[*problems]), at))
-        if record.job == "print-file":
-            recheck_supplied(workspace, receipt, at=at)
+        path = run_outcome.print_file_supplied(workspace, record, image, problems, at=at)
         return PrintFileSaved(path=str(path), problems=problems)
-
-
-def _printed_version(record: RunRecord, order: CustomPart) -> str:
-    if record.job == "print-file" and order.current_version is not None:
-        return order.current_version
-    if not order.versions:
-        raise ConflictError(
-            f"design run {record.id}: the order has no version for a print file to print"
-        )
-    return order.versions[-1].id
 
 
 def photo_crop(
@@ -439,9 +400,8 @@ def photo_crop(
     at: datetime | None = None,
 ) -> PhotoCheckSaved:
     """The photo check's crop to the subject, or the sentence it fails on, or both. A photo
-    check's end applies them through ``transitions.photo_checked``, and this changes no status.
-    A seller session has no end: on an order that needs a photo, its crop alone accepts the
-    photo and queues the generate run, and its problem rewrites what the photo request quotes."""
+    check's end applies them. A seller session has no end: ``run_outcome`` applies its check
+    at once, on an order that needs a photo."""
     at = at or datetime.now(UTC)
     problem = (problem or "").strip() or None
     if image is None and problem is None:
@@ -476,22 +436,14 @@ def _session_photo_check(
     problem: str | None,
     at: datetime,
 ) -> PhotoCheckSaved:
-    order = store.require_custom(record.order_receipt)
-    if order.status != "needs_photo":
+    if not transitions.awaiting_photo(store.require_custom(record.order_receipt)):
         raise ConflictError(
-            f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
+            f"order {record.order_receipt} is not waiting for a photo: seller session "
             f"{record.id} saves a photo check only for an order that needs a photo"
         )
-    crop = _save_crop(store.workspace, order.receipt, image)
-    if problem is not None:
-        store.update_custom(
-            order.receipt, lambda o: o.model_copy(update={"photo_problem": problem})
-        )
-    else:
-        store.append(order.receipt, new_event(AppNote(run=record.id, note=PHOTO_ACCEPTED), at))
-        design_runs.request_run(
-            store.workspace, order.receipt, job="generate", notes=PHOTO_ACCEPTED, at=at
-        )
+    crop = _save_crop(store.workspace, record.order_receipt, image)
+    runs = design_runs.QueuedRuns(store.workspace)
+    run_outcome.session_photo_checked(store, record, problem=problem, runs=runs, at=at)
     return PhotoCheckSaved(crop=None if crop is None else str(crop), problem=problem)
 
 
@@ -561,7 +513,7 @@ def request_edit(
         record = _session(store, run, at)
         receipt = record.order_receipt
         notes = notes.strip()
-        if not notes and store.require_custom(receipt).status == "extra_revision_requested":
+        if not notes and transitions.extra_revision_waiting(store.require_custom(receipt)):
             return seller_actions.make_extra_revision(store, receipt, at=at)
         return design_runs.request_run(workspace, receipt, job="edit", notes=notes, at=at)
 
