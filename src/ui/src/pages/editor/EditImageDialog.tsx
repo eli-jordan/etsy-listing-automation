@@ -53,7 +53,7 @@ export function EditImageDialog({
         <LockSimpleIcon aria-hidden="true" />
         Image {index + 1} · {mediaLabel(entry)}
       </span>
-      <div className="grid min-h-0 grid-cols-[260px_minmax(0,1fr)_360px] gap-3 phone:grid-cols-[minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[260px_minmax(0,1fr)_360px] grid-rows-[minmax(0,1fr)] gap-3 phone:grid-cols-[minmax(0,1fr)] phone:grid-rows-none phone:overflow-y-auto">
         <div className={PANE} role="listbox" aria-label="Layers">
           <div className="flex items-center px-[2px] pb-[4px]">
             <span className="eyebrow">Layers</span>
@@ -77,7 +77,7 @@ export function EditImageDialog({
           </div>
         </div>
 
-        <div className="flex items-center justify-center rounded-md bg-neutral-100 p-2 [&_img]:w-full [&_img]:max-w-[600px] [&_img]:rounded-sm">
+        <div className="flex min-h-0 items-center justify-center rounded-md bg-neutral-100 p-2 [&_img]:max-h-full [&_img]:max-w-full [&_img]:rounded-sm [&_img]:object-contain">
           {/* No `key`: the browser keeps the last picture until the next one has loaded. */}
           <img src={picture(draft)} alt={`Preview of image ${index + 1}`} />
         </div>
