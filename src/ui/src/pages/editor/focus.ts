@@ -25,13 +25,19 @@ import type {
  * not taken yet.
  */
 
-/** A template's `null` colour is its fixed scene, as every `multiple`/`single` template's is. */
-export type Focus =
-  | { kind: "template"; template: string; colour: string | null }
-  | { kind: "file"; asset: MediaFileSummary };
+/** A template's `null` colour is its fixed scene, as every `multiple`/`single` template's is.
+ * `id` names the reel entry clicked, since two entries can share a template and colour and only
+ * one may carry overlays; the locator, pointing at a template, leaves it out. */
+export interface TemplateFocus {
+  kind: "template";
+  template: string;
+  colour: string | null;
+  id?: string;
+}
 
-export type FocusRef =
-  { kind: "template"; template: string; colour: string | null } | { kind: "file"; ref: string };
+export type Focus = TemplateFocus | { kind: "file"; asset: MediaFileSummary };
+
+export type FocusRef = TemplateFocus | { kind: "file"; ref: string };
 
 export function focusRef(focus: Focus): FocusRef {
   return focus.kind === "file" ? { kind: "file", ref: focus.asset.ref } : focus;
@@ -44,7 +50,8 @@ export function isFocusRef(value: unknown): value is FocusRef {
   return (
     ref.kind === "template" &&
     typeof ref.template === "string" &&
-    (ref.colour === null || typeof ref.colour === "string")
+    (ref.colour === null || typeof ref.colour === "string") &&
+    (ref.id === undefined || typeof ref.id === "string")
   );
 }
 
@@ -118,13 +125,13 @@ export function viewFocus(
     };
   }
   const summary = templates.find((t) => t.name === focus.template);
+  const matches = (entry: MediaEntry) =>
+    isMockup(entry) && entry.template === focus.template && (entry.colour ?? null) === focus.colour;
+  const named = detail.media.findIndex(
+    (entry) => matches(entry) && isMockup(entry) && entry.id === focus.id,
+  );
   const reelIndex = found(
-    detail.media.findIndex(
-      (entry) =>
-        isMockup(entry) &&
-        entry.template === focus.template &&
-        (entry.colour ?? null) === focus.colour,
-    ),
+    focus.id !== undefined && named >= 0 ? named : detail.media.findIndex(matches),
   );
   return {
     title: mediaLabel({ template: focus.template, colour: focus.colour }),

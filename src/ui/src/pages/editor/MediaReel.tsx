@@ -74,7 +74,12 @@ export function MediaReel({
 
   function focusFor(entry: MediaEntry) {
     if (isMockup(entry)) {
-      onFocus({ kind: "template", template: entry.template, colour: entry.colour ?? null });
+      const { template, colour = null, id } = entry;
+      onFocus(
+        id === undefined
+          ? { kind: "template", template, colour }
+          : { kind: "template", template, colour, id },
+      );
       return;
     }
     const ref = fileRef(entry);
