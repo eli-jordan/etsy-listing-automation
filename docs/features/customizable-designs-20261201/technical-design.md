@@ -559,7 +559,8 @@ many turns as it needs:
 **First proof.** Any run's first version, a session's included, moves an order
 waiting in `generating` to `awaiting_review` (Proof ready) at once, through
 `run_finished`, with that version current, as a generate run's end did. The run
-carries on; its own end then leaves the status as it is.
+carries on; its own end then leaves the status as it is (`run_outcome.py` makes
+both moves).
 
 `core/application/orders/design_runs.py` owns the queue: runs wait in
 `queued`, start when fewer than `max_concurrent` are running, and each running

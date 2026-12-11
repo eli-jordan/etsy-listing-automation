@@ -5,20 +5,18 @@ conversation, loaded with them."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Literal
 
 from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order, Status
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 Phase = Literal["custom", "follow_ups"]
 """Which record a receipt is shown and acted on by: its custom order, or its follow-up."""
-
-_AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
-"""A custom order in one of these hands the receipt to its follow-up."""
 
 
 @dataclass(frozen=True)
@@ -47,7 +45,7 @@ class Receipt:
     @property
     def phase(self) -> Phase:
         """The follow-up's for a regular order and once the custom part has shipped."""
-        if self.order is None or self.order.status in _AFTER_SHIPPING:
+        if self.order is None or transitions.after_shipping(self.order):
             return "follow_ups"
         return "custom"
 
