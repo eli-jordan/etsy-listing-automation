@@ -37,6 +37,7 @@ SCOPES: tuple[str, ...] = (
     "shops_w",
     "transactions_r",
     "transactions_w",
+    "email_r",
 )
 """The smallest set covering listings and custom orders (ADR-0026, amended by
 ADR-0064). `shops_w` lets the editor create a shop section inline and the app
@@ -44,7 +45,9 @@ create the one processing profile custom listings use; it does not broaden the
 tool into managing shipping profiles. `transactions_r` reads receipts and
 `transactions_w` posts their tracking. `listings_w` covers image upload and
 delete; `listings_d` deletes a custom listing, which has no Printify product
-whose deletion would take its Etsy listing with it (ADR-0064). Changing this
+whose deletion would take its Etsy listing with it (ADR-0064). `email_r` reads
+the first name on a buyer's account, so a gift's messages greet the buyer and
+not the ship-to recipient; the app never reads the email. Changing this
 forces every user through the browser again, so it is a decision rather than a
 default. A token granted fewer keeps loading: only the call that
 needs a missing scope fails."""

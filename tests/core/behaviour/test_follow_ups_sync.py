@@ -146,6 +146,61 @@ def test_a_paid_order_is_followed_up(
     assert (state.synced_at, state.error) == (NOW, None)
 
 
+def test_messages_greet_the_buyer_by_their_etsy_account_name_not_the_ship_to_name(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_user(900, first_name="Judy")
+    receipts.seed_receipt(ETSY_SHOP, _receipt(name="Monica Gift-Recipient"))
+
+    _sync(workspace, receipts, sources, now=NOW)
+    _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
+
+    assert FollowUps(workspace).require(RECEIPT).buyer_first_name == "Judy"
+    assert receipts.users_asked == [900]
+
+
+def test_an_account_without_a_name_keeps_the_ship_to_name_and_is_not_asked_again(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+
+    _sync(workspace, receipts, sources, now=NOW)
+    _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
+
+    assert FollowUps(workspace).require(RECEIPT).buyer_first_name == "Sam"
+    assert receipts.users_asked == [900]
+
+
+def test_a_refused_name_lookup_keeps_the_ship_to_name_and_is_tried_next_sync(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_user(900, first_name="Judy")
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    receipts.refuse_users = True
+
+    state = _sync(workspace, receipts, sources, now=NOW)
+
+    assert FollowUps(workspace).require(RECEIPT).buyer_first_name == "Sam"
+    assert state.error is None
+    receipts.refuse_users = False
+    _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
+    assert FollowUps(workspace).require(RECEIPT).buyer_first_name == "Judy"
+
+
+def test_an_order_taken_in_before_names_were_looked_up_is_renamed_without_its_receipt_changing(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    receipts.refuse_users = True
+    _sync(workspace, receipts, sources, now=NOW)
+    receipts.refuse_users = False
+    receipts.seed_user(900, first_name="Judy")
+
+    _sync(workspace, receipts, sources, now=NOW + timedelta(days=3))
+
+    assert FollowUps(workspace).require(RECEIPT).buyer_first_name == "Judy"
+
+
 def test_items_carry_the_buyers_choices_their_listing_and_the_ship_by_date(
     workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
 ) -> None:

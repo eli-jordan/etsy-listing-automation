@@ -13,6 +13,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Final, Literal
 
@@ -29,6 +30,8 @@ from etsy_listings.core.clients.etsy.receipts import (
     Transaction,
     TransactionVariation,
 )
+from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations.model import CHECKOUT_NOTE, Message
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.engine.stages.etsy_personalization import (
@@ -39,7 +42,14 @@ from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import OrderPlaced, Warned
-from etsy_listings.core.orders.model import CustomPart, Event, ReceiptFields, Variant, new_event
+from etsy_listings.core.orders.model import (
+    CustomPart,
+    Event,
+    Order,
+    ReceiptFields,
+    Variant,
+    new_event,
+)
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
@@ -187,8 +197,30 @@ def _take_in_receipts(
             # Without Etsy's change time, hold the watermark where this run read from.
             failed.append(receipt.updated_timestamp or since + _OVERLAP)
     watermark.advance(started, failed)
+    _name_buyers(intake.store, etsy)
     result = IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
     return result, intake.errors
+
+
+def _name_buyers(store: OrderStore, etsy: EtsyReceiptClient) -> None:
+    """Greet the buyer, not a gift's recipient: each order not yet looked up takes the first
+    name on the buyer's Etsy account, keeping the receipt's ship-to name when the account has
+    none. A refusal (a token without ``email_r``) keeps the ship-to name and stops the pass;
+    the next sync tries again."""
+    for order in store.all():
+        if order.buyer_name_looked_up or order.buyer_user_id is None:
+            continue
+        try:
+            name = etsy.buyer_first_name(order.buyer_user_id)
+        except (EtsyApiError, EtsyAuthError):
+            logger.warning("Etsy refused the buyer's name; messages keep the ship-to name")
+            return
+        store.update(order.receipt, partial(_named, name=name))
+
+
+def _named(order: Order, *, name: str | None) -> Order:
+    update = {"buyer_name_looked_up": True, "buyer_first_name": name or order.buyer_first_name}
+    return order.model_copy(update=update)
 
 
 @dataclass(frozen=True)
