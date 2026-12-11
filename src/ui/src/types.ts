@@ -74,7 +74,10 @@ export type EtsySectionSummary = components["schemas"]["EtsySectionSummary"];
 export type EtsySectionsResponse = components["schemas"]["EtsySectionsResponse"];
 /** A mockup in a listing's or a listing template's `media:`. The UI never makes an id: a
  * mockup it adds gets one when the listing is saved, and edits carry it through. */
-export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & { id?: string };
+export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & {
+  id?: string;
+  overlays?: components["schemas"]["Polaroid"][];
+};
 export type FileMediaEntry = components["schemas"]["FileMediaEntry"];
 export type MediaEntry = TemplateMediaEntry | FileMediaEntry | string;
 
