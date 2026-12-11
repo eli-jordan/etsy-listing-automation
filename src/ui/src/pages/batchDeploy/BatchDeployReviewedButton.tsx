@@ -84,16 +84,3 @@ export function BatchDeployButton({
     </button>
   );
 }
-
-export function BatchDeployReviewedButton(props: {
-  batchId: string;
-  deployable: number;
-  onError: (message: string) => void;
-}) {
-  return (
-    <>
-      <BatchRunStatus batchId={props.batchId} />
-      <BatchDeployButton {...props} />
-    </>
-  );
-}

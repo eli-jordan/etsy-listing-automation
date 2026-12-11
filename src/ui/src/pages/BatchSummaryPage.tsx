@@ -36,7 +36,7 @@ import {
   kindOf,
   rowThumbnail,
 } from "./batches/rowKinds";
-import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
+import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
 import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
@@ -367,7 +367,8 @@ export function BatchSummaryPage() {
               </strong>{" "}
               reviewed
             </Count>
-            <BatchDeployReviewedButton
+            <BatchRunStatus batchId={id} />
+            <BatchDeployButton
               batchId={id}
               deployable={rows.filter((row) => row.deployable).length}
               onError={setError}
