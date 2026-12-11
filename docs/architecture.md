@@ -1621,6 +1621,21 @@ later. Each traces to a decision.
 - **Rendering is driven purely by `media`.** A scene renders only if some
   `media` entry references it — `listing.colors` drives which Printify
   variants sell, not which photos get rendered.
+- **An overlaid entry is one more work on top of its scene.** A custom
+  listing's scene is `(template, colour, sample)`, keyed by the sample so two
+  entries on one template and colour can print different proofs. An entry with
+  `overlays` adds an `OverlayWork`: its scene, the overlays and each overlay's
+  image as `resolve_overlay_image` found it. Its hash folds in the scene's hash,
+  the overlays, the image hashes and `OVERLAY_REVISION`, so a new photo, proof
+  or base scene makes only the images that show it stale. Overlay works go
+  through the same `_input_hash`, `snapshot`, `preview` and `apply` loops as
+  scene works and draw with `core/overlays.apply_overlays`. `entry_image` is the
+  one answer to which file an entry uploads: the overlay output when it has
+  overlays, the scene's render otherwise. The scene preview with `entry` draws
+  the same composite, and the editor's Polaroid images come from samples or
+  the media library, or are uploaded to `common-media/` (`POST
+  /api/common-media`, which refuses a taken name with a 409 unless told to
+  overwrite).
 - **A template is exactly one of three kinds — never a mix.** `kind:
   colour-matrix | multiple | single`, a discriminated union (`ADR-0014`). **No
   garment-profile-level registry of listing templates** — a template lives
