@@ -335,7 +335,7 @@ def _reordering_media_and_reapplying_only_touches_the_order(
     assert live is not None
     assert len(live.images) == 4, "a reorder must not lose or duplicate an image"
     ranked = sorted(live.images, key=lambda image: image.rank or 0)
-    moss_id = written.remote["etsy_image_ids"]["flat-lay-01:moss"]
+    moss_id = written.remote["etsy_image_ids"]["flat-lay-01-moss"]
     assert ranked[0].listing_image_id == moss_id
 
 
