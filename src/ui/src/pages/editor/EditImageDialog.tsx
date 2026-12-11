@@ -101,7 +101,7 @@ export function EditImageDialog({
         <LockSimpleIcon aria-hidden="true" />
         Image {index + 1} · {mediaLabel(entry)}
       </span>
-      <div className="edit-image__body phone:grid-cols-[minmax(0,1fr)]">
+      <div className="edit-image__body flex-1 grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)] phone:grid-rows-none">
         <div className="edit-image__pane" role="listbox" aria-label="Layers">
           <div className="edit-image__layhead">
             <span className="eyebrow">Layers</span>
@@ -118,6 +118,7 @@ export function EditImageDialog({
                   key={at}
                   on={selected === at}
                   thumb={shown.url}
+                  broken={shown.broken}
                   title="Polaroid"
                   detail={
                     shown.broken
@@ -162,9 +163,13 @@ export function EditImageDialog({
           )}
         </div>
 
-        <div className="edit-image__preview">
+        <div className="edit-image__preview min-h-0">
           {/* No `key`: the browser keeps the last picture until the next one has loaded. */}
-          <img src={picture(draft)} alt={`Preview of image ${index + 1}`} />
+          <img
+            className="h-full object-contain"
+            src={picture(draft)}
+            alt={`Preview of image ${index + 1}`}
+          />
         </div>
 
         <div className="edit-image__pane" aria-label="Properties">
@@ -251,6 +256,7 @@ function LayerRow({
   on,
   base = false,
   thumb,
+  broken = false,
   title,
   detail,
   onSelect,
@@ -259,6 +265,7 @@ function LayerRow({
   on: boolean;
   base?: boolean;
   thumb: string | null;
+  broken?: boolean;
   title: string;
   detail: string;
   onSelect: () => void;
@@ -276,9 +283,7 @@ function LayerRow({
         className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-[6px] text-left text-inherit font-[inherit] text-[length:inherit] leading-[inherit]"
         onClick={onSelect}
       >
-        <span className={THUMB}>
-          {thumb ? <img src={thumb} alt="" /> : <ImageBrokenIcon aria-hidden="true" />}
-        </span>
+        <Thumb url={thumb} broken={broken} />
         <span className="min-w-0 text-left">
           <strong className="block text-sm">{title}</strong>
           <span className="block text-2xs text-ink-soft truncate">{detail}</span>
@@ -286,6 +291,16 @@ function LayerRow({
       </button>
       {children}
     </div>
+  );
+}
+
+/** A layer's picture; a gone image shows the broken-image mark, no image yet shows nothing. */
+function Thumb({ url, broken }: { url: string | null; broken: boolean }) {
+  return (
+    <span className={THUMB}>
+      {url && <img src={url} alt="" />}
+      {broken && <ImageBrokenIcon aria-hidden="true" />}
+    </span>
   );
 }
 
@@ -352,9 +367,7 @@ function PolaroidForm({
         <div
           className={`flex items-center gap-2 rounded-sm border p-[6px] ${shown.broken ? "border-danger text-danger" : "border-divider"}`}
         >
-          <span className={THUMB}>
-            {shown.url ? <img src={shown.url} alt="" /> : <ImageBrokenIcon aria-hidden="true" />}
-          </span>
+          <Thumb url={shown.url} broken={shown.broken} />
           <span className="min-w-0 flex-1">
             <strong className="block text-sm truncate">{shown.label}</strong>
             <span className="block text-2xs text-ink-soft">

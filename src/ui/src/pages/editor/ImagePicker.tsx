@@ -67,14 +67,15 @@ export function ImagePicker({
   const files = (sources.files ?? []).filter(
     (f) => f.kind === "image" && f.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const group = (label: string, shown: MediaFileSummary[]) => (
-    <div className="flex flex-col gap-1">
-      <span className="eyebrow">{label}</span>
-      <div className="flex flex-wrap gap-2">
-        {shown.map((f) => choice({ ref: f.ref }, f.ref, f.name))}
+  const group = (label: string, shown: MediaFileSummary[]) =>
+    shown.length > 0 && (
+      <div className="flex flex-col gap-1">
+        <span className="eyebrow">{label}</span>
+        <div className="flex flex-wrap gap-2">
+          {shown.map((f) => choice({ ref: f.ref }, f.ref, f.name))}
+        </div>
       </div>
-    </div>
-  );
+    );
   const samples = sources.samples ?? [];
   return (
     <Dialog
