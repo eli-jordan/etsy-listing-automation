@@ -71,7 +71,10 @@ def _planned(listing: str, plan: PlanDTO, fingerprint: str) -> Any:
 
 
 def _preview(listing: str, template: str, colour: str | None) -> Any:
-    return lambda i: PreviewRenderedEvent(id=i, listing=listing, template=template, colour=colour)
+    scene = template if colour is None else f"{template}/{colour}"
+    return lambda i: PreviewRenderedEvent(
+        id=i, listing=listing, template=template, colour=colour, scene=scene
+    )
 
 
 def _failed(listing: str, message: str, stale_plan: PlanDTO | None = None) -> Any:
@@ -145,7 +148,7 @@ def test_a_listing_plan_walks_to_ready_with_its_plan_and_previews() -> None:
         False,
     )
     assert view.reviewed_listing_order == ("tee",)
-    assert listing.previews_rendered == ("lifestyle-02|moss",)
+    assert listing.previews_rendered == ("lifestyle-02/moss",)
     assert view.generated_at == _phase_at(run, "planned")
     assert view.phase_times["ready"] == _phase_at(run, "ready")
     assert view.result_at is None
@@ -160,8 +163,8 @@ def test_a_review_keeps_each_listing_plan_preview_and_order_to_itself() -> None:
     view = _reviewed(registry).view
     assert view.listings["alpha"].reviewed_plan == view.listings["alpha"].plan == _plan("alpha")
     assert view.listings["bravo"].fingerprint == "fp-bravo"
-    assert view.listings["alpha"].previews_rendered == ("flat-lay|black",)
-    assert view.listings["bravo"].previews_rendered == ("flat-lay|",)
+    assert view.listings["alpha"].previews_rendered == ("flat-lay/black",)
+    assert view.listings["bravo"].previews_rendered == ("flat-lay",)
     assert (view.current_listing, view.current_stage) == ("alpha", "render")
 
 

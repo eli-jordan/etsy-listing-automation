@@ -7074,7 +7074,7 @@ export interface components {
       plan_failure: string | null;
       /**
        * Previews Rendered
-       * @description ``template|colour`` of each scene a ``preview_rendered`` event named.
+       * @description The render snapshot row (``scene``) of each preview a ``preview_rendered`` event named.
        * @default []
        */
       previews_rendered: string[];

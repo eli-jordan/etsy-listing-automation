@@ -475,6 +475,8 @@ class PreviewRenderedEvent(BaseModel):
     listing: str
     template: str
     colour: str | None
+    scene: str = ""
+    """The render snapshot row's ``scene`` key, which tells an overlay from its scene."""
 
 
 class StageApplyingEvent(BaseModel):

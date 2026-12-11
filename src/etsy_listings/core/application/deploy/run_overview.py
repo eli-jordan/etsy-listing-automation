@@ -14,6 +14,7 @@ from etsy_listings.core.application.deploy.events import (
     RenderStagePlanDTO,
     StagePlanDTO,
 )
+from etsy_listings.core.engine.stages.render import RenderSceneSnapshot
 from etsy_listings.core.wire import WIRE
 
 if TYPE_CHECKING:
@@ -159,22 +160,26 @@ def listing_status(view: ListingRunView) -> str:
     return "Blocked" if any(_is_blocked(s) for s in plan.stage_plans) else "No changes"
 
 
-def _required_previews(view: ListingRunView) -> list[str]:
+def _required_previews(view: ListingRunView) -> list[RenderSceneSnapshot]:
     plan = shown_plan(view)
     renders = [s for s in plan.stage_plans if isinstance(s, RenderStagePlanDTO)] if plan else []
     snapshot = renders[0].snapshot if renders else None
     if snapshot is None:
         return []
+    return [scene for scene in snapshot.scenes if scene.state != "cached" and not scene.preview]
+
+
+def _waiting(view: ListingRunView) -> list[RenderSceneSnapshot]:
+    """By the row's scene key: an overlay's row shares its scene's template and colour, and
+    its preview is drawn after the scene's."""
     return [
-        f"{scene.template}|{scene.colour or ''}"
-        for scene in snapshot.scenes
-        if scene.state != "cached" and not scene.preview
+        scene for scene in _required_previews(view) if scene.scene not in view.previews_rendered
     ]
 
 
 def previews_waiting(view: ListingRunView) -> tuple[str, ...]:
     """``template|colour`` of each scene the shown plan re-renders with no preview yet."""
-    return tuple(key for key in _required_previews(view) if key not in view.previews_rendered)
+    return tuple(dict.fromkeys(f"{s.template}|{s.colour or ''}" for s in _waiting(view)))
 
 
 def _stage(view: RunView) -> RunStage:
@@ -193,7 +198,7 @@ def _counts(reviewed: Iterable[ListingRunView]) -> GroupCounts:
 def _previews(reviewed: list[ListingRunView]) -> PreviewCounts:
     required = sum(len(_required_previews(view)) for view in reviewed)
     return PreviewCounts(
-        required=required, ready=required - sum(len(previews_waiting(view)) for view in reviewed)
+        required=required, ready=required - sum(len(_waiting(view)) for view in reviewed)
     )
 
 

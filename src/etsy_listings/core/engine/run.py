@@ -138,7 +138,9 @@ def preview_listing(
         ctx,
         planned,
         should_stop=should_stop or _never_stop,
-        on_ready=lambda work: on_event(EnginePreviewRendered(listing, work.template, work.colour)),
+        on_ready=lambda work: on_event(
+            EnginePreviewRendered(listing, work.template, work.colour, work.key)
+        ),
     )
 
 

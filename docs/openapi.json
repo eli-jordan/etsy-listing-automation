@@ -8215,7 +8215,7 @@
           },
           "previews_rendered": {
             "default": [],
-            "description": "``template|colour`` of each scene a ``preview_rendered`` event named.",
+            "description": "The render snapshot row (``scene``) of each preview a ``preview_rendered`` event named.",
             "items": {
               "type": "string"
             },
