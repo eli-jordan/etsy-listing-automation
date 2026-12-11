@@ -1,5 +1,6 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, useRef, useState } from "react";
+import { useFilePreview } from "../../../hooks/useFilePreview";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
@@ -31,7 +32,7 @@ export function SampleForm({
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const preview = usePreview(draft.photo) ?? photoUrl;
+  const preview = useFilePreview(draft.photo) ?? photoUrl;
   const answered = (q: CustomQuestion) =>
     q.type === "photo" ? preview !== null : Boolean(draft.answers[q.id]?.trim());
   const missing = questions.filter((q) => q.required && !answered(q)).length;
@@ -233,18 +234,6 @@ function PhotoField({
       )}
     </>
   );
-}
-
-/** An object URL for a picked file, revoked when it changes. */
-function usePreview(file: File | null): string | null {
-  const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(
-    () => () => {
-      if (url) URL.revokeObjectURL(url);
-    },
-    [url],
-  );
-  return url;
 }
 
 function formTitle(draft: SampleDraft): string {
