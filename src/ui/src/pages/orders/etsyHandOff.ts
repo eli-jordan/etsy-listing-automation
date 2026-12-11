@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { currentEtsyUrl, ETSY_URL } from "../../api/appConfig";
 import type { FollowUpKind } from "../../api/followUps";
 import type { NextAction } from "../../api/orders";
 import { copyText } from "../../clipboard";
@@ -39,13 +38,6 @@ export interface HandOff {
   after: (copied: boolean) => string;
   /** The compact button's label once pressed, in the Orders list. */
   done: string;
-}
-
-/** Etsy Messages on a phone, or the buyer's conversation once it is known. */
-export function etsyMessagesUrl(conversation: number | null): string {
-  if (conversation !== null) return etsyConversationUrl(conversation);
-  const base = currentEtsyUrl();
-  return `${base}/messages${base === ETSY_URL ? "/all" : ""}`;
 }
 
 const ON_COMPUTER =
@@ -88,19 +80,22 @@ function followUpHandOff(
   const { name } = sending;
   const linked = conversation !== null;
   if (phone) {
+    // Etsy has no link that starts a conversation, so before the first message the order's
+    // Message buyer button does.
     const before = linked
       ? `Copies the message and opens your conversation with ${name}. Paste it and send it; this moves on once the app reads the conversation.`
-      : `Copies the message and opens Etsy Messages. Find ${name}, then paste and send it.`;
+      : "Copies the message and opens the order on Etsy. Tap Message buyer, then paste and send it.";
+    const paste = linked
+      ? `Paste it into your conversation with ${name} and send it.`
+      : "On the order, tap Message buyer, then paste it and send it.";
     return {
       how: "copy_and_open",
       label: "Copy & open in Etsy",
-      url: etsyMessagesUrl(conversation),
+      url: linked ? etsyConversationUrl(conversation) : etsyOrderUrl(sending.receipt),
       copies: sending.words,
       before,
       after: (copied) =>
-        copied
-          ? `Copied. Paste it into your conversation with ${name} and send it. This moves on once the app reads the conversation.`
-          : before,
+        copied ? `Copied. ${paste} This moves on once the app reads the conversation.` : before,
       done: "Copied",
     };
   }

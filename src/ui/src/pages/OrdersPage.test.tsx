@@ -571,13 +571,13 @@ describe("Orders on a phone", () => {
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
     const send = screen.getByRole("link", { name: "Copy & open in Etsy" });
-    expect(send).toHaveAttribute("href", expect.stringMatching(/\/messages/));
+    expect(send).toHaveAttribute("href", expect.stringMatching(/\/your\/orders\/sold\?order_id=/));
     expect(send).toHaveAttribute("target", "_blank");
     fireEvent.click(send);
 
     expect(copy).toHaveBeenCalledWith("Hi Meagan,");
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Copied. Paste it into your conversation with Meagan and send it.",
+      "Copied. On the order, tap Message buyer, then paste it and send it.",
     );
   });
 
