@@ -25,6 +25,7 @@ from etsy_listings.core.clients.etsy.listings import DraftListing
 from etsy_listings.core.clients.etsy.models import Listing, ProductionPartner
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
+from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
@@ -32,6 +33,7 @@ from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
+from etsy_listings.core.engine.stages.render import entry_image
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.workspace.workspace import Workspace
@@ -719,6 +721,64 @@ def test_changing_one_mockups_sample_replaces_only_its_etsy_image_in_place(
 
     [again] = _fake(ctx).uploads[uploaded:]
     assert _ink(again) == "blue"
+    kept, replaced = _live_image_ids(ctx)
+    assert kept == first
+    assert replaced != second
+
+
+# An overlaid entry's Etsy image is its overlays' output (technical design, *Render*).
+
+PET_PHOTO = Path(__file__).parents[2] / "fixtures" / "render" / "pet-photo.png"
+
+
+def _with_polaroid(caption: str) -> dict[str, Any]:
+    polaroid = {"type": "polaroid", "image": {"sample_photo": "s1"}, "caption": caption}
+    return {**_black("s1"), "overlays": [polaroid]}
+
+
+def _entry_file(ctx: RunContext, position: int) -> bytes:
+    listing = ctx.workspace.load_listing(LISTING)
+    entry = listing.media[position]
+    assert isinstance(entry, TemplateMediaEntry)
+    return entry_image(ctx.workspace, LISTING, listing, entry).read_bytes()
+
+
+def test_an_overlaid_mockup_uploads_its_overlays_output(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(
+        workspace_root,
+        "s1",
+        proofs={"v1": ("2026-12-01T10:00:00Z", (200, 40, 40))},
+        photo=PET_PHOTO,
+    )
+    edit_listing(workspace_root, media=[_black("s1"), _with_polaroid("your photo")])
+
+    _deployed(ctx)
+
+    plain, overlaid = _fake(ctx).uploads
+    assert plain == _entry_file(ctx, 0)
+    assert overlaid == _entry_file(ctx, 1)
+    assert overlaid != plain
+
+
+def test_a_changed_overlay_replaces_its_etsy_image_in_place(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(
+        workspace_root,
+        "s1",
+        proofs={"v1": ("2026-12-01T10:00:00Z", (200, 40, 40))},
+        photo=PET_PHOTO,
+    )
+    edit_listing(workspace_root, media=[_black("s1"), _with_polaroid("your photo")])
+    _deployed(ctx)
+    first, second = _live_image_ids(ctx)
+    uploaded = len(_fake(ctx).uploads)
+
+    edit_listing(workspace_root, media=[_black("s1"), _with_polaroid("your pet")])
+    _deployed(ctx)
+
+    [again] = _fake(ctx).uploads[uploaded:]
+    assert again == _entry_file(ctx, 1)
     kept, replaced = _live_image_ids(ctx)
     assert kept == first
     assert replaced != second

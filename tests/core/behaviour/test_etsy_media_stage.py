@@ -19,7 +19,7 @@ from etsy_listings.core.clients.etsy.models import (
     InventoryProduct,
     InventoryPropertyValue,
 )
-from etsy_listings.core.config.media import MAX_IMAGES
+from etsy_listings.core.config.media import MAX_IMAGES, TemplateMediaEntry
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.change import MediaChange
 from etsy_listings.core.engine.context import RunContext
@@ -30,6 +30,7 @@ from etsy_listings.core.engine.stages.etsy_media import (
     MediaNotRenderedError,
 )
 from etsy_listings.core.engine.stages.etsy_target import EtsyListingNotMintedError
+from etsy_listings.core.engine.stages.render import entry_image
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context, a_lock, edit_listing, set_etsy_shop_id
@@ -413,8 +414,8 @@ def test_variation_images_links_each_colour_to_its_uploaded_image(
 def test_a_colours_link_goes_to_its_first_mockup_without_overlays(
     workspace_root: Path, etsy, ctx: RunContext
 ) -> None:
-    """The colour photo rule (spec, *Each gallery entry is its own image*). The overlay is
-    faked: nothing draws it yet, only that the entry has one matters here."""
+    """The colour photo rule (spec, *Each gallery entry is its own image*). The overlaid
+    entry's file is written as a stand-in: only that the entry has overlays matters."""
     _write_renders(workspace_root)
     _seed_inventory(etsy)
     polaroid = {"type": "polaroid", "image": {"ref": "designs/take-a-hike.png"}}
@@ -431,6 +432,10 @@ def test_a_colours_link_goes_to_its_first_mockup_without_overlays(
             *_media(*COLOURS),
         ],
     )
+    listing = ctx.workspace.load_listing(LISTING)
+    overlaid = listing.media[0]
+    assert isinstance(overlaid, TemplateMediaEntry)
+    entry_image(ctx.workspace, LISTING, listing, overlaid).write_bytes(b"png-bytes-overlaid")
 
     lock = _apply(ctx, _lock_with_listing_id())
 

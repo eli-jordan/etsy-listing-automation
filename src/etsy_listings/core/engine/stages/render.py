@@ -10,11 +10,13 @@ from functools import partial
 from pathlib import Path
 from typing import Literal, override
 
+from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
+from etsy_listings.core.config.overlays import Overlay
 from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
@@ -40,6 +42,8 @@ from etsy_listings.core.engine.stages.gates import (
     resolved_design,
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
+from etsy_listings.core.overlays import OVERLAY_REVISION, apply_overlays
+from etsy_listings.core.overlays.images import resolve_overlay_image
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest, write_atomic
@@ -206,6 +210,33 @@ class SceneWork:
 
 
 @dataclass(frozen=True)
+class OverlayWork:
+    """One scene with overlays drawn on it: a gallery entry's image when it has any
+    (technical design, *Render*). Entries that agree on scene and overlays share one."""
+
+    key: str  # _overlay_key
+    scene: SceneWork
+    overlays: tuple[Overlay, ...]
+    images: tuple[tuple[Path, str], ...]
+    """Each overlay's picture and its content hash, in paint order."""
+    output: Path
+
+    @property
+    def template(self) -> str:
+        return self.scene.template
+
+    @property
+    def colour(self) -> str | None:
+        return self.scene.colour
+
+    def inputs(self, relative: Callable[[Path], str]) -> tuple[str, ...]:
+        return (relative(self.scene.output), *dict.fromkeys(relative(p) for p, _ in self.images))
+
+
+RenderWork = SceneWork | OverlayWork
+
+
+@dataclass(frozen=True)
 class RenderDesired:
     listing: str
     root: Path
@@ -214,12 +245,18 @@ class RenderDesired:
     template_hash: dict[str, str]  # template name -> _template_hash of its template.yaml
     base_hash: dict[str, str]  # scene key -> sha256 of that scene's photo
     preview_exists: dict[str, bool] = field(default_factory=dict)
-    """Scene key -> whether a preview at its current :func:`scene_hash`
+    """Scene key -> whether a preview at its current :func:`work_hash`
     exists, checked once by ``desired()``."""
+    overlays: tuple[OverlayWork, ...] = ()
+    """After ``works``, which they draw on."""
+
+    @property
+    def all_works(self) -> tuple[RenderWork, ...]:
+        return (*self.works, *self.overlays)
 
     @property
     def scenes(self) -> tuple[str, ...]:
-        return tuple(work.key for work in self.works)
+        return tuple(work.key for work in self.all_works)
 
     def relative(self, path: Path) -> str:
         return to_workspace_relative_posix(self.root, path)
@@ -253,15 +290,41 @@ def scene_hash(desired: RenderDesired, work: SceneWork) -> str:
             )
 
 
+def _overlays_json(overlays: Sequence[Overlay]) -> list[dict[str, object]]:
+    return [overlay.model_dump(mode="json") for overlay in overlays]
+
+
+def overlay_hash(base: str, overlays: Sequence[Overlay], image_hashes: Sequence[str]) -> str:
+    """The one overlay hash: what is drawn on top of ``base`` (a scene's hash or a preview's
+    identity) and the bytes of each picture. A new photo, proof or scene is a new hash, so the
+    image goes stale with nothing else to invalidate it."""
+    return canonical_hash(
+        {
+            "base": base,
+            "overlays": _overlays_json(overlays),
+            "images": list(image_hashes),
+            "revision": OVERLAY_REVISION,
+        }
+    )
+
+
+def work_hash(desired: RenderDesired, work: RenderWork) -> str:
+    if isinstance(work, OverlayWork):
+        return overlay_hash(
+            scene_hash(desired, work.scene), work.overlays, [digest for _, digest in work.images]
+        )
+    return scene_hash(desired, work)
+
+
 def _hash_token(digest: str) -> str:
     return digest.removeprefix(HASH_PREFIX)
 
 
-def preview_path(workspace: Workspace, desired: RenderDesired, work: SceneWork) -> Path:
-    """Where ``work``'s preview at its current :func:`scene_hash` lives. The hash
+def preview_path(workspace: Workspace, desired: RenderDesired, work: RenderWork) -> Path:
+    """Where ``work``'s preview at its current :func:`work_hash` lives. The hash
     loses its ``sha256:`` prefix: a colon is not a valid Windows filename character."""
     return workspace.preview_file(
-        desired.listing, work.template, work.colour, _hash_token(scene_hash(desired, work))
+        desired.listing, work.template, work.colour, _hash_token(work_hash(desired, work))
     )
 
 
@@ -342,18 +405,37 @@ def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -
     return f"{template}/{colour or 'scene'}/{sample.id}-{sample.proof}"
 
 
-def _render_path(workspace: Workspace, listing: str, scene: str) -> Path:
+_OVERLAID = "+"
+
+
+def _overlay_key(scene: str, overlays: Sequence[Overlay]) -> str:
+    """``scene`` and 12 hex characters of its overlays as written. Named from the listing
+    alone, not from the pictures' bytes, so :func:`entry_image` needs no render plan: a new
+    caption or corner is a new file, a new photo rewrites this one (``work_hash`` says
+    stale)."""
+    written = canonical_hash({"scene": scene, "overlays": _overlays_json(overlays)})
+    return f"{scene}{_OVERLAID}{_hash_token(written)[:12]}"
+
+
+def _render_path(workspace: Workspace, listing: str, key: str) -> Path:
+    scene, _, overlays = key.partition(_OVERLAID)
     template, *rest = scene.split("/")
     colour = rest[0] if rest else None
     sample = rest[1] if len(rest) > 1 else None
-    return workspace.render_file(listing, template, colour, sample)
+    return workspace.render_file(listing, template, colour, sample, overlays or None)
+
+
+def _entry_key(listing_cfg: Listing, entry: TemplateMediaEntry) -> str:
+    scene = _scene_key(*_entry_scene(listing_cfg, entry))
+    return _overlay_key(scene, entry.overlays) if entry.overlays else scene
 
 
 def entry_image(
     workspace: Workspace, listing: str, listing_cfg: Listing, entry: TemplateMediaEntry
 ) -> Path:
-    """The one answer to "which file is this entry's image?": its scene's render."""
-    return _render_path(workspace, listing, _scene_key(*_entry_scene(listing_cfg, entry)))
+    """The one answer to "which file is this entry's image?": its overlays' output when it has
+    any, its scene's render otherwise."""
+    return _render_path(workspace, listing, _entry_key(listing_cfg, entry))
 
 
 DesignFor = Callable[[str | None, str], tuple[Path, str] | Blocked]
@@ -611,7 +693,7 @@ def _resolve_scenes(
     listing_cfg: Listing,
     designs: SceneDesigns,
     templates: _Templates,
-) -> tuple[list[SceneWork], dict[str, str]] | Blocked:
+) -> tuple[list[SceneWork], dict[str, str], list[OverlayWork]] | Blocked:
     base_hash: dict[str, str] = {}
     works: list[SceneWork] = []
     for template_name, colour, sample in _referenced_scenes(listing_cfg):
@@ -633,25 +715,75 @@ def _resolve_scenes(
 
         # Per scene, not per template: a colour-matrix set has one photo per colour.
         base_hash[work.key] = hash_file(work.base_image)
-    return works, base_hash
+    overlays = _resolve_overlays(workspace, listing, listing_cfg, {w.key: w for w in works})
+    if isinstance(overlays, Blocked):
+        return overlays
+    return works, base_hash, overlays
 
 
-PreviewRenderer = Callable[[Workspace, SceneWork, Path], None]
+def _resolve_overlays(
+    workspace: Workspace, listing: str, listing_cfg: Listing, scenes: Mapping[str, SceneWork]
+) -> list[OverlayWork] | Blocked:
+    found: dict[str, OverlayWork] = {}
+    for entry in listing_cfg.media:
+        if not isinstance(entry, TemplateMediaEntry) or not entry.overlays:
+            continue
+        key = _entry_key(listing_cfg, entry)
+        if key in found:
+            continue
+        scene = scenes[_scene_key(*_entry_scene(listing_cfg, entry))]
+        images = _overlay_images(workspace, listing, listing_cfg, entry.overlays)
+        if isinstance(images, Blocked):
+            return Blocked(f"{scene.key}: {images.message}")
+        found[key] = OverlayWork(
+            key=key,
+            scene=scene,
+            overlays=tuple(entry.overlays),
+            images=images,
+            output=_render_path(workspace, listing, key),
+        )
+    return list(found.values())
+
+
+def _overlay_images(
+    workspace: Workspace, listing: str, listing_cfg: Listing, overlays: Sequence[Overlay]
+) -> tuple[tuple[Path, str], ...] | Blocked:
+    images = []
+    for overlay in overlays:
+        path = resolve_overlay_image(workspace, listing, listing_cfg, overlay.image)
+        if isinstance(path, Blocked):
+            return path
+        images.append((path, hash_file(path)))
+    return tuple(images)
+
+
+def _draw_overlays(work: OverlayWork, base: Path, target: Path) -> None:
+    pictures = [Image.open(path) for path, _ in work.images]
+    try:
+        with Image.open(base) as scene:
+            drawn = apply_overlays(scene, work.overlays, pictures)
+    finally:
+        for picture in pictures:
+            picture.close()
+    write_atomic(target, encode_png(drawn))
+
+
+PreviewRenderer = Callable[[Workspace, RenderWork, Path], None]
 
 
 class _PreviewSubmitter:
     def __init__(
         self,
         pool: ThreadPoolExecutor,
-        jobs: Iterator[tuple[SceneWork, Path]],
+        jobs: Iterator[tuple[RenderWork, Path]],
         should_stop: Callable[[], bool],
-        render: Callable[[SceneWork, Path], None],
+        render: Callable[[RenderWork, Path], None],
     ) -> None:
         self._pool = pool
         self._jobs = jobs
         self._should_stop = should_stop
         self._render = render
-        self.futures: dict[Future[None], SceneWork] = {}
+        self.futures: dict[Future[None], RenderWork] = {}
 
     def submit(self, count: int) -> None:
         for _ in range(count):
@@ -674,17 +806,19 @@ class _PreviewBatch:
     workspace: Workspace
     desired: RenderDesired
     should_stop: Callable[[], bool]
-    on_ready: Callable[[SceneWork], None] | None
-    ready: list[SceneWork] = field(default_factory=list)
+    on_ready: Callable[[RenderWork], None] | None
+    ready: list[RenderWork] = field(default_factory=list)
 
-    def _mark_ready(self, work: SceneWork) -> None:
+    def _mark_ready(self, work: RenderWork) -> None:
         self.ready.append(work)
         if self.on_ready is not None:
             self.on_ready(work)
 
-    def collect(self, needed: set[str]) -> list[tuple[SceneWork, Path]]:
-        pending: list[tuple[SceneWork, Path]] = []
-        for work in self.desired.works:
+    def collect(
+        self, needed: set[str], works: Sequence[RenderWork]
+    ) -> list[tuple[RenderWork, Path]]:
+        pending: list[tuple[RenderWork, Path]] = []
+        for work in works:
             if work.key not in needed:
                 continue
             if self.should_stop():
@@ -696,7 +830,7 @@ class _PreviewBatch:
                 pending.append((work, target))
         return pending
 
-    def render(self, pending: list[tuple[SceneWork, Path]], renderer: PreviewRenderer) -> None:
+    def render(self, pending: list[tuple[RenderWork, Path]], renderer: PreviewRenderer) -> None:
         workers = min(PREVIEW_WORKERS, len(pending))
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="render-preview") as pool:
             submitter = _PreviewSubmitter(
@@ -791,7 +925,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         scenes = _resolve_scenes(workspace, listing, listing_cfg, designs, templates)
         if isinstance(scenes, Blocked):
             return scenes
-        works, base_hash = scenes
+        works, base_hash, overlays = scenes
 
         desired = RenderDesired(
             listing=listing,
@@ -799,10 +933,11 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             works=tuple(works),
             template_hash=templates.hashes,
             base_hash=base_hash,
+            overlays=tuple(overlays),
         )
         # ADR-0040: checked here because `snapshot()` has no workspace to ask.
         preview_exists = {
-            work.key: preview_path(workspace, desired, work).is_file() for work in desired.works
+            work.key: preview_path(workspace, desired, work).is_file() for work in desired.all_works
         }
         return replace(desired, preview_exists=preview_exists)
 
@@ -856,24 +991,25 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         relative = desired.relative
         return tuple(
             Action(
-                description=f"render {work.key}",
+                description=f"{'draw overlays on' if isinstance(work, OverlayWork) else 'render'} "
+                f"{work.key}",
                 inputs=work.inputs(relative),
                 outputs=(relative(work.output),),
                 missing_outputs=(relative(work.output),) if work.key in missing_set else (),
             )
-            for work in desired.works
+            for work in desired.all_works
         )
 
     @override
     def snapshot(self, desired: RenderDesired, live: RenderLive | None) -> RenderSnapshot:
         scenes = []
-        for work in desired.works:
+        for work in desired.all_works:
             exists = live.outputs_present.get(work.key, False) if live is not None else False
             previous = live.scene_hashes.get(work.key) if live is not None else None
             state: RenderSceneState
             if not exists:
                 state = "missing"
-            elif previous == scene_hash(desired, work):
+            elif previous == work_hash(desired, work):
                 state = "cached"
             else:
                 state = "stale"
@@ -884,7 +1020,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
                     colour=work.colour,
                     state=state,
                     preview=desired.preview_exists.get(work.key, False),
-                    scene_hash=_hash_token(scene_hash(desired, work)),
+                    scene_hash=_hash_token(work_hash(desired, work)),
                 )
             )
         return RenderSnapshot(scenes=tuple(scenes))
@@ -900,7 +1036,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             scene.scene for scene in self.snapshot(desired, live).scenes if scene.state != "cached"
         }
         rewrites: dict[Path, Path | None] = {}
-        for work in desired.works:
+        for work in desired.all_works:
             if work.key not in changing:
                 continue
             preview = preview_path(ctx.workspace, desired, work)
@@ -914,23 +1050,31 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         live: RenderLive | None,
         *,
         should_stop: Callable[[], bool] = lambda: False,
-        on_ready: Callable[[SceneWork], None] | None = None,
-    ) -> tuple[SceneWork, ...]:
+        on_ready: Callable[[RenderWork], None] | None = None,
+    ) -> tuple[RenderWork, ...]:
         """``should_stop`` is checked before each submission; work in flight
         finishes, leaving no half-written file. ``on_ready`` fires on this
-        thread as each file becomes available."""
+        thread as each file becomes available. Overlays go second: they draw on
+        their scene's preview."""
         workspace = ctx.workspace
         snapshot = self.snapshot(desired, live)
         needed = {s.scene for s in snapshot.scenes if s.state in ("stale", "missing")}
         batch = _PreviewBatch(workspace, desired, should_stop, on_ready)
-        pending = batch.collect(needed)
-        if pending:
-            batch.render(pending, self._render_preview)
+        for works in (desired.works, desired.overlays):
+            pending = batch.collect(needed, works)
+            if pending:
+                batch.render(pending, partial(self._render_preview, desired=desired))
         self._prune_previews(workspace, desired)
         return tuple(batch.ready)
 
     @staticmethod
-    def _render_preview(workspace: Workspace, work: SceneWork, target: Path) -> None:
+    def _render_preview(
+        workspace: Workspace, work: RenderWork, target: Path, *, desired: RenderDesired
+    ) -> None:
+        if isinstance(work, OverlayWork):
+            scene = preview_path(workspace, desired, work.scene)
+            _draw_overlays(work, scene if scene.is_file() else work.scene.output, target)
+            return
         match work.render:
             case PreparedRender() as prepared:
                 RenderStage._render_prepared(workspace, work, prepared, target)
@@ -996,7 +1140,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
 
     def _prune_previews(self, workspace: Workspace, desired: RenderDesired) -> None:
         valid: dict[str, set[str]] = {}
-        for work in desired.works:
+        for work in desired.all_works:
             name = preview_path(workspace, desired, work).name
             valid.setdefault(work.template, set()).add(name)
         workspace.prune_previews(desired.listing, valid)
@@ -1024,11 +1168,20 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             )
             ctx.emit(f"rendered {work.key}", swatches=swatches)
 
+        for overlaid in desired.overlays:
+            preview = preview_path(workspace, desired, overlaid)
+            if preview.is_file():
+                _copy_preview(preview, overlaid.output)
+            else:
+                _draw_overlays(overlaid, overlaid.scene.output, overlaid.output)
+            outputs[desired.relative(overlaid.output)] = hash_file(overlaid.output)
+            ctx.emit(f"drew overlays on {overlaid.key}")
+
         document = {
             "input_hash": self._input_hash(desired),
             "scene_config": {work.key: work.recipe() for work in desired.works},
             "scenes": list(desired.scenes),
-            "scene_hashes": {work.key: scene_hash(desired, work) for work in desired.works},
+            "scene_hashes": {work.key: work_hash(desired, work) for work in desired.all_works},
         }
         return StageApplyResult(applied=document, outputs=outputs)
 
@@ -1038,13 +1191,17 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
 
     @staticmethod
     def _input_hash(desired: RenderDesired) -> str:
+        """Overlays enter only when there are some, so a listing without them keeps the hash it
+        had before they existed."""
+        payload: dict[str, object]
         if any(isinstance(work.render, PreparedRender) for work in desired.works):
-            return canonical_hash(
-                {"scenes": {work.key: scene_hash(desired, work) for work in desired.works}}
-            )
-        payload: dict[str, object] = {
-            "template_hash": desired.template_hash,
-            "base_hash": desired.base_hash,
-            "scene_config": {work.key: work.recipe() for work in desired.works},
-        }
+            payload = {"scenes": {work.key: scene_hash(desired, work) for work in desired.works}}
+        else:
+            payload = {
+                "template_hash": desired.template_hash,
+                "base_hash": desired.base_hash,
+                "scene_config": {work.key: work.recipe() for work in desired.works},
+            }
+        if desired.overlays:
+            payload["overlays"] = {work.key: work_hash(desired, work) for work in desired.overlays}
         return canonical_hash(payload)
