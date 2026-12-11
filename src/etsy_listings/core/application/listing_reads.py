@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.refusals import ListingMissingError, field_errors_of
+from etsy_listings.core.application.scene_previews import SceneLayers
 from etsy_listings.core.config.artwork import Resolved, resolve
 from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
@@ -45,7 +46,6 @@ from etsy_listings.core.engine.status import (
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.overlays.images import resolve_overlay_image, resolve_overlay_images
-from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import DescriptionResolution, InvalidRefError, Workspace
@@ -162,8 +162,9 @@ class ListingScenes:
     overlay_files: Callable[[Sequence[Overlay]], list[Path] | Blocked]
     """:func:`resolve_overlay_images` for this listing."""
 
-    def boxes(self, template: str) -> LayerBoxes:
-        return layer_boxes(self.positions, template)
+    def layers(self, template: str, colour: str | None, sample: SampleChoice | None) -> SceneLayers:
+        """What ``template``'s scene paints for a gallery entry showing ``sample``."""
+        return SceneLayers(colour, self.artwork(sample), layer_boxes(self.positions, template))
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:

@@ -1,5 +1,4 @@
-"""Which file an overlay shows: the one resolver the render stage, the scene preview and
-validation share (technical design, *Resolving an overlay's image*)."""
+"""Which file an overlay shows (technical design, *Resolving an overlay's image*)."""
 
 from __future__ import annotations
 

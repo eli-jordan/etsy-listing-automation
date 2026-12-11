@@ -447,16 +447,16 @@ def scene_preview(
     """
     entry = _preview_entry(query.entry)
     scenes = _listing_scenes(target)
-    layers = SceneLayers(query.colour, scenes.artwork(entry.sample), scenes.boxes(template))
+    files = scenes.overlay_files(entry.overlays)
+    if isinstance(files, Blocked):
+        raise HTTPException(status_code=422, detail=files.message)
+    layers = scenes.layers(template, query.colour, entry.sample)
     if query.scale == "full":
         picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
     else:
         picture = saved_scene(
             target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
         )
-    files = scenes.overlay_files(entry.overlays)
-    if isinstance(files, Blocked):
-        raise HTTPException(status_code=422, detail=files.message)
     overlaid = overlaid_scene(picture, entry.overlays, files, PREVIEW_IMAGES.encoded)
     return scene_response(overlaid, if_none_match=request.headers.get("if-none-match"))
 
@@ -506,9 +506,7 @@ def _scene_layers(
     target: Target, template: str, colour: str | None, entry: str | None
 ) -> SceneLayers:
     """What ``template``'s scene paints for the *saved* listing and ``entry``."""
-    sample = _preview_entry(entry).sample
-    listing = _listing_scenes(target)
-    return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
+    return _listing_scenes(target).layers(template, colour, _preview_entry(entry).sample)
 
 
 @router.get(
