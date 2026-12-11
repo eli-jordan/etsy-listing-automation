@@ -22,9 +22,16 @@ from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.application.orders.shipping import close_delivered
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings
-from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
+from etsy_listings.core.conversations import (
+    ConversationStore,
+    CustomRead,
+    Entry,
+    FollowUpRead,
+    Message,
+)
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders import (
@@ -639,6 +646,38 @@ def test_a_cancelled_regular_order_s_stream_replays_its_log_and_ends(
         "follow-up-ordered",
         "follow-up-cancelled",
     ]
+
+
+def test_a_delivered_custom_order_s_page_keeps_hearing_its_follow_up(
+    store: OrderStore, client: TestClient
+) -> None:
+    """Delivery closes the custom part, but the follow-up carries on: the check-in reply's
+    reading still reaches the page."""
+    _order(store, "shipped", picked="v1")
+    delivered = NOW + timedelta(days=3)
+    store.update(RECEIPT, lambda o: o.model_copy(update={"delivered_at": delivered}))
+    close_delivered(store, RECEIPT, at=delivered)
+    assert store.require_custom(RECEIPT).status == "closed"
+    seen = len(store.events(RECEIPT))
+    log = OrderEventLog(store, RECEIPT)
+    ConversationStore(store.workspace).append(
+        RECEIPT,
+        Message(message_id="m1", sender="buyer", text="Love it!", at=delivered, recorded_at=NOW),
+        FollowUpRead(at=delivered, recorded_at=NOW, messages=["m1"], by="ai", value="happy"),
+    )
+
+    told, done = log.wait_for_events(seen, timeout=1)
+
+    assert client.get(f"/api/orders/{RECEIPT}").json()["ended"] is False
+    assert [(e.seq, e.kind) for e in told] == [(seen, "changed")]
+    assert done is False
+
+
+def test_a_cancelled_custom_order_s_page_has_ended(store: OrderStore, client: TestClient) -> None:
+    _order(store, "proof_sent", picked="v1")
+    transitions.cancelled(store, RECEIPT, at=NOW)
+
+    assert client.get(f"/api/orders/{RECEIPT}").json()["ended"] is True
 
 
 def _picture(store: OrderStore, path: str) -> bytes:

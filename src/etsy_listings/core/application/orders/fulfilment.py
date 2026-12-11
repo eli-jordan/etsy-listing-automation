@@ -285,9 +285,9 @@ def fulfil_orders(
     make_print_files(workspace, upscaler, now=now)
     for order in OrderStore(workspace).all_custom():
         try:
-            if order.status == "finishing":
+            if transitions.allows(order, "printify_status on_hold"):
                 place_printify_order(workspace, order.receipt, printify, at=now)
-            elif order.status == "cancelled" and order.printify_cancel_needed:
+            elif transitions.was_cancelled(order) and order.printify_cancel_needed:
                 cancel_printify_order(workspace, order.receipt, printify, at=now)
         except Exception:
             logger.exception("order %s: Printify step failed; trying again next run", order.receipt)

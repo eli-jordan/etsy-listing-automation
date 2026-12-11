@@ -73,8 +73,7 @@ def place_printify_order(
     order with its reason; a timeout or a busy Printify raises, for the next run to retry."""
     store = OrderStore(workspace)
     order = store.require_custom(receipt)
-    if order.status != "finishing":
-        raise TransitionRefusedError(receipt, "printify_status", order.status)
+    transitions.require(order, "printify_status on_hold")
     shop_id = workspace.defaults.printify.shop_id
     if shop_id is None:
         return _blocked(store, receipt, "No Printify shop is set in shop.yaml.", at)

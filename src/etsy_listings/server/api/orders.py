@@ -32,7 +32,7 @@ from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.workspace import layout
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.files import serve_file
-from etsy_listings.server.api.order_page import OrderPage, order_page, stream_ended
+from etsy_listings.server.api.order_page import OrderPage, order_page
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     MessageKindRequest,
@@ -64,8 +64,8 @@ class OrderStreamEvent(Event):
 class OrderEventLog:
     """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
     appended and a torn last line is never counted, so a position names one event for good.
-    Every order has a log (ADR-0070): a custom order's is done once it is closed or cancelled,
-    a regular order's once it is cancelled; nothing it shows happens after.
+    Every order has a log (ADR-0070), done once the order is cancelled: nothing it shows
+    happens after. A delivered custom order's carries on with its follow-up.
 
     The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
     carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
@@ -87,7 +87,7 @@ class OrderEventLog:
         return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
     def _done(self) -> bool:
-        return stream_ended(self._store.require(self._receipt))
+        return transitions.finished(self._store.require(self._receipt))
 
     def wait_for_events(
         self, after: int, /, *, timeout: float
@@ -322,8 +322,8 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
 @router.get("/{receipt}/events", responses=refusals(_MISSING))
 def stream_events(request: Request, receipt: int) -> StreamingResponse:
     """``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
-    as it is appended (status changes, agent runs, messages), until the order is closed or
-    cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
+    as it is appended (status changes, agent runs, messages), until the order is cancelled
+    (technical design, *UI › Live updates*). A regular order's log holds its facts,
     so its page hears them too (ADR-0070)."""
     store = OrderStore(app_state.workspace(request))
     store.require(receipt)

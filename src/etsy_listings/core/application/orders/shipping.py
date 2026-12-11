@@ -41,7 +41,7 @@ def close_delivered(store: OrderStore, receipt: int, *, at: datetime) -> None:
     order = store.load(receipt)
     if order is None or order.custom is None or order.delivered_at is None:
         return
-    if order.custom.status == "shipped":
+    if transitions.allows(order.custom, "closed"):
         transitions.closed(store, receipt, at=at)
 
 

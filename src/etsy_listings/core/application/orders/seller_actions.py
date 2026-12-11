@@ -47,7 +47,7 @@ def make_extra_revision(store: OrderStore, receipt: int, *, at: datetime) -> Run
     have started, on the same change notes."""
     with store.lock(receipt):
         order = store.require_custom(receipt)
-        if order.status != "extra_revision_requested":
+        if not transitions.extra_revision_waiting(order):
             raise transitions.TransitionRefusedError(
                 receipt, "make_it_anyway", order.status, "no extra revision is waiting"
             )

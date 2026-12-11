@@ -1,13 +1,13 @@
 """The one transition table that changes an order's status (technical design,
 *Orders › Statuses*; design.md, *Order states*; ADR-0063).
 
-``RULES`` says which statuses each trigger may leave; one function per trigger
+``_RULES`` says which statuses each trigger may leave; one function per trigger
 decides where the order goes. Each holds the order's lock, refuses a status
 its rule doesn't list, writes the snapshot and appends a ``status`` event with
 ``from``, ``to`` and ``trigger``. Nothing else writes ``status``: the store
 refuses a status change without its event. The same table answers questions
-(:func:`allows`, :func:`deadline_due`, :func:`blocked_on`, :func:`revisions`,
-:func:`message_allowed`), so no caller keeps its own copy of a status set.
+(:func:`allows`, :func:`after_shipping`, :func:`awaiting_photo`, :func:`finished` and the
+rest), so no caller keeps its own copy of a status set or compares a status.
 """
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ _PAST_CANCELLING: Final[frozenset[Status]] = frozenset(
 """design.md, *Flow*: cancellation reaches any state before in production; an order already in
 production is flagged to the seller instead."""
 
-SETTLED: Final[frozenset[Status]] = frozenset(
+_SETTLED: Final[frozenset[Status]] = frozenset(
     {
         "approved",
         "finishing",
@@ -78,8 +78,10 @@ SETTLED: Final[frozenset[Status]] = frozenset(
     }
 )
 """The buyer approved, or the order was cancelled: no design changes after this."""
+_AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
+_ENDED: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
 
-RULES: Final[dict[str, frozenset[Status]]] = {
+_RULES: Final[dict[str, frozenset[Status]]] = {
     "run_requested photo-check": frozenset({"paid", "needs_photo"}),
     "run_requested generate": _EDITABLE | {"needs_photo"},
     "run_requested edit": _EDITABLE,
@@ -148,10 +150,10 @@ _GUARDS: Final[dict[str, Callable[[CustomPart], str | None]]] = {
 
 
 def require(order: CustomPart, rule: str, *, trigger: str | None = None) -> None:
-    """Refuse the rule (a ``RULES`` key) unless it may move ``order`` now. ``trigger`` names
+    """Refuse the rule (a ``_RULES`` key) unless it may move ``order`` now. ``trigger`` names
     the action in the refusal when it isn't the rule's own trigger."""
     name = trigger or rule.split()[0]
-    if order.status not in RULES[rule]:
+    if order.status not in _RULES[rule]:
         raise TransitionRefusedError(order.receipt, name, order.status)
     guard = _GUARDS.get(rule)
     why = guard(order) if guard else None
@@ -160,10 +162,10 @@ def require(order: CustomPart, rule: str, *, trigger: str | None = None) -> None
 
 
 def allows(order: CustomPart, rule: str) -> bool:
-    """Whether the rule (a ``RULES`` key, such as ``"run_requested edit"``) may move ``order``
+    """Whether the rule (a ``_RULES`` key, such as ``"run_requested edit"``) may move ``order``
     now."""
     guard = _GUARDS.get(rule)
-    return order.status in RULES[rule] and (guard is None or guard(order) is None)
+    return order.status in _RULES[rule] and (guard is None or guard(order) is None)
 
 
 def blocked_on(order: CustomPart) -> BlockCause | None:
@@ -177,18 +179,58 @@ def design_settled(order: CustomPart) -> bool:
     after that (its print file, Printify) is settled too."""
     reason = order.blocked_reason
     resume = reason.resume if order.status == "blocked" and reason is not None else None
-    return order.status in SETTLED or resume in SETTLED
+    return order.status in _SETTLED or resume in _SETTLED
 
 
 def locks_mockup(order: CustomPart) -> bool:
     """interactions, *Design and versions* and *Blocked*: the Mockup dialog is locked once the
     buyer approved, and while the order is blocked."""
-    return order.status in SETTLED or order.status == "blocked"
+    return order.status in _SETTLED or order.status == "blocked"
 
 
 def waiting_on_buyer(order: CustomPart) -> bool:
     """A proof is with the buyer and no reply has been read yet."""
     return order.status in _WAITING_ON_BUYER
+
+
+def awaiting_photo(order: CustomPart) -> bool:
+    """The photo check asked the buyer for a new photo, and none has been accepted yet."""
+    return order.status == "needs_photo"
+
+
+def extra_revision_waiting(order: CustomPart) -> bool:
+    """The buyer asked for a change past the free revisions, and the seller has yet to price
+    it or make it anyway."""
+    return order.status == "extra_revision_requested"
+
+
+def edit_due(order: CustomPart) -> bool:
+    """The buyer's change request is one the revisions allow, so its edit run is due."""
+    return order.status == "changes_requested"
+
+
+def after_shipping(order: CustomPart) -> bool:
+    """The custom part has shipped, and may have closed since: the receipt's follow-up owns
+    it from here."""
+    return order.status in _AFTER_SHIPPING
+
+
+def was_cancelled(order: CustomPart) -> bool:
+    return order.status == "cancelled"
+
+
+def part_ended(order: CustomPart) -> bool:
+    """Nothing more happens to the custom part: delivered (closed) or cancelled. The order's
+    follow-up may still carry on; :func:`finished` says when the whole order is done."""
+    return order.status in _ENDED
+
+
+def finished(order: Order) -> bool:
+    """Nothing more happens to the order, either part: it was cancelled, on Etsy or as a custom
+    order. A delivered custom order is not finished, because its follow-up carries on."""
+    return order.cancelled_at is not None or (
+        order.custom is not None and was_cancelled(order.custom)
+    )
 
 
 def deadline_due(order: CustomPart, now: datetime) -> Deadline | None:
@@ -255,13 +297,13 @@ def proof_kind(order: CustomPart, settings: CustomDesignsSettings) -> BuyerMessa
 def message_allowed(order: CustomPart, settings: CustomDesignsSettings) -> BuyerMessageKind | None:
     """The custom message the order's status lets the seller send now. The statuses each one
     leaves are apart, so there is at most one."""
-    if order.status == "needs_photo":
+    if awaiting_photo(order):
         return "photo-request"
     if allows(order, "proof_sent"):
         return proof_kind(order, settings)
     if allows(order, "reminder_sent"):
         return "reminder"
-    if order.status == "extra_revision_requested":
+    if extra_revision_waiting(order):
         return "extra-revision-price"
     return None
 
