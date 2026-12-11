@@ -30,7 +30,6 @@ from etsy_listings.core.application.listing_identity import delete_listing as de
 from etsy_listings.core.application.listing_identity import rename_listing as rename
 from etsy_listings.core.application.listing_reads import (
     ListingRow,
-    ListingScenes,
     ListingView,
     PhaseTimer,
     describe_draft,
@@ -432,7 +431,7 @@ def scene_preview(
     the editor shows the file Printify prints.
 
     A layer that resolves to nothing is left bare rather than failing the
-    picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+    picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
     Each layer prints at the listing's *saved* position where it holds one
     (ADR-0058), so a landed position save is the composite the render writes.
     ``v`` is ignored; the editor sends a signature of the saved design so a
@@ -483,21 +482,17 @@ def _entry_sample(entry: str | None) -> SampleChoice | None:
         raise HTTPException(status_code=422, detail=f"entry is not a gallery entry: {exc}") from exc
 
 
-def _listing_scenes(target: Target) -> ListingScenes:
-    try:
-        return listing_scenes(target.workspace, target.name)
-    except ConfigLoadError as exc:
-        raise HTTPException(
-            status_code=404, detail=f"listing {target.name!r} does not load"
-        ) from exc
-
-
 def _scene_layers(
     target: Target, template: str, colour: str | None, entry: str | None
 ) -> SceneLayers:
     """What ``template``'s scene paints for the *saved* listing and ``entry``."""
     sample = _entry_sample(entry)
-    listing = _listing_scenes(target)
+    try:
+        listing = listing_scenes(target.workspace, target.name)
+    except ConfigLoadError as exc:
+        raise HTTPException(
+            status_code=404, detail=f"listing {target.name!r} does not load"
+        ) from exc
     return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
 
 

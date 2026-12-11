@@ -13,6 +13,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.slug import allocate, slugify
 
 MediaKind = Literal["image", "video"]
@@ -72,9 +73,21 @@ class TemplateMediaEntry(MockupChoice):
     overlays: list[dict[str, object]] = Field(
         default_factory=list, exclude_if=lambda overlays: not overlays
     )
-    """What is drawn on this mockup, in paint order (spec, *Overlays*). Not yet typed or
-    drawn: so far only whether an entry has any matters, to pick a colour's photo
+    """What is drawn on this mockup, in paint order (spec, *Overlays*). Untyped and undrawn:
+    only whether an entry has any is read, to pick a colour's photo
     (:func:`~etsy_listings.core.engine.stages.variation_links.swatch_refs`)."""
+
+
+SceneId = tuple[str, str | None, SampleChoice | None]
+"""``(template, colour, sample)``: what one mockup scene draws. Entries that agree on it share
+one render (spec, *Each gallery entry is its own image*)."""
+
+
+def entry_scene(entry: TemplateMediaEntry, kind: ListingKind) -> SceneId:
+    """A stock listing prints its design whatever ``sample`` its entries kept, so the sample
+    is no part of its scenes."""
+    sample = entry.sample if kind == "custom" else None
+    return entry.template, entry.colour, sample
 
 
 class FileMediaEntry(BaseModel):

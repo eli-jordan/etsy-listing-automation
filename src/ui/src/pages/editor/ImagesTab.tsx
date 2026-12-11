@@ -15,6 +15,7 @@ import {
   mediaLabel,
   isMockup,
   mediaPreviewEntry,
+  mockupAt,
   pictureFor,
   sceneSource,
 } from "../../media";
@@ -430,8 +431,7 @@ function liveSource(
   if (focus?.kind !== "template") return null;
   const { template, colour } = focus;
   const version = isSceneSource(scene) ? scene.version : (detail.design_content_hash ?? "");
-  const shown = reelIndex === null ? undefined : detail.media[reelIndex];
-  const entry = mediaPreviewEntry(isMockup(shown) ? shown : undefined);
+  const entry = mediaPreviewEntry(mockupAt(detail.media, reelIndex));
   return {
     photo: templatePhotoUrl(template, colour),
     artwork: (placement) =>

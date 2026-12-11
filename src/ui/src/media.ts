@@ -26,6 +26,15 @@ export function isMockup(entry: MediaEntry | undefined): entry is TemplateMediaE
   return typeof entry === "object" && "template" in entry;
 }
 
+/** The gallery's `index`th entry when it is a mockup. */
+export function mockupAt(
+  media: readonly MediaEntry[],
+  index: number | null,
+): TemplateMediaEntry | undefined {
+  const entry = index === null ? undefined : media[index];
+  return isMockup(entry) ? entry : undefined;
+}
+
 export function fileRef(entry: FileMediaEntry | string): string {
   return typeof entry === "string" ? entry : entry.ref;
 }
@@ -50,7 +59,7 @@ export interface SceneSource {
 
 /** The scene-preview `entry` a mockup is drawn with: its sample, the part of the entry the
  * saved listing can't say once two mockups share a template and colour. `null` without one,
- * so a stock listing's URLs stay as they were. */
+ * which leaves the URL as a plain scene's. */
 export function mediaPreviewEntry(entry: TemplateMediaEntry | undefined): string | null {
   return entry?.sample ? JSON.stringify({ sample: entry.sample }) : null;
 }

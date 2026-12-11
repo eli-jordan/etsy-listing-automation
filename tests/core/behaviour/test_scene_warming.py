@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.application.scene_warming import Scene, SceneWarmer, gallery_scenes
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.application.scene_warming import SceneWarmer, gallery_scenes
+from etsy_listings.core.config.media import SampleChoice, SceneId
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -51,7 +51,7 @@ class Recorder:
 
 def _scenes(*scenes: tuple[str, str | None]):
     """Stock scenes: no sample."""
-    listed: list[Scene] = [(template, colour, None) for template, colour in scenes]
+    listed: list[SceneId] = [(template, colour, None) for template, colour in scenes]
     return lambda workspace, name: listed
 
 

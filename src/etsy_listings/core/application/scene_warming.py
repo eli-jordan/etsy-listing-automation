@@ -14,7 +14,7 @@ from etsy_listings.core.application.scene_previews import (
 )
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.config.listing import TemplateMediaEntry
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.media import SampleChoice, SceneId, entry_scene
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -26,18 +26,16 @@ refusals (a template unprepared, missing or of another kind, a listing gone
 or not loading), an unusable design, a file deleted in between. Anything
 else is a bug, logged as one."""
 
-Scene = tuple[str, str | None, SampleChoice | None]
-"""A gallery scene: its template, its colour for a colour-matrix one, and the sample a custom
-listing's prints."""
 
-
-def gallery_scenes(workspace: Workspace, name: str) -> list[Scene]:
+def gallery_scenes(workspace: Workspace, name: str) -> list[SceneId]:
+    """Each distinct scene once, as the render stage draws them."""
     listing = workspace.load_listing(name)
-    return [
-        (entry.template, entry.colour, entry.sample)
+    scenes = (
+        entry_scene(entry, listing.kind)
         for entry in listing.media
         if isinstance(entry, TemplateMediaEntry)
-    ]
+    )
+    return list(dict.fromkeys(scenes))
 
 
 def warm_scene(
@@ -58,7 +56,7 @@ class SceneWarmer(Worker):
         self,
         workspace: Workspace,
         *,
-        scenes: Callable[[Workspace, str], list[Scene]] = gallery_scenes,
+        scenes: Callable[[Workspace, str], list[SceneId]] = gallery_scenes,
         warm: Callable[[Workspace, str, str, str | None, SampleChoice | None], None] = warm_scene,
         prune: Callable[[Workspace], object] = prune_position_fits,
         gate: JobGate | None = None,
