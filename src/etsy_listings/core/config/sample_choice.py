@@ -1,5 +1,5 @@
-"""Which proof of which sample a custom listing's mockup or overlay shows. Its own module
-because ``media`` imports the overlay model, which names it too."""
+"""Which proof of which sample a custom listing's mockup or overlay shows. Kept apart from
+``media`` so the overlay model, which ``media`` imports, can name it without a cycle."""
 
 from __future__ import annotations
 

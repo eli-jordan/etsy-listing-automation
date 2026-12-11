@@ -54,6 +54,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     layer_artwork,
+    overlaid_scene,
     remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
@@ -453,9 +454,10 @@ def scene_preview(
         picture = saved_scene(
             target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
         )
-    overlaid = scenes.overlaid(picture, entry.overlays, PREVIEW_IMAGES.encoded)
-    if isinstance(overlaid, Blocked):
-        raise HTTPException(status_code=422, detail=overlaid.message)
+    files = scenes.overlay_files(entry.overlays)
+    if isinstance(files, Blocked):
+        raise HTTPException(status_code=422, detail=files.message)
+    overlaid = overlaid_scene(picture, entry.overlays, files, PREVIEW_IMAGES.encoded)
     return scene_response(overlaid, if_none_match=request.headers.get("if-none-match"))
 
 

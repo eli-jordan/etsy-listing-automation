@@ -3,10 +3,11 @@ validation share (technical design, *Resolving an overlay's image*)."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.overlays import OverlayImage
+from etsy_listings.core.config.overlays import Overlay, OverlayImage
 from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.orders.samples import list_samples, proof_file
@@ -63,3 +64,16 @@ def resolve_overlay_image(
         return _sample_proof(workspace, listing, image.sample_proof)
     assert image.ref is not None  # OverlayImage holds exactly one source
     return _file(workspace, listing, image.ref)
+
+
+def resolve_overlay_images(
+    workspace: Workspace, listing: str, listing_cfg: Listing, overlays: Sequence[Overlay]
+) -> list[Path] | Blocked:
+    """Each overlay's file in paint order, or the first that can't be drawn."""
+    files = []
+    for overlay in overlays:
+        found = resolve_overlay_image(workspace, listing, listing_cfg, overlay.image)
+        if isinstance(found, Blocked):
+            return found
+        files.append(found)
+    return files
