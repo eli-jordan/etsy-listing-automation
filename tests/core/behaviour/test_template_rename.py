@@ -334,14 +334,15 @@ def _rename_deployed(ctx: RunContext, records: BatchRecords) -> Lockfile:
     return lock
 
 
-def test_a_rename_keeps_the_etsy_image_ids(ctx: RunContext, records: BatchRecords) -> None:
+def test_a_rename_leaves_the_lockfiles_image_refs_alone(
+    ctx: RunContext, records: BatchRecords
+) -> None:
+    """Refs are entry ids, which name no template, so there is nothing to follow."""
     ids = _deployed(ctx).remote[IMAGE_IDS_KEY]
 
     lock = _rename_deployed(ctx, records)
 
-    assert lock.remote[IMAGE_IDS_KEY] == {
-        ref.replace(OLD, NEW): image for ref, image in ids.items()
-    }
+    assert lock.remote[IMAGE_IDS_KEY] == ids
 
 
 def test_once_previewed_only_the_local_render_has_work(

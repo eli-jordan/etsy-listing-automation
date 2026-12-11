@@ -1,7 +1,7 @@
 """The stage pipeline, the three-way diff and the lockfile.
 
 Withheld: each stage's class and lockfile snapshot, imported from
-``stages.<stage>``, and ``lifecycle`` and ``template_refs``."""
+``stages.<stage>``, and ``lifecycle``."""
 
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.change import (

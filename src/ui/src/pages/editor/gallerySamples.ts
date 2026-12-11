@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import type { Sample } from "../../api/samples";
-import { mediaLabel, sceneKey } from "../../media";
+import { isMockup, mediaLabel, sceneKey } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import { newestProof } from "./perOrder";
 
@@ -47,7 +47,7 @@ export function chooseSample(
   choice: SampleChoice,
 ): Record<string, unknown> | null {
   const entry = media[index];
-  if (entry === undefined || typeof entry === "string" || sameChoice(entry.sample, choice)) {
+  if (!isMockup(entry) || sameChoice(entry.sample, choice)) {
     return null;
   }
   return { media: media.map((m, i) => (i === index ? { ...entry, sample: choice } : m)) };
@@ -56,7 +56,7 @@ export function chooseSample(
 /** The gallery images that print one of `sample`'s proofs, by their labels. */
 export function imagesUsing(media: readonly MediaEntry[], sample: string): string[] {
   return media
-    .filter((m): m is TemplateMediaEntry => typeof m !== "string" && m.sample?.id === sample)
+    .filter((m): m is TemplateMediaEntry => isMockup(m) && m.sample?.id === sample)
     .map(mediaLabel);
 }
 
@@ -68,7 +68,7 @@ export function sampleSignatures(
 ): Record<string, string> {
   const signatures: Record<string, string> = {};
   for (const entry of media) {
-    if (typeof entry === "string") continue;
+    if (!isMockup(entry)) continue;
     const key = sceneKey(entry.template, entry.colour ?? null);
     if (key in signatures) continue;
     signatures[key] = signature(entry.sample ?? null, samples ?? []);

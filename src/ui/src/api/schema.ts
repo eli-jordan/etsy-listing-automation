@@ -6324,6 +6324,16 @@ export interface components {
       path: string;
     };
     /**
+     * FileMediaEntry
+     * @description A file ref with an explicit id, the object form of a bare string.
+     */
+    FileMediaEntry: {
+      /** Id */
+      id: string;
+      /** Ref */
+      ref: string;
+    };
+    /**
      * FileScope
      * @description Where a file lives, and so what ``owner`` and ``path`` name.
      *
@@ -6894,7 +6904,11 @@ export interface components {
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (
+        | components["schemas"]["TemplateMediaEntry"]
+        | components["schemas"]["FileMediaEntry"]
+        | string
+      )[];
       /**
        * Modified At
        * @description UTC modification time of ``listing.yaml``; ``None`` for an unsaved
@@ -7213,7 +7227,7 @@ export interface components {
       /** Issues */
       issues: components["schemas"]["Issue"][];
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (components["schemas"]["MockupChoice"] | string)[];
       /** Modified At */
       modified_at: string | null;
       /** Name */
@@ -7301,7 +7315,7 @@ export interface components {
        */
       garment: string;
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (components["schemas"]["MockupChoice"] | string)[];
       /** Name */
       name: string;
       /**
@@ -7677,6 +7691,22 @@ export interface components {
       ref?: string | null;
       /** Text */
       text?: string | null;
+    };
+    /**
+     * MockupChoice
+     * @description Always-explicit template reference -- there is no bare-colour
+     *     shorthand. ``colour`` is required when the referenced template is
+     *     ``colour-matrix`` kind (which colour's photo) and must be omitted for
+     *     ``multiple``/``single`` kind (exactly one output each, nothing to
+     *     disambiguate). A listing template's mockups are only this: a listing made
+     *     from one gives each its id.
+     */
+    MockupChoice: {
+      /** Colour */
+      colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
+      /** Template */
+      template: string;
     };
     /** MultiplePreviewRequest */
     MultiplePreviewRequest: {
@@ -10660,15 +10690,14 @@ export interface components {
     };
     /**
      * TemplateMediaEntry
-     * @description Always-explicit template reference -- there is no bare-colour
-     *     shorthand. ``colour`` is required when the referenced template is
-     *     ``colour-matrix`` kind (which colour's photo) and must be omitted for
-     *     ``multiple``/``single`` kind (exactly one output each, nothing to
-     *     disambiguate).
+     * @description A listing's mockup. ``id`` names its Etsy image, so it never changes once made
+     *     (:func:`new_entry_id`).
      */
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      /** Id */
+      id: string;
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;

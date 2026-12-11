@@ -14,6 +14,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.workspace.listing_documents import (
     Document,
     ListingDocuments,
@@ -244,7 +245,7 @@ etsy:
   title: 'Take A Hike'
   tags: []
 media:
-  - { template: flat-lay-01, colour: black }
+  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }
 """
 
 
@@ -321,8 +322,84 @@ class TestSourcePreservation:
         documents.write(NAME, document)
 
         expected = HAND_EDITED.replace(
-            "  - { template: flat-lay-01, colour: black }\n",
-            "  - { template: flat-lay-01, colour: black }\n"
-            "  - template: flat-lay-01\n    colour: ivory\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n"
+            "  - id: flat-lay-01-ivory\n    template: flat-lay-01\n    colour: ivory\n",
         )
         assert hand_edited.read_bytes() == crlf(expected).encode("utf-8")
+
+
+_MOCKUPS: list[Any] = [
+    {"template": "flat-lay-01", "colour": "black"},
+    {"template": "flat-lay-01", "colour": "black"},
+    "common-media/size-guide.png",
+    {"ref": "./back.png", "id": "back"},
+]
+_BLACK = {"template": "flat-lay-01", "colour": "black"}
+
+
+def _ids(document: Document) -> list[str | None]:
+    return [e.get("id") if isinstance(e, dict) else None for e in document["media"]]
+
+
+def _write_by_hand(workspace: Workspace, document: Document) -> None:
+    workspace.listing_file(NAME).write_text(yaml.safe_dump(document), encoding="utf-8")
+
+
+class TestEntryIds:
+    """Every writer ends up here, so this is the one place a mockup entry gets its id
+    (technical design, *Media entries*)."""
+
+    def test_create_gives_each_mockup_an_id(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        documents.create("new-one", a_document(media=_MOCKUPS))
+
+        assert _ids(_on_disk(workspace, "new-one")) == [
+            "flat-lay-01-black",
+            "flat-lay-01-black-2",
+            None,
+            "back",
+        ]
+
+    def test_write_gives_each_mockup_an_id(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        documents.write(NAME, a_document(media=[_BLACK, {**_BLACK, "id": "flat-lay-01-black"}]))
+
+        assert _ids(_on_disk(workspace)) == ["flat-lay-01-black-2", "flat-lay-01-black"]
+
+    def test_an_edit_gives_an_added_mockup_an_id_and_keeps_the_others(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        documents.write(NAME, a_document(media=[{**_BLACK, "id": "kept-by-hand"}]))
+
+        documents.edit(NAME, lambda raw: {**raw, "media": [*raw["media"], _BLACK]})
+
+        assert _ids(_on_disk(workspace)) == ["kept-by-hand", "flat-lay-01-black"]
+
+    def test_an_existing_id_never_changes(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        documents.write(NAME, a_document(media=[_BLACK]))
+
+        documents.edit(NAME, lambda raw: {**raw, "colors": ["black", "ivory"]})
+        documents.edit(NAME, lambda raw: {**raw, "media": [{**raw["media"][0], "colour": "ivory"}]})
+
+        assert _ids(_on_disk(workspace)) == ["flat-lay-01-black"]
+
+    def test_an_edit_that_changes_nothing_still_fills_missing_ids(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        """How the migration script gives a listing written before ids its ids."""
+        _write_by_hand(workspace, a_document(media=[{**_BLACK, "id": "kept"}, _BLACK]))
+
+        documents.edit(NAME, lambda raw: raw)
+
+        assert _ids(_on_disk(workspace)) == ["kept", "flat-lay-01-black"]
+
+    def test_a_mockup_without_an_id_fails_validation_when_read(self, workspace: Workspace) -> None:
+        _write_by_hand(workspace, a_document(media=[_BLACK]))
+
+        with pytest.raises(ConfigLoadError, match="id"):
+            workspace.load_listing(NAME)

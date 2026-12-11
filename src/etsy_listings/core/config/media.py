@@ -1,17 +1,19 @@
-"""What a ``media:`` entry is: a rendered ``{template, colour}`` or a file ref, and
-whether it is an image or a video.
+"""What a ``media:`` entry is: a rendered ``{template, colour}`` or a file ref, its
+id, and whether it is an image or a video.
 
 A file ref's kind comes from its extension alone, and an extension outside the
 two lists is refused, since Etsy accepts exactly these formats."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
+
+from etsy_listings.core.config.slug import allocate, slugify
 
 MediaKind = Literal["image", "video"]
 
@@ -42,12 +44,16 @@ class SampleChoice(BaseModel):
     proof: str = Field(pattern=_SAMPLE_PART)
 
 
-class TemplateMediaEntry(BaseModel):
+_ENTRY_ID = r"^[a-z0-9][a-z0-9-]*$"
+
+
+class MockupChoice(BaseModel):
     """Always-explicit template reference -- there is no bare-colour
     shorthand. ``colour`` is required when the referenced template is
     ``colour-matrix`` kind (which colour's photo) and must be omitted for
     ``multiple``/``single`` kind (exactly one output each, nothing to
-    disambiguate)."""
+    disambiguate). A listing template's mockups are only this: a listing made
+    from one gives each its id."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,9 +64,57 @@ class TemplateMediaEntry(BaseModel):
     stock listing ignores it, so a listing switched back to one design file keeps it."""
 
 
-MediaEntry = TemplateMediaEntry | str
-"""Either an explicit template reference, or a file ref (ADR-0046's two roots:
-no prefix for the workspace, ``./`` for the listing's own directory)."""
+class TemplateMediaEntry(MockupChoice):
+    """A listing's mockup. ``id`` names its Etsy image, so it never changes once made
+    (:func:`new_entry_id`)."""
+
+    id: str = Field(pattern=_ENTRY_ID)
+
+
+class FileMediaEntry(BaseModel):
+    """A file ref with an explicit id, the object form of a bare string."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str
+    id: str = Field(pattern=_ENTRY_ID)
+
+
+def _entry_form(raw: object) -> str:
+    if isinstance(raw, str):
+        return "ref"
+    if isinstance(raw, dict):
+        return "mockup" if "template" in raw else "file"
+    return "file" if isinstance(raw, FileMediaEntry) else "mockup"
+
+
+MediaEntry = Annotated[
+    Annotated[TemplateMediaEntry, Tag("mockup")]
+    | Annotated[FileMediaEntry, Tag("file")]
+    | Annotated[str, Tag("ref")],
+    Discriminator(_entry_form),
+]
+"""A mockup, or a file ref (ADR-0046's two roots: no prefix for the workspace,
+``./`` for the listing's own directory), bare or with an id. Told apart by shape,
+so a mockup missing its id is refused as a mockup, in one error."""
+
+TemplateMedia = MockupChoice | str
+"""A listing template's ``media:``: no ids."""
+
+
+def entry_ref(entry: MediaEntry | TemplateMedia) -> str | None:
+    """A file entry's path; ``None`` for a mockup."""
+    if isinstance(entry, str):
+        return entry
+    return entry.ref if isinstance(entry, FileMediaEntry) else None
+
+
+def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
+    """The only place an entry id is made: ``template-colour`` slugified, then
+    ``-2``, ``-3`` and so on past the ``taken`` ids. It takes ids, not entries,
+    because it serves the raw document (``ListingDocuments``)."""
+    base = slugify(template if colour is None else f"{template}-{colour}")
+    return allocate(base, taken)
 
 
 def chosen_sample(
@@ -84,15 +138,16 @@ class UnknownMediaTypeError(ValueError):
         )
 
 
-def media_kind(entry: MediaEntry) -> MediaKind:
-    if isinstance(entry, TemplateMediaEntry):
+def media_kind(entry: MediaEntry | TemplateMedia) -> MediaKind:
+    ref = entry_ref(entry)
+    if ref is None:
         return "image"
-    suffix = PurePosixPath(entry).suffix.lower()
+    suffix = PurePosixPath(ref).suffix.lower()
     if suffix in IMAGE_EXTENSIONS:
         return "image"
     if suffix in VIDEO_EXTENSIONS:
         return "video"
-    raise UnknownMediaTypeError(entry)
+    raise UnknownMediaTypeError(ref)
 
 
 @dataclass(frozen=True)

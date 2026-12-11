@@ -31,6 +31,7 @@ from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.engine.context import Event, EventSink, RunContext
 from etsy_listings.core.engine.lock import Lockfile
+from etsy_listings.core.workspace.listing_documents import with_entry_ids
 from etsy_listings.core.workspace.workspace import Workspace
 
 FIXTURE_LISTING = "take-a-hike"
@@ -107,11 +108,12 @@ def listing_file(root: Path, listing: str = FIXTURE_LISTING) -> Path:
 
 
 def edit_listing(root: Path, listing: str = FIXTURE_LISTING, **updates: Any) -> None:
-    """Replace top-level keys of a listing -- ``prices``, ``colors``, ``media``."""
+    """Replace top-level keys of a listing -- ``prices``, ``colors``, ``media``. A mockup
+    without an id gets one, as every real writer's would."""
     path = listing_file(root, listing)
     document = _read_yaml(path)
     document.update(updates)
-    _write_yaml(path, document)
+    _write_yaml(path, with_entry_ids(document))
 
 
 def garment_profile_file(root: Path, garment_profile: str) -> Path:

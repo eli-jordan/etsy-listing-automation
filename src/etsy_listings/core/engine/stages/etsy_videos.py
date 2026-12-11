@@ -6,7 +6,7 @@ from typing import override
 
 from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.config.media import media_kind
+from etsy_listings.core.config.media import entry_ref, media_kind
 from etsy_listings.core.engine.change import Action, Drift, FieldChange, Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import (
@@ -167,13 +167,14 @@ class EtsyVideosStage(Stage[EtsyVideosDesired, AppliedEtsyVideos, EtsyVideosLive
         videos: list[DesiredVideo] = []
         images_before = 0
         for entry in config.media:
-            if not isinstance(entry, str) or media_kind(entry) == "image":
+            ref = entry_ref(entry)
+            if ref is None or media_kind(entry) == "image":
                 images_before += 1
                 continue
-            source = workspace.resolve_ref(entry, listing_dir=listing_dir)
+            source = workspace.resolve_ref(ref, listing_dir=listing_dir)
             videos.append(
                 DesiredVideo(
-                    ref=entry,
+                    ref=manifest_ref(entry),
                     source=source,
                     content_hash=hash_file(source),
                     file=to_workspace_relative_posix(workspace.root, source),

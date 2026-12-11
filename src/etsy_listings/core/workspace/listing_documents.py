@@ -15,6 +15,7 @@ from typing import Any
 import yaml
 
 from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.config.media import new_entry_id
 from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_yaml_atomic
@@ -23,6 +24,27 @@ from etsy_listings.core.workspace.workspace import Workspace
 Document = dict[str, Any]
 """``listing.yaml`` as written: the raw mapping, not a validated
 :class:`Listing`. An edit must keep the keys it does not understand."""
+
+
+def with_entry_ids(document: Mapping[str, Any]) -> Document:
+    """``document`` with an id on every mockup entry that lacks one. Every writer ends up
+    here, so none makes ids of its own."""
+    media = document.get("media")
+    if not isinstance(media, list):
+        return dict(document)
+    taken = [entry["id"] for entry in media if isinstance(entry, dict) and "id" in entry]
+
+    def identified(entry: object) -> object:
+        if (
+            not isinstance(entry, dict)
+            or "id" in entry
+            or not isinstance(entry.get("template"), str)
+        ):
+            return entry
+        taken.append(new_entry_id(taken, entry["template"], entry.get("colour")))
+        return {"id": taken[-1], **entry}
+
+    return {**document, "media": [identified(entry) for entry in media]}
 
 
 class ListingMissingError(MissingError):
@@ -66,8 +88,10 @@ class ListingDocuments:
             current = self.read(name)
             # A copy, so a callback that mutates in place still compares unequal.
             changed = change(copy.deepcopy(current))
-            if changed is not None and changed != current:
-                self._write(name, changed)
+            if changed is not None:
+                changed = with_entry_ids(changed)
+                if changed != current:
+                    self._write(name, changed)
             return changed
 
     def create(self, name: str, document: Mapping[str, Any]) -> Path:
@@ -78,6 +102,7 @@ class ListingDocuments:
 
     def write(self, name: str, document: Mapping[str, Any]) -> Path:
         """Overwrites: only for a writer that already owns ``name``."""
+        document = with_entry_ids(document)
         with self.lock(name):
             Listing.model_validate(
                 dict(document), context={"currency": self._workspace.defaults.etsy.currency}

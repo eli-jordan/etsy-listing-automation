@@ -1,4 +1,4 @@
-import { isInMedia, mediaKind, missingColours } from "../../media";
+import { entryRef, isInMedia, isMockup, mediaKind, missingColours } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
@@ -35,7 +35,7 @@ export function toggleEntry(
   if (isInMedia(detail.media, template, colour)) {
     return settled(
       detail.media.filter(
-        (m) => typeof m === "string" || m.template !== template || (m.colour ?? null) !== colour,
+        (m) => !isMockup(m) || m.template !== template || (m.colour ?? null) !== colour,
       ),
     );
   }
@@ -49,8 +49,8 @@ function newEntry(detail: MediaState, template: string, colour: string | null): 
 }
 
 export function toggleFile(detail: MediaState, ref: string): Patch | null {
-  if (detail.media.includes(ref)) {
-    return settled(detail.media.filter((m) => m !== ref));
+  if (detail.media.some((m) => entryRef(m) === ref)) {
+    return settled(detail.media.filter((m) => entryRef(m) !== ref));
   }
   if (mediaKind(ref) === "image") {
     if (roomLeft(detail.media) === 0) return null;

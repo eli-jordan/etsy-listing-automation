@@ -13,6 +13,7 @@ import {
   type SceneSource,
   mediaKind,
   mediaLabel,
+  isMockup,
   pictureFor,
   sceneKey,
   sceneSource,
@@ -501,7 +502,7 @@ function PanePicker({
   onChoose: (index: number, choice: SampleChoice) => void;
 }) {
   const entry = index === null ? undefined : media[index];
-  if (index === null || entry === undefined || typeof entry === "string" || !samples) return null;
+  if (index === null || !isMockup(entry) || !samples) return null;
   return (
     <SamplePicker
       choice={entry.sample ?? null}
@@ -514,5 +515,5 @@ function PanePicker({
 }
 
 function templateEntries(detail: ListingDetail, template: string): number {
-  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
+  return detail.media.filter((e) => isMockup(e) && e.template === template).length;
 }

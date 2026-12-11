@@ -59,8 +59,8 @@ DARK_INK = "designs/dark-ink.png"
 PAIR = {"on-light": DARK_INK, "on-dark": LIGHT_INK}
 SIZE_GUIDE = "common-media/size-guide.png"
 CLIP = "common-media/size-guide.mp4"
-BLACK = TemplateMediaEntry(template="flat-lay-01", colour="black")
-WHITE = TemplateMediaEntry(template="flat-lay-01", colour="white")
+BLACK = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
+WHITE = TemplateMediaEntry(id="flat-lay-01-white", template="flat-lay-01", colour="white")
 SAMPLES = {"s1": SampleFacts("Frenchie", frozenset({"v1", "v2"}))}
 
 TITLE = Issue(
@@ -387,12 +387,18 @@ CHECK_LISTING = [
     # Template kind against colour.
     case(
         "test_a_colour_matrix_entry_with_no_colour_blocks",
-        _listing(media=[TemplateMediaEntry(template="flat-lay-01", colour=None)]),
+        _listing(media=[TemplateMediaEntry(id="flat-lay-01", template="flat-lay-01", colour=None)]),
         _scene("flat-lay-01", "'flat-lay-01' is a colour-matrix template and needs a colour."),
     ),
     case(
         "test_a_multiple_entry_naming_a_colour_blocks",
-        _listing(media=[TemplateMediaEntry(template="colour-chart-01", colour="black")]),
+        _listing(
+            media=[
+                TemplateMediaEntry(
+                    id="colour-chart-01-black", template="colour-chart-01", colour="black"
+                )
+            ]
+        ),
         _scene(
             "colour-chart-01",
             "'colour-chart-01' is a multiple template and must not name a colour.",
@@ -401,13 +407,17 @@ CHECK_LISTING = [
     ),
     case(
         "test_a_single_entry_naming_a_colour_blocks",
-        _listing(media=[TemplateMediaEntry(template="sizing-chart", colour="black")]),
+        _listing(
+            media=[
+                TemplateMediaEntry(id="sizing-chart-black", template="sizing-chart", colour="black")
+            ]
+        ),
         _scene("sizing-chart", "'sizing-chart' is a single template and must not name a colour."),
         templates={"sizing-chart": SIZING},
     ),
     case(
         "test_a_correctly_shaped_entry_raises_no_issue",
-        _listing(media=[TemplateMediaEntry(template="sizing-chart")]),
+        _listing(media=[TemplateMediaEntry(id="sizing-chart", template="sizing-chart")]),
         templates={"sizing-chart": SIZING},
     ),
     case(
@@ -507,7 +517,7 @@ CHECK_LISTING = [
         "test_a_depicted_colour_needs_its_slot_too",
         _listing(
             colors=["black"],
-            media=[TemplateMediaEntry(template="chart")],
+            media=[TemplateMediaEntry(id="chart", template="chart")],
             design={"on-dark": LIGHT_INK},
         ),
         _empty_slot("light", "White", "is a light shirt"),
@@ -516,7 +526,9 @@ CHECK_LISTING = [
     ),
     case(
         "test_an_unclassified_depicted_colour_blocks_in_light_dark_mode",
-        _listing(colors=["black"], media=[TemplateMediaEntry(template="chart")], design=PAIR),
+        _listing(
+            colors=["black"], media=[TemplateMediaEntry(id="chart", template="chart")], design=PAIR
+        ),
         _unclassified("Heather"),
         ONLY_DARK_IN_USE,
         templates={"chart": TemplateInfo(kind="multiple", colours=frozenset({"black", "heather"}))},
@@ -524,13 +536,13 @@ CHECK_LISTING = [
     # One design for every shirt needs no tone for a colour it only depicts.
     case(
         "test_an_unclassified_depicted_colour_is_fine_with_one_design",
-        _listing(colors=["black"], media=[TemplateMediaEntry(template="chart")]),
+        _listing(colors=["black"], media=[TemplateMediaEntry(id="chart", template="chart")]),
         templates={"chart": TemplateInfo(kind="multiple", colours=frozenset({"black", "heather"}))},
     ),
     # The tool does not guess which base file a photograph shows.
     case(
         "test_a_colourless_single_scene_blocks_in_light_dark_mode",
-        _listing(media=[BLACK, TemplateMediaEntry(template="sizing")], design=PAIR),
+        _listing(media=[BLACK, TemplateMediaEntry(id="sizing", template="sizing")], design=PAIR),
         _scene(
             "sizing",
             "'sizing' doesn't say which shirt colour it shows, so it can't choose between "
@@ -541,12 +553,12 @@ CHECK_LISTING = [
     ),
     case(
         "test_a_colourless_single_scene_is_fine_with_one_design",
-        _listing(media=[BLACK, TemplateMediaEntry(template="sizing")]),
+        _listing(media=[BLACK, TemplateMediaEntry(id="sizing", template="sizing")]),
         templates={"flat-lay-01": FLAT_LAY, "sizing": SIZING},
     ),
     case(
         "test_a_single_scene_that_names_its_colour_resolves",
-        _listing(media=[TemplateMediaEntry(template="sizing")], design=PAIR),
+        _listing(media=[TemplateMediaEntry(id="sizing", template="sizing")], design=PAIR),
         templates={"sizing": TemplateInfo(kind="single", colours=frozenset({"white"}))},
     ),
     case(

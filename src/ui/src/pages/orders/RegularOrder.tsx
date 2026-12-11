@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import type { OrderPage } from "../../api/orders";
 import { getListing } from "../../api/listings";
-import { galleryPicture, mediaKind } from "../../media";
+import { galleryPicture, isMockup, mediaKind } from "../../media";
 import { useData } from "../../shell/query";
 import type { TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
@@ -35,7 +35,7 @@ function orderImages(
   );
   const matching = detail.media.filter(
     (entry): entry is TemplateMediaEntry =>
-      typeof entry !== "string" && entry.colour != null && choices.includes(entry.colour),
+      isMockup(entry) && entry.colour != null && choices.includes(entry.colour),
   );
   const swatch = matching.find((entry) => entry.template === detail.etsy.variation_images);
   const cover = detail.media.find((entry) => mediaKind(entry) === "image");

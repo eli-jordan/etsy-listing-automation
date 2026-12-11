@@ -43,13 +43,17 @@ def client(workspace_root: Path) -> TestClient:
         workspace_root,
         kind="custom",
         custom=CUSTOM,
-        media=[{"template": "flat-lay-01", "colour": "black"}],
+        media=[{"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}],
     )
     return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
 def _mockup(sample: str | None = None, proof: str = "v1") -> dict[str, Any]:
-    entry: dict[str, Any] = {"template": "flat-lay-01", "colour": "black"}
+    entry: dict[str, Any] = {
+        "id": "flat-lay-01-black",
+        "template": "flat-lay-01",
+        "colour": "black",
+    }
     if sample is not None:
         entry["sample"] = {"id": sample, "proof": proof}
     return entry
@@ -104,7 +108,8 @@ def test_the_scene_preview_prints_the_chosen_proof_cut_out(
     _patch(client, {"media": [_mockup("s2")]})
 
     response = client.get(
-        f"{URL}/scene-preview", params={"template": "flat-lay-01", "colour": "black"}
+        f"{URL}/scene-preview",
+        params={"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"},
     )
 
     assert response.status_code == 200, response.text
@@ -117,7 +122,8 @@ def test_a_mockup_with_no_sample_previews_the_bare_shirt(
     client: TestClient, workspace_root: Path
 ) -> None:
     response = client.get(
-        f"{URL}/scene-preview", params={"template": "flat-lay-01", "colour": "black"}
+        f"{URL}/scene-preview",
+        params={"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"},
     )
 
     assert response.content == expected_scene(workspace_root, "flat-lay-01", "black", {})

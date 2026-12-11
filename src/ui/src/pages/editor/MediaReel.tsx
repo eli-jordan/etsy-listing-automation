@@ -7,7 +7,15 @@ import { type ReactNode, useEffect, useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
 import { useIsPhone } from "../../phone/usePhone";
-import { type Artwork, type MediaOwner, mediaKind, mediaLabel, pictureFor } from "../../media";
+import {
+  type Artwork,
+  type MediaOwner,
+  fileRef,
+  isMockup,
+  mediaKind,
+  mediaLabel,
+  pictureFor,
+} from "../../media";
 import type { Sample } from "../../api/samples";
 import type { MediaFileSummary, MediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
@@ -68,11 +76,12 @@ export function MediaReel({
   const videos = media.length - images;
 
   function focusFor(entry: MediaEntry) {
-    if (typeof entry !== "string") {
+    if (isMockup(entry)) {
       onFocus({ kind: "template", template: entry.template, colour: entry.colour ?? null });
       return;
     }
-    const asset = files.find((a) => a.ref === entry);
+    const ref = fileRef(entry);
+    const asset = files.find((a) => a.ref === ref);
     if (asset !== undefined) onFocus({ kind: "file", asset });
   }
 
@@ -110,12 +119,12 @@ export function MediaReel({
               index={index}
               picture={pictureFor(entry, scene, "tile", listing)}
               suppliesSwatch={
-                typeof entry !== "string" &&
+                isMockup(entry) &&
                 swatchTemplate !== null &&
                 entry.template === swatchTemplate &&
                 entry.colour !== null
               }
-              positioned={typeof entry !== "string" && (positioned?.has(entry.template) ?? false)}
+              positioned={isMockup(entry) && (positioned?.has(entry.template) ?? false)}
               state={[
                 selectedIndex === index ? "rtile--selected" : "",
                 dragIndex === index ? "rtile--dragging" : "",
@@ -169,7 +178,7 @@ function tilePicker(
   samples: readonly Sample[] | null | undefined,
   onChoose: (choice: SampleChoice) => void,
 ): ReactNode {
-  if (typeof entry === "string" || samples === undefined || samples === null) return null;
+  if (!isMockup(entry) || samples === undefined || samples === null) return null;
   return (
     <SamplePicker
       choice={entry.sample ?? null}

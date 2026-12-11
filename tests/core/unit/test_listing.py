@@ -23,7 +23,7 @@ BASE: dict[str, object] = {
     "colors": ["black"],
     "brief": "test brief",
     "prices": {"S": "349 NOK"},
-    "media": [{"template": "flat-lay-01", "colour": "black"}],
+    "media": [{"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}],
 }
 
 
@@ -154,11 +154,19 @@ def test_rejects_price_override_currency_mismatch() -> None:
 
 def test_rejects_media_referencing_unlisted_colour() -> None:
     with pytest.raises(ValidationError, match="not-a-listed-colour"):
-        _load(media=[{"template": "flat-lay-01", "colour": "not-a-listed-colour"}])
+        _load(
+            media=[
+                {
+                    "id": "flat-lay-01-not-a-listed-colour",
+                    "template": "flat-lay-01",
+                    "colour": "not-a-listed-colour",
+                }
+            ]
+        )
 
 
 def test_media_entry_without_colour_is_valid_for_non_colour_matrix_templates() -> None:
-    listing = _load(media=[{"template": "colour-chart-01"}])
+    listing = _load(media=[{"id": "colour-chart-01", "template": "colour-chart-01"}])
     entry = listing.media[0]
     assert isinstance(entry, TemplateMediaEntry)
     assert entry.colour is None
@@ -176,7 +184,7 @@ def test_rejects_more_than_twenty_images() -> None:
 
 # ------------------------------------------------ the gallery's rules
 
-THUMB = {"template": "flat-lay-01", "colour": "black"}
+THUMB = {"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}
 FEATURED = "common-media/size-guide.mp4"
 SECOND = "./close-up.mov"
 
@@ -398,7 +406,10 @@ def test_the_empty_document_validates_as_an_ordinary_listing() -> None:
 @pytest.mark.parametrize(
     ("over", "expected_in_message"),
     [
-        ({"media": [{"template": "flat-lay-01", "colour": "ivory"}]}, "ivory"),
+        (
+            {"media": [{"id": "flat-lay-01-ivory", "template": "flat-lay-01", "colour": "ivory"}]},
+            "ivory",
+        ),
         ({"price_overrides": {"ivory": {"S": "349 NOK"}}}, "ivory"),
         ({"design": {"default": "designs/x.png", "ivory": "designs/y.png"}}, "ivory"),
         ({"prices": {"S": "349 USD"}}, "NOK"),

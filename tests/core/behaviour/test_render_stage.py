@@ -47,7 +47,8 @@ def test_apply_only_renders_scenes_referenced_by_media(workspace_root: Path) -> 
     listing_path = workspace_root / "listings" / LISTING / "listing.yaml"
     text = listing_path.read_text(encoding="utf-8")
     listing_path.write_text(
-        text.replace("  - { template: flat-lay-01, colour: moss }\n", ""), encoding="utf-8"
+        text.replace("  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n", ""),
+        encoding="utf-8",
     )
 
     ctx = a_context(workspace_root)
@@ -93,8 +94,9 @@ def test_media_referencing_a_template_with_no_directory_names_it(workspace_root:
     text = listing_path.read_text(encoding="utf-8")
     listing_path.write_text(
         text.replace(
-            "  - { template: flat-lay-01, colour: moss }\n",
-            "  - { template: flat-lay-01, colour: moss }\n  - { template: does-not-exist }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n"
+            "  - { id: does-not-exist, template: does-not-exist }\n",
         ),
         encoding="utf-8",
     )
@@ -114,8 +116,9 @@ def test_apply_renders_a_multiple_kind_scene_as_one_composite(workspace_root: Pa
     text = listing_path.read_text(encoding="utf-8")
     listing_path.write_text(
         text.replace(
-            "  - { template: flat-lay-01, colour: moss }\n",
-            "  - { template: flat-lay-01, colour: moss }\n  - { template: colour-chart-01 }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n"
+            "  - { id: colour-chart-01, template: colour-chart-01 }\n",
         ),
         encoding="utf-8",
     )

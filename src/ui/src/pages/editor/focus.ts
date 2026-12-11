@@ -4,6 +4,8 @@ import {
   mediaKind,
   mediaLabel,
   pictureFor,
+  fileRef,
+  isMockup,
   refName,
   scenePath,
   templatePicture,
@@ -75,10 +77,9 @@ export function firstFocus(
 ): Focus | null {
   const first = media[0];
   if (first === undefined) return null;
-  const ref: FocusRef =
-    typeof first === "string"
-      ? { kind: "file", ref: first }
-      : { kind: "template", template: first.template, colour: first.colour ?? null };
+  const ref: FocusRef = isMockup(first)
+    ? { kind: "template", template: first.template, colour: first.colour ?? null }
+    : { kind: "file", ref: fileRef(first) };
   return restoreFocus(ref, templates, files);
 }
 
@@ -125,7 +126,7 @@ export function viewFocus(
     reelIndex: found(
       detail.media.findIndex(
         (entry) =>
-          typeof entry !== "string" &&
+          isMockup(entry) &&
           entry.template === focus.template &&
           (entry.colour ?? null) === focus.colour,
       ),

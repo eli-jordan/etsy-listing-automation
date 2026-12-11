@@ -13,9 +13,10 @@ import pytest
 from etsy_listings.core.application.listing_creation import (
     ListingStub,
     build_media_entries,
+    create_listing_stub,
     load_template_kind,
-    validate_listing_stub,
 )
+from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.media import MAX_IMAGES
 from etsy_listings.core.workspace.template_state import TemplateConfigMissingError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -43,7 +44,9 @@ def test_build_listing_stub_references_a_pricing_plan_and_leaves_prices_empty() 
     assert data["etsy"]["tags"] == []
 
 
-def test_validate_listing_stub_accepts_a_pricing_plan_reference_with_no_prices() -> None:
+def test_a_listing_stub_with_a_pricing_plan_and_no_prices_is_created(
+    workspace: Workspace,
+) -> None:
     data = ListingStub(
         garment_profile_slug="p",
         design_ref="designs/x.png",
@@ -52,9 +55,48 @@ def test_validate_listing_stub_accepts_a_pricing_plan_reference_with_no_prices()
         brief="",
         media=[{"template": "flat-lay-01", "colour": "black"}],
     ).document()
-    listing = validate_listing_stub(data, currency="NOK")
+
+    create_listing_stub(workspace, "x", data)
+
+    listing = workspace.load_listing("x")
     assert listing.pricing_plan == "pricing-plans/x.yaml"
     assert listing.prices == {}
+
+
+def test_etsy_listings_new_gives_each_mockup_an_id(workspace: Workspace) -> None:
+    data = ListingStub(
+        garment_profile_slug="p",
+        design_ref="designs/x.png",
+        colours=["black", "ivory"],
+        pricing_plan_ref="pricing-plans/x.yaml",
+        brief="",
+        media=build_media_entries(
+            template="flat-lay-01", kind="colour-matrix", colours=["black", "ivory"]
+        ),
+    ).document()
+
+    create_listing_stub(workspace, "x", data)
+
+    assert [
+        entry.id for entry in workspace.load_listing("x").media if not isinstance(entry, str)
+    ] == [
+        "flat-lay-01-black",
+        "flat-lay-01-ivory",
+    ]
+
+
+def test_an_invalid_stub_is_refused_naming_it(workspace: Workspace) -> None:
+    data = ListingStub(
+        garment_profile_slug="p",
+        design_ref="designs/x.png",
+        colours=["black"],
+        pricing_plan_ref="pricing-plans/x.yaml",
+        brief="",
+        media=[{"template": "flat-lay-01", "colour": "ivory"}],
+    ).document()
+
+    with pytest.raises(ConfigLoadError, match="<new listing stub>"):
+        create_listing_stub(workspace, "x", data)
 
 
 def test_a_colour_matrix_template_gets_one_media_entry_per_colour() -> None:
@@ -77,7 +119,9 @@ def test_media_stops_at_etsys_image_limit() -> None:
     assert [entry["colour"] for entry in media] == colours[:MAX_IMAGES]
 
 
-def test_a_truncated_stub_still_validates_and_still_sells_every_colour() -> None:
+def test_a_truncated_stub_still_validates_and_still_sells_every_colour(
+    workspace: Workspace,
+) -> None:
     """The cap belongs to `media`, not to `colors`: colours decide which
     Printify variants sell, photos are a separate axis."""
     colours = [f"colour-{n:02d}" for n in range(33)]
@@ -90,7 +134,9 @@ def test_a_truncated_stub_still_validates_and_still_sells_every_colour() -> None
         media=build_media_entries(template="flat-lay-01", kind="colour-matrix", colours=colours),
     ).document()
 
-    listing = validate_listing_stub(data, currency="NOK")
+    create_listing_stub(workspace, "x", data)
+
+    listing = workspace.load_listing("x")
     assert len(listing.colors) == 33
     assert len(listing.media) == MAX_IMAGES
 
