@@ -1,0 +1,595 @@
+/* Gallery overlays: the Polaroid as drawn on a mockup, the overlay list and form, the image
+   picker. Tokens only, from the app's index.css. */
+@font-face {
+  font-family: "Gochi Hand";
+  src: url("../../assets/gallery-overlays/GochiHand-Regular.ttf") format("truetype");
+  font-display: block;
+}
+
+.go-editor {
+  padding-bottom: var(--space-6);
+}
+
+/* The left column also holds the sample-gone alert, so it is a little wider than the locator. */
+.go-images {
+  grid-template-columns: 380px minmax(0, 1fr);
+}
+
+/* — a gallery picture: template photo, the proof, then the overlays — */
+.go-mock {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  container-type: inline-size;
+  background: var(--color-neutral-200);
+}
+.go-mock > img:first-child,
+.go-mock__scene > img:first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* The stand-in template photos carry a colour name along the bottom: crop it off. */
+.go-mock__scene {
+  position: absolute;
+  inset: 0;
+  transform: scale(1.2);
+  transform-origin: 50% 0;
+}
+/* A stand-in for the shirt colour: the template photos are all ivory. */
+.go-mock__tint {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.go-mock--mustard .go-mock__tint { background: color-mix(in srgb, #d8a73a 38%, transparent); }
+.go-mock--butter .go-mock__tint { background: color-mix(in srgb, #efd77a 30%, transparent); }
+.go-mock--island-reef .go-mock__tint { background: color-mix(in srgb, #6fc2b6 30%, transparent); }
+.go-mock--bay .go-mock__tint { background: color-mix(in srgb, #8fb0c9 30%, transparent); }
+.go-mock__art {
+  position: absolute;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* 580 x 700 card with a 70px margin on a 2048 picture, as the hand-made images. */
+.go-pol {
+  position: absolute;
+  width: 28.3cqw;
+  height: 34.2cqw;
+  padding: 1.7cqw 1.7cqw 0;
+  background: #f7f4ec;
+  box-shadow:
+    0 0.4cqw 1.2cqw color-mix(in srgb, #2e2b25 30%, transparent),
+    0 0.1cqw 0.3cqw color-mix(in srgb, #2e2b25 20%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.go-pol__win {
+  width: 24.9cqw;
+  height: 24.9cqw;
+  flex: none;
+  overflow: hidden;
+  background: #2e2b25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.go-pol__win img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.go-pol__win--whole {
+  background: #f7f4ec;
+}
+.go-pol__win--whole img {
+  object-fit: contain;
+}
+.go-pol__gone {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-danger);
+  font-size: 8cqw;
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-danger) 14%, #f7f4ec) 0 1.4cqw,
+    #f7f4ec 1.4cqw 2.8cqw
+  );
+}
+.go-pol__cap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-family: "Gochi Hand", cursive;
+  font-size: 3.4cqw;
+  color: #2e2b25;
+  white-space: nowrap;
+}
+
+/* — the large stage — */
+.images-tab .go-stage {
+  height: 430px;
+  padding: var(--space-2);
+}
+.go-stage .go-stage__pic {
+  height: 100%;
+  width: auto;
+  border-radius: var(--radius-sm);
+}
+.go-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* — reel tiles — */
+.rtile .go-tile__pic {
+  width: 100%;
+  height: 100%;
+}
+.rtile .go-tile__pic img:first-child {
+  width: 100%;
+  height: 100%;
+}
+.rtile__face { cursor: pointer; }
+.go-tile__badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0 4px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-accent-700);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+.go-tile__badge svg { width: 11px; height: 11px; }
+.go-tile__warn {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 3px;
+  background: color-mix(in srgb, var(--color-danger) 90%, transparent);
+  color: var(--color-bg);
+  display: flex;
+  justify-content: center;
+}
+.go-tile--blocked .rtile__face {
+  border-color: var(--color-danger);
+  border-style: dashed;
+}
+.go-tile__label { overflow-wrap: anywhere; }
+.go-tile__btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-height: 24px;
+  padding: 1px 4px;
+  font-size: var(--text-2xs);
+}
+.go-tile__btn svg { width: 12px; height: 12px; }
+.rtile--selected .go-tile__btn,
+.go-tile__btn[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent-700);
+}
+
+/* — the overlay list and form — */
+.go-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.go-row {
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.go-row--open {
+  border-color: var(--color-accent);
+}
+.go-row--broken {
+  border-color: var(--color-danger);
+}
+.go-row__head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 0;
+}
+.go-row__pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  border-radius: var(--radius-sm);
+}
+.go-row__pick:hover {
+  background: var(--color-neutral-100);
+}
+.go-row__thumb {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-neutral-200);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-danger);
+}
+.go-row__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.go-row__btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+}
+.go-row__btn:disabled { opacity: 0.35; cursor: default; }
+
+.go-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+.go-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.go-label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.go-field .hint { margin: 0; }
+.go-caption-input {
+  font-family: "Gochi Hand", cursive;
+  font-size: 18px;
+}
+.go-caption-input::placeholder {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+.go-imgfield {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+.go-imgfield--broken {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.go-imgfield__thumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-neutral-200);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.go-imgfield__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.go-corners {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.go-corner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.go-corner:hover:not(.go-corner--on) { background: var(--color-neutral-100); }
+.go-corner--on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-100);
+  font-weight: 700;
+}
+.go-corner__glyph {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.75;
+}
+.go-corner__glyph span {
+  position: absolute;
+  width: 7px;
+  height: 8px;
+  background: currentColor;
+}
+.go-corner__glyph--bottom-right span { right: 1px; bottom: 1px; }
+.go-corner__glyph--top-right span { right: 1px; top: 1px; }
+.go-corner__glyph--bottom-left span { left: 1px; bottom: 1px; }
+.go-corner__glyph--top-left span { left: 1px; top: 1px; }
+
+/* — dialogs — */
+.modal-dialog.go-picker {
+  width: 780px;
+  max-height: 86vh;
+}
+.go-picker__body {
+  min-height: 380px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.go-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: var(--space-2);
+}
+.go-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.go-group__label {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.go-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.go-choice:hover { background: var(--color-neutral-100); }
+.go-choice--on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-100);
+}
+.go-choice__face {
+  aspect-ratio: 1;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--color-neutral-200);
+}
+.go-choice__face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.go-choice__label { font-size: var(--text-xs); font-weight: 600; overflow-wrap: anywhere; }
+.go-choice__sub { font-size: var(--text-2xs); color: var(--ink-soft); }
+.go-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.go-upload { display: flex; flex-direction: column; gap: var(--space-3); }
+.go-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-5, 28px);
+  border: 2px dashed var(--color-divider);
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+}
+.go-picked {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.go-picked img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+.modal-dialog.go-clash { width: 520px; }
+.go-clash__pair {
+  display: flex;
+  gap: var(--space-3);
+}
+.go-clash__pair figure { margin: 0; }
+.go-clash__pair img {
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+/* — the shell stand-in — */
+.go-app {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+.go-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-4) var(--space-3);
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-divider);
+}
+.go-brand {
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-4);
+}
+.go-nav {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.go-nav--on {
+  background: var(--color-accent-100);
+  font-weight: 700;
+}
+.go-main {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5, 24px) var(--space-6);
+}
+
+/* — round 2: the edit dialogs — */
+.go-fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+.go-fixed svg { width: 13px; height: 13px; flex: none; }
+.go-tile__btn { cursor: pointer; }
+
+/* B · layers */
+.modal-dialog.go-edit-b {
+  width: 1320px;
+  max-width: calc(100% - 64px);
+  max-height: 94vh;
+}
+.go-b__body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 360px;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.go-b__layers,
+.go-b__props {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  padding: var(--space-2);
+  overflow-y: auto;
+}
+.go-b__layhead { display: flex; align-items: center; padding: 0 2px 4px; }
+.go-b__layer {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.go-b__layer--on { border-color: var(--color-accent); background: var(--color-accent-100); }
+.go-b__layer--base { margin-top: auto; border-top: 1px dashed var(--color-divider); }
+.go-b__layer--base.go-b__layer--on { border-color: var(--color-accent); }
+.go-b__laypick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.go-b__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-neutral-100);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+}
+.go-b__preview .go-mock { width: 100%; max-width: 600px; border-radius: var(--radius-sm); }
+.go-b__props .go-form { border-top: 0; padding: var(--space-1, 4px) var(--space-2); }
+.go-b__prophead { display: flex; align-items: center; padding: 2px var(--space-2); }
+.go-b__sample { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.go-b__proof {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 84px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+.go-b__proof:hover { background: var(--color-neutral-100); }
+.go-b__proof--on { border-color: var(--color-accent); background: var(--color-accent-100); font-weight: 700; }
+.go-b__proof img { width: 74px; height: 74px; object-fit: cover; border-radius: 3px; }
+
+/* — round 3: the chip menu — */
+.go-chipwrap { position: relative; display: inline-flex; }
+.menu.go-chipmenu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 270px;
+  padding: 4px;
+}
+.go-chipmenu .menu__item { display: flex; align-items: center; gap: 8px; width: 100%; }
+.go-chipmenu .menu__item svg { width: 15px; height: 15px; flex: none; }
+.go-chipmenu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--color-divider);
+}
+.go-chipmenu__ask { font-size: var(--text-2xs); color: var(--ink-soft); padding: 2px 6px; }
+.go-chipmenu__thumb { width: 40px; height: 40px; flex: none; border-radius: 3px; }
+/* The template card and the list both clip; the app should float the menu in a popover layer. */
+.images-tab .locator__list:has(.go-chipmenu),
+.images-tab .loc-tmpl:has(.go-chipmenu) { overflow: visible; }

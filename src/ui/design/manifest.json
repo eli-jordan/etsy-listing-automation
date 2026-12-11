@@ -135,6 +135,11 @@
       "description": "Three directions for opening a just-deployed listing on Etsy; A (footer Open on Etsy button) won and is built in ApplyFooter."
     },
     {
+      "name": "gallery-overlays",
+      "title": "Gallery overlays",
+      "description": "Approved gallery overlays design: chips add mockups (with a menu to add another or remove), each tile's Edit opens the layers dialog; picker, clash and error states."
+    },
+    {
       "name": "order-list-phone-layouts",
       "title": "Order list phone layouts",
       "description": "Three calmer phone Orders rows beside the old six-line row; C (stage cards) won and is built in the app."
@@ -436,6 +441,28 @@
       "frames": 4,
       "brief": "design/scenes/etsy-extension-v2/_brief.md",
       "description": "Etsy assist extension - the panel the seller sees on Etsy conversations, and the toolbar popup (hi-fi; brief self-answered from the design doc)"
+    },
+    {
+      "name": "gallery-overlays",
+      "frames": 11,
+      "brief": "design/scenes/gallery-overlays/_brief.md",
+      "title": "Gallery overlays",
+      "description": "Gallery overlays - approved: colour chips add mockups (a chip menu adds another or removes one), each tile's Edit opens the layers dialog; Cancel or Save",
+      "note": "**Gallery overlays: the approved design.** Implementers copy these frames. [Today](goto:gallery-overlays/current) is the before; v1 and v2 are on the archive board.\n\n1. **Add** with a colour chip, as today: [strip](goto:gallery-overlays/strip). New images print the newest proof with no overlays.\n2. A **selected chip** opens a menu: [add another or remove](goto:gallery-overlays/chip-menu). With two or more images in that colour, the chip shows the count and Remove asks [which one](goto:gallery-overlays/chip-remove).\n3. Each tile's **Edit** opens the [layers dialog](goto:gallery-overlays/edit): layers, preview, properties; Cancel or Save. Two Polaroids [can share a corner](goto:gallery-overlays/edit-same-corner).\n4. The [image picker](goto:gallery-overlays/image-picker), its [name clash](goto:gallery-overlays/upload-clash), [two overlays](goto:gallery-overlays/two-overlays) after Save, a [stock listing](goto:gallery-overlays/stock-picker), and a [sample gone](goto:gallery-overlays/photo-removed)."
+    },
+    {
+      "name": "gallery-overlays-v1",
+      "frames": 8,
+      "brief": "design/scenes/gallery-overlays-v1/_brief.md",
+      "description": "Gallery overlays v1 - first round (A panel per tile vs B Add image dialog); the seller chose B with changes",
+      "note": "**Gallery overlays: where do the controls live?**\n\nStart at [today](goto:gallery-overlays-v1/current): the three polaroid images are hand-made files that go stale when a sample's photo or proof changes.\n\n| | Where | Trade-off |\n|---|---|---|\n| [A · Panel per tile](goto:gallery-overlays-v1/a-tile-panel) | Each mockup tile gets **Overlays**; the left column becomes its panel, the big stage is the live preview | Nothing new to learn: adding a mockup stays as today. Overlays are one click per tile, but only reachable after the mockup exists |\n| [B · Add image dialog](goto:gallery-overlays-v1/b-add-image) | **Add image** walks template, colour, sample, overlays; **Edit image** on a tile reopens it | One place for everything about an image, and a twin (same template + colour) is made on purpose. Replaces today's one-click colour chips for adding |\n\nShared by both: [image picker](goto:gallery-overlays-v1/image-picker), [name clash](goto:gallery-overlays-v1/upload-clash), [two overlays](goto:gallery-overlays-v1/two-overlays), [stock listing](goto:gallery-overlays-v1/stock-picker), [sample gone](goto:gallery-overlays-v1/photo-removed)."
+    },
+    {
+      "name": "gallery-overlays-v2",
+      "frames": 10,
+      "brief": "design/scenes/gallery-overlays-v2/_brief.md",
+      "description": "Gallery overlays v2 - round 2: B chosen (chips add, tile Edit); three edit dialogs A on the picture, B layers, C presets sheet; the seller chose B",
+      "note": "**Gallery overlays, round 2.** The seller chose v1's B with changes: images are added as [today](goto:gallery-overlays-v2/current), and each tile's one [Edit](goto:gallery-overlays-v2/strip) button opens the edit dialog. v1 is on the archive board.\n\nThree edit dialogs to compare (press P, then [ and ] to swap them in place):\n\n| | Idea | Best at | Costs |\n|---|---|---|---|\n| [A · On the picture](goto:gallery-overlays-v2/edit/a-canvas) | Click a corner on the picture to place a Polaroid; a popover holds its settings | Placing: you point where it goes | The popover covers part of the picture while you edit |\n| [B · Layers](goto:gallery-overlays-v2/edit/b-layers) | Layer list, preview, properties side by side | Seeing paint order and every setting at once | The biggest dialog; heavy for one Polaroid |\n| [C · Presets sheet](goto:gallery-overlays-v2/edit/c-sheet) | Side sheet; proofs as a grid, overlays as one-click presets | Speed: the usual Polaroid is one click | Fine-tuning is one click further away |\n\nShared: [image picker](goto:gallery-overlays-v2/image-picker), [name clash](goto:gallery-overlays-v2/upload-clash), [two overlays](goto:gallery-overlays-v2/two-overlays), [stock listing](goto:gallery-overlays-v2/stock-picker), [sample gone](goto:gallery-overlays-v2/photo-removed)."
     },
     {
       "name": "listing-buyer-messages",
@@ -3902,6 +3929,303 @@
       "title": "Etsy extension",
       "viewport": "laptop",
       "description": "The Studio assist extension on Etsy in Chrome, clickable in this one frame: proof ready → Insert proof → Send, Marco's captured reply, the toolbar popup, and Open order in app."
+    },
+    {
+      "id": "gallery-overlays-v1/a-tile-panel",
+      "file": "design/scenes/gallery-overlays-v1/a-tile-panel.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**A · Overlays panel per tile.** Every mockup tile gets an **Overlays** button (with the count). It swaps the left column for that image's panel; the stage on the right is already the large live preview, so every change shows as you make it. **Done** brings the locator back.\n\nTry it: **+ Add overlay** → Polaroid (it starts on the tile's own sample photo), change the corner or fit, reorder with the arrows, **Change…** for the picker.\n\nAdding a twin (a second Folded · mustard) is still the locator's job, which today toggles one entry per template + colour, so the locator needs an \"add another\" too.",
+      "title": "A · Overlays panel per tile · v1",
+      "viewport": "monitor",
+      "description": "Direction A: each mockup tile has an Overlays button that swaps the left column for its overlays panel; the stage is the live preview.",
+      "variantGroup": "gallery-overlays-v1",
+      "variant": "a"
+    },
+    {
+      "id": "gallery-overlays-v1/b-add-image",
+      "file": "design/scenes/gallery-overlays-v1/b-add-image.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**B · Overlays in the Add image flow.** **Add image** (above the gallery) opens one dialog: template, colour, sample, then overlays, beside a live preview. Nothing is added until **Add to gallery**. When that template + colour is already in the gallery it says so, and makes a separate image.\n\n**Edit image** on any tile reopens the same dialog; there, changes apply in place and the tile updates as you go.\n\nThe frame opens on step 4 of adding the Folded · mustard Polaroid image.",
+      "title": "B · Overlays in the Add image flow · v1",
+      "viewport": "monitor",
+      "description": "Direction B: adding a mockup is a dialog (template, colour, sample, overlays) with a live preview; Edit image on a tile reopens it.",
+      "variantGroup": "gallery-overlays-v1",
+      "variant": "b"
+    },
+    {
+      "id": "gallery-overlays-v1/current",
+      "file": "design/scenes/gallery-overlays-v1/current.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "title": "Today · hand-made polaroid images · v1",
+      "viewport": "monitor",
+      "description": "Reference: today the three polaroid images are hand-made ./gallery/*-with-photo.png files that go stale when a sample changes."
+    },
+    {
+      "id": "gallery-overlays-v1/image-picker",
+      "file": "design/scenes/gallery-overlays-v1/image-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**The image picker**, the same in A and B. Four sources:\n\n- **Sample photos**: follows the sample, so a replaced photo updates the image.\n- **Sample proofs**: picking one switches Fit to Whole.\n- **Media library**: this listing's `./` files and shared `common-media/`.\n- **Upload new**: saved to `common-media/`; Upload and use with an existing name walks to the [clash prompt](goto:gallery-overlays-v1/upload-clash).",
+      "title": "Pick the overlay's image · v1",
+      "viewport": "monitor",
+      "description": "Shared by A and B: Sample photos, Sample proofs, Media library and Upload new. A sample photo follows the sample."
+    },
+    {
+      "id": "gallery-overlays-v1/photo-removed",
+      "file": "design/scenes/gallery-overlays-v1/photo-removed.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**A sample is gone.** Image 5's Polaroid showed sample s8's photo, and s8 was removed. The image can't be made, so it blocks deploying, worded like today's \"Sample s3 was removed: choose another sample for …\" issue. Because two images can share a template + colour, the issue names the gallery position too.\n\nFix it in place: **Choose another image**, or **Remove the Polaroid**.",
+      "title": "Error: the overlay's sample is gone · v1",
+      "viewport": "monitor",
+      "description": "Shared: image 5's Polaroid showed sample s8's photo and s8 was removed, so the image can't be made and deploying is blocked."
+    },
+    {
+      "id": "gallery-overlays-v1/stock-picker",
+      "file": "design/scenes/gallery-overlays-v1/stock-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**Stock listing.** No samples, so the picker opens on the Media library and offers only it and Upload new. A new Polaroid on a stock listing starts with no image.",
+      "title": "Stock listing: image picker · v1",
+      "viewport": "monitor",
+      "description": "Shared: a stock listing has no samples, so the picker opens on the Media library and offers only it and Upload new."
+    },
+    {
+      "id": "gallery-overlays-v1/two-overlays",
+      "file": "design/scenes/gallery-overlays-v1/two-overlays.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**Two overlays on one image.** List order is paint order: the second Polaroid is drawn over the first. The tile badge shows the count.\n\n**Open question:** the tilt and offset are fixed per corner, so two Polaroids in the *same* corner would sit exactly on top of each other and hide the first. Either nudge each later one in the same corner, or don't allow it.\n\n**Edit overlays** opens A's panel; in B it would be **Edit image**.",
+      "title": "Image with two overlays · v1",
+      "viewport": "monitor",
+      "description": "Shared: image 2 carries two Polaroids (Bear's photo, Luna's proof). The list order is the paint order; the tile badge counts them."
+    },
+    {
+      "id": "gallery-overlays-v1/upload-clash",
+      "file": "design/scenes/gallery-overlays-v1/upload-clash.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v1",
+      "note": "**Name clash on upload.** `common-media/` is shared, so overwriting changes the image on every listing that uses it, listed by name. **Save as …-2.png** is the safe default; Overwrite is red.",
+      "title": "Upload name clash · v1",
+      "viewport": "monitor",
+      "description": "Shared: Upload new under a name common-media already has. Overwrite changes the image on every listing that uses it."
+    },
+    {
+      "id": "gallery-overlays-v2/current",
+      "file": "design/scenes/gallery-overlays-v2/current.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "title": "Today · hand-made polaroid images · v2",
+      "viewport": "monitor",
+      "description": "Reference: today the three polaroid images are hand-made ./gallery/*-with-photo.png files that go stale when a sample changes."
+    },
+    {
+      "id": "gallery-overlays-v2/edit/a-canvas",
+      "file": "design/scenes/gallery-overlays-v2/edit/a-canvas.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**A · On the picture.** The picture is the dialog. Empty corners show **+ Polaroid**; click one to place a Polaroid there with the sample's photo. Click a Polaroid to open its popover (image, caption, corner, fit, forward/back, remove). The prints run as a strip of proof thumbnails under the picture.\n\nGood: you point at where it goes, and you can't lose track of which Polaroid you are editing. Costs: the popover covers part of the picture while it is open, and paint order is only visible as forward/back buttons.",
+      "title": "Edit dialog A · On the picture · v2",
+      "viewport": "monitor",
+      "description": "Direct manipulation: the picture fills the dialog, + hotspots in empty corners place a Polaroid, a popover holds its settings, proofs run below.",
+      "variantGroup": "gallery-overlays-v2/edit",
+      "variant": "a"
+    },
+    {
+      "id": "gallery-overlays-v2/edit/b-layers",
+      "file": "design/scenes/gallery-overlays-v2/edit/b-layers.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**B · Layers.** Like a design tool: the layer list on the left (the mockup locked at the bottom, Polaroids above it, topmost first), the preview in the middle, the selected layer's properties on the right. The sample lives on the Mockup layer: click it to see every sample's proofs.\n\nGood: paint order is visible and plain, the preview is never covered, and new overlay types slot in as new layers. Costs: the widest dialog, three panes for what is usually one Polaroid, and the sample is one click away behind a layer.",
+      "title": "Edit dialog B · Layers · v2",
+      "viewport": "monitor",
+      "description": "Inspector: layers on the left (the mockup at the bottom, Polaroids above in paint order), the preview, and the selected layer's properties.",
+      "variantGroup": "gallery-overlays-v2/edit",
+      "variant": "b"
+    },
+    {
+      "id": "gallery-overlays-v2/edit/c-sheet",
+      "file": "design/scenes/gallery-overlays-v2/edit/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**C · Presets sheet.** No modal: a sheet slides over the template list and the page's own big stage is the live preview, so the gallery stays in view. The prints are a grid of proof thumbnails. Overlays are presets (**Photo, bottom right**, **Photo, top right**, **Proof card, bottom left**): one click adds a placed Polaroid; **Caption, corner, fit** opens the rest.\n\nGood: the usual Polaroid is three clicks (Edit, a preset, Save), and it is the smallest change to the page. Costs: fine-tuning is folded away, and presets need curating as overlay types grow.",
+      "title": "Edit dialog C · Presets sheet · v2",
+      "viewport": "monitor",
+      "description": "A side sheet, no modal: the page's own stage is the live preview; proofs as a grid, overlays as one-click presets, fine-tuning folded away.",
+      "variantGroup": "gallery-overlays-v2/edit",
+      "variant": "c"
+    },
+    {
+      "id": "gallery-overlays-v2/image-picker",
+      "file": "design/scenes/gallery-overlays-v2/image-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**The image picker**, the same in all three dialogs. Four sources:\n\n- **Sample photos**: follows the sample, so a replaced photo updates the image.\n- **Sample proofs**: picking one switches Fit to Whole.\n- **Media library**: this listing's `./` files and shared `common-media/`.\n- **Upload new**: saved to `common-media/`; Upload and use with an existing name walks to the [clash prompt](goto:gallery-overlays-v2/upload-clash).",
+      "title": "Pick the overlay's image · v2",
+      "viewport": "monitor",
+      "description": "Shared by A and B: Sample photos, Sample proofs, Media library and Upload new. A sample photo follows the sample."
+    },
+    {
+      "id": "gallery-overlays-v2/photo-removed",
+      "file": "design/scenes/gallery-overlays-v2/photo-removed.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**A sample is gone.** Image 5's Polaroid showed sample s8's photo, and s8 was removed. The image can't be made, so it blocks deploying, worded like today's \"Sample s3 was removed: choose another sample for …\" issue. Because two images can share a template + colour, the issue names the gallery position too.\n\nFix it in place: **Choose another image**, or **Remove the Polaroid**.",
+      "title": "Error: the overlay's sample is gone · v2",
+      "viewport": "monitor",
+      "description": "Shared: image 5's Polaroid showed sample s8's photo and s8 was removed, so the image can't be made and deploying is blocked."
+    },
+    {
+      "id": "gallery-overlays-v2/stock-picker",
+      "file": "design/scenes/gallery-overlays-v2/stock-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**Stock listing.** No samples, so the picker opens on the Media library and offers only it and Upload new. A new Polaroid on a stock listing starts with no image.",
+      "title": "Stock listing: image picker · v2",
+      "viewport": "monitor",
+      "description": "Shared: a stock listing has no samples, so the picker opens on the Media library and offers only it and Upload new."
+    },
+    {
+      "id": "gallery-overlays-v2/strip",
+      "file": "design/scenes/gallery-overlays-v2/strip.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**Adding stays as today.** A colour chip in the template list adds the mockup with defaults: the newest proof across the samples (today's `defaultSample`), no overlays. The tile's sample select is gone; **Edit** is the one control.\n\nTry it: click **ivory** or **bay** to add one, **butter** to take it away.\n\n**Open question:** a chip toggles one entry per template + colour, so a second Folded · mustard can't come from a chip. Each dialog has **Save as a new image** for that (it keeps the original). Taking a chip off removes only the plain image; one with overlays stays.",
+      "title": "Add with a chip, edit from the tile · v2",
+      "viewport": "monitor",
+      "description": "B chosen: a colour chip adds a mockup as today, with the newest proof and no overlays; every mockup tile has one Edit button."
+    },
+    {
+      "id": "gallery-overlays-v2/two-overlays",
+      "file": "design/scenes/gallery-overlays-v2/two-overlays.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**Two overlays on one image**, after Save. List order is paint order: the second Polaroid is drawn over the first. The tile badge shows the count. **Edit** reopens the dialog.\n\n**Open question:** the tilt and offset are fixed per corner, so two Polaroids in the *same* corner would sit exactly on top of each other. Either nudge each later one in the same corner, or don't allow it. A hides the + on a used corner; B and C allow it.",
+      "title": "Image with two overlays · v2",
+      "viewport": "monitor",
+      "description": "Shared: image 2 carries two Polaroids (Bear's photo, Luna's proof). The list order is the paint order; the tile badge counts them."
+    },
+    {
+      "id": "gallery-overlays-v2/upload-clash",
+      "file": "design/scenes/gallery-overlays-v2/upload-clash.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays-v2",
+      "note": "**Name clash on upload.** `common-media/` is shared, so overwriting changes the image on every listing that uses it, listed by name. **Save as …-2.png** is the safe default; Overwrite is red.",
+      "title": "Upload name clash · v2",
+      "viewport": "monitor",
+      "description": "Shared: Upload new under a name common-media already has. Overwrite changes the image on every listing that uses it."
+    },
+    {
+      "id": "gallery-overlays/chip-menu",
+      "file": "design/scenes/gallery-overlays/chip-menu.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Chip menu.** Clicking a selected chip opens it:\n\n- **+ Add another butter image** adds a plain one at the end of the gallery (newest proof, no overlays).\n- **Remove**, below the divider. With one image in that colour it goes straight away, as the old toggle did.\n\nThe template card and its list both clip, so in the app the menu needs a popover layer, not an absolutely placed child.",
+      "title": "Chip menu",
+      "viewport": "monitor",
+      "description": "Clicking a selected chip with one image (butter): add another butter image, or remove it straight away."
+    },
+    {
+      "id": "gallery-overlays/chip-remove",
+      "file": "design/scenes/gallery-overlays/chip-remove.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Remove one of several.** With two or more images in a colour, **Remove…** opens a list of them: thumbnail, a label (*plain*, *with Polaroid · bottom right*, *with 2 Polaroids*) and the gallery position. Pick the one that goes; nothing else changes.",
+      "title": "Remove one of two",
+      "viewport": "monitor",
+      "description": "Remove on a chip with two images (mustard ·2) lists them with a thumbnail and label; pick the one that goes."
+    },
+    {
+      "id": "gallery-overlays/current",
+      "file": "design/scenes/gallery-overlays/current.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "title": "Today · hand-made polaroid images",
+      "viewport": "monitor",
+      "description": "Reference: today the three polaroid images are hand-made ./gallery/*-with-photo.png files that go stale when a sample changes."
+    },
+    {
+      "id": "gallery-overlays/edit",
+      "file": "design/scenes/gallery-overlays/edit.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**The edit dialog (approved: layers).** Layer list on the left (the mockup locked at the bottom, Polaroids above it, topmost first), the live preview in the middle, the selected layer's properties on the right. The sample and proof live on the Mockup layer.\n\n**+ Add** puts a Polaroid on top. The arrows change paint order. All four corners stay available, even a used one ([same corner](goto:gallery-overlays/edit-same-corner)).\n\nThe footer is **Cancel** and **Save**, nothing else. A second image in the same colour comes from the [chip menu](goto:gallery-overlays/chip-menu), not from this dialog.",
+      "title": "Edit image",
+      "viewport": "monitor",
+      "description": "Approved edit dialog: layers (mockup locked at the bottom, Polaroids above in paint order), the live preview, the selected layer's properties; Cancel or Save."
+    },
+    {
+      "id": "gallery-overlays/edit-same-corner",
+      "file": "design/scenes/gallery-overlays/edit-same-corner.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Two Polaroids in one corner** are allowed. All four corners stay available. When another overlay already uses the chosen corner, one quiet line under the corners says they'll overlap. The later layer paints on top. No nudge, no block.",
+      "title": "Two Polaroids in one corner",
+      "viewport": "monitor",
+      "description": "Every corner stays available. Picking one another overlay already uses adds a quiet line under the corners; they overlap."
+    },
+    {
+      "id": "gallery-overlays/image-picker",
+      "file": "design/scenes/gallery-overlays/image-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**The image picker**, opened from the Polaroid's **Change…**. Four sources:\n\n- **Sample photos**: follows the sample, so a replaced photo updates the image.\n- **Sample proofs**: picking one switches Fit to Whole.\n- **Media library**: this listing's `./` files and shared `common-media/`.\n- **Upload new**: saved to `common-media/`; Upload and use with an existing name walks to the [clash prompt](goto:gallery-overlays/upload-clash).",
+      "title": "Pick the overlay's image",
+      "viewport": "monitor",
+      "description": "Shared by A and B: Sample photos, Sample proofs, Media library and Upload new. A sample photo follows the sample."
+    },
+    {
+      "id": "gallery-overlays/photo-removed",
+      "file": "design/scenes/gallery-overlays/photo-removed.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**A sample is gone.** Image 5's Polaroid showed sample s8's photo, and s8 was removed. The image can't be made, so it blocks deploying, worded like today's \"Sample s3 was removed: choose another sample for …\" issue. Because two images can share a template + colour, the issue names the gallery position too.\n\nFix it in place: **Choose another image**, or **Remove the Polaroid**.",
+      "title": "Error: the overlay's sample is gone",
+      "viewport": "monitor",
+      "description": "Shared: image 5's Polaroid showed sample s8's photo and s8 was removed, so the image can't be made and deploying is blocked."
+    },
+    {
+      "id": "gallery-overlays/stock-picker",
+      "file": "design/scenes/gallery-overlays/stock-picker.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Stock listing.** No samples, so the picker opens on the Media library and offers only it and Upload new. A new Polaroid on a stock listing starts with no image.",
+      "title": "Stock listing: image picker",
+      "viewport": "monitor",
+      "description": "Shared: a stock listing has no samples, so the picker opens on the Media library and offers only it and Upload new."
+    },
+    {
+      "id": "gallery-overlays/strip",
+      "file": "design/scenes/gallery-overlays/strip.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Adding stays as today.** An unselected colour chip adds the mockup with defaults: the newest proof across the samples (today's `defaultSample`), no overlays. The tile's sample select is gone; **Edit** is the one control.\n\nA **selected** chip doesn't toggle off any more; it opens its [menu](goto:gallery-overlays/chip-menu). A chip with more than one image shows the count (**mustard ·2**).\n\nTry it: click **ivory** to add one, **butter** or **mustard** for the menu.",
+      "title": "Add with a chip, edit from the tile",
+      "viewport": "monitor",
+      "description": "An unselected chip adds the plain mockup with the newest proof; a selected chip opens its menu and shows a count past one image. Every mockup tile has one Edit button."
+    },
+    {
+      "id": "gallery-overlays/two-overlays",
+      "file": "design/scenes/gallery-overlays/two-overlays.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Two overlays on one image**, after Save. List order is paint order: the second Polaroid is drawn over the first. The tile badge shows the count. **Edit** reopens the dialog.\n\nTwo Polaroids in the *same* corner are allowed. They sit on top of each other (tilt and offset are fixed per corner), and the dialog says so under the corners: [same corner](goto:gallery-overlays/edit-same-corner).",
+      "title": "Image with two overlays",
+      "viewport": "monitor",
+      "description": "Shared: image 2 carries two Polaroids (Bear's photo, Luna's proof). The list order is the paint order; the tile badge counts them."
+    },
+    {
+      "id": "gallery-overlays/upload-clash",
+      "file": "design/scenes/gallery-overlays/upload-clash.tsx",
+      "kind": "tsx",
+      "scene": "gallery-overlays",
+      "note": "**Name clash on upload.** `common-media/` is shared, so overwriting changes the image on every listing that uses it, listed by name. **Save as …-2.png** is the safe default; Overwrite is red.",
+      "title": "Upload name clash",
+      "viewport": "monitor",
+      "description": "Shared: Upload new under a name common-media already has. Overwrite changes the image on every listing that uses it."
     },
     {
       "id": "listing-buyer-messages/phone",

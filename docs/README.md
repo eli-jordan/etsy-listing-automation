@@ -48,6 +48,7 @@ identify the start of the work, not its release date.
 | Order follow-ups | [Spec](features/order-follow-ups-20261204/spec.md) | [Spec, *What the seller sees*](features/order-follow-ups-20261204/spec.md#what-the-seller-sees) | — |
 | Customizable designs | [Draft design](features/customizable-designs-20261201/design.md) , [spikes](features/customizable-designs-20261201/spikes.md) and [spike report](features/customizable-designs-20261201/spike-report.md), [technical design](features/customizable-designs-20261201/technical-design.md) | [Interactions](features/customizable-designs-20261201/interactions.md) | [Plan](features/customizable-designs-20261201/plan.md) |
 | Push notifications | [Spec](features/push-notifications-20261208/spec.md) | [Interactions](features/push-notifications-20261208/interactions.md) | [Plan](features/push-notifications-20261208/plan.md) |
+| Gallery overlays | [Spec](features/gallery-overlays-20261211/spec.md), [technical design](features/gallery-overlays-20261211/technical-design.md) | [Interactions](features/gallery-overlays-20261211/interactions.md) | [Plan](features/gallery-overlays-20261211/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)

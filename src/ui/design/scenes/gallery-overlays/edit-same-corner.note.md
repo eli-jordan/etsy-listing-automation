@@ -1,0 +1,1 @@
+**Two Polaroids in one corner** are allowed. All four corners stay available. When another overlay already uses the chosen corner, one quiet line under the corners says they'll overlap. The later layer paints on top. No nudge, no block.

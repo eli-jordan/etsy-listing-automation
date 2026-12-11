@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "name": "gallery-overlays",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "gallery-overlays"
+      ]
+    ],
+    "scenes": {
+      "gallery-overlays": {
+        "rows": [
+          [
+            "current",
+            {
+              "space": 3
+            },
+            "strip",
+            "chip-menu",
+            "chip-remove",
+            {
+              "space": 3
+            },
+            "edit",
+            "edit-same-corner",
+            {
+              "space": 3
+            },
+            "image-picker",
+            "upload-clash",
+            "two-overlays",
+            "stock-picker",
+            "photo-removed"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "key": "n_go_01",
+      "frame": "gallery-overlays/current",
+      "x": 404,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_pick",
+      "frame": "gallery-overlays/image-picker",
+      "x": 16393,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_clash",
+      "frame": "gallery-overlays/upload-clash",
+      "x": 18827,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_two",
+      "frame": "gallery-overlays/two-overlays",
+      "x": 21262,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_stock",
+      "frame": "gallery-overlays/stock-picker",
+      "x": 23696,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_err",
+      "frame": "gallery-overlays/photo-removed",
+      "x": 26130,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_strip",
+      "frame": "gallery-overlays/strip",
+      "x": 3299,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_edit",
+      "frame": "gallery-overlays/edit",
+      "x": 11063,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_esc",
+      "frame": "gallery-overlays/edit-same-corner",
+      "x": 13498,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_cm",
+      "frame": "gallery-overlays/chip-menu",
+      "x": 5734,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_go_cr",
+      "frame": "gallery-overlays/chip-remove",
+      "x": 8168,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    }
+  ],
+  "title": "Gallery overlays",
+  "description": "Approved gallery overlays design: chips add mockups (with a menu to add another or remove), each tile's Edit opens the layers dialog; picker, clash and error states."
+}

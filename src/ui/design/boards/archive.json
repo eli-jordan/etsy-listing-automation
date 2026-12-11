@@ -311,6 +311,18 @@
       },
       [
         "order-list-progress-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "gallery-overlays-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "gallery-overlays-v2"
       ]
     ],
     "scenes": {
@@ -1114,6 +1126,52 @@
             "phone/b-icon-chain",
             "phone/c-edge-bar",
             "phone/d-stage-lanes"
+          ]
+        ]
+      },
+      "gallery-overlays-v1": {
+        "rows": [
+          [
+            "current",
+            {
+              "space": 3
+            },
+            "a-tile-panel",
+            {
+              "space": 2
+            },
+            "b-add-image",
+            {
+              "space": 3
+            },
+            "image-picker",
+            "upload-clash",
+            "two-overlays",
+            "stock-picker",
+            "photo-removed"
+          ]
+        ]
+      },
+      "gallery-overlays-v2": {
+        "rows": [
+          [
+            "current",
+            {
+              "space": 3
+            },
+            "strip",
+            {
+              "space": 3
+            },
+            "edit",
+            {
+              "space": 3
+            },
+            "image-picker",
+            "upload-clash",
+            "two-overlays",
+            "stock-picker",
+            "photo-removed"
           ]
         ]
       }
@@ -2295,6 +2353,60 @@
     },
     {
       "frame": "order-list-progress-v1/phone/d-stage-lanes"
+    },
+    {
+      "frame": "gallery-overlays-v1/current"
+    },
+    {
+      "frame": "gallery-overlays-v1/a-tile-panel"
+    },
+    {
+      "frame": "gallery-overlays-v1/b-add-image"
+    },
+    {
+      "frame": "gallery-overlays-v1/image-picker"
+    },
+    {
+      "frame": "gallery-overlays-v1/upload-clash"
+    },
+    {
+      "frame": "gallery-overlays-v1/two-overlays"
+    },
+    {
+      "frame": "gallery-overlays-v1/stock-picker"
+    },
+    {
+      "frame": "gallery-overlays-v1/photo-removed"
+    },
+    {
+      "frame": "gallery-overlays-v2/current"
+    },
+    {
+      "frame": "gallery-overlays-v2/strip"
+    },
+    {
+      "frame": "gallery-overlays-v2/edit/a-canvas"
+    },
+    {
+      "frame": "gallery-overlays-v2/edit/b-layers"
+    },
+    {
+      "frame": "gallery-overlays-v2/edit/c-sheet"
+    },
+    {
+      "frame": "gallery-overlays-v2/image-picker"
+    },
+    {
+      "frame": "gallery-overlays-v2/upload-clash"
+    },
+    {
+      "frame": "gallery-overlays-v2/two-overlays"
+    },
+    {
+      "frame": "gallery-overlays-v2/stock-picker"
+    },
+    {
+      "frame": "gallery-overlays-v2/photo-removed"
     }
   ]
 }
