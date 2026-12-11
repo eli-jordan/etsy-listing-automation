@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
-from etsy_listings.core.config.media import SampleChoice, chosen_sample
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.engine.change import Action, Verdict
@@ -150,7 +150,7 @@ SceneRender = PhotoWarpRender | PreparedRender
 
 @dataclass(frozen=True)
 class SceneWork:
-    key: str  # "template/colour" for colour-matrix, "template" otherwise
+    key: str  # _scene_key
     template: str
     colour: str | None
     kind: str
@@ -320,20 +320,40 @@ class RenderLive:
     ``applied``."""
 
 
-def _scene_key(template: str, colour: str | None) -> str:
-    return f"{template}/{colour}" if colour is not None else template
+SceneId = tuple[str, str | None, SampleChoice | None]
+"""``(template, colour, sample)``: what one gallery scene draws. Entries that agree on it share
+one render (spec, *Each gallery entry is its own image*)."""
 
 
-def _split_scene_key(scene: str) -> tuple[str, str | None]:
-    if "/" in scene:
-        template, colour = scene.split("/", 1)
-        return template, colour
-    return scene, None
+def _entry_scene(listing_cfg: Listing, entry: TemplateMediaEntry) -> SceneId:
+    """A stock listing ignores a ``sample`` its entries kept, so its scenes stay as they were
+    (P4)."""
+    sample = entry.sample if listing_cfg.kind == "custom" else None
+    return entry.template, entry.colour, sample
+
+
+def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -> str:
+    """``template/colour``, or ``template`` with no colour, as before samples were part of a
+    scene, so stock lockfiles keep their keys (P4). A sample adds ``/<id>-<proof>``, with
+    ``scene`` standing in for no colour as in ``render_file``, so every key splits into
+    ``render_file``'s arguments."""
+    if sample is None:
+        return f"{template}/{colour}" if colour is not None else template
+    return f"{template}/{colour or 'scene'}/{sample.id}-{sample.proof}"
 
 
 def _render_path(workspace: Workspace, listing: str, scene: str) -> Path:
-    template, colour = _split_scene_key(scene)
-    return workspace.render_file(listing, template, colour)
+    template, *rest = scene.split("/")
+    colour = rest[0] if rest else None
+    sample = rest[1] if len(rest) > 1 else None
+    return workspace.render_file(listing, template, colour, sample)
+
+
+def entry_image(
+    workspace: Workspace, listing: str, listing_cfg: Listing, entry: TemplateMediaEntry
+) -> Path:
+    """The one answer to "which file is this entry's image?": its scene's render."""
+    return _render_path(workspace, listing, _scene_key(*_entry_scene(listing_cfg, entry)))
 
 
 DesignFor = Callable[[str | None, str], tuple[Path, str] | Blocked]
@@ -368,6 +388,7 @@ class _SceneRef:
     boxes: LayerBoxes
     """The listing's saved position for this template (ADR-0058); empty
     renders the template's own boxes."""
+    sample: SampleChoice | None = None
 
 
 def _resolve_layers(ref: _SceneRef, design_for: DesignFor) -> list[ResolvedLayer] | Blocked:
@@ -428,6 +449,7 @@ def _resolve_scene(
     ref: _SceneRef,
 ) -> SceneWork | Blocked:
     template_name, colour = ref.template_name, ref.colour
+    key = _scene_key(template_name, colour, ref.sample)
     kind = ref.template_cfg.kind
     blocked = check_scene_colour(template_name, kind, colour)
     if blocked is not None:
@@ -445,7 +467,7 @@ def _resolve_scene(
     if isinstance(render, Blocked):
         return render
     return SceneWork(
-        key=_scene_key(template_name, colour),
+        key=key,
         template=template_name,
         colour=colour,
         kind=kind,
@@ -453,16 +475,16 @@ def _resolve_scene(
         base_image=photo.path,
         map_key=photo.map_key,
         layers=tuple(layers),
-        output=workspace.render_file(listing, template_name, colour),
+        output=_render_path(workspace, listing, key),
         render=render,
     )
 
 
-def _referenced_scenes(listing_cfg: Listing) -> list[tuple[str, str | None]]:
-    referenced: dict[tuple[str, str | None], None] = {}
+def _referenced_scenes(listing_cfg: Listing) -> list[SceneId]:
+    referenced: dict[SceneId, None] = {}
     for entry in listing_cfg.media:
         if isinstance(entry, TemplateMediaEntry):
-            referenced.setdefault((entry.template, entry.colour), None)
+            referenced.setdefault(_entry_scene(listing_cfg, entry), None)
     return list(referenced)
 
 
@@ -488,11 +510,9 @@ def _load_template(workspace: Workspace, template_name: str) -> tuple[AnyTemplat
     return state.config, digest
 
 
-def _load_templates(
-    workspace: Workspace, referenced: list[tuple[str, str | None]]
-) -> _Templates | Blocked:
+def _load_templates(workspace: Workspace, referenced: list[SceneId]) -> _Templates | Blocked:
     templates = _Templates(configs={}, hashes={})
-    for template_name, _ in referenced:
+    for template_name, _, _ in referenced:
         if template_name in templates.configs:
             continue
         loaded = _load_template(workspace, template_name)
@@ -547,18 +567,16 @@ class _DesignFiles:
 
 
 class _SampleProofs:
-    """A custom listing's designs: each gallery scene prints, on every layer, the sample proof
-    its entry chose, cut off its key colour."""
+    """A custom listing's designs: each gallery scene prints, on every layer, its sample's
+    proof, cut off its key colour."""
 
-    def __init__(self, workspace: Workspace, listing: str, listing_cfg: Listing) -> None:
+    def __init__(self, workspace: Workspace, listing: str) -> None:
         self._workspace = workspace
         self._listing = listing
-        self._media = listing_cfg.media
         self._files: dict[SampleChoice, tuple[Path, str] | Blocked] = {}
 
-    def __call__(self, template: str, colour: str | None) -> DesignFor:
-        choice = chosen_sample(self._media, template, colour)
-        printed = self._printed(choice, _scene_key(template, colour))
+    def __call__(self, scene: str, sample: SampleChoice | None) -> DesignFor:
+        printed = self._printed(sample, scene)
         return lambda _layer_colour, _template: printed
 
     def _printed(self, choice: SampleChoice | None, scene: str) -> tuple[Path, str] | Blocked:
@@ -574,17 +592,17 @@ class _SampleProofs:
         return self._files[choice]
 
 
-SceneDesigns = Callable[[str, str | None], DesignFor]
-"""``(template, colour) -> what that gallery scene's layers print``."""
+SceneDesigns = Callable[[str, SampleChoice | None], DesignFor]
+"""``(scene key, sample) -> what that gallery scene's layers print``."""
 
 
 def _scene_designs(
     workspace: Workspace, listing: str, listing_cfg: Listing, profile: GarmentProfile
 ) -> SceneDesigns:
     if listing_cfg.kind == "custom":
-        return _SampleProofs(workspace, listing, listing_cfg)
+        return _SampleProofs(workspace, listing)
     design_for = _DesignFiles(workspace, listing_cfg, profile, workspace.listing_dir(listing))
-    return lambda _template, _colour: design_for
+    return lambda _scene, _sample: design_for
 
 
 def _resolve_scenes(
@@ -596,16 +614,17 @@ def _resolve_scenes(
 ) -> tuple[list[SceneWork], dict[str, str]] | Blocked:
     base_hash: dict[str, str] = {}
     works: list[SceneWork] = []
-    for template_name, colour in _referenced_scenes(listing_cfg):
+    for template_name, colour, sample in _referenced_scenes(listing_cfg):
         work = _resolve_scene(
             workspace=workspace,
             listing=listing,
-            design_for=designs(template_name, colour),
+            design_for=designs(_scene_key(template_name, colour, sample), sample),
             ref=_SceneRef(
                 template_name,
                 templates.configs[template_name],
                 colour,
                 layer_boxes(listing_cfg.template_positions, template_name),
+                sample,
             ),
         )
         if isinstance(work, Blocked):

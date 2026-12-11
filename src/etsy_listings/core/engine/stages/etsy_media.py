@@ -7,7 +7,7 @@ from typing import override
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.clients.etsy.listings import ImageUpload
-from etsy_listings.core.config.listing import TemplateMediaEntry
+from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.media import MAX_IMAGES, MediaEntry, entry_ref, media_kind
 from etsy_listings.core.engine.change import Action, Drift, MediaChange, Verdict
 from etsy_listings.core.engine.context import RunContext
@@ -19,7 +19,12 @@ from etsy_listings.core.engine.stages.etsy_target import (
     etsy_listing_id,
     require_etsy_listing_id,
 )
-from etsy_listings.core.engine.stages.variation_links import manifest_ref, set_variation_images
+from etsy_listings.core.engine.stages.render import entry_image
+from etsy_listings.core.engine.stages.variation_links import (
+    manifest_ref,
+    set_variation_images,
+    swatch_refs,
+)
 
 IMAGE_IDS_KEY = "etsy_image_ids"
 """This stage's key in ``lock.remote`` -- keyed by manifest ref, so a
@@ -142,18 +147,20 @@ class EtsyMediaLive:
 def _manifest_entry(
     ctx: RunContext,
     listing: str,
+    config: Listing,
     entry: MediaEntry,
     *,
-    variation_template: str | None,
+    swatches: frozenset[str],
 ) -> ManifestEntry:
+    """``swatches``: the refs of the colours' photos (:func:`swatch_refs`)."""
     workspace = ctx.workspace
     if (ref := entry_ref(entry)) is not None:
         source = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(listing))
         colour = None
     else:
         assert isinstance(entry, TemplateMediaEntry)
-        source = workspace.render_file(listing, entry.template, entry.colour)
-        colour = entry.colour if entry.template == variation_template else None
+        source = entry_image(workspace, listing, config, entry)
+        colour = entry.colour if manifest_ref(entry) in swatches else None
 
     current = ctx.rewrites.get(source, source)
     content_hash = hash_file(current) if current is not None and current.is_file() else PENDING
@@ -190,8 +197,9 @@ class EtsyMediaStage(Stage[EtsyMediaDesired, AppliedEtsyMedia, EtsyMediaLive]):
                 f"referenced anywhere in media:."
             )
 
+        swatches = frozenset(swatch_refs(config.media, variation_template).values())
         manifest = tuple(
-            _manifest_entry(ctx, listing, entry, variation_template=variation_template)
+            _manifest_entry(ctx, listing, config, entry, swatches=swatches)
             for entry in config.media
             if media_kind(entry) == "image"
         )

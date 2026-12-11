@@ -410,6 +410,38 @@ def test_variation_images_links_each_colour_to_its_uploaded_image(
     assert lock.applied["etsy_media"]["variation_images"]["black"] == f"{TEMPLATE}-black"
 
 
+def test_a_colours_link_goes_to_its_first_mockup_without_overlays(
+    workspace_root: Path, etsy, ctx: RunContext
+) -> None:
+    """The colour photo rule (spec, *Each gallery entry is its own image*). The overlay is
+    faked: nothing draws it yet, only that the entry has one matters here."""
+    _write_renders(workspace_root)
+    _seed_inventory(etsy)
+    polaroid = {"type": "polaroid", "image": {"sample_photo": "s1"}}
+    edit_listing(
+        workspace_root,
+        etsy={"variation_images": TEMPLATE},
+        media=[
+            {
+                "id": "black-polaroid",
+                "template": TEMPLATE,
+                "colour": "black",
+                "overlays": [polaroid],
+            },
+            *_media(*COLOURS),
+        ],
+    )
+
+    lock = _apply(ctx, _lock_with_listing_id())
+
+    by_value_id = {
+        link.value_id: link.image_id
+        for link in etsy.get_listing_variation_images(SHOP_ID, ETSY_LISTING_ID)
+    }
+    assert by_value_id[100] == lock.remote["etsy_image_ids"][f"{TEMPLATE}-black"]
+    assert lock.applied["etsy_media"]["variation_images"]["black"] == f"{TEMPLATE}-black"
+
+
 def test_no_matching_colour_property_skips_the_feature_without_failing(
     workspace_root: Path, etsy, ctx: RunContext
 ) -> None:

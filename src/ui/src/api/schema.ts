@@ -10699,6 +10699,10 @@ export interface components {
       colour?: string | null;
       /** Id */
       id: string;
+      /** Overlays */
+      overlays?: {
+        [key: string]: unknown;
+      }[];
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;

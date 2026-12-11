@@ -16642,6 +16642,14 @@
             "title": "Id",
             "type": "string"
           },
+          "overlays": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Overlays",
+            "type": "array"
+          },
           "sample": {
             "anyOf": [
               {

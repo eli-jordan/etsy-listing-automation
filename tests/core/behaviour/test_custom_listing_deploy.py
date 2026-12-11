@@ -652,3 +652,73 @@ def test_a_mockup_whose_sample_was_removed_blocks_the_render(workspace_root: Pat
     [render] = [plan for plan in planned.plan.stage_plans if plan.stage == "render"]
     assert render.blocked is not None
     assert "Image 1: sample s1 was removed" in render.blocked
+
+
+# Each gallery entry is its own image (spec; technical design, *Render*).
+
+
+def _black(sample: str) -> dict[str, Any]:
+    return {"template": "flat-lay-01", "colour": "black", "sample": {"id": sample, "proof": "v1"}}
+
+
+def _rendered_scenes(root: Path) -> list[str]:
+    return list(_lock(root).applied["render"]["scenes"])
+
+
+def _live_image_ids(ctx: RunContext) -> list[int]:
+    lock = _lock(ctx.workspace.root)
+    listing_id = etsy_listing_id(lock)
+    assert listing_id is not None
+    live = _fake(ctx).get_listing(listing_id, include_images=True)
+    assert live is not None
+    return [image.listing_image_id for image in sorted(live.images, key=lambda i: i.rank or 0)]
+
+
+def test_two_mockups_of_one_scene_with_different_samples_render_and_upload_apart(
+    workspace_root: Path,
+) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    edit_listing(workspace_root, media=[_black("s1"), _black("s2")])
+
+    _deployed(ctx)
+
+    assert _rendered_scenes(workspace_root) == [
+        "flat-lay-01/black/s1-v1",
+        "flat-lay-01/black/s2-v1",
+    ]
+    assert [_ink(upload) for upload in _fake(ctx).uploads] == ["red", "blue"]
+
+
+def test_two_identical_mockups_share_one_render(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    edit_listing(workspace_root, media=[_black("s1"), _black("s1")])
+
+    _deployed(ctx)
+
+    assert _rendered_scenes(workspace_root) == ["flat-lay-01/black/s1-v1"]
+    assert [_ink(upload) for upload in _fake(ctx).uploads] == ["red", "red"]
+
+
+def test_changing_one_mockups_sample_replaces_only_its_etsy_image_in_place(
+    workspace_root: Path,
+) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    edit_listing(workspace_root, media=[_black("s1"), _black("s1")])
+    _deployed(ctx)
+    first, second = _live_image_ids(ctx)
+    uploaded = len(_fake(ctx).uploads)
+
+    media = yaml.safe_load((workspace_root / "listings" / LISTING / "listing.yaml").read_bytes())[
+        "media"
+    ]
+    media[1]["sample"] = {"id": "s2", "proof": "v1"}
+    edit_listing(workspace_root, media=media)
+    _deployed(ctx)
+
+    [again] = _fake(ctx).uploads[uploaded:]
+    assert _ink(again) == "blue"
+    kept, replaced = _live_image_ids(ctx)
+    assert kept == first
+    assert replaced != second
