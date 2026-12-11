@@ -1931,6 +1931,7 @@ export interface paths {
      *     Position mode draws it: downscaled and with its transparency, unlike a list
      *     thumbnail. Resolved here for the reason :func:`scene_preview` is, so the
      *     picture under a drag and the render that replaces it print the same file.
+     *     ``entry`` is :func:`scene_preview`'s.
      */
     get: operations["scene_artwork_picture_api_listings__name__scene_artwork_get"];
     put?: never;
@@ -15177,6 +15178,7 @@ export interface operations {
         template: string;
         colour?: string | null;
         placement?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15222,6 +15224,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15258,6 +15261,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {

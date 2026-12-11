@@ -23146,7 +23146,7 @@
     },
     "/api/listings/{name}/scene-artwork": {
       "get": {
-        "description": "The file one layer of this listing's scene prints, as the editor's live\nPosition mode draws it: downscaled and with its transparency, unlike a list\nthumbnail. Resolved here for the reason :func:`scene_preview` is, so the\npicture under a drag and the render that replaces it print the same file.",
+        "description": "The file one layer of this listing's scene prints, as the editor's live\nPosition mode draws it: downscaled and with its transparency, unlike a list\nthumbnail. Resolved here for the reason :func:`scene_preview` is, so the\npicture under a drag and the render that replaces it print the same file.\n``entry`` is :func:`scene_preview`'s.",
         "operationId": "scene_artwork_picture_api_listings__name__scene_artwork_get",
         "parameters": [
           {
@@ -23197,6 +23197,22 @@
                 }
               ],
               "title": "Placement"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
             }
           }
         ],
@@ -23304,6 +23320,22 @@
               ],
               "title": "V"
             }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
+            }
           }
         ],
         "responses": {
@@ -23399,6 +23431,22 @@
                 }
               ],
               "title": "V"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
             }
           }
         ],

@@ -14,6 +14,7 @@ from etsy_listings.core.application.scene_previews import (
 )
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.config.listing import TemplateMediaEntry
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -25,25 +26,28 @@ refusals (a template unprepared, missing or of another kind, a listing gone
 or not loading), an unusable design, a file deleted in between. Anything
 else is a bug, logged as one."""
 
-Scene = tuple[str, str | None]
-"""A gallery scene: its template and, for a colour-matrix one, its colour."""
+Scene = tuple[str, str | None, SampleChoice | None]
+"""A gallery scene: its template, its colour for a colour-matrix one, and the sample a custom
+listing's prints."""
 
 
 def gallery_scenes(workspace: Workspace, name: str) -> list[Scene]:
     listing = workspace.load_listing(name)
     return [
-        (entry.template, entry.colour)
+        (entry.template, entry.colour, entry.sample)
         for entry in listing.media
         if isinstance(entry, TemplateMediaEntry)
     ]
 
 
-def warm_scene(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
+def warm_scene(
+    workspace: Workspace, name: str, template: str, colour: str | None, sample: SampleChoice | None
+) -> None:
     listing = listing_scenes(workspace, name)
     saved_scene(
         workspace,
         template,
-        SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template)),
+        SceneLayers(colour, listing.artwork(sample), listing.boxes(template)),
         size="full",
         images=DISK_IMAGES,
     )
@@ -55,7 +59,7 @@ class SceneWarmer(Worker):
         workspace: Workspace,
         *,
         scenes: Callable[[Workspace, str], list[Scene]] = gallery_scenes,
-        warm: Callable[[Workspace, str, str, str | None], None] = warm_scene,
+        warm: Callable[[Workspace, str, str, str | None, SampleChoice | None], None] = warm_scene,
         prune: Callable[[Workspace], object] = prune_position_fits,
         gate: JobGate | None = None,
     ) -> None:
@@ -135,11 +139,11 @@ class SceneWarmer(Worker):
         except SKIPPED as exc:
             logger.debug("not warming listing %r: %s", name, exc)
             return
-        for template, colour in scenes:
+        for template, colour, sample in scenes:
             with self._condition:
                 if self._stopping or name in self._queued:
                     return
             try:
-                self._warm(self._workspace, name, template, colour)
+                self._warm(self._workspace, name, template, colour, sample)
             except SKIPPED as exc:
                 logger.debug("not warming %r on %r for %r: %s", colour, template, name, exc)

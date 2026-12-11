@@ -17,6 +17,7 @@ from fastapi import (
 )
 from fastapi.responses import Response
 from PIL import Image
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
@@ -29,6 +30,7 @@ from etsy_listings.core.application.listing_identity import delete_listing as de
 from etsy_listings.core.application.listing_identity import rename_listing as rename
 from etsy_listings.core.application.listing_reads import (
     ListingRow,
+    ListingScenes,
     ListingView,
     PhaseTimer,
     describe_draft,
@@ -63,6 +65,7 @@ from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.status import deploy_change
@@ -439,7 +442,7 @@ def scene_preview(
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
     """
-    layers = _scene_layers(target, template, query.colour)
+    layers = _scene_layers(target, template, query.colour, query.entry)
     if query.scale == "full":
         picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
     else:
@@ -458,20 +461,44 @@ def check_scene_preview(
     """Whether :func:`scene_preview` showed a scene found under a remembered
     digest that no longer names its file's pixels, so the editor should
     fetch the picture again. Computes the digests, which corrects them."""
-    layers = _scene_layers(target, template, query.colour)
+    layers = _scene_layers(target, template, query.colour, query.entry)
     changed = remembered_scene_was_wrong(target.workspace, template, layers, images=PREVIEW_IMAGES)
     return SceneCheckResponse(changed=changed)
 
 
-def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLayers:
-    """What ``template``'s scene paints for the *saved* listing."""
+class _PreviewEntry(BaseModel):
+    """A scene-preview's ``entry``: the parts of a gallery entry that change its picture."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sample: SampleChoice | None = None
+
+
+def _entry_sample(entry: str | None) -> SampleChoice | None:
+    if entry is None:
+        return None
     try:
-        listing = listing_scenes(target.workspace, target.name)
+        return _PreviewEntry.model_validate_json(entry).sample
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=f"entry is not a gallery entry: {exc}") from exc
+
+
+def _listing_scenes(target: Target) -> ListingScenes:
+    try:
+        return listing_scenes(target.workspace, target.name)
     except ConfigLoadError as exc:
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    return SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template))
+
+
+def _scene_layers(
+    target: Target, template: str, colour: str | None, entry: str | None
+) -> SceneLayers:
+    """What ``template``'s scene paints for the *saved* listing and ``entry``."""
+    sample = _entry_sample(entry)
+    listing = _listing_scenes(target)
+    return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
 
 
 @router.get(
@@ -483,20 +510,15 @@ def scene_artwork_picture(
     template: str,
     colour: str | None = None,
     placement: str | None = None,
+    entry: str | None = None,
 ) -> Response:
     """The file one layer of this listing's scene prints, as the editor's live
     Position mode draws it: downscaled and with its transparency, unlike a list
     thumbnail. Resolved here for the reason :func:`scene_preview` is, so the
-    picture under a drag and the render that replaces it print the same file."""
-    workspace = target.workspace
-    try:
-        listing = listing_scenes(workspace, target.name)
-    except ConfigLoadError as exc:
-        raise HTTPException(
-            status_code=404, detail=f"listing {target.name!r} does not load"
-        ) from exc
+    picture under a drag and the render that replaces it print the same file.
+    ``entry`` is :func:`scene_preview`'s."""
     path = layer_artwork(
-        workspace, template, SceneLayers(colour, listing.artwork(template, colour)), placement
+        target.workspace, template, _scene_layers(target, template, colour, entry), placement
     )
     if path is None:
         raise HTTPException(status_code=404, detail="this layer prints nothing")
