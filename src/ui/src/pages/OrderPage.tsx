@@ -36,27 +36,20 @@ function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => 
   );
 }
 
-/** The head and stepper; the follow-up's status replaces the custom part's once it owns the
- * receipt. */
-function OrderTop({ page, phone }: { page: OrderPage; phone: boolean }) {
+/** The head and stepper, with the receipt's status as the server shows it. */
+function OrderTop({ page }: { page: OrderPage }) {
   const row = page.follow_up;
-  const followed = page.phase === "follow_ups";
-  const custom = isCustomOrder(page) ? page : null;
   const facts = [who(page), row.product, row.items[0]?.variant].filter((fact): fact is string =>
     Boolean(fact),
   );
   return (
     <>
-      {custom ? (
-        <OrderHead page={custom} status={followed ? row : null} />
+      {isCustomOrder(page) ? (
+        <OrderHead page={page} />
       ) : (
-        <OrderHeadRow receipt={page.receipt} tone={row.tone} label={row.label} facts={facts} />
+        <OrderHeadRow receipt={page.receipt} tone={page.tone} label={page.label} facts={facts} />
       )}
-      <OrderStages
-        stages={page.stages}
-        phone={phone}
-        waiting={(custom && !followed ? custom.custom.presentation : row).group === "waiting"}
-      />
+      <OrderStages stages={page.stages} waiting={page.waiting} />
     </>
   );
 }
@@ -82,9 +75,9 @@ function OrderView({ receipt }: { receipt: number }) {
   const followed = page.phase === "follow_ups";
   const card =
     custom && !followed ? (
-      <NextCard page={custom} onTool={setTool} phone={phone} />
+      <NextCard page={custom} onTool={setTool} />
     ) : (
-      <FollowUpNext page={page} phone={phone} />
+      <FollowUpNext page={page} />
     );
   const next = page.asking ? (
     <>
@@ -105,14 +98,14 @@ function OrderView({ receipt }: { receipt: number }) {
   );
   const left = <OrderLeft page={page} onTool={setTool} />;
   const dialog = tool && custom && (
-    <ToolDialog tool={tool} page={custom} onClose={() => setTool(null)} phone={phone} />
+    <ToolDialog tool={tool} page={custom} onClose={() => setTool(null)} />
   );
   if (phone)
     return (
       <>
         <OrderGlass
           page={page}
-          top={<OrderTop page={page} phone />}
+          top={<OrderTop page={page} />}
           next={next}
           left={left}
           timeline={timeline}
@@ -125,7 +118,7 @@ function OrderView({ receipt }: { receipt: number }) {
   return (
     <div className="flex h-[calc(100vh-2*var(--space-6))] min-h-[560px] flex-col [@media(max-width:1100px)]:h-auto">
       <div className="mb-3 flex flex-none flex-col gap-2">
-        <OrderTop page={page} phone={false} />
+        <OrderTop page={page} />
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(380px,44%)] gap-4 [@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)]">
         <div className="ox-left flex min-h-0 flex-col gap-3 overflow-auto pr-[2px] [@media(max-width:1100px)]:overflow-visible">

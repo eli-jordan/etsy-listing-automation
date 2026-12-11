@@ -16,14 +16,14 @@ from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.receipt import Phase
-from etsy_listings.core.application.receipts.shown import FollowUpView, ReceiptShown
+from etsy_listings.core.application.receipts.shown import FollowUpView, NextStep, ReceiptShown
 from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import CustomPart, Status
-from etsy_listings.core.orders.presentation import Group, NextAction, Tone
+from etsy_listings.core.orders.presentation import Group, Tone
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -73,12 +73,12 @@ class OrderRow(BaseModel):
     label: str
     tone: Tone
     group: Group
+    waiting: bool
+    """Nothing for the seller to do until someone else acts: the progress chain's look."""
     next: str
-    """The Next column's heading: the Next card's title, or where the follow-ups stand."""
-    next_body: str | None = None
-    """A custom order's Next card body, under the heading."""
-    action: NextAction | None = None
-    """The Next card's action, when the row offers one."""
+    """What's next in a line: the Next card's title, or where the follow-ups stand."""
+    next_step: NextStep
+    """The order page's Next step, which the row's Next column condenses."""
     photo: str | None
     """A custom order's picture, its path under ``/api/files/orders/<receipt>/``: the photo
     check's crop once there is one, else the buyer's first photo."""
@@ -160,7 +160,6 @@ def _row(workspace: Workspace, shown: ReceiptShown, images: dict[int, str]) -> O
 
 
 def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) -> OrderRow:
-    card = shown.card
     shared = shown.receipt.follow_up
     return from_object(
         OrderRow,
@@ -174,7 +173,6 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         ship_by=shared.ship_by,
         answers=order.answers,
         status=order.status,
-        next_body=card.body if card else None,
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=_followed(shown),

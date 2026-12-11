@@ -4,6 +4,7 @@ import { orderDesign } from "../../api/mockupPreviews";
 import { type OrderMockup, type CustomOrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
+import { useIsPhone } from "../../phone/usePhone";
 import { DesignEditor } from "./DesignEditor";
 import type { Tool } from "./tools";
 import { useReceiptAction } from "./useOrderPage";
@@ -12,20 +13,19 @@ import { ErrorText } from "../../components/ui/ErrorText";
 
 const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" };
 
-/** A tool over most of the screen, the order page dimmed behind it; on a `phone`, a
+/** A tool over most of the screen, the order page dimmed behind it; on a phone, a
  * full-screen sheet. It shows the live page, so a run's progress and a status change reach
  * it while it is open. */
 export function ToolDialog({
   tool,
   page,
   onClose,
-  phone = false,
 }: {
   tool: Tool;
   page: CustomOrderPage;
   onClose: () => void;
-  phone?: boolean;
 }) {
+  const phone = useIsPhone();
   const body =
     tool === "design" ? <DesignEditor page={page} sheet={phone} /> : <MockupTool page={page} />;
   if (phone)

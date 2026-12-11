@@ -6,10 +6,10 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { prepareReviewRequest, readAs } from "../../api/followUps";
-import type { OrderRow } from "../../api/orders";
+import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
-import { etsyAppUrl, sendHint } from "../followUps/send";
+import { etsyHandOff } from "./etsyHandOff";
 import { printifyApproval, retryOrder } from "./nextPress";
 import { writeReceipt } from "./useOrderPage";
 
@@ -32,11 +32,7 @@ function openAction(label: string, open: () => void): SwipeAction {
 
 /** The custom order's Next button on a phone, pressed from the list: retry or approve in
  * Printify exactly as the order page does; anything else opens the order. */
-function nextAction(
-  action: NonNullable<OrderRow["action"]>,
-  row: OrderRow,
-  { run, open }: ListActs,
-): SwipeAction[] {
+function nextAction(action: NextAction, row: OrderRow, { run, open }: ListActs): SwipeAction[] {
   if (action.does === "wait") return [];
   if (action.does === "retry")
     return [
@@ -70,28 +66,34 @@ function nextAction(
 /** The follow-up's Next on a phone: copy the due message and open the Etsy conversation, read
  * an unclear reply as happy or not, prepare a review request. */
 function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[] {
+  const kind = row.next_step.kind;
   const followUp = row.follow_up;
-  if (followUp?.due && followUp.message) {
-    const { message, conversation_id: conversation } = followUp;
-    const name = row.buyer_first_name ?? `Order #${row.receipt}`;
+  if (kind === "due_message" && followUp?.due) {
+    // The swipe is the phone's list: it copies the words and opens Etsy's app.
+    const handOff = etsyHandOff(
+      {
+        part: "follow_up",
+        receipt: row.receipt,
+        message: followUp.due,
+        words: row.next_step.body,
+        name: row.buyer_first_name ?? `Order #${row.receipt}`,
+      },
+      { phone: true, conversation: followUp.conversation_id },
+    );
     const copy = () =>
-      void copyText(message).then((copied) =>
-        notify(
-          sendHint({ phone: true, opened: false, copied, name, linked: conversation !== null }),
-        ),
-      );
+      void copyText(handOff.copies ?? "").then((copied) => notify(handOff.after(copied)));
     return [
       {
-        label: "Copy & open in Etsy",
+        label: handOff.label,
         short: "Send",
         icon: <PaperPlaneTiltIcon weight="fill" />,
         tone: "ok",
-        href: etsyAppUrl(conversation),
+        ...(handOff.url && { href: handOff.url }),
         onPress: copy,
       },
     ];
   }
-  if (followUp?.reply_action)
+  if (kind === "reply")
     return [
       {
         label: "They're happy",
@@ -107,7 +109,7 @@ function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[
         onPress: () => run(() => writeReceipt(row.receipt, () => readAs(row.receipt, "unhappy"))),
       },
     ];
-  if (followUp?.can_prepare_review_request)
+  if (kind === "review_request")
     return [
       {
         label: "Prepare review request",
@@ -121,10 +123,16 @@ function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[
   return [];
 }
 
-/** An order card's swipe actions: its Next card's buttons, doing what they do on the order
+function ownActions(row: OrderRow, acts: ListActs): SwipeAction[] {
+  const { kind, primary } = row.next_step;
+  if (kind !== "custom" && kind !== "printify_approval") return followUpActions(row, acts);
+  return primary ? nextAction(primary, row, acts) : [];
+}
+
+/** An order card's swipe actions: its Next step's buttons, doing what they do on the order
  * page. Any other step that needs the seller opens the order; nothing to do, no swipe. */
 export function orderActions(row: OrderRow, acts: ListActs): SwipeAction[] {
-  const actions = row.action ? nextAction(row.action, row, acts) : followUpActions(row, acts);
+  const actions = ownActions(row, acts);
   if (actions.length > 0 || row.group !== "needs_you") return actions;
   return [openAction(row.next, acts.open)];
 }

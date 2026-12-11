@@ -7834,6 +7834,39 @@ export interface components {
       title: string;
     };
     /**
+     * NextStep
+     * @description The one thing to do now for a receipt, in the custom part's Next card shape. The order
+     *     page and the Orders list both show it; neither picks it.
+     */
+    NextStep: {
+      /** Body */
+      body: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        "printify_approval" | "custom" | "due_message" | "reply" | "review_request" | "standing";
+      /**
+       * Make Anyway
+       * @default false
+       */
+      make_anyway: boolean;
+      primary?: components["schemas"]["NextAction"] | null;
+      /** Print Anyway At */
+      print_anyway_at?: string | null;
+      print_file?: components["schemas"]["PrintFileFix"] | null;
+      /** Reminder At */
+      reminder_at?: string | null;
+      /**
+       * Secondary
+       * @default []
+       */
+      secondary: components["schemas"]["NextTool"][];
+      /** Title */
+      title: string;
+    };
+    /**
      * NextTool
      * @description A Next card button that opens the Design editor or the Mockup dialog.
      */
@@ -7991,6 +8024,14 @@ export interface components {
       entries: components["schemas"]["TimelineEntry"][];
       follow_up: components["schemas"]["FollowUpRow"];
       /**
+       * Group
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
+      /** Label */
+      label: string;
+      next_step: components["schemas"]["NextStep"];
+      /**
        * Phase
        * @enum {string}
        */
@@ -8001,6 +8042,13 @@ export interface components {
       stages: components["schemas"]["Stage"][];
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      /** Waiting */
+      waiting: boolean;
     };
     /**
      * OrderQuestion
@@ -8022,7 +8070,6 @@ export interface components {
      * @description A row of the Orders page; the whole row opens the order.
      */
     OrderRow: {
-      action?: components["schemas"]["NextAction"] | null;
       /**
        * Answers
        * @default {}
@@ -8050,8 +8097,7 @@ export interface components {
       listing_image_url?: string | null;
       /** Next */
       next: string;
-      /** Next Body */
-      next_body?: string | null;
+      next_step: components["schemas"]["NextStep"];
       /**
        * Ordered At
        * Format: date-time
@@ -8103,6 +8149,8 @@ export interface components {
       tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
       /** Variant */
       variant: string | null;
+      /** Waiting */
+      waiting: boolean;
     };
     /**
      * OrderRun

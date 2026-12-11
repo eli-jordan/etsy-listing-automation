@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as followUpsApi from "../api/followUps";
 import * as clipboard from "../clipboard";
-import type { OrderList } from "../api/orders";
-import { NOW, orderRow, serveOrders } from "../test/orders";
+import type { paths } from "../api/schema";
+import type { OrderList, OrderRow } from "../api/orders";
+import { nextCard, NOW, orderRow, serveOrders } from "../test/orders";
 import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
@@ -14,29 +14,33 @@ import { choiceTexts, filterChoices, pickFilter, removeFilter } from "../test/fi
 import { onPhone, swipeCardOpen } from "../test/touch";
 
 /** A regular order with its shipped note due. */
-const REGULAR = orderRow({
-  receipt: 4238047463,
-  custom: false,
-  phase: "follow_ups",
-  buyer_first_name: "Meagan",
-  listing: "Accountant Christmas Shirt",
-  variant: "Crimson · M",
-  status: null,
-  label: "Send shipped note",
-  next: "Shipped 2 Dec with UPS",
-  answers: {},
-  photo: null,
-  design: "accountant-christmas",
-  ship_by: null,
-  follow_up: {
-    standing: "due",
-    due: "shipped",
-    message: "Hi Meagan,",
-    conversation_id: null,
-    reply_action: null,
-    can_prepare_review_request: false,
-  },
-});
+/** A regular order, its shipped note due unless `overrides` say. */
+const regular = (overrides: Partial<OrderRow> = {}) =>
+  orderRow({
+    receipt: 4238047463,
+    custom: false,
+    phase: "follow_ups",
+    buyer_first_name: "Meagan",
+    listing: "Accountant Christmas Shirt",
+    variant: "Crimson · M",
+    status: null,
+    label: "Send shipped note",
+    next: "Shipped 2 Dec with UPS",
+    answers: {},
+    photo: null,
+    design: "accountant-christmas",
+    ship_by: null,
+    follow_up: {
+      standing: "due",
+      due: "shipped",
+      message: "Hi Meagan,",
+      conversation_id: null,
+      reply_action: null,
+      can_prepare_review_request: false,
+    },
+    ...overrides,
+  });
+const REGULAR = regular();
 
 const LIST: OrderList = {
   needs_you: 2,
@@ -86,6 +90,28 @@ let server: FakeApi;
 
 const listLoads = () => server.sent("GET", "/api/orders").length;
 
+/** Meagan's order's follow-ups take a write at `route`, answering with no page (a 204), and
+ * the list the page loads next shows her order as `after`. */
+function moves(route: keyof paths, after: OrderRow) {
+  server.on("POST", route, () => {
+    server.on("GET", "/api/orders", () => ({ ...LIST, orders: [after] }));
+    return new Response(null, { status: 204 });
+  });
+}
+
+/** The writes Meagan's order's follow-ups took at `route`, with their bodies. */
+const taken = (route: string) =>
+  server.sent("POST", `/api/follow-ups/4238047463/${route}`).map((request) => request.body);
+
+const WAITING_FOR_REPLY = {
+  standing: "waiting_for_reply",
+  due: null,
+  message: null,
+  conversation_id: 1489203317,
+  reply_action: null,
+  can_prepare_review_request: true,
+} as const;
+
 function group(name: string) {
   return screen.getByRole("region", { name });
 }
@@ -107,7 +133,7 @@ describe("OrdersPage", () => {
     const image = "https://i.etsystatic.com/il_570xN.123.jpg";
     serveOrders({
       ...LIST,
-      orders: [{ ...REGULAR, listing_image_url: image }],
+      orders: [regular({ listing_image_url: image })],
     });
     renderPage();
 
@@ -247,7 +273,6 @@ describe("OrdersPage", () => {
   });
 
   it("shows the message due in a condensed Next card and sends it from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Send Meagan the shipped note")).toBeInTheDocument();
@@ -255,35 +280,42 @@ describe("OrdersPage", () => {
 
     await userEvent.click(within(row).getByRole("button", { name: "Send on Etsy" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/\/your\/orders\/sold\?order_id=4238047463#studio-assist=shipped$/),
-      "_blank",
-      "noopener",
-    );
     expect(within(row).getByRole("button", { name: "Opened on Etsy" })).toBeInTheDocument();
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("marks a message sent from the row, then loads the list again", async () => {
-    const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue({} as never);
+    moves(
+      "/api/follow-ups/{receipt}/sent",
+      regular({
+        group: "waiting",
+        label: "On the way",
+        next: "Delivery expected 6 Dec",
+        follow_up: {
+          ...WAITING_FOR_REPLY,
+          standing: "on_the_way",
+          can_prepare_review_request: false,
+        },
+      }),
+    );
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     const loads = listLoads();
 
     await userEvent.click(within(row).getByRole("button", { name: "Mark as sent" }));
 
-    expect(sent).toHaveBeenCalledWith(4238047463, "shipped");
-    await waitFor(() => expect(listLoads()).toBeGreaterThan(loads));
+    expect(await screen.findByText("Delivery expected 6 Dec")).toBeInTheDocument();
+    expect(taken("sent")).toEqual([{ kind: "shipped" }]);
+    expect(listLoads()).toBeGreaterThan(loads);
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("asks whether a reply the app couldn't read is happy, right in the row", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
+    moves("/api/follow-ups/{receipt}/reading", regular({ follow_up: WAITING_FOR_REPLY }));
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           label: "Read Meagan's reply",
           next: "“The sleeves are too short”",
           follow_up: {
@@ -294,65 +326,60 @@ describe("OrdersPage", () => {
             reply_action: "read",
             can_prepare_review_request: false,
           },
-        },
+        }),
       ],
     });
     renderPage();
 
     expect(await screen.findByText("Is Meagan happy?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
-    expect(read).toHaveBeenCalledWith(4238047463, "happy");
+
+    expect(
+      await screen.findByRole("button", { name: "Prepare review request" }),
+    ).toBeInTheDocument();
+    expect(taken("reading")).toEqual([{ reading: "happy" }]);
+    expect(screen.queryByText("Is Meagan happy?")).not.toBeInTheDocument();
   });
 
   it("can prepare a review request from the order row", async () => {
-    const prepare = vi.spyOn(followUpsApi, "prepareReviewRequest").mockResolvedValue({} as never);
+    moves(
+      "/api/follow-ups/{receipt}/prepare-review-request",
+      regular({
+        follow_up: {
+          ...WAITING_FOR_REPLY,
+          standing: "due",
+          due: "review-request",
+          message: "Would you leave a review?",
+          can_prepare_review_request: false,
+        },
+      }),
+    );
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
-          group: "waiting",
-          label: "Waiting for a reply",
-          follow_up: {
-            standing: "waiting_for_reply",
-            due: null,
-            message: null,
-            conversation_id: 1489203317,
-            reply_action: null,
-            can_prepare_review_request: true,
-          },
-        },
+        regular({ group: "waiting", label: "Waiting for a reply", follow_up: WAITING_FOR_REPLY }),
       ],
     });
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Prepare review request" }));
 
-    expect(prepare).toHaveBeenCalledWith(4238047463);
+    expect(await screen.findByText("Would you leave a review?")).toBeInTheDocument();
+    expect(taken("prepare-review-request")).toHaveLength(1);
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("presses a custom order's Next card button from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     serveOrders({
       ...LIST,
-      orders: [
-        orderRow({
-          next_body: "Pick a version and check the mockup.",
-          action: { label: "Send proof for approval", does: "etsy", message: "proof", url: null },
-        }),
-      ],
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
     });
     renderPage();
 
     expect(await screen.findByText("Pick a version and check the mockup.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/order_id=4271093384#studio-assist=proof$/),
-      "_blank",
-      "noopener",
-    );
+    expect(screen.getByRole("button", { name: "Opened" })).toBeInTheDocument();
   });
 
   it("folds away all but the latest finished orders", async () => {
@@ -557,9 +584,7 @@ describe("Orders on a phone", () => {
   it("swipes a proof to send to Open, since the seller looks at a proof before sending it", async () => {
     serveOrders({
       ...LIST,
-      orders: [
-        orderRow({ action: { does: "etsy", label: "Send proof for approval", message: "proof" } }),
-      ],
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
     });
     renderPage();
 
@@ -571,12 +596,14 @@ describe("Orders on a phone", () => {
   });
 
   it("swipes an unread reply's card to Happy or Not happy", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
+    moves(
+      "/api/follow-ups/{receipt}/reading",
+      regular({ group: "waiting", label: "Waiting for a reply", follow_up: WAITING_FOR_REPLY }),
+    );
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           follow_up: {
             standing: "reply_to_read",
             due: null,
@@ -585,7 +612,7 @@ describe("Orders on a phone", () => {
             reply_action: "read",
             can_prepare_review_request: false,
           },
-        },
+        }),
       ],
     });
     renderPage();
@@ -595,7 +622,8 @@ describe("Orders on a phone", () => {
     expect(screen.getByRole("button", { name: "Not happy" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
 
-    expect(read).toHaveBeenCalledWith(4238047463, "happy");
+    expect(await screen.findByText("Waiting for a reply")).toBeInTheDocument();
+    expect(taken("reading")).toEqual([{ reading: "happy" }]);
   });
 
   it("has no swipe on an order with nothing to do", async () => {
