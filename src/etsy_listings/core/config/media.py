@@ -117,11 +117,11 @@ MediaEntry = Annotated[
 ``./`` for the listing's own directory), bare or with an id. Told apart by shape,
 so a mockup missing its id is refused as a mockup, in one error."""
 
-TemplateMedia = MockupChoice | str
+ListingTemplateMedia = MockupChoice | str
 """A listing template's ``media:``: no ids."""
 
 
-def entry_ref(entry: MediaEntry | TemplateMedia) -> str | None:
+def entry_ref(entry: MediaEntry | ListingTemplateMedia) -> str | None:
     """A file entry's path; ``None`` for a mockup."""
     if isinstance(entry, str):
         return entry
@@ -130,8 +130,7 @@ def entry_ref(entry: MediaEntry | TemplateMedia) -> str | None:
 
 def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
     """The only place an entry id is made: ``template-colour`` slugified, then
-    ``-2``, ``-3`` and so on past the ``taken`` ids. It takes ids, not entries,
-    because it serves the raw document (``ListingDocuments``)."""
+    ``-2``, ``-3`` and so on past the ``taken`` ids."""
     base = slugify(template if colour is None else f"{template}-{colour}")
     return allocate(base, taken)
 
@@ -144,7 +143,7 @@ class UnknownMediaTypeError(ValueError):
         )
 
 
-def media_kind(entry: MediaEntry | TemplateMedia) -> MediaKind:
+def media_kind(entry: MediaEntry | ListingTemplateMedia) -> MediaKind:
     ref = entry_ref(entry)
     if ref is None:
         return "image"

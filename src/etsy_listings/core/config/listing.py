@@ -21,9 +21,9 @@ from etsy_listings.core.config.errors import (
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
+    ListingTemplateMedia,
     MediaKind,
     MockupChoice,
-    TemplateMedia,
     UnknownMediaTypeError,
     entry_ref,
     media_kind,
@@ -100,7 +100,7 @@ def _refuse_malformed_design(design: Mapping[str, str | None], colors: list[str]
         )
 
 
-def _check_gallery(media: Sequence[MediaEntry | TemplateMedia]) -> None:
+def _check_gallery(media: Sequence[MediaEntry | ListingTemplateMedia]) -> None:
     try:
         kinds: list[MediaKind] = [media_kind(entry) for entry in media]
     except UnknownMediaTypeError as exc:
@@ -129,6 +129,20 @@ def _check_gallery(media: Sequence[MediaEntry | TemplateMedia]) -> None:
         )
 
 
+def _check_unique_ids(media: Sequence[MediaEntry]) -> None:
+    """Two entries with one id would share one Etsy image ref."""
+    seen: dict[str, int] = {}
+    for position, entry in enumerate(media, start=1):
+        if isinstance(entry, str):
+            continue
+        if entry.id in seen:
+            raise ValueError(
+                f"media id {entry.id!r} is at gallery positions {seen[entry.id]} and {position}; "
+                f"each entry needs its own id"
+            )
+        seen[entry.id] = position
+
+
 def _check_currencies(
     prices: Mapping[str, Money], price_overrides: Mapping[str, Mapping[str, Money]], currency: str
 ) -> None:
@@ -144,7 +158,7 @@ def check_production_fields(
     colors: list[str],
     prices: Mapping[str, Money],
     price_overrides: Mapping[str, Mapping[str, Money]],
-    media: Sequence[MediaEntry | TemplateMedia],
+    media: Sequence[MediaEntry | ListingTemplateMedia],
     currency: str | None,
 ) -> None:
     if currency:
@@ -264,6 +278,7 @@ class Listing(BaseModel):
             media=self.media,
             currency=(info.context or {}).get("currency"),
         )
+        _check_unique_ids(self.media)
         return self
 
     @classmethod

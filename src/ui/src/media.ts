@@ -39,11 +39,6 @@ export function fileRef(entry: FileMediaEntry | string): string {
   return typeof entry === "string" ? entry : entry.ref;
 }
 
-/** `core/config/media.py`'s `entry_ref`, mirrored: a file entry's path, `null` for a mockup. */
-export function entryRef(entry: MediaEntry): string | null {
-  return isMockup(entry) ? null : fileRef(entry);
-}
-
 /** `core/config/media.py`'s `media_kind`, mirrored. */
 export function mediaKind(entry: MediaEntry): "image" | "video" {
   if (isMockup(entry)) return "image";
