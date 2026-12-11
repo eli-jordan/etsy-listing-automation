@@ -1,0 +1,1 @@
+**Remove one of several.** With two or more images in a colour, **Remove…** opens a list of them: thumbnail, a label (*plain*, *with Polaroid · bottom right*, *with 2 Polaroids*) and the gallery position. Pick the one that goes; nothing else changes.
