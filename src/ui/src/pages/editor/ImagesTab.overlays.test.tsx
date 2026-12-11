@@ -163,6 +163,14 @@ describe("adding a Polaroid", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("previews the mockup alone while the Polaroid has no image", async () => {
+    const { dialog } = await edit(custom([mockup()]), [LUNA]);
+    addPolaroid(dialog);
+    const preview = within(dialog).getByRole("img", { name: "Preview of image 1" });
+
+    expect(preview.getAttribute("src")).not.toMatch(/polaroid/);
+  });
+
   it("sets the caption and corner", async () => {
     const { onUpdate, dialog } = await edit(custom([mockup()]));
     addPolaroid(dialog);
@@ -426,6 +434,13 @@ describe("a broken Polaroid", () => {
     );
 
     expect(layers(dialog)[0]).not.toMatch(/Image removed/);
+  });
+
+  it("is left out of the preview until it has an image again", async () => {
+    const { dialog } = await edit(GONE);
+    const preview = within(dialog).getByRole("img", { name: "Preview of image 1" });
+
+    expect(preview.getAttribute("src")).not.toMatch(/polaroid/);
   });
 
   it("can be removed instead", async () => {

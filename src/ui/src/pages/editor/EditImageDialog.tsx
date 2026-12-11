@@ -78,6 +78,10 @@ export function EditImageDialog({
   const [adding, setAdding] = useState(false);
   const closeAdding = useCallback(() => setAdding(false), []);
   const overlays = draft.overlays ?? [];
+  // The server can't draw a Polaroid with no image or a removed one, so the preview leaves it out.
+  const drawable = overlays.filter(
+    (o) => !overlayPicture(o.image, sources).broken && hasImage(o.image),
+  );
   const dirty = JSON.stringify(draft) !== JSON.stringify(entry);
   // No overlays is no `overlays` key, as the server writes the YAML, so Save compares alike.
   const setOverlays = (next: Overlay[]) => {
@@ -186,7 +190,10 @@ export function EditImageDialog({
 
         <div className="flex min-h-0 items-center justify-center rounded-md bg-neutral-100 p-2 [&_img]:max-h-full [&_img]:max-w-full [&_img]:rounded-sm [&_img]:object-contain">
           {/* No `key`: the browser keeps the last picture until the next one has loaded. */}
-          <img src={picture(draft)} alt={`Preview of image ${index + 1}`} />
+          <img
+            src={picture({ ...draft, overlays: drawable })}
+            alt={`Preview of image ${index + 1}`}
+          />
         </div>
 
         <div className={PANE} aria-label="Properties">
