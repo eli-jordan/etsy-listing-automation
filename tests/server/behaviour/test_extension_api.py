@@ -22,6 +22,7 @@ from PIL import Image
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
+from etsy_listings.core.application.receipts import send_watch
 from etsy_listings.core.application.receipts.readings import send_readings
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
@@ -607,6 +608,34 @@ def test_the_popup_lists_the_orders_waiting_on_the_seller(
     }
     stale = client.get("/api/extension/needs-you", headers={"X-Extension-Version": "older"})
     assert stale.status_code == 409
+
+
+def test_a_phone_send_has_the_extension_check_its_conversation_each_minute_for_ten_minutes(
+    client: TestClient, store: OrderStore, workspace: Workspace
+) -> None:
+    """A phone's *Copy & open in Etsy* sends where the extension can't see: until the app
+    knows the conversation the extension checks the inbox's newest threads, then that one."""
+    _order(store, "proof_sent")
+    assert client.get("/api/extension/send-watch").json() == {
+        "conversations": [],
+        "new_conversation": False,
+    }
+
+    assert client.post(f"/api/orders/{RECEIPT}/send-watch").status_code == 204
+    first = client.get("/api/extension/send-watch").json()
+    store.update(RECEIPT, lambda order: order.model_copy(update={"conversation_id": 1489203317}))
+    then = client.get("/api/extension/send-watch").json()
+
+    assert first == {"conversations": [], "new_conversation": True}
+    assert then == {"conversations": [1489203317], "new_conversation": False}
+    assert client.post(f"/api/orders/{RECEIPT + 9}/send-watch").status_code == 404
+
+
+def test_a_send_watch_ends_ten_minutes_after_the_press(workspace: Workspace) -> None:
+    send_watch.watch_send(workspace, RECEIPT, now=NOW)
+
+    assert send_watch.watching(workspace, now=NOW + timedelta(minutes=9)).new_conversation
+    assert not send_watch.watching(workspace, now=NOW + timedelta(minutes=10)).new_conversation
 
 
 def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_again(

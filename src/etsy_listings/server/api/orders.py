@@ -17,7 +17,7 @@ from etsy_listings.core.application.orders import (
     fulfilment,
     seller_actions,
 )
-from etsy_listings.core.application.receipts import readings
+from etsy_listings.core.application.receipts import readings, send_watch
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
@@ -109,6 +109,16 @@ class OrderEventLog:
 @router.get("/{receipt}", responses=refusals({404: "No such order"}))
 def get_order(request: Request, receipt: int) -> OrderPage:
     return order_page(app_state.workspace(request), receipt)
+
+
+@router.post("/{receipt}/send-watch", status_code=204, responses=refusals({404: "No such order"}))
+def watch_send(request: Request, receipt: int) -> None:
+    """A send the extension can't see (a phone's): it checks the order's conversation every
+    minute for the next ten."""
+    workspace = app_state.workspace(request)
+    if receipt not in OrderStore(workspace).receipts():
+        raise HTTPException(status_code=404, detail="No such order")
+    send_watch.watch_send(workspace, receipt, now=utc_now())
 
 
 @router.post("/{receipt}/current-version", responses=refusals(_MISSING | _REFUSED))

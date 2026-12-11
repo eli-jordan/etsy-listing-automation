@@ -14903,6 +14903,29 @@
         "title": "SellerTag",
         "type": "object"
       },
+      "SendWatch": {
+        "description": "The conversations to check this minute, for sends the extension couldn't see.",
+        "properties": {
+          "conversations": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "new_conversation": {
+            "description": "A watched order has no conversation known yet: check the inbox's newest threads.",
+            "title": "New Conversation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversations",
+          "new_conversation"
+        ],
+        "title": "SendWatch",
+        "type": "object"
+      },
       "Sent": {
         "properties": {
           "duplicate": {
@@ -20663,6 +20686,66 @@
         ]
       }
     },
+    "/api/extension/send-watch": {
+      "get": {
+        "description": "Polled every minute: what to check after sends the extension couldn't see.",
+        "operationId": "extension_send_watch_api_extension_send_watch_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendWatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extension Send Watch",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
     "/api/extension/sent": {
       "post": {
         "description": "The seller pressed Send on Etsy. The message's kind is the panel's while the words read\nalike its draft, else the draft of what the order could send now that they read alike\n(ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent\nand starts the reply clock, a reminder or an answer moves it on, anything else is logged.\nA message the order's status doesn't take is logged with a warning.",
@@ -25006,6 +25089,52 @@
           }
         },
         "summary": "Finish Run",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/send-watch": {
+      "post": {
+        "description": "A send the extension can't see (a phone's): it checks the order's conversation every\nminute for the next ten.",
+        "operationId": "watch_send_api_orders__receipt__send_watch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Send",
         "tags": [
           "orders"
         ]

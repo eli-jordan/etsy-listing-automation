@@ -7,7 +7,7 @@ import {
   type CapturedMessage,
 } from "../api";
 import { RECEIPT, buyer, fakeApp, seller } from "./fake-app";
-import { restoreIds, runHourly, type HourlyDeps } from "./hourly";
+import { restoreIds, runHourly, runSendWatch, type HourlyDeps } from "./hourly";
 import { memoryStore } from "./store";
 import { checkForUpdate } from "./updates";
 
@@ -343,5 +343,64 @@ describe("the hourly check", () => {
     expect(result.error).toBe("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
     expect(await deps.store.get("hourlyRunning")).toBe(0);
+  });
+
+  describe("after a send the extension couldn't see", () => {
+    const inbox = {
+      kind: "inbox",
+      rows: ["21", "22", "23", "24", "25"].map((id) => ({ conversationId: id, unread: id === "22" })),
+    };
+    const thread = (receipt: number | null) => ({ kind: "thread", receipt, messages: [seller("s")], historyPending: false });
+
+    it("checks only the inbox's newest threads while the order's conversation is unknown", async () => {
+      const { deps, visits } = fakeEtsy({
+        [`${ALL_MESSAGES}#studio-assist-refresh`]: inbox,
+        [`${INBOX}/21#studio-assist-refresh`]: thread(RECEIPT),
+        [`${INBOX}/22#studio-assist-refresh`]: thread(null),
+        [`${INBOX}/23#studio-assist-refresh`]: thread(null),
+        [`${ALL_MESSAGES}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+      });
+
+      const result = await runSendWatch(deps, { conversations: [], new_conversation: true });
+
+      expect(visits).toEqual([
+        `${ALL_MESSAGES}#studio-assist-refresh`,
+        `${INBOX}/21#studio-assist-refresh`,
+        `${INBOX}/22#studio-assist-refresh`,
+        `${INBOX}/23#studio-assist-refresh`,
+        `${ALL_MESSAGES}#studio-assist-restore`,
+      ]);
+      expect(await restoreIds(deps.store)).toEqual(["22"]);
+      expect(result).toMatchObject({ opened: 3, unread: 1, restored: true });
+      expect(await deps.store.get("lastHourly")).toBeUndefined();
+      expect(deps.tabs.close).toHaveBeenCalledWith(7);
+    });
+
+    it("checks a known conversation, even one off the inbox's first page", async () => {
+      const { deps, visits } = fakeEtsy({
+        [`${ALL_MESSAGES}#studio-assist-refresh`]: inbox,
+        [`${INBOX}/24#studio-assist-refresh`]: thread(RECEIPT),
+        [`${INBOX}/99#studio-assist-refresh`]: thread(RECEIPT + 1),
+      });
+
+      await runSendWatch(deps, { conversations: [24, 99], new_conversation: false });
+
+      expect(visits).toEqual([
+        `${ALL_MESSAGES}#studio-assist-refresh`,
+        `${INBOX}/24#studio-assist-refresh`,
+        `${INBOX}/99#studio-assist-refresh`,
+      ]);
+    });
+
+    it("opens nothing when no send is watched, or a check is already running", async () => {
+      const { deps, visits } = fakeEtsy({});
+
+      expect(await runSendWatch(deps, { conversations: [], new_conversation: false })).toBeNull();
+      await deps.store.set("hourlyRunning", 10 * HOUR - 1);
+      expect(await runSendWatch(deps, { conversations: [5], new_conversation: false })).toMatchObject({
+        skipped: "A check is already running",
+      });
+      expect(visits).toEqual([]);
+    });
   });
 });

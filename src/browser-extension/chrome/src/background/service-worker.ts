@@ -1,8 +1,8 @@
 // The service worker: the only part that talks to the app (ADR-0066). It wires Chrome's APIs
 // to the logic in send-flow.ts, updates.ts and hourly.ts, which the tests drive directly.
-import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient } from "../api";
+import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient, type AppClient } from "../api";
 import type { Replies, Request, Status } from "../messages";
-import { runHourly, type TabResults } from "./hourly";
+import { runHourly, runSendWatch, type HourlyDeps, type TabResults } from "./hourly";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
 import { simulatorApp } from "../simulator";
@@ -12,6 +12,8 @@ const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
 const VERSION_ALARM = "check-version"; // extension-updates.md: every five minutes
 const HOURLY_ALARM = "hourly-check";
 const HOURLY_SCHEDULE = { periodInMinutes: 60, delayInMinutes: 1 };
+// Asks the app every minute whether a send it couldn't see (a phone's) wants checking.
+const SEND_WATCH_ALARM = "send-watch";
 const ETSY_TABS = [
   "https://www.etsy.com/messages*",
   "https://www.etsy.com/your/orders/sold*",
@@ -89,37 +91,46 @@ function next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResu
   });
 }
 
+/** The check's Chrome side, against the seller's app or a buyer simulator's. */
+function checkDeps(client: AppClient, simulator: string | null): HourlyDeps {
+  const sends = sendFlow({ app: client, store });
+  return {
+    store,
+    now: Date.now,
+    tabs: {
+      open: async (url) => {
+        const leftover = await hourlyTab(); // a check the stopped worker never finished
+        if (leftover !== null) await chrome.tabs.remove(leftover).catch(() => {});
+        const tab = await chrome.tabs.create({ url, active: false });
+        if (tab.id === undefined) throw new Error("Chrome didn't open the inbox tab.");
+        await store.set("hourlyTab", tab.id);
+        return tab.id;
+      },
+      go: async (tab, url) => void (await chrome.tabs.update(tab, { url })),
+      close: async (tab) => {
+        await store.set("hourlyTab", null);
+        await chrome.tabs.remove(tab);
+      },
+    },
+    next,
+    capture: (receipt, messages, conversation, historyComplete) =>
+      sends.captured(receipt, messages, conversation, historyComplete),
+    health: (report) => client.health(report),
+    ready: () => client.version(),
+    ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),
+  };
+}
+
 /** ``simulator``: run against a buyer simulator's inbox and app instead of Etsy's. */
 async function hourly(simulator: string | null = null) {
   const client = simulator ? appClient(simulator, LOADED) : await app();
-  const sends = sendFlow({ app: client, store });
-  return runHourly(
-    {
-      store,
-      now: Date.now,
-      tabs: {
-        open: async (url) => {
-          const leftover = await hourlyTab(); // a check the stopped worker never finished
-          if (leftover !== null) await chrome.tabs.remove(leftover).catch(() => {});
-          const tab = await chrome.tabs.create({ url, active: false });
-          if (tab.id === undefined) throw new Error("Chrome didn't open the inbox tab.");
-          await store.set("hourlyTab", tab.id);
-          return tab.id;
-        },
-        go: async (tab, url) => void (await chrome.tabs.update(tab, { url })),
-        close: async (tab) => {
-          await store.set("hourlyTab", null);
-          await chrome.tabs.remove(tab);
-        },
-      },
-      next,
-      capture: (receipt, messages, conversation, historyComplete) =>
-        sends.captured(receipt, messages, conversation, historyComplete),
-      health: (report) => client.health(report),
-      ready: () => client.version(),
-      ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),
-    },
-  );
+  return runHourly(checkDeps(client, simulator));
+}
+
+async function sendWatch() {
+  const client = await app();
+  const watch = await client.sendWatch().catch(() => null);
+  if (watch) await runSendWatch(checkDeps(client, null), watch);
 }
 
 // ---------------------------------------------------------------------------
@@ -235,11 +246,15 @@ async function ensureAlarms() {
   if (!(await chrome.alarms.get(HOURLY_ALARM))) {
     chrome.alarms.create(HOURLY_ALARM, HOURLY_SCHEDULE);
   }
+  if (!(await chrome.alarms.get(SEND_WATCH_ALARM))) {
+    chrome.alarms.create(SEND_WATCH_ALARM, { periodInMinutes: 1 });
+  }
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === VERSION_ALARM) void update();
   if (alarm.name === HOURLY_ALARM) void hourly();
+  if (alarm.name === SEND_WATCH_ALARM) void sendWatch();
 });
 
 /** A reload cuts off the content script in open tabs; inject it again, and the panel says

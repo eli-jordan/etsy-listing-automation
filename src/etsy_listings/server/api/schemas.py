@@ -1356,6 +1356,14 @@ class NeedsYouOrder(ApiModel):
     """A follow-up due: the popup opens the order with it handed off."""
 
 
+class SendWatch(ApiModel):
+    """The conversations to check this minute, for sends the extension couldn't see."""
+
+    conversations: list[int]
+    new_conversation: bool
+    """A watched order has no conversation known yet: check the inbox's newest threads."""
+
+
 class ExtensionNeedsYou(ApiModel):
     orders: list[NeedsYouOrder]
     """The Custom orders page's *Needs you* group, in its order: newest first; then the
