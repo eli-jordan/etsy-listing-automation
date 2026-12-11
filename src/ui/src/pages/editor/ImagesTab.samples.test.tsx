@@ -101,7 +101,7 @@ describe("ImagesTab on a custom listing", () => {
     expect(screen.getByRole("option", { name: "Choose a sample" })).toBeDisabled();
   });
 
-  it("previews each mockup with a URL that changes with its sample", async () => {
+  it("previews each mockup with its own sample, fetched again when proofs are remade", async () => {
     const media = [{ template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } }];
     const { container } = render(
       <ImagesTab detail={custom({ media })} onUpdate={vi.fn()} samples={SAMPLES} />,
@@ -112,13 +112,12 @@ describe("ImagesTab on a custom listing", () => {
     fireEvent.click(tile);
 
     await waitFor(() =>
-      expect(container.querySelector(".preview-stage__open img")).toHaveAttribute(
-        "src",
-        `/api/listings/pet-tee/scene-preview?template=flat-lay-01&colour=black&v=${encodeURIComponent(
-          `per-order.s2/v1@${LATER}`,
-        )}`,
-      ),
+      expect(container.querySelector(".preview-stage__open img")).toHaveAttribute("src"),
     );
+    const src = container.querySelector(".preview-stage__open img")?.getAttribute("src") ?? "";
+    const query = new URL(src, "https://app").searchParams;
+    expect(query.get("entry")).toBe('{"sample":{"id":"s2","proof":"v1"}}');
+    expect(query.get("v")).toBe(`per-order.s1@${AT}+${AT},s2@${LATER}`);
   });
 
   it("shows no picker on a stock listing", async () => {

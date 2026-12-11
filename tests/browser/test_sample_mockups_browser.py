@@ -91,9 +91,10 @@ def _preview_ink(page) -> str | None:
     return ink
 
 
-def _preview_version(page) -> str:
+def _preview_entry(page) -> str:
+    """The ``entry`` the preview was drawn with: its mockup's sample."""
     src = page.locator(".preview-stage__open img").get_attribute("src") or ""
-    return parse_qs(urlparse(src).query)["v"][0]
+    return parse_qs(urlparse(src).query).get("entry", [""])[0]
 
 
 def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> None:
@@ -108,7 +109,7 @@ def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> Non
         {"template": "flat-lay-01", "colour": "moss", "sample": {"id": "s2", "proof": "v1"}}
     ]
     page.locator(".rtile__face").first.click()
-    _eventually(page, lambda: "s2/v1" in _preview_version(page))
+    _eventually(page, lambda: '{"id":"s2","proof":"v1"}' in _preview_entry(page))
     _eventually(page, lambda: _preview_ink(page) == "blue")
 
 
@@ -130,7 +131,7 @@ def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_moc
     _eventually(page, lambda: _media(workspace_root)[0].get("sample") is not None)
     assert _media(workspace_root)[0]["sample"] == {"id": "s1", "proof": "v2"}
     assert "sample" not in _media(workspace_root)[1]
-    _eventually(page, lambda: "s1/v2" in _preview_version(page))
+    _eventually(page, lambda: '{"id":"s1","proof":"v2"}' in _preview_entry(page))
     _eventually(page, lambda: _preview_ink(page) == "red")
     issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(state="hidden")
 

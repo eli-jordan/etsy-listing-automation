@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   entryRef,
+  galleryPicture,
   isInMedia,
   isMockup,
   mediaKind,
@@ -143,6 +144,25 @@ describe("pictureFor", () => {
     expect(pictureFor(other, sceneSource("take-a-hike", "abc123", { "flat-lay-01": "p2" }))).toBe(
       pictureFor(other, SAVED),
     );
+  });
+
+  it("draws a mockup with its entry's sample, so two mockups of one scene differ", () => {
+    const black = { template: "flat-lay-01", colour: "black" };
+    const custom = { listing: "pet-tee", version: "per-order" };
+    const s1 = pictureFor({ ...black, sample: { id: "s1", proof: "v1" } }, custom);
+    const s2 = pictureFor({ ...black, sample: { id: "s2", proof: "v1" } }, custom);
+
+    expect(s2).not.toBe(s1);
+    expect(new URL(s1, "https://app").searchParams.get("entry")).toBe(
+      '{"sample":{"id":"s1","proof":"v1"}}',
+    );
+  });
+
+  it("sends a listing card's lead mockup with its sample too", () => {
+    const lead = { template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } };
+    const url = new URL(galleryPicture("pet-tee", "per-order", lead), "https://app");
+
+    expect(url.searchParams.get("entry")).toBe('{"sample":{"id":"s2","proof":"v1"}}');
   });
 
   it("renders a multi-colour scene the same way, with no colour of its own", () => {

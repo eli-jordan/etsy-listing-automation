@@ -117,19 +117,27 @@ export function viewFocus(
     };
   }
   const summary = templates.find((t) => t.name === focus.template);
+  const reelIndex = found(
+    detail.media.findIndex(
+      (entry) =>
+        isMockup(entry) &&
+        entry.template === focus.template &&
+        (entry.colour ?? null) === focus.colour,
+    ),
+  );
+  const shown = reelIndex === null ? undefined : detail.media[reelIndex];
   return {
     title: mediaLabel({ template: focus.template, colour: focus.colour }),
     path: scenePath(summary, focus.template, focus.colour),
-    picture: templatePicture(focus.template, focus.colour, scene),
+    picture: templatePicture(
+      focus.template,
+      focus.colour,
+      scene,
+      "full",
+      isMockup(shown) ? shown : undefined,
+    ),
     kind: "image",
     notes: [],
-    reelIndex: found(
-      detail.media.findIndex(
-        (entry) =>
-          isMockup(entry) &&
-          entry.template === focus.template &&
-          (entry.colour ?? null) === focus.colour,
-      ),
-    ),
+    reelIndex,
   };
 }
