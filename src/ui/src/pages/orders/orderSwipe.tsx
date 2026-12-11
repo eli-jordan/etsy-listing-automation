@@ -9,7 +9,7 @@ import { prepareReviewRequest, readAs } from "../../api/followUps";
 import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
-import { etsyAppUrl, sendHint } from "../followUps/send";
+import { etsyHandOff } from "./etsyHandOff";
 import { printifyApproval, retryOrder } from "./nextPress";
 import { writeReceipt } from "./useOrderPage";
 
@@ -68,23 +68,27 @@ function nextAction(action: NextAction, row: OrderRow, { run, open }: ListActs):
 function followUpActions(row: OrderRow, { run, notify }: ListActs): SwipeAction[] {
   const kind = row.next_step.kind;
   const followUp = row.follow_up;
-  if (kind === "due_message" && followUp) {
-    const { conversation_id: conversation } = followUp;
-    const message = row.next_step.body;
-    const name = row.buyer_first_name ?? `Order #${row.receipt}`;
+  if (kind === "due_message" && followUp?.due) {
+    // The swipe is the phone's list: it copies the words and opens Etsy's app.
+    const handOff = etsyHandOff(
+      {
+        part: "follow_up",
+        receipt: row.receipt,
+        message: followUp.due,
+        words: row.next_step.body,
+        name: row.buyer_first_name ?? `Order #${row.receipt}`,
+      },
+      { phone: true, conversation: followUp.conversation_id },
+    );
     const copy = () =>
-      void copyText(message).then((copied) =>
-        notify(
-          sendHint({ phone: true, opened: false, copied, name, linked: conversation !== null }),
-        ),
-      );
+      void copyText(handOff.copies ?? "").then((copied) => notify(handOff.after(copied)));
     return [
       {
-        label: "Copy & open in Etsy",
+        label: handOff.label,
         short: "Send",
         icon: <PaperPlaneTiltIcon weight="fill" />,
         tone: "ok",
-        href: etsyAppUrl(conversation),
+        ...(handOff.url && { href: handOff.url }),
         onPress: copy,
       },
     ];

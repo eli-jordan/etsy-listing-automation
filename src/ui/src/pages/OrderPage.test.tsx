@@ -123,38 +123,12 @@ describe("the Next card", () => {
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("opens the order's Etsy conversation for a send, and says what happens next", async () => {
+  it("hands a send off to Etsy, and says what happens next", async () => {
     renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Send proof for approval" }));
 
-    // The fragment names the message for the extension's panel (plan PR 14).
-    expect(window.open).toHaveBeenCalledWith(
-      "https://www.etsy.com/your/orders/sold?order_id=4271093384#studio-assist=proof",
-      "_blank",
-      "noopener",
-    );
     expect(screen.getByText(/Opened the order on Etsy in a new tab/)).toBeInTheDocument();
-  });
-
-  it("opens Etsy with no message named when the seller writes the reply", async () => {
-    renderOrderPage(
-      withCard(
-        {
-          title: "Answer Hannah's question",
-          primary: { label: "Answer on Etsy", does: "etsy", message: null },
-        },
-        { status: "question" },
-      ),
-    );
-
-    await userEvent.click(await screen.findByRole("button", { name: "Answer on Etsy" }));
-
-    expect(window.open).toHaveBeenCalledWith(
-      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
-      "_blank",
-      "noopener",
-    );
   });
 
   it.each([

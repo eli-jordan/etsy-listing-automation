@@ -25,6 +25,10 @@ beforeEach(() => queryClient.clear());
 globalThis.URL.createObjectURL = vi.fn(() => "blob:mock-url");
 globalThis.URL.revokeObjectURL = vi.fn();
 
+// jsdom opens no windows, and logs an error for each try; a test that asks where a button
+// opens spies on this.
+window.open = () => null;
+
 // jsdom does not implement image decoding.
 HTMLImageElement.prototype.decode = () => Promise.resolve();
 
