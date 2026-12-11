@@ -183,8 +183,9 @@ _Avoid_: preview, mockup (only half of a proof)
 One piece of design-skill work on one order or listing, in that owner's agent
 thread: checking the photo, generating, editing, making samples or a print file (one turn the app sends, which the agent ends with
 `design finish`), or a seller session the agent opens when the seller asks for
-changes in the thread. It adds versions and log lines through the app and never
-changes an order's status.
+changes in the thread. It adds versions and log lines through the app and reports what it
+did. The app moves the order: its first version puts the order up for review, and its end,
+its photo check or a photo the seller accepts in a session moves it on.
 _Avoid_: generation (one model call within a run), job (a timed job), session
 (only the seller-opened kind)
 

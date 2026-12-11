@@ -1136,8 +1136,11 @@ an order only through `core/application/orders/agent_api.py`, which
 `etsy-listings design context|check|add-version|log|print-file|photo-crop|finish|session`
 (`cli/design.py`, an HTTP client opening no workspace) reaches over
 `/api/design-runs/{run}/…` (`server/api/design_runs.py`), so the server stays
-the only writer; nothing there changes status, sends a message or touches
-Printify. `add-version` refuses a model outside the run's `budget.json` and a
+the only writer; nothing there sends a message or touches Printify. Each
+write reports what the run did to `core/application/orders/run_outcome.py`, the
+one place a run's work (its first version, its photo check, a seller session's
+accepted photo, a supplied print file, its end) moves the order through the
+transition table, and which says whether a run is still wanted (ADR-0065). `add-version` refuses a model outside the run's `budget.json` and a
 run past its version cap, and runs `core/imaging/checks.py` (key colour left,
 clear of the edge, 2K), keeping a failure in the version's warning. A run that
 stopped to ask still takes writes, since the seller answers in its thread; the
