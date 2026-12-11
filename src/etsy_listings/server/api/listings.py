@@ -30,6 +30,7 @@ from etsy_listings.core.application.listing_identity import delete_listing as de
 from etsy_listings.core.application.listing_identity import rename_listing as rename
 from etsy_listings.core.application.listing_reads import (
     ListingRow,
+    ListingScenes,
     ListingView,
     PhaseTimer,
     describe_draft,
@@ -53,6 +54,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     layer_artwork,
+    overlaid_scene,
     remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
@@ -64,9 +66,11 @@ from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.overlays import Overlay
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
+from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.status import deploy_change
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
@@ -441,14 +445,20 @@ def scene_preview(
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
     """
-    layers = _scene_layers(target, template, query.colour, query.entry)
+    entry = _preview_entry(query.entry)
+    scenes = _listing_scenes(target)
+    files = scenes.overlay_files(entry.overlays)
+    if isinstance(files, Blocked):
+        raise HTTPException(status_code=422, detail=files.message)
+    layers = scenes.layers(template, query.colour, entry.sample)
     if query.scale == "full":
         picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
     else:
         picture = saved_scene(
             target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
         )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
+    overlaid = overlaid_scene(picture, entry.overlays, files, PREVIEW_IMAGES.encoded)
+    return scene_response(overlaid, if_none_match=request.headers.get("if-none-match"))
 
 
 @router.get("/{name}/scene-preview/check", response_model=SceneCheckResponse)
@@ -471,29 +481,32 @@ class _PreviewEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     sample: SampleChoice | None = None
+    overlays: list[Overlay] = []
 
 
-def _entry_sample(entry: str | None) -> SampleChoice | None:
+def _preview_entry(entry: str | None) -> _PreviewEntry:
     if entry is None:
-        return None
+        return _PreviewEntry()
     try:
-        return _PreviewEntry.model_validate_json(entry).sample
+        return _PreviewEntry.model_validate_json(entry)
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=f"entry is not a gallery entry: {exc}") from exc
+
+
+def _listing_scenes(target: Target) -> ListingScenes:
+    try:
+        return listing_scenes(target.workspace, target.name)
+    except ConfigLoadError as exc:
+        raise HTTPException(
+            status_code=404, detail=f"listing {target.name!r} does not load"
+        ) from exc
 
 
 def _scene_layers(
     target: Target, template: str, colour: str | None, entry: str | None
 ) -> SceneLayers:
     """What ``template``'s scene paints for the *saved* listing and ``entry``."""
-    sample = _entry_sample(entry)
-    try:
-        listing = listing_scenes(target.workspace, target.name)
-    except ConfigLoadError as exc:
-        raise HTTPException(
-            status_code=404, detail=f"listing {target.name!r} does not load"
-        ) from exc
-    return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
+    return _listing_scenes(target).layers(template, colour, _preview_entry(entry).sample)
 
 
 @router.get(

@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.refusals import ListingMissingError, field_errors_of
+from etsy_listings.core.application.scene_previews import SceneLayers
 from etsy_listings.core.config.artwork import Resolved, resolve
 from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
@@ -20,17 +22,20 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import (
     CheckInputs,
     Issue,
+    OverlayImageProblem,
     SampleFacts,
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.config.money import Money
+from etsy_listings.core.config.overlays import Overlay, OverlayImage
 from etsy_listings.core.config.pricing_plan import PricingPlan
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
 from etsy_listings.core.engine.lifecycle import deployed_kind
 from etsy_listings.core.engine.lock import Lockfile
+from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.status import (
     ListingGesture,
     ListingStatus,
@@ -40,7 +45,7 @@ from etsy_listings.core.engine.status import (
     workspace_listing_status,
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
-from etsy_listings.core.render.config import LayerBoxes
+from etsy_listings.core.overlays.images import resolve_overlay_image, resolve_overlay_images
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import DescriptionResolution, InvalidRefError, Workspace
@@ -154,9 +159,12 @@ class ListingScenes:
     """``sample -> what a gallery scene's layers print``: a custom listing's mockup prints its
     entry's sample, a stock listing's its design whatever the sample."""
     positions: TemplatePositions | None
+    overlay_files: Callable[[Sequence[Overlay]], list[Path] | Blocked]
+    """:func:`resolve_overlay_images` for this listing."""
 
-    def boxes(self, template: str) -> LayerBoxes:
-        return layer_boxes(self.positions, template)
+    def layers(self, template: str, colour: str | None, sample: SampleChoice | None) -> SceneLayers:
+        """What ``template``'s scene paints for a gallery entry showing ``sample``."""
+        return SceneLayers(colour, self.artwork(sample), layer_boxes(self.positions, template))
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
@@ -165,12 +173,15 @@ def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
+    overlay_files = partial(resolve_overlay_images, workspace, name, listing)
     if listing.kind == "custom":
         return ListingScenes(
-            lambda sample: _proof_artwork(workspace, name, sample), listing.template_positions
+            lambda sample: _proof_artwork(workspace, name, sample),
+            listing.template_positions,
+            overlay_files,
         )
     stock = _artwork(workspace, name, listing)
-    return ListingScenes(lambda _sample: stock, listing.template_positions)
+    return ListingScenes(lambda _sample: stock, listing.template_positions, overlay_files)
 
 
 def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:
@@ -436,6 +447,7 @@ def _business_issues(
             inputs,
             style_reference=_resolve_style_reference(workspace, listing, listing_dir),
             samples=_gallery_samples(workspace, listing, inputs.listing_name),
+            overlay_image_problem=_overlay_image_problem(workspace, listing, inputs.listing_name),
         ),
         design_paths=_resolve_design_paths(workspace, listing, listing_dir),
         published=published,
@@ -447,6 +459,18 @@ def _gallery_samples(workspace: Workspace, listing: Listing, name: str) -> dict[
     if listing.kind != "custom" or not name:
         return {}
     return sample_facts(workspace, name)
+
+
+def _overlay_image_problem(
+    workspace: Workspace, listing: Listing, name: str
+) -> OverlayImageProblem | None:
+    """The unnamed draft has nothing saved for an overlay to show yet."""
+
+    def problem(image: OverlayImage) -> str | None:
+        found = resolve_overlay_image(workspace, name, listing, image)
+        return found.message if isinstance(found, Blocked) else None
+
+    return problem if name else None
 
 
 def _resolve_style_reference(

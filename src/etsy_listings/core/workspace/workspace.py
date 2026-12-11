@@ -826,15 +826,23 @@ class Workspace:
         return self.cache(layout.RENDERS_DIR, _segment(listing))
 
     def render_file(
-        self, listing: str, template: str, colour: str | None = None, sample: str | None = None
+        self,
+        listing: str,
+        template: str,
+        colour: str | None = None,
+        sample: str | None = None,
+        overlays: str | None = None,
     ) -> Path:
         """``sample`` is a custom listing's ``<id>-<proof>``: one scene per sample, in a folder
-        named as the scene without one would be."""
+        named as the scene without one would be. ``overlays`` names that scene with overlays
+        drawn on it, beside it."""
         stem = _segment(colour) if colour is not None else "scene"
         directory = self.renders_dir(listing) / _segment(template)
-        if sample is None:
-            return directory / f"{stem}.png"
-        return directory / stem / f"{_segment(sample)}.png"
+        if sample is not None:
+            directory, stem = directory / stem, _segment(sample)
+        if overlays is not None:
+            stem = f"{stem}+{_segment(overlays)}"
+        return directory / f"{stem}.png"
 
     def listing_template_caches(self, listing: str, template: str) -> TemplateCaches:
         return TemplateCaches(

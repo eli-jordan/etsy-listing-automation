@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -23,7 +23,13 @@ from etsy_listings.core.config.custom_listing import PROOF_MODELS, VARIABLE, Cus
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import MockupChoice, ProbeFailure, VideoFacts
+from etsy_listings.core.config.media import (
+    MockupChoice,
+    ProbeFailure,
+    TemplateMediaEntry,
+    VideoFacts,
+)
+from etsy_listings.core.config.overlays import OverlayImage
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
 from etsy_listings.core.garment_shape.facts import garment_shape
@@ -503,6 +509,23 @@ def check_gallery_samples(
     ]
 
 
+OverlayImageProblem = Callable[[OverlayImage], str | None]
+"""Why an overlay's image can't be drawn, or ``None`` when it can: the caller's
+``resolve_overlay_image``, which needs the workspace this module never reads."""
+
+
+def check_overlays(listing: Listing, problem: OverlayImageProblem) -> list[Issue]:
+    """An overlay whose image is gone blocks deploying, named by gallery position (spec, *When
+    an image can't be made*)."""
+    return [
+        Issue("block", "images", _GALLERY_WHERE, f"Image {position}: {message}")
+        for position, entry in enumerate(listing.media, start=1)
+        if isinstance(entry, TemplateMediaEntry)
+        for overlay in entry.overlays
+        if (message := problem(overlay.image)) is not None
+    ]
+
+
 def check_artwork(
     listing: Listing,
     profile: GarmentProfile | None,
@@ -805,6 +828,8 @@ class CheckInputs:
     ``None`` when it does not resolve."""
     samples: Mapping[str, SampleFacts] = NO_SAMPLES
     """A custom listing's samples by id, which its mockup photos print."""
+    overlay_image_problem: OverlayImageProblem | None = None
+    """``None`` leaves overlays unchecked."""
 
 
 MAX_QUESTIONS: Final = 5
@@ -970,6 +995,8 @@ def check_listing(
         info = templates.get(name)
         if info is not None:
             issues += check_prepared_maps(name, info.preparation_error)
+    if inputs.overlay_image_problem is not None:
+        issues += check_overlays(listing, inputs.overlay_image_problem)
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
     issues += check_customisation(listing, inputs)

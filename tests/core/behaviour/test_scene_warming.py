@@ -11,7 +11,8 @@ import pytest
 
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.scene_warming import SceneWarmer, gallery_scenes
-from etsy_listings.core.config.media import SampleChoice, SceneId
+from etsy_listings.core.config.media import SceneId
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 

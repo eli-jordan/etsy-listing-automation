@@ -196,6 +196,11 @@ class PreviewImages:
         whose hits still hash every pixel and load a photo-sized float map."""
         return self._get(("map", kind, map_key, base.token), compute)
 
+    def encoded(self, key: str, encode: Callable[[], bytes]) -> bytes:
+        """A composed picture's bytes, such as an overlaid scene preview, by its identity."""
+        array = self._get(("encoded", key), lambda: np.frombuffer(encode(), dtype=np.uint8))
+        return array.tobytes()
+
     @property
     def held_bytes(self) -> int:
         return self._cache.held

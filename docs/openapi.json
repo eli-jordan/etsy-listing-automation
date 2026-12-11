@@ -8215,7 +8215,7 @@
           },
           "previews_rendered": {
             "default": [],
-            "description": "``template|colour`` of each scene a ``preview_rendered`` event named.",
+            "description": "The render snapshot row (``scene``) of each preview a ``preview_rendered`` event named.",
             "items": {
               "type": "string"
             },
@@ -11240,6 +11240,47 @@
         "title": "OrderView",
         "type": "object"
       },
+      "OverlayImage": {
+        "additionalProperties": false,
+        "description": "Where an overlay's picture comes from: a sample's photo (followed when the photo is\nreplaced), a sample's proof, or a workspace or listing file. Exactly one is set.",
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "sample_photo": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Photo"
+          },
+          "sample_proof": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "OverlayImage",
+        "type": "object"
+      },
       "PanelMessage": {
         "properties": {
           "kind": {
@@ -11978,6 +12019,57 @@
           "y"
         ],
         "title": "Point",
+        "type": "object"
+      },
+      "Polaroid": {
+        "additionalProperties": false,
+        "description": "One image in a square window on an off-white card, a handwritten caption below it, a\nsoft shadow and a fixed tilt per corner.",
+        "properties": {
+          "caption": {
+            "default": "",
+            "title": "Caption",
+            "type": "string"
+          },
+          "corner": {
+            "default": "bottom-right",
+            "enum": [
+              "bottom-right",
+              "top-right",
+              "bottom-left",
+              "top-left"
+            ],
+            "title": "Corner",
+            "type": "string"
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fill",
+                  "whole"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit"
+          },
+          "image": {
+            "$ref": "#/components/schemas/OverlayImage"
+          },
+          "type": {
+            "const": "polaroid",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "image"
+        ],
+        "title": "Polaroid",
         "type": "object"
       },
       "PositionReadinessResponse": {
@@ -16644,8 +16736,17 @@
           },
           "overlays": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "discriminator": {
+                "mapping": {
+                  "polaroid": "#/components/schemas/Polaroid"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Polaroid"
+                }
+              ]
             },
             "title": "Overlays",
             "type": "array"

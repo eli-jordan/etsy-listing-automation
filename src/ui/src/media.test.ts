@@ -158,6 +158,31 @@ describe("pictureFor", () => {
     );
   });
 
+  it("draws a mockup with its entry's overlays, so a new caption is a new picture", () => {
+    const polaroid = {
+      type: "polaroid" as const,
+      image: { ref: "common-media/pet.png" },
+      corner: "top-left" as const,
+      caption: "Biscuit",
+    };
+    const black = { template: "flat-lay-01", colour: "black" };
+    const plain = pictureFor(black, SAVED);
+    const overlaid = pictureFor({ ...black, overlays: [polaroid] }, SAVED);
+    const recaptioned = pictureFor(
+      { ...black, overlays: [{ ...polaroid, caption: "Rex" }] },
+      SAVED,
+    );
+
+    expect(new URL(overlaid, "https://app").searchParams.get("entry")).toBe(
+      '{"overlays":[{"type":"polaroid","image":{"ref":"common-media/pet.png"},"corner":"top-left","caption":"Biscuit"}]}',
+    );
+    expect(recaptioned).not.toBe(overlaid);
+    expect(pictureFor({ ...black, overlays: [] }, SAVED)).toBe(plain);
+    expect(plain).toBe(
+      "/api/listings/take-a-hike/scene-preview?template=flat-lay-01&colour=black&v=abc123",
+    );
+  });
+
   it("sends a listing card's lead mockup with its sample too", () => {
     const lead = { template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } };
     const url = new URL(galleryPicture("pet-tee", "per-order", lead), "https://app");

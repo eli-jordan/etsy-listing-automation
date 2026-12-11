@@ -9,12 +9,12 @@ from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.position_fit_pruning import prune_position_fits
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
-    SceneLayers,
     saved_scene,
 )
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.config.listing import TemplateMediaEntry
-from etsy_listings.core.config.media import SampleChoice, SceneId, entry_scene
+from etsy_listings.core.config.media import SceneId, entry_scene
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -45,7 +45,7 @@ def warm_scene(
     saved_scene(
         workspace,
         template,
-        SceneLayers(colour, listing.artwork(sample), listing.boxes(template)),
+        listing.layers(template, colour, sample),
         size="full",
         images=DISK_IMAGES,
     )

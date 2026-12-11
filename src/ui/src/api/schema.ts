@@ -7074,7 +7074,7 @@ export interface components {
       plan_failure: string | null;
       /**
        * Previews Rendered
-       * @description ``template|colour`` of each scene a ``preview_rendered`` event named.
+       * @description The render snapshot row (``scene``) of each preview a ``preview_rendered`` event named.
        * @default []
        */
       previews_rendered: string[];
@@ -8357,6 +8357,18 @@ export interface components {
        */
       versions: components["schemas"]["Version"][];
     };
+    /**
+     * OverlayImage
+     * @description Where an overlay's picture comes from: a sample's photo (followed when the photo is
+     *     replaced), a sample's proof, or a workspace or listing file. Exactly one is set.
+     */
+    OverlayImage: {
+      /** Ref */
+      ref?: string | null;
+      /** Sample Photo */
+      sample_photo?: string | null;
+      sample_proof?: components["schemas"]["SampleChoice"] | null;
+    };
     /** PanelMessage */
     PanelMessage: {
       /** Kind */
@@ -8674,6 +8686,32 @@ export interface components {
       x: number;
       /** Y */
       y: number;
+    };
+    /**
+     * Polaroid
+     * @description One image in a square window on an off-white card, a handwritten caption below it, a
+     *     soft shadow and a fixed tilt per corner.
+     */
+    Polaroid: {
+      /**
+       * Caption
+       * @default
+       */
+      caption: string;
+      /**
+       * Corner
+       * @default bottom-right
+       * @enum {string}
+       */
+      corner: "bottom-right" | "top-right" | "bottom-left" | "top-left";
+      /** Fit */
+      fit?: ("fill" | "whole") | null;
+      image: components["schemas"]["OverlayImage"];
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "polaroid";
     };
     /** PositionReadinessResponse */
     PositionReadinessResponse: {
@@ -10700,9 +10738,7 @@ export interface components {
       /** Id */
       id: string;
       /** Overlays */
-      overlays?: {
-        [key: string]: unknown;
-      }[];
+      overlays?: components["schemas"]["Polaroid"][];
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;

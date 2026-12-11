@@ -15,7 +15,7 @@ from etsy_listings.core.engine.stages.render import (
     RenderApplied,
     RenderSnapshot,
     RenderStage,
-    SceneWork,
+    RenderWork,
     preview_path,
 )
 
@@ -41,8 +41,8 @@ def render_pending(
     planned: PlannedRun,
     *,
     should_stop: Callable[[], bool] = _never_stop,
-    on_ready: Callable[[SceneWork], None] | None = None,
-) -> tuple[SceneWork, ...]:
+    on_ready: Callable[[RenderWork], None] | None = None,
+) -> tuple[RenderWork, ...]:
     render_state = next((s for s in planned.states if s.stage.name == RenderStage.name), None)
     if render_state is None or isinstance(render_state.desired, Blocked):
         return ()

@@ -52,11 +52,13 @@ export interface SceneSource {
   positions?: Readonly<Record<string, string>>;
 }
 
-/** The scene-preview `entry` a mockup is drawn with: its sample, the part of the entry the
- * saved listing can't say once two mockups share a template and colour. `null` without one,
- * which leaves the URL as a plain scene's. */
+/** The scene-preview `entry` a mockup is drawn with: its sample and its overlays, the parts of
+ * the entry the saved listing can't say once two mockups share a template and colour. `null`
+ * without either, which leaves the URL as a plain scene's. */
 export function mediaPreviewEntry(entry: TemplateMediaEntry | undefined): string | null {
-  return entry?.sample ? JSON.stringify({ sample: entry.sample }) : null;
+  const sample = entry?.sample ?? undefined;
+  const overlays = entry?.overlays?.length ? entry.overlays : undefined;
+  return sample || overlays ? JSON.stringify({ sample, overlays }) : null;
 }
 
 export function sceneSource(

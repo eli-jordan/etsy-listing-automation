@@ -11,6 +11,8 @@ because no real design files or mockup photography exist on this machine:
   photography in golden and behaviour tests -- ``colour-matrix`` kind
   (``synthetic-tee``, ``flat-lay-01``) and ``multiple`` kind
   (``colour-chart-01``).
+- A synthetic pet photo, ``tests/fixtures/render/pet-photo.png``, for overlays: a sample's
+  photo in behaviour tests and the Polaroid goldens' picture. Portrait, so Fill and Whole differ.
 - Tiny clips for the video gate under ``tests/fixtures/video/``: one
   that passes every rule, one per rule a probe can fail on (too short, too
   small, an audio track, audio but no picture), and a PNG renamed ``.mp4``.
@@ -127,6 +129,26 @@ def make_template_base(size: tuple[int, int], garment_rgb: tuple[int, int, int])
     return Image.fromarray(garment, mode="RGB")
 
 
+PET_PHOTO_SIZE = (480, 640)
+
+
+def make_pet_photo() -> Image.Image:
+    """A cartoon dog's face on a teal backdrop: shapes a wrong crop or a turned photo visibly
+    breaks."""
+    w, h = PET_PHOTO_SIZE
+    photo = Image.new("RGB", (w, h), (40, 130, 140))
+    draw = ImageDraw.Draw(photo)
+    fur, dark = (190, 130, 70), (40, 30, 25)
+    draw.ellipse((60, 160, w - 60, h - 80), fill=fur)
+    draw.polygon([(70, 260), (110, 90), (190, 200)], fill=(120, 80, 45))
+    draw.polygon([(w - 70, 260), (w - 110, 90), (w - 190, 200)], fill=(120, 80, 45))
+    draw.ellipse((150, 300, 200, 350), fill=dark)
+    draw.ellipse((w - 200, 300, w - 150, 350), fill=dark)
+    draw.ellipse((w / 2 - 40, 400, w / 2 + 40, 450), fill=dark)
+    draw.arc((w / 2 - 60, 420, w / 2 + 60, 500), start=20, end=160, fill=dark, width=8)
+    return photo
+
+
 def print_area_box(size: tuple[int, int], *, x_offset: float = 0.0) -> list[dict[str, float]]:
     """A box noticeably inset and slightly non-rectangular (a hair of
     perspective skew), so warp tests exercise more than an axis-aligned
@@ -200,11 +222,15 @@ def main() -> None:
 
     _write_video_clips(REPO_ROOT / "tests" / "fixtures" / "video", grid)
 
+    pet_photo = design_dir / "pet-photo.png"
+    make_pet_photo().save(pet_photo, format="PNG", optimize=False, compress_level=6)
+
     print(f"wrote {design_dir / 'grid-target.png'}")
     print(f"wrote {bundled_dir / 'bundled-test-design.png'}")
     print(f"wrote {bundled_dir / 'bundled-test-design-on-light.png'}")
     print(f"wrote {bundled_dir / 'bundled-test-design-on-dark.png'}")
     print(f"wrote {design_dest}")
+    print(f"wrote {pet_photo}")
 
 
 def _write_colour_matrix_set(template_dir: Path, colours: dict[str, tuple[int, int, int]]) -> None:

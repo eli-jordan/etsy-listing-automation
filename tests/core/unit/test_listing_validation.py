@@ -37,7 +37,8 @@ from etsy_listings.core.config.listing_validation import (
     check_listing_yaml_present,
     check_videos,
 )
-from etsy_listings.core.config.media import ProbeFailure, SampleChoice, VideoFacts
+from etsy_listings.core.config.media import ProbeFailure, VideoFacts
+from etsy_listings.core.config.sample_choice import SampleChoice
 
 PROFILE = GarmentProfile(
     blueprint=BlueprintRef(

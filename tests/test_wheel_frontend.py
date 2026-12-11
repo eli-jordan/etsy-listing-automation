@@ -124,6 +124,14 @@ def test_wheel_ships_built_assets_but_no_npm_project(stale_project_wheel: Path) 
     assert frontend_source == []
 
 
+def test_wheel_ships_the_overlay_font_and_its_licence(stale_project_wheel: Path) -> None:
+    """The Polaroid's caption font is package data (technical design, *Overlays*)."""
+    with zipfile.ZipFile(stale_project_wheel) as archive:
+        names = archive.namelist()
+    fonts = "etsy_listings/core/overlays/fonts"
+    assert {f"{fonts}/GochiHand-Regular.ttf", f"{fonts}/OFL.txt"} <= set(names)
+
+
 def test_wheel_build_fails_when_the_frontend_build_emits_no_index(tmp_path: Path) -> None:
     project = _project(tmp_path, build_script="// builds nothing\n")
     shutil.rmtree(project / "src" / "ui" / "dist")

@@ -10,7 +10,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.listing_validation import SampleFacts
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.imaging.cutout import printable
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.workspace import layout

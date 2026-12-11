@@ -40,8 +40,9 @@ class PreviewQuery:
 class ScenePreviewQuery(PreviewQuery):
     """A listing scene's preview query. ``v`` is a cache-buster the editor
     sends -- a signature of the saved design -- and is otherwise ignored.
-    ``entry`` is the JSON of the gallery entry's ``sample``, as ``{"sample": {...}}``: what a
-    custom listing's scene prints. Without it, the scene prints no sample."""
+    ``entry`` is the JSON of the gallery entry's ``sample`` and ``overlays``, as
+    ``{"sample": {...}, "overlays": [...]}``: what a custom listing's scene prints, and what is
+    drawn on top. Without it, the scene prints no sample and has no overlays."""
 
     v: str | None = None
     entry: str | None = None
