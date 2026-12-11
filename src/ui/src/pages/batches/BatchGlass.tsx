@@ -8,12 +8,14 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import type { BatchDetail, BatchRow } from "../../api/batches";
-import { deleteListing, listingDesignPreviewUrl } from "../../api/listings";
+import { deleteListing, getListing, listingDesignPreviewUrl } from "../../api/listings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { StatusTag } from "../../components/StatusTag";
 import { HeadMore } from "../../components/ui/HeadMore";
 import { errorMessage } from "../../errors";
+import { galleryPicture, mediaKind } from "../../media";
 import { GlassDetail, KICKER, PANEL } from "../../phone/GlassDetail";
+import { useData } from "../../shell/query";
 import { type CardTint, ListCard, ListCards, type SwipeAction } from "../../phone/ListCard";
 import type { EtsySectionSummary, ListingSummary } from "../../types";
 import { BatchDeployButton, BatchRunStatus } from "../batchDeploy/BatchDeployReviewedButton";
@@ -34,21 +36,41 @@ const MOSAIC: Record<number, string> = {
   4: "grid-cols-2 phone-landscape:grid-cols-4",
 };
 
-/** Up to four of the batch's designs on a dark ground, under the pinned Back and ⋯. */
+/** A listing's first gallery image (its lead mockup); its bare design until that loads, or
+ * when the gallery has no image. */
+function MosaicTile({ row }: { row: BatchRow }) {
+  const detail = useData({
+    queryKey: ["listing-card", row.name, ""],
+    queryFn: () => getListing(row.name),
+  }).data;
+  const lead = detail?.media.find((entry) => mediaKind(entry) === "image");
+  const version = detail?.modified_at ?? detail?.design_content_hash ?? "";
+  return lead && detail ? (
+    <img
+      className="size-full min-h-0 rounded-[14px] object-cover"
+      src={galleryPicture(detail.name, version, lead)}
+      alt=""
+    />
+  ) : (
+    <img
+      className="size-full min-h-0 object-contain"
+      src={listingDesignPreviewUrl(row.design)}
+      alt=""
+    />
+  );
+}
+
+/** Up to four of the batch's listings by their lead mockups, on a dark ground under the pinned
+ * Back and ⋯. */
 function Mosaic({ rows }: { rows: BatchRow[] }) {
-  const designs = rows.filter(isOpen).slice(0, 4);
-  if (designs.length === 0) return null;
+  const open = rows.filter(isOpen).slice(0, 4);
+  if (open.length === 0) return null;
   return (
     <div
-      className={`grid gap-[6px] px-[18px] pt-[calc(64px+env(safe-area-inset-top,0px))] pb-10 ${MOSAIC[designs.length] ?? ""}`}
+      className={`grid h-full min-h-0 auto-rows-fr gap-[6px] px-[18px] pt-[calc(64px+env(safe-area-inset-top,0px))] pb-10 ${MOSAIC[open.length] ?? ""}`}
     >
-      {designs.map((row) => (
-        <img
-          key={row.id}
-          className="size-full min-h-0 object-contain"
-          src={listingDesignPreviewUrl(row.design)}
-          alt=""
-        />
+      {open.map((row) => (
+        <MosaicTile key={row.id} row={row} />
       ))}
     </div>
   );

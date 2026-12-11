@@ -114,6 +114,14 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
   return fileUrl(scope, owner.name, (owner.copies?.[ref] ?? ref).slice(2), { thumbnail });
 }
 
+/** One image of a listing's gallery at editor size: a shared photo as it is, a scene drawn
+ * with the listing's design. `version` busts the cache when the design changes. */
+export function galleryPicture(listing: string, version: string, entry: MediaEntry): string {
+  return typeof entry === "string"
+    ? pictureFor(entry, null, "full", listing)
+    : listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor");
+}
+
 export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {
   return pictureFor(entry, null, "tile", owner);
 }

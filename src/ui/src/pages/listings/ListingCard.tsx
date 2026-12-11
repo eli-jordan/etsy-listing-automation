@@ -10,11 +10,11 @@ import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctagon";
 import { type ReactNode, useState } from "react";
-import { getListing, listingDesignThumbnailUrl, listingScenePreviewUrl } from "../../api/listings";
+import { getListing, listingDesignThumbnailUrl } from "../../api/listings";
 import { Lightbox } from "../../components/Lightbox";
 import { etsyListingUrl, printifyProductUrl } from "../../components/openOn";
 import { StatusTag } from "../../components/StatusTag";
-import { mediaKind, mediaLabel, pictureFor } from "../../media";
+import { galleryPicture, mediaKind, mediaLabel } from "../../media";
 import { ListCard, type SwipeAction } from "../../phone/ListCard";
 import { useData } from "../../shell/query";
 import type { ListingDetail, ListingSummary, MediaEntry } from "../../types";
@@ -33,16 +33,7 @@ function useListingDetail(name: string, enabled: boolean, version: string) {
 
 function slide(detail: ListingDetail, entry: MediaEntry, index: number) {
   const version = detail.modified_at ?? detail.design_content_hash ?? "";
-  const url =
-    typeof entry === "string"
-      ? pictureFor(entry, null, "full", detail.name)
-      : listingScenePreviewUrl(
-          detail.name,
-          entry.template,
-          entry.colour ?? null,
-          version,
-          "editor",
-        );
+  const url = galleryPicture(detail.name, version, entry);
   return { id: `${mediaLabel(entry)}-${index}`, label: mediaLabel(entry), url };
 }
 
