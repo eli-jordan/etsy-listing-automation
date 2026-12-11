@@ -20,7 +20,7 @@ import type { Sample } from "../../api/samples";
 import type { MediaFileSummary, MediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 import { SamplePicker } from "./SamplePicker";
-import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
+import { FULL_GALLERY, MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -192,7 +192,7 @@ function tilePicker(
 
 function reelHint(images: number, phone: boolean): string {
   if (images >= MAX_IMAGES) {
-    return `At Etsy's ${MAX_IMAGES}-image limit — remove one before adding another`;
+    return FULL_GALLERY;
   }
   return phone
     ? "Tap an image to view, adjust, move or remove it"

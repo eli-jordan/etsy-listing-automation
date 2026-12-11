@@ -1,40 +1,76 @@
-import { isInMedia, isMockup, missingColours } from "../../media";
+import { useCallback, useRef, useState } from "react";
+import { isMockup, missingColours } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
 import { Switch } from "../../components/ui/Switch";
 import { Chip } from "../../components/ui/Chip";
+import { ChipMenu } from "./ChipMenu";
+import { FULL_GALLERY, entriesFor, roomLeft } from "./mediaEdits";
 
-interface TemplateActions {
-  onToggleTemplate: (template: string, colour: string | null) => void;
+export interface TemplateActions {
+  onAddTemplate: (template: string, colour: string | null) => void;
+  onRemoveAt: (index: number) => void;
   onAddMissingColours: (template: string) => void;
   onToggleSwatchSource: (template: string) => void;
   onFocus: (focus: Focus) => void;
 }
 
-function entriesFor(detail: ListingDetail, template: string): number {
+function templateCount(detail: ListingDetail, template: string): number {
   return detail.media.filter((m) => isMockup(m) && m.template === template).length;
 }
 
+/** An unselected chip adds its colour's mockup; a selected one opens its menu and counts its
+ * images past one (interactions, *The gallery strip*). */
 function ColourChip({
   template,
   colour,
-  inListing,
-  onToggleTemplate,
-  onFocus,
+  detail,
+  actions,
 }: {
   template: string;
   colour: string;
-  inListing: boolean;
-} & Pick<TemplateActions, "onToggleTemplate" | "onFocus">) {
+  detail: ListingDetail;
+  actions: TemplateActions;
+}) {
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const close = useCallback(() => setAt(null), []);
+  const chip = useRef<HTMLSpanElement>(null);
+  const images = entriesFor(detail.media, template, colour);
+  const click = () => {
+    if (images.length === 0) actions.onAddTemplate(template, colour);
+    else setAt(at ? null : (chip.current?.getBoundingClientRect() ?? null));
+  };
+  const then = (act: () => void) => () => {
+    act();
+    close();
+  };
   return (
-    <Chip
-      on={inListing}
-      onClick={() => onToggleTemplate(template, colour)}
-      onMouseEnter={() => onFocus({ kind: "template", template, colour })}
+    <span
+      ref={chip}
+      className="inline-flex"
+      // The menu closes on a press outside it; a press on its own chip is the chip's to toggle.
+      onMouseDown={at ? (event) => event.stopPropagation() : undefined}
     >
-      {colour}
-    </Chip>
+      <Chip
+        on={images.length > 0}
+        onClick={click}
+        onMouseEnter={() => actions.onFocus({ kind: "template", template, colour })}
+      >
+        {images.length > 1 ? `${colour} ·${images.length}` : colour}
+      </Chip>
+      {at && (
+        <ChipMenu
+          colour={colour}
+          images={images}
+          anchor={at}
+          full={roomLeft(detail.media) === 0 ? FULL_GALLERY : null}
+          onAdd={then(() => actions.onAddTemplate(template, colour))}
+          onRemove={(index) => then(() => actions.onRemoveAt(index))()}
+          onClose={close}
+        />
+      )}
+    </span>
   );
 }
 
@@ -118,9 +154,8 @@ function ColourMatrixBody({
             key={colour}
             template={template}
             colour={colour}
-            inListing={isInMedia(detail.media, template, colour)}
-            onToggleTemplate={actions.onToggleTemplate}
-            onFocus={actions.onFocus}
+            detail={detail}
+            actions={actions}
           />
         ))}
       </div>
@@ -154,13 +189,13 @@ function ColourMatrixBody({
 function FixedTemplateBody({
   template,
   detail,
-  onToggleTemplate,
+  actions,
 }: {
   template: TemplateSummary;
   detail: ListingDetail;
-  onToggleTemplate: TemplateActions["onToggleTemplate"];
+  actions: TemplateActions;
 }) {
-  const inListing = isInMedia(detail.media, template.name, null);
+  const [first] = entriesFor(detail.media, template.name, null);
   return (
     <>
       <p className="loc-tmpl__note">
@@ -170,10 +205,12 @@ function FixedTemplateBody({
       </p>
       <button
         type="button"
-        className={inListing ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
-        onClick={() => onToggleTemplate(template.name, null)}
+        className={first ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm"}
+        onClick={() =>
+          first ? actions.onRemoveAt(first.index) : actions.onAddTemplate(template.name, null)
+        }
       >
-        {inListing ? "Remove from listing" : "+ Add"}
+        {first ? "Remove from listing" : "+ Add"}
       </button>
     </>
   );
@@ -193,13 +230,7 @@ function TemplateBody({
   actions: TemplateActions;
 }) {
   if (template.kind !== "colour-matrix") {
-    return (
-      <FixedTemplateBody
-        template={template}
-        detail={detail}
-        onToggleTemplate={actions.onToggleTemplate}
-      />
-    );
+    return <FixedTemplateBody template={template} detail={detail} actions={actions} />;
   }
   if (detail.colors.length === 0) {
     return <p className="loc-tmpl__note">Pick colours on Variants first.</p>;
@@ -230,7 +261,7 @@ export function LocatorTemplate({
   swatchTemplate: string | null;
   actions: TemplateActions;
 }) {
-  const inCount = entriesFor(detail, template.name);
+  const inCount = templateCount(detail, template.name);
   const focusColour = template.kind === "colour-matrix" ? (detail.colors[0] ?? null) : null;
   return (
     <TemplateRow

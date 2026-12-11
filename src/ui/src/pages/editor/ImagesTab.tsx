@@ -203,7 +203,8 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
       local={directory === null ? null : local}
       owner={listing}
       shared={shared}
-      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(state, template, colour))}
+      onAddTemplate={(template, colour) => apply(edits.addEntry(state, template, colour))}
+      onRemoveAt={(index) => apply(edits.removeAt(detail, index))}
       onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
       onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
       onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
@@ -243,12 +244,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
   }
 
   function toggleFocused() {
-    if (focus === null) return;
-    apply(
-      focus.kind === "file"
-        ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(state, focus.template, focus.colour),
-    );
+    if (focus !== null) apply(focusToggle(state, focus, selectedIndex));
   }
 
   return (
@@ -503,6 +499,19 @@ function PanePicker({
       onChoose={(choice) => onChoose(index, choice)}
     />
   );
+}
+
+/** The preview's add/remove: the focused file, or the focused template's image (its
+ * `reelIndex`) out, or one more of it in. */
+function focusToggle(
+  state: edits.MediaState,
+  focus: Focus,
+  reelIndex: number | null,
+): Record<string, unknown> | null {
+  if (focus.kind === "file") return edits.toggleFile(state, focus.asset.ref);
+  return reelIndex === null
+    ? edits.addEntry(state, focus.template, focus.colour)
+    : edits.removeAt(state, reelIndex);
 }
 
 function templateEntries(detail: ListingDetail, template: string): number {
