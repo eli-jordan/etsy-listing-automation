@@ -168,7 +168,7 @@ class EtsyVideosStage(Stage[EtsyVideosDesired, AppliedEtsyVideos, EtsyVideosLive
         images_before = 0
         for entry in config.media:
             ref = entry_ref(entry)
-            if ref is None or media_kind(entry) == "image":
+            if ref is None or media_kind(ref) == "image":
                 images_before += 1
                 continue
             source = workspace.resolve_ref(ref, listing_dir=listing_dir)

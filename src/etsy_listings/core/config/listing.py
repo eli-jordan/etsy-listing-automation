@@ -21,9 +21,9 @@ from etsy_listings.core.config.errors import (
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
+    ListingTemplateMedia,
     MediaKind,
     MockupChoice,
-    TemplateMedia,
     UnknownMediaTypeError,
     entry_ref,
     media_kind,
@@ -100,7 +100,7 @@ def _refuse_malformed_design(design: Mapping[str, str | None], colors: list[str]
         )
 
 
-def _check_gallery(media: Sequence[MediaEntry | TemplateMedia]) -> None:
+def _check_gallery(media: Sequence[MediaEntry | ListingTemplateMedia]) -> None:
     try:
         kinds: list[MediaKind] = [media_kind(entry) for entry in media]
     except UnknownMediaTypeError as exc:
@@ -158,7 +158,7 @@ def check_production_fields(
     colors: list[str],
     prices: Mapping[str, Money],
     price_overrides: Mapping[str, Mapping[str, Money]],
-    media: Sequence[MediaEntry | TemplateMedia],
+    media: Sequence[MediaEntry | ListingTemplateMedia],
     currency: str | None,
 ) -> None:
     if currency:

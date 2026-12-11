@@ -45,7 +45,7 @@ from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPo
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import MediaKind, TemplateMedia
+from etsy_listings.core.config.media import ListingTemplateMedia, MediaKind
 from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.config.settings import (
     AiProviderSettings,
@@ -485,7 +485,7 @@ class ListingTemplateSummary(ApiModel):
     pricing_plan_name: str | None
     """The plan ref's filename stem; ``None`` when the template prices its
     sizes itself."""
-    media: list[TemplateMedia]
+    media: list[ListingTemplateMedia]
     batch_count: int = 0
     """Batches made from this template, while their records last."""
     design_minimum: PixelSize | None = None
