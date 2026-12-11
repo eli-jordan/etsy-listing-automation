@@ -388,6 +388,24 @@ class TestPatchListing:
         assert response.json()["field_errors"], "an unparseable price must be reported"
         assert listing_file(workspace_root).read_text(encoding="utf-8") == before
 
+    def test_a_mockup_the_editor_adds_is_saved_with_an_id_and_the_others_keep_theirs(
+        self, client: TestClient, workspace_root: Path
+    ) -> None:
+        """The editor sends its new mockup without an id (technical design, *Media entries*)."""
+        media = client.get(LISTING).json()["media"]
+
+        response = client.patch(LISTING, json={"media": [*media, {"template": "colour-chart-01"}]})
+
+        assert response.json()["field_errors"] == {}
+        saved = written_listing_named(workspace_root, "take-a-hike")["media"]
+        assert [entry["id"] for entry in saved] == [
+            "flat-lay-01-black",
+            "flat-lay-01-blue-jean",
+            "flat-lay-01-ivory",
+            "flat-lay-01-moss",
+            "colour-chart-01",
+        ]
+
 
 def a_document(**over: object) -> dict[str, object]:
     document: dict[str, object] = {
@@ -441,6 +459,15 @@ def written_listing_named(workspace_root: Path, name: str) -> dict[str, Any]:
 
 
 class TestListingDraft:
+    def test_a_mockup_without_an_id_is_no_field_error(self, client: TestClient) -> None:
+        """An unsaved draft's mockups get their ids when it is named and written."""
+        document = a_document(media=[{"template": "flat-lay-01", "colour": "black"}])
+
+        body = client.post("/api/listing-draft", json={"document": document}).json()
+
+        assert body["field_errors"] == {}
+        assert body["media"][0]["template"] == "flat-lay-01"
+
     def test_a_structurally_broken_candidate_comes_back_as_field_errors(
         self, client: TestClient
     ) -> None:
