@@ -6,9 +6,9 @@ import type { Focus } from "./focus";
 import { Switch } from "../../components/ui/Switch";
 import { Chip } from "../../components/ui/Chip";
 import { ChipMenu } from "./ChipMenu";
-import { FULL_GALLERY, entriesFor, roomLeft } from "./mediaEdits";
+import { entriesFor, roomLeft } from "./mediaEdits";
 
-export interface TemplateActions {
+interface TemplateActions {
   onAddTemplate: (template: string, colour: string | null) => void;
   onRemoveAt: (index: number) => void;
   onAddMissingColours: (template: string) => void;
@@ -33,24 +33,20 @@ function ColourChip({
   detail: ListingDetail;
   actions: TemplateActions;
 }) {
-  const [at, setAt] = useState<DOMRect | null>(null);
-  const close = useCallback(() => setAt(null), []);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const close = useCallback(() => setAnchor(null), []);
   const chip = useRef<HTMLSpanElement>(null);
   const images = entriesFor(detail.media, template, colour);
   const click = () => {
     if (images.length === 0) actions.onAddTemplate(template, colour);
-    else setAt(at ? null : (chip.current?.getBoundingClientRect() ?? null));
-  };
-  const then = (act: () => void) => () => {
-    act();
-    close();
+    else setAnchor(anchor ? null : (chip.current?.getBoundingClientRect() ?? null));
   };
   return (
     <span
       ref={chip}
       className="inline-flex"
       // The menu closes on a press outside it; a press on its own chip is the chip's to toggle.
-      onMouseDown={at ? (event) => event.stopPropagation() : undefined}
+      onMouseDown={anchor ? (event) => event.stopPropagation() : undefined}
     >
       <Chip
         on={images.length > 0}
@@ -59,14 +55,20 @@ function ColourChip({
       >
         {images.length > 1 ? `${colour} ·${images.length}` : colour}
       </Chip>
-      {at && (
+      {anchor && (
         <ChipMenu
           colour={colour}
           images={images}
-          anchor={at}
-          full={roomLeft(detail.media) === 0 ? FULL_GALLERY : null}
-          onAdd={then(() => actions.onAddTemplate(template, colour))}
-          onRemove={(index) => then(() => actions.onRemoveAt(index))()}
+          anchor={anchor}
+          full={roomLeft(detail.media) === 0}
+          onAdd={() => {
+            actions.onAddTemplate(template, colour);
+            close();
+          }}
+          onRemove={(index) => {
+            actions.onRemoveAt(index);
+            close();
+          }}
           onClose={close}
         />
       )}

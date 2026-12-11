@@ -26,7 +26,6 @@ export function MenuItem({
   disabled,
   title,
   expanded,
-  className = "",
   children,
 }: {
   onClick: () => void;
@@ -34,14 +33,13 @@ export function MenuItem({
   disabled?: boolean;
   title?: string;
   expanded?: boolean;
-  className?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       role="menuitem"
-      className={`${danger ? "menu__item menu__item--danger" : "menu__item"} ${className}`.trimEnd()}
+      className={danger ? "menu__item menu__item--danger" : "menu__item"}
       disabled={disabled}
       title={title}
       aria-expanded={expanded}

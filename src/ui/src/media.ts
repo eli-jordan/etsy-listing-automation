@@ -77,12 +77,21 @@ export function mediaLabel(entry: MediaEntry): string {
   return entry.colour ? `${entry.template} · ${entry.colour}` : entry.template;
 }
 
+/** Whether `entry` is a mockup of `template` in `colour`; no colour and `null` are the same. */
+export function isMockupOf(
+  entry: MediaEntry,
+  template: string,
+  colour: string | null,
+): entry is TemplateMediaEntry {
+  return isMockup(entry) && entry.template === template && (entry.colour ?? null) === colour;
+}
+
 export function isInMedia(
   media: readonly MediaEntry[],
   template: string,
   colour: string | null,
 ): boolean {
-  return media.some((m) => isMockup(m) && m.template === template && (m.colour ?? null) === colour);
+  return media.some((m) => isMockupOf(m, template, colour));
 }
 
 export function missingColours(

@@ -1,4 +1,4 @@
-import { fileRef, isMockup, mediaKind, missingColours } from "../../media";
+import { fileRef, isMockup, isMockupOf, mediaKind, missingColours } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
@@ -47,9 +47,7 @@ export function entriesFor(
   colour: string | null,
 ): { entry: TemplateMediaEntry; index: number }[] {
   return media.flatMap((entry, index) =>
-    isMockup(entry) && entry.template === template && (entry.colour ?? null) === colour
-      ? [{ entry, index }]
-      : [],
+    isMockupOf(entry, template, colour) ? [{ entry, index }] : [],
   );
 }
 

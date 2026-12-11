@@ -8,7 +8,7 @@ import { Menu, MenuItem } from "../../components/ui/Menu";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { mediaLabel, pictureFor } from "../../media";
 import type { TemplateMediaEntry } from "../../types";
-import { THUMB } from "./ChipMenu";
+import type { SampleChoice } from "./gallerySamples";
 import { proofFile } from "./perOrder";
 
 const PANE = "flex flex-col gap-2 overflow-y-auto rounded-md border border-divider bg-surface p-2";
@@ -64,7 +64,7 @@ export function EditImageDialog({
             aria-selected="true"
             className="mt-auto flex items-center gap-2 rounded-sm border border-accent bg-accent-100 p-[6px]"
           >
-            <img className={THUMB} src={pictureFor(draft, null, "tile")} alt="" />
+            <img className="gallery-thumb" src={pictureFor(draft, null, "tile")} alt="" />
             <span className="min-w-0 flex-1">
               <strong className="block text-sm">Mockup</strong>
               {draft.sample && (
@@ -97,7 +97,7 @@ export function EditImageDialog({
           )}
         </div>
       </div>
-      <div className="confirm-dialog__actions">
+      <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Cancel
         </button>
@@ -114,8 +114,8 @@ export function EditImageDialog({
   );
 }
 
-/** **+ Add**: the overlays a layer can be. The Polaroid arrives with its form in PR 5 of the
- * gallery-overlays plan, so it is shown, disabled. */
+/** **+ Add**: the overlays a layer can be. Its Polaroid row is shown disabled: a Polaroid has
+ * no form to edit it with yet. */
 function AddLayer({
   open,
   onToggle,
@@ -164,7 +164,7 @@ function SampleChoices({
   samples: readonly Sample[];
   listing: string;
   draft: TemplateMediaEntry;
-  onChoose: (sample: { id: string; proof: string }) => void;
+  onChoose: (sample: SampleChoice) => void;
 }) {
   const unmade = samples.filter((s) => s.proofs.length === 0).map((s) => s.label);
   return (
