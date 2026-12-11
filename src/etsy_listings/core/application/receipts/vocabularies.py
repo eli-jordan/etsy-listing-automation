@@ -18,7 +18,7 @@ from typing import ClassVar, Final, Protocol, get_args
 
 from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.orders import buyer_replies
-from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns
+from etsy_listings.core.application.orders.design_runs import QueuedRuns
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.application.receipts import sent
 from etsy_listings.core.application.receipts.receipt import Receipt
@@ -178,7 +178,7 @@ class CustomReplies:
             summary=note or None,
         )
         buyer_replies.apply_reading(
-            workspace, receipt, reading, QueuedReplyRuns(workspace), at=answer.at
+            workspace, receipt, reading, QueuedRuns(workspace), at=answer.at
         )
 
     def gave_up(self, workspace: Workspace, receipt: int, why: str, at: datetime) -> None:
@@ -194,7 +194,7 @@ class CustomReplies:
         latest = ConversationStore(workspace).load(receipt).latest_buyer_message()
         named = message or (latest.message_id if latest else "")
         reading = buyer_replies.SellerReading(message=named, classification=_custom(value))
-        buyer_replies.apply_reading(workspace, receipt, reading, QueuedReplyRuns(workspace), at=at)
+        buyer_replies.apply_reading(workspace, receipt, reading, QueuedRuns(workspace), at=at)
 
 
 _FOLLOW_UP_KINDS: Final = """\

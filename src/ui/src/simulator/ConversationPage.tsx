@@ -178,7 +178,7 @@ function Thread({ conversation }: { conversation: Conversation }) {
   const count = conversation.messages.length;
   useEffect(() => {
     // Recent Chrome returns a promise from scrollIntoView, which React must not take as a cleanup.
-    void end.current?.scrollIntoView({ block: "end" });
+    void end.current?.scrollIntoView({ block: "nearest" });
   }, [count]);
   const initial = conversation.buyer.charAt(0).toUpperCase();
   return (

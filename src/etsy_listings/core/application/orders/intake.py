@@ -282,9 +282,9 @@ class _Intake:
         and its custom part follows design.md, *Flow*: a cancellation reaches any state before
         in production; an order already there is flagged to the seller, once."""
         order = self.store.load_custom(receipt.receipt_id)
-        if order is None or order.status == "cancelled":
+        if order is None or transitions.was_cancelled(order):
             return "unchanged"
-        if order.status in transitions.RULES["cancelled"]:
+        if transitions.allows(order, "cancelled"):
             transitions.cancelled(self.store, order.receipt, at=self.at)
             return "cancelled"
         events = self.store.events(order.receipt)

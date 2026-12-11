@@ -1,6 +1,7 @@
 # ADR-0065: Run design work as T3 agent sessions
 
-Status: accepted. First recorded 2026-12-02.
+Status: accepted. First recorded 2026-12-02. Amended 2026-12-11: what a run reports moves
+the order through the app's run-outcome module (see the amendment below).
 
 Generating, editing, checking and classifying for custom orders run as T3 Code
 agent sessions of one skill, `custom-order-design`, started with
@@ -31,3 +32,21 @@ can open. The app applies the result; the seller corrects it with "Not right?".
 order goes to *blocked* with "Start T3 Code" and retries hourly. Runs share a
 queue with a configurable limit (10 by default). The `claude`, `codex` and
 `grok` CLI adapters stay for SEO and other one-shot tasks.
+
+## Amendment, 2026-12-11: runs report, the app moves the order
+
+"No command changes status" stopped being true when `design add-version` began moving an
+order waiting on its first proof to review, and a seller session's `design photo-crop` began
+accepting a photo. The design commands still decide no status. Each one reports what the run
+did: a version saved, a photo check's crop or sentence, a print file, a question for the
+seller, the run's end. The app's run-outcome module (`core/application/orders/run_outcome.py`)
+is the one place that turns those reports into moves through the transition table. It also
+says whether a run's work is still wanted. A run that finishes after its first version
+already moved the order on changes nothing, so the normal path never relies on a refused
+transition. A photo the seller accepts in a session goes through the table's `photo_accepted`
+whichever command accepted it, and any run asked for on an order that needed a photo drops
+the photo request's sentence.
+
+The alternative was to keep each command's move where the command is handled. It was
+rejected because four places then decided how a run moves its order, and two of them
+disagreed about whether an accepted photo clears the photo request's sentence.
