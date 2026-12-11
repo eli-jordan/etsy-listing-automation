@@ -257,7 +257,10 @@ class ReceiptFields(BaseModel):
     receipt: int
     ordered_at: datetime
     buyer_first_name: str | None = None
+    """The buyer's Etsy account name once :attr:`buyer_name_looked_up`; the ship-to name until
+    then, or when the account has none."""
     buyer_user_id: int | None = None
+    buyer_name_looked_up: bool = False
     items: list[Item] = []
     ship_by: datetime | None = None
     """Etsy's expected ship date: the earliest of the receipt's items."""

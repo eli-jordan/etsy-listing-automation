@@ -78,10 +78,11 @@ def test_the_redirect_uri_is_sent_unescaped_as_etsys_examples_show_it() -> None:
     assert f"redirect_uri={oauth.REDIRECT_URI}&" in url
 
 
-def test_the_registered_scopes_cover_listing_shop_and_receipt_access() -> None:
+def test_the_registered_scopes_cover_listing_shop_receipt_and_buyer_name_access() -> None:
     """ADR-0026, amended by ADR-0064: custom orders read receipts and post
     tracking, and deleting a custom listing calls Etsy directly (`listings_d`),
-    since no Printify product deletion cascades to it."""
+    since no Printify product deletion cascades to it. `email_r` reads the
+    buyer's account name, which a gift's ship-to name isn't."""
     assert set(oauth.SCOPES) == {
         "listings_r",
         "listings_w",
@@ -90,6 +91,7 @@ def test_the_registered_scopes_cover_listing_shop_and_receipt_access() -> None:
         "shops_w",
         "transactions_r",
         "transactions_w",
+        "email_r",
     }
 
 

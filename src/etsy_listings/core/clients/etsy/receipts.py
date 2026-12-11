@@ -161,6 +161,11 @@ class EtsyReceiptClient(Protocol):
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
     ) -> Receipt: ...
 
+    def buyer_first_name(self, user_id: int) -> str | None:
+        """The first name on a buyer's Etsy account, which may differ from the receipt's
+        ship-to name (a gift). ``None`` when the account has none. Needs ``email_r``."""
+        ...
+
 
 class HttpEtsyReceiptClient:
     def __init__(self, transport: Transport, *, page_size: int = PAGE_SIZE) -> None:
@@ -192,6 +197,11 @@ class HttpEtsyReceiptClient:
     def get_receipt(self, shop_id: int, receipt_id: int) -> Receipt:
         response = self._transport.get(f"/v3/application/shops/{shop_id}/receipts/{receipt_id}")
         return Receipt.model_validate(response.json())
+
+    def buyer_first_name(self, user_id: int) -> str | None:
+        body: Any = self._transport.get(f"/v3/application/users/{user_id}").json()
+        name = body.get("first_name") if isinstance(body, dict) else None
+        return name.strip() or None if isinstance(name, str) else None
 
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest

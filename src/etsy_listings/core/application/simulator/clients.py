@@ -68,6 +68,12 @@ class StoredReceiptClient(EtsyReceiptClient):
         return Receipt.model_validate(found)
 
     @override
+    def buyer_first_name(self, user_id: int) -> str | None:
+        """The simulator's buyers have no accounts: the ship-to name is theirs."""
+        del user_id
+        return None
+
+    @override
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
     ) -> Receipt:
