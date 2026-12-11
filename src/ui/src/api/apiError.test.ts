@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeApi } from "../test/api";
 import { ApiError, client, dataOf } from "./client";
+import { uploadCommonMedia } from "./files";
 
 /* `client`'s one error path, through the fake server (jsdom: a relative URL needs a page). */
 
@@ -25,6 +26,18 @@ describe("the one error path", () => {
       status: 422,
       fieldErrors: { currency: "Not a currency" },
     });
+  });
+
+  it("carries an upload clash's free name and how many listings use the taken one", async () => {
+    const body = { detail: "Taken", name: "bear.png", suggestion: "bear-2.png", used_by: 3 };
+    fakeApi().on("POST", "/api/common-media", () => Response.json(body, { status: 409 }));
+
+    const failure = await uploadCommonMedia(new File(["x"], "bear.png"), "bear.png").catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toMatchObject({ status: 409, suggestion: "bear-2.png", usedBy: 3 });
+    expect(fakeApi().sent("POST", "/api/common-media")[0]?.query.get("overwrite")).toBe("false");
   });
 
   it.each([

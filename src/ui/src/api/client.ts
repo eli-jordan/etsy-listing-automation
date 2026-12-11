@@ -13,6 +13,9 @@ interface Extras {
   remedy?: string | null;
   /** On a backup repository Create refused, the destination holding its copy: connect it. */
   connectFrom?: string | null;
+  /** On an upload to a taken name, a free one, and how many listings show the taken file. */
+  suggestion?: string | null;
+  usedBy?: number | null;
 }
 
 /** Why a call to the server failed: its status, the server's sentence for the seller
@@ -22,6 +25,8 @@ export class ApiError extends Error {
   readonly activeRun: string | null;
   readonly remedy: string | null;
   readonly connectFrom: string | null;
+  readonly suggestion: string | null;
+  readonly usedBy: number | null;
 
   constructor(
     readonly status: number,
@@ -34,6 +39,8 @@ export class ApiError extends Error {
     this.activeRun = extras.activeRun ?? null;
     this.remedy = extras.remedy ?? null;
     this.connectFrom = extras.connectFrom ?? null;
+    this.suggestion = extras.suggestion ?? null;
+    this.usedBy = extras.usedBy ?? null;
   }
 
   /** The failure a response with a failing status stands for. */
@@ -48,6 +55,8 @@ export class ApiError extends Error {
         activeRun: text("active_run"),
         remedy: text("remedy"),
         connectFrom: text("connect_from"),
+        suggestion: text("suggestion"),
+        usedBy: typeof body?.used_by === "number" ? body.used_by : null,
       },
     );
   }

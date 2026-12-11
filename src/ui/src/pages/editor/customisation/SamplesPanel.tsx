@@ -28,6 +28,7 @@ import { useIsPhone } from "../../../phone/usePhone";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import type { MediaEntry } from "../../../types";
 import { imagesUsing } from "../gallerySamples";
+import { samplePhoto } from "../perOrder";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 import { LINK } from "./ui";
@@ -167,7 +168,7 @@ export function SamplesPanel({
   const form = (inSheet: boolean) => {
     if (draft === null) return null;
     const editing = page?.samples.find((s) => s.id === draft.id);
-    const photo = editing && photoOf(editing, custom);
+    const photo = editing && samplePhoto(editing, custom);
     return (
       <SampleForm
         key={draft.id ?? "new"}
@@ -496,7 +497,7 @@ function SampleStrip({
     >
       {samples.map((s) => {
         const first = s.proofs[0];
-        const photo = photoOf(s, custom);
+        const photo = samplePhoto(s, custom);
         const warned = s.proofs.some((p) => p.warning);
         return (
           <button
@@ -636,11 +637,6 @@ function mockupOf(
 /** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */
 function colourName(colour: string): string {
   return colour.replace(/-/g, " ").replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-}
-
-function photoOf(s: Sample, custom: CustomListing): string | undefined {
-  const question = custom.questions.find((q) => q.type === "photo");
-  return question ? s.answers[question.id] : undefined;
 }
 
 function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {

@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 
+from etsy_listings.core.application.common_media import CommonMediaClashError, save_common_media
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.refusal_status import UploadClash, refusals, upload_clash
 from etsy_listings.server.api.schemas import MediaFileSummary
 
 router = APIRouter(tags=["media-files"])
@@ -26,6 +28,29 @@ def list_common_media(request: Request) -> list[MediaFileSummary]:
     workspace = app_state.workspace(request)
     files = workspace.common_media_files()
     return _rows(workspace, workspace.common_media_dir(), files, local=False)
+
+
+@router.post(
+    "/api/common-media",
+    response_model=MediaFileSummary,
+    responses={
+        409: {"model": UploadClash, "description": "A different picture has the name"},
+        **refusals({422: "Not a PNG or JPEG picture with a plain filename"}),
+    },
+)
+async def upload_common_media(
+    request: Request, file: UploadFile, *, overwrite: bool = False
+) -> MediaFileSummary | JSONResponse:
+    """Upload new in the Polaroid's image picker. A name already taken by a different picture
+    answers 409 rather than changing every listing that shows it, unless ``overwrite``."""
+    workspace = app_state.workspace(request)
+    try:
+        path = save_common_media(
+            workspace, file.filename or "", await file.read(), overwrite=overwrite
+        )
+    except CommonMediaClashError as clash:
+        return upload_clash(clash)
+    return _summary(workspace, workspace.common_media_dir(), path, local=False)
 
 
 @router.get(

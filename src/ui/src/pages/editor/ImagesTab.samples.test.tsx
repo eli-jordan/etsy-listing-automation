@@ -176,13 +176,6 @@ describe("ImagesTab's edit dialog", () => {
     expect(within(dialog).getByText("Tank has no proofs yet.")).toBeInTheDocument();
   });
 
-  it("offers a Polaroid under + Add, not usable yet", async () => {
-    const { dialog } = await edit(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
-
-    expect(within(dialog).getByRole("menuitem", { name: /Polaroid/ })).toBeDisabled();
-  });
-
   it("closes only the + Add menu on Escape, keeping the dialog", async () => {
     const { dialog } = await edit(1);
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));

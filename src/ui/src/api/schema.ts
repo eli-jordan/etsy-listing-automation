@@ -698,7 +698,12 @@ export interface paths {
      */
     get: operations["list_common_media_api_common_media_get"];
     put?: never;
-    post?: never;
+    /**
+     * Upload Common Media
+     * @description Upload new in the Polaroid's image picker. A name already taken by a different picture
+     *     answers 409 rather than changing every listing that shows it, unless ``overwrite``.
+     */
+    post: operations["upload_common_media_api_common_media_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4649,6 +4654,11 @@ export interface components {
     Body_supply_print_file_api_orders__receipt__print_file_post: {
       /** Image */
       image: string;
+    };
+    /** Body_upload_common_media_api_common_media_post */
+    Body_upload_common_media_api_common_media_post: {
+      /** File */
+      file: string;
     };
     /** Body_upload_design_api_designs_post */
     Body_upload_design_api_designs_post: {
@@ -10944,6 +10954,21 @@ export interface components {
        */
       type: "undo";
     };
+    /**
+     * UploadClash
+     * @description A ``409`` from Upload new: ``common-media/`` already has a different picture under
+     *     ``name``. ``suggestion`` is a free name, ``used_by`` the listings showing the one there.
+     */
+    UploadClash: {
+      /** Detail */
+      detail: string;
+      /** Name */
+      name: string;
+      /** Suggestion */
+      suggestion: string;
+      /** Used By */
+      used_by: number;
+    };
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -12482,6 +12507,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MediaFileSummary"][];
+        };
+      };
+    };
+  };
+  upload_common_media_api_common_media_post: {
+    parameters: {
+      query?: {
+        overwrite?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_common_media_api_common_media_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MediaFileSummary"];
+        };
+      };
+      /** @description A different picture has the name */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UploadClash"];
+        };
+      };
+      /** @description Not a PNG or JPEG picture with a plain filename */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

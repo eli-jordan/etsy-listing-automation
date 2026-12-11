@@ -1,3 +1,4 @@
+import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
 export type FileScope = components["schemas"]["FileScope"];
@@ -29,4 +30,21 @@ export function fileUrl(
   const search = query.toString();
   const url = `/api/files/${scope}/${encodeURIComponent(String(owner))}/${encodeURIComponent(path)}`;
   return search === "" ? url : `${url}?${search}`;
+}
+
+/** Upload new: `file` saved to `common-media/` as `name`. A name a different picture holds
+ * answers a 409 `ApiError` carrying `suggestion` and `usedBy`, unless `overwrite`. */
+export function uploadCommonMedia(
+  file: File,
+  name: string,
+  overwrite = false,
+): Promise<components["schemas"]["MediaFileSummary"]> {
+  const form = new FormData();
+  form.append("file", file, name);
+  return dataOf(
+    client.POST("/api/common-media", {
+      params: { query: { overwrite } },
+      body: formBody(form),
+    }),
+  );
 }

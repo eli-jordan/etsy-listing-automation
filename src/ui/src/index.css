@@ -3132,6 +3132,15 @@ button.chip--on:hover:not(:disabled) {
   width: 460px;
 }
 
+/* The Polaroid's image picker and its upload name clash. */
+.modal-dialog.image-picker {
+  width: 780px;
+}
+
+.modal-dialog.upload-clash {
+  width: 520px;
+}
+
 .design-picker__hint {
   margin: calc(-1 * var(--space-2)) 0 0;
   font-size: var(--text-sm);

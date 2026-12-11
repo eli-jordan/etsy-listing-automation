@@ -8,6 +8,7 @@ from typing import Any
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from etsy_listings.core.application.common_media import CommonMediaClashError
 from etsy_listings.core.application.refusals import (
     DocumentRevisionConflictError,
     InvalidDocumentEditError,
@@ -39,7 +40,8 @@ through. Core declares the category and never a code (ADR-0052).
 The detail is the refusal's message: a ``UserFacingError``'s message is the
 whole of what should reach a reader. A refusal that carries more than a
 sentence keeps ``detail`` and adds its extra beside it: a run conflict's
-``active_run``, a staging refusal's ``remedy``, a save's ``field_errors``
+``active_run``, an upload clash's ``suggestion`` and ``used_by``, a staging
+refusal's ``remedy``, a save's ``field_errors``
 and a backup refusal's ``connect_from``. A save answers its own refusal
 (:func:`save_refused`), with :func:`refusal_status`.
 Starlette picks a handler by walking the exception's MRO, so a class answers as
@@ -66,6 +68,15 @@ class RunConflict(Refusal):
     asked for, so the client reattaches to it rather than retrying."""
 
     active_run: str
+
+
+class UploadClash(Refusal):
+    """A ``409`` from Upload new: ``common-media/`` already has a different picture under
+    ``name``. ``suggestion`` is a free name, ``used_by`` the listings showing the one there."""
+
+    name: str
+    suggestion: str
+    used_by: int
 
 
 class StagingRefusal(Refusal):
@@ -96,6 +107,14 @@ def run_conflict(active_run: str, detail: str) -> JSONResponse:
     """The ``409`` naming the run to reattach to."""
     conflict = RunConflict(detail=detail, active_run=active_run)
     return JSONResponse(status_code=409, content=conflict.model_dump())
+
+
+def upload_clash(clash: CommonMediaClashError) -> JSONResponse:
+    """The ``409`` naming the free name and how many listings show the taken one."""
+    body = UploadClash(
+        detail=str(clash), name=clash.name, suggestion=clash.suggestion, used_by=clash.used_by
+    )
+    return JSONResponse(status_code=409, content=body.model_dump())
 
 
 def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:

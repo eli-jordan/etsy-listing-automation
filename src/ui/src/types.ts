@@ -76,8 +76,9 @@ export type EtsySectionsResponse = components["schemas"]["EtsySectionsResponse"]
  * mockup it adds gets one when the listing is saved, and edits carry it through. */
 export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & {
   id?: string;
-  overlays?: components["schemas"]["Polaroid"][];
+  overlays?: Overlay[];
 };
+export type Overlay = components["schemas"]["Polaroid"];
 export type FileMediaEntry = components["schemas"]["FileMediaEntry"];
 export type MediaEntry = TemplateMediaEntry | FileMediaEntry | string;
 

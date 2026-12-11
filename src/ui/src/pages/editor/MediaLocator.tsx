@@ -96,6 +96,22 @@ function FileTile({ asset, listing, inListing, unavailable, onToggle, onFocus }:
   );
 }
 
+/** The search over media files, here and in the Polaroid's image picker. */
+export function FileSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="locator__search">
+      <MagnifyingGlassIcon className="locator__glass" weight="bold" aria-hidden="true" />
+      <input
+        className="input"
+        placeholder="Search files…"
+        aria-label="Search files"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
 export function MediaLocator({
   detail,
   templates,
@@ -203,18 +219,7 @@ export function MediaLocator({
         />
       )}
 
-      {mode === "files" && (
-        <div className="locator__search">
-          <MagnifyingGlassIcon className="locator__glass" weight="bold" />
-          <input
-            className="input"
-            type="text"
-            placeholder="Search files…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-      )}
+      {mode === "files" && <FileSearch value={query} onChange={setQuery} />}
 
       {mode === "files" && (
         <div className="locator__list">

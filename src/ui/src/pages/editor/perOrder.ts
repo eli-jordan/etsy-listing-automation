@@ -39,6 +39,15 @@ export function keptSetup(custom: ListingDetail["custom"], samples: number): str
   ];
 }
 
+/** The file name of a sample's photo, the answer to the listing's photo question. */
+export function samplePhoto(
+  sample: Sample,
+  custom: Pick<CustomListing, "questions"> | null | undefined,
+): string | undefined {
+  const question = custom?.questions.find((q) => q.type === "photo");
+  return question ? sample.answers[question.id] : undefined;
+}
+
 /** A sample's proof the Variants stage prints. */
 export interface ShownProof {
   sample: Sample;

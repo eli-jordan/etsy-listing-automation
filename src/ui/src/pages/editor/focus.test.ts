@@ -57,6 +57,34 @@ describe("viewFocus, for a template", () => {
     expect(view.path).toBe("mockup-templates/flat-lay-01/black.png");
   });
 
+  it("previews the entry it names when two share a template and colour", () => {
+    const polaroid = {
+      type: "polaroid" as const,
+      image: { ref: "common-media/sizing.png" },
+      corner: "top-left" as const,
+      caption: "",
+    };
+    const media = [
+      { id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" },
+      { id: "flat-lay-01-black-2", template: "flat-lay-01", colour: "black", overlays: [polaroid] },
+    ];
+    const scene = { listing: "goanna", version: "v1" };
+    const view = viewFocus(
+      { ...ON_TEMPLATE, id: "flat-lay-01-black-2" },
+      listing(media),
+      [FLAT_LAY],
+      scene,
+    );
+    expect(view.reelIndex).toBe(1);
+    expect(new URL(view.picture, "https://x").searchParams.get("entry")).toContain("polaroid");
+  });
+
+  it("falls back to the first match when the entry it names is gone", () => {
+    const media = [{ id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" }];
+    const view = viewFocus({ ...ON_TEMPLATE, id: "removed" }, listing(media), [FLAT_LAY], null);
+    expect(view.reelIndex).toBe(0);
+  });
+
   it("titles it with the template and colour", () => {
     expect(viewFocus(ON_TEMPLATE, listing([]), [FLAT_LAY], null).title).toBe("flat-lay-01 · black");
   });
