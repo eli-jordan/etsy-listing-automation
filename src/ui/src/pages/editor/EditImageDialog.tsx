@@ -29,12 +29,28 @@ import { proofFile } from "./perOrder";
 type Corner = Overlay["corner"];
 type Fit = NonNullable<Overlay["fit"]>;
 
-const CORNERS: { value: Corner; label: string }[] = [
-  { value: "bottom-right", label: "Bottom right" },
-  { value: "top-right", label: "Top right" },
-  { value: "bottom-left", label: "Bottom left" },
-  { value: "top-left", label: "Top left" },
+/** In reading order, so the two-column picker puts each corner where it lands on the image. */
+const CORNERS: { value: Corner; label: string; glyph: string }[] = [
+  { value: "top-left", label: "Top left", glyph: "top-px left-px" },
+  { value: "top-right", label: "Top right", glyph: "top-px right-px" },
+  { value: "bottom-left", label: "Bottom left", glyph: "bottom-px left-px" },
+  { value: "bottom-right", label: "Bottom right", glyph: "bottom-px right-px" },
 ];
+
+const CORNER_OPTIONS = CORNERS.map(({ value, label, glyph }) => ({
+  value,
+  label: (
+    <>
+      <span
+        aria-hidden="true"
+        className="relative size-[18px] flex-none rounded-[2px] border-[1.5px] border-current opacity-75"
+      >
+        <span className={`absolute h-[8px] w-[7px] bg-current ${glyph}`} />
+      </span>
+      {label}
+    </>
+  ),
+}));
 
 const cornerLabel = (corner: Corner) => CORNERS.find((c) => c.value === corner)?.label ?? corner;
 
@@ -427,7 +443,7 @@ function PolaroidForm({
           className="grid grid-cols-2 [&>:nth-child(3)]:border-l-0 [&>:nth-child(n+3)]:border-t [&>:nth-child(n+3)]:border-t-divider"
           value={overlay.corner}
           onChange={(corner) => onChange({ ...overlay, corner })}
-          options={CORNERS}
+          options={CORNER_OPTIONS}
         />
         {sharesCorner && (
           <span className="hint">

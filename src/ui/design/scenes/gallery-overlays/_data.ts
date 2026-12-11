@@ -163,10 +163,10 @@ export const TWO_OVERLAYS: Polaroid[] = [
 ];
 
 export const CORNERS: { value: Corner; label: string }[] = [
-  { value: "bottom-right", label: "Bottom right" },
+  { value: "top-left", label: "Top left" },
   { value: "top-right", label: "Top right" },
   { value: "bottom-left", label: "Bottom left" },
-  { value: "top-left", label: "Top left" },
+  { value: "bottom-right", label: "Bottom right" },
 ];
 
 export const entryLabel = (e: Entry) =>
