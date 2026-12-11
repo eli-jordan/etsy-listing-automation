@@ -97,7 +97,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-async function edit(detail: ListingDetail, samples: Sample[] | undefined = SAMPLES) {
+async function edit(detail: ListingDetail, samples: Sample[] | null | undefined = SAMPLES) {
   const onUpdate = vi.fn();
   render(<ImagesTab detail={detail} onUpdate={onUpdate} samples={samples} />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit image 1" }));
@@ -284,6 +284,15 @@ describe("the image picker", () => {
     expect(await within(picker).findByRole("button", { name: /size-guide/ })).toBeInTheDocument();
   });
 
+  it("names the samples with no proofs yet under Sample proofs", async () => {
+    const { dialog } = await edit(custom([mockup()]), [BEAR, sample("s3", "Tank", "t.jpg", 0)]);
+    addPolaroid(dialog);
+    const picker = await openPicker(dialog, "Change…");
+    fireEvent.click(within(picker).getByRole("tab", { name: "Sample proofs" }));
+
+    expect(within(picker).getByText("Tank has no proofs yet.")).toBeInTheDocument();
+  });
+
   it.each([
     ["Sample proofs", /Bear · Proof 1/, { sample_proof: { id: "s1", proof: "v1" } }, "whole"],
     ["Media library", /back/, { ref: "./back.png" }, "fill"],
@@ -359,6 +368,7 @@ describe("uploading a new image", () => {
       within(prompt).getByText("common-media/ already has an image with this name."),
     ).toBeVisible();
     expect(within(prompt).getByText("3 listings")).toBeInTheDocument();
+    expect(within(prompt).getByRole("button", { name: "Save as bear-2.png" })).toHaveFocus();
 
     fireEvent.click(within(prompt).getByRole("button", { name: "Save as bear-2.png" }));
 
@@ -407,6 +417,15 @@ describe("a broken Polaroid", () => {
     expect(onUpdate).toHaveBeenCalledWith({
       media: [mockup({ overlays: [polaroid({ sample_photo: "s1" }, { fit: "fill" })] })],
     });
+  });
+
+  it("is not called removed while the samples are still loading", async () => {
+    const { dialog } = await edit(
+      custom([mockup({ overlays: [polaroid({ sample_photo: "s1" })] })]),
+      null,
+    );
+
+    expect(layers(dialog)[0]).not.toMatch(/Image removed/);
   });
 
   it("can be removed instead", async () => {

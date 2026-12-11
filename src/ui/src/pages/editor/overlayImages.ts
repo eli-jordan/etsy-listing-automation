@@ -27,7 +27,7 @@ export interface Picture {
   url: string | null;
   label: string;
   source: string;
-  /** It names a sample, proof or file that is gone (interactions, *A broken overlay*). */
+  /** It names a sample, proof or file that is gone. */
   broken: boolean;
 }
 
@@ -40,8 +40,10 @@ export function overlayPicture(image: OverlayImage, sources: ImageSources): Pict
 }
 
 const gone = (label: string): Picture => ({ url: null, label, source: "Removed", broken: true });
+const loading: Picture = { url: null, label: "Loading…", source: "", broken: false };
 
 function photoPicture(id: string, sources: ImageSources): Picture {
+  if (sources.samples === null) return loading;
   const s = sources.samples?.find((x) => x.id === id);
   const file = s && sources.photo(s);
   if (!s || !file) return gone(`Sample ${id}'s photo`);
@@ -57,6 +59,7 @@ function proofPicture(
   { id, proof }: { id: string; proof: string },
   sources: ImageSources,
 ): Picture {
+  if (sources.samples === null) return loading;
   const s = sources.samples?.find((x) => x.id === id);
   const at = s?.proofs.findIndex((p) => p.id === proof) ?? -1;
   const made = s?.proofs[at];
@@ -79,6 +82,16 @@ function filePicture(ref: string, sources: ImageSources): Picture {
     source: ref.startsWith("./") ? "Media library · this listing" : "Media library · shared",
     broken: false,
   };
+}
+
+/** A Polaroid's Fit until the seller picks one: a proof shows Whole, anything else Fill. */
+export const defaultFit = (image: OverlayImage) => (image.sample_proof ? "whole" : "fill");
+
+/** "Tank, Maple and Ziggy have no proofs yet." */
+export function noProofsYet(labels: string[]): string {
+  const last = labels.at(-1);
+  const names = labels.length === 1 ? last : `${labels.slice(0, -1).join(", ")} and ${last}`;
+  return `${names} ${labels.length === 1 ? "has" : "have"} no proofs yet.`;
 }
 
 const CHOICE =

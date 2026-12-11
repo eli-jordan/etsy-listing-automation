@@ -20,6 +20,8 @@ import {
   choiceClass,
   hasImage,
   overlayPicture,
+  defaultFit,
+  noProofsYet,
 } from "./overlayImages";
 import type { SampleChoice } from "./gallerySamples";
 import { proofFile } from "./perOrder";
@@ -38,7 +40,7 @@ const cornerLabel = (corner: Corner) => CORNERS.find((c) => c.value === corner)?
 
 /** A Polaroid's Fit when it names none: Whole for a proof, Fill for anything else
  * (`core/config/overlays.py`'s `resolved_fit`). */
-const fitOf = (o: Overlay): Fit => o.fit ?? (o.image.sample_proof ? "whole" : "fill");
+const fitOf = (o: Overlay): Fit => o.fit ?? defaultFit(o.image);
 
 const MOVE = "btn-icon size-[30px] min-w-[30px] disabled:cursor-default disabled:opacity-35";
 const THUMB =
@@ -49,7 +51,7 @@ const PANE = "flex flex-col gap-2 overflow-y-auto rounded-md border border-divid
 type Layer = "mockup" | number;
 
 /**
- * One gallery image's edit dialog (interactions, *The edit dialog*): its layers, the server's
+ * One gallery image's edit dialog: its layers, the server's
  * render of the draft, and the selected layer's properties. Nothing reaches the listing until
  * Save, which hands back the edited entry; template and colour can't change here.
  */
@@ -242,9 +244,8 @@ export function EditImageDialog({
           sources={sources}
           current={overlays[picking].image}
           onPick={(image) => {
-            // Interactions, *The image picker*: a proof shows Whole, anything else Fill.
             const o = overlays[picking];
-            if (o) setOverlay(picking, { ...o, image, fit: image.sample_proof ? "whole" : "fill" });
+            if (o) setOverlay(picking, { ...o, image, fit: defaultFit(image) });
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
@@ -358,7 +359,7 @@ function AddLayer({
   );
 }
 
-/** One Polaroid's settings, written by hand (technical design, *Overlays*: no form builder). */
+/** One Polaroid's settings, written by hand. */
 function PolaroidForm({
   overlay,
   sources,
@@ -502,11 +503,4 @@ function SampleChoices({
       {unmade.length > 0 && <span className="hint">{noProofsYet(unmade)}</span>}
     </div>
   );
-}
-
-/** "Tank, Maple and Ziggy have no proofs yet." */
-function noProofsYet(labels: string[]): string {
-  const last = labels.at(-1);
-  const names = labels.length === 1 ? last : `${labels.slice(0, -1).join(", ")} and ${last}`;
-  return `${names} ${labels.length === 1 ? "has" : "have"} no proofs yet.`;
 }

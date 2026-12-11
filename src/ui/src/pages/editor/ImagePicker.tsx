@@ -19,13 +19,14 @@ import {
   choiceClass,
   hasImage,
   overlayPicture,
+  noProofsYet,
 } from "./overlayImages";
 
 type PickerTab = "photos" | "proofs" | "library" | "upload";
 
 const same = (a: OverlayImage, b: OverlayImage) => JSON.stringify(a) === JSON.stringify(b);
 
-/** **Choose the Polaroid's image** (interactions, *The image picker*). A stock listing has
+/** **Choose the Polaroid's image**. A stock listing has
  * no samples, so it offers only the library and Upload new. */
 export function ImagePicker({
   sources,
@@ -105,23 +106,31 @@ export function ImagePicker({
             </div>
           </>
         )}
-        {tab === "proofs" &&
-          samples
-            .filter((s) => s.proofs.length > 0)
-            .map((s) => (
-              <div key={s.id} className="flex flex-col gap-1">
-                <span className="eyebrow">{s.label}</span>
-                <div className="flex flex-wrap gap-2">
-                  {s.proofs.map((p, k) =>
-                    choice(
-                      { sample_proof: { id: s.id, proof: p.id } },
-                      p.id,
-                      `${s.label} · Proof ${k + 1}`,
-                    ),
-                  )}
+        {tab === "proofs" && (
+          <>
+            {samples
+              .filter((s) => s.proofs.length > 0)
+              .map((s) => (
+                <div key={s.id} className="flex flex-col gap-1">
+                  <span className="eyebrow">{s.label}</span>
+                  <div className="flex flex-wrap gap-2">
+                    {s.proofs.map((p, k) =>
+                      choice(
+                        { sample_proof: { id: s.id, proof: p.id } },
+                        p.id,
+                        `${s.label} · Proof ${k + 1}`,
+                      ),
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            {samples.some((s) => s.proofs.length === 0) && (
+              <p className="hint m-0">
+                {noProofsYet(samples.filter((s) => s.proofs.length === 0).map((s) => s.label))}
+              </p>
+            )}
+          </>
+        )}
         {tab === "library" && (
           <>
             <label className="locator__search">
@@ -293,7 +302,7 @@ function UploadNew({
 
 const CLASH_IMAGE = "block size-[140px] rounded-sm object-cover";
 
-/** Upload new under a name `common-media/` already has (interactions, *Name clash*). */
+/** Upload new under a name `common-media/` already has. */
 function ClashDialog({
   clash,
   upload,
@@ -334,7 +343,7 @@ function ClashDialog({
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="btn btn-primary" onClick={onRename}>
+        <button type="button" className="btn btn-primary" autoFocus onClick={onRename}>
           Save as {clash.suggestion}
         </button>
         <button type="button" className="btn btn-danger" onClick={onOverwrite}>
