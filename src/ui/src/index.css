@@ -3020,13 +3020,47 @@ button.chip--on:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-/* A custom listing's mockup: which sample's proof it prints. */
-.sample-picker {
-  max-width: 100%;
-  min-height: 28px;
-  padding: 2px 6px;
-  font-size: var(--text-sm);
-  cursor: pointer;
+/* A mockup tile's overlay count and Edit (interactions, *The gallery strip*). Below the
+   swatch marker, which holds the top corner. */
+.rtile__overlays {
+  position: absolute;
+  top: 28px;
+  right: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-accent-700);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+
+.rtile__overlays svg {
+  width: 11px;
+  height: 11px;
+}
+
+.rtile__edit {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-height: 24px;
+  padding: 1px 4px;
+  font-size: var(--text-2xs);
+}
+
+.rtile__edit svg {
+  width: 12px;
+  height: 12px;
 }
 
 /* A selected colour chip's menu, floated over the clipping template list. */
@@ -3103,6 +3137,119 @@ button.chip--on:hover:not(:disabled) {
   box-shadow: var(--shadow-md);
   padding: var(--space-4);
   gap: var(--space-3);
+}
+
+/* A gallery image's edit dialog: layers, the preview and the selected layer's properties. */
+.edit-image {
+  width: 1320px;
+  max-width: calc(100% - 64px);
+  max-height: 94vh;
+}
+
+.edit-image__fixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.edit-image__fixed svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.edit-image__body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 360px;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.edit-image__pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  overflow-y: auto;
+}
+
+.edit-image__layhead {
+  display: flex;
+  align-items: center;
+  padding: 0 2px 4px;
+}
+
+/* The Mockup row: always last, under any overlays. */
+.edit-image__layer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding: 6px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-100);
+}
+
+.edit-image__thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.edit-image__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.edit-image__preview img {
+  width: 100%;
+  max-width: 600px;
+  border-radius: var(--radius-sm);
+}
+
+.edit-image__proof {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 84px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.edit-image__proof:hover {
+  background: var(--color-neutral-100);
+}
+
+.edit-image__proof--on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-100);
+  font-weight: 700;
+}
+
+.edit-image__proof img {
+  width: 74px;
+  height: 74px;
+  border-radius: 3px;
+  object-fit: cover;
 }
 
 /* A class, not `w-[380px]`: phone/base.css's `.modal-dialog` width has to win. */

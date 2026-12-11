@@ -1,9 +1,11 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { type ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
 import { useIsPhone } from "../../phone/usePhone";
@@ -16,10 +18,7 @@ import {
   mediaLabel,
   pictureFor,
 } from "../../media";
-import type { Sample } from "../../api/samples";
 import type { MediaFileSummary, MediaEntry } from "../../types";
-import type { SampleChoice } from "./gallerySamples";
-import { SamplePicker } from "./SamplePicker";
 import { FULL_GALLERY, MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
@@ -46,9 +45,8 @@ interface Props {
   onView?: (index: number) => void;
   onDeselect?: () => void;
   onAdjust?: () => void;
-  /** A custom listing's samples: each mockup tile then picks the proof it prints. */
-  samples?: readonly Sample[] | null;
-  onChooseSample?: (index: number, choice: SampleChoice) => void;
+  /** Opens the edit dialog on a mockup tile. */
+  onEdit?: (index: number) => void;
 }
 
 export function MediaReel({
@@ -66,8 +64,7 @@ export function MediaReel({
   onView,
   onDeselect,
   onAdjust,
-  samples,
-  onChooseSample,
+  onEdit,
 }: Props) {
   const phone = useIsPhone();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -146,7 +143,7 @@ export function MediaReel({
                 selectedIndex === index && onDeselect !== undefined ? onDeselect() : focusFor(entry)
               }
               onRemove={() => onRemove(index)}
-              picker={tilePicker(entry, samples, (choice) => onChooseSample?.(index, choice))}
+              {...(isMockup(entry) && onEdit !== undefined ? { onEdit: () => onEdit(index) } : {})}
             />
           );
         })}
@@ -170,23 +167,6 @@ export function MediaReel({
         />
       )}
     </div>
-  );
-}
-
-function tilePicker(
-  entry: MediaEntry,
-  samples: readonly Sample[] | null | undefined,
-  onChoose: (choice: SampleChoice) => void,
-): ReactNode {
-  if (!isMockup(entry) || samples === undefined || samples === null) return null;
-  return (
-    <SamplePicker
-      choice={entry.sample ?? null}
-      samples={samples}
-      scene={mediaLabel(entry)}
-      className="block w-full min-h-[24px] mt-[3px] py-[1px] px-[4px] text-2xs phone:min-h-[36px] phone:text-md"
-      onChoose={onChoose}
-    />
   );
 }
 
@@ -331,7 +311,7 @@ interface TileProps {
   onDragEnd: () => void;
   onFocus: () => void;
   onRemove: () => void;
-  picker?: ReactNode;
+  onEdit?: () => void;
 }
 
 function ReelTile({
@@ -347,11 +327,12 @@ function ReelTile({
   onDragEnd,
   onFocus,
   onRemove,
-  picker,
+  onEdit,
 }: TileProps) {
   const { ref: clipRef, play, rest } = useHoverPlay();
   const isVideo = mediaKind(entry) === "video";
   const label = mediaLabel(entry);
+  const overlays = isMockup(entry) ? (entry.overlays?.length ?? 0) : 0;
   return (
     <div
       className={["rtile", ...state].filter(Boolean).join(" ")}
@@ -395,6 +376,15 @@ function ReelTile({
           <img src={picture} alt={label} loading="lazy" draggable={false} />
         )}
         <span className="rtile__pos">{index + 1}</span>
+        {overlays > 0 && (
+          <span
+            className="rtile__overlays"
+            title={overlays === 1 ? "1 overlay" : `${overlays} overlays`}
+          >
+            <CameraIcon weight="bold" aria-hidden="true" />
+            {overlays > 1 && overlays}
+          </span>
+        )}
         {suppliesSwatch && (
           <span className="rtile__swatch" title="Supplies this colour's Etsy swatch">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -432,7 +422,17 @@ function ReelTile({
       <span className="block mt-[4px] text-2xs leading-[1.25] text-center text-ink-soft">
         {label}
       </span>
-      {picker}
+      {onEdit !== undefined && (
+        <button
+          type="button"
+          className="btn btn-secondary rtile__edit phone:min-h-[36px] phone:text-md"
+          aria-label={`Edit image ${index + 1}`}
+          draggable={false}
+          onClick={onEdit}
+        >
+          <PencilSimpleIcon aria-hidden="true" /> Edit
+        </button>
+      )}
     </div>
   );
 }
