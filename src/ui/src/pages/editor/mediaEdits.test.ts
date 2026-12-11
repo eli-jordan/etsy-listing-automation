@@ -9,7 +9,9 @@ import {
   removeAt,
   reorder,
   roomLeft,
-  toggleEntry,
+  addEntry,
+  entriesFor,
+  replaceEntryAt,
   toggleFile,
   toggleSwatchSource,
 } from "./mediaEdits";
@@ -36,43 +38,74 @@ function entries(patch: Record<string, unknown> | null): MediaEntry[] {
   return (patch as { media: MediaEntry[] }).media;
 }
 
-describe("toggleEntry", () => {
-  it("adds a template/colour that is not there", () => {
-    const patch = toggleEntry(state(), "flat-lay-01", "black");
-    expect(entries(patch)).toEqual([{ template: "flat-lay-01", colour: "black" }]);
-  });
-
-  it("removes the one that is", () => {
-    const media = [{ template: "flat-lay-01", colour: "black" }];
-    expect(entries(toggleEntry(state({ media }), "flat-lay-01", "black"))).toEqual([]);
-  });
-
-  it("treats an absent colour and an explicit null as the same entry", () => {
-    const media: MediaEntry[] = [{ template: "rack-shot", colour: null }];
-    expect(entries(toggleEntry(state({ media }), "rack-shot", null))).toEqual([]);
-  });
-
-  it("leaves other colours of the same template alone", () => {
-    const media = [
+describe("addEntry", () => {
+  it("adds a template/colour at the end of the gallery", () => {
+    const media = ["common-media/size.png"];
+    expect(entries(addEntry(state({ media }), "flat-lay-01", "black"))).toEqual([
+      "common-media/size.png",
       { template: "flat-lay-01", colour: "black" },
-      { template: "flat-lay-01", colour: "ivory" },
-    ];
-    expect(entries(toggleEntry(state({ media }), "flat-lay-01", "black"))).toEqual([
-      { template: "flat-lay-01", colour: "ivory" },
+    ]);
+  });
+
+  it("adds another of a template/colour the gallery already has", () => {
+    const media = [{ template: "flat-lay-01", colour: "black" }];
+    expect(entries(addEntry(state({ media }), "flat-lay-01", "black"))).toEqual([
+      { template: "flat-lay-01", colour: "black" },
+      { template: "flat-lay-01", colour: "black" },
+    ]);
+  });
+
+  it("prints the new sample on a custom listing, with no overlays", () => {
+    const newSample = { id: "s2", proof: "v1" };
+    expect(entries(addEntry(state({ newSample }), "flat-lay-01", "black"))).toEqual([
+      { template: "flat-lay-01", colour: "black", sample: newSample },
     ]);
   });
 
   it("declines rather than writing a twenty-first image", () => {
     const media = Array.from({ length: MAX_IMAGES }, (_, i) => `common-media/${i}.png`);
-    expect(toggleEntry(state({ media }), "flat-lay-01", "black")).toBeNull();
+    expect(addEntry(state({ media }), "flat-lay-01", "black")).toBeNull();
+  });
+});
+
+describe("entriesFor", () => {
+  it("lists a template/colour's mockups with their gallery positions", () => {
+    const first = { id: "a", template: "flat-lay-01", colour: "black" };
+    const second = { id: "b", template: "flat-lay-01", colour: "black" };
+    const media: MediaEntry[] = [
+      first,
+      { template: "flat-lay-01", colour: "ivory" },
+      "common-media/size.png",
+      second,
+    ];
+    expect(entriesFor(media, "flat-lay-01", "black")).toEqual([
+      { entry: first, index: 0 },
+      { entry: second, index: 3 },
+    ]);
   });
 
-  it("still removes at the ceiling", () => {
-    const media: MediaEntry[] = Array.from({ length: MAX_IMAGES - 1 }, (_, i) => `a-${i}.png`);
-    media.push({ template: "flat-lay-01", colour: "black" });
-    expect(entries(toggleEntry(state({ media }), "flat-lay-01", "black"))).toHaveLength(
-      MAX_IMAGES - 1,
-    );
+  it("treats an absent colour and an explicit null as the same", () => {
+    const media: MediaEntry[] = [{ template: "rack-shot" }];
+    expect(entriesFor(media, "rack-shot", null)).toHaveLength(1);
+  });
+});
+
+describe("replaceEntryAt", () => {
+  it("writes the entry in place, keeping its position and id", () => {
+    const media: MediaEntry[] = [
+      "common-media/size.png",
+      { id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" },
+    ];
+    const edited = {
+      id: "flat-lay-01-black",
+      template: "flat-lay-01",
+      colour: "black",
+      sample: { id: "s1", proof: "v2" },
+    };
+    expect(entries(replaceEntryAt(state({ media }), 1, edited))).toEqual([
+      "common-media/size.png",
+      edited,
+    ]);
   });
 });
 
@@ -249,7 +282,7 @@ describe("the gallery rules", () => {
     ];
     expect(roomLeft(media)).toBe(1);
     expect(entries(toggleFile(state({ media }), IMG))).toHaveLength(MAX_IMAGES + 2);
-    expect(entries(toggleEntry(state({ media }), "flat-lay-01", "black"))).toHaveLength(
+    expect(entries(addEntry(state({ media }), "flat-lay-01", "black"))).toHaveLength(
       MAX_IMAGES + 2,
     );
   });
@@ -267,7 +300,7 @@ describe("the gallery rules", () => {
 
   it("brings the next image forward when the thumbnail is a template entry", () => {
     const media: MediaEntry[] = [{ template: "flat-lay-01", colour: "black" }, CLIP, IMG];
-    expect(entries(toggleEntry(state({ media }), "flat-lay-01", "black"))).toEqual([IMG, CLIP]);
+    expect(entries(removeAt(state({ media }), 0))).toEqual([IMG, CLIP]);
   });
 
   it("refuses to remove the last image while a video remains -- nothing could be the thumbnail", () => {
@@ -366,7 +399,7 @@ describe("entry ids", () => {
   });
 
   it("are left for the server to make on a mockup the editor adds", () => {
-    expect(entries(toggleEntry(state({ media: [black] }), "flat-lay-01", "ivory"))).toEqual([
+    expect(entries(addEntry(state({ media: [black] }), "flat-lay-01", "ivory"))).toEqual([
       black,
       { template: "flat-lay-01", colour: "ivory" },
     ]);

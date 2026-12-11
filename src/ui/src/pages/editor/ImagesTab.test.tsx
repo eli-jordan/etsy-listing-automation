@@ -106,12 +106,6 @@ describe("ImagesTab", () => {
     });
   });
 
-  /* A chip click on a colour already in the listing used to be a no-op, which
-     is why there was a "does not add it twice" test here. It is a toggle now
-     -- see "clicking a colour chip that is already in the listing takes it
-     out again" below -- so duplicates are impossible by construction rather
-     than by an early return. */
-
   it("refuses to add past Etsy's 20-image limit", async () => {
     const { onUpdate } = renderTab({
       colors: ["black", "white"],
@@ -153,16 +147,6 @@ describe("ImagesTab", () => {
   it("shows how many of a template's entries the listing already has", async () => {
     renderTab({ media: BLACK_AND_WHITE });
     expect(await screen.findByText("2 in listing")).toBeInTheDocument();
-  });
-
-  it("clicking a colour chip that is already in the listing takes it out again", async () => {
-    /* The chip is a toggle, so the reel's × is not the only way back -- and a
-       chip that looks pressed but does nothing on click reads as broken. */
-    const { onUpdate } = renderTab({ colors: ["black", "white"], media: BLACK_AND_WHITE });
-    await openTemplate();
-    fireEvent.click(button("black"));
-
-    expect(onUpdate).toHaveBeenCalledWith({ media: [flatLay("white")] });
   });
 
   it("adds every colour the listing sells but this template is missing, in one click", async () => {
@@ -740,5 +724,97 @@ describe("ImagesTab after a refresh", () => {
 
     await screen.findByText("flat-lay-01");
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();
+  });
+});
+
+/** A selected chip opens a menu instead of removing (interactions, *The gallery strip*). */
+describe("ImagesTab's chip menu", () => {
+  const menuItem = (name: string | RegExp) => screen.getByRole("menuitem", { name });
+
+  it("opens on a selected chip and removes nothing", async () => {
+    const { onUpdate } = renderTab({ media: BLACK_AND_WHITE });
+    await openTemplate();
+    fireEvent.click(button("black"));
+
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("adds another image in that colour at the end of the gallery", async () => {
+    const { onUpdate } = renderTab({ media: BLACK_AND_WHITE });
+    await openTemplate();
+    fireEvent.click(button("black"));
+    fireEvent.click(menuItem("Add another black image"));
+
+    expect(onUpdate).toHaveBeenCalledWith({ media: [...BLACK_AND_WHITE, flatLay("black")] });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("can't add another at Etsy's 20-image limit, and says why", async () => {
+    const media = [
+      flatLay("black"),
+      ...Array.from({ length: 19 }, (_, i) => `common-media/${i}.png`),
+    ];
+    renderTab({ media });
+    await openTemplate();
+    fireEvent.click(button("black"));
+
+    const add = menuItem("Add another black image");
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute("title", expect.stringContaining("20-image limit"));
+  });
+
+  it("removes the colour's one image straight away", async () => {
+    const { onUpdate } = renderTab({ media: BLACK_AND_WHITE });
+    await openTemplate();
+    fireEvent.click(button("black"));
+    fireEvent.click(menuItem("Remove"));
+
+    expect(onUpdate).toHaveBeenCalledWith({ media: [flatLay("white")] });
+  });
+
+  it("asks which one to remove when the colour has several", async () => {
+    const plain = { id: "a", ...flatLay("black") };
+    const overlaid = {
+      id: "b",
+      ...flatLay("black"),
+      overlays: [
+        {
+          type: "polaroid" as const,
+          image: { ref: "common-media/dog.png" },
+          caption: "",
+          corner: "bottom-right" as const,
+        },
+      ],
+    };
+    const { onUpdate } = renderTab({ media: [plain, flatLay("white"), overlaid] });
+    await openTemplate();
+    fireEvent.click(button("black ·2"));
+    fireEvent.click(menuItem("Remove…"));
+
+    const list = screen.getByRole("group", { name: "Which black image to remove" });
+    expect(within(list).getByRole("menuitem", { name: /plain.*Image 1/ })).toBeInTheDocument();
+    fireEvent.click(
+      within(list).getByRole("menuitem", { name: /with Polaroid · bottom right.*Image 3/ }),
+    );
+
+    expect(onUpdate).toHaveBeenCalledWith({ media: [plain, flatLay("white")] });
+  });
+
+  it("counts a colour's images on its chip past one", async () => {
+    renderTab({ colors: ["black", "white"], media: [...BLACK_AND_WHITE, flatLay("black")] });
+    await openTemplate();
+
+    expect(button("black ·2")).toBeInTheDocument();
+    expect(button("white")).toBeInTheDocument();
+  });
+
+  it("closes on Escape", async () => {
+    renderTab({ media: BLACK_AND_WHITE });
+    await openTemplate();
+    fireEvent.click(button("black"));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });

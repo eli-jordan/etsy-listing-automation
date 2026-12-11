@@ -51,7 +51,8 @@ function renderLocator(
       templates={over.templates ?? []}
       local={over.local === undefined ? defaults.local : over.local}
       shared={over.shared ?? defaults.shared}
-      onToggleTemplate={vi.fn()}
+      onAddTemplate={vi.fn()}
+      onRemoveAt={vi.fn()}
       onToggleFile={onToggleFile}
       onAddMissingColours={vi.fn()}
       onToggleSwatchSource={vi.fn()}

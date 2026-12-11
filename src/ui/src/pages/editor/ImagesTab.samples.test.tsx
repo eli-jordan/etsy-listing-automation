@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
 import type { Sample } from "../../api/samples";
@@ -73,34 +73,6 @@ describe("ImagesTab on a custom listing", () => {
     });
   });
 
-  it("switches a tile to another sample's proof", async () => {
-    const onUpdate = vi.fn();
-    const media = [{ template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } }];
-    render(<ImagesTab detail={custom({ media })} onUpdate={onUpdate} samples={SAMPLES} />);
-
-    const [picker] = await screen.findAllByRole("combobox", {
-      name: "Sample printed on flat-lay-01 · black",
-    });
-    if (picker === undefined) throw new Error("no picker on the tile");
-    expect(picker).toHaveValue("s2/v1");
-    fireEvent.change(picker, { target: { value: "s1/v2" } });
-
-    expect(onUpdate).toHaveBeenCalledWith({
-      media: [{ template: "flat-lay-01", colour: "black", sample: { id: "s1", proof: "v2" } }],
-    });
-  });
-
-  it("says why a mockup prints nothing", async () => {
-    const media = [
-      { template: "flat-lay-01", colour: "black", sample: { id: "s9", proof: "v1" } },
-      { template: "flat-lay-01", colour: "white" },
-    ];
-    render(<ImagesTab detail={custom({ media })} onUpdate={vi.fn()} samples={SAMPLES} />);
-
-    expect(await screen.findByRole("option", { name: "s9 was removed" })).toBeDisabled();
-    expect(screen.getByRole("option", { name: "Choose a sample" })).toBeDisabled();
-  });
-
   it("previews each mockup with its own sample, fetched again when proofs are remade", async () => {
     const media = [{ template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } }];
     const { container } = render(
@@ -119,12 +91,117 @@ describe("ImagesTab on a custom listing", () => {
     expect(query.get("entry")).toBe('{"sample":{"id":"s2","proof":"v1"}}');
     expect(query.get("v")).toBe(`per-order.s1@${AT}+${AT},s2@${LATER}`);
   });
+});
 
-  it("shows no picker on a stock listing", async () => {
-    const media = [{ template: "flat-lay-01", colour: "black" }];
-    render(<ImagesTab detail={listingDetail({ media })} onUpdate={vi.fn()} />);
+/** The edit dialog's Mockup layer (interactions, *The edit dialog*). */
+describe("ImagesTab's edit dialog", () => {
+  const WHITE = {
+    id: "w",
+    template: "flat-lay-01",
+    colour: "white",
+    sample: { id: "s1", proof: "v1" },
+  };
+  const BLACK = {
+    id: "b",
+    template: "flat-lay-01",
+    colour: "black",
+    sample: { id: "s2", proof: "v1" },
+  };
+  const TANK = sample("s3", "Tank", []);
 
-    await screen.findAllByAltText("flat-lay-01 · black");
-    expect(screen.queryByRole("combobox", { name: /Sample printed on/ })).toBeNull();
+  async function edit(
+    index: number,
+    detail = custom({ media: [WHITE, BLACK] }),
+    samples = SAMPLES,
+  ) {
+    const onUpdate = vi.fn();
+    render(<ImagesTab detail={detail} onUpdate={onUpdate} samples={samples} />);
+    fireEvent.click(await screen.findByRole("button", { name: `Edit image ${index}` }));
+    return { onUpdate, dialog: screen.getByRole("dialog", { name: "Edit image" }) };
+  }
+
+  it("opens on that image, its sample's proof chosen", async () => {
+    const { dialog } = await edit(2);
+
+    expect(within(dialog).getByText("Image 2 · flat-lay-01 · black")).toBeInTheDocument();
+    expect(within(dialog).getByText("prints s2 · proof v1")).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: "Golden · Proof 1" })).toBeChecked();
+    expect(within(dialog).getByRole("radio", { name: "Frenchie · Proof 2" })).not.toBeChecked();
+  });
+
+  it("saves only once something changed, writing the entry in place with its id", async () => {
+    const { onUpdate, dialog } = await edit(2);
+    const save = within(dialog).getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Frenchie · Proof 2" }));
+    expect(onUpdate).not.toHaveBeenCalled();
+    fireEvent.click(save);
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      media: [WHITE, { ...BLACK, sample: { id: "s1", proof: "v2" } }],
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("previews the draft, not the saved image", async () => {
+    const { dialog } = await edit(2);
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Frenchie · Proof 2" }));
+
+    const src = within(dialog).getByAltText("Preview of image 2").getAttribute("src") ?? "";
+    expect(new URL(src, "https://app").searchParams.get("entry")).toBe(
+      '{"sample":{"id":"s1","proof":"v2"}}',
+    );
+  });
+
+  it.each([
+    [
+      "Cancel",
+      (dialog: HTMLElement) =>
+        fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" })),
+    ],
+    ["Escape", () => fireEvent.keyDown(document, { key: "Escape" })],
+  ])("discards the draft on %s", async (_, close) => {
+    const { onUpdate, dialog } = await edit(2);
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Frenchie · Proof 2" }));
+    close(dialog);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it("names the samples with no proofs yet", async () => {
+    const { dialog } = await edit(1, custom({ media: [WHITE] }), [...SAMPLES, TANK]);
+
+    expect(within(dialog).getByText("Tank has no proofs yet.")).toBeInTheDocument();
+  });
+
+  it("offers a Polaroid under + Add, not usable yet", async () => {
+    const { dialog } = await edit(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+
+    expect(within(dialog).getByRole("menuitem", { name: /Polaroid/ })).toBeDisabled();
+  });
+
+  it("closes only the + Add menu on Escape, keeping the dialog", async () => {
+    const { dialog } = await edit(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(within(dialog).queryByRole("menuitem", { name: /Polaroid/ })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Edit image" })).toBeInTheDocument();
+  });
+
+  it("shows a stock listing's template and colour, and no samples", async () => {
+    const media = [{ id: "b", template: "flat-lay-01", colour: "black" }];
+    const onUpdate = vi.fn();
+    render(<ImagesTab detail={listingDetail({ media })} onUpdate={onUpdate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit image 1" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit image" });
+
+    expect(
+      within(dialog).getByText("flat-lay-01 · black", { selector: "span" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radiogroup", { name: "Sample" })).toBeNull();
   });
 });

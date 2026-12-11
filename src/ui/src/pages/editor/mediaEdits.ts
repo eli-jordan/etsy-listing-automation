@@ -1,4 +1,4 @@
-import { fileRef, isInMedia, isMockup, mediaKind, missingColours } from "../../media";
+import { fileRef, isMockup, isMockupOf, mediaKind, missingColours } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
@@ -21,26 +21,39 @@ export const MAX_IMAGES = 20;
 /** Etsy's ceiling on listing videos, `config/media.py`'s `MAX_VIDEOS`. */
 export const MAX_VIDEOS = 2;
 
+/** Why nothing more can be added: the reel's hint and a refused add's title. */
+export const FULL_GALLERY = `At Etsy's ${MAX_IMAGES}-image limit — remove one before adding another`;
+
 export function roomLeft(media: readonly MediaEntry[]): number {
   return Math.max(0, MAX_IMAGES - count(media, "image"));
 }
 
 type Patch = Record<string, unknown>;
 
-export function toggleEntry(
+/** A colour chip's add (interactions, *The gallery strip*): one more plain mockup at the end. */
+export function addEntry(
   detail: MediaState,
   template: string,
   colour: string | null,
 ): Patch | null {
-  if (isInMedia(detail.media, template, colour)) {
-    return settled(
-      detail.media.filter(
-        (m) => !isMockup(m) || m.template !== template || (m.colour ?? null) !== colour,
-      ),
-    );
-  }
   if (roomLeft(detail.media) === 0) return null;
   return { media: [...detail.media, newEntry(detail, template, colour)] };
+}
+
+/** A template/colour's mockups with their gallery positions: the chip's count and remove list. */
+export function entriesFor(
+  media: readonly MediaEntry[],
+  template: string,
+  colour: string | null,
+): { entry: TemplateMediaEntry; index: number }[] {
+  return media.flatMap((entry, index) =>
+    isMockupOf(entry, template, colour) ? [{ entry, index }] : [],
+  );
+}
+
+/** The edit dialog's Save: the entry written in place, same position and id. */
+export function replaceEntryAt(detail: MediaState, index: number, entry: MediaEntry): Patch {
+  return { media: detail.media.map((m, i) => (i === index ? entry : m)) };
 }
 
 function newEntry(detail: MediaState, template: string, colour: string | null): TemplateMediaEntry {

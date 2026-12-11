@@ -302,6 +302,39 @@ describe("MediaReel's other clicks", () => {
   });
 });
 
+/** Each mockup tile's Edit and overlay badge (interactions, *The gallery strip*, Tiles). */
+describe("MediaReel's mockup tiles", () => {
+  const polaroid = {
+    type: "polaroid" as const,
+    image: { ref: "common-media/dog.png" },
+    caption: "",
+    corner: "bottom-right" as const,
+  };
+
+  it("gives every mockup tile, and only those, an Edit that opens that image", () => {
+    const props = reel({ media: THREE, onEdit: vi.fn() });
+
+    expect(screen.getAllByRole("button", { name: /^Edit image/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Edit image 2" }));
+    expect(props.onEdit).toHaveBeenCalledWith(1);
+    expect(props.onFocus).not.toHaveBeenCalled();
+  });
+
+  it("badges a tile with overlays, counting past one", () => {
+    reel({
+      media: [
+        { template: "flat-lay-01", colour: "black", overlays: [polaroid] },
+        { template: "flat-lay-01", colour: "black", overlays: [polaroid, polaroid] },
+        { template: "flat-lay-01", colour: "black" },
+      ],
+    });
+
+    expect(screen.getByTitle("1 overlay")).toHaveTextContent("");
+    expect(screen.getByTitle("2 overlays")).toHaveTextContent("2");
+    expect(screen.getAllByTitle(/overlays?$/)).toHaveLength(2);
+  });
+});
+
 /** The phone reel: a tap selects a tile, whose bar moves, views or removes it. */
 describe("MediaReel on a phone", () => {
   beforeEach(() => onPhone());

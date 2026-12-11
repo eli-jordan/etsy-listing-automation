@@ -139,6 +139,16 @@
 }
 
 /* The phone lists' chevron, a rotated corner: on its own, or as a row's after:chevron. */
+/* A gallery image's small picture in a list row: the chip menu's remove list and the edit
+   dialog's layers. */
+@utility gallery-thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
 @utility chevron {
   flex: none;
   width: 8px;

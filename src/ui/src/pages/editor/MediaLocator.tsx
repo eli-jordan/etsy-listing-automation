@@ -24,7 +24,8 @@ interface Props {
   templates: TemplateSummary[];
   local: readonly MediaFileSummary[] | null;
   shared: readonly MediaFileSummary[];
-  onToggleTemplate: (template: string, colour: string | null) => void;
+  onAddTemplate: (template: string, colour: string | null) => void;
+  onRemoveAt: (index: number) => void;
   onToggleFile: (ref: string) => void;
   onAddMissingColours: (template: string) => void;
   onToggleSwatchSource: (template: string) => void;
@@ -100,7 +101,8 @@ export function MediaLocator({
   templates,
   local,
   shared,
-  onToggleTemplate,
+  onAddTemplate,
+  onRemoveAt,
   onToggleFile,
   onAddMissingColours,
   onToggleSwatchSource,
@@ -189,7 +191,13 @@ export function MediaLocator({
                 setOpenTemplate((current) => (current === t.name ? null : t.name))
               }
               swatchTemplate={swatchTemplate}
-              actions={{ onToggleTemplate, onAddMissingColours, onToggleSwatchSource, onFocus }}
+              actions={{
+                onAddTemplate,
+                onRemoveAt,
+                onAddMissingColours,
+                onToggleSwatchSource,
+                onFocus,
+              }}
             />
           )}
         />

@@ -14,45 +14,6 @@ export function defaultSample(samples: readonly Sample[] | null): SampleChoice |
   return shown === null ? null : { id: shown.sample.id, proof: shown.proof.id };
 }
 
-export function sameChoice(a: SampleChoice | null | undefined, b: SampleChoice | null | undefined) {
-  return (a ?? null) === null ? (b ?? null) === null : a?.id === b?.id && a?.proof === b?.proof;
-}
-
-/** The value a picker option carries, and back. */
-export const choiceValue = (choice: SampleChoice) => `${choice.id}/${choice.proof}`;
-
-export function parseChoice(value: string): SampleChoice | null {
-  const [id, proof] = value.split("/");
-  return id && proof ? { id, proof } : null;
-}
-
-/** What the picker shows for each sample's proofs: "Proof 2 · gpt-image-2". */
-export function proofLabel(index: number, model: string): string {
-  return `Proof ${index + 1} · ${model}`;
-}
-
-/** Why a chosen sample can't be printed, for a picker option standing in for it. */
-export function missingChoice(choice: SampleChoice, samples: readonly Sample[]): string | null {
-  const sample = samples.find((s) => s.id === choice.id);
-  if (sample === undefined) return `${choice.id} was removed`;
-  return sample.proofs.some((p) => p.id === choice.proof)
-    ? null
-    : `${sample.label}: proof ${choice.proof} is gone`;
-}
-
-/** Changes the sample the gallery's `index`th entry prints. */
-export function chooseSample(
-  media: readonly MediaEntry[],
-  index: number,
-  choice: SampleChoice,
-): Record<string, unknown> | null {
-  const entry = media[index];
-  if (!isMockup(entry) || sameChoice(entry.sample, choice)) {
-    return null;
-  }
-  return { media: media.map((m, i) => (i === index ? { ...entry, sample: choice } : m)) };
-}
-
 /** The gallery images that print one of `sample`'s proofs, by their labels. */
 export function imagesUsing(media: readonly MediaEntry[], sample: string): string[] {
   return media

@@ -3020,15 +3020,6 @@ button.chip--on:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-/* A custom listing's mockup: which sample's proof it prints. */
-.sample-picker {
-  max-width: 100%;
-  min-height: 28px;
-  padding: 2px 6px;
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
 /* — "find a design"-style modal shell (available for a future create/edit
    flow that needs it; the current New listing page doesn't) — */
 .modal-root {
@@ -3067,6 +3058,14 @@ button.chip--on:hover:not(:disabled) {
   box-shadow: var(--shadow-md);
   padding: var(--space-4);
   gap: var(--space-3);
+}
+
+/* A gallery image's edit dialog. A class, not `w-[1320px]`: `.modal-dialog` and phone/base.css
+   set the width too. */
+.edit-image {
+  width: 1320px;
+  max-width: calc(100% - 64px);
+  max-height: 94vh;
 }
 
 /* A class, not `w-[380px]`: phone/base.css's `.modal-dialog` width has to win. */
@@ -3259,8 +3258,13 @@ button.chip--on:hover:not(:disabled) {
   text-decoration: none;
 }
 
-.menu__item:hover {
+.menu__item:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.menu__item:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .menu__item--danger {

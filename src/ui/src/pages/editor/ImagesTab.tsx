@@ -19,9 +19,9 @@ import {
   pictureFor,
   sceneSource,
 } from "../../media";
-import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
-import { type SampleChoice, chooseSample, defaultSample, samplesVersion } from "./gallerySamples";
-import { SamplePicker } from "./SamplePicker";
+import type { MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
+import { EditImageDialog } from "./EditImageDialog";
+import { defaultSample, samplesVersion } from "./gallerySamples";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
@@ -204,7 +204,8 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
       local={directory === null ? null : local}
       owner={listing}
       shared={shared}
-      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(state, template, colour))}
+      onAddTemplate={(template, colour) => apply(edits.addEntry(state, template, colour))}
+      onRemoveAt={(index) => apply(edits.removeAt(detail, index))}
       onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
       onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
       onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
@@ -222,34 +223,15 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
       emptyText={emptyStageText(phone)}
       phone={phone}
       adjustScreen={upright}
-      actions={
-        view === null ? null : (
-          <>
-            <PanePicker
-              media={detail.media}
-              index={view.reelIndex}
-              samples={perOrder}
-              onChoose={chooseFor}
-            />
-            <ToggleButton view={view} onToggle={toggleFocused} />
-          </>
-        )
-      }
+      actions={view === null ? null : <ToggleButton view={view} onToggle={toggleFocused} />}
     />
   );
 
-  function chooseFor(index: number, choice: SampleChoice) {
-    apply(chooseSample(detail.media, index, choice));
-    onFlush?.();
-  }
+  const [editing, setEditing] = useState<number | null>(null);
+  const edited = mockupAt(detail.media, editing);
 
   function toggleFocused() {
-    if (focus === null) return;
-    apply(
-      focus.kind === "file"
-        ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(state, focus.template, focus.colour),
-    );
+    if (focus !== null) apply(focusToggle(state, focus, selectedIndex));
   }
 
   return (
@@ -281,7 +263,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
           onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
-          {...reelPicker(perOrder, chooseFor)}
+          onEdit={setEditing}
           {...phoneReel(phone, {
             onAdd: () => setAdding(true),
             onView: setLightboxIndex,
@@ -298,6 +280,22 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
       <AdjustScreen open={adjusting} target={adjustable} view={view} onClose={stopAdjusting}>
         {pane}
       </AdjustScreen>
+
+      {editing !== null && edited && (
+        <EditImageDialog
+          index={editing}
+          entry={edited}
+          samples={perOrder}
+          listing={detail.name}
+          picture={(entry) => pictureFor(entry, scene, "full", listing)}
+          onSave={(entry) => {
+            apply(edits.replaceEntryAt(detail, editing, entry));
+            onFlush?.();
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
 
       {lightboxIndex !== null && lightboxItems[lightboxIndex] !== undefined && (
         <Lightbox
@@ -473,36 +471,17 @@ function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
   return typeof artwork === "object" && artwork !== null && "listing" in artwork;
 }
 
-function reelPicker(
-  samples: readonly Sample[] | null | undefined,
-  onChooseSample: (index: number, choice: SampleChoice) => void,
-) {
-  return samples === undefined ? {} : { samples, onChooseSample };
-}
-
-/** Beside the preview of a custom listing's gallery mockup: the sample it prints. */
-function PanePicker({
-  media,
-  index,
-  samples,
-  onChoose,
-}: {
-  media: readonly MediaEntry[];
-  index: number | null;
-  samples: readonly Sample[] | null | undefined;
-  onChoose: (index: number, choice: SampleChoice) => void;
-}) {
-  const entry = index === null ? undefined : media[index];
-  if (index === null || !isMockup(entry) || !samples) return null;
-  return (
-    <SamplePicker
-      choice={entry.sample ?? null}
-      samples={samples}
-      scene={mediaLabel(entry)}
-      className="max-w-[220px]"
-      onChoose={(choice) => onChoose(index, choice)}
-    />
-  );
+/** The preview's add/remove: the focused file, or the focused template's image (its
+ * `reelIndex`) out, or one more of it in. */
+function focusToggle(
+  state: edits.MediaState,
+  focus: Focus,
+  reelIndex: number | null,
+): Record<string, unknown> | null {
+  if (focus.kind === "file") return edits.toggleFile(state, focus.asset.ref);
+  return reelIndex === null
+    ? edits.addEntry(state, focus.template, focus.colour)
+    : edits.removeAt(state, reelIndex);
 }
 
 function templateEntries(detail: ListingDetail, template: string): number {

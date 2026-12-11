@@ -18,14 +18,21 @@ export function Menu({
   );
 }
 
-/** A menu row that does something; `danger` for a destructive one, set off below the rest. */
+/** A menu row that does something; `danger` for a destructive one, set off below the rest.
+ * `title` says why a `disabled` row can't be used; `expanded` marks a row that opens a list. */
 export function MenuItem({
   onClick,
   danger = false,
+  disabled,
+  title,
+  expanded,
   children,
 }: {
   onClick: () => void;
   danger?: boolean;
+  disabled?: boolean;
+  title?: string;
+  expanded?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +40,9 @@ export function MenuItem({
       type="button"
       role="menuitem"
       className={danger ? "menu__item menu__item--danger" : "menu__item"}
+      disabled={disabled}
+      title={title}
+      aria-expanded={expanded}
       onClick={onClick}
     >
       {children}
