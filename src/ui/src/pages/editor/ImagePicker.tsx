@@ -1,4 +1,3 @@
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useState } from "react";
 import { ApiError } from "../../api/client";
@@ -13,6 +12,7 @@ import { pictureFor } from "../../media";
 import { queryClient } from "../../shell/query";
 import type { MediaFileSummary } from "../../types";
 import { DROP, OVER } from "./customisation/ui";
+import { FileSearch } from "./MediaLocator";
 import {
   type ImageSources,
   type OverlayImage,
@@ -133,16 +133,7 @@ export function ImagePicker({
         )}
         {tab === "library" && (
           <>
-            <label className="locator__search">
-              <MagnifyingGlassIcon className="locator__glass" weight="bold" aria-hidden="true" />
-              <input
-                className="input"
-                placeholder="Search files"
-                aria-label="Search files"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
+            <FileSearch value={search} onChange={setSearch} />
             {group(
               "This listing",
               files.filter((f) => f.ref.startsWith("./")),
