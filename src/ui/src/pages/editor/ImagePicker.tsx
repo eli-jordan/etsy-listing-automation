@@ -147,21 +147,38 @@ export function ImagePicker({
         {tab === "upload" && <UploadNew onUploaded={onPick} onCancel={onClose} />}
       </div>
       {tab !== "upload" && (
-        <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!hasImage(chosen)}
-            onClick={() => onPick(chosen)}
-          >
-            Use this image
-          </button>
-        </div>
+        <Actions
+          label="Use this image"
+          disabled={!hasImage(chosen)}
+          onCancel={onClose}
+          onDo={() => onPick(chosen)}
+        />
       )}
     </Dialog>
+  );
+}
+
+/** A dialog's footer: Cancel, and the one thing it does. */
+export function Actions({
+  label,
+  disabled,
+  onCancel,
+  onDo,
+}: {
+  label: string;
+  disabled: boolean;
+  onCancel: () => void;
+  onDo: () => void;
+}) {
+  return (
+    <div className="flex justify-end gap-2">
+      <button type="button" className="btn btn-ghost" onClick={onCancel}>
+        Cancel
+      </button>
+      <button type="button" className="btn btn-primary" disabled={disabled} onClick={onDo}>
+        {label}
+      </button>
+    </div>
   );
 }
 
@@ -255,19 +272,12 @@ function UploadNew({
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!file || !name.trim() || busy}
-          onClick={() => void upload(name.trim())}
-        >
-          Upload and use
-        </button>
-      </div>
+      <Actions
+        label="Upload and use"
+        disabled={!file || !name.trim() || busy}
+        onCancel={onCancel}
+        onDo={() => void upload(name.trim())}
+      />
       {clash && (
         <ClashDialog
           clash={clash}

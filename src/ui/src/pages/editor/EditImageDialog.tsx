@@ -13,7 +13,7 @@ import { Segmented } from "../../components/ui/Segmented";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { mediaLabel, pictureFor } from "../../media";
 import type { Overlay, TemplateMediaEntry } from "../../types";
-import { ImagePicker } from "./ImagePicker";
+import { Actions, ImagePicker } from "./ImagePicker";
 import {
   type ImageSources,
   type OverlayImage,
@@ -231,19 +231,12 @@ export function EditImageDialog({
           )}
         </div>
       </div>
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!dirty || overlays.some((o) => !hasImage(o.image))}
-          onClick={() => onSave(draft)}
-        >
-          Save
-        </button>
-      </div>
+      <Actions
+        label="Save"
+        disabled={!dirty || overlays.some((o) => !hasImage(o.image))}
+        onCancel={onClose}
+        onDo={() => onSave(draft)}
+      />
       {picking !== null && overlays[picking] && (
         <ImagePicker
           sources={sources}
