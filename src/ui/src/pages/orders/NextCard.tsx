@@ -1,7 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
@@ -14,9 +13,12 @@ import {
   type CustomOrderPage,
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useIsPhone } from "../../phone/usePhone";
+import { EtsyHandOffButton } from "./EtsyHandOffButton";
+import { useEtsyHandOff } from "./etsyHandOff";
 import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
-import type { OpenTool, OrderActions } from "./useOrderPage";
+import { type OpenTool, type RunOnReceipt, useReceiptAction } from "./useOrderPage";
 import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE } from "./ui";
 import { ErrorText } from "../../components/ui/ErrorText";
 
@@ -30,10 +32,9 @@ const ICON: Record<Does, ReactNode> = {
   retry: <ArrowsClockwiseIcon aria-hidden="true" />,
 };
 
-/** The status moves on only when the app sees the message sent or Printify reports the
- * approval; the app never sends on Etsy itself. */
+/** The status moves on only when Printify reports the approval; an Etsy send says its own
+ * (`etsyHandOff`). */
 const OPENED: Partial<Record<Does, string>> = {
-  etsy: "Opened the order on Etsy in a new tab. Open the buyer's conversation from it to send the message; the status moves on when the app sees it sent.",
   printify:
     "Opened Printify in a new tab. The status moves to In production when Printify reports it approved.",
   track: "Opened the tracking in a new tab.",
@@ -42,18 +43,15 @@ const OPENED: Partial<Record<Does, string>> = {
 function PrimaryAction({
   action,
   receipt,
-  phone,
-  fromComputer,
   onPress,
 }: {
   action: NextAction;
   receipt: number;
-  phone: boolean;
-  fromComputer: boolean;
   onPress: (action: NextAction) => void;
 }) {
+  const phone = useIsPhone();
   if (phone && action.does === "printify")
-    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} phone />;
+    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} />;
 
   return (
     <button
@@ -62,62 +60,34 @@ function PrimaryAction({
       disabled={action.does === "wait"}
       onClick={() => onPress(action)}
     >
-      {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[action.does]}
-      {fromComputer ? "Send from your computer" : action.label}
+      {ICON[action.does]}
+      {action.label}
     </button>
   );
 }
 
 /** The one thing to do now. The main button acts directly; a tool button opens its tool
- * through `onTool`, and is disabled without one. On a `phone` an Etsy send waits for the
- * computer, where the Chrome extension fills in the message (interactions, *Phone*). */
-export function NextCard({
-  page,
-  act,
-  refusal,
-  onTool,
-  phone = false,
-}: {
-  page: CustomOrderPage;
-  act: OrderActions;
-  refusal: string;
-  onTool?: OpenTool;
-  phone?: boolean;
-}) {
+ * through `onTool`, and is disabled without one. */
+export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: OpenTool }) {
   const { order } = page.custom;
-  const {
-    title,
-    body,
-    primary,
-    secondary,
-    make_anyway: makeAnyway,
-  } = page.custom.presentation.next;
-  // Kept with the card it was opened from, like the hand-off note below.
+  const { title, body, primary, secondary, make_anyway: makeAnyway } = page.next_step;
+  // Kept with the card it was opened from: a live update to another card drops the note.
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
-  // The card it was handed over on: a live update to another card drops the note.
-  const [handedOverOn, setHandedOverOn] = useState<string | null>(null);
-  const fromComputer = phone && primary?.does === "etsy";
-  const handedOver = handedOverOn === title;
 
-  const [retrying, setRetrying] = useState(false);
-  function retry() {
-    if (retrying) return;
-    setRetrying(true);
-    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
-  }
-
-  const [making, setMaking] = useState(false);
-  function makeIt() {
-    if (making) return;
-    setMaking(true);
-    void act(() =>
-      client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
-    ).finally(() => setMaking(false));
-  }
+  const { run, busy, refusal } = useReceiptAction(order.receipt);
+  const etsy = primary?.does === "etsy";
+  const sending = useEtsyHandOff(
+    {
+      part: "custom",
+      receipt: page.receipt,
+      message: primary?.message,
+      label: primary?.label ?? "",
+    },
+    { conversation: page.conversation_id, step: title },
+  );
 
   function press(action: NextAction) {
-    if (fromComputer) return setHandedOverOn(title);
-    if (action.does === "retry") return retry();
+    if (action.does === "retry") return void run(() => retryOrder(order.receipt));
     const url = nextUrl(action, order.receipt, order.parcels);
     if (url) window.open(url, "_blank", "noopener");
     setOpened({ does: action.does, on: title });
@@ -133,17 +103,21 @@ export function NextCard({
       </div>
       {(primary || secondary.length > 0 || makeAnyway) && (
         <div className={NEXT_ACTIONS}>
-          {primary && (
-            <PrimaryAction
-              action={primary}
-              receipt={order.receipt}
-              phone={phone}
-              fromComputer={fromComputer}
-              onPress={press}
-            />
+          {primary && etsy && <EtsyHandOffButton sending={sending} className="btn btn-primary" />}
+          {primary && !etsy && (
+            <PrimaryAction action={primary} receipt={order.receipt} onPress={press} />
           )}
           {makeAnyway && (
-            <button type="button" className="btn btn-secondary" disabled={making} onClick={makeIt}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy}
+              onClick={() =>
+                void run(() =>
+                  client.POST("/api/orders/{receipt}/extra-revision", orderPath(order.receipt)),
+                )
+              }
+            >
               Make it anyway
             </button>
           )}
@@ -160,15 +134,12 @@ export function NextCard({
           ))}
         </div>
       )}
-      {fromComputer && !handedOver && (
-        <p className="m-0 text-sm text-ink-muted">
-          Sending goes through the Etsy extension in Chrome, so it happens on your computer.
-        </p>
+      {etsy && sending.told && !sending.pressed && (
+        <p className="m-0 text-sm text-ink-muted">{sending.told}</p>
       )}
-      {fromComputer && handedOver && (
+      {etsy && sending.pressed && (
         <p className={DONE}>
-          <CheckIcon weight="bold" aria-hidden="true" />{" "}
-          {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
+          <CheckIcon weight="bold" aria-hidden="true" /> {sending.told}
         </p>
       )}
       {note && (
@@ -177,12 +148,13 @@ export function NextCard({
         </p>
       )}
       <AgentSession page={page} />
-      <ResumedRuns page={page} act={act} />
-      {page.custom.presentation.next.print_file && (
+      <ResumedRuns page={page} run={run} busy={busy} />
+      {page.next_step.print_file && (
         <PrintFileFixes
           page={page}
-          act={act}
-          problems={page.custom.presentation.next.print_file.problems}
+          run={run}
+          busy={busy}
+          problems={page.next_step.print_file.problems}
         />
       )}
       {refusal && <ErrorText>{refusal}</ErrorText>}
@@ -213,18 +185,22 @@ function AgentSession({ page }: { page: CustomOrderPage }) {
 
 /** A run that stopped to ask, then carried on in its T3 thread once the seller answered
  * there: its versions count only once the seller finishes it here. */
-function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }) {
-  const [finishing, setFinishing] = useState<string | null>(null);
+function ResumedRuns({
+  page,
+  run: runOnReceipt,
+  busy,
+}: {
+  page: CustomOrderPage;
+  run: RunOnReceipt;
+  busy: boolean;
+}) {
   const resumed = page.custom.runs.filter((run) => run.state === "asking" && run.resumed_at);
-  const finish = (run: string) => {
-    if (finishing !== null) return;
-    setFinishing(run);
-    void act(() =>
+  const finish = (run: string) =>
+    void runOnReceipt(() =>
       client.POST("/api/orders/{receipt}/runs/{run}/finish", {
         params: { path: { receipt: page.receipt, run } },
       }),
-    ).finally(() => setFinishing(null));
-  };
+    );
   return resumed.map((run) => (
     <div key={run.id} className={NEXT_ACTIONS}>
       <p className={NEXT_BODY}>
@@ -234,7 +210,7 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
       <button
         type="button"
         className="btn btn-secondary"
-        disabled={finishing !== null}
+        disabled={busy}
         onClick={() => finish(run.id)}
       >
         Finish the run
@@ -247,24 +223,20 @@ function ResumedRuns({ page, act }: { page: CustomOrderPage; act: OrderActions }
  * the buyer saw never changes; only the file that prints does. */
 function PrintFileFixes({
   page,
-  act,
+  run,
+  busy,
   problems,
 }: {
   page: CustomOrderPage;
-  act: OrderActions;
+  run: RunOnReceipt;
+  busy: boolean;
   problems: string[];
 }) {
   const receipt = page.receipt;
   const picker = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const run = (action: Parameters<OrderActions>[0]) => {
-    if (busy) return;
-    setBusy(true);
-    void act(action).finally(() => setBusy(false));
-  };
   const supply = (file: File | undefined) => {
-    if (file) run(() => supplyPrintFile(receipt, file));
+    if (file) void run(() => supplyPrintFile(receipt, file));
   };
   const fixing = page.custom.runs.some(
     (r) => r.job === "print-file" && ["queued", "running", "asking"].includes(r.state),
@@ -295,7 +267,7 @@ function PrintFileFixes({
         className="btn btn-secondary"
         disabled={busy || fixing}
         onClick={() =>
-          run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
+          void run(() => client.POST("/api/orders/{receipt}/print-file-run", orderPath(receipt)))
         }
         title="Sends a job into the order's T3 thread to make a print file that passes"
       >
@@ -318,7 +290,7 @@ function PrintFileFixes({
           details="The file goes to Printify as it is, with the checks it failed:"
           onConfirm={() => {
             setConfirming(false);
-            run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
+            void run(() => client.POST("/api/orders/{receipt}/print-anyway", orderPath(receipt)));
           }}
           onCancel={() => setConfirming(false)}
         >

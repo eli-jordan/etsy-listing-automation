@@ -10,7 +10,11 @@ const SAID = "Hope the parcel turned up safely!";
 let server: FakeApi;
 
 beforeEach(() => {
-  server = fakeApi().on("POST", "/api/orders/{receipt}/messages/{message}/kind", () => ({}));
+  server = fakeApi().on(
+    "POST",
+    "/api/orders/{receipt}/messages/{message}/kind",
+    () => new Response(null, { status: 204 }),
+  );
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -31,8 +35,7 @@ describe("AskingCard", () => {
   };
 
   it("quotes the message and tags it as the button pressed", async () => {
-    const onTagged = vi.fn();
-    render(<AskingCard asking={asking} receipt={RECEIPT} onTagged={onTagged} />);
+    render(<AskingCard asking={asking} receipt={RECEIPT} />);
 
     const card = screen.getByRole("region", { name: "What was this message?" });
     expect(card).toHaveTextContent(`“${SAID}”`);
@@ -40,20 +43,18 @@ describe("AskingCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "My own words" }));
 
     await waitFor(() => expect(tagged()).toEqual([{ kind: "own_words" }]));
-    await waitFor(() => expect(onTagged).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText(/stays where it moved/)).not.toBeInTheDocument());
   });
 
   it("says why the app refused the answer", async () => {
     server.on("POST", "/api/orders/{receipt}/messages/{message}/kind", () =>
       refusal(409, "Not this one."),
     );
-    const onTagged = vi.fn();
-    render(<AskingCard asking={asking} receipt={RECEIPT} onTagged={onTagged} />);
+    render(<AskingCard asking={asking} receipt={RECEIPT} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Check-in" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Not this one.");
-    expect(onTagged).not.toHaveBeenCalled();
   });
 });
 
@@ -66,8 +67,7 @@ describe("PlacedTag", () => {
   };
 
   it("re-tags the message once the seller confirms", async () => {
-    const onTagged = vi.fn();
-    render(<PlacedTag placed={placed} receipt={RECEIPT} message="s1" onTagged={onTagged} />);
+    render(<PlacedTag placed={placed} receipt={RECEIPT} message="s1" />);
     expect(screen.getByText("Proof")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Not right?" }));
@@ -76,6 +76,6 @@ describe("PlacedTag", () => {
     await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(tagged()).toEqual([{ kind: "own_words" }]));
-    await waitFor(() => expect(onTagged).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText(/stays where it moved/)).not.toBeInTheDocument());
   });
 });

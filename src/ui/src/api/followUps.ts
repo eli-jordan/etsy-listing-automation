@@ -1,5 +1,5 @@
-import { client, dataOf, type Widened, withTuples } from "./client";
-import type { OrderPage } from "./orders";
+import { client, dataOf } from "./client";
+import { orderPath, type OrderAnswer } from "./orders";
 import type { components } from "./schema";
 
 export type FollowUpRow = components["schemas"]["FollowUpRow"];
@@ -21,31 +21,29 @@ export function previewFollowUpMessage(text: string): Promise<FollowUpPreview> {
 }
 
 /** The follow-up actions answer with the order page (ADR-0074). */
-const page = async (call: Promise<{ data?: Widened<OrderPage> }>) =>
-  withTuples<OrderPage>(await dataOf(call));
-
-const order = (receipt: number) => ({ params: { path: { receipt } } });
-
 type KindAction =
   | "/api/follow-ups/{receipt}/sent"
   | "/api/follow-ups/{receipt}/skip"
   | "/api/follow-ups/{receipt}/unskip";
 
-const withKind = (route: KindAction) => (receipt: number, kind: FollowUpKind) =>
-  page(client.POST(route, { ...order(receipt), body: { kind } }));
+const withKind =
+  (route: KindAction) =>
+  (receipt: number, kind: FollowUpKind): OrderAnswer =>
+    client.POST(route, { ...orderPath(receipt), body: { kind } });
 
 export const markSent = withKind("/api/follow-ups/{receipt}/sent");
 export const skipMessage = withKind("/api/follow-ups/{receipt}/skip");
 export const unskipMessage = withKind("/api/follow-ups/{receipt}/unskip");
 
-export function prepareReviewRequest(receipt: number): Promise<OrderPage> {
-  return page(client.POST("/api/follow-ups/{receipt}/prepare-review-request", order(receipt)));
+export function prepareReviewRequest(receipt: number): OrderAnswer {
+  return client.POST("/api/follow-ups/{receipt}/prepare-review-request", orderPath(receipt));
 }
 
-export function readAs(receipt: number, reading: Reading): Promise<OrderPage> {
-  return page(
-    client.POST("/api/follow-ups/{receipt}/reading", { ...order(receipt), body: { reading } }),
-  );
+export function readAs(receipt: number, reading: Reading): OrderAnswer {
+  return client.POST("/api/follow-ups/{receipt}/reading", {
+    ...orderPath(receipt),
+    body: { reading },
+  });
 }
 
 export type FollowUpTemplate = FollowUpMessages["templates"][number];

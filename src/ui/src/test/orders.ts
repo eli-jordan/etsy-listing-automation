@@ -2,6 +2,7 @@ import type { FollowUpRow } from "../api/followUps";
 import type {
   CustomOrderPage,
   NextCard,
+  NextStep,
   OrderEvent,
   OrderList,
   OrderPage,
@@ -22,8 +23,10 @@ export function serveOrders(list: Partial<OrderList> = {}) {
   return fakeApi().on("GET", "/api/orders", () => answer);
 }
 
+/** A row of the Orders list. Its Next step is what the server would pick for its parts,
+ * unless `overrides` names one. */
 export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
-  return {
+  const row: Omit<OrderRow, "waiting" | "next_step"> = {
     receipt: 4271093384,
     custom: true,
     phase: "custom",
@@ -50,7 +53,33 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     ],
     ...overrides,
   };
+  return {
+    ...row,
+    waiting: overrides.waiting ?? row.group === "waiting",
+    next_step: overrides.next_step ?? rowStep(row),
+  };
 }
+
+function rowStep(row: Omit<OrderRow, "waiting" | "next_step">): NextStep {
+  const followUp = row.follow_up;
+  if (!followUp)
+    return { kind: "custom", title: row.next, body: "", secondary: [], make_anyway: false };
+  return followUpStep({
+    ...followUpRow({ buyer_first_name: row.buyer_first_name, label: row.label, next: row.next }),
+    ...followUp,
+    reply: followUp.reply_action ? REPLY_SHOWN : null,
+  });
+}
+
+/** Some reply, for a row whose reply needs the seller: the row doesn't carry its words. */
+const REPLY_SHOWN: FollowUpRow["reply"] = {
+  text: "",
+  at: "2026-12-02T14:00:00Z",
+  reading: null,
+  read_by: null,
+  note: null,
+  read_error: null,
+};
 
 export function orderEvent(
   kind: OrderEvent["kind"],
@@ -130,7 +159,8 @@ export function presentation(
 }
 
 type OrderOverrides = Partial<CustomPart["order"]>;
-type Shared = Omit<OrderPage, "custom" | "follow_up">;
+type Shown = Pick<OrderPage, "label" | "tone" | "group" | "waiting" | "next_step">;
+type Shared = Omit<OrderPage, "custom" | "follow_up" | keyof Shown>;
 const SHARED: readonly (keyof Shared)[] = [
   "receipt",
   "conversation_id",
@@ -142,13 +172,78 @@ const SHARED: readonly (keyof Shared)[] = [
   "asking",
 ];
 
+const DUE_TITLES: Record<NonNullable<FollowUpRow["due"]>, string> = {
+  shipped: "Send {name} the shipped note",
+  delivered: "Check in with {name}",
+  "review-request": "Ask {name} for a review",
+};
+
+/** The Next step the server picks for a follow-up row like `row`, for fixtures only. */
+export function followUpStep(row: FollowUpRow): NextStep {
+  const name = row.buyer_first_name ?? "the buyer";
+  const step = (kind: NextStep["kind"], title: string, body: string): NextStep => ({
+    kind,
+    title,
+    body,
+    secondary: [],
+    make_anyway: false,
+  });
+  if (row.printify_approval_url)
+    return {
+      ...step("printify_approval", "Approve the order in Printify", row.next),
+      primary: { label: "Approve in Printify", does: "printify", url: row.printify_approval_url },
+    };
+  if (row.due && row.message)
+    return {
+      ...step("due_message", DUE_TITLES[row.due].replace("{name}", name), row.message),
+      primary: { label: "Send on Etsy", does: "etsy" },
+    };
+  if (row.reply_action && row.reply) return step("reply", `Is ${name} happy?`, row.next);
+  if (row.can_prepare_review_request) return step("review_request", row.label, row.next);
+  return step("standing", row.label, row.next);
+}
+
+const ASKING = "What was this message?";
+
+/** The status and Next step the server answers a page made of these parts with; a test may
+ * name any of them itself. */
+function shown(
+  page: Pick<OrderPage, "phase" | "asking" | "custom" | "follow_up">,
+  given: Partial<Shown>,
+): Shown {
+  const part = page.phase === "custom" && page.custom ? page.custom.presentation : null;
+  const status = part ?? page.follow_up;
+  const group = page.asking ? "needs_you" : status.group;
+  const card = part?.next;
+  const kind = card?.primary?.does === "printify" ? "printify_approval" : "custom";
+  return {
+    label: page.asking ? ASKING : status.label,
+    tone: status.tone,
+    group,
+    waiting: group === "waiting",
+    next_step: card ? { kind, ...card } : followUpStep(page.follow_up),
+    ...given,
+  };
+}
+
 /** `overrides` parted into the page's own fields and its part's: tests name either flat. */
+const SHOWN: readonly (keyof Shown)[] = ["label", "tone", "group", "waiting", "next_step"];
+
 function parted<T extends object>(overrides: Partial<Shared> & T): [Partial<Shared>, T] {
   const shared: Record<string, unknown> = {};
   const part: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(overrides))
     ((SHARED as readonly string[]).includes(key) ? shared : part)[key] = value;
   return [shared as Partial<Shared>, part as T];
+}
+
+/** The page's own status fields among `overrides`, taken out. */
+function takeShown<T extends object>(overrides: T): [Partial<Shown>, T] {
+  const given: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(overrides))
+    ((SHOWN as readonly string[]).includes(key) ? given : rest)[key] = value;
+  return [given as Partial<Shown>, rest as T];
 }
 
 /** A regular order's follow-up part, due to send its shipped note. */
@@ -189,12 +284,15 @@ export function followUpRow(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
 }
 
 /** A regular order's page; `overrides` names the page's fields and its follow-up's flat. */
-export function regularPage(overrides: Partial<Shared> & Partial<FollowUpRow> = {}): OrderPage {
-  const [shared, row] = parted(overrides);
-  return {
+export function regularPage(
+  overrides: Partial<Shared> & Partial<FollowUpRow> & { next_step?: NextStep } = {},
+): OrderPage {
+  const { next_step: nextStep, ...flat } = overrides;
+  const [shared, row] = parted(flat);
+  const page = {
     receipt: 4238047463,
     conversation_id: null,
-    phase: "follow_ups",
+    phase: "follow_ups" as const,
     stages: [],
     timeline: [],
     ended: false,
@@ -204,17 +302,21 @@ export function regularPage(overrides: Partial<Shared> & Partial<FollowUpRow> = 
     custom: null,
     follow_up: followUpRow(row),
   };
+  return { ...page, ...shown(page, nextStep ? { next_step: nextStep } : {}) };
 }
 
 /** A custom order's page; `rest` names the page's fields and its custom part's flat. */
 export function orderPage(
   order: OrderOverrides = {},
-  rest: Partial<Shared> & Partial<Omit<CustomPart, "order">> & { follow_up?: FollowUpRow } = {},
+  rest: Partial<Shared> &
+    Partial<Shown> &
+    Partial<Omit<CustomPart, "order">> & { follow_up?: FollowUpRow } = {},
 ): CustomOrderPage {
   const receipt = order.receipt ?? 4271093384;
-  const { follow_up: followUp, ...flat } = rest;
+  const { follow_up: followUp, ...all } = rest;
+  const [given, flat] = takeShown(all);
   const [shared, custom] = parted(flat);
-  return {
+  const page: Omit<CustomOrderPage, keyof Shown> = {
     receipt,
     conversation_id: null,
     phase: "custom",
@@ -297,4 +399,5 @@ export function orderPage(
         message: null,
       }),
   };
+  return { ...page, ...shown(page, given) } as CustomOrderPage;
 }

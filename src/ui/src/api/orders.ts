@@ -19,6 +19,8 @@ export type TimelineEntry = components["schemas"]["TimelineEntry"];
 export type Stage = components["schemas"]["Stage"];
 export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
+/** The one thing to do now for a receipt, as the server decided it for the page and the list. */
+export type NextStep = components["schemas"]["NextStep"];
 export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type EditorModel = components["schemas"]["EditorModel"];
@@ -35,16 +37,15 @@ export function orderPath(receipt: number) {
   return { params: { path: { receipt } } };
 }
 
-/** An order-page action's answer: the updated page. A refusal (the order's status forbids it,
- * 409; or the request names something it can't take, 422) throws the server's reason. */
-export type OrderAnswer = Promise<{ data?: Widened<OrderPage> }>;
+/** A write's answer on a receipt: the updated page, or nothing (a 204). A refusal (the order's
+ * status forbids it, 409; or the request names something it can't take, 422) throws the
+ * server's reason. */
+export type OrderAnswer = Promise<{ data?: Widened<OrderPage> } | { data: undefined }>;
 
-export async function pageOf(call: OrderAnswer): Promise<OrderPage> {
-  return withTuples<OrderPage>(await dataOf(call));
-}
-
-export function getOrder(receipt: number): Promise<OrderPage> {
-  return pageOf(client.GET("/api/orders/{receipt}", orderPath(receipt)));
+export async function getOrder(receipt: number): Promise<OrderPage> {
+  return withTuples<OrderPage>(
+    await dataOf(client.GET("/api/orders/{receipt}", orderPath(receipt))),
+  );
 }
 
 /** The Mockup dialog: this order's own template and position; `null` resets to the listing's. */

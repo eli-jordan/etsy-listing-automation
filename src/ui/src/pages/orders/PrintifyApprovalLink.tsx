@@ -1,18 +1,17 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { useIsPhone } from "../../phone/usePhone";
 import { printifyApproval } from "./nextPress";
 
 export function PrintifyApprovalLink({
   url,
   receipt,
-  phone,
   label = "Approve in Printify",
 }: {
   url: string | null | undefined;
   receipt: number;
-  phone: boolean;
   label?: string;
 }) {
-  const { href, newTab, browser } = printifyApproval(url, receipt, phone);
+  const { href, newTab, browser } = printifyApproval(url, receipt, useIsPhone());
   return (
     <>
       <a

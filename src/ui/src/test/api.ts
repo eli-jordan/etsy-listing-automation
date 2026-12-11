@@ -31,6 +31,8 @@ export interface Taken {
   query: URLSearchParams;
   headers: Headers;
   cache: RequestCache;
+  /** Aborts when the page gives up on the request, as an event stream's close does. */
+  signal: AbortSignal;
   body: unknown;
 }
 
@@ -93,6 +95,7 @@ function install() {
       query: url.searchParams,
       headers: request.headers,
       cache: request.cache,
+      signal: request.signal,
       body: undefined,
     };
     taken.push(entry);

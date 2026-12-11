@@ -1,7 +1,6 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import * as ordersApi from "../api/orders";
 import { fakeApi, refusal } from "../test/api";
 import type { NextCard, CustomOrderPage as Page } from "../api/orders";
 import { answerOrder, fakeOrderPage, orderLoads, renderOrderPage } from "../test/orderPage";
@@ -124,38 +123,12 @@ describe("the Next card", () => {
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("opens the order's Etsy conversation for a send, and says what happens next", async () => {
+  it("hands a send off to Etsy, and says what happens next", async () => {
     renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Send proof for approval" }));
 
-    // The fragment names the message for the extension's panel (plan PR 14).
-    expect(window.open).toHaveBeenCalledWith(
-      "https://www.etsy.com/your/orders/sold?order_id=4271093384#studio-assist=proof",
-      "_blank",
-      "noopener",
-    );
     expect(screen.getByText(/Opened the order on Etsy in a new tab/)).toBeInTheDocument();
-  });
-
-  it("opens Etsy with no message named when the seller writes the reply", async () => {
-    renderOrderPage(
-      withCard(
-        {
-          title: "Answer Hannah's question",
-          primary: { label: "Answer on Etsy", does: "etsy", message: null },
-        },
-        { status: "question" },
-      ),
-    );
-
-    await userEvent.click(await screen.findByRole("button", { name: "Answer on Etsy" }));
-
-    expect(window.open).toHaveBeenCalledWith(
-      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
-      "_blank",
-      "noopener",
-    );
   });
 
   it.each([
@@ -257,8 +230,8 @@ describe("the Next card", () => {
     ).toBeInTheDocument();
   });
 
-  it("says why a retry was refused", async () => {
-    const server = renderOrderPage(
+  it("says on the Next card why a retry was refused", async () => {
+    renderOrderPage(
       withCard({ title: "Start T3 Code", primary: { label: "Retry now", does: "retry" } }),
     ).on("POST", "/api/orders/{receipt}/retry", () =>
       refusal(409, "order 4271093384 isn't blocked"),
@@ -266,9 +239,8 @@ describe("the Next card", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("isn't blocked");
-    // A refusal means the page was out of date: it loads the order again.
-    await waitFor(() => expect(orderLoads(server, RECEIPT)).toBe(2));
+    const next = screen.getByRole("region", { name: "Next step" });
+    expect(await within(next).findByRole("alert")).toHaveTextContent("isn't blocked");
   });
 
   it("finishes a design run that carried on in its T3 thread after asking", async () => {
@@ -633,10 +605,12 @@ describe("the timeline", () => {
     const step = timelineEntry("app", { title: "Checking likeness" }, "2026-12-02T14:15:00Z");
     renderOrderPage(orderPage({}, { entries: [step] }));
     expect(await screen.findByText("Checking likeness")).toBeInTheDocument();
+    // Both pages are the one receipt's, so they would share one page: show one at a time.
+    cleanup();
 
     renderOrderPage(orderPage({}, { entries: [{ ...step, hidden: true }, ...TIMELINE] }));
     await screen.findAllByText("Design agent run · 2 versions");
-    expect(screen.getAllByText("Checking likeness")).toHaveLength(1);
+    expect(screen.queryByText("Checking likeness")).not.toBeInTheDocument();
   });
 
   it("shows how a buyer message reads, under the message", async () => {
@@ -692,20 +666,20 @@ describe("live updates", () => {
     renderOrderPage(orderPage({}, { timeline: LOG, entries: TIMELINE }));
 
     await screen.findByText("Order placed");
-    expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
-    expect(stream.current?.lastEventId).toBe(LOG.length);
+    await waitFor(() => expect(stream.opened).toBe(1));
+    expect(stream.lastEventId).toBe(LOG.length);
   });
 
   it("reopens the stream after it drops, from the events the page then holds", async () => {
     renderOrderPage(orderPage({}, { timeline: LOG, entries: TIMELINE }));
     await screen.findByText("Order placed");
-    const first = stream.current;
+    await waitFor(() => expect(stream.opened).toBe(1));
 
-    act(() => first?.onError?.(new Error("network")));
+    act(() => stream.drop());
     await act(() => vi.advanceTimersByTimeAsync(3000));
 
-    await waitFor(() => expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(2));
-    expect(stream.current?.lastEventId).toBe(LOG.length);
+    await waitFor(() => expect(stream.opened).toBe(2));
+    expect(stream.lastEventId).toBe(LOG.length);
   });
 
   it("loads the order again when the window regains focus", async () => {
@@ -735,7 +709,7 @@ describe("live updates", () => {
     answerOrder(server, sent);
 
     act(() => {
-      stream.current?.onEvent({
+      stream.send({
         ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
         seq: 1,
       });

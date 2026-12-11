@@ -9,7 +9,8 @@ import { orderImageUrl, orderPath, type CustomOrderPage } from "../../api/orders
 import { buyerPhoto, modelName, removedNote } from "./orderText";
 import { mockupOf, type Order, versionFile } from "./versionUrls";
 import { workingStep } from "./tools";
-import type { OpenTool, OrderActions } from "./useOrderPage";
+import { type OpenTool, useReceiptAction } from "./useOrderPage";
+import { ErrorText } from "../../components/ui/ErrorText";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { CAPTION, FIGURE, WARN_ICON } from "./ui";
 
@@ -63,65 +64,67 @@ function Mockup({
 /** `compact`: in the Design editor's dialog, out of the order page and its phone spacing. */
 function VersionStrip({
   page,
-  act,
   labels,
   compact,
 }: {
   page: CustomOrderPage;
-  act: OrderActions;
   labels: Record<string, string>;
   compact: boolean;
 }) {
   const { order } = page.custom;
   const canPick = page.custom.presentation.tools.can_pick;
+  const { run, refusal } = useReceiptAction(order.receipt);
   return (
-    <div
-      className={`mt-3 flex flex-wrap gap-2 ${compact ? "" : "phone:gap-[6px]"}`}
-      role="radiogroup"
-      aria-label="Versions"
-    >
-      {order.versions.map((version) => {
-        const on = version.id === order.current_version;
-        return (
-          <button
-            key={version.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            disabled={!canPick && !on}
-            className={`grid cursor-pointer grid-cols-[40px_auto] grid-rows-[auto_auto] items-center gap-x-[8px] rounded-md pt-[5px] pr-[10px] pb-[5px] pl-[5px] text-left [color:inherit] [font:inherit] disabled:cursor-default disabled:opacity-[0.55] ${on ? "[background:color-mix(in_srgb,var(--color-accent)_8%,var(--color-neutral-100))] [border:1.5px_solid_var(--color-accent)]" : "[background:var(--color-neutral-100)] [border:1.5px_solid_var(--color-divider)]"}`}
-            onClick={() =>
-              on ||
-              void act(() =>
-                client.POST("/api/orders/{receipt}/current-version", {
-                  ...orderPath(order.receipt),
-                  body: { version: version.id },
-                }),
-              )
-            }
-          >
-            <img
-              className="h-[40px] w-[40px] rounded-[3px] bg-neutral-200 object-contain [grid-row:span_2]"
-              src={versionFile(order, version, "thumbnail")}
-              alt=""
-            />
-            <span className="text-sm font-semibold">
-              {labels[version.id]}
-              {version.warning && (
-                <WarningIcon
-                  weight="fill"
-                  className={`${WARN_ICON} ml-[4px] align-[-2px]`}
-                  aria-label="Failed a check"
-                />
-              )}
-            </span>
-            <span className="text-xs text-ink-soft">
-              {version.role === "sent" ? "Buyer saw this" : modelName(version.model)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div
+        className={`mt-3 flex flex-wrap gap-2 ${compact ? "" : "phone:gap-[6px]"}`}
+        role="radiogroup"
+        aria-label="Versions"
+      >
+        {order.versions.map((version) => {
+          const on = version.id === order.current_version;
+          return (
+            <button
+              key={version.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={!canPick && !on}
+              className={`grid cursor-pointer grid-cols-[40px_auto] grid-rows-[auto_auto] items-center gap-x-[8px] rounded-md pt-[5px] pr-[10px] pb-[5px] pl-[5px] text-left [color:inherit] [font:inherit] disabled:cursor-default disabled:opacity-[0.55] ${on ? "[background:color-mix(in_srgb,var(--color-accent)_8%,var(--color-neutral-100))] [border:1.5px_solid_var(--color-accent)]" : "[background:var(--color-neutral-100)] [border:1.5px_solid_var(--color-divider)]"}`}
+              onClick={() =>
+                on ||
+                void run(() =>
+                  client.POST("/api/orders/{receipt}/current-version", {
+                    ...orderPath(order.receipt),
+                    body: { version: version.id },
+                  }),
+                )
+              }
+            >
+              <img
+                className="h-[40px] w-[40px] rounded-[3px] bg-neutral-200 object-contain [grid-row:span_2]"
+                src={versionFile(order, version, "thumbnail")}
+                alt=""
+              />
+              <span className="text-sm font-semibold">
+                {labels[version.id]}
+                {version.warning && (
+                  <WarningIcon
+                    weight="fill"
+                    className={`${WARN_ICON} ml-[4px] align-[-2px]`}
+                    aria-label="Failed a check"
+                  />
+                )}
+              </span>
+              <span className="text-xs text-ink-soft">
+                {version.role === "sent" ? "Buyer saw this" : modelName(version.model)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {refusal && <ErrorText>{refusal}</ErrorText>}
+    </>
   );
 }
 
@@ -188,12 +191,10 @@ function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
  * the mockup open their dialogs; the Design editor shows it `compact`, without them. */
 export function DesignStage({
   page,
-  act,
   onTool,
   compact = false,
 }: {
   page: CustomOrderPage;
-  act: OrderActions;
   onTool?: OpenTool;
   compact?: boolean;
 }) {
@@ -267,9 +268,7 @@ export function DesignStage({
           {current.warning}
         </p>
       )}
-      {order.versions.length > 1 && (
-        <VersionStrip page={page} act={act} labels={labels} compact={compact} />
-      )}
+      {order.versions.length > 1 && <VersionStrip page={page} labels={labels} compact={compact} />}
       {open !== null &&
         items[open] &&
         createPortal(
