@@ -117,8 +117,12 @@ def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_moc
 ) -> None:
     _open_images(page)
     issues = page.locator(".issues")
-    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="visible")
-    issues.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="visible")
+    issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(
+        state="visible"
+    )
+    issues.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(
+        state="visible"
+    )
     page.locator(".rtile__face").first.click()
 
     _tile_picker(page, "flat-lay-01 · black").select_option("s1/v2")
@@ -128,11 +132,11 @@ def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_moc
     assert "sample" not in _media(workspace_root)[1]
     _eventually(page, lambda: "s1/v2" in _preview_version(page))
     _eventually(page, lambda: _preview_ink(page) == "red")
-    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="hidden")
+    issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(state="hidden")
 
     _tile_picker(page, "flat-lay-01 · ivory").select_option("s1/v1")
-    page.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="hidden")
-    assert page.get_by_text("Choose a sample for").count() == 0
+    page.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(state="hidden")
+    assert page.get_by_text("choose a sample for").count() == 0
 
 
 def test_the_picker_works_on_a_phone(phone_page, workspace_root: Path) -> None:

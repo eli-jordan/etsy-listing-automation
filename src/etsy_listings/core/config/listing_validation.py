@@ -455,14 +455,14 @@ def _sample_issue(entry: MockupChoice, samples: Mapping[str, SampleFacts]) -> st
     scene = _scene_name(entry)
     choice = entry.sample
     if choice is None:
-        return f"Choose a sample for {scene}"
+        return f"choose a sample for {scene}."
     found = samples.get(choice.id)
     if found is None:
-        return f"Sample {choice.id} was removed: choose another sample for {scene}"
+        return f"sample {choice.id} was removed. Choose another sample for {scene}."
     if choice.proof not in found.proofs:
         return (
-            f"{found.label}'s proof {choice.proof} is gone, made again since: choose a proof "
-            f"for {scene}"
+            f"{found.label}'s proof {choice.proof} is gone, made again since. Choose a proof "
+            f"for {scene}."
         )
     return None
 
@@ -471,8 +471,14 @@ def check_gallery_samples(
     listing: Listing, samples: Mapping[str, SampleFacts] = NO_SAMPLES
 ) -> list[Issue]:
     """A custom listing has no design file, so each mockup photo prints one of its samples'
-    proofs (interactions, *Listing Images*). Its own photos need none."""
-    mockups = [entry for entry in listing.media if isinstance(entry, MockupChoice)]
+    proofs (interactions, *Listing Images*). Its own photos need none. Each issue names its
+    entry's gallery position, since two images may show one template and colour (spec, *When
+    an image can't be made*)."""
+    mockups = [
+        (position, entry)
+        for position, entry in enumerate(listing.media, start=1)
+        if isinstance(entry, MockupChoice)
+    ]
     if not mockups:
         return []
     if not any(facts.proofs for facts in samples.values()):
@@ -490,10 +496,10 @@ def check_gallery_samples(
                 "or use your own photos.",
             )
         ]
-    problems = (_sample_issue(entry, samples) for entry in mockups)
     return [
-        Issue("block", "images", _GALLERY_WHERE, problem)
-        for problem in dict.fromkeys(problem for problem in problems if problem is not None)
+        Issue("block", "images", _GALLERY_WHERE, f"Image {position}: {problem}")
+        for position, entry in mockups
+        if (problem := _sample_issue(entry, samples)) is not None
     ]
 
 

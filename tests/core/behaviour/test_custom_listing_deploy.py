@@ -651,4 +651,4 @@ def test_a_mockup_whose_sample_was_removed_blocks_the_render(workspace_root: Pat
     assert planned is not None
     [render] = [plan for plan in planned.plan.stage_plans if plan.stage == "render"]
     assert render.blocked is not None
-    assert "Sample s1 was removed" in render.blocked
+    assert "Image 1: sample s1 was removed" in render.blocked
