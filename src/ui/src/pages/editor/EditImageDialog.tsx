@@ -29,28 +29,13 @@ import { proofFile } from "./perOrder";
 type Corner = Overlay["corner"];
 type Fit = NonNullable<Overlay["fit"]>;
 
-/** In reading order, so the two-column picker puts each corner where it lands on the image. */
-const CORNERS: { value: Corner; label: string; glyph: string }[] = [
-  { value: "top-left", label: "Top left", glyph: "top-px left-px" },
-  { value: "top-right", label: "Top right", glyph: "top-px right-px" },
-  { value: "bottom-left", label: "Bottom left", glyph: "bottom-px left-px" },
-  { value: "bottom-right", label: "Bottom right", glyph: "bottom-px right-px" },
+/** In reading order, so the 2×2 corner pad puts each corner where it lands on the image. */
+const CORNERS: { value: Corner; label: string }[] = [
+  { value: "top-left", label: "Top left" },
+  { value: "top-right", label: "Top right" },
+  { value: "bottom-left", label: "Bottom left" },
+  { value: "bottom-right", label: "Bottom right" },
 ];
-
-const CORNER_OPTIONS = CORNERS.map(({ value, label, glyph }) => ({
-  value,
-  label: (
-    <>
-      <span
-        aria-hidden="true"
-        className="relative size-[18px] flex-none rounded-[2px] border-[1.5px] border-current opacity-75"
-      >
-        <span className={`absolute h-[8px] w-[7px] bg-current ${glyph}`} />
-      </span>
-      {label}
-    </>
-  ),
-}));
 
 const cornerLabel = (corner: Corner) => CORNERS.find((c) => c.value === corner)?.label ?? corner;
 
@@ -382,7 +367,7 @@ function AddLayer({
   );
 }
 
-/** One Polaroid's settings, written by hand. */
+/** One Polaroid's settings, as inspector rows: a label on the left, its control on the right. */
 function PolaroidForm({
   overlay,
   sources,
@@ -401,73 +386,115 @@ function PolaroidForm({
   const choose = !hasImage(overlay.image) || shown.broken;
   const fit = fitOf(overlay);
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-bold">Image</span>
+    <div className="flex flex-col">
+      <Row label="Image">
         <div
-          className={`flex items-center gap-2 rounded-sm border p-[6px] ${shown.broken ? "border-danger text-danger" : "border-divider"}`}
+          className={`flex min-w-0 items-center gap-2 rounded-sm border p-1 ${shown.broken ? "border-danger text-danger" : "border-divider"}`}
         >
           <Thumb url={shown.url} broken={shown.broken} />
           <span className="min-w-0 flex-1">
-            <strong className="block text-sm truncate">{shown.label}</strong>
-            <span className="block text-2xs text-ink-soft">
-              {shown.broken ? "Removed: choose another image" : shown.source}
+            <span className="block truncate text-sm font-semibold" title={shown.label}>
+              {shown.label}
             </span>
+            {shown.broken && <span className="block text-2xs">Removed: choose another image</span>}
           </span>
           <button
             type="button"
-            className={choose ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"}
+            className={choose ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm"}
             onClick={onPickImage}
           >
             {choose ? "Choose…" : "Change…"}
           </button>
         </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-bold">Caption</span>
-          <input
-            className="input"
-            value={overlay.caption}
-            placeholder="No caption"
-            maxLength={24}
-            onChange={(e) => onChange({ ...overlay, caption: e.target.value })}
-          />
-        </label>
-        <span className="hint">Handwritten under the photo. About 20 characters fit.</span>
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-bold">Corner</span>
-        <Segmented<Corner>
-          label="Corner"
-          className="grid grid-cols-2 [&>:nth-child(3)]:border-l-0 [&>:nth-child(n+3)]:border-t [&>:nth-child(n+3)]:border-t-divider"
-          value={overlay.corner}
-          onChange={(corner) => onChange({ ...overlay, corner })}
-          options={CORNER_OPTIONS}
+      </Row>
+      <Row label="Caption" htmlFor="polaroid-caption">
+        <input
+          id="polaroid-caption"
+          className="input"
+          value={overlay.caption}
+          placeholder="No caption"
+          maxLength={24}
+          title="Handwritten under the photo. About 20 characters fit."
+          onChange={(e) => onChange({ ...overlay, caption: e.target.value })}
         />
-        {sharesCorner && (
-          <span className="hint">
-            Another overlay is already in this corner; they&apos;ll overlap.
-          </span>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-bold">Fit</span>
+      </Row>
+      <Row label="Corner">
+        <div className="flex items-center gap-3">
+          <CornerPad
+            value={overlay.corner}
+            onChange={(corner) => onChange({ ...overlay, corner })}
+          />
+          <span className="text-sm font-semibold">{cornerLabel(overlay.corner)}</span>
+        </div>
+      </Row>
+      {sharesCorner && (
+        <span className="hint pb-2 pl-[84px]">
+          Another overlay is already in this corner; they&apos;ll overlap.
+        </span>
+      )}
+      <Row label="Fit">
         <Segmented<Fit>
           label="Fit"
+          className="w-fit"
           value={fit}
           onChange={(next) => onChange({ ...overlay, fit: next })}
           options={[
-            { value: "fill", label: "Fill" },
-            { value: "whole", label: "Whole" },
+            { value: "fill", label: "Fill", title: "Crops the image to the square window" },
+            { value: "whole", label: "Whole", title: "Shows all of it, on the card colour" },
           ]}
         />
-        <span className="hint">
-          {fit === "fill"
-            ? "Crops the image to the square window."
-            : "Shows all of it, on the card colour."}
-        </span>
-      </div>
+      </Row>
+    </div>
+  );
+}
+
+/** One inspector row: `label` on the left, ruled off from the next row. */
+function Row({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-3 border-b border-divider py-3 last:border-b-0">
+      <label htmlFor={htmlFor} className="text-sm text-ink-soft">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** The corner as a 2×2 pad: a dot in each corner, the chosen one large and filled. */
+function CornerPad({ value, onChange }: { value: Corner; onChange: (corner: Corner) => void }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Corner"
+      className="grid size-[64px] grid-cols-2 grid-rows-2 rounded-[6px] border border-divider bg-bg"
+    >
+      {CORNERS.map((c) => {
+        const on = c.value === value;
+        return (
+          <button
+            key={c.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={c.label}
+            title={c.label}
+            onClick={() => onChange(c.value)}
+            className={`group flex cursor-pointer border-0 bg-transparent p-[6px] ${c.value.startsWith("top") ? "items-start" : "items-end"} ${c.value.endsWith("left") ? "justify-start" : "justify-end"}`}
+          >
+            <span
+              className={`block rounded-full transition-all ${on ? "size-[12px] bg-accent" : "size-[6px] bg-neutral-400 group-hover:size-[9px] group-hover:bg-neutral-500"}`}
+            />
+          </button>
+        );
+      })}
     </div>
   );
 }
