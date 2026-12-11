@@ -29,49 +29,59 @@ import { Count } from "./ui";
 
 type Control = "cancel" | "resume" | "retry";
 
-const MOSAIC: Record<number, string> = {
-  1: "grid-cols-1",
-  2: "grid-cols-2 phone-landscape:grid-cols-2",
-  3: "grid-cols-2 [&>img:first-child]:row-span-2 phone-landscape:grid-cols-3 phone-landscape:[&>img:first-child]:row-span-1",
-  4: "grid-cols-2 phone-landscape:grid-cols-4",
+/** Each card's place in the collage, by how many there are: the batch's first listing in
+ * front and the next two tilted behind it, sized by the hero's height. */
+const FAN: Record<number, string[]> = {
+  1: ["h-[88%] -rotate-2"],
+  2: ["h-[76%] -rotate-6 -mr-6 translate-y-2", "z-10 h-[76%] rotate-4 -ml-6 -translate-y-2"],
+  3: [
+    "h-[66%] -rotate-8 -mr-16 translate-y-3",
+    "z-10 h-[90%]",
+    "h-[66%] rotate-8 -ml-16 translate-y-3",
+  ],
 };
 
 /** A listing's first gallery image (its lead mockup); its bare design until that loads, or
  * when the gallery has no image. */
-function MosaicTile({ row }: { row: BatchRow }) {
+function MosaicPhoto({ row }: { row: BatchRow }) {
   const detail = useData({
     queryKey: ["listing-card", row.name, ""],
     queryFn: () => getListing(row.name),
   }).data;
   const lead = detail?.media.find((entry) => mediaKind(entry) === "image");
   const version = detail?.modified_at ?? detail?.design_content_hash ?? "";
-  return lead && detail ? (
+  return (
     <img
-      className="size-full min-h-0 rounded-[14px] object-cover"
-      src={galleryPicture(detail.name, version, lead)}
-      alt=""
-    />
-  ) : (
-    <img
-      className="size-full min-h-0 object-contain"
-      src={listingDesignPreviewUrl(row.design)}
+      className={`size-full rounded-[12px] ${lead ? "object-cover" : "object-contain"}`}
+      src={
+        lead && detail
+          ? galleryPicture(detail.name, version, lead)
+          : listingDesignPreviewUrl(row.design)
+      }
       alt=""
     />
   );
 }
 
-/** Up to four of the batch's listings by their lead mockups, on a dark ground under the pinned
- * Back and ⋯. */
+/** Up to three of the batch's listings by their lead mockups, fanned out on the page's own
+ * ground under the pinned Back and ⋯. */
 function Mosaic({ rows }: { rows: BatchRow[] }) {
-  const open = rows.filter(isOpen).slice(0, 4);
+  const open = rows.filter(isOpen).slice(0, 3);
   if (open.length === 0) return null;
+  const fanned = open.length === 3 ? [open[1], open[0], open[2]] : open;
+  const places = FAN[open.length] ?? [];
   return (
-    <div
-      className={`grid h-full min-h-0 auto-rows-fr gap-[6px] px-[18px] pt-[calc(64px+env(safe-area-inset-top,0px))] pb-10 ${MOSAIC[open.length] ?? ""}`}
-    >
-      {open.map((row) => (
-        <MosaicTile key={row.id} row={row} />
-      ))}
+    <div className="flex h-full min-h-0 items-center justify-center px-4 pt-[calc(64px+env(safe-area-inset-top,0px))] pb-11">
+      {fanned.map((row, index) =>
+        row ? (
+          <div
+            key={row.id}
+            className={`relative aspect-square flex-none rounded-[16px] bg-white p-[5px] shadow-[0_10px_28px_rgb(32_30_29/18%),0_1px_3px_rgb(32_30_29/12%)] ${places[index] ?? ""}`}
+          >
+            <MosaicPhoto row={row} />
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }
@@ -342,7 +352,7 @@ export function BatchGlass(props: BatchGlassProps) {
     onDelete: setDeleting,
   };
   return (
-    <GlassDetail hero={<Mosaic rows={batch.rows} />} heroClassName="bg-[#1d1d1f]">
+    <GlassDetail hero={<Mosaic rows={batch.rows} />}>
       <HeadMore title={batch.label}>
         <BatchLinks
           batch={batch}
