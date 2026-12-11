@@ -3343,66 +3343,11 @@ button.chip--on:hover:not(:disabled) {
   overflow-y: auto;
 }
 
-.image-picker__group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.image-picker__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: var(--space-2);
-}
-
 .image-picker__upload {
   width: 96px;
   height: 96px;
   border-radius: var(--radius-sm);
   object-fit: cover;
-}
-
-.image-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 4px;
-  border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.image-choice:hover {
-  background: var(--color-neutral-100);
-}
-
-.image-choice--on {
-  border-color: var(--color-accent);
-  background: var(--color-accent-100);
-}
-
-.image-choice__face {
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--color-neutral-200);
-}
-
-.image-choice__face img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.image-choice__label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .modal-dialog.upload-clash {

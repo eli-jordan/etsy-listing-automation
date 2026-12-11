@@ -53,15 +53,13 @@ export function ImagePicker({
       <button
         key={key}
         type="button"
-        className={on ? "image-choice image-choice--on" : "image-choice"}
+        className={on ? "edit-image__proof edit-image__proof--on" : "edit-image__proof"}
         aria-pressed={on}
         aria-label={name}
         onClick={() => setChosen(image)}
       >
-        <span className="image-choice__face">
-          {picture.url && <img src={picture.url} alt="" />}
-        </span>
-        <span className="image-choice__label">{picture.label}</span>
+        {picture.url && <img src={picture.url} alt="" />}
+        <span className="max-w-full truncate">{picture.label}</span>
         {sub && <span className="text-2xs text-ink-soft">{sub}</span>}
       </button>
     );
@@ -70,9 +68,9 @@ export function ImagePicker({
     (f) => f.kind === "image" && f.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
   const group = (label: string, shown: MediaFileSummary[]) => (
-    <div className="image-picker__group">
+    <div className="flex flex-col gap-1">
       <span className="eyebrow">{label}</span>
-      <div className="image-picker__grid">
+      <div className="flex flex-wrap gap-2">
         {shown.map((f) => choice({ ref: f.ref }, f.ref, f.name))}
       </div>
     </div>
@@ -93,7 +91,7 @@ export function ImagePicker({
             <p className="hint m-0">
               A sample&apos;s photo follows the sample: replace the photo and this image updates.
             </p>
-            <div className="image-picker__grid">
+            <div className="flex flex-wrap gap-2">
               {samples
                 .filter((s) => sources.photo(s))
                 .map((s) => choice({ sample_photo: s.id }, s.id, s.label, s.id))}
@@ -104,9 +102,9 @@ export function ImagePicker({
           samples
             .filter((s) => s.proofs.length > 0)
             .map((s) => (
-              <div key={s.id} className="image-picker__group">
+              <div key={s.id} className="flex flex-col gap-1">
                 <span className="eyebrow">{s.label}</span>
-                <div className="image-picker__grid">
+                <div className="flex flex-wrap gap-2">
                   {s.proofs.map((p, k) =>
                     choice(
                       { sample_proof: { id: s.id, proof: p.id } },
