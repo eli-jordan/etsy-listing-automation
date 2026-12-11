@@ -88,17 +88,9 @@ def test_marigold_swatches_sample_the_template_geometry(workspace_root):
 def test_a_stock_listing_keeps_its_scene_keys_and_input_hash(workspace_root):
     """P4 (plan): giving each entry its own image must not re-render a stock listing. A stock
     listing ignores a ``sample`` its entries kept from being custom, so neither the keys nor
-    ``input_hash`` move; the literals are ``main``'s for this listing."""
+    ``input_hash`` move; the literal is ``main``'s for this listing."""
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
-    ListingDocuments(workspace).edit(
-        FIXTURE_LISTING,
-        lambda document: {
-            **document,
-            "media": [
-                {**entry, "sample": {"id": "s1", "proof": "v1"}} for entry in document["media"]
-            ],
-        },
-    )
+    _keep_a_sample(workspace)
     stage = RenderStage()
     desired = stage.desired(a_context(workspace_root), FIXTURE_LISTING, None)
 
@@ -108,13 +100,33 @@ def test_a_stock_listing_keeps_its_scene_keys_and_input_hash(workspace_root):
     )
 
 
-def test_a_photo_warp_stock_listing_keeps_its_scene_keys(workspace_root):
-    """P4, for the fixture listing's ``colour-matrix`` scenes."""
-    desired = RenderStage().desired(a_context(workspace_root), FIXTURE_LISTING, None)
+def test_a_photo_warp_stock_listing_keeps_its_scene_keys_and_input_hash(workspace_root):
+    """P4, for the fixture listing's ``colour-matrix`` scenes. Its ``input_hash`` includes the
+    checked-out ``template.yaml`` bytes (see the module docstring), so it is compared with the
+    same listing's hash before the entries kept a sample rather than pinned."""
+    ctx = a_context(workspace_root)
+    stage = RenderStage()
+    before = stage.review_hash(stage.desired(ctx, FIXTURE_LISTING, None))
+    _keep_a_sample(ctx.workspace)
+
+    desired = stage.desired(ctx, FIXTURE_LISTING, None)
 
     assert desired.scenes == (
         "flat-lay-01/black",
         "flat-lay-01/blue-jean",
         "flat-lay-01/ivory",
         "flat-lay-01/moss",
+    )
+    assert stage.review_hash(desired) == before
+
+
+def _keep_a_sample(workspace) -> None:
+    ListingDocuments(workspace).edit(
+        FIXTURE_LISTING,
+        lambda document: {
+            **document,
+            "media": [
+                {**entry, "sample": {"id": "s1", "proof": "v1"}} for entry in document["media"]
+            ],
+        },
     )

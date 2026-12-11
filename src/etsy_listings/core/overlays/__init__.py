@@ -1,10 +1,10 @@
-"""Overlays: what is drawn on top of a listing's mockup (spec, *Overlays*). Exposes the model,
-:func:`apply_overlays` and :data:`OVERLAY_REVISION`; what each type looks like stays in its own
-module."""
+"""Draws overlays, what sits on top of a listing's mockup (spec, *Overlays*)."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import ExitStack
+from pathlib import Path
 from typing import Final
 
 from PIL import Image
@@ -30,10 +30,20 @@ def apply_overlays(
     return drawn
 
 
+def draw_overlay_files(
+    scene: Image.Image, overlays: Sequence[Overlay], files: Sequence[Path]
+) -> Image.Image:
+    """:func:`apply_overlays` with each overlay's picture read from ``files[i]``."""
+    with ExitStack() as opened:
+        images = [opened.enter_context(Image.open(path)) for path in files]
+        return apply_overlays(scene, overlays, images)
+
+
 __all__ = [
     "OVERLAY_REVISION",
     "Overlay",
     "OverlayImage",
     "Polaroid",
     "apply_overlays",
+    "draw_overlay_files",
 ]

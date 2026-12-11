@@ -39,7 +39,7 @@ TILT: Final[dict[Corner, float]] = {
 
 @cache
 def _font_bytes() -> bytes:
-    """Gochi Hand, bundled: a system font would break byte-identical renders (P6)."""
+    """Gochi Hand, bundled: a system font would make renders differ between machines."""
     return (files(__package__) / "fonts" / "GochiHand-Regular.ttf").read_bytes()
 
 

@@ -1,6 +1,5 @@
 """An overlay as ``listing.yaml`` holds it (spec, *Overlays*): something drawn on top of a
-mockup, never naming a template. One type so far; more join :data:`Overlay`'s union. Drawn by
-:mod:`etsy_listings.core.overlays`, which re-exports it."""
+gallery entry's mockup, never naming a template."""
 
 from __future__ import annotations
 
@@ -39,10 +38,6 @@ class OverlayImage(BaseModel):
                 "an overlay image names exactly one of sample_photo, sample_proof or ref"
             )
         return self
-
-    @property
-    def from_sample(self) -> bool:
-        return self.ref is None
 
 
 class Polaroid(BaseModel):

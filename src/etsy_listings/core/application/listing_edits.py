@@ -7,7 +7,6 @@ from pydantic import ValidationError
 
 from etsy_listings.core.application.refusals import InvalidListing
 from etsy_listings.core.batches import BatchStore
-from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -23,12 +22,10 @@ def edit_listing(
 
     def merge(raw: Document) -> Document:
         before.update(raw)
-        merged = _merge(raw, patch)
-        Listing.model_validate(merged, context={"currency": workspace.defaults.etsy.currency})
-        return merged
+        return _merge(raw, patch)
 
     try:
-        merged = ListingDocuments(workspace).edit(name, merge)
+        merged = ListingDocuments(workspace).edit(name, merge, validate=True)
     except ValidationError as exc:
         return InvalidListing.of(exc)
     assert merged is not None

@@ -1,6 +1,7 @@
-from collections.abc import Callable, Iterator, Mapping
+import io
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Literal, Protocol
 
@@ -22,7 +23,10 @@ from etsy_listings.core.application.preparation.draft_rules import (
     prepared_renderer,
 )
 from etsy_listings.core.application.preparation.previews import editor_preview
+from etsy_listings.core.engine.lock import hash_file
+from etsy_listings.core.engine.stages.render import overlay_hash
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.overlays import Overlay, draw_overlay_files
 from etsy_listings.core.preparation.artifacts import ArtifactError, Artifacts, PreparationInputs
 from etsy_listings.core.preparation.position_fits import (
     FitRequest,
@@ -494,3 +498,25 @@ def _layers(sources: list[tuple[Path, str | None]]) -> list[PreparedLayer]:
         artwork, digest = decoded[path]
         layers.append(PreparedLayer(artwork, placement, digest))
     return layers
+
+
+def overlaid_scene(
+    picture: ScenePicture,
+    overlays: Sequence[Overlay],
+    files: Sequence[Path],
+    cache: Callable[[str, Callable[[], bytes]], bytes],
+) -> ScenePicture:
+    """``picture`` with a gallery entry's overlays drawn on it as the render stage draws them,
+    each from ``files[i]``. A full picture is encoded once through ``cache`` under
+    :func:`overlay_hash` of its identity, so its ETag changes with any overlay, photo or proof."""
+    if not overlays:
+        return picture
+    if isinstance(picture, SceneFrame):
+        return replace(picture, image=draw_overlay_files(picture.image, overlays, files))
+    identity = overlay_hash(picture.render_identity, overlays, [hash_file(path) for path in files])
+
+    def encode() -> bytes:
+        with Image.open(io.BytesIO(picture.png)) as scene:
+            return encode_png(draw_overlay_files(scene, overlays, files))
+
+    return replace(picture, png=cache(identity, encode), render_identity=identity)

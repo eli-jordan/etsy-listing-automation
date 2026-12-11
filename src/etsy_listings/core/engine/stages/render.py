@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
+from etsy_listings.core.config.media import SceneId, entry_scene
 from etsy_listings.core.config.overlays import Overlay
 from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
@@ -42,8 +44,8 @@ from etsy_listings.core.engine.stages.gates import (
     resolved_design,
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
-from etsy_listings.core.overlays import OVERLAY_REVISION, apply_overlays
-from etsy_listings.core.overlays.images import resolve_overlay_image
+from etsy_listings.core.overlays import OVERLAY_REVISION, draw_overlay_files
+from etsy_listings.core.overlays.images import resolve_overlay_images
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest, write_atomic
@@ -154,7 +156,7 @@ SceneRender = PhotoWarpRender | PreparedRender
 
 @dataclass(frozen=True)
 class SceneWork:
-    key: str  # _scene_key
+    key: str
     template: str
     colour: str | None
     kind: str
@@ -383,21 +385,9 @@ class RenderLive:
     ``applied``."""
 
 
-SceneId = tuple[str, str | None, SampleChoice | None]
-"""``(template, colour, sample)``: what one gallery scene draws. Entries that agree on it share
-one render (spec, *Each gallery entry is its own image*)."""
-
-
-def _entry_scene(listing_cfg: Listing, entry: TemplateMediaEntry) -> SceneId:
-    """A stock listing ignores a ``sample`` its entries kept, so its scenes stay as they were
-    (P4)."""
-    sample = entry.sample if listing_cfg.kind == "custom" else None
-    return entry.template, entry.colour, sample
-
-
 def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -> str:
-    """``template/colour``, or ``template`` with no colour, as before samples were part of a
-    scene, so stock lockfiles keep their keys (P4). A sample adds ``/<id>-<proof>``, with
+    """``template/colour``, or ``template`` with no colour: the key every stock lockfile holds,
+    which must not move or the listing re-renders. A sample adds ``/<id>-<proof>``, with
     ``scene`` standing in for no colour as in ``render_file``, so every key splits into
     ``render_file``'s arguments."""
     if sample is None:
@@ -405,7 +395,8 @@ def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -
     return f"{template}/{colour or 'scene'}/{sample.id}-{sample.proof}"
 
 
-_OVERLAID = "+"
+_OVERLAID = re.compile(r"\+([0-9a-f]{12})$")
+"""An overlay key's suffix; only the suffix, since template and colour names may hold ``+``."""
 
 
 def _overlay_key(scene: str, overlays: Sequence[Overlay]) -> str:
@@ -414,19 +405,21 @@ def _overlay_key(scene: str, overlays: Sequence[Overlay]) -> str:
     caption or corner is a new file, a new photo rewrites this one (``work_hash`` says
     stale)."""
     written = canonical_hash({"scene": scene, "overlays": _overlays_json(overlays)})
-    return f"{scene}{_OVERLAID}{_hash_token(written)[:12]}"
+    return f"{scene}+{_hash_token(written)[:12]}"
 
 
 def _render_path(workspace: Workspace, listing: str, key: str) -> Path:
-    scene, _, overlays = key.partition(_OVERLAID)
+    suffix = _OVERLAID.search(key)
+    scene = key[: suffix.start()] if suffix else key
+    overlays = suffix[1] if suffix else None
     template, *rest = scene.split("/")
     colour = rest[0] if rest else None
     sample = rest[1] if len(rest) > 1 else None
-    return workspace.render_file(listing, template, colour, sample, overlays or None)
+    return workspace.render_file(listing, template, colour, sample, overlays)
 
 
 def _entry_key(listing_cfg: Listing, entry: TemplateMediaEntry) -> str:
-    scene = _scene_key(*_entry_scene(listing_cfg, entry))
+    scene = _scene_key(*entry_scene(entry, listing_cfg.kind))
     return _overlay_key(scene, entry.overlays) if entry.overlays else scene
 
 
@@ -470,7 +463,6 @@ class _SceneRef:
     boxes: LayerBoxes
     """The listing's saved position for this template (ADR-0058); empty
     renders the template's own boxes."""
-    sample: SampleChoice | None = None
 
 
 def _resolve_layers(ref: _SceneRef, design_for: DesignFor) -> list[ResolvedLayer] | Blocked:
@@ -529,9 +521,9 @@ def _resolve_scene(
     listing: str,
     design_for: DesignFor,
     ref: _SceneRef,
+    key: str,
 ) -> SceneWork | Blocked:
     template_name, colour = ref.template_name, ref.colour
-    key = _scene_key(template_name, colour, ref.sample)
     kind = ref.template_cfg.kind
     blocked = check_scene_colour(template_name, kind, colour)
     if blocked is not None:
@@ -566,7 +558,7 @@ def _referenced_scenes(listing_cfg: Listing) -> list[SceneId]:
     referenced: dict[SceneId, None] = {}
     for entry in listing_cfg.media:
         if isinstance(entry, TemplateMediaEntry):
-            referenced.setdefault(_entry_scene(listing_cfg, entry), None)
+            referenced.setdefault(entry_scene(entry, listing_cfg.kind), None)
     return list(referenced)
 
 
@@ -697,17 +689,18 @@ def _resolve_scenes(
     base_hash: dict[str, str] = {}
     works: list[SceneWork] = []
     for template_name, colour, sample in _referenced_scenes(listing_cfg):
+        key = _scene_key(template_name, colour, sample)
         work = _resolve_scene(
             workspace=workspace,
             listing=listing,
-            design_for=designs(_scene_key(template_name, colour, sample), sample),
+            design_for=designs(key, sample),
             ref=_SceneRef(
                 template_name,
                 templates.configs[template_name],
                 colour,
                 layer_boxes(listing_cfg.template_positions, template_name),
-                sample,
             ),
+            key=key,
         )
         if isinstance(work, Blocked):
             return work
@@ -731,40 +724,23 @@ def _resolve_overlays(
         key = _entry_key(listing_cfg, entry)
         if key in found:
             continue
-        scene = scenes[_scene_key(*_entry_scene(listing_cfg, entry))]
-        images = _overlay_images(workspace, listing, listing_cfg, entry.overlays)
-        if isinstance(images, Blocked):
-            return Blocked(f"{scene.key}: {images.message}")
+        scene = scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))]
+        files = resolve_overlay_images(workspace, listing, listing_cfg, entry.overlays)
+        if isinstance(files, Blocked):
+            return Blocked(f"{scene.key}: {files.message}")
         found[key] = OverlayWork(
             key=key,
             scene=scene,
             overlays=tuple(entry.overlays),
-            images=images,
+            images=tuple((path, hash_file(path)) for path in files),
             output=_render_path(workspace, listing, key),
         )
     return list(found.values())
 
 
-def _overlay_images(
-    workspace: Workspace, listing: str, listing_cfg: Listing, overlays: Sequence[Overlay]
-) -> tuple[tuple[Path, str], ...] | Blocked:
-    images = []
-    for overlay in overlays:
-        path = resolve_overlay_image(workspace, listing, listing_cfg, overlay.image)
-        if isinstance(path, Blocked):
-            return path
-        images.append((path, hash_file(path)))
-    return tuple(images)
-
-
 def _draw_overlays(work: OverlayWork, base: Path, target: Path) -> None:
-    pictures = [Image.open(path) for path, _ in work.images]
-    try:
-        with Image.open(base) as scene:
-            drawn = apply_overlays(scene, work.overlays, pictures)
-    finally:
-        for picture in pictures:
-            picture.close()
+    with Image.open(base) as scene:
+        drawn = draw_overlay_files(scene, work.overlays, [path for path, _ in work.images])
     write_atomic(target, encode_png(drawn))
 
 
@@ -1191,8 +1167,8 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
 
     @staticmethod
     def _input_hash(desired: RenderDesired) -> str:
-        """Overlays enter only when there are some, so a listing without them keeps the hash it
-        had before they existed."""
+        """Overlays enter only when there are some, so a listing without them hashes as its
+        scenes alone."""
         payload: dict[str, object]
         if any(isinstance(work.render, PreparedRender) for work in desired.works):
             payload = {"scenes": {work.key: scene_hash(desired, work) for work in desired.works}}

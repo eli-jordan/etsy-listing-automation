@@ -13,6 +13,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.overlays import Overlay
 from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.slug import allocate, slugify
@@ -62,6 +63,18 @@ class TemplateMediaEntry(MockupChoice):
     """What is drawn on this mockup, in paint order (spec, *Overlays*)."""
 
 
+SceneId = tuple[str, str | None, SampleChoice | None]
+"""``(template, colour, sample)``: what one mockup scene draws. Entries that agree on it share
+one render (spec, *Each gallery entry is its own image*)."""
+
+
+def entry_scene(entry: TemplateMediaEntry, kind: ListingKind) -> SceneId:
+    """A stock listing prints its design whatever ``sample`` its entries kept, so the sample
+    is no part of its scenes."""
+    sample = entry.sample if kind == "custom" else None
+    return entry.template, entry.colour, sample
+
+
 class FileMediaEntry(BaseModel):
     """A file ref with an explicit id, the object form of a bare string."""
 
@@ -89,11 +102,11 @@ MediaEntry = Annotated[
 ``./`` for the listing's own directory), bare or with an id. Told apart by shape,
 so a mockup missing its id is refused as a mockup, in one error."""
 
-TemplateMedia = MockupChoice | str
+ListingTemplateMedia = MockupChoice | str
 """A listing template's ``media:``: no ids."""
 
 
-def entry_ref(entry: MediaEntry | TemplateMedia) -> str | None:
+def entry_ref(entry: MediaEntry | ListingTemplateMedia) -> str | None:
     """A file entry's path; ``None`` for a mockup."""
     if isinstance(entry, str):
         return entry
@@ -102,8 +115,7 @@ def entry_ref(entry: MediaEntry | TemplateMedia) -> str | None:
 
 def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
     """The only place an entry id is made: ``template-colour`` slugified, then
-    ``-2``, ``-3`` and so on past the ``taken`` ids. It takes ids, not entries,
-    because it serves the raw document (``ListingDocuments``)."""
+    ``-2``, ``-3`` and so on past the ``taken`` ids."""
     base = slugify(template if colour is None else f"{template}-{colour}")
     return allocate(base, taken)
 
@@ -116,7 +128,7 @@ class UnknownMediaTypeError(ValueError):
         )
 
 
-def media_kind(entry: MediaEntry | TemplateMedia) -> MediaKind:
+def media_kind(entry: MediaEntry | ListingTemplateMedia) -> MediaKind:
     ref = entry_ref(entry)
     if ref is None:
         return "image"

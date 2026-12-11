@@ -84,7 +84,7 @@ class ListingRunView(BaseModel):
     checking_stage: str | None = None
     stage_runtime: dict[str, StageRuntime] = Field(default_factory=dict)
     previews_rendered: tuple[str, ...] = ()
-    """``template|colour`` of each scene a ``preview_rendered`` event named."""
+    """The render snapshot row (``scene``) of each preview a ``preview_rendered`` event named."""
 
     @computed_field  # type: ignore[prop-decorator]  # -- pydantic's documented computed_field form
     @property
@@ -223,7 +223,7 @@ def _listing_failed(view: ListingRunView, event: ListingFailedEvent) -> ListingR
 
 
 def _preview(view: ListingRunView, event: PreviewRenderedEvent) -> ListingRunView:
-    key = f"{event.template}|{event.colour or ''}"
+    key = event.scene
     if key in view.previews_rendered:
         return view
     return view.model_copy(update={"previews_rendered": (*view.previews_rendered, key)})
