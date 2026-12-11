@@ -1,5 +1,6 @@
-"""A Polaroid in each corner of a synthetic 2048 px scene, pinned byte for byte: the font is
-bundled and Pillow is pinned so Windows and ubuntu CI encode the same file (plan, P6)."""
+"""A Polaroid in each corner of a synthetic 2048 px scene, pinned pixel for pixel on Windows
+and ubuntu: the font is bundled, its layout engine named and Pillow pinned. Decoded pixels are
+compared, as the other render goldens do, since each platform's zlib may encode them apart."""
 
 from __future__ import annotations
 
@@ -35,14 +36,17 @@ def test_a_polaroid_in_each_corner_matches_its_golden(corner: str, *, update_gol
         }
     )
     with Image.open(PET_PHOTO) as photo:
-        actual = encode_png(apply_overlays(_scene(), [overlay], [photo]))
+        actual = apply_overlays(_scene(), [overlay], [photo]).convert("RGB")
 
     golden = GOLDENS / f"polaroid-{corner}.png"
     if update_goldens or not golden.is_file():
-        golden.write_bytes(actual)
+        golden.write_bytes(encode_png(actual))
         if not update_goldens:
             pytest.fail(f"no golden at {golden} -- wrote one. Review it, then re-run.")
         return
-    assert actual == golden.read_bytes(), (
-        f"{golden.name} changed. Run with --update-goldens and review the picture."
+    with Image.open(golden) as expected:
+        differ = np.asarray(actual) != np.asarray(expected.convert("RGB"))
+    changed = int(differ.any(axis=-1).sum())
+    assert not changed, (
+        f"{golden.name}: {changed} pixels changed. Run with --update-goldens and review it."
     )
