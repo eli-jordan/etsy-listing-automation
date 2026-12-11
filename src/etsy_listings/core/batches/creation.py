@@ -9,7 +9,6 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from etsy_listings.core.batches.naming import allocate
 from etsy_listings.core.batches.records import (
     Batch,
     BatchRow,
@@ -20,6 +19,7 @@ from etsy_listings.core.batches.records import (
 from etsy_listings.core.batches.staging import review, taken_for, workspace_names
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing_template import ListingTemplate
+from etsy_listings.core.config.slug import allocate
 from etsy_listings.core.errors import ConflictError, UserFacingError
 from etsy_listings.core.listing_templates import FrozenListingTemplate
 from etsy_listings.core.workspace import layout
