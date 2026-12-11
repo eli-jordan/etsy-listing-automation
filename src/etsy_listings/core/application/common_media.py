@@ -1,5 +1,5 @@
-"""Upload new in the Polaroid's image picker (technical design, *Uploads to common-media*): a
-picture saved to ``common-media/``, where every listing can use it."""
+"""Upload new in the Polaroid's image picker: a picture saved to ``common-media/``, where
+every listing can use it."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from etsy_listings.core.application.listing_designs import checked_image_upload
 from etsy_listings.core.config.errors import ConfigLoadError
-from etsy_listings.core.config.media import IMAGE_EXTENSIONS, TemplateMediaEntry, entry_ref
+from etsy_listings.core.config.media import TemplateMediaEntry, entry_ref
 from etsy_listings.core.config.slug import allocate
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -33,7 +33,7 @@ def save_common_media(
     """The saved file. The same picture under its own name is no clash."""
     stem, kind = checked_image_upload(filename, payload)
     suffix = Path(filename).suffix.lower()
-    if suffix not in IMAGE_EXTENSIONS or _FORMATS[suffix] != kind:
+    if _FORMATS.get(suffix) != kind:
         raise RefusedError(f"{filename} is not a PNG or JPEG picture named for what it is")
     destination = workspace.common_media_dir() / filename
     if destination.is_file() and not overwrite and destination.read_bytes() != payload:

@@ -8,6 +8,7 @@ from typing import Any
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from etsy_listings.core.application.common_media import CommonMediaClashError
 from etsy_listings.core.application.refusals import (
     DocumentRevisionConflictError,
     InvalidDocumentEditError,
@@ -106,6 +107,14 @@ def run_conflict(active_run: str, detail: str) -> JSONResponse:
     """The ``409`` naming the run to reattach to."""
     conflict = RunConflict(detail=detail, active_run=active_run)
     return JSONResponse(status_code=409, content=conflict.model_dump())
+
+
+def upload_clash(clash: CommonMediaClashError) -> JSONResponse:
+    """The ``409`` naming the free name and how many listings show the taken one."""
+    body = UploadClash(
+        detail=str(clash), name=clash.name, suggestion=clash.suggestion, used_by=clash.used_by
+    )
+    return JSONResponse(status_code=409, content=body.model_dump())
 
 
 def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:

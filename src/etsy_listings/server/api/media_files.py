@@ -10,7 +10,7 @@ from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import UploadClash, refusals
+from etsy_listings.server.api.refusal_status import UploadClash, refusals, upload_clash
 from etsy_listings.server.api.schemas import MediaFileSummary
 
 router = APIRouter(tags=["media-files"])
@@ -49,10 +49,7 @@ async def upload_common_media(
             workspace, file.filename or "", await file.read(), overwrite=overwrite
         )
     except CommonMediaClashError as clash:
-        body = UploadClash(
-            detail=str(clash), name=clash.name, suggestion=clash.suggestion, used_by=clash.used_by
-        )
-        return JSONResponse(status_code=409, content=body.model_dump())
+        return upload_clash(clash)
     return _summary(workspace, workspace.common_media_dir(), path, local=False)
 
 
