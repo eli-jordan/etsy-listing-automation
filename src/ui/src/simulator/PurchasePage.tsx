@@ -1,6 +1,7 @@
 // The fake checkout: one of the workspace's deployed listings, custom or stock, a variant, a
 // custom listing's own questions, and a note to the seller.
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { Segmented } from "../components/ui/Segmented";
 import { errorMessage } from "../errors";
 import { useData } from "../shell/query";
 import { getListings, purchase, type Listing, type Question } from "./api";
@@ -36,10 +37,25 @@ export function PurchasePage({ say }: { say: Say }) {
   );
 }
 
+type Kind = "custom" | "stock";
+
+const KINDS: { value: Kind; name: string }[] = [
+  { value: "custom", name: "Custom" },
+  { value: "stock", name: "Regular" },
+];
+
+function ofKind(listings: Listing[], kind: Kind): Listing[] {
+  return listings.filter((l) => l.custom === (kind === "custom"));
+}
+
 function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
-  const [name, setName] = useState(listings[0]?.name ?? "");
-  const listing = listings.find((l) => l.name === name) ?? listings[0];
-  const colours = useMemo(() => [...new Set(listing?.variants.map((v) => v.colour))], [listing]);
+  const [kind, setKind] = useState<Kind>(
+    ofKind(listings, "custom").length > 0 ? "custom" : "stock",
+  );
+  const choices = ofKind(listings, kind);
+  const [name, setName] = useState(choices[0]?.name ?? "");
+  const listing = choices.find((l) => l.name === name) ?? choices[0];
+  const colours = [...new Set(listing?.variants.map((v) => v.colour))];
   const [buyer, setBuyer] = useState("Maya R.");
   const [country, setCountry] = useState<"GB" | "US">("GB");
   const [colour, setColour] = useState(colours[0] ?? "");
@@ -60,6 +76,10 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
     const first = chosen?.variants[0];
     setColour(first?.colour ?? "");
     setSize(first?.size ?? "");
+  };
+  const pickKind = (next: Kind) => {
+    setKind(next);
+    pickListing(ofKind(listings, next)[0]?.name ?? "");
   };
   const pickColour = (next: string) => {
     setColour(next);
@@ -126,22 +146,37 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
       <fieldset className="card sim-fields">
         <legend>What they bought</legend>
         <div className="field sim-span">
-          <label htmlFor="sim-listing">Listing</label>
+          <span>Kind of listing</span>
+          <Segmented
+            label="Kind of listing"
+            value={kind}
+            onChange={pickKind}
+            options={KINDS.map(({ value, name }) => {
+              const count = ofKind(listings, value).length;
+              return count > 0
+                ? { value, label: `${name} (${count})` }
+                : {
+                    value,
+                    label: name,
+                    disabled: true,
+                    title: `No ${name.toLowerCase()} listing is deployed`,
+                  };
+            })}
+          />
+        </div>
+        <div className="field sim-span">
+          <label htmlFor="sim-listing">
+            {kind === "custom" ? "Custom listing" : "Regular listing"}
+          </label>
           <select
             id="sim-listing"
             value={listing.name}
             onChange={(e) => pickListing(e.target.value)}
           >
-            {(["Custom", "Stock"] as const).map((kind) => (
-              <optgroup key={kind} label={kind}>
-                {listings
-                  .filter((l) => l.custom === (kind === "Custom"))
-                  .map((l) => (
-                    <option key={l.name} value={l.name}>
-                      {l.title}
-                    </option>
-                  ))}
-              </optgroup>
+            {choices.map((l) => (
+              <option key={l.name} value={l.name}>
+                {l.title}
+              </option>
             ))}
           </select>
         </div>
