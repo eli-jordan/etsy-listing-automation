@@ -5,10 +5,13 @@ Serving them is `test_files_api.py`'s. Real files on disk, no network, no fakes.
 from __future__ import annotations
 
 import shutil
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
+from PIL import Image
 
 VIDEOS = Path(__file__).parents[2] / "fixtures" / "video"
 CLIP = VIDEOS / "valid-3s-512.mp4"
@@ -100,3 +103,93 @@ class TestListingMediaFiles:
 
     def test_an_unknown_listing_404s(self, client: TestClient) -> None:
         assert client.get("/api/listings/no-such-listing/media-files").status_code == 404
+
+
+def _png(colour: str = "magenta") -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (8, 8), colour).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _upload(client: TestClient, name: str, payload: bytes, **params: str) -> Response:
+    return client.post(
+        "/api/common-media", params=params, files={"file": (name, payload, "image/png")}
+    )
+
+
+class TestUploadCommonMedia:
+    """Upload new in the Polaroid's image picker (technical design, *Uploads to
+    common-media*): the file lands in ``common-media/`` so any listing can use it."""
+
+    def test_saves_a_new_name_and_answers_its_ref(self, client: TestClient, shared: Path) -> None:
+        response = _upload(client, "bear.png", _png())
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "name": "bear.png",
+            "file": "common-media/bear.png",
+            "ref": "common-media/bear.png",
+            "kind": "image",
+        }
+        assert (shared / "bear.png").read_bytes() == _png()
+
+    def test_a_taken_name_answers_409_with_a_free_name_and_the_listings_using_it(
+        self, client: TestClient, shared: Path, workspace_root: Path, listing: Path
+    ) -> None:
+        """``used_by`` counts listings, not references: take-a-hike shows the file both
+        as a gallery file and on a Polaroid, and its copy shows it on a Polaroid."""
+        (shared / "bear.png").write_bytes(_png("blue"))
+        (shared / "bear-2.png").write_bytes(_png("green"))
+        document = (listing / "listing.yaml").read_text(encoding="utf-8")
+        polaroid = (
+            "  - id: flat-lay-01-black-2\n    template: flat-lay-01\n    colour: black\n"
+            "    overlays: [{type: polaroid, image: {ref: common-media/bear.png}}]\n"
+        )
+        (listing / "listing.yaml").write_text(
+            f"{document}{polaroid}  - common-media/bear.png\n", encoding="utf-8"
+        )
+        copy = workspace_root / "listings" / "take-a-hike-too"
+        copy.mkdir()
+        (copy / "listing.yaml").write_text(f"{document}{polaroid}", encoding="utf-8")
+
+        response = _upload(client, "bear.png", _png())
+
+        assert response.status_code == 409
+        assert response.json() == {
+            "detail": "common-media/ already has an image named bear.png.",
+            "name": "bear.png",
+            "suggestion": "bear-3.png",
+            "used_by": 2,
+        }
+        assert (shared / "bear.png").read_bytes() == _png("blue")
+
+    def test_the_same_picture_again_is_no_clash(self, client: TestClient, shared: Path) -> None:
+        (shared / "bear.png").write_bytes(_png())
+
+        assert _upload(client, "bear.png", _png()).status_code == 200
+
+    def test_overwrite_replaces_the_file(self, client: TestClient, shared: Path) -> None:
+        (shared / "bear.png").write_bytes(_png("blue"))
+
+        response = _upload(client, "bear.png", _png(), overwrite="true")
+
+        assert response.status_code == 200
+        assert (shared / "bear.png").read_bytes() == _png()
+
+    @pytest.mark.parametrize(
+        ("name", "payload"),
+        [
+            ("intro.mp4", CLIP.read_bytes()),
+            ("bear.gif", b"GIF89a"),
+            ("bear.png", b"not a picture"),
+            ("../bear.png", _png()),
+        ],
+        ids=["video", "gif", "unreadable", "path"],
+    )
+    def test_refuses_anything_but_a_png_or_jpeg_picture(
+        self, client: TestClient, shared: Path, name: str, payload: bytes
+    ) -> None:
+        response = _upload(client, name, payload)
+
+        assert response.status_code == 422
+        assert list(shared.iterdir()) == []
