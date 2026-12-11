@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.engine.change import Action, Verdict

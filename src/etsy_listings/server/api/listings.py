@@ -65,7 +65,7 @@ from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.status import deploy_change

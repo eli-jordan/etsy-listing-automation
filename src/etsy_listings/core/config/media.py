@@ -13,6 +13,8 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
+from etsy_listings.core.config.overlays import Overlay
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.slug import allocate, slugify
 
 MediaKind = Literal["image", "video"]
@@ -29,19 +31,6 @@ MAX_VIDEOS: Final = 2
 FEATURED_VIDEO_POSITION: Final = 2
 """Where Etsy pins the featured video, behind the thumbnail; 1-based, as a
 buyer counts the gallery."""
-
-
-_SAMPLE_PART = r"^[A-Za-z0-9_-]+$"
-"""A folder or file name under ``samples/``, never a path."""
-
-
-class SampleChoice(BaseModel):
-    """One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str = Field(pattern=_SAMPLE_PART)
-    proof: str = Field(pattern=_SAMPLE_PART)
 
 
 _ENTRY_ID = r"^[a-z0-9][a-z0-9-]*$"
@@ -69,12 +58,8 @@ class TemplateMediaEntry(MockupChoice):
     (:func:`new_entry_id`)."""
 
     id: str = Field(pattern=_ENTRY_ID)
-    overlays: list[dict[str, object]] = Field(
-        default_factory=list, exclude_if=lambda overlays: not overlays
-    )
-    """What is drawn on this mockup, in paint order (spec, *Overlays*). Not yet typed or
-    drawn: so far only whether an entry has any matters, to pick a colour's photo
-    (:func:`~etsy_listings.core.engine.stages.variation_links.swatch_refs`)."""
+    overlays: list[Overlay] = Field(default_factory=list, exclude_if=lambda overlays: not overlays)
+    """What is drawn on this mockup, in paint order (spec, *Overlays*)."""
 
 
 class FileMediaEntry(BaseModel):

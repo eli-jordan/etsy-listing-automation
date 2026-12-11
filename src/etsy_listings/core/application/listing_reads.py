@@ -24,9 +24,9 @@ from etsy_listings.core.config.listing_validation import (
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
 from etsy_listings.core.engine.lifecycle import deployed_kind

@@ -288,6 +288,12 @@ PowerShell or Git Bash: Git Bash mangles POSIX path arguments and puts its own
 from any shell. `core.fileMode` is deliberately `false` (Windows can't hold the
 exec bit), and `LF → CRLF` warnings from git are harmless.
 
+## Third-party notices
+
+- **Gochi Hand**, the Polaroid overlay's caption font, by Juan Pablo del Peral (Huerta
+  Tipográfica), is bundled under the SIL Open Font License 1.1:
+  [`src/etsy_listings/core/overlays/fonts/OFL.txt`](src/etsy_listings/core/overlays/fonts/OFL.txt).
+
 ## Contributing with AI agents
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents.

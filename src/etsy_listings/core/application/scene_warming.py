@@ -14,7 +14,7 @@ from etsy_listings.core.application.scene_previews import (
 )
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.config.listing import TemplateMediaEntry
-from etsy_listings.core.config.media import SampleChoice
+from etsy_listings.core.config.sample_choice import SampleChoice
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
 
