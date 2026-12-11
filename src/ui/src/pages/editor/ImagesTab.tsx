@@ -14,12 +14,13 @@ import {
   mediaKind,
   mediaLabel,
   isMockup,
+  mediaPreviewEntry,
+  mockupAt,
   pictureFor,
-  sceneKey,
   sceneSource,
 } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
-import { type SampleChoice, chooseSample, defaultSample, sampleSignatures } from "./gallerySamples";
+import { type SampleChoice, chooseSample, defaultSample, samplesVersion } from "./gallerySamples";
 import { SamplePicker } from "./SamplePicker";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
@@ -147,10 +148,9 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
   ]);
 
   const saved = useSavedPositions(detail);
-  const savedMedia = useSavedMedia(detail);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
   const scene: Artwork | null =
-    artwork !== undefined ? artwork : listingScene(detail, saved, savedMedia, perOrder);
+    artwork !== undefined ? artwork : listingScene(detail, saved, perOrder);
   const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
 
   function apply(patch: Record<string, unknown> | null) {
@@ -217,7 +217,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     <PreviewPane
       view={view}
       positioning={positioning}
-      source={liveSource(detail, focus, scene)}
+      source={liveSource(detail, focus, scene, selectedIndex)}
       opener={reelOpener(view, setLightboxIndex)}
       emptyText={emptyStageText(phone)}
       phone={phone}
@@ -401,21 +401,11 @@ function AdjustScreen({
   );
 }
 
-/** The gallery as last saved: the server renders a scene from the saved listing, so a URL
- * that changed before the save landed would cache the picture of the old choice. */
-function useSavedMedia(detail: ListingDetail): readonly MediaEntry[] {
-  const [saved, setSaved] = useState({ at: detail.modified_at, media: detail.media });
-  if (saved.at !== detail.modified_at) {
-    setSaved({ at: detail.modified_at, media: detail.media });
-  }
-  return saved.at === detail.modified_at ? saved.media : detail.media;
-}
-
-/** A custom listing has no design file: each scene's URL changes with its mockup's sample. */
+/** A custom listing has no design file: each scene's URL carries its mockup's sample
+ * (`mediaPreviewEntry`), and changes with every sample's proofs. */
 function listingScene(
   detail: ListingDetail,
   saved: Positions | null | undefined,
-  savedMedia: readonly MediaEntry[],
   perOrder: readonly Sample[] | null | undefined,
 ): SceneSource | null {
   const signatures = Object.fromEntries(
@@ -426,25 +416,26 @@ function listingScene(
   if (detail.name === "") return null;
   return {
     listing: detail.name,
-    version: "per-order",
+    version: ["per-order", samplesVersion(perOrder ?? [])].filter(Boolean).join("."),
     positions: signatures,
-    samples: sampleSignatures(savedMedia, perOrder),
   };
 }
 
+/** `reelIndex`: the gallery entry the focus shows, whose sample the artwork is. */
 function liveSource(
   detail: ListingDetail,
   focus: Focus | null,
   scene: Artwork | null,
+  reelIndex: number | null,
 ): LiveSource | null {
   if (focus?.kind !== "template") return null;
   const { template, colour } = focus;
-  const sample = isSceneSource(scene) ? scene.samples?.[sceneKey(template, colour)] : undefined;
-  const version = sample ?? detail.design_content_hash ?? "";
+  const version = isSceneSource(scene) ? scene.version : (detail.design_content_hash ?? "");
+  const entry = mediaPreviewEntry(mockupAt(detail.media, reelIndex));
   return {
     photo: templatePhotoUrl(template, colour),
     artwork: (placement) =>
-      listingSceneArtworkUrl(detail.name, template, colour, placement, version),
+      listingSceneArtworkUrl(detail.name, template, colour, placement, version, entry),
     mask: (placement) => maskUrl(template, placement),
   };
 }

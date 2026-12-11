@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.job_gate import JobGate
-from etsy_listings.core.application.scene_warming import Scene, SceneWarmer
+from etsy_listings.core.application.scene_warming import SceneWarmer, gallery_scenes
+from etsy_listings.core.config.media import SampleChoice, SceneId
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -42,12 +43,16 @@ class Recorder:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, str | None]] = []
 
-    def __call__(self, workspace: Workspace, name: str, template: str, colour: str | None) -> None:
+    def __call__(
+        self, workspace: Workspace, name: str, template: str, colour: str | None, _sample
+    ) -> None:
         self.calls.append((name, template, colour))
 
 
-def _scenes(*scenes: Scene):
-    return lambda workspace, name: list(scenes)
+def _scenes(*scenes: tuple[str, str | None]):
+    """Stock scenes: no sample."""
+    listed: list[SceneId] = [(template, colour, None) for template, colour in scenes]
+    return lambda workspace, name: listed
 
 
 def test_every_gallery_scene_is_cached_as_its_preview_composes_it(
@@ -77,10 +82,10 @@ def test_a_listing_that_does_not_load_warms_nothing(workspace: Workspace) -> Non
 
 
 def test_a_scene_that_cannot_compose_is_skipped(workspace: Workspace) -> None:
-    def warm(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
         if template == "gone":
             raise MissingError(f"no template {template!r}")
-        recorder(workspace, name, template, colour)
+        recorder(workspace, name, template, colour, _sample)
 
     recorder = Recorder()
     warmer = SceneWarmer(
@@ -97,10 +102,10 @@ def test_a_bug_is_logged_and_the_next_listing_still_warms(
 ) -> None:
     recorder = Recorder()
 
-    def warm(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
         if name == "broken":
             raise RuntimeError("a bug")
-        recorder(workspace, name, template, colour)
+        recorder(workspace, name, template, colour, _sample)
 
     warmer = SceneWarmer(workspace, scenes=_scenes(("flat-lay-01", "moss")), warm=warm)
 
@@ -119,8 +124,8 @@ def test_a_listing_saved_again_mid_warm_starts_over_from_its_new_state(
     recorder = Recorder()
     entered, release = threading.Event(), threading.Event()
 
-    def warm(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
-        recorder(workspace, name, template, colour)
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
+        recorder(workspace, name, template, colour, _sample)
         if len(recorder.calls) == 1:
             entered.set()
             assert release.wait(WAIT)
@@ -205,7 +210,7 @@ def test_a_backup_waits_for_the_warming_pass_in_flight_and_names_it(
 ) -> None:
     entered, release = threading.Event(), threading.Event()
 
-    def warm(workspace: Workspace, name: str, template: str, colour: str | None) -> None:
+    def warm(workspace: Workspace, name: str, template: str, colour: str | None, _sample) -> None:
         entered.set()
         assert release.wait(WAIT)
 
@@ -248,3 +253,24 @@ def test_shutdown_during_a_pause_drops_the_held_requests(workspace: Workspace) -
     warmer.stop()
 
     assert recorder.calls == []
+
+
+def test_a_custom_listings_scenes_carry_each_entrys_sample(
+    workspace_root: Path, workspace: Workspace
+) -> None:
+    """Two mockups of one scene printing different samples are two scenes to warm."""
+    s1, s2 = SampleChoice(id="s1", proof="v1"), SampleChoice(id="s2", proof="v1")
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        custom={"brief": "A badge.", "questions": []},
+        media=[
+            {"template": "flat-lay-01", "colour": "black", "sample": s1.model_dump()},
+            {"template": "flat-lay-01", "colour": "black", "sample": s2.model_dump()},
+        ],
+    )
+
+    assert gallery_scenes(workspace, FIXTURE_LISTING) == [
+        ("flat-lay-01", "black", s1),
+        ("flat-lay-01", "black", s2),
+    ]

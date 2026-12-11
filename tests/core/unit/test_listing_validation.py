@@ -645,7 +645,7 @@ CHECK_LISTING = [
     case(
         "test_a_mockup_naming_no_sample_blocks_naming_its_scene",
         _listing(kind="custom", media=[_sampled(BLACK, "s1", "v1"), WHITE]),
-        _images("Listing Images", "Choose a sample for flat-lay-01 · white"),
+        _images("Listing Images", "Image 2: choose a sample for flat-lay-01 · white."),
         samples=SAMPLES,
     ),
     case(
@@ -653,7 +653,7 @@ CHECK_LISTING = [
         _listing(kind="custom", media=[_sampled(BLACK, "s2", "v1")]),
         _images(
             "Listing Images",
-            "Sample s2 was removed: choose another sample for flat-lay-01 · black",
+            "Image 1: sample s2 was removed. Choose another sample for flat-lay-01 · black.",
         ),
         samples=SAMPLES,
     ),
@@ -662,7 +662,23 @@ CHECK_LISTING = [
         _listing(kind="custom", media=[_sampled(BLACK, "s1", "v3")]),
         _images(
             "Listing Images",
-            "Frenchie's proof v3 is gone, made again since: choose a proof for flat-lay-01 · black",
+            "Image 1: Frenchie's proof v3 is gone, made again since. Choose a proof for "
+            "flat-lay-01 · black.",
+        ),
+        samples=SAMPLES,
+    ),
+    case(
+        "test_each_mockup_of_one_scene_is_checked_for_its_own_sample_by_position",
+        _listing(
+            kind="custom",
+            media=[
+                _sampled(BLACK, "s1", "v1"),
+                _sampled(BLACK.model_copy(update={"id": "flat-lay-01-black-2"}), "s2", "v1"),
+            ],
+        ),
+        _images(
+            "Listing Images",
+            "Image 2: sample s2 was removed. Choose another sample for flat-lay-01 · black.",
         ),
         samples=SAMPLES,
     ),

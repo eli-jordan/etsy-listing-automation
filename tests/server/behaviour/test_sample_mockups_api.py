@@ -4,6 +4,7 @@ Listing Images issue follows the choices, and switching to one design file keeps
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -102,15 +103,21 @@ def test_a_malformed_sample_is_a_field_error(client: TestClient) -> None:
     assert response.json()["field_errors"]
 
 
-def test_the_scene_preview_prints_the_chosen_proof_cut_out(
+def _entry(sample: str, proof: str = "v1") -> str:
+    return json.dumps({"sample": {"id": sample, "proof": proof}})
+
+
+SCENE = {"template": "flat-lay-01", "colour": "black"}
+
+
+def test_the_scene_preview_prints_the_entrys_proof_cut_out(
     client: TestClient, workspace_root: Path
 ) -> None:
-    _patch(client, {"media": [_mockup("s2")]})
+    """The entry, not the saved gallery, says which sample: two mockups of one scene may
+    print different ones (technical design, *Preview*)."""
+    _patch(client, {"media": [_mockup("s1")]})
 
-    response = client.get(
-        f"{URL}/scene-preview",
-        params={"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"},
-    )
+    response = client.get(f"{URL}/scene-preview", params={**SCENE, "entry": _entry("s2")})
 
     assert response.status_code == 200, response.text
     assert response.content == expected_scene(
@@ -118,13 +125,27 @@ def test_the_scene_preview_prints_the_chosen_proof_cut_out(
     )
 
 
-def test_a_mockup_with_no_sample_previews_the_bare_shirt(
+def test_the_check_route_takes_the_entry_too(client: TestClient) -> None:
+    response = client.get(f"{URL}/scene-preview/check", params={**SCENE, "entry": _entry("s2")})
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"changed": False}
+
+
+def test_a_malformed_entry_is_refused(client: TestClient) -> None:
+    response = client.get(f"{URL}/scene-preview", params={**SCENE, "entry": '{"sample": "s2"}'})
+
+    assert response.status_code == 422
+
+
+def test_without_an_entry_a_custom_listing_previews_the_bare_shirt(
     client: TestClient, workspace_root: Path
 ) -> None:
-    response = client.get(
-        f"{URL}/scene-preview",
-        params={"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"},
-    )
+    """Every gallery picture of a custom listing sends its entry; a scene asked for without
+    one, such as a template not yet in the gallery, prints no sample."""
+    _patch(client, {"media": [_mockup("s2")]})
+
+    response = client.get(f"{URL}/scene-preview", params=SCENE)
 
     assert response.content == expected_scene(workspace_root, "flat-lay-01", "black", {})
 

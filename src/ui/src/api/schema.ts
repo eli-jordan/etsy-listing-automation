@@ -1931,6 +1931,7 @@ export interface paths {
      *     Position mode draws it: downscaled and with its transparency, unlike a list
      *     thumbnail. Resolved here for the reason :func:`scene_preview` is, so the
      *     picture under a drag and the render that replaces it print the same file.
+     *     ``entry`` is :func:`scene_preview`'s.
      */
     get: operations["scene_artwork_picture_api_listings__name__scene_artwork_get"];
     put?: never;
@@ -1957,7 +1958,7 @@ export interface paths {
      *     the editor shows the file Printify prints.
      *
      *     A layer that resolves to nothing is left bare rather than failing the
-     *     picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+     *     picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
      *     Each layer prints at the listing's *saved* position where it holds one
      *     (ADR-0058), so a landed position save is the composite the render writes.
      *     ``v`` is ignored; the editor sends a signature of the saved design so a
@@ -10698,6 +10699,10 @@ export interface components {
       colour?: string | null;
       /** Id */
       id: string;
+      /** Overlays */
+      overlays?: {
+        [key: string]: unknown;
+      }[];
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
@@ -15177,6 +15182,7 @@ export interface operations {
         template: string;
         colour?: string | null;
         placement?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15222,6 +15228,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15258,6 +15265,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {

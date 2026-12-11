@@ -7,7 +7,7 @@ import {
   imagesUsing,
   missingChoice,
   parseChoice,
-  sampleSignatures,
+  samplesVersion,
 } from "./gallerySamples";
 
 const AT = "2026-12-01T10:00:00Z";
@@ -87,11 +87,10 @@ describe("imagesUsing", () => {
   });
 });
 
-describe("sampleSignatures", () => {
-  it("changes with the proof and when it was made", () => {
-    const before = sampleSignatures(MEDIA, [sample("s1", "Frenchie")]);
-    const after = sampleSignatures(MEDIA, [sample("s1", "Frenchie", [AT, LATER])]);
-    expect(before["flat-lay-01/ivory"]).toBe("none");
-    expect(before["flat-lay-01/black"]).not.toBe(after["flat-lay-01/black"]);
+describe("samplesVersion", () => {
+  it("changes when a sample's proofs are made again", () => {
+    const before = samplesVersion([sample("s1", "Frenchie")]);
+    const after = samplesVersion([sample("s1", "Frenchie", [AT, LATER])]);
+    expect(after).not.toBe(before);
   });
 });

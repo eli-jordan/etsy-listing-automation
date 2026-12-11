@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from etsy_listings.core.application import mockup_templates
-from etsy_listings.core.application.listing_reads import scene_artwork
+from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     SceneLayers,
@@ -159,7 +159,7 @@ def _warp_preview(workspace, colour: str = "black"):
     return saved_scene(
         workspace,
         "flat-lay-01",
-        SceneLayers(colour, scene_artwork(workspace, FIXTURE_LISTING, "flat-lay-01", colour)),
+        SceneLayers(colour, listing_scenes(workspace, FIXTURE_LISTING).artwork(None)),
         size="full",
         images=DISK_IMAGES,
     )

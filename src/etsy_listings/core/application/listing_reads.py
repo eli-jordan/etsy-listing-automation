@@ -24,7 +24,7 @@ from etsy_listings.core.config.listing_validation import (
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import SampleChoice, chosen_sample
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
@@ -150,8 +150,9 @@ LayerArtwork = Callable[[str | None], Path | None]
 
 @dataclass(frozen=True)
 class ListingScenes:
-    artwork: Callable[[str, str | None], LayerArtwork]
-    """``(template, colour) -> what that gallery scene's layers print``."""
+    artwork: Callable[[SampleChoice | None], LayerArtwork]
+    """``sample -> what a gallery scene's layers print``: a custom listing's mockup prints its
+    entry's sample, a stock listing's its design whatever the sample."""
     positions: TemplatePositions | None
 
     def boxes(self, template: str) -> LayerBoxes:
@@ -159,26 +160,17 @@ class ListingScenes:
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
-    """A custom listing has no design file: each of its mockups prints the sample proof its
-    gallery entry chose, on every layer."""
+    """A custom listing has no design file: each of its mockups prints its entry's sample
+    proof, on every layer."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
     if listing.kind == "custom":
         return ListingScenes(
-            lambda template, colour: _proof_artwork(
-                workspace, name, chosen_sample(listing.media, template, colour)
-            ),
-            listing.template_positions,
+            lambda sample: _proof_artwork(workspace, name, sample), listing.template_positions
         )
     stock = _artwork(workspace, name, listing)
-    return ListingScenes(lambda _template, _colour: stock, listing.template_positions)
-
-
-def scene_artwork(
-    workspace: Workspace, name: str, template: str, colour: str | None
-) -> LayerArtwork:
-    return listing_scenes(workspace, name).artwork(template, colour)
+    return ListingScenes(lambda _sample: stock, listing.template_positions)
 
 
 def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:

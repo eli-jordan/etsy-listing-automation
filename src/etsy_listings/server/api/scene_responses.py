@@ -39,9 +39,12 @@ class PreviewQuery:
 @dataclass(frozen=True)
 class ScenePreviewQuery(PreviewQuery):
     """A listing scene's preview query. ``v`` is a cache-buster the editor
-    sends -- a signature of the saved design -- and is otherwise ignored."""
+    sends -- a signature of the saved design -- and is otherwise ignored.
+    ``entry`` is the JSON of the gallery entry's ``sample``, as ``{"sample": {...}}``: what a
+    custom listing's scene prints. Without it, the scene prints no sample."""
 
     v: str | None = None
+    entry: str | None = None
 
 
 EDITOR_MEDIA_TYPE = "image/webp"

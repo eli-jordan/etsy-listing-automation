@@ -26,6 +26,15 @@ export function isMockup(entry: MediaEntry | undefined): entry is TemplateMediaE
   return typeof entry === "object" && "template" in entry;
 }
 
+/** The gallery's `index`th entry when it is a mockup. */
+export function mockupAt(
+  media: readonly MediaEntry[],
+  index: number | null,
+): TemplateMediaEntry | undefined {
+  const entry = index === null ? undefined : media[index];
+  return isMockup(entry) ? entry : undefined;
+}
+
 export function fileRef(entry: FileMediaEntry | string): string {
   return typeof entry === "string" ? entry : entry.ref;
 }
@@ -41,13 +50,14 @@ export interface SceneSource {
   version: string;
   /** Each template's saved-position signature. */
   positions?: Readonly<Record<string, string>>;
-  /** A custom listing's: each gallery scene's sample signature, by `sceneKey`. */
-  samples?: Readonly<Record<string, string>>;
 }
 
-/** A scene's key, as `render_file` keys it: the template, then its colour if it has one. */
-export const sceneKey = (template: string, colour: string | null) =>
-  colour === null ? template : `${template}/${colour}`;
+/** The scene-preview `entry` a mockup is drawn with: its sample, the part of the entry the
+ * saved listing can't say once two mockups share a template and colour. `null` without one,
+ * which leaves the URL as a plain scene's. */
+export function mediaPreviewEntry(entry: TemplateMediaEntry | undefined): string | null {
+  return entry?.sample ? JSON.stringify({ sample: entry.sample }) : null;
+}
 
 export function sceneSource(
   listing: string,
@@ -88,7 +98,7 @@ export function pictureFor(
   owner: MediaOwner | string | null = null,
 ): string {
   if (!isMockup(entry)) return filePicture(fileRef(entry), size, ownerOf(owner));
-  return templatePicture(entry.template, entry.colour ?? null, artwork, size);
+  return templatePicture(entry.template, entry.colour ?? null, artwork, size, entry);
 }
 
 /** What a render composites onto a template's photo: a saved listing's
@@ -124,7 +134,14 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
  * with the listing's design. `version` busts the cache when the design changes. */
 export function galleryPicture(listing: string, version: string, entry: MediaEntry): string {
   return isMockup(entry)
-    ? listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor")
+    ? listingScenePreviewUrl(
+        listing,
+        entry.template,
+        entry.colour ?? null,
+        version,
+        "editor",
+        mediaPreviewEntry(entry),
+      )
     : pictureFor(entry, null, "full", listing);
 }
 
@@ -132,21 +149,29 @@ export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {
   return pictureFor(entry, null, "tile", owner);
 }
 
+/** `entry`: the gallery entry drawn, when the picture is one; a template the locator offers
+ * has none. */
 export function templatePicture(
   template: string,
   colour: string | null,
   artwork: Artwork | null,
   size: PictureSize = "full",
+  entry?: TemplateMediaEntry,
 ): string {
   if (size === "tile") return templateThumbnailUrl(template, colour);
   if (artwork === null) return templatePhotoUrl(template, colour);
   if (typeof artwork === "string" || "testDesign" in artwork) {
     return templateDesignPreviewUrl(template, artwork, colour);
   }
-  const position = artwork.positions?.[template];
-  const sample = artwork.samples?.[sceneKey(template, colour)];
-  const version = [artwork.version, position, sample].filter(Boolean).join(".");
-  return listingScenePreviewUrl(artwork.listing, template, colour, version);
+  const version = [artwork.version, artwork.positions?.[template]].filter(Boolean).join(".");
+  return listingScenePreviewUrl(
+    artwork.listing,
+    template,
+    colour,
+    version,
+    "full",
+    mediaPreviewEntry(entry),
+  );
 }
 
 export function scenePath(

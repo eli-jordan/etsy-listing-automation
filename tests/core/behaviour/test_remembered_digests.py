@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from etsy_listings.core.application.listing_reads import scene_artwork
+from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     RenderedScene,
@@ -37,7 +37,7 @@ TEMPLATE = "flat-lay-01"
 
 
 def _layers(workspace: Workspace) -> SceneLayers:
-    return SceneLayers("black", scene_artwork(workspace, FIXTURE_LISTING, TEMPLATE, "black"))
+    return SceneLayers("black", listing_scenes(workspace, FIXTURE_LISTING).artwork(None))
 
 
 def _shown(workspace: Workspace) -> RenderedScene:

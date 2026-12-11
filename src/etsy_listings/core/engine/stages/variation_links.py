@@ -21,15 +21,22 @@ def manifest_ref(entry: MediaEntry) -> str:
 
 
 def swatch_refs(media: Sequence[MediaEntry], template: str | None) -> dict[str, str]:
+    """Colour -> the ref of its photo: the first of ``template``'s mockups in that colour with
+    no overlays, or the first one when every one has them (spec, *Each gallery entry is its
+    own image*)."""
     if template is None:
         return {}
-    return {
-        entry.colour: manifest_ref(entry)
+    mockups = [
+        entry
         for entry in media
-        if isinstance(entry, TemplateMediaEntry)
-        and entry.template == template
-        and entry.colour is not None
-    }
+        if isinstance(entry, TemplateMediaEntry) and entry.template == template
+    ]
+    refs: dict[str, str] = {}
+    # A stable sort: plain mockups first, each group in gallery order.
+    for entry in sorted(mockups, key=lambda entry: bool(entry.overlays)):
+        if entry.colour is not None:
+            refs.setdefault(entry.colour, manifest_ref(entry))
+    return refs
 
 
 def set_variation_images(

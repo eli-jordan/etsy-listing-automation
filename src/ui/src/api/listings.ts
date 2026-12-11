@@ -69,17 +69,20 @@ export function uploadListingDesign(file: File): Promise<ListingDesignSummary> {
   return dataOf(client.POST("/api/listing-designs", { body: formBody(form) }));
 }
 
+/** `entry`: the JSON of what of a gallery entry changes its picture (`mediaPreviewEntry`). */
 export function listingScenePreviewUrl(
   listing: string,
   template: string,
   colour: string | null,
   cacheKey: string,
   scale: "editor" | "full" = "full",
+  entry: string | null = null,
 ): string {
   const params = new URLSearchParams({ template });
   if (colour) params.set("colour", colour);
   if (scale === "editor") params.set("scale", scale);
   params.set("v", cacheKey);
+  if (entry !== null) params.set("entry", entry);
   return `/api/listings/${encodeURIComponent(listing)}/scene-preview?${params.toString()}`;
 }
 
@@ -92,10 +95,15 @@ export async function scenePreviewChanged(url: string): Promise<boolean> {
   const template = params.get("template");
   if (template === null) return false;
   const colour = params.get("colour");
+  const entry = params.get("entry");
   const check = client.GET("/api/listings/{name}/scene-preview/check", {
     params: {
       path: { name: decodeURIComponent(name) },
-      query: colour === null ? { template } : { template, colour },
+      query: {
+        template,
+        ...(colour === null ? {} : { colour }),
+        ...(entry === null ? {} : { entry }),
+      },
     },
   });
   return check.then(
@@ -110,10 +118,12 @@ export function listingSceneArtworkUrl(
   colour: string | null,
   placement: string | null,
   cacheKey: string,
+  entry: string | null = null,
 ): string {
   const params = new URLSearchParams({ template, v: cacheKey });
   if (colour) params.set("colour", colour);
   if (placement) params.set("placement", placement);
+  if (entry !== null) params.set("entry", entry);
   return `/api/listings/${encodeURIComponent(listing)}/scene-artwork?${params.toString()}`;
 }
 

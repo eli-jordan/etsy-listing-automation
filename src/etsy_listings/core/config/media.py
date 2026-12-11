@@ -6,13 +6,14 @@ two lists is refused, since Etsy accepts exactly these formats."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.slug import allocate, slugify
 
 MediaKind = Literal["image", "video"]
@@ -69,6 +70,24 @@ class TemplateMediaEntry(MockupChoice):
     (:func:`new_entry_id`)."""
 
     id: str = Field(pattern=_ENTRY_ID)
+    overlays: list[dict[str, object]] = Field(
+        default_factory=list, exclude_if=lambda overlays: not overlays
+    )
+    """What is drawn on this mockup, in paint order (spec, *Overlays*). Untyped and undrawn:
+    only whether an entry has any is read, to pick a colour's photo
+    (:func:`~etsy_listings.core.engine.stages.variation_links.swatch_refs`)."""
+
+
+SceneId = tuple[str, str | None, SampleChoice | None]
+"""``(template, colour, sample)``: what one mockup scene draws. Entries that agree on it share
+one render (spec, *Each gallery entry is its own image*)."""
+
+
+def entry_scene(entry: TemplateMediaEntry, kind: ListingKind) -> SceneId:
+    """A stock listing prints its design whatever ``sample`` its entries kept, so the sample
+    is no part of its scenes."""
+    sample = entry.sample if kind == "custom" else None
+    return entry.template, entry.colour, sample
 
 
 class FileMediaEntry(BaseModel):
@@ -114,19 +133,6 @@ def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str
     ``-2``, ``-3`` and so on past the ``taken`` ids."""
     base = slugify(template if colour is None else f"{template}-{colour}")
     return allocate(base, taken)
-
-
-def chosen_sample(
-    media: Sequence[MediaEntry], template: str, colour: str | None
-) -> SampleChoice | None:
-    """The sample the first ``template`` mockup in ``colour`` prints."""
-    for entry in media:
-        if isinstance(entry, TemplateMediaEntry) and (entry.template, entry.colour) == (
-            template,
-            colour,
-        ):
-            return entry.sample
-    return None
 
 
 class UnknownMediaTypeError(ValueError):
