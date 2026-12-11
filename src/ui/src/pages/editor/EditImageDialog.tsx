@@ -14,7 +14,14 @@ import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { mediaLabel, pictureFor } from "../../media";
 import type { Overlay, TemplateMediaEntry } from "../../types";
 import { ImagePicker } from "./ImagePicker";
-import { type ImageSources, type OverlayImage, hasImage, overlayPicture } from "./overlayImages";
+import {
+  type ImageSources,
+  type OverlayImage,
+  choiceClass,
+  hasImage,
+  overlayPicture,
+} from "./overlayImages";
+import type { SampleChoice } from "./gallerySamples";
 import { proofFile } from "./perOrder";
 
 type Corner = Overlay["corner"];
@@ -35,7 +42,8 @@ const fitOf = (o: Overlay): Fit => o.fit ?? (o.image.sample_proof ? "whole" : "f
 
 const MOVE = "btn-icon size-[30px] min-w-[30px] disabled:cursor-default disabled:opacity-35";
 const THUMB =
-  "flex size-[40px] flex-none items-center justify-center overflow-hidden rounded-[3px] bg-neutral-200 text-danger [&_img]:size-full [&_img]:object-cover";
+  "gallery-thumb flex items-center justify-center overflow-hidden bg-neutral-200 text-danger [&_img]:size-full [&_img]:object-cover";
+const PANE = "flex flex-col gap-2 overflow-y-auto rounded-md border border-divider bg-surface p-2";
 
 /** The selected layer: the Mockup, or an overlay by its paint-order index. */
 type Layer = "mockup" | number;
@@ -65,6 +73,8 @@ export function EditImageDialog({
   const [draft, setDraft] = useState(entry);
   const [selected, setSelected] = useState<Layer>("mockup");
   const [picking, setPicking] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const closeAdding = useCallback(() => setAdding(false), []);
   const overlays = draft.overlays ?? [];
   const dirty = JSON.stringify(draft) !== JSON.stringify(entry);
   // No overlays is no `overlays` key, as the server writes the YAML, so Save compares alike.
@@ -96,16 +106,25 @@ export function EditImageDialog({
   };
   const current = typeof selected === "number" ? overlays[selected] : undefined;
   return (
-    <Dialog title="Edit image" onClose={onClose} className="edit-image">
-      <span className="edit-image__fixed" title="Set where the image was added: the template list">
+    // The dialog takes Escape before anything inside it, so it closes an open + Add menu first.
+    <Dialog title="Edit image" onClose={adding ? closeAdding : onClose} className="edit-image">
+      <span
+        className="inline-flex items-center gap-[6px] text-sm text-ink-soft [&_svg]:size-[13px] [&_svg]:flex-none"
+        title="Set where the image was added: the template list"
+      >
         <LockSimpleIcon aria-hidden="true" />
         Image {index + 1} · {mediaLabel(entry)}
       </span>
-      <div className="edit-image__body flex-1 grid-rows-[minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)] phone:grid-rows-none">
-        <div className="edit-image__pane" role="listbox" aria-label="Layers">
-          <div className="edit-image__layhead">
+      <div className="grid min-h-0 flex-1 grid-cols-[260px_minmax(0,1fr)_360px] grid-rows-[minmax(0,1fr)] gap-3 phone:grid-cols-[minmax(0,1fr)] phone:grid-rows-none phone:overflow-y-auto">
+        <div className={PANE} role="listbox" aria-label="Layers">
+          <div className="flex items-center px-[2px] pb-[4px]">
             <span className="eyebrow">Layers</span>
-            <AddLayer onAdd={add} />
+            <AddLayer
+              open={adding}
+              onToggle={() => setAdding(!adding)}
+              onClose={closeAdding}
+              onAdd={add}
+            />
           </div>
           {/* Topmost first, as in a design tool: the last overlay paints on top. */}
           {overlays
@@ -163,16 +182,12 @@ export function EditImageDialog({
           )}
         </div>
 
-        <div className="edit-image__preview min-h-0">
+        <div className="flex min-h-0 items-center justify-center rounded-md bg-neutral-100 p-2 [&_img]:max-h-full [&_img]:max-w-full [&_img]:rounded-sm [&_img]:object-contain">
           {/* No `key`: the browser keeps the last picture until the next one has loaded. */}
-          <img
-            className="h-full object-contain"
-            src={picture(draft)}
-            alt={`Preview of image ${index + 1}`}
-          />
+          <img src={picture(draft)} alt={`Preview of image ${index + 1}`} />
         </div>
 
-        <div className="edit-image__pane" aria-label="Properties">
+        <div className={PANE} aria-label="Properties">
           {typeof selected === "number" && current ? (
             <>
               <div className="flex items-center">
@@ -216,7 +231,7 @@ export function EditImageDialog({
           )}
         </div>
       </div>
-      <div className="confirm-dialog__actions">
+      <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Cancel
         </button>
@@ -305,18 +320,26 @@ function Thumb({ url, broken }: { url: string | null; broken: boolean }) {
 }
 
 /** **+ Add**: the overlays a layer can be. One so far. */
-function AddLayer({ onAdd }: { onAdd: () => void }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+function AddLayer({
+  open,
+  onToggle,
+  onClose,
+  onAdd,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  onAdd: () => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
-  useMenuDismiss(open, root, close);
+  useMenuDismiss(open, root, onClose);
   return (
     <div ref={root} className="relative ml-auto">
       <button
         type="button"
         className="btn btn-secondary btn-sm"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={onToggle}
       >
         <PlusIcon weight="bold" aria-hidden="true" /> Add
       </button>
@@ -325,7 +348,7 @@ function AddLayer({ onAdd }: { onAdd: () => void }) {
           <MenuItem
             onClick={() => {
               onAdd();
-              close();
+              onClose();
             }}
           >
             <CameraIcon size={18} aria-hidden="true" className="mt-[2px] flex-none" />
@@ -442,7 +465,7 @@ function SampleChoices({
   samples: readonly Sample[];
   listing: string;
   draft: TemplateMediaEntry;
-  onChoose: (sample: { id: string; proof: string }) => void;
+  onChoose: (sample: SampleChoice) => void;
 }) {
   const unmade = samples.filter((s) => s.proofs.length === 0).map((s) => s.label);
   return (
@@ -462,7 +485,7 @@ function SampleChoices({
                     role="radio"
                     aria-checked={on}
                     aria-label={`${sample.label} · Proof ${k + 1}`}
-                    className={on ? "edit-image__proof edit-image__proof--on" : "edit-image__proof"}
+                    className={choiceClass(on)}
                     onClick={() => onChoose({ id: sample.id, proof: proof.id })}
                   >
                     <img

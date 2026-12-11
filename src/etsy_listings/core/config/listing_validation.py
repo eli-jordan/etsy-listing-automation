@@ -514,10 +514,6 @@ OverlayImageProblem = Callable[[OverlayImage], str | None]
 ``resolve_overlay_image``, which needs the workspace this module never reads."""
 
 
-def _drawable(_image: OverlayImage) -> str | None:
-    return None
-
-
 def check_overlays(listing: Listing, problem: OverlayImageProblem) -> list[Issue]:
     """An overlay whose image is gone blocks deploying, named by gallery position (spec, *When
     an image can't be made*)."""
@@ -832,7 +828,8 @@ class CheckInputs:
     ``None`` when it does not resolve."""
     samples: Mapping[str, SampleFacts] = NO_SAMPLES
     """A custom listing's samples by id, which its mockup photos print."""
-    overlay_image_problem: OverlayImageProblem = _drawable
+    overlay_image_problem: OverlayImageProblem | None = None
+    """``None`` leaves overlays unchecked."""
 
 
 MAX_QUESTIONS: Final = 5
@@ -998,7 +995,8 @@ def check_listing(
         info = templates.get(name)
         if info is not None:
             issues += check_prepared_maps(name, info.preparation_error)
-    issues += check_overlays(listing, inputs.overlay_image_problem)
+    if inputs.overlay_image_problem is not None:
+        issues += check_overlays(listing, inputs.overlay_image_problem)
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
     issues += check_customisation(listing, inputs)

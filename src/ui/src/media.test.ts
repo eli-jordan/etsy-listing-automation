@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  entryRef,
+  fileRef,
   galleryPicture,
   isInMedia,
   isMockup,
@@ -155,6 +155,31 @@ describe("pictureFor", () => {
     expect(s2).not.toBe(s1);
     expect(new URL(s1, "https://app").searchParams.get("entry")).toBe(
       '{"sample":{"id":"s1","proof":"v1"}}',
+    );
+  });
+
+  it("draws a mockup with its entry's overlays, so a new caption is a new picture", () => {
+    const polaroid = {
+      type: "polaroid" as const,
+      image: { ref: "common-media/pet.png" },
+      corner: "top-left" as const,
+      caption: "Biscuit",
+    };
+    const black = { template: "flat-lay-01", colour: "black" };
+    const plain = pictureFor(black, SAVED);
+    const overlaid = pictureFor({ ...black, overlays: [polaroid] }, SAVED);
+    const recaptioned = pictureFor(
+      { ...black, overlays: [{ ...polaroid, caption: "Rex" }] },
+      SAVED,
+    );
+
+    expect(new URL(overlaid, "https://app").searchParams.get("entry")).toBe(
+      '{"overlays":[{"type":"polaroid","image":{"ref":"common-media/pet.png"},"corner":"top-left","caption":"Biscuit"}]}',
+    );
+    expect(recaptioned).not.toBe(overlaid);
+    expect(pictureFor({ ...black, overlays: [] }, SAVED)).toBe(plain);
+    expect(plain).toBe(
+      "/api/listings/take-a-hike/scene-preview?template=flat-lay-01&colour=black&v=abc123",
     );
   });
 
@@ -377,13 +402,13 @@ describe("a file entry in object form", () => {
 
   it("is a file, by its ref", () => {
     expect(isMockup(clip)).toBe(false);
-    expect(entryRef(clip)).toBe("./close-up.mov");
+    expect(fileRef(clip)).toBe("./close-up.mov");
     expect(mediaKind(clip)).toBe("video");
     expect(mediaLabel(clip)).toBe("close-up");
   });
 
   it("is not a mockup of any template", () => {
     expect(isInMedia([clip], "close-up", null)).toBe(false);
-    expect(entryRef({ id: "a", template: "a" })).toBeNull();
+    expect(isMockup({ id: "a", template: "a" })).toBe(true);
   });
 });

@@ -80,3 +80,11 @@ function filePicture(ref: string, sources: ImageSources): Picture {
     broken: false,
   };
 }
+
+const CHOICE =
+  "flex w-[84px] cursor-pointer flex-col items-center gap-[2px] rounded-sm border-2 p-[3px] font-body text-2xs text-text [&_img]:size-[74px] [&_img]:rounded-[3px] [&_img]:object-cover";
+
+/** A picture to pick, as the Mockup layer's proofs and the image picker show one. */
+export function choiceClass(on: boolean): string {
+  return `${CHOICE} ${on ? "border-accent bg-accent-100 font-bold" : "border-transparent bg-bg hover:bg-neutral-100"}`;
+}

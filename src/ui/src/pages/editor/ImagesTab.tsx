@@ -15,6 +15,7 @@ import {
   mediaLabel,
   isMockup,
   mediaPreviewEntry,
+  mockupAt,
   pictureFor,
   sceneSource,
 } from "../../media";
@@ -229,7 +230,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
   );
 
   const [editing, setEditing] = useState<number | null>(null);
-  const edited = mockupAt(detail, editing);
+  const edited = mockupAt(detail.media, editing);
 
   function toggleFocused() {
     if (focus !== null) apply(focusToggle(state, focus, selectedIndex));
@@ -282,14 +283,14 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
         {pane}
       </AdjustScreen>
 
-      {edited && (
+      {editing !== null && edited && (
         <EditImageDialog
-          index={edited.index}
-          entry={edited.entry}
+          index={editing}
+          entry={edited}
           sources={imageSources(detail, perOrder, files, sharedRead.data !== undefined)}
           picture={(entry) => pictureFor(entry, scene, "full", listing)}
           onSave={(entry) => {
-            apply(edits.replaceEntryAt(detail, edited.index, entry));
+            apply(edits.replaceEntryAt(detail, editing, entry));
             onFlush?.();
             setEditing(null);
           }}
@@ -429,8 +430,7 @@ function liveSource(
   if (focus?.kind !== "template") return null;
   const { template, colour } = focus;
   const version = isSceneSource(scene) ? scene.version : (detail.design_content_hash ?? "");
-  const shown = reelIndex === null ? undefined : detail.media[reelIndex];
-  const entry = mediaPreviewEntry(isMockup(shown) ? shown : undefined);
+  const entry = mediaPreviewEntry(mockupAt(detail.media, reelIndex));
   return {
     photo: templatePhotoUrl(template, colour),
     artwork: (placement) =>
@@ -486,12 +486,6 @@ function imageSources(
     photo: (sample) => samplePhoto(sample, detail.custom),
     files: loaded ? files : null,
   };
-}
-
-/** The mockup the edit dialog is open on, if `index` still names one. */
-function mockupAt(detail: ListingDetail, index: number | null) {
-  const entry = index === null ? undefined : detail.media[index];
-  return index !== null && isMockup(entry) ? { index, entry } : null;
 }
 
 /** The preview's add/remove: the focused file, or the focused template's image (its

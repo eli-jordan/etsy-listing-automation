@@ -40,6 +40,7 @@ class EnginePreviewRendered:
     listing: str
     template: str
     colour: str | None
+    scene: str
 
 
 @dataclass(frozen=True)

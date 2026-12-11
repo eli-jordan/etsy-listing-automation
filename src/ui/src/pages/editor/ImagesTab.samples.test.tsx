@@ -176,6 +176,15 @@ describe("ImagesTab's edit dialog", () => {
     expect(within(dialog).getByText("Tank has no proofs yet.")).toBeInTheDocument();
   });
 
+  it("closes only the + Add menu on Escape, keeping the dialog", async () => {
+    const { dialog } = await edit(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(within(dialog).queryByRole("menuitem", { name: /Polaroid/ })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Edit image" })).toBeInTheDocument();
+  });
+
   it("shows a stock listing's template and colour, and no samples", async () => {
     const media = [{ id: "b", template: "flat-lay-01", colour: "black" }];
     const onUpdate = vi.fn();

@@ -68,16 +68,19 @@ def migrate_listing(workspace: Workspace, name: str, *, dry_run: bool) -> str:
     with documents.lock(name):
         current = documents.read(name)
         identified = with_entry_ids(current)
-        if not dry_run:
-            documents.edit(name, lambda document: document)
+        if identified == current:
+            # A second run: the refs may already be ids, which an old ref can spell.
+            return f"{name}: already migrated"
         path = workspace.lock_file(name)
         lock = Lockfile.read(path)
         renamed = None if lock is None else _renamed(lock, _ids_by_old_ref(identified))
-        if renamed is not None and renamed is not lock and not dry_run:
-            renamed.write(path)
-    ids = "ids added" if identified != current else "ids already there"
+        if not dry_run:
+            # The lockfile first, so a crash before the listing is written is retried.
+            if renamed is not None and renamed is not lock:
+                renamed.write(path)
+            documents.edit(name, lambda _: identified)
     refs = "image refs renamed" if renamed is not lock else "no image refs to rename"
-    return f"{name}: {ids}, {refs}"
+    return f"{name}: ids added, {refs}"
 
 
 def main(argv: Sequence[str] | None = None) -> None:

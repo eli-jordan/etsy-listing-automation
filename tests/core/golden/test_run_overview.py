@@ -221,7 +221,7 @@ SCENARIOS: dict[str, Callable[[], Any]] = {
                         _scene("model", "sand", "cached", preview=False),
                     ),
                 ),
-                previews_rendered=("flat-lay|black",),
+                previews_rendered=("flat-lay/black",),
             ),
         )
     ),
@@ -256,3 +256,19 @@ SCENARIOS: dict[str, Callable[[], Any]] = {
 def test_each_run_view_reads_as_the_golden(*, update_goldens: bool) -> None:
     actual = {name: scenario() for name, scenario in SCENARIOS.items()}
     check_scenarios(GOLDEN, actual, update=update_goldens)
+
+
+def test_an_overlay_waits_for_its_own_preview_after_its_scenes() -> None:
+    """An overlay's row shares its scene's template and colour, so a preview is counted ready
+    by its row's scene key, not by the picture's name."""
+    scene = _scene("flat-lay", "black", "stale", preview=False)
+    overlay = scene.model_copy(update={"scene": "flat-lay/black+0123456789ab"})
+    view = _view(
+        "previewing",
+        tee=_listing(
+            _plan("tee", _rendering(scene, overlay)), previews_rendered=("flat-lay/black",)
+        ),
+    )
+
+    assert view.listings["tee"].previews_waiting == ("flat-lay|black",)
+    assert (view.overview.previews.required, view.overview.previews.ready) == (2, 1)

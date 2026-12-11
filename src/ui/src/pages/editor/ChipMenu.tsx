@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Menu, MenuItem } from "../../components/ui/Menu";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { pictureFor } from "../../media";
+import { FULL_GALLERY } from "./mediaEdits";
 import type { TemplateMediaEntry } from "../../types";
 
 /**
@@ -27,8 +28,8 @@ export function ChipMenu({
   images: { entry: TemplateMediaEntry; index: number }[];
   /** The chip's box: the menu hangs from its bottom-left corner. */
   anchor: DOMRect;
-  /** Why no image can be added (Etsy's ceiling), or `null`. */
-  full: string | null;
+  /** The gallery is at Etsy's image ceiling. */
+  full: boolean;
   onAdd: () => void;
   onRemove: (index: number) => void;
   onClose: () => void;
@@ -37,37 +38,42 @@ export function ChipMenu({
   const menu = useRef<HTMLDivElement>(null);
   useMenuDismiss(true, menu, onClose);
   useCloseOnScroll(onClose);
+  const [only] = images;
   const several = images.length > 1;
   return createPortal(
-    <div className="chip-menu" style={{ top: anchor.bottom + 4, left: anchor.left }}>
+    <div
+      className="fixed z-[90] w-[270px] [&_svg]:size-[15px] [&_svg]:flex-none"
+      style={{ top: anchor.bottom + 4, left: anchor.left }}
+    >
       <Menu menuRef={menu}>
-        <MenuItem
-          onClick={onAdd}
-          disabled={full !== null}
-          {...(full === null ? {} : { title: full })}
-        >
+        <MenuItem onClick={onAdd} disabled={full} {...(full ? { title: FULL_GALLERY } : {})}>
           <PlusIcon weight="bold" aria-hidden="true" /> {`Add another ${colour} image`}
         </MenuItem>
         <MenuItem
           danger
           {...(several ? { expanded: listing } : {})}
-          onClick={() => (several ? setListing(!listing) : onRemove(images[0]?.index ?? -1))}
+          onClick={() => {
+            if (several) setListing(!listing);
+            else if (only) onRemove(only.index);
+          }}
         >
           <TrashIcon aria-hidden="true" /> {several ? "Remove…" : "Remove"}
         </MenuItem>
         {listing && several && (
           <div
-            className="chip-menu__list"
+            className="mt-[2px] ml-2 flex flex-col gap-[2px] border-l-2 border-divider pl-2"
             role="group"
             aria-label={`Which ${colour} image to remove`}
           >
-            <span className="chip-menu__ask">Which one?</span>
+            <span className="px-[6px] py-[2px] text-2xs text-ink-soft">Which one?</span>
             {images.map(({ entry, index }) => (
-              <MenuItem key={index} className="items-center" onClick={() => onRemove(index)}>
-                <img className="chip-menu__thumb" src={pictureFor(entry, null, "tile")} alt="" />
-                <span className="min-w-0">
-                  <span className="block text-sm">{describeEntry(entry)}</span>
-                  <span className="block text-2xs text-ink-soft">Image {index + 1}</span>
+              <MenuItem key={index} onClick={() => onRemove(index)}>
+                <span className="flex items-center gap-[9px]">
+                  <img className="gallery-thumb" src={pictureFor(entry, null, "tile")} alt="" />
+                  <span className="min-w-0">
+                    <span className="block text-sm">{describeEntry(entry)}</span>
+                    <span className="block text-2xs text-ink-soft">Image {index + 1}</span>
+                  </span>
                 </span>
               </MenuItem>
             ))}

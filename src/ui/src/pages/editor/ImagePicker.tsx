@@ -13,7 +13,13 @@ import { pictureFor } from "../../media";
 import { queryClient } from "../../shell/query";
 import type { MediaFileSummary } from "../../types";
 import { DROP, OVER } from "./customisation/ui";
-import { type ImageSources, type OverlayImage, hasImage, overlayPicture } from "./overlayImages";
+import {
+  type ImageSources,
+  type OverlayImage,
+  choiceClass,
+  hasImage,
+  overlayPicture,
+} from "./overlayImages";
 
 type PickerTab = "photos" | "proofs" | "library" | "upload";
 
@@ -53,7 +59,7 @@ export function ImagePicker({
       <button
         key={key}
         type="button"
-        className={on ? "edit-image__proof edit-image__proof--on" : "edit-image__proof"}
+        className={choiceClass(on)}
         aria-pressed={on}
         aria-label={name}
         onClick={() => setChosen(image)}
@@ -141,7 +147,7 @@ export function ImagePicker({
         {tab === "upload" && <UploadNew onUploaded={onPick} onCancel={onClose} />}
       </div>
       {tab !== "upload" && (
-        <div className="confirm-dialog__actions">
+        <div className="flex justify-end gap-2">
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             Cancel
           </button>
@@ -249,7 +255,7 @@ function UploadNew({
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      <div className="confirm-dialog__actions">
+      <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>
@@ -314,7 +320,7 @@ function ClashDialog({
           Overwriting changes this image on every listing that uses it: <strong>{listings}</strong>.
         </span>
       </Alert>
-      <div className="confirm-dialog__actions">
+      <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           Cancel
         </button>

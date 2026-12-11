@@ -331,7 +331,7 @@ describe("MediaReel's mockup tiles", () => {
 
     expect(screen.getByTitle("1 overlay")).toHaveTextContent("");
     expect(screen.getByTitle("2 overlays")).toHaveTextContent("2");
-    expect(document.querySelectorAll(".rtile__overlays")).toHaveLength(2);
+    expect(screen.getAllByTitle(/overlays?$/)).toHaveLength(2);
   });
 });
 

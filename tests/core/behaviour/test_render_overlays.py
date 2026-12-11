@@ -156,3 +156,12 @@ def test_a_new_proof_makes_the_scene_and_the_overlay_stale(workspace_root: Path)
     )
 
     assert _states(workspace_root, lock) == ["stale", "stale"]
+
+
+def test_a_plus_in_a_template_name_is_not_read_as_overlays(workspace_root: Path) -> None:
+    entry = {"id": "plus", "template": "flat+lay", "colour": "black"}
+
+    image = _image(workspace_root, entry)
+
+    workspace = a_context(workspace_root).workspace
+    assert image == workspace.render_file(LISTING, "flat+lay", "black", None)

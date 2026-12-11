@@ -26,13 +26,17 @@ export function isMockup(entry: MediaEntry | undefined): entry is TemplateMediaE
   return typeof entry === "object" && "template" in entry;
 }
 
-export function fileRef(entry: FileMediaEntry | string): string {
-  return typeof entry === "string" ? entry : entry.ref;
+/** The gallery's `index`th entry when it is a mockup. */
+export function mockupAt(
+  media: readonly MediaEntry[],
+  index: number | null,
+): TemplateMediaEntry | undefined {
+  const entry = index === null ? undefined : media[index];
+  return isMockup(entry) ? entry : undefined;
 }
 
-/** `core/config/media.py`'s `entry_ref`, mirrored: a file entry's path, `null` for a mockup. */
-export function entryRef(entry: MediaEntry): string | null {
-  return isMockup(entry) ? null : fileRef(entry);
+export function fileRef(entry: FileMediaEntry | string): string {
+  return typeof entry === "string" ? entry : entry.ref;
 }
 
 /** `core/config/media.py`'s `media_kind`, mirrored. */
@@ -48,11 +52,13 @@ export interface SceneSource {
   positions?: Readonly<Record<string, string>>;
 }
 
-/** The scene-preview `entry` a mockup is drawn with: its sample, the part of the entry the
- * saved listing can't say once two mockups share a template and colour. `null` without one,
- * so a stock listing's URLs stay as they were. */
+/** The scene-preview `entry` a mockup is drawn with: its sample and its overlays, the parts of
+ * the entry the saved listing can't say once two mockups share a template and colour. `null`
+ * without either, which leaves the URL as a plain scene's. */
 export function mediaPreviewEntry(entry: TemplateMediaEntry | undefined): string | null {
-  return entry?.sample ? JSON.stringify({ sample: entry.sample }) : null;
+  const sample = entry?.sample ?? undefined;
+  const overlays = entry?.overlays?.length ? entry.overlays : undefined;
+  return sample || overlays ? JSON.stringify({ sample, overlays }) : null;
 }
 
 export function sceneSource(
@@ -71,12 +77,21 @@ export function mediaLabel(entry: MediaEntry): string {
   return entry.colour ? `${entry.template} · ${entry.colour}` : entry.template;
 }
 
+/** Whether `entry` is a mockup of `template` in `colour`; no colour and `null` are the same. */
+export function isMockupOf(
+  entry: MediaEntry,
+  template: string,
+  colour: string | null,
+): entry is TemplateMediaEntry {
+  return isMockup(entry) && entry.template === template && (entry.colour ?? null) === colour;
+}
+
 export function isInMedia(
   media: readonly MediaEntry[],
   template: string,
   colour: string | null,
 ): boolean {
-  return media.some((m) => isMockup(m) && m.template === template && (m.colour ?? null) === colour);
+  return media.some((m) => isMockupOf(m, template, colour));
 }
 
 export function missingColours(

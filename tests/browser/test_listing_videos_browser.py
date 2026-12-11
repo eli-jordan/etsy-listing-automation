@@ -29,7 +29,7 @@ OWN = "./how-it-fits.mp4"
 
 
 def _image(colour: str) -> dict[str, str]:
-    return {"template": "flat-lay-01", "colour": colour}
+    return {"id": f"flat-lay-01-{colour}", "template": "flat-lay-01", "colour": colour}
 
 
 def test_add_two_videos_drag_one_remove_the_featured_and_autosave_the_gallery(

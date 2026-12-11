@@ -196,7 +196,7 @@ def test_a_position_its_evidence_misses_refuses_like_unprepared_maps(workspace_r
     positions = {SHIRT: {"bounding_box": [point.model_dump() for point in box]}}
     edit_listing(workspace_root, template_positions=positions)
     listing = listing_scenes(workspace, FIXTURE_LISTING)
-    layers = SceneLayers(None, listing.artwork(None), listing.boxes(SHIRT))
+    layers = listing.layers(SHIRT, None, None)
 
     with pytest.raises(PreparationRequiredError, match="cover listing positions"):
         saved_scene(workspace, SHIRT, layers, size="full", images=DISK_IMAGES)

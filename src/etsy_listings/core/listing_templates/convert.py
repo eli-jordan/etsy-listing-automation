@@ -76,7 +76,6 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
             "prices": source.prices,
             "pricing_plan": source.pricing_plan,
             "price_overrides": source.price_overrides,
-            # A listing template's media has no ids: each listing made from it gets its own.
             "media": [
                 entry.model_dump(exclude={"id"})
                 if isinstance(entry, TemplateMediaEntry)
