@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, Step
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import CustomPart, ReceiptFields
 from etsy_listings.core.orders.presentation import STAGES, Presentation
 
@@ -36,7 +37,7 @@ def custom_stages(
     order: CustomPart, presentation: Presentation, shared: ReceiptFields
 ) -> list[Stage]:
     """``shared`` is the order's own fields: its parcels name the Shipped stage's carrier."""
-    shipped = order.status in ("shipped", "closed")
+    shipped = transitions.after_shipping(order)
     current = presentation.stage
     now: StageState = "warn" if presentation.stage_warning else "now"
     details = _custom_details(order, shared)

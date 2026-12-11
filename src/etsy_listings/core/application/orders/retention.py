@@ -80,7 +80,7 @@ def close_unreported(store: OrderStore, *, now: datetime) -> None:
     """Each shipped order whose last shipment is :data:`CLOSE_UNREPORTED_AFTER` old with no
     delivery reported closes, with a timeline line saying why."""
     for order in store.all_custom():
-        shipped = _last_shipment(store, order) if order.status == "shipped" else None
+        shipped = _last_shipment(store, order) if transitions.allows(order, "closed") else None
         if shipped is None or now - shipped < CLOSE_UNREPORTED_AFTER:
             continue
         try:
@@ -105,7 +105,7 @@ def _last_shipment(store: OrderStore, order: CustomPart) -> datetime | None:
 def _finished_at(store: OrderStore, order: CustomPart) -> datetime | None:
     """When the order closed (the ``printify_orders`` job closes it once Printify reports every
     package delivered) or was cancelled."""
-    if order.status not in ("closed", "cancelled"):
+    if not transitions.part_ended(order):
         return None
     return OrderLog(store.events(order.receipt)).last_moved_to(order.status)
 
@@ -177,7 +177,7 @@ def _remove(path: Path) -> None:
 
 
 def _note(order: CustomPart, printify_order: str | None) -> str:
-    after = "cancellation" if order.status == "cancelled" else "delivery"
+    after = "cancellation" if transitions.was_cancelled(order) else "delivery"
     product = " and the order's product in Printify" if printify_order else ""
     return (
         f"Deleted the buyer's photo, the designs, the proofs and the words of the Etsy "

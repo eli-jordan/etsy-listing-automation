@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
@@ -27,7 +26,14 @@ from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind
 from etsy_listings.core.conversations.model import ReadBy
 from etsy_listings.core.follow_ups.model import Reading
 from etsy_listings.core.follow_ups.progress import Group, ReplyAction, Standing, StepSkip, StepState
-from etsy_listings.core.orders import CustomPart, Event, Order, OrderStore, Parcel, ReceiptFields
+from etsy_listings.core.orders import (
+    CustomPart,
+    Event,
+    OrderStore,
+    Parcel,
+    ReceiptFields,
+    transitions,
+)
 from etsy_listings.core.orders.presentation import Presentation, Tone
 from etsy_listings.core.orders.runs import (
     AgentThread,
@@ -42,8 +48,6 @@ from etsy_listings.core.orders.store import OrderNotFoundError
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.schemas import from_object
-
-_CUSTOM_ENDS: Final = frozenset({"closed", "cancelled"})
 
 
 class OrderRun(BaseModel):
@@ -237,8 +241,8 @@ class OrderPage(BaseModel):
     timeline: list[OrderEvent]
     """The log as stored: the event stream's ``seq`` counts it (ADR-0070)."""
     ended: bool
-    """Nothing more happens to the order (a custom order closed or cancelled, a regular one
-    cancelled), so the event stream ends."""
+    """Nothing more happens to the order: it was cancelled, so the event stream ends. A
+    delivered custom order has not ended, because its follow-up carries on."""
     entries: list[TimelineEntry]
     """The receipt's timeline as the page shows it, oldest first: the log, the follow-up and
     the conversation, each message once."""
@@ -247,13 +251,6 @@ class OrderPage(BaseModel):
     custom: CustomPage | None
     """``None`` for a regular order."""
     follow_up: FollowUpRow
-
-
-def stream_ended(order: Order) -> bool:
-    """Whether nothing more happens to the order, as :attr:`OrderPage.ended` says."""
-    if order.custom is None:
-        return order.cancelled_at is not None
-    return order.custom.status in _CUSTOM_ENDS
 
 
 def order_page(workspace: Workspace, receipt: int) -> OrderPage:
@@ -268,7 +265,7 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         receipt=receipt,
         conversation_id=found.conversation_id,
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
-        ended=stream_ended(store.require(receipt)),
+        ended=transitions.finished(store.require(receipt)),
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),
     )

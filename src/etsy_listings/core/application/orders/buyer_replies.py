@@ -251,7 +251,7 @@ def _follow_up(  # noqa: PLR0913 -- the order, its reading and the runs it may a
 ) -> str:
     """What a reply the transition table applied does next, as the timeline says it: a change
     request the revision limits allow queues the edit run (design.md, *Revise*)."""
-    if classification == "changes" and order.status == "changes_requested":
+    if classification == "changes" and transitions.edit_due(order):
         runs.edit(order.receipt, notes=notes, at=at)
         left = transitions.revisions(order, settings)
         free = left.free

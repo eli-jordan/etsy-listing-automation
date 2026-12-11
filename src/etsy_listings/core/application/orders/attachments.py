@@ -18,6 +18,7 @@ from etsy_listings.core.application.orders.buyer_replies import missing_attachme
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import MissingError, RefusedError
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AttachmentSaved
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import CustomPart, new_event
@@ -63,7 +64,7 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
         name = f"message-{number}{suffix}"
         (folder / name).write_bytes(image)
         photo = f"{layout.ORDER_PHOTO_DIR}/{name}"
-        if order.status != "needs_photo":
+        if not transitions.awaiting_photo(order):
             saved = AttachmentSaved(message=message, attachment=url, photo=photo, note=RECORDED)
             store.append(receipt, new_event(saved, at))
             return order
