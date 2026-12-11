@@ -417,7 +417,7 @@ def test_a_colours_link_goes_to_its_first_mockup_without_overlays(
     faked: nothing draws it yet, only that the entry has one matters here."""
     _write_renders(workspace_root)
     _seed_inventory(etsy)
-    polaroid = {"type": "polaroid", "image": {"sample_photo": "s1"}}
+    polaroid = {"type": "polaroid", "image": {"ref": "designs/take-a-hike.png"}}
     edit_listing(
         workspace_root,
         etsy={"variation_images": TEMPLATE},

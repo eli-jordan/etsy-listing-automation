@@ -202,6 +202,18 @@ class EtsyListingConfig(BaseModel):
         return self
 
 
+def _refuse_sample_overlays(media: Sequence[MediaEntry]) -> None:
+    """A stock listing has no samples, so its overlays show files only (spec, *Overlays*)."""
+    for position, entry in enumerate(media, start=1):
+        if isinstance(entry, TemplateMediaEntry) and any(
+            overlay.image.from_sample for overlay in entry.overlays
+        ):
+            raise ValueError(
+                f"media: image {position} has an overlay showing a sample's photo or proof, "
+                "which only a custom listing has"
+            )
+
+
 class Listing(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -264,6 +276,8 @@ class Listing(BaseModel):
             media=self.media,
             currency=(info.context or {}).get("currency"),
         )
+        if self.kind != "custom":
+            _refuse_sample_overlays(self.media)
         return self
 
     @classmethod

@@ -233,11 +233,17 @@ def write_sample(
     proofs: dict[str, tuple[str, tuple[int, int, int]]],
     label: str | None = None,
     listing: str = FIXTURE_LISTING,
+    photo: Path | None = None,
 ) -> Path:
     """A custom listing's sample, as a samples run leaves it: ``proofs`` maps each proof id to
-    when it was made and the colour of the square it shows, on the green key colour."""
+    when it was made and the colour of the square it shows, on the green key colour. ``photo``
+    is copied in as the answer to the ``photo`` question."""
     folder = root / "listings" / listing / "samples" / sample
     (folder / "proofs").mkdir(parents=True, exist_ok=True)
+    answers = {}
+    if photo is not None:
+        (folder / f"photo{photo.suffix}").write_bytes(photo.read_bytes())
+        answers["photo"] = f"photo{photo.suffix}"
     for proof, (_, colour) in proofs.items():
         image = Image.new("RGB", (64, 64), KEY_GREEN)
         image.paste(colour, (16, 16, 48, 48))
@@ -245,7 +251,7 @@ def write_sample(
     record = {
         "id": sample,
         "label": label or f"Sample {sample}",
-        "answers": {},
+        "answers": answers,
         "proofs": [
             {"id": proof, "model": "nano-banana-2.1", "made_at": made_at}
             for proof, (made_at, _) in proofs.items()
