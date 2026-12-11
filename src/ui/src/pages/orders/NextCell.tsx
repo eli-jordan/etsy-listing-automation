@@ -1,17 +1,17 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
-import type { NextAction, NextStep, OrderRow } from "../../api/orders";
+import type { NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
-import { openOnEtsy } from "../followUps/send";
+import { EtsyHandOffButton } from "./EtsyHandOffButton";
+import { useEtsyHandOff } from "./etsyHandOff";
 import { useReceiptAction } from "./useOrderPage";
-import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
+import { PRINTIFY_ORDERS_URL } from "./links";
 import { ErrorText } from "../../components/ui/ErrorText";
 
 const KIND =
@@ -79,23 +79,26 @@ function Mini({
 function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step: NextStep }) {
   const message = step.body;
   const { busy, refusal: error, run } = useReceiptAction(row.receipt);
-  const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
+  const sending = useEtsyHandOff(
+    {
+      part: "follow_up",
+      receipt: row.receipt,
+      message: kind,
+      words: message,
+      name: row.buyer_first_name ?? `Order #${row.receipt}`,
+    },
+    { conversation: row.follow_up?.conversation_id ?? null, step: step.title },
+  );
   return (
     <Mini title={step.title} body={message} error={error}>
-      <button
-        type="button"
+      <EtsyHandOffButton
+        sending={sending}
         className="btn btn-primary btn-sm"
         disabled={busy}
+        compact
         title="Open Etsy and use Studio assist to insert the message"
-        onClick={stopping(() => {
-          openOnEtsy(row.receipt, kind, row.follow_up?.conversation_id ?? null);
-          setOpened(true);
-        })}
-      >
-        {opened ? <CheckIcon aria-hidden="true" /> : <PaperPlaneTiltIcon aria-hidden="true" />}
-        {opened ? "Opened on Etsy" : "Send on Etsy"}
-      </button>
+      />
       <button
         type="button"
         className="btn btn-secondary btn-sm"
@@ -163,26 +166,31 @@ function ReplyMini({ row }: { row: OrderRow }) {
   );
 }
 
-/** A Next card button the list can press: a send through the
- * extension, or the order in Printify. The rest open the order. */
-function actionUrl(receipt: number, action: NextAction): string | null {
-  if (action.does === "etsy") return etsyOrderUrl(receipt, action.message);
-  if (action.does === "printify") return action.url ?? PRINTIFY_ORDERS_URL;
-  return null;
-}
-
+/** A Next card button the list can press: a send through the extension, as `etsyHandOff` hands
+ * it off, or the order in Printify. The rest open the order. */
 function ActionMini({ row }: { row: OrderRow }) {
   const [opened, setOpened] = useState(false);
   const { title, body, primary } = row.next_step;
-  const url = primary ? actionUrl(row.receipt, primary) : null;
+  const look = row.group === "needs_you" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm";
+  const sending = useEtsyHandOff(
+    {
+      part: "custom",
+      receipt: row.receipt,
+      message: primary?.message,
+      label: primary?.label ?? "",
+    },
+    { conversation: row.follow_up?.conversation_id ?? null, step: title },
+  );
+  const url = primary?.does === "printify" ? (primary.url ?? PRINTIFY_ORDERS_URL) : null;
   return (
     <Mini title={title} body={body}>
+      {primary?.does === "etsy" && (
+        <EtsyHandOffButton sending={sending} className={look} compact icon={false} />
+      )}
       {primary && url && (
         <button
           type="button"
-          className={
-            row.group === "needs_you" ? "btn btn-primary btn-sm" : "btn btn-secondary btn-sm"
-          }
+          className={look}
           onClick={stopping(() => {
             window.open(url, "_blank", "noopener");
             setOpened(true);

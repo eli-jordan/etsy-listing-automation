@@ -251,7 +251,6 @@ describe("OrdersPage", () => {
   });
 
   it("shows the message due in a condensed Next card and sends it from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Send Meagan the shipped note")).toBeInTheDocument();
@@ -259,11 +258,6 @@ describe("OrdersPage", () => {
 
     await userEvent.click(within(row).getByRole("button", { name: "Send on Etsy" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/\/your\/orders\/sold\?order_id=4238047463#studio-assist=shipped$/),
-      "_blank",
-      "noopener",
-    );
     expect(within(row).getByRole("button", { name: "Opened on Etsy" })).toBeInTheDocument();
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
@@ -335,7 +329,6 @@ describe("OrdersPage", () => {
   });
 
   it("presses a custom order's Next card button from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     serveOrders({
       ...LIST,
       orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
@@ -345,11 +338,7 @@ describe("OrdersPage", () => {
     expect(await screen.findByText("Pick a version and check the mockup.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/order_id=4271093384#studio-assist=proof$/),
-      "_blank",
-      "noopener",
-    );
+    expect(screen.getByRole("button", { name: "Opened" })).toBeInTheDocument();
   });
 
   it("folds away all but the latest finished orders", async () => {

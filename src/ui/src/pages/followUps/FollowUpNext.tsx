@@ -2,7 +2,6 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
@@ -19,7 +18,8 @@ import type { NextStep, OrderAnswer, OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { READING_LABEL, who } from "./followUpText";
-import { etsyAppUrl, openOnEtsy, sendHint } from "./send";
+import { EtsyHandOffButton } from "../orders/EtsyHandOffButton";
+import { useEtsyHandOff } from "../orders/etsyHandOff";
 import { type RunOnReceipt, useReceiptAction } from "../orders/useOrderPage";
 import {
   FOLLOW_UP_NEXT,
@@ -76,12 +76,12 @@ function Act({
 
 /** The order page's Next card once follow-ups have the order: the message due now and how to
  * send it, a reply that needs the seller, or where things stand. */
-export function FollowUpNext({ page, phone }: { page: OrderPage; phone: boolean }) {
+export function FollowUpNext({ page }: { page: OrderPage }) {
   const { busy, refusal, run } = useReceiptAction(page.receipt);
   return (
     <section className={FOLLOW_UP_NEXT} aria-label="Next step">
       <Running.Provider value={{ busy, run }}>
-        <StepBody page={page} phone={phone} />
+        <StepBody page={page} />
       </Running.Provider>
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
@@ -89,14 +89,14 @@ export function FollowUpNext({ page, phone }: { page: OrderPage; phone: boolean 
 }
 
 /** The step the server picked, with the buttons its kind brings. */
-function StepBody({ page, phone }: { page: OrderPage; phone: boolean }) {
+function StepBody({ page }: { page: OrderPage }) {
   const step = page.next_step;
   const due = page.follow_up.due;
   switch (step.kind) {
     case "printify_approval":
-      return <PrintifyApproval step={step} receipt={page.receipt} phone={phone} />;
+      return <PrintifyApproval step={step} receipt={page.receipt} />;
     case "due_message":
-      return due ? <DueMessage page={page} kind={due} phone={phone} /> : <Standing page={page} />;
+      return due ? <DueMessage page={page} kind={due} /> : <Standing page={page} />;
     case "reply":
       return <ReplyNeeds page={page} />;
     default:
@@ -104,15 +104,7 @@ function StepBody({ page, phone }: { page: OrderPage; phone: boolean }) {
   }
 }
 
-function PrintifyApproval({
-  step,
-  receipt,
-  phone,
-}: {
-  step: NextStep;
-  receipt: number;
-  phone: boolean;
-}) {
+function PrintifyApproval({ step, receipt }: { step: NextStep; receipt: number }) {
   return (
     <>
       <div>
@@ -121,27 +113,21 @@ function PrintifyApproval({
       </div>
       <p className={NEXT_BODY}>{step.body}</p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
-        <PrintifyApprovalLink url={step.primary?.url} receipt={receipt} phone={phone} />
+        <PrintifyApprovalLink url={step.primary?.url} receipt={receipt} />
       </div>
     </>
   );
 }
 
-function DueMessage({
-  page,
-  kind,
-  phone,
-}: {
-  page: OrderPage;
-  kind: FollowUpKind;
-  phone: boolean;
-}) {
+function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
   const { title, body: message } = page.next_step;
   const { busy } = useContext(Running);
-  const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
-  const name = who(page);
-  const copy = () => void copyText(message).then(setCopied);
+  const sending = useEtsyHandOff(
+    { part: "follow_up", receipt: page.receipt, message: kind, words: message, name: who(page) },
+    { conversation: page.conversation_id, step: title },
+  );
+  const { how } = sending.handOff;
   return (
     <>
       <div>
@@ -152,45 +138,24 @@ function DueMessage({
         {message}
       </p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
-        {phone ? (
-          <>
-            <a
-              className="btn btn-primary"
-              href={etsyAppUrl(page.conversation_id)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={copy}
-            >
-              <ArrowSquareOutIcon aria-hidden="true" />
-              Copy &amp; open in Etsy
-            </a>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => {
-                openOnEtsy(page.receipt, kind, page.conversation_id);
-                setOpened(true);
-              }}
-            >
-              <PaperPlaneTiltIcon aria-hidden="true" />
-              Send on Etsy
-            </button>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={copy}>
-              {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </>
+        <EtsyHandOffButton sending={sending} className="btn btn-primary" disabled={busy} />
+        {how === "open" && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => void copyText(message).then(setCopied)}
+          >
+            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
         )}
       </div>
       <p
         className="m-0 text-md leading-[1.45] text-ink-muted"
-        role={opened || copied ? "status" : undefined}
+        role={sending.pressed || copied ? "status" : undefined}
       >
-        {sendHint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
+        {sending.told}
       </p>
       <div className={QUIET}>
         <Act

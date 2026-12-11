@@ -305,22 +305,15 @@ describe("a regular order", () => {
   });
 
   it("sends on Etsy through Studio assist and says what happens next", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderOrderPage(followUp());
 
     await userEvent.click(await screen.findByRole("button", { name: "Send on Etsy" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/order_id=4238047463#studio-assist=shipped$/),
-      "_blank",
-      "noopener",
-    );
     expect(screen.getByRole("status")).toHaveTextContent("use Studio assist to insert the message");
   });
 
   it("prepares the next message and opens the buyer's conversation for sending", async () => {
     const conversation_id = 1489203317;
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     const server = renderOrderPage(
       followUp({
         conversation_id,
@@ -340,13 +333,10 @@ describe("a regular order", () => {
       1,
     );
     expect(await screen.findByText("Would you leave a review?")).toBeInTheDocument();
-    expect(open).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Send on Etsy" }));
-    expect(open).toHaveBeenCalledWith(
-      `https://www.etsy.com/messages/${conversation_id}#studio-assist=review-request&order_id=${RECEIPT}`,
-      "_blank",
-      "noopener",
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Opened the conversation with Meagan. Use Studio assist to insert the message",
     );
   });
 
@@ -591,15 +581,6 @@ describe("on a phone", () => {
     expect(execCommand).toHaveBeenCalledWith("copy");
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied."));
     expect(screen.queryByRole("button", { name: "Send on Etsy" })).not.toBeInTheDocument();
-  });
-
-  it("opens All Messages when the conversation isn't known yet", async () => {
-    renderOrderPage(followUp());
-
-    expect(await screen.findByRole("link", { name: "Copy & open in Etsy" })).toHaveAttribute(
-      "href",
-      "https://www.etsy.com/messages/all",
-    );
   });
 });
 

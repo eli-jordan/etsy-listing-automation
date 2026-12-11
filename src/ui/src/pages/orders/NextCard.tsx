@@ -1,7 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
@@ -14,6 +13,9 @@ import {
   type CustomOrderPage,
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { useIsPhone } from "../../phone/usePhone";
+import { EtsyHandOffButton } from "./EtsyHandOffButton";
+import { useEtsyHandOff } from "./etsyHandOff";
 import { nextUrl, retryOrder } from "./nextPress";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import { type OpenTool, type RunOnReceipt, useReceiptAction } from "./useOrderPage";
@@ -30,10 +32,9 @@ const ICON: Record<Does, ReactNode> = {
   retry: <ArrowsClockwiseIcon aria-hidden="true" />,
 };
 
-/** The status moves on only when the app sees the message sent or Printify reports the
- * approval; the app never sends on Etsy itself. */
+/** The status moves on only when Printify reports the approval; an Etsy send says its own
+ * (`etsyHandOff`). */
 const OPENED: Partial<Record<Does, string>> = {
-  etsy: "Opened the order on Etsy in a new tab. Open the buyer's conversation from it to send the message; the status moves on when the app sees it sent.",
   printify:
     "Opened Printify in a new tab. The status moves to In production when Printify reports it approved.",
   track: "Opened the tracking in a new tab.",
@@ -42,18 +43,15 @@ const OPENED: Partial<Record<Does, string>> = {
 function PrimaryAction({
   action,
   receipt,
-  phone,
-  fromComputer,
   onPress,
 }: {
   action: NextAction;
   receipt: number;
-  phone: boolean;
-  fromComputer: boolean;
   onPress: (action: NextAction) => void;
 }) {
+  const phone = useIsPhone();
   if (phone && action.does === "printify")
-    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} phone />;
+    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} />;
 
   return (
     <button
@@ -62,37 +60,33 @@ function PrimaryAction({
       disabled={action.does === "wait"}
       onClick={() => onPress(action)}
     >
-      {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[action.does]}
-      {fromComputer ? "Send from your computer" : action.label}
+      {ICON[action.does]}
+      {action.label}
     </button>
   );
 }
 
 /** The one thing to do now. The main button acts directly; a tool button opens its tool
- * through `onTool`, and is disabled without one. On a `phone` an Etsy send waits for the
- * computer, where the Chrome extension fills in the message (interactions, *Phone*). */
-export function NextCard({
-  page,
-  onTool,
-  phone = false,
-}: {
-  page: CustomOrderPage;
-  onTool?: OpenTool;
-  phone?: boolean;
-}) {
+ * through `onTool`, and is disabled without one. */
+export function NextCard({ page, onTool }: { page: CustomOrderPage; onTool?: OpenTool }) {
   const { order } = page.custom;
   const { title, body, primary, secondary, make_anyway: makeAnyway } = page.next_step;
-  // Kept with the card it was opened from, like the hand-off note below.
+  // Kept with the card it was opened from: a live update to another card drops the note.
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
-  // The card it was handed over on: a live update to another card drops the note.
-  const [handedOverOn, setHandedOverOn] = useState<string | null>(null);
-  const fromComputer = phone && primary?.does === "etsy";
-  const handedOver = handedOverOn === title;
 
   const { run, busy, refusal } = useReceiptAction(order.receipt);
+  const etsy = primary?.does === "etsy";
+  const sending = useEtsyHandOff(
+    {
+      part: "custom",
+      receipt: page.receipt,
+      message: primary?.message,
+      label: primary?.label ?? "",
+    },
+    { conversation: page.conversation_id, step: title },
+  );
 
   function press(action: NextAction) {
-    if (fromComputer) return setHandedOverOn(title);
     if (action.does === "retry") return void run(() => retryOrder(order.receipt));
     const url = nextUrl(action, order.receipt, order.parcels);
     if (url) window.open(url, "_blank", "noopener");
@@ -109,14 +103,9 @@ export function NextCard({
       </div>
       {(primary || secondary.length > 0 || makeAnyway) && (
         <div className={NEXT_ACTIONS}>
-          {primary && (
-            <PrimaryAction
-              action={primary}
-              receipt={order.receipt}
-              phone={phone}
-              fromComputer={fromComputer}
-              onPress={press}
-            />
+          {primary && etsy && <EtsyHandOffButton sending={sending} className="btn btn-primary" />}
+          {primary && !etsy && (
+            <PrimaryAction action={primary} receipt={order.receipt} onPress={press} />
           )}
           {makeAnyway && (
             <button
@@ -145,15 +134,12 @@ export function NextCard({
           ))}
         </div>
       )}
-      {fromComputer && !handedOver && (
-        <p className="m-0 text-sm text-ink-muted">
-          Sending goes through the Etsy extension in Chrome, so it happens on your computer.
-        </p>
+      {etsy && sending.told && !sending.pressed && (
+        <p className="m-0 text-sm text-ink-muted">{sending.told}</p>
       )}
-      {fromComputer && handedOver && (
+      {etsy && sending.pressed && (
         <p className={DONE}>
-          <CheckIcon weight="bold" aria-hidden="true" />{" "}
-          {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
+          <CheckIcon weight="bold" aria-hidden="true" /> {sending.told}
         </p>
       )}
       {note && (

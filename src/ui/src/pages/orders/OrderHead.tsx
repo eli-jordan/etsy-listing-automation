@@ -1,6 +1,7 @@
 import { BackLink } from "../../components/ui/PageHead";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import type { CustomOrderPage, OrderTone, Stage } from "../../api/orders";
+import { useIsPhone } from "../../phone/usePhone";
 import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
@@ -54,15 +55,8 @@ export function OrderHeadRow({
 /** The order page's stages across the top; a phone, with no room for the names, says which
  * step the order is at under the chain. Not the stage's name: that names the step still to
  * come ("Shipped" for an order not shipped yet), and the status above says where it stands. */
-export function OrderStages({
-  stages,
-  phone,
-  waiting,
-}: {
-  stages: Stage[];
-  phone: boolean;
-  waiting: boolean;
-}) {
+export function OrderStages({ stages, waiting }: { stages: Stage[]; waiting: boolean }) {
+  const phone = useIsPhone();
   const at = currentStage(stages);
   return (
     <>
