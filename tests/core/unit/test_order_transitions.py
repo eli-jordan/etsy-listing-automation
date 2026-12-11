@@ -515,6 +515,7 @@ QUESTIONS: dict[str, tuple[Callable[[CustomPart], bool], frozenset[Status]]] = {
         frozenset({"extra_revision_requested"}),
     ),
     "edit_due": (transitions.edit_due, frozenset({"changes_requested"})),
+    "versions_in_review": (transitions.versions_in_review, frozenset({"awaiting_review"})),
     "was_cancelled": (transitions.was_cancelled, frozenset({"cancelled"})),
     "part_ended": (transitions.part_ended, frozenset({"closed", "cancelled"})),
 }
@@ -549,3 +550,14 @@ def test_a_regular_order_is_finished_once_cancelled_on_etsy(
     order = Order(receipt=RECEIPT, ordered_at=ORDERED, delivered_at=NOW, cancelled_at=cancelled_at)
 
     assert transitions.finished(order) is finished
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_an_order_in_a_run_s_step_is_due_that_run(status: Status) -> None:
+    due = {"photo_check": "photo-check", "generating": "generate"}.get(status)
+    order = _order(status)
+
+    assert transitions.run_due(order) == due
+    assert [
+        j for j in ("photo-check", "generate", "edit") if transitions.in_run_step(order, j)
+    ] == ([] if due is None else ["photo-check"] if due == "photo-check" else ["generate", "edit"])

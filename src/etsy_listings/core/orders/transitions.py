@@ -78,6 +78,12 @@ _SETTLED: Final[frozenset[Status]] = frozenset(
     }
 )
 """The buyer approved, or the order was cancelled: no design changes after this."""
+_RUN_STEP: Final[dict[str, Status]] = {
+    "photo-check": "photo_check",
+    "generate": "generating",
+    "edit": "generating",
+}
+"""The step an order is in while each job's run works on it."""
 _AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 _ENDED: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
 
@@ -191,6 +197,24 @@ def locks_mockup(order: CustomPart) -> bool:
 def waiting_on_buyer(order: CustomPart) -> bool:
     """A proof is with the buyer and no reply has been read yet."""
     return order.status in _WAITING_ON_BUYER
+
+
+def in_run_step(order: CustomPart, job: str) -> bool:
+    """The order is in the step a ``job`` run works in: its photo check, or generating."""
+    return _RUN_STEP.get(job) == order.status
+
+
+def run_due(order: CustomPart) -> RunJob | None:
+    """The job an order in a run's step needs when no run is in hand: after a crash between
+    the transition and its run, or a photo the seller accepted."""
+    if order.status == "photo_check":
+        return "photo-check"
+    return "generate" if order.status == "generating" else None
+
+
+def versions_in_review(order: CustomPart) -> bool:
+    """A run's versions wait on the seller's review, before any is picked for the proof."""
+    return order.status == "awaiting_review"
 
 
 def awaiting_photo(order: CustomPart) -> bool:
@@ -333,10 +357,11 @@ def intake_event(order: CustomPart, *, at: datetime) -> Event:
 def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime) -> CustomPart:
     """A design run is queued: the photo check after intake or a new photo, or a generate or
     edit run the seller (or a change request) asked for. ``generating`` covers queued and
-    running alike."""
+    running alike. A run asked for on an order that needed a photo goes ahead on the photo it
+    has, so the photo request's sentence goes with it."""
 
     def decide(order: CustomPart) -> CustomPart:
-        return _to(order, "photo_check" if job == "photo-check" else "generating")
+        return _to(order, _RUN_STEP[job], photo_problem=None)
 
     return _move(store, receipt, f"run_requested {job}", at, decide, job=job)
 
