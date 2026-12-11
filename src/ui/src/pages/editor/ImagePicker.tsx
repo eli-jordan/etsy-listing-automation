@@ -85,7 +85,7 @@ export function ImagePicker({
     >
       <Tabs<PickerTab> label="Image source" tabs={tabs} value={tab} onChange={setTab} />
       {!custom && <p className="hint m-0">Sample photos and proofs are only on custom listings.</p>}
-      <div className="image-picker__body">
+      <div className="flex min-h-[380px] flex-col gap-3 overflow-y-auto">
         {tab === "photos" && (
           <>
             <p className="hint m-0">
@@ -237,7 +237,7 @@ function UploadNew({
       </div>
       {file && (
         <div className="flex items-start gap-3">
-          {preview && <img className="image-picker__upload" src={preview} alt="" />}
+          {preview && <img className="size-[96px] rounded-sm object-cover" src={preview} alt="" />}
           <div className="flex flex-1 flex-col gap-1">
             <label className="flex flex-col gap-1">
               <span className="text-sm font-bold">Save as</span>
@@ -274,6 +274,8 @@ function UploadNew({
   );
 }
 
+const CLASH_IMAGE = "block size-[140px] rounded-sm object-cover";
+
 /** Upload new under a name `common-media/` already has (interactions, *Name clash*). */
 function ClashDialog({
   clash,
@@ -294,11 +296,15 @@ function ClashDialog({
       <p className="m-0">common-media/ already has an image with this name.</p>
       <div className="flex gap-3">
         <figure className="m-0">
-          <img src={pictureFor(`common-media/${clash.name}`, null, "tile")} alt="" />
+          <img
+            className={CLASH_IMAGE}
+            src={pictureFor(`common-media/${clash.name}`, null, "tile")}
+            alt=""
+          />
           <figcaption className="text-2xs text-ink-soft">In common-media now</figcaption>
         </figure>
         <figure className="m-0">
-          {upload && <img src={upload} alt="" />}
+          {upload && <img className={CLASH_IMAGE} src={upload} alt="" />}
           <figcaption className="text-2xs text-ink-soft">Your upload</figcaption>
         </figure>
       </div>

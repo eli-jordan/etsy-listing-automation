@@ -33,6 +33,10 @@ const cornerLabel = (corner: Corner) => CORNERS.find((c) => c.value === corner)?
  * (`core/config/overlays.py`'s `resolved_fit`). */
 const fitOf = (o: Overlay): Fit => o.fit ?? (o.image.sample_proof ? "whole" : "fill");
 
+const MOVE = "btn-icon size-[30px] min-w-[30px] disabled:cursor-default disabled:opacity-35";
+const THUMB =
+  "flex size-[40px] flex-none items-center justify-center overflow-hidden rounded-[3px] bg-neutral-200 text-danger [&_img]:size-full [&_img]:object-cover";
+
 /** The selected layer: the Mockup, or an overlay by its paint-order index. */
 type Layer = "mockup" | number;
 
@@ -65,7 +69,7 @@ export function EditImageDialog({
   const dirty = JSON.stringify(draft) !== JSON.stringify(entry);
   // No overlays is no `overlays` key, as the server writes the YAML, so Save compares alike.
   const setOverlays = (next: Overlay[]) => {
-    const edited = { ...draft, overlays: next };
+    const edited: TemplateMediaEntry = { ...draft, overlays: next };
     if (next.length === 0) delete edited.overlays;
     setDraft(edited);
   };
@@ -124,7 +128,7 @@ export function EditImageDialog({
                 >
                   <button
                     type="button"
-                    className="btn-icon edit-image__move"
+                    className={MOVE}
                     aria-label="Move up"
                     disabled={at === overlays.length - 1}
                     onClick={() => move(at, at + 1)}
@@ -133,7 +137,7 @@ export function EditImageDialog({
                   </button>
                   <button
                     type="button"
-                    className="btn-icon edit-image__move"
+                    className={MOVE}
                     aria-label="Move down"
                     disabled={at === 0}
                     onClick={() => move(at, at - 1)}
@@ -261,14 +265,18 @@ function LayerRow({
   children: ReactNode;
 }) {
   const classes = [
-    "edit-image__layer",
-    on && "edit-image__layer--on",
-    base && "edit-image__layer--base",
+    "flex items-center gap-[2px] rounded-sm border",
+    on ? "border-accent bg-accent-100" : "border-transparent",
+    base && "mt-auto",
   ];
   return (
     <div role="option" aria-selected={on} className={classes.filter(Boolean).join(" ")}>
-      <button type="button" className="edit-image__laypick" onClick={onSelect}>
-        <span className="edit-image__thumb">
+      <button
+        type="button"
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-[6px] text-left text-inherit font-[inherit] text-[length:inherit] leading-[inherit]"
+        onClick={onSelect}
+      >
+        <span className={THUMB}>
           {thumb ? <img src={thumb} alt="" /> : <ImageBrokenIcon aria-hidden="true" />}
         </span>
         <span className="min-w-0 text-left">
@@ -342,9 +350,9 @@ function PolaroidForm({
       <div className="flex flex-col gap-1">
         <span className="text-sm font-bold">Image</span>
         <div
-          className={shown.broken ? "edit-image__img edit-image__img--broken" : "edit-image__img"}
+          className={`flex items-center gap-2 rounded-sm border p-[6px] ${shown.broken ? "border-danger text-danger" : "border-divider"}`}
         >
-          <span className="edit-image__thumb">
+          <span className={THUMB}>
             {shown.url ? <img src={shown.url} alt="" /> : <ImageBrokenIcon aria-hidden="true" />}
           </span>
           <span className="min-w-0 flex-1">
@@ -377,30 +385,13 @@ function PolaroidForm({
       </div>
       <div className="flex flex-col gap-1">
         <span className="text-sm font-bold">Corner</span>
-        <div className="edit-image__corners" role="radiogroup" aria-label="Corner">
-          {CORNERS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              role="radio"
-              aria-checked={overlay.corner === c.value}
-              className={
-                overlay.corner === c.value
-                  ? "edit-image__corner edit-image__corner--on"
-                  : "edit-image__corner"
-              }
-              onClick={() => onChange({ ...overlay, corner: c.value })}
-            >
-              <span
-                className={`edit-image__glyph edit-image__glyph--${c.value}`}
-                aria-hidden="true"
-              >
-                <span />
-              </span>
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <Segmented<Corner>
+          label="Corner"
+          className="grid grid-cols-2 [&>:nth-child(3)]:border-l-0 [&>:nth-child(n+3)]:border-t [&>:nth-child(n+3)]:border-t-divider"
+          value={overlay.corner}
+          onChange={(corner) => onChange({ ...overlay, corner })}
+          options={CORNERS}
+        />
         {sharesCorner && (
           <span className="hint">
             Another overlay is already in this corner; they&apos;ll overlap.
