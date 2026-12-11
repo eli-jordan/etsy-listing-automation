@@ -69,7 +69,11 @@ def _card(image: Image.Image, overlay: Polaroid, scale: float) -> Image.Image:
     card = Image.new("RGBA", (width, height), (*CARD_COLOUR, 255))
     card.paste(_window(image, overlay, window), (inset, inset))
     if overlay.caption:
-        font = ImageFont.truetype(BytesIO(_font_bytes()), px(CAPTION_SIZE))
+        # Pillow's Linux wheels lay text out with libraqm and its Windows wheels without it, so
+        # the basic layout is named to draw the same caption on both.
+        font = ImageFont.truetype(
+            BytesIO(_font_bytes()), px(CAPTION_SIZE), layout_engine=ImageFont.Layout.BASIC
+        )
         below = inset + window
         ImageDraw.Draw(card).text(
             (width / 2, (below + height) / 2), overlay.caption, font=font, fill=INK, anchor="mm"
