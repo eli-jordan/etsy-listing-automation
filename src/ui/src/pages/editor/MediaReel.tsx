@@ -378,7 +378,7 @@ function ReelTile({
         <span className="rtile__pos">{index + 1}</span>
         {overlays > 0 && (
           <span
-            className="rtile__overlays"
+            className="absolute top-[28px] right-[5px] flex h-[19px] min-w-[19px] items-center justify-center gap-[2px] rounded-pill bg-bg px-[4px] text-2xs font-bold text-accent-700 [box-shadow:var(--shadow-sm)] [&_svg]:size-[11px]"
             title={overlays === 1 ? "1 overlay" : `${overlays} overlays`}
           >
             <CameraIcon weight="bold" aria-hidden="true" />
@@ -425,7 +425,7 @@ function ReelTile({
       {onEdit !== undefined && (
         <button
           type="button"
-          className="btn btn-secondary rtile__edit phone:min-h-[36px] phone:text-md"
+          className="btn btn-secondary mt-[3px] flex min-h-[24px] w-full items-center justify-center gap-[4px] px-[4px] py-[1px] text-2xs [&_svg]:size-[12px] phone:min-h-[36px] phone:text-md"
           aria-label={`Edit image ${index + 1}`}
           draggable={false}
           onClick={onEdit}

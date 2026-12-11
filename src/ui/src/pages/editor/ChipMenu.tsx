@@ -39,7 +39,10 @@ export function ChipMenu({
   useCloseOnScroll(onClose);
   const several = images.length > 1;
   return createPortal(
-    <div className="chip-menu" style={{ top: anchor.bottom + 4, left: anchor.left }}>
+    <div
+      className="fixed z-[90] w-[270px] [&_svg]:size-[15px] [&_svg]:flex-none"
+      style={{ top: anchor.bottom + 4, left: anchor.left }}
+    >
       <Menu menuRef={menu}>
         <MenuItem
           onClick={onAdd}
@@ -57,14 +60,14 @@ export function ChipMenu({
         </MenuItem>
         {listing && several && (
           <div
-            className="chip-menu__list"
+            className="mt-[2px] ml-2 flex flex-col gap-[2px] border-l-2 border-divider pl-2"
             role="group"
             aria-label={`Which ${colour} image to remove`}
           >
-            <span className="chip-menu__ask">Which one?</span>
+            <span className="px-[6px] py-[2px] text-2xs text-ink-soft">Which one?</span>
             {images.map(({ entry, index }) => (
               <MenuItem key={index} className="items-center" onClick={() => onRemove(index)}>
-                <img className="chip-menu__thumb" src={pictureFor(entry, null, "tile")} alt="" />
+                <img className={THUMB} src={pictureFor(entry, null, "tile")} alt="" />
                 <span className="min-w-0">
                   <span className="block text-sm">{describeEntry(entry)}</span>
                   <span className="block text-2xs text-ink-soft">Image {index + 1}</span>
@@ -78,6 +81,9 @@ export function ChipMenu({
     document.body,
   );
 }
+
+/** A gallery image's small picture in a list row; the edit dialog's layer rows too. */
+export const THUMB = "size-[40px] flex-none rounded-[3px] object-cover";
 
 /** How the Remove list tells two images of one colour apart. */
 function describeEntry(entry: TemplateMediaEntry): string {
