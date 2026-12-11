@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -43,8 +44,8 @@ from etsy_listings.core.engine.stages.gates import (
     resolved_design,
 )
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
-from etsy_listings.core.overlays import OVERLAY_REVISION, apply_overlays
-from etsy_listings.core.overlays.images import resolve_overlay_image
+from etsy_listings.core.overlays import OVERLAY_REVISION, draw_overlay_files
+from etsy_listings.core.overlays.images import resolve_overlay_images
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest, write_atomic
@@ -394,7 +395,8 @@ def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -
     return f"{template}/{colour or 'scene'}/{sample.id}-{sample.proof}"
 
 
-_OVERLAID = "+"
+_OVERLAID = re.compile(r"\+([0-9a-f]{12})$")
+"""An overlay key's suffix; only the suffix, since template and colour names may hold ``+``."""
 
 
 def _overlay_key(scene: str, overlays: Sequence[Overlay]) -> str:
@@ -403,15 +405,17 @@ def _overlay_key(scene: str, overlays: Sequence[Overlay]) -> str:
     caption or corner is a new file, a new photo rewrites this one (``work_hash`` says
     stale)."""
     written = canonical_hash({"scene": scene, "overlays": _overlays_json(overlays)})
-    return f"{scene}{_OVERLAID}{_hash_token(written)[:12]}"
+    return f"{scene}+{_hash_token(written)[:12]}"
 
 
 def _render_path(workspace: Workspace, listing: str, key: str) -> Path:
-    scene, _, overlays = key.partition(_OVERLAID)
+    suffix = _OVERLAID.search(key)
+    scene = key[: suffix.start()] if suffix else key
+    overlays = suffix[1] if suffix else None
     template, *rest = scene.split("/")
     colour = rest[0] if rest else None
     sample = rest[1] if len(rest) > 1 else None
-    return workspace.render_file(listing, template, colour, sample, overlays or None)
+    return workspace.render_file(listing, template, colour, sample, overlays)
 
 
 def _entry_key(listing_cfg: Listing, entry: TemplateMediaEntry) -> str:
@@ -721,39 +725,22 @@ def _resolve_overlays(
         if key in found:
             continue
         scene = scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))]
-        images = _overlay_images(workspace, listing, listing_cfg, entry.overlays)
-        if isinstance(images, Blocked):
-            return Blocked(f"{scene.key}: {images.message}")
+        files = resolve_overlay_images(workspace, listing, listing_cfg, entry.overlays)
+        if isinstance(files, Blocked):
+            return Blocked(f"{scene.key}: {files.message}")
         found[key] = OverlayWork(
             key=key,
             scene=scene,
             overlays=tuple(entry.overlays),
-            images=images,
+            images=tuple((path, hash_file(path)) for path in files),
             output=_render_path(workspace, listing, key),
         )
     return list(found.values())
 
 
-def _overlay_images(
-    workspace: Workspace, listing: str, listing_cfg: Listing, overlays: Sequence[Overlay]
-) -> tuple[tuple[Path, str], ...] | Blocked:
-    images = []
-    for overlay in overlays:
-        path = resolve_overlay_image(workspace, listing, listing_cfg, overlay.image)
-        if isinstance(path, Blocked):
-            return path
-        images.append((path, hash_file(path)))
-    return tuple(images)
-
-
 def _draw_overlays(work: OverlayWork, base: Path, target: Path) -> None:
-    pictures = [Image.open(path) for path, _ in work.images]
-    try:
-        with Image.open(base) as scene:
-            drawn = apply_overlays(scene, work.overlays, pictures)
-    finally:
-        for picture in pictures:
-            picture.close()
+    with Image.open(base) as scene:
+        drawn = draw_overlay_files(scene, work.overlays, [path for path, _ in work.images])
     write_atomic(target, encode_png(drawn))
 
 
@@ -1180,8 +1167,8 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
 
     @staticmethod
     def _input_hash(desired: RenderDesired) -> str:
-        """Overlays enter only when there are some, so a listing without them keeps the hash it
-        had before they existed."""
+        """Overlays enter only when there are some, so a listing without them hashes as its
+        scenes alone."""
         payload: dict[str, object]
         if any(isinstance(work.render, PreparedRender) for work in desired.works):
             payload = {"scenes": {work.key: scene_hash(desired, work) for work in desired.works}}
