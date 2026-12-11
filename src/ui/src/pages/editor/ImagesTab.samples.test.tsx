@@ -176,13 +176,6 @@ describe("ImagesTab's edit dialog", () => {
     expect(within(dialog).getByText("Tank has no proofs yet.")).toBeInTheDocument();
   });
 
-  it("offers a Polaroid under + Add, not usable yet", async () => {
-    const { dialog } = await edit(1);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
-
-    expect(within(dialog).getByRole("menuitem", { name: /Polaroid/ })).toBeDisabled();
-  });
-
   it("shows a stock listing's template and colour, and no samples", async () => {
     const media = [{ id: "b", template: "flat-lay-01", colour: "black" }];
     const onUpdate = vi.fn();

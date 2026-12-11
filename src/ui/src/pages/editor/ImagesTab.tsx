@@ -20,6 +20,8 @@ import {
 } from "../../media";
 import type { MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { EditImageDialog } from "./EditImageDialog";
+import type { ImageSources } from "./overlayImages";
+import { samplePhoto } from "./perOrder";
 import { defaultSample, samplesVersion } from "./gallerySamples";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
@@ -284,8 +286,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
         <EditImageDialog
           index={edited.index}
           entry={edited.entry}
-          samples={perOrder}
-          listing={detail.name}
+          sources={imageSources(detail, perOrder, files, sharedRead.data !== undefined)}
           picture={(entry) => pictureFor(entry, scene, "full", listing)}
           onSave={(entry) => {
             apply(edits.replaceEntryAt(detail, edited.index, entry));
@@ -469,6 +470,22 @@ function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => voi
 
 function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
   return typeof artwork === "object" && artwork !== null && "listing" in artwork;
+}
+
+/** Where the edit dialog's Polaroids can take an image from; `files` count once the shared
+ * ones have `loaded`. */
+function imageSources(
+  detail: ListingDetail,
+  samples: readonly Sample[] | null | undefined,
+  files: readonly MediaFileSummary[],
+  loaded: boolean,
+): ImageSources {
+  return {
+    listing: detail.name,
+    samples,
+    photo: (sample) => samplePhoto(sample, detail.custom),
+    files: loaded ? files : null,
+  };
 }
 
 /** The mockup the edit dialog is open on, if `index` still names one. */
