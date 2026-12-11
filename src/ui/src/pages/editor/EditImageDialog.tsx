@@ -35,9 +35,12 @@ export function EditImageDialog({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(entry);
+  const [adding, setAdding] = useState(false);
+  const closeAdding = useCallback(() => setAdding(false), []);
   const dirty = JSON.stringify(draft) !== JSON.stringify(entry);
   return (
-    <Dialog title="Edit image" onClose={onClose} className="edit-image">
+    // The dialog takes Escape before anything inside it, so it closes an open + Add menu first.
+    <Dialog title="Edit image" onClose={adding ? closeAdding : onClose} className="edit-image">
       <span className="edit-image__fixed" title="Set where the image was added: the template list">
         <LockSimpleIcon aria-hidden="true" />
         Image {index + 1} · {mediaLabel(entry)}
@@ -46,7 +49,7 @@ export function EditImageDialog({
         <div className="edit-image__pane" role="listbox" aria-label="Layers">
           <div className="edit-image__layhead">
             <span className="eyebrow">Layers</span>
-            <AddLayer />
+            <AddLayer open={adding} onToggle={() => setAdding(!adding)} onClose={closeAdding} />
           </div>
           <div role="option" aria-selected="true" className="edit-image__layer">
             <img className="edit-image__thumb" src={pictureFor(draft, null, "tile")} alt="" />
@@ -101,24 +104,30 @@ export function EditImageDialog({
 
 /** **+ Add**: the overlays a layer can be. The Polaroid arrives with its form in PR 5 of the
  * gallery-overlays plan, so it is shown, disabled. */
-function AddLayer() {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+function AddLayer({
+  open,
+  onToggle,
+  onClose,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
-  useMenuDismiss(open, root, close);
+  useMenuDismiss(open, root, onClose);
   return (
     <div ref={root} className="relative ml-auto">
       <button
         type="button"
         className="btn btn-secondary btn-sm"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={onToggle}
       >
         <PlusIcon weight="bold" aria-hidden="true" /> Add
       </button>
       {open && (
         <Menu className="absolute right-0 top-[calc(100%+4px)] z-20 w-[260px]">
-          <MenuItem onClick={close} disabled>
+          <MenuItem onClick={onClose} disabled>
             <CameraIcon size={18} aria-hidden="true" className="mt-[2px] flex-none" />
             <span>
               <strong className="block">Polaroid</strong>
