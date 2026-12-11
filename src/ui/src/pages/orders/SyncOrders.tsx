@@ -5,14 +5,20 @@ import type { OrderList } from "../../api/orders";
 import "./orders.css";
 import { errorMessage } from "../../errors";
 import { Alert } from "../../components/ui/Alert";
+import { PIN_BUTTON } from "../../components/ui/HeadMore";
 
-/** **Sync orders**: takes in new receipts and cancellations from Etsy now. */
+const PINNED = `${PIN_BUTTON} [&>svg]:size-[20px]`;
+
+/** **Sync orders**: takes in new receipts and cancellations from Etsy now. `pinned`, the
+ * phone's round glass icon at the top right, which spins while it syncs. */
 export function SyncButton({
   onSynced,
   label = "Sync orders",
+  pinned = false,
 }: {
   onSynced: (list: OrderList) => void;
   label?: string;
+  pinned?: boolean;
 }) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
@@ -30,13 +36,15 @@ export function SyncButton({
     <>
       <button
         type="button"
-        className="btn btn-ghost"
+        className={pinned ? PINNED : "btn btn-ghost"}
         title="Fetch new orders and replies from Etsy now (it also runs every hour)"
         disabled={syncing}
+        aria-busy={syncing}
+        aria-label={pinned ? syncName(syncing) : undefined}
         onClick={sync}
       >
-        <ArrowsClockwiseIcon aria-hidden="true" />
-        {syncing ? "Syncing…" : label}
+        <ArrowsClockwiseIcon aria-hidden="true" weight={pinned ? "bold" : "regular"} />
+        {!pinned && (syncing ? "Syncing…" : label)}
       </button>
       {error && (
         <p className="app__status m-0" role="alert">
@@ -46,6 +54,8 @@ export function SyncButton({
     </>
   );
 }
+
+const syncName = (syncing: boolean) => (syncing ? "Syncing orders" : "Sync orders");
 
 /** The banner while the last few order syncs with Etsy all failed; the next sync that works
  * clears it. */

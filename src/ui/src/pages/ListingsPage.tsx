@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { useCallback, useMemo, useState } from "react";
 import { PageHead } from "../components/ui/PageHead";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
 import { latestRun, startRun } from "../api/runs";
@@ -11,8 +12,11 @@ import { OpenInMenu } from "../components/OpenInMenu";
 import { Tip } from "../components/ui/Tip";
 import { hasOpenTargets } from "../components/openOn";
 import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
-import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
-import type { ListingStatus, ListingSummary } from "../types";
+import { FilterSearch } from "../components/FilterSearch";
+import { useAddressFilters } from "../hooks/useAddressFilters";
+import { ListCards } from "../phone/ListCard";
+import { useIsPhone } from "../phone/usePhone";
+import type { ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
 import { candidateNames } from "./batchDeploy/batchDeployPresentation";
 import {
@@ -23,23 +27,10 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "./listingLifecycle";
-import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/customListings";
-import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
-import { Fab } from "./phoneLists/Fab";
-import { SEARCH, TOOLBAR } from "./phoneLists/styles";
-import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
-import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
+import { CustomTag, OrdersLink } from "./listings/customListings";
+import { ListingCard } from "./listings/ListingCard";
+import { KIND_LABELS, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useData } from "../shell/query";
-
-type Filter = "all" | ListingStatus;
-
-const FILTERS: Filter[] = ["all", ...(Object.keys(STATUS_LABELS) as ListingStatus[])];
-
-const FILTER_LABELS: Record<Filter, string> = { all: "All statuses", ...STATUS_LABELS };
-
-function filterFrom(param: string | null): Filter {
-  return FILTERS.find((f) => f === param) ?? "all";
-}
 
 function gestureLabel(row: ListingSummary, gesture: Gesture): string {
   return gesture === "delete" ? deleteLabel(row) : GESTURE_LABELS[gesture];
@@ -154,72 +145,18 @@ function ListingsTable({
   );
 }
 
-function StatusFilter({ value, onChange }: { value: Filter; onChange: (filter: Filter) => void }) {
-  return (
-    <label className="toolbar__filter">
-      <span className="toolbar__filter-label">Status</span>
-      <select
-        className="input"
-        value={value}
-        onChange={(event) => onChange(event.target.value as Filter)}
-      >
-        {FILTERS.map((f) => (
-          <option key={f} value={f}>
-            {FILTER_LABELS[f]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+const kindOf = (row: ListingSummary) => (row.kind === "custom" ? "custom" : "stock");
 
-function useListFilters(isPhone: boolean) {
-  // On a phone the filter and the search live in the address (`?status=`,
-  // `?q=`, both replaced rather than pushed), so Back from a listing comes
-  // back to the same list, and a Dashboard count or the Listings tab (which
-  // drops `?status=`) chooses the filter. The desktop keeps both in state.
-  const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState(() => (isPhone ? (params.get("q") ?? "") : ""));
-  const [desktopFilter, setDesktopFilter] = useState<Filter>("all");
-  const [desktopKind, setDesktopKind] = useState<Kind>("all");
-  const filter = isPhone ? filterFrom(params.get("status")) : desktopFilter;
-  const addressKind = params.get("kind");
-  const kind = isPhone ? (KINDS.find((k) => k === addressKind) ?? "all") : desktopKind;
-  // `params` lags a render behind setParams, so each edit builds on the last address asked for.
-  const latestParams = useRef(params);
-  useLayoutEffect(() => {
-    latestParams.current = params;
-  }, [params]);
-  const replaceParam = useCallback(
-    (name: string, value: string) => {
-      const updated = new URLSearchParams(latestParams.current);
-      if (value === "") updated.delete(name);
-      else updated.set(name, value);
-      latestParams.current = updated;
-      setParams(updated, { replace: true });
-    },
-    [setParams],
-  );
-  const setPhoneFilter = useCallback(
-    (next: Filter) => replaceParam("status", next === "all" ? "" : next),
-    [replaceParam],
-  );
-  const setKind = useCallback(
-    (next: Kind) => {
-      if (!isPhone) return setDesktopKind(next);
-      replaceParam("kind", next === "all" ? "" : next);
-    },
-    [isPhone, replaceParam],
-  );
-  const addressQuery = params.get("q") ?? "";
-  useEffect(
-    function copySearchToAddress() {
-      if (!isPhone || addressQuery === query) return;
-      replaceParam("q", query);
-    },
-    [isPhone, addressQuery, query, replaceParam],
-  );
-  return { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery };
+/** Status and type, in the address (`?status=`, `?type=`), as chips in the search field. */
+function useListFilters(listings: ListingSummary[]) {
+  const { filter, query, setQuery } = useAddressFilters();
+  const status = filter("status", "Status", listings, (row) => row.status, STATUS_LABELS);
+  const type = filter("type", "Type", listings, kindOf, KIND_LABELS);
+  const shown = (row: ListingSummary) =>
+    (status.value === "all" || row.status === status.value) &&
+    (type.value === "all" || kindOf(row) === type.value) &&
+    row.name.toLowerCase().includes(query.toLowerCase());
+  return { groups: [status, type], query, setQuery, shown };
 }
 
 interface Loaded {
@@ -260,12 +197,8 @@ export function ListingsPage() {
   const listings = loaded.data ?? null;
   const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
-  const { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery } =
-    useListFilters(isPhone);
+  const { groups, query, setQuery, shown } = useListFilters(listings ?? []);
   const orders = useOrderCounts(listings);
-  const isPhoneSideways = useIsPhoneLandscape();
-  const floatingNew = isPhone && !isPhoneSideways;
-  const fabHidden = useFabHiddenOnScroll(floatingNew);
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
 
@@ -315,20 +248,20 @@ export function ListingsPage() {
     }
   }, [pendingDelete, refresh, setStatus]);
 
-  const rows = useMemo(
-    () =>
-      (listings ?? [])
-        .filter((l) => filter === "all" || l.status === filter)
-        .filter((l) => isKind(kind, l))
-        .filter((l) => l.name.toLowerCase().includes(query.toLowerCase())),
-    [listings, filter, kind, query],
-  );
+  const rows = (listings ?? []).filter(shown);
 
   return (
     <div>
       <PageHead
         title="Listings"
         {...(listings === null ? {} : { meta: `${rows.length} shown` })}
+        moreTitle="Listings"
+        more={
+          <Link className="btn-quiet action-link" to="/listings/new">
+            <PlusIcon weight="bold" aria-hidden="true" />
+            New listing
+          </Link>
+        }
         actions={
           <>
             {workspaceAction !== null && workspaceRun !== null && (
@@ -345,7 +278,7 @@ export function ListingsPage() {
               onDeploy={() => void startBatchPlan()}
             />
             {/* The editor's design switch picks one design file or designed per order. */}
-            {!floatingNew && (
+            {!isPhone && (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -358,40 +291,32 @@ export function ListingsPage() {
         }
       />
 
-      <div className={TOOLBAR}>
-        <input
-          className={SEARCH}
-          type="text"
+      {listings !== null && (
+        <FilterSearch
+          groups={groups}
+          query={query}
+          onQuery={setQuery}
+          label="listings"
           placeholder="Search listings…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          total={listings.length}
         />
-        {isPhone ? (
-          listings !== null && (
-            <>
-              <PhoneKindSwitch value={kind} onChange={setKind} />
-              <PhoneStatusChips listings={listings} value={filter} onChange={setPhoneFilter} />
-            </>
-          )
-        ) : (
-          <>
-            <KindFilter value={kind} onChange={setKind} />
-            <StatusFilter value={filter} onChange={setDesktopFilter} />
-          </>
-        )}
-      </div>
+      )}
 
       <p className="app__status" role="status">
         {status}
       </p>
 
       {isPhone ? (
-        <PhoneListingList
-          rows={rows}
-          orders={orders}
-          onOpen={(row) => navigate(`/listings/${encodeURIComponent(row.name)}`)}
-          onGesture={(row, gesture) => void runGesture(row, gesture)}
-        />
+        <ListCards label="Listings">
+          {rows.map((row) => (
+            <ListingCard
+              key={row.name}
+              row={row}
+              count={row.kind === "custom" ? orders.get(row.name) : undefined}
+              onGesture={(listing, gesture) => void runGesture(listing, gesture)}
+            />
+          ))}
+        </ListCards>
       ) : (
         <ListingsTable
           rows={rows}
@@ -402,10 +327,6 @@ export function ListingsPage() {
 
       {listings !== null && rows.length === 0 && !status && (
         <p className="text-ink-soft">No listings match.</p>
-      )}
-
-      {floatingNew && (
-        <Fab label="New listing" hidden={fabHidden} onClick={() => navigate("/listings/new")} />
       )}
 
       {pendingDelete !== null && (

@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { ListingDesignSummary } from "../types";
 import { $api, apiQuery, client, dataOf } from "./client";
 import { listEtsySections } from "./listings";
+import { getOrder } from "./orders";
 
 /* The queries more than one component reads, so they share one key and one load. */
 
@@ -39,3 +40,8 @@ export const etsySectionsQuery = queryOptions({
 });
 
 export const ordersQuery = apiQuery($api.queryOptions("get", "/api/orders"));
+
+/** One order's page: the order page reads it, and every write to the receipt shows its answer
+ * there. */
+export const orderPageQuery = (receipt: number) =>
+  queryOptions({ queryKey: ["order-page", receipt], queryFn: () => getOrder(receipt) });

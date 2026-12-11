@@ -7,7 +7,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   batchPath,
   batchQuery,
-  batchRowThumbnailUrl,
   controlBatch,
   rowPath,
   type BatchDetail,
@@ -25,10 +24,20 @@ import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
-import { CARD_HEAD, CARD_LINK, CARDS, card, ROW_NAME } from "./phoneLists/styles";
-import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
+import { BackLink } from "../components/ui/PageHead";
+import { BatchGlass } from "./batches/BatchGlass";
+import { KindCounts, ProgressBar } from "./batches/BatchProgress";
+import {
+  counter,
+  drafting,
+  editorUrl,
+  isOpen,
+  isRetryable,
+  kindOf,
+  rowThumbnail,
+} from "./batches/rowKinds";
+import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
-import { Switch } from "../components/ui/Switch";
 import { Chip } from "../components/ui/Chip";
 import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
 
@@ -39,39 +48,6 @@ function createdAt(iso: string): string {
   const today = created.toDateString() === new Date().toDateString();
   const day = today ? "today" : `on ${dayMonth(created)}`;
   return `${day} at ${clock(created)}`;
-}
-
-type Kind =
-  "drafted" | "drafting" | "queued" | "retry" | "stopped" | "deployed" | "deleted" | "none";
-
-/** A row a deploy cancelled offers its own Retry, though Resume skips it (ADR-0050). */
-const isRetryable = (kind: Kind | undefined) => kind === "retry" || kind === "deployed";
-
-function drafting(batch: BatchDetail | undefined): boolean {
-  return (batch?.rows ?? []).some((row) => ["drafting", "queued"].includes(kindOf(row)));
-}
-
-function kindOf(row: BatchRow): Kind {
-  if (row.deleted) return "deleted";
-  if (row.creation === "failed") return "retry";
-  if (row.creation !== "created") return "none";
-  switch (row.ai) {
-    case "done":
-      return "drafted";
-    case "running":
-      return "drafting";
-    case "queued":
-      return "queued";
-    case "failed":
-      return "retry";
-    case "stopped":
-    case "cancelled":
-      return "stopped";
-    case "cancelled_by_deploy":
-      return "deployed";
-    default:
-      return "none";
-  }
 }
 
 /** The Listings table's status for the row's listing; a row with no listing has none. */
@@ -130,18 +106,6 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
   );
 }
 
-function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
-  return (
-    <Switch
-      checked={row.reviewed}
-      onChange={onReview}
-      className="mr-auto min-h-[44px] pr-2 text-base font-semibold [-webkit-tap-highlight-color:transparent]"
-    >
-      Reviewed
-    </Switch>
-  );
-}
-
 const NO_SUMMARIES = new Map<string, ListingSummary>();
 
 /** Every listing's summary by name; none when the read fails. */
@@ -152,7 +116,7 @@ const loadSummaries = () =>
 
 function useListingSummaries(
   names: string[],
-): [Map<string, ListingSummary>, (name: string, section: string | null) => void] {
+): [Map<string, ListingSummary>, (name: string, section: string | null) => void, () => void] {
   const key = [...names].sort().join("\n");
   const queryKey = ["listing-summaries", key];
   const { data: summaries = NO_SUMMARIES } = useData({
@@ -167,7 +131,8 @@ function useListingSummaries(
       if (!listing) return current;
       return new Map(current).set(name, { ...listing, section });
     });
-  return [summaries, setSection];
+  const reload = () => void queryClient.invalidateQueries({ queryKey: ["listing-summaries"] });
+  return [summaries, setSection, reload];
 }
 
 const availableSections = (result: EtsySectionsResponse) =>
@@ -176,80 +141,6 @@ const availableSections = (result: EtsySectionsResponse) =>
 /** The shop's sections, or `null` when Etsy can't supply them. */
 function useEtsySections(): EtsySectionSummary[] | null {
   return useData({ ...etsySectionsQuery, select: availableSections }).data ?? null;
-}
-
-function editorUrl(batch: string, row: BatchRow): string {
-  return `/listings/${encodeURIComponent(row.name)}?batch=${encodeURIComponent(batch)}`;
-}
-
-function PhoneRowCard({
-  batch,
-  row,
-  listing,
-  sections,
-  retryable,
-  onReview,
-  onRetry,
-  onSection,
-}: {
-  batch: string;
-  row: BatchRow;
-  listing: ListingSummary | undefined;
-  sections: EtsySectionSummary[] | null;
-  onSection: (section: string | null) => void;
-  retryable: boolean;
-  onReview: (next: boolean) => void;
-  onRetry: () => void;
-}) {
-  const open = row.creation === "created" && !row.deleted;
-  const thumb = (
-    <img
-      className="listing-thumb"
-      src={
-        row.creation === "created"
-          ? listingDesignThumbnailUrl(row.design)
-          : batchRowThumbnailUrl(batch, row.id)
-      }
-      alt=""
-    />
-  );
-  const name = row.deleted ? <s>{row.name}</s> : row.name;
-  return (
-    <li className={card(!open)}>
-      {open ? (
-        <Link className={CARD_LINK} to={editorUrl(batch, row)}>
-          {thumb}
-          <span className={`${ROW_NAME} flex-1`}>{name}</span>
-          <span className="chevron" aria-hidden="true" />
-        </Link>
-      ) : (
-        <span className={CARD_HEAD}>
-          {thumb}
-          <span className={`${ROW_NAME} flex-1`}>{name}</span>
-        </span>
-      )}
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-y-[6px] gap-x-3 m-0 text-md [&_dt]:text-2xs [&_dt]:font-bold [&_dt]:tracking-[0.06em] [&_dt]:uppercase [&_dt]:text-ink-faint [&_dt]:pt-[2px] [&_dd]:m-0 [&_dd]:min-w-0">
-        <dt>Status</dt>
-        <dd>
-          <StatusCell listing={listing} />
-        </dd>
-        <dt>Shop section</dt>
-        <dd>
-          <SectionCell listing={listing} sections={sections} onChange={onSection} />
-        </dd>
-      </dl>
-      {(row.reviewable || retryable) && (
-        <div className="flex justify-end gap-2 [&_.btn]:min-h-[40px] [&_.btn]:py-0 [&_.btn]:px-4 [&_.btn]:text-md">
-          {row.reviewable && <ReviewedSwitch row={row} onReview={onReview} />}
-          {retryable && (
-            <button type="button" className="btn btn-secondary" onClick={onRetry}>
-              Retry
-            </button>
-          )}
-        </div>
-      )}
-    </li>
-  );
 }
 
 function AddDesignsLink({ batch }: { batch: BatchDetail }) {
@@ -272,6 +163,15 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
   );
 }
 
+function paceText(concurrency: number, busy: boolean, stopped: boolean): string {
+  if (!busy) return stopped ? "Drafting stopped. Resume queues the rest." : "Drafting finished.";
+  const draftingPace =
+    concurrency === 1
+      ? "Drafting one listing at a time."
+      : `Drafting up to ${concurrency} listings at a time.`;
+  return `${draftingPace} Work carries on if you close this tab.`;
+}
+
 export function BatchSummaryPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -290,14 +190,15 @@ export function BatchSummaryPage() {
 
   const rows = batch?.rows ?? [];
   const kinds = rows.map(kindOf);
-  const count = (kind: Kind) => kinds.filter((k) => k === kind).length;
+  const count = counter(kinds);
   const busy = count("drafting") + count("queued") > 0;
-  const listings = rows.filter((row) => row.creation === "created" && !row.deleted);
+  const listings = rows.filter(isOpen);
   const reviewed = listings.filter((row) => row.reviewed).length;
-  const [summaries, setSection] = useListingSummaries(listings.map((row) => row.name));
+  const [summaries, setSection, reloadSummaries] = useListingSummaries(
+    listings.map((row) => row.name),
+  );
   const sections = useEtsySections();
-  const listingOf = (row: BatchRow) =>
-    row.creation === "created" && !row.deleted ? summaries.get(row.name) : undefined;
+  const listingOf = (row: BatchRow) => (isOpen(row) ? summaries.get(row.name) : undefined);
 
   function act(request: Promise<BatchDetail>) {
     request
@@ -330,6 +231,15 @@ export function BatchSummaryPage() {
       .catch((exc: Error) => setError(`Couldn't change ${name}'s section: ${exc.message}`));
   }
 
+  /** Every listing the batch made into one section (the batch's own write, which leaves a
+   * listing that refuses as it was and says which). */
+  function changeBatchSection(section: string | null) {
+    dataOf(client.PUT("/api/batches/{batch_id}/section", { ...batchPath(id), body: { section } }))
+      .then(() => setError(""))
+      .catch((exc: Error) => setError(exc.message))
+      .finally(reloadSummaries);
+  }
+
   function deleteRecord() {
     setDeleting(false);
     client
@@ -338,22 +248,59 @@ export function BatchSummaryPage() {
       .catch((exc: Error) => setError(exc.message));
   }
 
-  const total = rows.length || 1;
-  const segments: [number, string][] = [
-    [count("drafted"), "var(--color-accent-2)"],
-    [count("drafting"), "var(--color-accent)"],
-    [count("queued"), "var(--color-neutral-500)"],
-    [count("retry"), "var(--color-danger)"],
-  ];
   const needRetry = count("retry");
-  const concurrency = batch?.concurrency ?? 1;
-  const draftingPace =
-    concurrency === 1
-      ? "Drafting one listing at a time."
-      : `Drafting up to ${concurrency} listings at a time.`;
-  const settledPace =
-    count("stopped") > 0 ? "Drafting stopped. Resume queues the rest." : "Drafting finished.";
-  const pace = busy ? `${draftingPace} Work carries on if you close this tab.` : settledPace;
+  const pace = paceText(batch?.concurrency ?? 1, busy, count("stopped") > 0);
+
+  function rename(label: string) {
+    if (!batch || !label.trim() || label === batch.label) return;
+    act(dataOf(client.PATCH("/api/batches/{batch_id}", { ...batchPath(id), body: { label } })));
+  }
+
+  const confirmDelete = deleting && (
+    <ConfirmDialog
+      title={`Delete the record of ${batch?.label ?? "this batch"}?`}
+      confirmLabel="Delete record"
+      danger
+      details={DELETE_DETAILS}
+      onConfirm={deleteRecord}
+      onCancel={() => setDeleting(false)}
+    />
+  );
+
+  if (isPhone && batch)
+    return (
+      <>
+        <BackLink crumb={{ label: "Batches", to: "/batches" }} pinned />
+        <BatchGlass
+          batch={batch}
+          kinds={kinds}
+          title={
+            <EditableName
+              value={batch.label}
+              onCommit={rename}
+              label="Batch label"
+              placeholder="Name this batch…"
+              titleClassName="my-[2px] font-heading text-[26px] leading-[1.15] [overflow-wrap:anywhere]"
+            />
+          }
+          pendingAdd={<PendingAdd batch={batch} />}
+          error={error}
+          onError={setError}
+          listingOf={listingOf}
+          sections={sections}
+          onSection={changeBatchSection}
+          onControl={(action) => act(controlBatch(id, action))}
+          onDeleteRecord={() => setDeleting(true)}
+          onReview={review}
+          onRetry={retry}
+          onDeleted={() => {
+            void read.refetch();
+            reloadSummaries();
+          }}
+        />
+        {confirmDelete}
+      </>
+    );
 
   return (
     <>
@@ -363,17 +310,7 @@ export function BatchSummaryPage() {
           batch ? (
             <EditableName
               value={batch.label}
-              onCommit={(label) => {
-                if (label.trim() && label !== batch.label)
-                  act(
-                    dataOf(
-                      client.PATCH("/api/batches/{batch_id}", {
-                        ...batchPath(id),
-                        body: { label },
-                      }),
-                    ),
-                  );
-              }}
+              onCommit={rename}
               label="Batch label"
               placeholder="Name this batch…"
             />
@@ -381,9 +318,7 @@ export function BatchSummaryPage() {
             "Batch"
           )
         }
-        {...(batch
-          ? { meta: isPhone ? "Tap the name to rename it" : "Double-click the label to rename it" }
-          : {})}
+        {...(batch ? { meta: "Double-click the label to rename it" } : {})}
         actions={
           <>
             {batch && <AddDesignsLink batch={batch} />}
@@ -419,43 +354,12 @@ export function BatchSummaryPage() {
       {batch && (
         <>
           <PendingAdd batch={batch} />
-          <div
-            className="flex h-[6px] rounded-[99px] overflow-hidden bg-neutral-300 mb-3 [&>span]:block [&>span]:h-full"
-            aria-hidden="true"
-          >
-            {segments.map(([n, color]) => (
-              <span key={color} style={{ width: `${(n / total) * 100}%`, background: color }} />
-            ))}
+          <div className="mb-3">
+            <ProgressBar kinds={kinds} />
           </div>
 
           <div className={COUNTS}>
-            <Count dot="ok">
-              <strong>{count("drafted")}</strong> drafted
-            </Count>
-            <Count dot="busy">
-              <strong>{count("drafting")}</strong> drafting
-            </Count>
-            <Count dot="idle">
-              <strong>{count("queued")}</strong> queued
-            </Count>
-            <Count dot="error">
-              <strong>{needRetry}</strong> need retry
-            </Count>
-            {count("stopped") > 0 && (
-              <Count className="text-ink-soft">
-                <strong>{count("stopped")}</strong> stopped
-              </Count>
-            )}
-            {count("deployed") > 0 && (
-              <Count className="text-ink-soft">
-                <strong>{count("deployed")}</strong> cancelled for deploy
-              </Count>
-            )}
-            {count("deleted") > 0 && (
-              <Count className="text-ink-soft">
-                <strong>{count("deleted")}</strong> deleted
-              </Count>
-            )}
+            <KindCounts kinds={kinds} />
             <span className="flex-1" />
             <Count>
               <strong>
@@ -463,7 +367,8 @@ export function BatchSummaryPage() {
               </strong>{" "}
               reviewed
             </Count>
-            <BatchDeployReviewedButton
+            <BatchRunStatus batchId={id} />
+            <BatchDeployButton
               batchId={id}
               deployable={rows.filter((row) => row.deployable).length}
               onError={setError}
@@ -486,107 +391,81 @@ export function BatchSummaryPage() {
             each listing.
           </p>
 
-          {isPhone ? (
-            <ul className={CARDS} aria-label="Listings in this batch">
-              {rows.map((row, index) => (
-                <PhoneRowCard
-                  key={row.id}
-                  batch={id}
-                  row={row}
-                  listing={listingOf(row)}
-                  sections={sections}
-                  onSection={(section) => changeSection(row.name, section)}
-                  retryable={isRetryable(kinds[index])}
-                  onReview={(next) => review(row.id, next)}
-                  onRetry={() => retry(row.id)}
-                />
-              ))}
-            </ul>
-          ) : (
-            <table className="listings bc-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "22%" }}>Listing</th>
-                  <th>Status</th>
-                  <th style={{ width: "20%" }}>Shop section</th>
-                  <th style={{ width: "14%" }}>Reviewed</th>
-                  <th className={END}> </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => {
-                  const open = row.creation === "created" && !row.deleted;
-                  const retryable = isRetryable(kinds[index]);
-                  return (
-                    <tr key={row.id} className={open ? undefined : MUTED_ROW}>
-                      <td>
-                        <span className={CELL}>
-                          {open ? (
-                            <ListingHover
-                              listing={summaries.get(row.name) ?? null}
-                              thumb={
-                                <img
-                                  className="listing-thumb"
-                                  src={listingDesignThumbnailUrl(row.design)}
-                                  alt=""
-                                />
-                              }
-                            >
-                              <Link className="listing-row__link" to={editorUrl(id, row)}>
-                                {row.name}
-                              </Link>
-                            </ListingHover>
-                          ) : (
-                            <img
-                              className="listing-thumb"
-                              src={
-                                row.creation === "created"
-                                  ? listingDesignThumbnailUrl(row.design)
-                                  : batchRowThumbnailUrl(id, row.id)
-                              }
-                              alt=""
-                            />
-                          )}
-                          {!open && (
-                            <span
-                              className={row.deleted ? "text-ink-soft" : undefined}
-                              style={{ fontWeight: 600 }}
-                            >
-                              {row.deleted ? <s>{row.name}</s> : row.name}
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      <td>
-                        <StatusCell listing={listingOf(row)} />
-                      </td>
-                      <td>
-                        <SectionCell
-                          listing={listingOf(row)}
-                          sections={sections}
-                          onChange={(section) => changeSection(row.name, section)}
-                        />
-                      </td>
-                      <td>
-                        <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
-                      </td>
-                      <td className={END}>
-                        {retryable && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={() => retry(row.id)}
+          <table className="listings bc-table">
+            <thead>
+              <tr>
+                <th style={{ width: "22%" }}>Listing</th>
+                <th>Status</th>
+                <th style={{ width: "20%" }}>Shop section</th>
+                <th style={{ width: "14%" }}>Reviewed</th>
+                <th className={END}> </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, index) => {
+                const open = isOpen(row);
+                const retryable = isRetryable(kinds[index]);
+                return (
+                  <tr key={row.id} className={open ? undefined : MUTED_ROW}>
+                    <td>
+                      <span className={CELL}>
+                        {open ? (
+                          <ListingHover
+                            listing={summaries.get(row.name) ?? null}
+                            thumb={
+                              <img
+                                className="listing-thumb"
+                                src={listingDesignThumbnailUrl(row.design)}
+                                alt=""
+                              />
+                            }
                           >
-                            Retry
-                          </button>
+                            <Link className="listing-row__link" to={editorUrl(id, row)}>
+                              {row.name}
+                            </Link>
+                          </ListingHover>
+                        ) : (
+                          <img className="listing-thumb" src={rowThumbnail(id, row)} alt="" />
                         )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+                        {!open && (
+                          <span
+                            className={row.deleted ? "text-ink-soft" : undefined}
+                            style={{ fontWeight: 600 }}
+                          >
+                            {row.deleted ? <s>{row.name}</s> : row.name}
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td>
+                      <StatusCell listing={listingOf(row)} />
+                    </td>
+                    <td>
+                      <SectionCell
+                        listing={listingOf(row)}
+                        sections={sections}
+                        onChange={(section) => changeSection(row.name, section)}
+                      />
+                    </td>
+                    <td>
+                      <ReviewedCell row={row} onReview={(next) => review(row.id, next)} />
+                    </td>
+                    <td className={END}>
+                      {retryable && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => retry(row.id)}
+                        >
+                          Retry
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
 
           <div className={`${ROW} mt-4 phone:flex-col phone:[align-items:stretch] phone:gap-2`}>
             <span className="text-sm text-ink-soft">
@@ -604,16 +483,7 @@ export function BatchSummaryPage() {
         </>
       )}
 
-      {deleting && (
-        <ConfirmDialog
-          title={`Delete the record of ${batch?.label ?? "this batch"}?`}
-          confirmLabel="Delete record"
-          danger
-          details={DELETE_DETAILS}
-          onConfirm={deleteRecord}
-          onCancel={() => setDeleting(false)}
-        />
-      )}
+      {confirmDelete}
     </>
   );
 }

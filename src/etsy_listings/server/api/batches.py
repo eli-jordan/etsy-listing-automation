@@ -38,6 +38,7 @@ from etsy_listings.server.api.schemas import (
     BatchIndexEntry,
     BatchPatch,
     BatchRowDetail,
+    BatchSectionRequest,
     ListingBatch,
     ReviewedRequest,
     StagingDetail,
@@ -343,6 +344,20 @@ def delete_batch(request: Request, batch_id: str) -> Response:
         queue=_queue(request),
     )
     return Response(status_code=204)
+
+
+@router.put(
+    "/api/batches/{batch_id}/section",
+    response_model=BatchDetail,
+    responses={409: {"description": "A listing refused the section; the others moved"}},
+)
+def set_batch_section(request: Request, batch_id: str, body: BatchSectionRequest) -> BatchDetail:
+    """Move every listing the batch made into one shop section, in their ``listing.yaml``
+    only: Etsy hears of it on the next deploy."""
+    batch = batch_workflow.set_batch_section(
+        app_state.workspace(request), _batch_store(request), batch_id, body.section
+    )
+    return _batch_detail(request, batch)
 
 
 @router.put(

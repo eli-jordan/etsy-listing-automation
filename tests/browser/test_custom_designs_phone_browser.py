@@ -113,7 +113,7 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     page.goto(f"{calibrator_server}/orders")
     page.get_by_role("list", name="Needs you orders").wait_for()
     assert_mobile_page_fits(page)
-    page.get_by_role("button").filter(has_text="Review revision").tap()
+    page.get_by_role("listitem").filter(has_text="Review revision").get_by_role("link").first.tap()
 
     page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
     assert page.get_by_text("Step 2 of 5", exact=True).is_visible()
@@ -131,12 +131,8 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     )
     assert (order.status, order.current_version) == ("awaiting_review", "v4")
     sheet.get_by_role("button", name="Done").tap()
-    # Upright, the timeline is a drawer from the right; on its side it is beside the design.
-    timeline = page
-    if viewport["width"] < viewport["height"]:
-        page.get_by_role("button", name="Timeline").tap()
-        timeline = page.get_by_role("dialog", name="Timeline")
-    timeline.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
+    # The timeline is in the page, after the design.
+    page.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
 
 
 def test_the_add_sample_sheet_saves_a_sample(

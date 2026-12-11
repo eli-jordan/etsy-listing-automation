@@ -4,7 +4,7 @@ import type { ListingSummary } from "../types";
 import { StatusTag } from "./StatusTag";
 
 /** Decorative: the row's name beside it is what a screen reader reads. */
-export function DesignThumb({ design }: { design: string | null }) {
+function DesignThumb({ design }: { design: string | null }) {
   if (design === null)
     return (
       <span className="listing-thumb block [background:linear-gradient(135deg,var(--color-neutral-200),var(--color-neutral-300))]" />

@@ -13,7 +13,12 @@ from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.orders import buyer_replies, proofs
 from etsy_listings.core.application.receipts.receipt import Phase
-from etsy_listings.core.application.receipts.shown import FollowUpView, ReceiptShown, receipt_shown
+from etsy_listings.core.application.receipts.shown import (
+    FollowUpView,
+    NextStep,
+    ReceiptShown,
+    receipt_shown,
+)
 from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import (
@@ -235,6 +240,14 @@ class OrderPage(BaseModel):
     phase: Phase
     """``follow_ups`` once the follow-up owns the receipt: a regular order always, a custom
     order once it has shipped, when the follow-up's Next card and steps carry on from its own."""
+    label: str
+    """The receipt's status, as its Orders row shows it."""
+    tone: Tone
+    group: Group
+    waiting: bool
+    """Nothing for the seller to do until someone else acts: the stepper's look."""
+    next_step: NextStep
+    """The one thing to do now, as its Orders row condenses it (ADR-0074)."""
     stages: list[Stage]
     """The stepper: a custom order's own stages, then the follow-up's from Delivered on once
     the follow-up owns the receipt; a regular order's are the follow-up's."""

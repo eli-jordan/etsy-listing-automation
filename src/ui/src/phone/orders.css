@@ -1,19 +1,6 @@
-/* — Phone: the order page's timeline drawer and the Design editor and Mockup
-   sheets. The rest of the order pages style themselves with utilities. — */
+/* — Phone: the order page's Design editor and Mockup sheets. The rest of the order pages style themselves with utilities. — */
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  /* The timeline drawer slides in from the right over a fading scrim. */
-  @keyframes ox-drawer-in {
-    from {
-      transform: translateX(100%);
-    }
-  }
-  @keyframes ox-drawer-fade {
-    from {
-      opacity: 0;
-    }
-  }
-
   /* The sheets lay the shared phone screen and mockup picker out in one column. */
   .ox-sheet .phone-screen__body {
     display: block;

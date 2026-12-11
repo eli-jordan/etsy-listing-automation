@@ -18,6 +18,7 @@ import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient, FakeEtsyShopClient
 from etsy_listings.core.clients.etsy.models import ShopSection
 from etsy_listings.core.clients.etsy.tokens import EtsyRefreshBusyError
@@ -187,6 +188,9 @@ class TestListListings:
         assert listed["section"] is None
         # The stem `GET /api/files/designs/shop/{name}` takes, not the ref.
         assert listed["design"] == "take-a-hike"
+        # Measured off the request, so the next list has it.
+        wait_for_measuring()
+        assert row(client)["design_backdrop"] in {"light", "dark"}
         # A draft row has no remote ids.
         assert (listed["etsy_listing_id"], listed["printify_product_id"]) == (None, None)
         # The fixture design (360x432) is far short of the garment's print

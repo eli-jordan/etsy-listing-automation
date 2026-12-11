@@ -2,7 +2,6 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
@@ -15,12 +14,13 @@ import {
   unskipMessage,
   type FollowUpKind,
 } from "../../api/followUps";
-import type { OrderPage } from "../../api/orders";
+import type { NextStep, OrderAnswer, OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
-import { dueTitle, READING_LABEL, who } from "./followUpText";
-import { etsyAppUrl, openOnEtsy } from "./send";
-import { type Run, useRun } from "./useRun";
+import { READING_LABEL, who } from "./followUpText";
+import { EtsyHandOffButton } from "../orders/EtsyHandOffButton";
+import { useEtsyHandOff } from "../orders/etsyHandOff";
+import { type RunOnReceipt, useReceiptAction } from "../orders/useOrderPage";
 import {
   FOLLOW_UP_NEXT,
   LINK,
@@ -33,32 +33,6 @@ import {
 } from "../orders/ui";
 import { ErrorText } from "../../components/ui/ErrorText";
 
-function hint({
-  phone,
-  opened,
-  copied,
-  name,
-  linked,
-}: {
-  phone: boolean;
-  opened: boolean;
-  copied: boolean;
-  name: string;
-  linked: boolean;
-}): string {
-  if (phone && copied)
-    return `Copied. Paste it into your conversation with ${name} and send it. This moves on once the app reads the conversation.`;
-  if (phone)
-    return linked
-      ? `Copies the message and opens your conversation with ${name}. Paste it and send it; this moves on once the app reads the conversation.`
-      : `Copies the message and opens Etsy Messages. Find ${name}, then paste and send it.`;
-  if (opened)
-    return linked
-      ? `Opened the conversation with ${name}. Use Studio assist to insert the message, then press Send.`
-      : `Opened the order on Etsy. Open the conversation with ${name} and use Studio assist to insert the message.`;
-  return "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.";
-}
-
 const LOOKS = {
   primary: "btn btn-primary",
   secondary: "btn btn-secondary",
@@ -66,7 +40,10 @@ const LOOKS = {
   quiet: "btn btn-ghost btn-sm",
 } as const;
 
-const Running = createContext<{ busy: boolean; run: Run }>({ busy: false, run: () => undefined });
+const Running = createContext<{ busy: boolean; run: RunOnReceipt }>({
+  busy: false,
+  run: () => Promise.resolve(""),
+});
 
 /** A button that runs a follow-up action; disabled while one runs. */
 function Act({
@@ -79,7 +56,7 @@ function Act({
   look: keyof typeof LOOKS;
   icon?: typeof CheckIcon;
   title?: string;
-  action: () => Promise<OrderPage>;
+  action: () => OrderAnswer;
   children: ReactNode;
 }) {
   const { busy, run } = useContext(Running);
@@ -89,7 +66,7 @@ function Act({
       className={LOOKS[look]}
       disabled={busy}
       title={title}
-      onClick={() => run(action)}
+      onClick={() => void run(action)}
     >
       {Icon && <Icon aria-hidden="true" />}
       {children}
@@ -99,129 +76,86 @@ function Act({
 
 /** The order page's Next card once follow-ups have the order: the message due now and how to
  * send it, a reply that needs the seller, or where things stand. */
-export function FollowUpNext({
-  page,
-  phone,
-  onChange,
-}: {
-  page: OrderPage;
-  phone: boolean;
-  onChange: (page: OrderPage) => void;
-}) {
-  const row = page.follow_up;
-  const { busy, refusal, run } = useRun(onChange);
-  let body;
-  if (row.printify_approval_url)
-    body = (
-      <PrintifyApproval
-        url={row.printify_approval_url}
-        next={row.next}
-        receipt={page.receipt}
-        phone={phone}
-      />
-    );
-  else if (row.due && row.message)
-    body = <DueMessage page={page} kind={row.due} message={row.message} phone={phone} />;
-  else if (row.reply_action && row.reply) body = <ReplyNeeds page={page} />;
-  else body = <Standing page={page} />;
+export function FollowUpNext({ page }: { page: OrderPage }) {
+  const { busy, refusal, run } = useReceiptAction(page.receipt);
   return (
     <section className={FOLLOW_UP_NEXT} aria-label="Next step">
-      <Running.Provider value={{ busy, run }}>{body}</Running.Provider>
+      <Running.Provider value={{ busy, run }}>
+        <StepBody page={page} />
+      </Running.Provider>
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
   );
 }
 
-function PrintifyApproval({
-  url,
-  next,
-  receipt,
-  phone,
-}: {
-  url: string;
-  next: string;
-  receipt: number;
-  phone: boolean;
-}) {
+/** The step the server picked, with the buttons its kind brings. */
+function StepBody({ page }: { page: OrderPage }) {
+  const step = page.next_step;
+  const due = page.follow_up.due;
+  switch (step.kind) {
+    case "printify_approval":
+      return <PrintifyApproval step={step} receipt={page.receipt} />;
+    case "due_message":
+      return due ? <DueMessage page={page} kind={due} /> : <Standing page={page} />;
+    case "reply":
+      return <ReplyNeeds page={page} />;
+    default:
+      return <Standing page={page} />;
+  }
+}
+
+function PrintifyApproval({ step, receipt }: { step: NextStep; receipt: number }) {
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>Approve the order in Printify</h2>
+        <h2 className={NEXT_TITLE}>{step.title}</h2>
       </div>
-      <p className={NEXT_BODY}>{next}</p>
+      <p className={NEXT_BODY}>{step.body}</p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
-        <PrintifyApprovalLink url={url} receipt={receipt} phone={phone} />
+        <PrintifyApprovalLink url={step.primary?.url} receipt={receipt} />
       </div>
     </>
   );
 }
 
-function DueMessage({
-  page,
-  kind,
-  message,
-  phone,
-}: {
-  page: OrderPage;
-  kind: FollowUpKind;
-  message: string;
-  phone: boolean;
-}) {
+function DueMessage({ page, kind }: { page: OrderPage; kind: FollowUpKind }) {
+  const { title, body: message } = page.next_step;
   const { busy } = useContext(Running);
-  const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
-  const name = who(page);
-  const copy = () => void copyText(message).then(setCopied);
+  const sending = useEtsyHandOff(
+    { part: "follow_up", receipt: page.receipt, message: kind, words: message, name: who(page) },
+    { conversation: page.conversation_id, step: title },
+  );
+  const { how } = sending.handOff;
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>{dueTitle(kind, name)}</h2>
+        <h2 className={NEXT_TITLE}>{title}</h2>
       </div>
       <p className="m-0 max-h-[300px] overflow-auto whitespace-pre-wrap rounded-sm border border-divider bg-bg px-4 py-3 text-md leading-[1.5] [overflow-wrap:anywhere]">
         {message}
       </p>
       <div className={`items-center ${NEXT_ACTIONS}`}>
-        {phone ? (
-          <>
-            <a
-              className="btn btn-primary"
-              href={etsyAppUrl(page.conversation_id)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={copy}
-            >
-              <ArrowSquareOutIcon aria-hidden="true" />
-              Copy &amp; open in Etsy
-            </a>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => {
-                openOnEtsy(page.receipt, kind, page.conversation_id);
-                setOpened(true);
-              }}
-            >
-              <PaperPlaneTiltIcon aria-hidden="true" />
-              Send on Etsy
-            </button>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={copy}>
-              {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </>
+        <EtsyHandOffButton sending={sending} className="btn btn-primary" disabled={busy} />
+        {how === "open" && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={() => void copyText(message).then(setCopied)}
+          >
+            {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+            {copied ? "Copied" : "Copy"}
+          </button>
         )}
       </div>
       <p
         className="m-0 text-md leading-[1.45] text-ink-muted"
-        role={opened || copied ? "status" : undefined}
+        role={sending.pressed || copied ? "status" : undefined}
       >
-        {hint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
+        {sending.told}
       </p>
       <div className={QUIET}>
         <Act
@@ -245,12 +179,11 @@ function ReplyNeeds({ page }: { page: OrderPage }) {
   const row = page.follow_up;
   const reply = row.reply;
   if (!reply) return null;
-  const name = who(page);
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Next</span>
-        <h2 className={NEXT_TITLE}>Is {name} happy?</h2>
+        <h2 className={NEXT_TITLE}>{page.next_step.title}</h2>
       </div>
       <figure className={QUOTE}>
         <blockquote className={QUOTE_TEXT}>“{reply.text}”</blockquote>
@@ -310,13 +243,14 @@ function Standing({ page }: { page: OrderPage }) {
   const parcel = row.parcels.at(-1);
   const skipped = row.steps.find((s) => s.skipped === "seller");
   const tracking = parcel?.url && row.delivered_at === null && row.shipped_at !== null;
+  const review = page.next_step.kind === "review_request";
   return (
     <>
       <div>
         <span className="eyebrow text-accent-700">Follow-ups</span>
-        <h2 className={NEXT_TITLE}>{row.label}</h2>
+        <h2 className={NEXT_TITLE}>{page.next_step.title}</h2>
         <p className={NEXT_BODY}>
-          {row.next}
+          {page.next_step.body}
           {row.review && (
             <span className="tracking-[1px] text-accent" aria-label={`${row.review.rating} stars`}>
               {" "}
@@ -336,9 +270,9 @@ function Standing({ page }: { page: OrderPage }) {
           <ArrowSquareOutIcon aria-hidden="true" /> Open the order's thread in T3 Code
         </a>
       )}
-      {(tracking || skipped || row.can_prepare_review_request) && (
+      {(tracking || skipped || review) && (
         <div className={`items-center ${NEXT_ACTIONS}`}>
-          {row.can_prepare_review_request && (
+          {review && (
             <Act look="secondary" action={() => prepareReviewRequest(page.receipt)}>
               Prepare review request
             </Act>

@@ -1,40 +1,46 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as followUpsApi from "../api/followUps";
-import type { OrderList } from "../api/orders";
-import { NOW, orderRow, serveOrders } from "../test/orders";
+import * as clipboard from "../clipboard";
+import type { paths } from "../api/schema";
+import type { OrderList, OrderRow } from "../api/orders";
+import { nextCard, NOW, orderRow, serveOrders } from "../test/orders";
 import { listingDetail, listingEtsy, fakeListings } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 import { renderAt } from "../test/router";
 import { type FakeApi, refusal } from "../test/api";
 import { must } from "../test/helpers";
-import { onPhone } from "../test/touch";
+import { choiceTexts, filterChoices, pickFilter, removeFilter } from "../test/filters";
+import { onPhone, swipeCardOpen } from "../test/touch";
 
 /** A regular order with its shipped note due. */
-const REGULAR = orderRow({
-  receipt: 4238047463,
-  custom: false,
-  phase: "follow_ups",
-  buyer_first_name: "Meagan",
-  listing: "Accountant Christmas Shirt",
-  variant: "Crimson · M",
-  status: null,
-  label: "Send shipped note",
-  next: "Shipped 2 Dec with UPS",
-  answers: {},
-  photo: null,
-  design: "accountant-christmas",
-  ship_by: null,
-  follow_up: {
-    standing: "due",
-    due: "shipped",
-    message: "Hi Meagan,",
-    conversation_id: null,
-    reply_action: null,
-    can_prepare_review_request: false,
-  },
-});
+/** A regular order, its shipped note due unless `overrides` say. */
+const regular = (overrides: Partial<OrderRow> = {}) =>
+  orderRow({
+    receipt: 4238047463,
+    custom: false,
+    phase: "follow_ups",
+    buyer_first_name: "Meagan",
+    listing: "Accountant Christmas Shirt",
+    variant: "Crimson · M",
+    status: null,
+    label: "Send shipped note",
+    next: "Shipped 2 Dec with UPS",
+    answers: {},
+    photo: null,
+    design: "accountant-christmas",
+    ship_by: null,
+    follow_up: {
+      standing: "due",
+      due: "shipped",
+      message: "Hi Meagan,",
+      conversation_id: null,
+      reply_action: null,
+      can_prepare_review_request: false,
+    },
+    ...overrides,
+  });
+const REGULAR = regular();
 
 const LIST: OrderList = {
   needs_you: 2,
@@ -84,6 +90,28 @@ let server: FakeApi;
 
 const listLoads = () => server.sent("GET", "/api/orders").length;
 
+/** Meagan's order's follow-ups take a write at `route`, answering with no page (a 204), and
+ * the list the page loads next shows her order as `after`. */
+function moves(route: keyof paths, after: OrderRow) {
+  server.on("POST", route, () => {
+    server.on("GET", "/api/orders", () => ({ ...LIST, orders: [after] }));
+    return new Response(null, { status: 204 });
+  });
+}
+
+/** The writes Meagan's order's follow-ups took at `route`, with their bodies. */
+const taken = (route: string) =>
+  server.sent("POST", `/api/follow-ups/4238047463/${route}`).map((request) => request.body);
+
+const WAITING_FOR_REPLY = {
+  standing: "waiting_for_reply",
+  due: null,
+  message: null,
+  conversation_id: 1489203317,
+  reply_action: null,
+  can_prepare_review_request: true,
+} as const;
+
 function group(name: string) {
   return screen.getByRole("region", { name });
 }
@@ -105,7 +133,7 @@ describe("OrdersPage", () => {
     const image = "https://i.etsystatic.com/il_570xN.123.jpg";
     serveOrders({
       ...LIST,
-      orders: [{ ...REGULAR, listing_image_url: image }],
+      orders: [regular({ listing_image_url: image })],
     });
     renderPage();
 
@@ -191,36 +219,41 @@ describe("OrdersPage", () => {
 
   it("filters to custom orders, regular orders or one custom listing", async () => {
     renderPage();
-    const show = await screen.findByRole("combobox", { name: "Show" });
+    await screen.findByText("#4271093384");
 
-    fireEvent.change(show, { target: { value: "listing:Metal Pet Tee" } });
-    expect(screen.getByText("#4271402275")).toBeInTheDocument();
-    expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
-
-    fireEvent.change(show, { target: { value: "regular" } });
-    expect(screen.getByText("#4238047463")).toBeInTheDocument();
-    expect(screen.queryByText("#4271402275")).not.toBeInTheDocument();
-
-    fireEvent.change(show, { target: { value: "custom" } });
-    expect(screen.queryByText("#4238047463")).not.toBeInTheDocument();
-    expect(
-      within(show)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual([
-      "All orders",
-      "Custom orders",
-      "Regular orders",
+    expect(choiceTexts("Custom listing").map((text) => text.replace(/\d/g, ""))).toEqual([
+      "Any",
       "Metal Pet Tee",
       "Western Pet Portrait Tee",
     ]);
+    pickFilter("Custom listing", "Metal Pet Tee");
+    expect(screen.getByText("#4271402275")).toBeInTheDocument();
+    expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
+
+    removeFilter("listing:Metal Pet Tee");
+    pickFilter("Type", "Regular");
+    expect(screen.getByText("#4238047463")).toBeInTheDocument();
+    expect(screen.queryByText("#4271402275")).not.toBeInTheDocument();
+
+    pickFilter("Type", "Custom");
+    expect(screen.queryByText("#4238047463")).not.toBeInTheDocument();
+    expect(screen.getByText("#4271402275")).toBeInTheDocument();
+  });
+
+  it("filters by status, keeping the desktop's groups", async () => {
+    renderPage();
+    await screen.findByText("#4271093384");
+
+    pickFilter("Status", "Waiting");
+    expect(group("Waiting")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Needs you" })).not.toBeInTheDocument();
   });
 
   it("opens on the listing the Listings page's orders link names", async () => {
     renderPage("/orders?listing=Metal+Pet+Tee");
-    expect(await screen.findByRole("combobox", { name: "Show" })).toHaveValue(
-      "listing:Metal Pet Tee",
-    );
+    expect(
+      await screen.findByRole("button", { name: "Remove listing:Metal Pet Tee" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
   });
 
@@ -240,7 +273,6 @@ describe("OrdersPage", () => {
   });
 
   it("shows the message due in a condensed Next card and sends it from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Send Meagan the shipped note")).toBeInTheDocument();
@@ -248,35 +280,42 @@ describe("OrdersPage", () => {
 
     await userEvent.click(within(row).getByRole("button", { name: "Send on Etsy" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/\/your\/orders\/sold\?order_id=4238047463#studio-assist=shipped$/),
-      "_blank",
-      "noopener",
-    );
     expect(within(row).getByRole("button", { name: "Opened on Etsy" })).toBeInTheDocument();
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("marks a message sent from the row, then loads the list again", async () => {
-    const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue({} as never);
+    moves(
+      "/api/follow-ups/{receipt}/sent",
+      regular({
+        group: "waiting",
+        label: "On the way",
+        next: "Delivery expected 6 Dec",
+        follow_up: {
+          ...WAITING_FOR_REPLY,
+          standing: "on_the_way",
+          can_prepare_review_request: false,
+        },
+      }),
+    );
     renderPage();
     const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
     const loads = listLoads();
 
     await userEvent.click(within(row).getByRole("button", { name: "Mark as sent" }));
 
-    expect(sent).toHaveBeenCalledWith(4238047463, "shipped");
-    await waitFor(() => expect(listLoads()).toBeGreaterThan(loads));
+    expect(await screen.findByText("Delivery expected 6 Dec")).toBeInTheDocument();
+    expect(taken("sent")).toEqual([{ kind: "shipped" }]);
+    expect(listLoads()).toBeGreaterThan(loads);
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("asks whether a reply the app couldn't read is happy, right in the row", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
+    moves("/api/follow-ups/{receipt}/reading", regular({ follow_up: WAITING_FOR_REPLY }));
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
+        regular({
           label: "Read Meagan's reply",
           next: "“The sleeves are too short”",
           follow_up: {
@@ -287,65 +326,60 @@ describe("OrdersPage", () => {
             reply_action: "read",
             can_prepare_review_request: false,
           },
-        },
+        }),
       ],
     });
     renderPage();
 
     expect(await screen.findByText("Is Meagan happy?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
-    expect(read).toHaveBeenCalledWith(4238047463, "happy");
+
+    expect(
+      await screen.findByRole("button", { name: "Prepare review request" }),
+    ).toBeInTheDocument();
+    expect(taken("reading")).toEqual([{ reading: "happy" }]);
+    expect(screen.queryByText("Is Meagan happy?")).not.toBeInTheDocument();
   });
 
   it("can prepare a review request from the order row", async () => {
-    const prepare = vi.spyOn(followUpsApi, "prepareReviewRequest").mockResolvedValue({} as never);
+    moves(
+      "/api/follow-ups/{receipt}/prepare-review-request",
+      regular({
+        follow_up: {
+          ...WAITING_FOR_REPLY,
+          standing: "due",
+          due: "review-request",
+          message: "Would you leave a review?",
+          can_prepare_review_request: false,
+        },
+      }),
+    );
     serveOrders({
       ...LIST,
       orders: [
-        {
-          ...REGULAR,
-          group: "waiting",
-          label: "Waiting for a reply",
-          follow_up: {
-            standing: "waiting_for_reply",
-            due: null,
-            message: null,
-            conversation_id: 1489203317,
-            reply_action: null,
-            can_prepare_review_request: true,
-          },
-        },
+        regular({ group: "waiting", label: "Waiting for a reply", follow_up: WAITING_FOR_REPLY }),
       ],
     });
     renderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Prepare review request" }));
 
-    expect(prepare).toHaveBeenCalledWith(4238047463);
+    expect(await screen.findByText("Would you leave a review?")).toBeInTheDocument();
+    expect(taken("prepare-review-request")).toHaveLength(1);
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("presses a custom order's Next card button from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
     serveOrders({
       ...LIST,
-      orders: [
-        orderRow({
-          next_body: "Pick a version and check the mockup.",
-          action: { label: "Send proof for approval", does: "etsy", message: "proof", url: null },
-        }),
-      ],
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
     });
     renderPage();
 
     expect(await screen.findByText("Pick a version and check the mockup.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
 
-    expect(open).toHaveBeenCalledWith(
-      expect.stringMatching(/order_id=4271093384#studio-assist=proof$/),
-      "_blank",
-      "noopener",
-    );
+    expect(screen.getByRole("button", { name: "Opened" })).toBeInTheDocument();
   });
 
   it("folds away all but the latest finished orders", async () => {
@@ -481,8 +515,8 @@ describe("OrdersPage", () => {
   });
 });
 
-/** Orders on a phone (interactions, *Phone*): one card per order, filtered by the status
- * chips. */
+/** Orders on a phone (interactions, *Phone*): one card per order, swiped for what its Next
+ * step can do from the list. */
 describe("Orders on a phone", () => {
   beforeEach(() => onPhone());
 
@@ -529,28 +563,90 @@ describe("Orders on a phone", () => {
     expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
   });
 
-  it("sends a due message from the order its card's Send button opens", async () => {
+  it("swipes a due message's card to Send, which copies it and opens Etsy as the order page does", async () => {
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
     serveOrders({ ...LIST, orders: [REGULAR] });
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    const send = screen.getByRole("link", { name: "Copy & open in Etsy" });
+    expect(send).toHaveAttribute("href", expect.stringMatching(/\/messages/));
+    expect(send).toHaveAttribute("target", "_blank");
+    fireEvent.click(send);
+
+    expect(copy).toHaveBeenCalledWith("Hi Meagan,");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Copied. Paste it into your conversation with Meagan and send it.",
+    );
+  });
+
+  it("swipes a proof to send to Open, since the seller looks at a proof before sending it", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [orderRow({ next_step: { kind: "custom", ...nextCard() } })],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
 
     expect(screen.getByText("order page")).toBeInTheDocument();
   });
 
-  it("filters by the status chips, each with its count", async () => {
+  it("swipes an unread reply's card to Happy or Not happy", async () => {
+    moves(
+      "/api/follow-ups/{receipt}/reading",
+      regular({ group: "waiting", label: "Waiting for a reply", follow_up: WAITING_FOR_REPLY }),
+    );
+    serveOrders({
+      ...LIST,
+      orders: [
+        regular({
+          follow_up: {
+            standing: "reply_to_read",
+            due: null,
+            message: null,
+            conversation_id: null,
+            reply_action: "read",
+            can_prepare_review_request: false,
+          },
+        }),
+      ],
+    });
     renderPage();
 
-    const chips = await screen.findByRole("radiogroup", { name: "Status" });
-    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toBeChecked();
-    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toHaveTextContent(
-      "Needs you3",
-    );
-    await userEvent.click(within(chips).getByRole("radio", { name: /^All/ }));
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    expect(screen.getByRole("button", { name: "Not happy" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
+
+    expect(await screen.findByText("Waiting for a reply")).toBeInTheDocument();
+    expect(taken("reading")).toEqual([{ reading: "happy" }]);
+  });
+
+  it("has no swipe on an order with nothing to do", async () => {
+    serveOrders({ ...LIST, orders: LIST.orders.filter((row) => row.group === "done") });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "All orders" });
+    swipeCardOpen(must(within(list).getAllByRole("listitem")[0]));
+    expect(within(list).queryAllByRole("button", { name: /Open|Retry|Send/ })).toHaveLength(0);
+  });
+
+  it("filters by status in a sheet, each with its count", async () => {
+    renderPage();
+    await screen.findByRole("list", { name: "Needs you orders" });
+
+    const chips = filterChoices("Status");
+    expect(chips.getByRole("radio", { name: /^Needs you/ })).toBeChecked();
+    expect(chips.getByRole("radio", { name: /^Needs you/ })).toHaveTextContent("Needs you3");
+    pickFilter("Status", "Any");
     expect(
       within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
     ).toHaveLength(5);
-    await userEvent.click(within(chips).getByRole("radio", { name: /^Waiting/ }));
+    pickFilter("Status", "Waiting");
     expect(screen.getByText("Lena")).toBeInTheDocument();
     expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
   });
@@ -562,15 +658,15 @@ describe("Orders on a phone", () => {
     expect(await screen.findByRole("list", { name: "All orders" })).toBeInTheDocument();
   });
 
-  it("opens an order from its row", async () => {
+  it("opens an order from its card", async () => {
     renderPage();
 
-    await userEvent.click(await screen.findByRole("button", { name: /Hannah/ }));
+    await userEvent.click(await screen.findByRole("link", { name: /Hannah/ }));
 
     expect(screen.getByText("order page")).toBeInTheDocument();
   });
 
-  it("syncs orders", async () => {
+  it("syncs orders from the pinned round button", async () => {
     server.on("POST", "/api/orders/sync", () => LIST);
     renderPage();
 
@@ -585,7 +681,7 @@ describe("Orders on a phone", () => {
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Noor")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Metal Pet Tee: show every order" }));
+    removeFilter("listing:Metal Pet Tee");
     expect(screen.getByText("Hannah")).toBeInTheDocument();
   });
 });

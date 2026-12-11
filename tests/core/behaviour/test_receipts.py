@@ -286,7 +286,7 @@ def test_a_custom_order_before_shipping_is_shown_by_its_custom_part(workspace: W
     presentation = shown.presentation
     assert presentation is not None
     assert (shown.phase, shown.followed, shown.card) == ("custom", None, presentation.next)
-    assert (shown.label, shown.group, shown.next, shown.action) == (
+    assert (shown.label, shown.group, shown.next, shown.next_step.primary) == (
         presentation.label,
         presentation.group,
         presentation.next.title,

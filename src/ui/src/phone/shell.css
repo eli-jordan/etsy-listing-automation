@@ -1,50 +1,69 @@
 /* — Phone shell —
    The desktop sidebar spends 240px on persistent navigation. On a phone the
-   same links become a bottom tab bar, where a thumb reaches them, and the
-   page gets the whole screen above it. The brand row goes: the page title
-   says where you are, and Admin says which shop.
+   everyday pages become a floating glass tab bar, where a thumb reaches
+   them; Mockups, Listing templates and Admin sit behind its More menu
+   (shell/MoreTab.tsx). A page below a section (an order, a listing, a batch)
+   hides the bar: its way out is Back, pinned top left over the page, with
+   its ⋯ menu pinned top right.
 
-   Everything here is inside the phone query; see phone/usePhone.ts. */
+   Everything but the glass tokens is inside the phone query; see phone/usePhone.ts. */
+
+:root {
+  /* The glass recipe on the app's cream page (the `glass` utility): a milky
+     fill, a blur that picks up the colour underneath, a bright rim on top
+     and a soft drop shadow so it floats. */
+  --glass-fill: color-mix(in srgb, #fff 46%, transparent);
+  --glass-fill-strong: color-mix(in srgb, #fff 72%, transparent);
+  --glass-blur: blur(18px) saturate(1.8);
+  --glass-rim:
+    inset 0 1px 0 rgb(255 255 255 / 85%), inset 0 -1px 0 rgb(32 30 29 / 5%),
+    inset 0 0 0 1px rgb(255 255 255 / 35%);
+  --glass-drop: 0 10px 30px rgb(32 30 29 / 16%), 0 1px 3px rgb(32 30 29 / 10%);
+}
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   :root {
     /* What a page must leave clear at the bottom for the tab bar. Anything
        fixed to the bottom of a page (an action bar, a toast) sits on it. */
-    --phone-tabbar-h: calc(58px + env(safe-area-inset-bottom, 0px));
+    --phone-tabbar-h: calc(80px + env(safe-area-inset-bottom, 0px));
+    /* Where Back, ⋯ and Orders' sync sit over the page. */
+    --phone-pin-top: calc(12px + env(safe-area-inset-top, 0px));
+    --phone-pin-left: 12px;
+    --phone-pin-right: 12px;
   }
 
   .shell {
     flex-direction: column;
   }
 
+  /* One capsule floating off the bottom edge, the current tab in a brighter lens. */
   .sidebar {
     position: fixed;
     top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
     z-index: 60;
-    width: 100%;
+    width: auto;
     height: auto;
     overflow: visible;
     flex-direction: row;
     align-items: stretch;
-    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
-      env(safe-area-inset-left, 0px);
-    border-right: 0;
-    border-top: 1px solid var(--color-divider);
-    background: color-mix(in srgb, var(--color-surface) 90%, transparent);
-    -webkit-backdrop-filter: saturate(1.4) blur(14px);
-    backdrop-filter: saturate(1.4) blur(14px);
+    padding: 5px;
+    border: 0;
+    border-radius: 34px;
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-rim), var(--glass-drop);
   }
 
   .sidebar__brand {
     display: none;
   }
 
-  /* Six page links and Admin share the bar in sevenths. */
   .sidebar__nav {
-    flex: 6 1 0;
+    flex: 1 1 0;
     min-width: 0;
     flex-direction: row;
     gap: 0;
@@ -54,12 +73,15 @@
     position: relative;
     flex: 1 1 0;
     min-width: 0;
-    min-height: 58px;
+    min-height: 56px;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
     padding: 6px 2px 5px;
-    border-radius: 0;
+    border: 0;
+    border-radius: 28px;
+    background: none;
+    font-family: var(--font-body);
     font-size: var(--text-2xs);
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -68,42 +90,42 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
     user-select: none;
+    transition:
+      background-color 0.2s,
+      transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1);
   }
 
-  /* The active tab wears a pill behind its icon, the way native tab bars
-     mark the current page. */
   .nav-item svg {
     width: 22px;
     height: 22px;
-    padding: 3px 15px;
+    padding: 3px;
     box-sizing: content-box;
-    border-radius: 999px;
-    transition: background-color 0.15s ease;
   }
 
-  .nav-item:hover,
-  .nav-item--active,
-  .nav-item--active:hover {
+  .nav-item:hover {
     background: none;
   }
 
-  .nav-item--active {
+  .nav-item--active,
+  .nav-item--active:hover {
+    background: var(--glass-fill-strong);
+    box-shadow:
+      var(--glass-rim),
+      0 2px 8px rgb(32 30 29 / 10%);
     color: var(--color-accent-800);
   }
 
-  .nav-item--active svg {
-    background: var(--color-accent-200);
+  .nav-item:active,
+  .nav-item[aria-expanded="true"] {
+    background: var(--glass-fill-strong);
+    transform: scale(0.94);
   }
 
-  .nav-item:active svg {
-    background: color-mix(in srgb, var(--color-text) 10%, transparent);
-  }
-
-  /* The backup warning dot rides on the Admin icon's corner. */
+  /* The backup warning dot rides on the More icon's corner. */
   .nav-item .bk-nav-dot {
     position: absolute;
-    top: 7px;
-    left: calc(50% + 10px);
+    top: 8px;
+    left: calc(50% + 9px);
     margin: 0;
   }
 
@@ -114,65 +136,138 @@
     padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--space-3)
       calc(var(--phone-tabbar-h) + var(--space-6));
   }
-}
 
-/* — A phone on its side —
-   Height is what a sideways phone lacks, so the tab bar becomes a rail down
-   the left edge (the native landscape pattern) and the page keeps every row
-   of the screen. The rail sits over the left safe area, so the notch or the
-   camera island takes rail background rather than content; the page pads
-   the right one. viewport-fit=cover (index.html) is what makes env() report
-   them. */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  :root {
-    --phone-rail-w: calc(76px + env(safe-area-inset-left, 0px));
-    /* Nothing sits at the bottom now but the home indicator. */
+  /* — A page below a section: no tab bar, Back and ⋯ pinned over the page — */
+  .shell--detail {
     --phone-tabbar-h: env(safe-area-inset-bottom, 0px);
   }
 
+  .shell--detail .sidebar {
+    display: none;
+  }
+
+  .shell--detail .shell__main {
+    padding-top: calc(64px + env(safe-area-inset-top, 0px));
+  }
+
+  .shell--detail {
+    --editor-tabs-top: calc(60px + env(safe-area-inset-top, 0px));
+  }
+
+  /* — The ⋯ menu (components/ui/HeadMore.tsx): a glass popover hanging under
+     its pinned button, not a sheet — */
+  .modal-root:has(.head-more-sheet) {
+    align-items: flex-start;
+    justify-content: flex-end;
+  }
+
+  .modal-root:has(.head-more-sheet) .modal-backdrop {
+    background: transparent;
+  }
+
+  .head-more-sheet {
+    width: min(280px, calc(100% - 24px));
+    margin: calc(var(--phone-pin-top) + 46px) var(--phone-pin-right) 0 0;
+    padding: 6px;
+    border-radius: 26px;
+    background: color-mix(in srgb, #fff 62%, transparent);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    backdrop-filter: blur(28px) saturate(1.8);
+    box-shadow: var(--glass-rim), var(--glass-drop);
+    transform-origin: 95% 0;
+  }
+
+  .head-more-sheet > .sheet-grabber,
+  .head-more-sheet > .phone-sheet__head {
+    display: none;
+  }
+
+  /* Pressed, a pinned button or a tab sinks a little. */
+  .glass-press {
+    transition:
+      transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1),
+      background-color 0.15s;
+  }
+
+  .glass-press:active,
+  .glass-press[aria-expanded="true"] {
+    background: var(--glass-fill-strong);
+    transform: scale(0.94);
+  }
+}
+
+@media (max-width: 700px) and (prefers-reduced-motion: no-preference),
+  (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
+  .head-more-sheet,
+  .more-menu {
+    animation: glass-pop 0.28s cubic-bezier(0.25, 1.4, 0.5, 1) !important;
+  }
+
+  @keyframes glass-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+}
+
+/* — A phone on its side —
+   Height is what a sideways phone lacks, so the capsule stays at the bottom
+   as thin as it can be: a 34px strip, centred, each label beside its icon,
+   down in the home indicator's band just clear of the indicator itself. The
+   pinned buttons sit further in, clear of the camera island; the page pads
+   both safe areas. viewport-fit=cover (index.html) is what makes env() report
+   them. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --phone-tabbar-h: calc(36px + max(2px, env(safe-area-inset-bottom, 0px) - 14px));
+    --phone-pin-left: calc(24px + env(safe-area-inset-left, 0px));
+    --phone-pin-right: calc(24px + env(safe-area-inset-right, 0px));
+  }
+
   .sidebar {
-    top: 0;
     right: auto;
-    width: var(--phone-rail-w);
-    height: 100%;
-    flex-direction: column;
-    justify-content: center;
-    gap: var(--space-1);
-    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px)
-      env(safe-area-inset-left, 0px);
-    border-top: 0;
-    border-right: 1px solid var(--color-divider);
+    bottom: max(2px, calc(env(safe-area-inset-bottom, 0px) - 14px));
+    left: 50%;
+    width: min(
+      520px,
+      calc(100% - 48px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+    );
+    padding: 2px;
+    border-radius: 18px;
+    transform: translateX(-50%);
   }
 
-  .sidebar__nav {
-    flex: 0 0 auto;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  /* Six page links and Admin stack within a 390px-tall screen. */
   .nav-item {
-    flex: 0 0 auto;
-    width: 100%;
-    min-height: 44px;
-    padding-block: 3px;
+    min-height: 30px;
+    flex-direction: row;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: 15px;
+    font-size: 11px;
   }
 
   .nav-item svg {
-    padding: 1px 14px;
+    width: 16px;
+    height: 16px;
+    padding: 0;
   }
 
-  /* The page keeps portrait's gutters, so a bar that bleeds to the screen
-     edge there (margin: 0 -space-3) bleeds to the rail and the safe area
-     here. */
-  .shell {
-    padding-right: env(safe-area-inset-right, 0px);
+  .nav-item .bk-nav-dot {
+    top: 3px;
+    left: calc(50% - 2px);
   }
 
   .shell__main {
-    padding: calc(var(--space-3) + env(safe-area-inset-top, 0px)) var(--space-3)
-      calc(env(safe-area-inset-bottom, 0px) + var(--space-6))
-      calc(var(--phone-rail-w) + var(--space-3));
+    padding: calc(var(--space-3) + env(safe-area-inset-top, 0px))
+      calc(var(--space-3) + env(safe-area-inset-right, 0px))
+      calc(var(--phone-tabbar-h) + var(--space-3))
+      calc(var(--space-3) + env(safe-area-inset-left, 0px));
+  }
+
+  /* A list page's pinned ⋯ or sync sits at the end of its title line. */
+  .page-head:has(.phone-pin) {
+    padding-right: 64px;
   }
 }
 
@@ -211,5 +306,9 @@
   (pointer: coarse) and (orientation: landscape) and (max-height: 500px) and (prefers-reduced-motion: no-preference) {
   .pull-refresh[data-busy] svg {
     animation: spin 0.8s linear infinite;
+  }
+
+  .phone-pin[aria-busy="true"] svg {
+    animation: spin 0.9s linear infinite;
   }
 }

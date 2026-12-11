@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import type { OrderPage } from "../../api/orders";
-import { getListing, listingScenePreviewUrl } from "../../api/listings";
-import { mediaKind, pictureFor } from "../../media";
+import { getListing } from "../../api/listings";
+import { galleryPicture, mediaKind } from "../../media";
 import { useData } from "../../shell/query";
-import type { MediaEntry, TemplateMediaEntry } from "../../types";
+import type { TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
@@ -18,12 +18,6 @@ function useListingGallery(listing: string | null) {
     enabled: Boolean(listing),
   }).data;
   return listing && detail ? { listing, detail } : null;
-}
-
-function galleryImage(listing: string, version: string, entry: MediaEntry): string {
-  return typeof entry === "string"
-    ? pictureFor(entry, null, "full", listing)
-    : listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor");
 }
 
 function orderImages(
@@ -47,10 +41,10 @@ function orderImages(
   const cover = detail.media.find((entry) => mediaKind(entry) === "image");
   const version = detail.modified_at ?? detail.design_content_hash ?? "";
   return [
-    swatch && galleryImage(listing, version, swatch),
-    ...matching.map((entry) => galleryImage(listing, version, entry)),
+    swatch && galleryPicture(listing, version, swatch),
+    ...matching.map((entry) => galleryPicture(listing, version, entry)),
     etsyImage,
-    cover && galleryImage(listing, version, cover),
+    cover && galleryPicture(listing, version, cover),
   ];
 }
 
@@ -111,7 +105,10 @@ export function ItemStage({ row }: { row: FollowUpRow }) {
                 />
                 <figcaption className={CAPTION}>
                   {item.listing ? (
-                    <Link className={LINK} to={`/listings/${encodeURIComponent(item.listing)}`}>
+                    <Link
+                      className={`${LINK} whitespace-normal [overflow-wrap:anywhere]`}
+                      to={`/listings/${encodeURIComponent(item.listing)}`}
+                    >
                       <strong>{item.title}</strong>
                     </Link>
                   ) : (

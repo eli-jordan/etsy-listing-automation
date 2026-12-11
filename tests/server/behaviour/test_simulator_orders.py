@@ -114,7 +114,8 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     listed = next(
         row for row in client.get("/api/orders").json()["orders"] if row["receipt"] == receipt
     )
-    assert listed["action"]["url"] == order["printify_approval_url"]
+    assert listed["next_step"]["kind"] == "printify_approval"
+    assert listed["next_step"]["primary"]["url"] == order["printify_approval_url"]
 
     assert client.post(f"/api/simulator/orders/{receipt}/ship").status_code == 422
     _do(client, receipt, "approve")

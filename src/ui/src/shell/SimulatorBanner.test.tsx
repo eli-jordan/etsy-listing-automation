@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { loadAppConfig } from "../api/appConfig";
 import { fakeApi } from "../test/api";
@@ -12,19 +12,24 @@ function serveConfig(simulator: boolean) {
 }
 
 describe("SimulatorBanner", () => {
-  it("says so on a buyer simulator's server, once the config arrives", async () => {
+  it("shows a bubble on a buyer simulator's server whose flyout says so", async () => {
     serveConfig(false);
     await loadAppConfig();
     render(<SimulatorBanner />);
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Buyer simulator" })).toBeNull();
 
     serveConfig(true);
     await act(() => loadAppConfig());
+    expect(screen.queryByRole("note")).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Buyer simulator" }));
     expect(screen.getByRole("note")).toHaveTextContent("Buyer simulator.");
     expect(screen.getByRole("link", { name: "Fake Etsy inbox" })).toHaveAttribute(
       "href",
       "/messages",
     );
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("note")).toBeNull();
   });
 });

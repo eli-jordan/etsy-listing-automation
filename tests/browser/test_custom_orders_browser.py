@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, Item
@@ -15,7 +16,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
 from tests.support.follow_ups import FollowUps
-from tests.support.mobile import swipe
+from tests.support.mobile import assert_mobile_page_fits
 from tests.support.orders import seed_custom_orders
 
 pytestmark = pytest.mark.browser
@@ -107,7 +108,8 @@ def test_order_timeline_starts_at_the_top_until_messages_overflow(
         )
 
 
-@pytest.mark.parametrize("viewport_width", [1440, 390])
+# A phone shows the first item as the page's hero picture instead (OrderGlass).
+@pytest.mark.parametrize("viewport_width", [1440, 760])
 def test_regular_order_items_have_equal_picture_sizes(
     page, calibrator_server: str, workspace_root: Path, viewport_width: int
 ) -> None:
@@ -132,7 +134,7 @@ def test_regular_order_items_have_equal_picture_sizes(
 
 
 @pytest.mark.parametrize("receipt", [orders.PICK, 4271555003], ids=["custom", "regular"])
-def test_phone_timeline_opens_with_a_left_swipe_and_closes_with_a_right_swipe(
+def test_phone_timeline_sits_in_the_page_after_the_design(
     phone_page, calibrator_server: str, workspace_root: Path, receipt: int
 ) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
@@ -154,20 +156,9 @@ def test_phone_timeline_opens_with_a_left_swipe_and_closes_with_a_right_swipe(
     )
     page = phone_page
     page.goto(f"{calibrator_server}/orders/{receipt}")
-    trigger = page.get_by_role("button", name="Timeline")
-    trigger.wait_for()
-
-    swipe(page, (325, 290), (65, 290))
-    timeline = page.get_by_role("dialog", name="Timeline")
-    timeline.wait_for(timeout=5000)
-    timeline.evaluate("panel => Promise.all(panel.getAnimations().map(a => a.finished))")
-
-    scroller = timeline.get_by_test_id("timeline-scroll")
-    initial = scroller.evaluate("scroll => scroll.scrollTop")
-    assert initial > 0
-    swipe(page, (145, 370), (145, 575))
-    assert scroller.evaluate("scroll => scroll.scrollTop") < initial
-
-    swipe(page, (80, 390), (330, 390))
-    timeline.wait_for(state="detached", timeout=5000)
-    assert trigger.evaluate("button => button === document.activeElement")
+    # On a phone the timeline is part of the page, after the design, not a drawer.
+    newest = page.get_by_text("Message 23", exact=True)
+    newest.scroll_into_view_if_needed()
+    expect(newest).to_be_visible()
+    expect(page.get_by_role("button", name="Timeline")).to_have_count(0)
+    assert_mobile_page_fits(page)

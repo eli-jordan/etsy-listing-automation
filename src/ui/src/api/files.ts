@@ -8,6 +8,8 @@ export const SHOP = "shop";
 interface FileOptions {
   /** A picture small enough for a list; a video answers 415, since `<video>` draws its own poster. */
   thumbnail?: boolean;
+  /** A picture big enough for a phone page's hero (1200px), still far lighter than the file. */
+  preview?: boolean;
   /** Changes the address, so a replaced file loads again. */
   version?: string;
 }
@@ -18,10 +20,11 @@ export function fileUrl(
   scope: FileScope,
   owner: string | number,
   path: string,
-  { thumbnail = false, version }: FileOptions = {},
+  { thumbnail = false, preview = false, version }: FileOptions = {},
 ): string {
   const query = new URLSearchParams();
   if (thumbnail) query.set("thumbnail", "1");
+  if (preview) query.set("preview", "1");
   if (version) query.set("v", version);
   const search = query.toString();
   const url = `/api/files/${scope}/${encodeURIComponent(String(owner))}/${encodeURIComponent(path)}`;

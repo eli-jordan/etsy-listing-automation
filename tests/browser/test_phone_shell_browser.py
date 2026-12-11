@@ -1,7 +1,9 @@
-"""The phone shell, driven with a finger: the bottom tab bar and the bottom
-sheet a confirm becomes."""
+"""The phone shell, driven with a finger: the floating tab bar with its More
+menu, and the bottom sheet a confirm becomes."""
 
 from __future__ import annotations
+
+import re
 
 import pytest
 
@@ -20,14 +22,21 @@ def test_the_tab_bar_sits_at_the_bottom_and_moves_between_pages(phone_page) -> N
 
     bar = _tab_bar_box(page)
     viewport = page.viewport_size
-    assert bar["y"] + bar["height"] == pytest.approx(viewport["height"], abs=1)
-    assert bar["width"] == pytest.approx(viewport["width"], abs=1)
+    # A capsule floating just off the bottom edge and the sides.
+    assert bar["y"] + bar["height"] == pytest.approx(viewport["height"] - 10, abs=1)
+    assert bar["width"] == pytest.approx(viewport["width"] - 24, abs=1)
 
     nav = page.locator(".sidebar")
-    # Short labels on the bar; the links keep their full names.
-    for name in ["Dashboard", "Listings", "Listing Templates", "Mockup Templates", "Admin"]:
+    for name in ["Dashboard", "Listings", "Orders", "Batches"]:
         nav.get_by_role("link", name=name, exact=True).wait_for(state="visible")
-    assert nav.get_by_role("link", name="Mockup Templates").inner_text().strip() == "Mockups"
+    # The rare pages are behind More.
+    assert not nav.get_by_role("link", name="Mockup Templates").is_visible()
+    nav.get_by_role("button", name="More").tap()
+    menu = page.get_by_role("menu")
+    for name in ["Mockups", "Listing templates", "Admin"]:
+        menu.get_by_role("menuitem", name=re.compile(f"^{name}")).wait_for(state="visible")
+    page.keyboard.press("Escape")
+    menu.wait_for(state="detached")
 
     nav.get_by_role("link", name="Listings", exact=True).tap()
     page.get_by_role("heading", name="Listings").wait_for(state="visible")

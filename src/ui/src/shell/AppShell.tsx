@@ -16,6 +16,7 @@ import { useOpenFromPush } from "../push/useOpenFromPush";
 import { useBackupStatus } from "./backupStatus";
 import { pageTitle } from "./pageTitle";
 import { refreshNow, useData, useRefreshable } from "./query";
+import { MoreTab, MockupsIcon } from "./MoreTab";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
 import { Alert } from "../components/ui/Alert";
@@ -24,9 +25,14 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
-/** A phone's tab bar gives each entry a seventh of the width. */
-function navLabel(isPhone: boolean, full: string, short: string) {
-  return isPhone ? { label: short, aria: full } : { label: full, aria: undefined };
+/** A page a phone keeps behind the tab bar's More. */
+function rareClass(state: { isActive: boolean }): string {
+  return `${navClass(state)} phone:hidden`;
+}
+
+/** A page below a section's list (an order, a listing, a batch): a phone hides the tab bar. */
+function isDetail(pathname: string): boolean {
+  return pathname.split("/").filter(Boolean).length >= 2;
 }
 
 export function AppShell() {
@@ -35,8 +41,6 @@ export function AppShell() {
   const matches = useMatches();
   const warning = useBackupStatus({ polls: true }).view.banner;
   const isPhone = useIsPhone();
-  const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
-  const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
   const loadedNeedsYou = useOrderList({ page: false }).list?.needs_you;
   const needsYou = loadedNeedsYou ?? 0;
   useAppBadge(loadedNeedsYou ?? null);
@@ -48,11 +52,11 @@ export function AppShell() {
   }, [matches]);
 
   return (
-    <div className="shell">
+    <div className={isPhone && isDetail(pathname) ? "shell shell--detail" : "shell"}>
       <ShellSidebar
         shopName={shopName}
         footer={
-          <NavLink to="/admin" className={navClass}>
+          <NavLink to="/admin" className={rareClass}>
             <GearIcon size={18} />
             Admin
             {warning && (
@@ -113,24 +117,15 @@ export function AppShell() {
             <PackageIcon />
             Batches
           </NavLink>
-          <NavLink to="/listing-templates" className={navClass} aria-label={listingTemplates.aria}>
+          <NavLink to="/listing-templates" className={rareClass}>
             <StackIcon />
-            {listingTemplates.label}
+            Listing Templates
           </NavLink>
-          <NavLink to="/templates" className={navClass} aria-label={mockupTemplates.aria}>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="7.5" y="7.5" width="13.5" height="13.5" rx="2" />
-              <path d="M3.5 15.5v-10a2 2 0 0 1 2-2h10" />
-            </svg>
-            {mockupTemplates.label}
+          <NavLink to="/templates" className={rareClass}>
+            <MockupsIcon />
+            Mockup Templates
           </NavLink>
+          {isPhone && <MoreTab warning={Boolean(warning)} />}
         </nav>
       </ShellSidebar>
 

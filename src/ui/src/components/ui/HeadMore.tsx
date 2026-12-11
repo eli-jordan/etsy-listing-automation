@@ -2,6 +2,11 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { type MouseEvent, type ReactNode, useCallback, useState } from "react";
 import { PhoneSheet } from "../../phone/PhoneSheet";
 
+/** A round clear glass button pinned top right over a phone page. */
+export const PIN_BUTTON =
+  "phone-pin phone-pin-right glass-clear glass-press inline-flex size-[40px] items-center justify-center rounded-pill p-0 text-text [border:none]";
+
+/** A phone page's ⋯: pinned top right over the page, its actions in a glass popover under it. */
 export function HeadMore({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -16,7 +21,7 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
     <>
       <button
         type="button"
-        className="head-more flex-none inline-flex items-center justify-center w-[40px] h-[40px] m-[-4px_-8px_-4px_0] p-0 [border:none] rounded-pill [background:transparent] text-text text-xl cursor-pointer active:[background:var(--color-neutral-200)] aria-expanded:[background:var(--color-neutral-200)]"
+        className={`head-more ${PIN_BUTTON} flex-none cursor-pointer text-xl`}
         aria-label="More actions"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -26,7 +31,7 @@ export function HeadMore({ title, children }: { title: string; children: ReactNo
       </button>
       <PhoneSheet open={open} title={title} onClose={close} className="head-more-sheet">
         <div
-          className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:justify-start [&_.action-link]:w-full [&_.action-link]:min-h-[50px] [&_.action-link]:gap-3 [&_.action-link]:py-0 [&_.action-link]:px-1 [&_.action-link]:border-b [&_.action-link]:border-b-divider [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link_svg]:size-[22px]"
+          className="head-more__list flex flex-col [&_.action-link]:flex [&_.action-link]:w-full [&_.action-link]:min-h-[48px] [&_.action-link]:justify-start [&_.action-link]:gap-3 [&_.action-link]:rounded-[20px] [&_.action-link]:px-3 [&_.action-link]:py-0 [&_.action-link]:text-base [&_.action-link]:no-underline [&_.action-link]:active:bg-(--glass-fill-strong) [&_.action-link_svg]:size-[22px]"
           role="group"
           aria-label="Actions"
           onClick={picked}

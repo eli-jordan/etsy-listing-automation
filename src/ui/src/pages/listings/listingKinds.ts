@@ -3,20 +3,10 @@ import { ordersQuery } from "../../api/queries";
 import { useData } from "../../shell/query";
 import type { ListingSummary } from "../../types";
 
-/** interactions, *Listings page*: which listings the Kind filter keeps, and each custom
- * listing's open orders for its orders link. */
+/** interactions, *Listings page*: the type filter's choices, and each custom listing's open
+ * orders for its orders link. */
 
-export type Kind = "all" | "stock" | "custom";
-export const KINDS: Kind[] = ["all", "stock", "custom"];
-export const KIND_LABELS: Record<Kind, string> = {
-  all: "All kinds",
-  stock: "Stock",
-  custom: "Custom designs",
-};
-
-export function isKind(kind: Kind, row: ListingSummary): boolean {
-  return kind === "all" || (row.kind === "custom") === (kind === "custom");
-}
+export const KIND_LABELS = { stock: "Stock", custom: "Custom" };
 
 export interface OrderCount {
   open: number;

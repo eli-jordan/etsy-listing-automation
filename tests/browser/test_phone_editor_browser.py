@@ -66,7 +66,8 @@ def test_the_head_is_compact_with_the_other_actions_behind_more(phone_page) -> N
     page.get_by_role("button", name="More actions").tap()
     sheet = page.get_by_role("dialog", name="take-a-hike")
     sheet.get_by_role("button", name="Create listing template").wait_for(state="visible")
-    sheet.get_by_role("button", name="Done").tap()
+    # A glass popover under the "⋯", without a Done: Escape or a tap outside closes it.
+    page.keyboard.press("Escape")
     sheet.wait_for(state="hidden")
     assert_mobile_page_fits(page)
 
@@ -93,7 +94,8 @@ def test_the_tabs_are_one_sticky_row_that_the_content_swipes(phone_page) -> None
 
     page.mouse.wheel(0, 1500)
     page.wait_for_timeout(300)
-    assert page.locator(".tabs").bounding_box()["y"] < 20
+    # Stuck just under the pinned Back and "⋯".
+    assert page.locator(".tabs").bounding_box()["y"] == pytest.approx(60, abs=2)
     assert_mobile_page_fits(page)
 
 

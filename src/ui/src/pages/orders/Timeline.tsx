@@ -14,9 +14,10 @@ import { etsyConversationUrl } from "./links";
 import { PlacedTag } from "./MessageKind";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import { dayHeading, timeOfDay } from "./orderText";
-import type { OrderActions } from "./useOrderPage";
+import { useReceiptAction } from "./useOrderPage";
 import { BUYER_TINT, CHIP, LINK, MESSAGE, READING_ACTION, READING_ROW } from "./ui";
 import { Segmented } from "../../components/ui/Segmented";
+import { ErrorText } from "../../components/ui/ErrorText";
 
 type Filter = "all" | "messages" | "app";
 
@@ -42,22 +43,14 @@ const ICON_KIND: Record<string, string> = {
 };
 const ICON_OTHER = "bg-neutral-200 text-base text-ink-muted";
 
-/** Where the timeline sits: the desktop's side panel, which stacks in a narrow window; the
- * phone's on its side, a fixed height beside the design; or the upright phone's drawer. */
-export type TimelinePlace = "desktop" | "phone" | "drawer";
+/** Where the timeline sits: the desktop's side panel (a fixed height once a narrow window
+ * stacks it), or a phone's page, at its full length. */
+type TimelinePlace = "desktop" | "phone";
 
-const PLACE: Record<TimelinePlace, { bar: string; scroll: string }> = {
-  desktop: {
-    bar: "",
-    scroll:
-      "min-h-0 flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
-  },
-  phone: { bar: "", scroll: "min-h-0 flex-1 phone-landscape:h-[250px] phone-landscape:flex-none" },
-  drawer: {
-    bar: "pr-8",
-    // The browser checks touch-action only up to the scroll container.
-    scroll: "min-h-0 flex-1 [border-top:1px_solid_var(--color-divider)] [touch-action:inherit]",
-  },
+const SCROLL: Record<TimelinePlace, string> = {
+  desktop:
+    "min-h-0 flex-1 [@media(max-width:1100px)]:h-[420px] [@media(max-width:1100px)]:flex-none",
+  phone: "",
 };
 
 function isMessage(entry: TimelineEntry): boolean {
@@ -98,13 +91,11 @@ function TimelineTitle({ entry }: { entry: TimelineEntry }) {
 function TimelineItem({
   entry,
   receipt,
-  act,
-  onTagged,
+  rerun,
 }: {
   entry: TimelineEntry;
   receipt: number;
-  act: OrderActions | null;
-  onTagged: (() => void) | undefined;
+  rerun: boolean;
 }) {
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
@@ -189,26 +180,13 @@ function TimelineItem({
             document.body,
           )}
         {entry.reply_reading && <ReplyReading reading={entry.reply_reading} />}
-        {entry.placed && onTagged && (
-          <PlacedTag
-            placed={entry.placed}
+        {entry.placed && <PlacedTag placed={entry.placed} receipt={receipt} message={entry.id} />}
+        {entry.reading && rerun && (
+          <Classified
             receipt={receipt}
             message={entry.id}
-            onTagged={onTagged}
-          />
-        )}
-        {entry.reading && act && (
-          <Classified
             classified={entry.reading.classification}
             action={entry.reading.action ?? undefined}
-            onRerun={(classification) =>
-              act(() =>
-                client.POST("/api/orders/{receipt}/messages/{message}/classification", {
-                  params: { path: { receipt, message: entry.id } },
-                  body: { classification },
-                }),
-              )
-            }
           />
         )}
       </div>
@@ -219,23 +197,25 @@ function TimelineItem({
 /** A buyer message's chip and what it did, and **Not right?**: the seller picks what it really
  * was and confirms before the order re-runs as that (interactions, *Timeline*). */
 function Classified({
+  receipt,
+  message,
   classified,
   action,
-  onRerun,
 }: {
+  receipt: number;
+  message: string;
   classified: Classification;
   action: string | undefined;
-  onRerun: (classification: Classification) => Promise<string>;
 }) {
   const [chosen, setChosen] = useState<Classification | null>(null);
-  const [sending, setSending] = useState(false);
-  const confirm = (classification: Classification) => {
-    if (sending) return;
-    setSending(true);
-    void onRerun(classification)
-      .then(() => setChosen(null))
-      .finally(() => setSending(false));
-  };
+  const { run, busy, refusal } = useReceiptAction(receipt);
+  const confirm = (classification: Classification) =>
+    void run(() =>
+      client.POST("/api/orders/{receipt}/messages/{message}/classification", {
+        params: { path: { receipt, message } },
+        body: { classification },
+      }),
+    ).then(() => setChosen(null));
   const others = (Object.keys(CLASSIFIED) as Classification[])
     .filter((c) => c !== classified)
     .map((c) => ({ value: c, label: CLASSIFIED[c] }));
@@ -246,12 +226,13 @@ function Classified({
       {chosen !== null && (
         <ConfirmCorrection
           says={`→ Re-run as ${CLASSIFIED[chosen].toLowerCase()}: the order updates when you confirm.`}
-          busy={sending}
+          busy={busy}
           onConfirm={() => confirm(chosen)}
           onCancel={() => setChosen(null)}
         />
       )}
       {chosen === null && <NotRightMenu choices={others} onPick={setChosen} />}
+      {refusal && <ErrorText>{refusal}</ErrorText>}
     </div>
   );
 }
@@ -276,21 +257,19 @@ function groupDays(entries: TimelineEntry[]) {
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
- * the newest entry. Without ``act`` a buyer message's reading can't be re-run; without
- * ``onTagged`` a seller message's tag can't be corrected. */
+ * the newest entry. Without ``rerun`` (a regular order) a buyer message's reading can't be
+ * re-run. */
 export function Timeline({
   entries,
   receipt,
   conversationId,
-  act,
-  onTagged,
+  rerun,
   place,
 }: {
   entries: TimelineEntry[];
   receipt: number;
   conversationId: number | null | undefined;
-  act: OrderActions | null;
-  onTagged?: () => void;
+  rerun: boolean;
   place: TimelinePlace;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -312,9 +291,7 @@ export function Timeline({
 
   return (
     <>
-      <div
-        className={`flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px] ${PLACE[place].bar}`}
-      >
+      <div className="flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px]">
         <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>
@@ -326,7 +303,7 @@ export function Timeline({
         />
         {thread !== null && (
           <a
-            className={`${LINK} ml-auto`}
+            className={`${LINK} ml-auto phone:hidden`}
             href={etsyConversationUrl(thread)}
             target="_blank"
             rel="noreferrer"
@@ -336,7 +313,7 @@ export function Timeline({
         )}
       </div>
       <div
-        className={`ox-tl-scroll relative flex flex-col overflow-auto pr-[4px] ${PLACE[place].scroll}`}
+        className={`ox-tl-scroll relative flex flex-col overflow-auto pr-[4px] ${SCROLL[place]}`}
         data-testid="timeline-scroll"
         ref={scroller}
         onScroll={(e) => setOlder(olderHidden(e.currentTarget))}
@@ -352,13 +329,7 @@ export function Timeline({
               <span className="ox-tl__date eyebrow mx-0 mt-0 mb-2 ml-[38px] block">{day}</span>
               <ol className="m-0 list-none p-0">
                 {entries.map((entry) => (
-                  <TimelineItem
-                    key={entry.id}
-                    entry={entry}
-                    receipt={receipt}
-                    act={act}
-                    onTagged={onTagged}
-                  />
+                  <TimelineItem key={entry.id} entry={entry} receipt={receipt} rerun={rerun} />
                 ))}
               </ol>
             </li>

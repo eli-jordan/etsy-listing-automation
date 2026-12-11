@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { answerOrder, fakeOrderPage, renderOrderPage } from "../test/orderPage";
@@ -6,9 +6,9 @@ import { nextCard, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 
 /**
- * The order page on a phone (interactions, *Phone*). Upright it is one column with the
- * timeline in a drawer from the right, and the tools open as full-screen sheets; on its side
- * it keeps the desktop's two columns.
+ * The order page on a phone (interactions, *Phone*), upright or on its side: one column under
+ * the order's picture, the timeline inline, the links out of the app in the pinned ⋯, and the
+ * tools open as full-screen sheets.
  */
 
 /** Whether `a` comes before `b` in the page. */
@@ -31,18 +31,24 @@ const TIMELINE = [
   ),
 ];
 
-describe("upright", () => {
-  beforeEach(() => onPhone());
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("held %s", (_held, sideways) => {
+  beforeEach(() => onPhone({ sideways }));
 
-  it("is one column: the Next card, the design, then the buyer", async () => {
+  it("is one column: the Next card, the design, the buyer, then the timeline", async () => {
     renderOrderPage(orderPage({}, { entries: TIMELINE }));
 
     const design = await screen.findByRole("region", { name: "Design" });
     const next = screen.getByRole("region", { name: "Next step" });
     const buyer = screen.getByRole("region", { name: "From the buyer" });
+    const timeline = screen.getByTestId("timeline-scroll");
     expect(before(next, design)).toBe(true);
     expect(before(design, buyer)).toBe(true);
-    expect(screen.queryByTestId("timeline-scroll")).not.toBeInTheDocument();
+    expect(before(buyer, timeline)).toBe(true);
+    expect(timeline).toHaveTextContent("That's Biscuit!");
+    expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
     expect(within(design).getByRole("button", { name: "Edit design" })).toBeInTheDocument();
     expect(within(design).getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
@@ -54,27 +60,21 @@ describe("upright", () => {
     expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
   });
 
-  it("slides the timeline in from the right, and Escape or the backdrop puts it away", async () => {
-    renderOrderPage(orderPage({}, { entries: TIMELINE }));
+  it("pins Back to Orders, and keeps the links out of the app in ⋯", async () => {
+    renderOrderPage(orderPage({}, { conversation_id: 1489203317 }));
 
-    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
-    const drawer = screen.getByRole("dialog", { name: "Timeline" });
-    expect(within(drawer).getByTestId("timeline-scroll")).toHaveTextContent("That's Biscuit!");
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Timeline" })).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: /Timeline/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Close the timeline" }));
-    expect(screen.queryByRole("dialog", { name: "Timeline" })).not.toBeInTheDocument();
-  });
-
-  it("opens the timeline at the newest entry", async () => {
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
-    renderOrderPage(orderPage({}, { entries: TIMELINE }));
-
-    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
-    const scroller = screen.getByTestId("timeline-scroll");
-    await waitFor(() => expect(scroller.scrollTop).toBe(900));
+    expect(await screen.findByRole("link", { name: /Orders/ })).toHaveAttribute("href", "/orders");
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const links = screen.getByRole("group", { name: "Actions" });
+    expect(within(links).getByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("order_id=4271093384"),
+    );
+    expect(within(links).getByRole("link", { name: "Open conversation on Etsy" })).toHaveAttribute(
+      "href",
+      "https://www.etsy.com/messages/1489203317",
+    );
+    expect(within(links).getByRole("link", { name: "Open order on Printify" })).toBeInTheDocument();
   });
 });
 
@@ -100,7 +100,7 @@ describe("sending on a phone", () => {
     );
 
     act(() => {
-      stream.current?.onEvent({
+      stream.send({
         ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
         seq: 1,
       });
@@ -143,17 +143,6 @@ describe("sending on a phone", () => {
     if (platform === "iPhone") {
       expect(screen.getByRole("link", { name: "Open in browser" })).toHaveAttribute("href", url);
     }
-  });
-
-  it("links to the Etsy conversation from the timeline drawer", async () => {
-    renderOrderPage(orderPage({}, { conversation_id: 1489203317 }));
-
-    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
-    const drawer = screen.getByRole("dialog", { name: "Timeline" });
-    expect(within(drawer).getByRole("link", { name: "Open conversation on Etsy" })).toHaveAttribute(
-      "href",
-      "https://www.etsy.com/messages/1489203317",
-    );
   });
 });
 
@@ -199,21 +188,5 @@ describe.each([
     expect(within(sheet).getByText("#4271093384 · Hannah · Ivory · L")).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-});
-
-describe("on its side", () => {
-  beforeEach(() => onPhone({ sideways: true }));
-
-  it("keeps two columns: the design and the buyer, beside the Next card and the timeline", async () => {
-    renderOrderPage();
-
-    const design = await screen.findByRole("region", { name: "Design" });
-    const side = screen.getByRole("complementary", { name: "Next step and timeline" });
-    const buyer = screen.getByRole("region", { name: "From the buyer" });
-    expect(before(design, buyer)).toBe(true);
-    expect(before(buyer, side)).toBe(true);
-    expect(within(side).getByRole("region", { name: "Next step" })).toBeInTheDocument();
-    expect(screen.getByText("Step 2 of 5")).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import { vi } from "vitest";
 import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../phone/usePhone";
 
@@ -44,6 +45,13 @@ export function drag(
     );
   }
   if (lift) send(element, "pointerup", to[0], to[1], id);
+}
+
+/** Swipes a phone list's card (`ListCard`'s list item) left, showing its round actions. */
+export function swipeCardOpen(card: Element) {
+  const slide = card.lastElementChild;
+  if (slide === null) throw new Error("not a list card");
+  act(() => drag(slide, [300, 40], [80, 40]));
 }
 
 /** The page pinch-zoomed to `scale` (1 is not zoomed). */

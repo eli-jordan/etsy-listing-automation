@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { OrderRun } from "../../api/orders";
 import { nextCard, orderPage, presentation } from "../../test/orders";
 import { NextCard } from "./NextCard";
@@ -51,7 +51,7 @@ const generating = (runs: OrderRun[], thread: typeof THREAD | null = THREAD) =>
 
 describe("the order's agent session", () => {
   it("links the order's one T3 thread once it exists", () => {
-    render(<NextCard page={generating([run()])} act={vi.fn()} refusal="" />);
+    render(<NextCard page={generating([run()])} />);
 
     const [link] = screen.getAllByRole("link", { name: "Open agent session" });
     expect(link).toHaveAttribute("href", LINK);
@@ -59,7 +59,7 @@ describe("the order's agent session", () => {
   });
 
   it("offers nothing before the order has a thread", () => {
-    render(<NextCard page={generating([run()], null)} act={vi.fn()} refusal="" />);
+    render(<NextCard page={generating([run()], null)} />);
 
     expect(screen.queryByRole("link", { name: /Open agent session/ })).not.toBeInTheDocument();
   });
@@ -67,13 +67,13 @@ describe("the order's agent session", () => {
   it("is one link however many runs are working", () => {
     const classify = run({ id: "4271093384-3", job: "classify" });
 
-    render(<NextCard page={generating([run(), classify])} act={vi.fn()} refusal="" />);
+    render(<NextCard page={generating([run(), classify])} />);
 
     expect(screen.getAllByRole("link", { name: "Open agent session" })).toHaveLength(1);
   });
 
   it("stays once the runs have ended", () => {
-    render(<NextCard page={generating([run({ state: "finished" })])} act={vi.fn()} refusal="" />);
+    render(<NextCard page={generating([run({ state: "finished" })])} />);
 
     expect(screen.getByRole("link", { name: "Open agent session" })).toHaveAttribute("href", LINK);
   });

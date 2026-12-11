@@ -209,8 +209,11 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
     assert rows[RECEIPT]["ship_by"] == "2026-12-07T12:00:00Z"
     assert (rows[RECEIPT]["listing"], rows[RECEIPT]["variant"]) == (LISTING, "Black · L")
     assert (rows[RECEIPT]["custom"], rows[RECEIPT]["follow_up"]) == (True, None)
-    assert rows[RECEIPT]["next_body"]
-    assert rows[RECEIPT]["action"]["label"] == "Send proof for approval"
+    step = rows[RECEIPT]["next_step"]
+    assert (step["kind"], step["title"]) == ("custom", "Pick the design for Ana's proof")
+    assert step["body"]
+    assert step["primary"]["label"] == "Send proof for approval"
+    assert rows[OTHER]["waiting"] is True
     assert [(s["name"], s["state"]) for s in rows[RECEIPT]["stages"]] == [
         ("Photo", "done"),
         ("Proof", "now"),
@@ -218,6 +221,19 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
         ("Printing", "todo"),
         ("Shipped", "todo"),
     ]
+
+
+def test_the_order_page_and_its_row_show_one_status_and_next_step(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store, "awaiting_review")
+
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    [row] = client.get("/api/orders").json()["orders"]
+
+    shown = ("label", "tone", "group", "waiting", "next_step")
+    assert {k: page[k] for k in shown} == {k: row[k] for k in shown}
+    assert page["next_step"]["kind"] == "custom"
 
 
 def test_the_order_page_carries_its_versions_timeline_and_next_card(

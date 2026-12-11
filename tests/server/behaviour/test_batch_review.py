@@ -102,6 +102,42 @@ def _review(client: TestClient, batch_id: str, row: str, *, reviewed: bool = Tru
     return client.put(f"/api/batches/{batch_id}/rows/{row}/reviewed", json={"reviewed": reviewed})
 
 
+# ---------------------------------------------------------------- shop section
+
+
+def _section(client: TestClient, listing: str) -> Any:
+    return client.get(f"/api/listings/{listing}").json()["etsy"].get("section")
+
+
+def test_one_section_moves_every_listing_the_batch_made(client: TestClient) -> None:
+    batch_id = _batch(client, "night-hike-club", "dawn-swim-club")
+    _drafted(client, batch_id)
+
+    moved = client.put(f"/api/batches/{batch_id}/section", json={"section": "Outdoors"})
+    assert moved.status_code == 200, moved.text
+    names = ("night-hike-club", "dawn-swim-club")
+    assert [_section(client, name) for name in names] == ["Outdoors", "Outdoors"]
+
+    cleared = client.put(f"/api/batches/{batch_id}/section", json={"section": None})
+    assert cleared.status_code == 200, cleared.text
+    assert _section(client, "night-hike-club") is None
+
+
+def test_a_listing_that_refuses_the_section_leaves_the_rest_moved(
+    client: TestClient, workspace: Workspace
+) -> None:
+    batch_id = _batch(client, "night-hike-club", "dawn-swim-club")
+    _drafted(client, batch_id)
+    broken = workspace.listing_file("night-hike-club")
+    broken.write_text(broken.read_text(encoding="utf-8") + "colors: 7\n", encoding="utf-8")
+
+    moved = client.put(f"/api/batches/{batch_id}/section", json={"section": "Outdoors"})
+
+    assert moved.status_code == 409
+    assert "night-hike-club" in moved.json()["detail"]
+    assert _section(client, "dawn-swim-club") == "Outdoors"
+
+
 # ---------------------------------------------------------------- review
 
 

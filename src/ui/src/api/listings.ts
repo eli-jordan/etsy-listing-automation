@@ -120,3 +120,7 @@ export function listingSceneArtworkUrl(
 export function listingDesignThumbnailUrl(name: string): string {
   return fileUrl("designs", SHOP, name, { thumbnail: true });
 }
+
+export function listingDesignPreviewUrl(name: string): string {
+  return fileUrl("designs", SHOP, name, { preview: true });
+}

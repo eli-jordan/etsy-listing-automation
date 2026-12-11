@@ -6,6 +6,7 @@ import type { ListingDetail, ListingSummary } from "../types";
 import { runSummary } from "../test/helpers";
 import { listingSummary, fakeListings } from "../test/listings";
 import { refusal } from "../test/api";
+import { choiceTexts, pickFilter } from "../test/filters";
 import { orderRow, serveOrders } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { renderAt } from "../test/router";
@@ -268,7 +269,7 @@ describe("ListingsPage", () => {
     expect(within(rowFor("broken-listing")).getByText("2")).toBeInTheDocument();
   });
 
-  it("filters by the status dropdown", async () => {
+  it("filters by status from the search's filters", async () => {
     fakeListings().listListings.mockResolvedValue([
       listingSummary({ name: "draft-one", status: "draft" }),
       listingSummary({ name: "deployed-one", status: "deployed" }),
@@ -278,12 +279,11 @@ describe("ListingsPage", () => {
     renderPage();
     await findRowLink("draft-one");
 
-    const filter = screen.getByRole("combobox", { name: "Status" });
-    fireEvent.change(filter, { target: { value: "live" } });
+    pickFilter("Status", "Live");
     expect(queryRowLink("draft-one")).not.toBeInTheDocument();
     expect(queryRowLink("live-one")).toBeInTheDocument();
 
-    fireEvent.change(filter, { target: { value: "dirty" } });
+    pickFilter("Status", "Dirty");
     expect(queryRowLink("live-one")).not.toBeInTheDocument();
     expect(queryRowLink("dirty-one")).toBeInTheDocument();
   });
@@ -579,22 +579,17 @@ describe("custom listings on the Listings page", () => {
     expect(within(rowFor("Camp Coffee Tee")).queryByText("Custom")).toBeNull();
   });
 
-  it("filters by kind", async () => {
+  it("filters by type", async () => {
     renderPage();
     await findRowLink("Camp Coffee Tee");
-    const kind = screen.getByLabelText("Kind");
-    expect(
-      within(kind)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["All kinds", "Stock", "Custom designs"]);
+    expect(choiceTexts("Type")).toEqual(["Any3", "Stock1", "Custom2"]);
 
-    fireEvent.change(kind, { target: { value: "custom" } });
+    pickFilter("Type", "Custom");
     expect(queryRowLink("Camp Coffee Tee")).toBeNull();
     expect(queryRowLink("Metal Pet Tee")).toBeInTheDocument();
     expect(screen.getByText("2 shown")).toBeInTheDocument();
 
-    fireEvent.change(kind, { target: { value: "stock" } });
+    pickFilter("Type", "Stock");
     expect(queryRowLink("Metal Pet Tee")).toBeNull();
     expect(queryRowLink("Camp Coffee Tee")).toBeInTheDocument();
   });

@@ -613,6 +613,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/batches/{batch_id}/section": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Batch Section
+     * @description Move every listing the batch made into one shop section, in their ``listing.yaml``
+     *     only: Etsy hears of it on the next deploy.
+     */
+    put: operations["set_batch_section_api_batches__batch_id__section_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/batches/{batch_id}/staging": {
     parameters: {
       query?: never;
@@ -1157,8 +1178,9 @@ export interface paths {
     /**
      * Workspace File
      * @description The file as it is on disk -- exactly what Etsy would receive -- or with
-     *     ``thumbnail`` a picture small enough to pick it out of a list. A video answers
-     *     ``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.
+     *     ``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big
+     *     enough for a phone page's hero. A video answers ``415`` to either, because the page draws
+     *     its own poster with ``<video>``.
      */
     get: operations["workspace_file_api_files__scope___owner___path__get"];
     put?: never;
@@ -4409,6 +4431,14 @@ export interface components {
       waiting_for_backup: boolean;
     };
     /**
+     * BatchSectionRequest
+     * @description One shop section, by name, for every listing the batch made; ``None`` for none.
+     */
+    BatchSectionRequest: {
+      /** Section */
+      section: string | null;
+    };
+    /**
      * BelowCostRow
      * @description One variant priced under what Printify charges to make it -- the
      *     row `plan()` already refuses over, named for the before/after review
@@ -7074,6 +7104,12 @@ export interface components {
        *     ``None`` with no base file chosen.
        */
       design: string | null;
+      /**
+       * Design Backdrop
+       * @description The backdrop ``design`` reads against in a list: ``light`` behind a dark design;
+       *     ``None`` with no readable design.
+       */
+      design_backdrop?: ("light" | "dark") | null;
       /** Etsy Listing Id */
       etsy_listing_id?: number | null;
       /** Garment Profile */
@@ -7798,6 +7834,39 @@ export interface components {
       title: string;
     };
     /**
+     * NextStep
+     * @description The one thing to do now for a receipt, in the custom part's Next card shape. The order
+     *     page and the Orders list both show it; neither picks it.
+     */
+    NextStep: {
+      /** Body */
+      body: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        "printify_approval" | "custom" | "due_message" | "reply" | "review_request" | "standing";
+      /**
+       * Make Anyway
+       * @default false
+       */
+      make_anyway: boolean;
+      primary?: components["schemas"]["NextAction"] | null;
+      /** Print Anyway At */
+      print_anyway_at?: string | null;
+      print_file?: components["schemas"]["PrintFileFix"] | null;
+      /** Reminder At */
+      reminder_at?: string | null;
+      /**
+       * Secondary
+       * @default []
+       */
+      secondary: components["schemas"]["NextTool"][];
+      /** Title */
+      title: string;
+    };
+    /**
      * NextTool
      * @description A Next card button that opens the Design editor or the Mockup dialog.
      */
@@ -7955,6 +8024,14 @@ export interface components {
       entries: components["schemas"]["TimelineEntry"][];
       follow_up: components["schemas"]["FollowUpRow"];
       /**
+       * Group
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
+      /** Label */
+      label: string;
+      next_step: components["schemas"]["NextStep"];
+      /**
        * Phase
        * @enum {string}
        */
@@ -7965,6 +8042,13 @@ export interface components {
       stages: components["schemas"]["Stage"][];
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      /** Waiting */
+      waiting: boolean;
     };
     /**
      * OrderQuestion
@@ -7986,7 +8070,6 @@ export interface components {
      * @description A row of the Orders page; the whole row opens the order.
      */
     OrderRow: {
-      action?: components["schemas"]["NextAction"] | null;
       /**
        * Answers
        * @default {}
@@ -8014,8 +8097,7 @@ export interface components {
       listing_image_url?: string | null;
       /** Next */
       next: string;
-      /** Next Body */
-      next_body?: string | null;
+      next_step: components["schemas"]["NextStep"];
       /**
        * Ordered At
        * Format: date-time
@@ -8067,6 +8149,8 @@ export interface components {
       tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
       /** Variant */
       variant: string | null;
+      /** Waiting */
+      waiting: boolean;
     };
     /**
      * OrderRun
@@ -12208,6 +12292,48 @@ export interface operations {
       };
     };
   };
+  set_batch_section_api_batches__batch_id__section_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BatchSectionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BatchDetail"];
+        };
+      };
+      /** @description A listing refused the section; the others moved */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   add_to_batch_api_batches__batch_id__staging_post: {
     parameters: {
       query?: never;
@@ -13368,6 +13494,7 @@ export interface operations {
     parameters: {
       query?: {
         thumbnail?: boolean;
+        preview?: boolean;
       };
       header?: never;
       path: {

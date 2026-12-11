@@ -2123,6 +2123,27 @@
         "title": "BatchRowDetail",
         "type": "object"
       },
+      "BatchSectionRequest": {
+        "description": "One shop section, by name, for every listing the batch made; ``None`` for none.",
+        "properties": {
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "section"
+        ],
+        "title": "BatchSectionRequest",
+        "type": "object"
+      },
       "BelowCostRow": {
         "description": "One variant priced under what Printify charges to make it -- the\nrow `plan()` already refuses over, named for the before/after review\nrather than left as a bare variant id.",
         "properties": {
@@ -8285,6 +8306,22 @@
             "description": "The representative artwork's name, as\n`GET /api/files/designs/shop/{name}` takes it: the first non-null\nof ``default``, ``on-light``, ``on-dark``, never a colour's own design.\n``None`` with no base file chosen.",
             "title": "Design"
           },
+          "design_backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backdrop ``design`` reads against in a list: ``light`` behind a dark design;\n``None`` with no readable design.",
+            "title": "Design Backdrop"
+          },
           "etsy_listing_id": {
             "anyOf": [
               {
@@ -9968,6 +10005,96 @@
         "title": "NextCard",
         "type": "object"
       },
+      "NextStep": {
+        "additionalProperties": false,
+        "description": "The one thing to do now for a receipt, in the custom part's Next card shape. The order\npage and the Orders list both show it; neither picks it.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "printify_approval",
+              "custom",
+              "due_message",
+              "reply",
+              "review_request",
+              "standing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "make_anyway": {
+            "default": false,
+            "title": "Make Anyway",
+            "type": "boolean"
+          },
+          "primary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "print_anyway_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Anyway At"
+          },
+          "print_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFileFix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reminder_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder At"
+          },
+          "secondary": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NextTool"
+            },
+            "title": "Secondary",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "kind"
+        ],
+        "title": "NextStep",
+        "type": "object"
+      },
       "NextTool": {
         "additionalProperties": false,
         "description": "A Next card button that opens the Design editor or the Mockup dialog.",
@@ -10310,6 +10437,22 @@
           "follow_up": {
             "$ref": "#/components/schemas/FollowUpRow"
           },
+          "group": {
+            "enum": [
+              "needs_you",
+              "waiting",
+              "done"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next_step": {
+            "$ref": "#/components/schemas/NextStep"
+          },
           "phase": {
             "enum": [
               "custom",
@@ -10335,12 +10478,33 @@
             },
             "title": "Timeline",
             "type": "array"
+          },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
           }
         },
         "required": [
           "receipt",
           "conversation_id",
           "phase",
+          "label",
+          "tone",
+          "group",
+          "waiting",
+          "next_step",
           "stages",
           "timeline",
           "ended",
@@ -10384,16 +10548,6 @@
       "OrderRow": {
         "description": "A row of the Orders page; the whole row opens the order.",
         "properties": {
-          "action": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NextAction"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "answers": {
             "additionalProperties": {
               "type": "string"
@@ -10470,16 +10624,8 @@
             "title": "Next",
             "type": "string"
           },
-          "next_body": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Body"
+          "next_step": {
+            "$ref": "#/components/schemas/NextStep"
           },
           "ordered_at": {
             "format": "date-time",
@@ -10584,6 +10730,10 @@
               }
             ],
             "title": "Variant"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10599,7 +10749,9 @@
           "label",
           "tone",
           "group",
+          "waiting",
           "next",
+          "next_step",
           "photo",
           "design",
           "follow_up",
@@ -18953,6 +19105,62 @@
         ]
       }
     },
+    "/api/batches/{batch_id}/section": {
+      "put": {
+        "description": "Move every listing the batch made into one shop section, in their ``listing.yaml``\nonly: Etsy hears of it on the next deploy.",
+        "operationId": "set_batch_section_api_batches__batch_id__section_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchSectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "A listing refused the section; the others moved"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Batch Section",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
     "/api/batches/{batch_id}/staging": {
       "post": {
         "description": "Stage designs to add to the batch, against its frozen template. Refused\nwhile the batch has an unfinished add, which ``pending_add`` names.",
@@ -20559,7 +20767,7 @@
     },
     "/api/files/{scope}/{owner}/{path}": {
       "get": {
-        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list. A video answers\n``415`` to ``thumbnail``, because the page draws its own poster with ``<video>``.",
+        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big\nenough for a phone page's hero. A video answers ``415`` to either, because the page draws\nits own poster with ``<video>``.",
         "operationId": "workspace_file_api_files__scope___owner___path__get",
         "parameters": [
           {
@@ -20595,6 +20803,16 @@
             "schema": {
               "default": false,
               "title": "Thumbnail",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
               "type": "boolean"
             }
           }
