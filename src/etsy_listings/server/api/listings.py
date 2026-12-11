@@ -434,7 +434,7 @@ def scene_preview(
     the editor shows the file Printify prints.
 
     A layer that resolves to nothing is left bare rather than failing the
-    picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+    picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
     Each layer prints at the listing's *saved* position where it holds one
     (ADR-0058), so a landed position save is the composite the render writes.
     ``v`` is ignored; the editor sends a signature of the saved design so a

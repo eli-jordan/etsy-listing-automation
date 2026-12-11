@@ -261,7 +261,7 @@ def describe_draft(workspace: Workspace, document: Mapping[str, Any]) -> Listing
     currency = workspace.defaults.etsy.currency
     field_errors: dict[str, str] = {}
     try:
-        listing = Listing.model_validate(dict(document), context={"currency": currency})
+        listing = ListingDocuments(workspace).validated(document)
     except ValidationError as exc:
         listing = Listing.empty_draft(currency=currency)
         field_errors = field_errors_of(exc)

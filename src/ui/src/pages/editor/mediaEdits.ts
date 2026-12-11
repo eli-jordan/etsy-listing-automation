@@ -1,4 +1,4 @@
-import { entryRef, isInMedia, isMockup, mediaKind, missingColours } from "../../media";
+import { fileRef, isInMedia, isMockup, mediaKind, missingColours } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import type { SampleChoice } from "./gallerySamples";
 
@@ -49,8 +49,9 @@ function newEntry(detail: MediaState, template: string, colour: string | null): 
 }
 
 export function toggleFile(detail: MediaState, ref: string): Patch | null {
-  if (detail.media.some((m) => entryRef(m) === ref)) {
-    return settled(detail.media.filter((m) => entryRef(m) !== ref));
+  const isRef = (m: MediaEntry) => !isMockup(m) && fileRef(m) === ref;
+  if (detail.media.some(isRef)) {
+    return settled(detail.media.filter((m) => !isRef(m)));
   }
   if (mediaKind(ref) === "image") {
     if (roomLeft(detail.media) === 0) return null;

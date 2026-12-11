@@ -152,6 +152,18 @@ def test_rejects_price_override_currency_mismatch() -> None:
     assert "price_overrides.ice-blue.XXL" in str(exc_info.value)
 
 
+def test_rejects_two_entries_with_one_id_naming_it_and_both_positions() -> None:
+    """They would share one Etsy image ref (spec, *Each gallery entry is its own image*)."""
+    with pytest.raises(ValidationError, match=r"id 'shot' is at gallery positions 1 and 3"):
+        _load(
+            media=[
+                {"id": "shot", "template": "flat-lay-01", "colour": "black"},
+                "common-media/a.png",
+                {"ref": "./b.png", "id": "shot"},
+            ]
+        )
+
+
 def test_rejects_media_referencing_unlisted_colour() -> None:
     with pytest.raises(ValidationError, match="not-a-listed-colour"):
         _load(

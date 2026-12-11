@@ -6,6 +6,7 @@ import {
   pictureFor,
   fileRef,
   isMockup,
+  mockupAt,
   refName,
   scenePath,
   templatePicture,
@@ -125,7 +126,6 @@ export function viewFocus(
         (entry.colour ?? null) === focus.colour,
     ),
   );
-  const shown = reelIndex === null ? undefined : detail.media[reelIndex];
   return {
     title: mediaLabel({ template: focus.template, colour: focus.colour }),
     path: scenePath(summary, focus.template, focus.colour),
@@ -134,7 +134,7 @@ export function viewFocus(
       focus.colour,
       scene,
       "full",
-      isMockup(shown) ? shown : undefined,
+      mockupAt(detail.media, reelIndex),
     ),
     kind: "image",
     notes: [],

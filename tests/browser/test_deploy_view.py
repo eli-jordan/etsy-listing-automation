@@ -162,7 +162,7 @@ def test_batch_apply_leaves_reattaches_and_continues_after_stale_listing(
     edited = edited.replace(
         "colors: [black, blue-jean, ivory, moss]",
         "colors: [black, blue-jean, ivory]",
-    ).replace("  - { template: flat-lay-01, colour: moss }\n", "")
+    ).replace("  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n", "")
     listing_file.write_text(edited, encoding="utf-8")
 
     apply_button.click()

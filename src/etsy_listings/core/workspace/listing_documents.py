@@ -83,13 +83,22 @@ class ListingDocuments:
         raw = yaml.safe_load(text)
         return raw if isinstance(raw, dict) else {}
 
-    def edit(self, name: str, change: Callable[[Document], Document | None]) -> Document | None:
+    def edit(
+        self,
+        name: str,
+        change: Callable[[Document], Document | None],
+        *,
+        validate: bool = False,
+    ) -> Document | None:
+        """``validate``: refuse a change that will not validate, with its ids filled in."""
         with self.lock(name):
             current = self.read(name)
             # A copy, so a callback that mutates in place still compares unequal.
             changed = change(copy.deepcopy(current))
             if changed is not None:
                 changed = with_entry_ids(changed)
+                if validate:
+                    self.validated(changed)
                 if changed != current:
                     self._write(name, changed)
             return changed
@@ -104,10 +113,14 @@ class ListingDocuments:
         """Overwrites: only for a writer that already owns ``name``."""
         document = with_entry_ids(document)
         with self.lock(name):
-            Listing.model_validate(
-                dict(document), context={"currency": self._workspace.defaults.etsy.currency}
-            )
+            self.validated(document)
             return self._write(name, document)
+
+    def validated(self, document: Mapping[str, Any]) -> Listing:
+        """``document`` as a write would save it: ids filled in, then validated."""
+        return Listing.model_validate(
+            with_entry_ids(document), context={"currency": self._workspace.defaults.etsy.currency}
+        )
 
     def _write(self, name: str, document: Mapping[str, Any]) -> Path:
         path = self._workspace.listing_file(name)

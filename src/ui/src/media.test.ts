@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  entryRef,
+  fileRef,
   galleryPicture,
   isInMedia,
   isMockup,
@@ -377,13 +377,13 @@ describe("a file entry in object form", () => {
 
   it("is a file, by its ref", () => {
     expect(isMockup(clip)).toBe(false);
-    expect(entryRef(clip)).toBe("./close-up.mov");
+    expect(fileRef(clip)).toBe("./close-up.mov");
     expect(mediaKind(clip)).toBe("video");
     expect(mediaLabel(clip)).toBe("close-up");
   });
 
   it("is not a mockup of any template", () => {
     expect(isInMedia([clip], "close-up", null)).toBe(false);
-    expect(entryRef({ id: "a", template: "a" })).toBeNull();
+    expect(isMockup({ id: "a", template: "a" })).toBe(true);
   });
 });

@@ -24,6 +24,7 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.stages.etsy_media import IMAGE_IDS_KEY, EtsyMediaStage
 from etsy_listings.core.engine.stages.render import RenderStage
+from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import (
@@ -194,3 +195,29 @@ def test_a_second_run_changes_nothing(migrate: ModuleType, ctx: RunContext) -> N
     migrate.main([str(ctx.workspace.root)])
 
     assert [(path.read_bytes(), path.stat().st_mtime_ns) for path in files] == before
+
+
+def test_a_second_run_leaves_refs_alone_when_an_id_spells_another_old_ref(
+    migrate: ModuleType, workspace_root: Path
+) -> None:
+    """``flat-lay-01:black`` becomes ``flat-lay-01-black``, which is also the old ref of a
+    colourless template of that name; that template's id is ``flat-lay-01-black-2``."""
+    _without_ids(
+        workspace_root,
+        media=[{"template": "flat-lay-01", "colour": "black"}, {"template": "flat-lay-01-black"}],
+    )
+    manifest = [
+        {"ref": "flat-lay-01:black", "hash": "sha256:a"},
+        {"ref": "flat-lay-01-black", "hash": "sha256:b"},
+    ]
+    a_lock(
+        applied={EtsyMediaStage.name: {"manifest": manifest, "variation_images": {}}},
+        remote={IMAGE_IDS_KEY: {"flat-lay-01:black": 1, "flat-lay-01-black": 2}},
+    ).write(Workspace.discover(root_override=workspace_root).lock_file(LISTING))
+
+    migrate.main([str(workspace_root)])
+    migrate.main([str(workspace_root)])
+
+    lock = Lockfile.read(Workspace.discover(root_override=workspace_root).lock_file(LISTING))
+    assert lock is not None
+    assert lock.remote[IMAGE_IDS_KEY] == {"flat-lay-01-black": 1, "flat-lay-01-black-2": 2}

@@ -15,6 +15,12 @@ A listing's `listing.yaml`, as written. It is edited only by reading it,
 changing it and writing it back, all under the listing's lock.
 _Avoid_: listing config, listing file
 
+**Gallery entry**:
+One image or video in a listing's `media:`: a mockup (template, colour, sample) or a
+file. A mockup's **entry id** names its Etsy image; it is made once, when the entry
+is first written, and never changes. A listing template's mockups have none.
+_Avoid_: media item, slot
+
 **Settled**:
 What a save reports when the editor has stopped writing: no write is out, and
 either the file holds every edit made before it was asked or an edit is still

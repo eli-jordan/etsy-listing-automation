@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import override
@@ -150,9 +151,8 @@ def _manifest_entry(
     config: Listing,
     entry: MediaEntry,
     *,
-    swatches: frozenset[str],
+    swatch_colours: Mapping[str, str],
 ) -> ManifestEntry:
-    """``swatches``: the refs of the colours' photos (:func:`swatch_refs`)."""
     workspace = ctx.workspace
     if (ref := entry_ref(entry)) is not None:
         source = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(listing))
@@ -160,7 +160,7 @@ def _manifest_entry(
     else:
         assert isinstance(entry, TemplateMediaEntry)
         source = entry_image(workspace, listing, config, entry)
-        colour = entry.colour if manifest_ref(entry) in swatches else None
+        colour = swatch_colours.get(manifest_ref(entry))
 
     current = ctx.rewrites.get(source, source)
     content_hash = hash_file(current) if current is not None and current.is_file() else PENDING
@@ -197,9 +197,10 @@ class EtsyMediaStage(Stage[EtsyMediaDesired, AppliedEtsyMedia, EtsyMediaLive]):
                 f"referenced anywhere in media:."
             )
 
-        swatches = frozenset(swatch_refs(config.media, variation_template).values())
+        swatches = swatch_refs(config.media, variation_template)
+        swatch_colours = {ref: colour for colour, ref in swatches.items()}
         manifest = tuple(
-            _manifest_entry(ctx, listing, config, entry, swatches=swatches)
+            _manifest_entry(ctx, listing, config, entry, swatch_colours=swatch_colours)
             for entry in config.media
             if media_kind(entry) == "image"
         )

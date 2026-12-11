@@ -1,5 +1,4 @@
-"""Renaming a mockup template and every listing that names it. A lockfile names no
-template: its image refs are entry ids.
+"""Renaming a mockup template and every listing that names it.
 
 The template's lock covers only the move, not the listing edits, because a
 listing's lock is taken first everywhere else."""
