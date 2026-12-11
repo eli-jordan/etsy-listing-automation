@@ -30,7 +30,7 @@ from tests.support.builders import a_context, a_lock, set_etsy_shop_id
 ETSY_LISTING_ID = 4572550919
 SHOP_ID = 12345678
 TEMPLATE = "flat-lay-01"
-BLACK = f"{TEMPLATE}:black"
+BLACK = f"{TEMPLATE}-black"
 STAGES = [RenderStage(), EtsyMediaStage()]
 
 

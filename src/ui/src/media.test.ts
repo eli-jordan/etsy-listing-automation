@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  fileRef,
   isInMedia,
+  isMockup,
   mediaKind,
   mediaLabel,
   missingColours,
@@ -347,5 +349,21 @@ describe("ownedTile", () => {
     expect(ownedTile("common-media/chart.png", { kind: "listing-template", name: "tee" })).toBe(
       "/api/files/common-media/shop/chart.png?thumbnail=1",
     );
+  });
+});
+
+describe("a file entry in object form", () => {
+  const clip = { id: "close-up", ref: "./close-up.mov" };
+
+  it("is a file, by its ref", () => {
+    expect(isMockup(clip)).toBe(false);
+    expect(fileRef(clip)).toBe("./close-up.mov");
+    expect(mediaKind(clip)).toBe("video");
+    expect(mediaLabel(clip)).toBe("close-up");
+  });
+
+  it("is not a mockup of any template", () => {
+    expect(isInMedia([clip], "close-up", null)).toBe(false);
+    expect(isMockup({ id: "a", template: "a" })).toBe(true);
   });
 });

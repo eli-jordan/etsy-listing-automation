@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.clients.etsy.listings import ImageUpload
 from etsy_listings.core.config.listing import TemplateMediaEntry
-from etsy_listings.core.config.media import MAX_IMAGES, media_kind
+from etsy_listings.core.config.media import MAX_IMAGES, MediaEntry, entry_ref, media_kind
 from etsy_listings.core.engine.change import Action, Drift, MediaChange, Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile, hash_file, to_workspace_relative_posix
@@ -142,15 +142,16 @@ class EtsyMediaLive:
 def _manifest_entry(
     ctx: RunContext,
     listing: str,
-    entry: TemplateMediaEntry | str,
+    entry: MediaEntry,
     *,
     variation_template: str | None,
 ) -> ManifestEntry:
     workspace = ctx.workspace
-    if isinstance(entry, str):
-        source = workspace.resolve_ref(entry, listing_dir=workspace.listing_dir(listing))
+    if (ref := entry_ref(entry)) is not None:
+        source = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(listing))
         colour = None
     else:
+        assert isinstance(entry, TemplateMediaEntry)
         source = workspace.render_file(listing, entry.template, entry.colour)
         colour = entry.colour if entry.template == variation_template else None
 
@@ -159,35 +160,6 @@ def _manifest_entry(
     file = to_workspace_relative_posix(workspace.root, source)
     return ManifestEntry(
         ref=manifest_ref(entry), source=source, content_hash=content_hash, file=file, colour=colour
-    )
-
-
-def renamed_media_refs(lock: Lockfile, old: str, new: str) -> Lockfile:
-    """``lock`` itself when it holds no ref to ``old``."""
-    applied = lock.parse_applied_for(EtsyMediaStage.name, AppliedEtsyMedia)
-    if applied is None:
-        return lock
-
-    def follow(ref: str) -> str:
-        if ref == old:
-            return new
-        return f"{new}:{ref.removeprefix(f'{old}:')}" if ref.startswith(f"{old}:") else ref
-
-    followed = AppliedEtsyMedia(
-        manifest=tuple(
-            entry.model_copy(update={"ref": follow(entry.ref)}) for entry in applied.manifest
-        ),
-        variation_images={c: follow(ref) for c, ref in applied.variation_images.items()},
-    )
-    if followed == applied:
-        return lock
-    known: dict[str, int] = lock.remote.get(IMAGE_IDS_KEY) or {}
-    return lock.fold(
-        EtsyMediaStage.name,
-        StageApplyResult(
-            applied=followed.model_dump(mode="json"),
-            remote={IMAGE_IDS_KEY: {follow(ref): image for ref, image in known.items()}},
-        ),
     )
 
 

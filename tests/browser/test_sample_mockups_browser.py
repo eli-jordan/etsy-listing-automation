@@ -105,7 +105,12 @@ def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> Non
 
     _eventually(page, lambda: len(_media(workspace_root)) == 1)
     assert _media(workspace_root) == [
-        {"template": "flat-lay-01", "colour": "moss", "sample": {"id": "s2", "proof": "v1"}}
+        {
+            "id": "flat-lay-01-moss",
+            "template": "flat-lay-01",
+            "colour": "moss",
+            "sample": {"id": "s2", "proof": "v1"},
+        }
     ]
     page.locator(".rtile__face").first.click()
     _eventually(page, lambda: "s2/v1" in _preview_version(page))

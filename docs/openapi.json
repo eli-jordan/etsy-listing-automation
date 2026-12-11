@@ -6401,6 +6401,27 @@
         "title": "FieldChangeDTO",
         "type": "object"
       },
+      "FileMediaEntry": {
+        "additionalProperties": false,
+        "description": "A file ref with an explicit id, the object form of a bare string.",
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "id"
+        ],
+        "title": "FileMediaEntry",
+        "type": "object"
+      },
       "FileScope": {
         "description": "Where a file lives, and so what ``owner`` and ``path`` name.\n\n* ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a\n  calibration design's id): owner ``shop``.\n* ``listings``, ``listing-templates``: a media file under that folder.\n* ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.\n* ``staging``, ``batches``: a session's or batch's row id, its uploaded design.\n* ``templates``: a mockup template's photo of a colour, or with no path the photo\n  that stands for the whole template.\n* ``style-references``: the image a ref names for a listing, or with no path the one\n  its ``custom.style_reference`` names.",
         "enum": [
@@ -7802,9 +7823,12 @@
           },
           "media": {
             "items": {
-              "anyOf": [
+              "oneOf": [
                 {
                   "$ref": "#/components/schemas/TemplateMediaEntry"
+                },
+                {
+                  "$ref": "#/components/schemas/FileMediaEntry"
                 },
                 {
                   "type": "string"
@@ -8543,7 +8567,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -8741,7 +8765,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -9644,6 +9668,42 @@
           }
         },
         "title": "MessageSource",
+        "type": "object"
+      },
+      "MockupChoice": {
+        "additionalProperties": false,
+        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate). A listing template's mockups are only this: a listing made\nfrom one gives each its id.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "MockupChoice",
         "type": "object"
       },
       "MultiplePreviewRequest": {
@@ -16564,7 +16624,7 @@
       },
       "TemplateMediaEntry": {
         "additionalProperties": false,
-        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
+        "description": "A listing's mockup. ``id`` names its Etsy image, so it never changes once made\n(:func:`new_entry_id`).",
         "properties": {
           "colour": {
             "anyOf": [
@@ -16576,6 +16636,11 @@
               }
             ],
             "title": "Colour"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
           },
           "sample": {
             "anyOf": [
@@ -16593,7 +16658,8 @@
           }
         },
         "required": [
-          "template"
+          "template",
+          "id"
         ],
         "title": "TemplateMediaEntry",
         "type": "object"

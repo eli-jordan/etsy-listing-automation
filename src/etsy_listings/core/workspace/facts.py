@@ -15,7 +15,7 @@ from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import TemplateInfo
-from etsy_listings.core.config.media import ProbeFailure, VideoFacts, media_kind
+from etsy_listings.core.config.media import ProbeFailure, VideoFacts, entry_ref, media_kind
 from etsy_listings.core.config.settings import Settings, SettingsProblem
 from etsy_listings.core.render.config import (
     AnyTemplate,
@@ -83,14 +83,15 @@ class WorkspaceFacts:
     def videos(self, listing: Listing, listing_dir: Path) -> dict[str, VideoFacts | ProbeFailure]:
         result: dict[str, VideoFacts | ProbeFailure] = {}
         for entry in listing.media:
-            if not isinstance(entry, str) or media_kind(entry) != "video":
+            ref = entry_ref(entry)
+            if ref is None or media_kind(ref) != "video":
                 continue
             try:
-                path = self._workspace.resolve_ref(entry, listing_dir=listing_dir)
+                path = self._workspace.resolve_ref(ref, listing_dir=listing_dir)
             except InvalidRefError as exc:
-                result[entry] = ProbeFailure(f"cannot be used: {exc.detail}")
+                result[ref] = ProbeFailure(f"cannot be used: {exc.detail}")
                 continue
-            result[entry] = self.video(path)
+            result[ref] = self.video(path)
         return result
 
     def video(self, path: Path) -> VideoFacts | ProbeFailure:

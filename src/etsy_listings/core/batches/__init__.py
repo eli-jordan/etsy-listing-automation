@@ -9,7 +9,6 @@ from etsy_listings.core.batches.creation import (
     retry_row,
     row_upload,
 )
-from etsy_listings.core.batches.naming import allocate
 from etsy_listings.core.batches.records import (
     RETRYABLE,
     AiState,
@@ -58,7 +57,6 @@ __all__ = [
     "StagingStore",
     "Standing",
     "Upload",
-    "allocate",
     "confirm",
     "has_listing",
     "retry_row",

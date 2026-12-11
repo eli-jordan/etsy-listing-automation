@@ -69,12 +69,18 @@ def test_local_render_refusals_preserve_the_rest_of_the_batch(
     path = workspace_root / "listings/broken/listing.yaml"
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     if problem == "template":
-        document["media"] = [{"template": "missing-template"}]
+        document["media"] = [{"id": "missing-template", "template": "missing-template"}]
     elif problem == "photo":
         document["colors"].append("missing-colour")
-        document["media"] = [{"template": "flat-lay-01", "colour": "missing-colour"}]
+        document["media"] = [
+            {
+                "id": "flat-lay-01-missing-colour",
+                "template": "flat-lay-01",
+                "colour": "missing-colour",
+            }
+        ]
     elif problem == "colour":
-        document["media"] = [{"template": "flat-lay-01"}]
+        document["media"] = [{"id": "flat-lay-01", "template": "flat-lay-01"}]
     else:
         # ADR-0053: ivory is a light shirt and the pair has no file for it.
         document["design"] = {"on-light": None, "on-dark": "designs/take-a-hike.png"}

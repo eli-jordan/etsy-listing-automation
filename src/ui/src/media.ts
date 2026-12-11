@@ -1,7 +1,7 @@
 import { templateDesignPreviewUrl, templatePhotoUrl, templateThumbnailUrl } from "./api/calibrator";
 import { fileUrl, SHOP } from "./api/files";
 import { listingScenePreviewUrl } from "./api/listings";
-import type { MediaEntry, TemplateSummary } from "./types";
+import type { FileMediaEntry, MediaEntry, TemplateMediaEntry, TemplateSummary } from "./types";
 
 /** The domain questions about a `media:` entry (its name, kind, picture and
  * source file), layered over the api modules' one-per-endpoint URL builders. */
@@ -22,10 +22,18 @@ function isListingLocal(ref: string): boolean {
   return ref.startsWith("./");
 }
 
+export function isMockup(entry: MediaEntry | undefined): entry is TemplateMediaEntry {
+  return typeof entry === "object" && "template" in entry;
+}
+
+export function fileRef(entry: FileMediaEntry | string): string {
+  return typeof entry === "string" ? entry : entry.ref;
+}
+
 /** `core/config/media.py`'s `media_kind`, mirrored. */
 export function mediaKind(entry: MediaEntry): "image" | "video" {
-  if (typeof entry !== "string") return "image";
-  return /\.(mp4|mov)$/i.test(entry) ? "video" : "image";
+  if (isMockup(entry)) return "image";
+  return /\.(mp4|mov)$/i.test(fileRef(entry)) ? "video" : "image";
 }
 
 export interface SceneSource {
@@ -53,7 +61,7 @@ export function sceneSource(
 }
 
 export function mediaLabel(entry: MediaEntry): string {
-  if (typeof entry === "string") return refName(entry);
+  if (!isMockup(entry)) return refName(fileRef(entry));
   return entry.colour ? `${entry.template} · ${entry.colour}` : entry.template;
 }
 
@@ -62,9 +70,7 @@ export function isInMedia(
   template: string,
   colour: string | null,
 ): boolean {
-  return media.some(
-    (m) => typeof m !== "string" && m.template === template && (m.colour ?? null) === colour,
-  );
+  return media.some((m) => isMockup(m) && m.template === template && (m.colour ?? null) === colour);
 }
 
 export function missingColours(
@@ -81,7 +87,7 @@ export function pictureFor(
   size: PictureSize = "full",
   owner: MediaOwner | string | null = null,
 ): string {
-  if (typeof entry === "string") return filePicture(entry, size, ownerOf(owner));
+  if (!isMockup(entry)) return filePicture(fileRef(entry), size, ownerOf(owner));
   return templatePicture(entry.template, entry.colour ?? null, artwork, size);
 }
 
@@ -117,9 +123,9 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
 /** One image of a listing's gallery at editor size: a shared photo as it is, a scene drawn
  * with the listing's design. `version` busts the cache when the design changes. */
 export function galleryPicture(listing: string, version: string, entry: MediaEntry): string {
-  return typeof entry === "string"
-    ? pictureFor(entry, null, "full", listing)
-    : listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor");
+  return isMockup(entry)
+    ? listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor")
+    : pictureFor(entry, null, "full", listing);
 }
 
 export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {

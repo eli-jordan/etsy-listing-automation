@@ -51,6 +51,17 @@ class TestCreateListing:
         written = yaml.safe_load(workspace.listing_file("my-new-shirt").read_text(encoding="utf-8"))
         assert written == a_document()
 
+    def test_a_mockup_from_a_listing_template_is_written_with_an_id(
+        self, workspace: Workspace
+    ) -> None:
+        """The editor's New listing prefills from a listing template, whose mockups have none."""
+        black = {"template": "flat-lay-01", "colour": "black"}
+
+        create_listing(workspace, "my-new-shirt", a_document(media=[black]))
+
+        media = workspace.load_listing("my-new-shirt").media
+        assert [entry.id for entry in media if not isinstance(entry, str)] == ["flat-lay-01-black"]
+
     def test_an_incomplete_document_is_still_written(self, workspace: Workspace) -> None:
         """ADR-0043: no price source is incompleteness, which blocks a deploy
         and does not withhold the file."""

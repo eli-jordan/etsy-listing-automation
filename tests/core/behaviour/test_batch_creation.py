@@ -103,6 +103,17 @@ class TestConfirm:
         assert not batching.workspace.staging_dir(id_).exists()
         assert batching.batches.load(id_) is not None
 
+    def test_each_created_listing_gives_its_mockups_ids(self, batching: Batching) -> None:
+        batching.confirm(batching.stage(*DESIGNS))
+
+        media = batching.workspace.load_listing("night-hike-club").media
+        assert [entry.id for entry in media if not isinstance(entry, str)] == [
+            "flat-lay-01-black",
+            "flat-lay-01-blue-jean",
+            "flat-lay-01-ivory",
+            "flat-lay-01-moss",
+        ]
+
     def test_invalid_rows_are_left_out_and_do_not_block(self, batching: Batching) -> None:
         id_ = batching.stage(DESIGNS[0], ("sketch.png", png(9, mode="RGB")))
 

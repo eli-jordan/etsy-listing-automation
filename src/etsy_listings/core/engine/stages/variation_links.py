@@ -14,11 +14,10 @@ from etsy_listings.core.engine.stages.etsy_target import EtsyListingTarget
 
 
 def manifest_ref(entry: MediaEntry) -> str:
-    """The key of ``lock.remote``'s image and video id maps. It holds no
-    render output path, so it survives a re-render."""
-    if isinstance(entry, str):
-        return entry
-    return f"{entry.template}:{entry.colour}" if entry.colour is not None else entry.template
+    """The key of ``lock.remote``'s image and video id maps: the entry's id, or a bare
+    string's path. It names no template or render output, so it survives a re-render and
+    a template rename."""
+    return entry if isinstance(entry, str) else entry.id
 
 
 def swatch_refs(media: Sequence[MediaEntry], template: str | None) -> dict[str, str]:

@@ -1,4 +1,4 @@
-import { isInMedia, missingColours } from "../../media";
+import { isInMedia, isMockup, missingColours } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
@@ -13,7 +13,7 @@ interface TemplateActions {
 }
 
 function entriesFor(detail: ListingDetail, template: string): number {
-  return detail.media.filter((m) => typeof m !== "string" && m.template === template).length;
+  return detail.media.filter((m) => isMockup(m) && m.template === template).length;
 }
 
 function ColourChip({

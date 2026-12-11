@@ -142,6 +142,29 @@ class TestWhatIsCopied:
         assert [p.name for p in directory.iterdir()] == ["template.yaml"]
 
 
+class TestEntryIds:
+    def test_saving_as_a_listing_template_drops_the_ids(self, workspace: Workspace) -> None:
+        """Each listing made from the template gets its own (technical design, *Media
+        entries*); an object-form file entry becomes its bare ref."""
+        shared = workspace.common_media_dir() / "size-guide.png"
+        shared.parent.mkdir(parents=True)
+        shared.write_bytes(b"chart")
+        edit_listing(
+            workspace.root,
+            media=[
+                {"id": "kept", "template": "flat-lay-01", "colour": "black"},
+                {"id": "size", "ref": "common-media/size-guide.png"},
+            ],
+        )
+
+        _save(workspace, "heavyweight-tee")
+
+        assert _saved(workspace, "heavyweight-tee")["media"] == [
+            {"template": "flat-lay-01", "colour": "black"},
+            "common-media/size-guide.png",
+        ]
+
+
 class TestFileRefs:
     def test_a_shared_ref_stays_shared(self, workspace: Workspace) -> None:
         shared = workspace.common_media_dir() / "size-guide.png"

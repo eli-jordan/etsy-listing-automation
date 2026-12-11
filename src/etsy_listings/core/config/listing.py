@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal, Self
 
@@ -21,8 +21,11 @@ from etsy_listings.core.config.errors import (
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
+    ListingTemplateMedia,
     MediaKind,
+    MockupChoice,
     UnknownMediaTypeError,
+    entry_ref,
     media_kind,
 )
 from etsy_listings.core.config.media import MediaEntry as MediaEntry
@@ -97,7 +100,7 @@ def _refuse_malformed_design(design: Mapping[str, str | None], colors: list[str]
         )
 
 
-def _check_gallery(media: list[MediaEntry]) -> None:
+def _check_gallery(media: Sequence[MediaEntry | ListingTemplateMedia]) -> None:
     try:
         kinds: list[MediaKind] = [media_kind(entry) for entry in media]
     except UnknownMediaTypeError as exc:
@@ -106,7 +109,7 @@ def _check_gallery(media: list[MediaEntry]) -> None:
     images = kinds.count("image")
     if images > MAX_IMAGES:
         raise ValueError(f"media has {images} images, over Etsy's {MAX_IMAGES}-image limit")
-    videos = [entry for entry, kind in zip(media, kinds, strict=True) if kind == "video"]
+    videos = [entry_ref(entry) for entry, kind in zip(media, kinds, strict=True) if kind == "video"]
     if len(videos) > MAX_VIDEOS:
         raise ValueError(
             f"media has {len(videos)} videos, over Etsy's {MAX_VIDEOS}-video limit: "
@@ -117,13 +120,27 @@ def _check_gallery(media: list[MediaEntry]) -> None:
     if kinds[0] == "video":
         raise ValueError(
             f"media position 1 is the thumbnail and must be an image, not the video "
-            f"{media[0]!s}; put an image first and the video at position 2"
+            f"{videos[0]}; put an image first and the video at position 2"
         )
     if kinds[1] != "video":
         raise ValueError(
-            f"media has a video ({videos[0]!s}) but position 2 is not one; Etsy shows the "
+            f"media has a video ({videos[0]}) but position 2 is not one; Etsy shows the "
             f"featured video at position 2, so move a video there"
         )
+
+
+def _check_unique_ids(media: Sequence[MediaEntry]) -> None:
+    """Two entries with one id would share one Etsy image ref."""
+    seen: dict[str, int] = {}
+    for position, entry in enumerate(media, start=1):
+        if isinstance(entry, str):
+            continue
+        if entry.id in seen:
+            raise ValueError(
+                f"media id {entry.id!r} is at gallery positions {seen[entry.id]} and {position}; "
+                f"each entry needs its own id"
+            )
+        seen[entry.id] = position
 
 
 def _check_currencies(
@@ -141,7 +158,7 @@ def check_production_fields(
     colors: list[str],
     prices: Mapping[str, Money],
     price_overrides: Mapping[str, Mapping[str, Money]],
-    media: list[MediaEntry],
+    media: Sequence[MediaEntry | ListingTemplateMedia],
     currency: str | None,
 ) -> None:
     if currency:
@@ -155,7 +172,7 @@ def check_production_fields(
 
     for entry in media:
         if (
-            isinstance(entry, TemplateMediaEntry)
+            isinstance(entry, MockupChoice)
             and entry.colour is not None
             and entry.colour not in colors
         ):
@@ -261,6 +278,7 @@ class Listing(BaseModel):
             media=self.media,
             currency=(info.context or {}).get("currency"),
         )
+        _check_unique_ids(self.media)
         return self
 
     @classmethod

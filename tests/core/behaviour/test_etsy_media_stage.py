@@ -131,7 +131,7 @@ def test_apply_uploads_every_entry_and_sets_the_order(
 
     assert len(etsy.updated[-1]["image_ids"]) == 4
     manifest = result.applied["etsy_media"]["manifest"]
-    assert [entry["ref"] for entry in manifest] == [f"{TEMPLATE}:{c}" for c in COLOURS]
+    assert [entry["ref"] for entry in manifest] == [f"{TEMPLATE}-{c}" for c in COLOURS]
     assert result.remote["etsy_image_ids"]
     assert len(result.remote["etsy_image_ids"]) == 4
 
@@ -173,8 +173,8 @@ def test_reordering_media_sends_a_new_image_ids_order_without_reuploading(
 
     assert len(etsy.uploads) == uploads_before, "no bytes should be re-sent for a pure reorder"
     new_order = etsy.updated[-1]["image_ids"]
-    assert new_order[0] == first_image_ids[f"{TEMPLATE}:moss"]
-    assert new_order[1] == first_image_ids[f"{TEMPLATE}:black"]
+    assert new_order[0] == first_image_ids[f"{TEMPLATE}-moss"]
+    assert new_order[1] == first_image_ids[f"{TEMPLATE}-black"]
 
 
 def test_reordering_reports_a_media_change_per_rank_that_moved(
@@ -192,7 +192,7 @@ def test_reordering_reports_a_media_change_per_rank_that_moved(
     rotated = zip(COLOURS, ["moss", *COLOURS[:-1]], strict=True)
     for rank, (before, after) in enumerate(rotated, start=1):
         assert (
-            MediaChange(rank, f"{TEMPLATE}:{before}", f"{TEMPLATE}:{after}") in stage_plan.changes
+            MediaChange(rank, f"{TEMPLATE}-{before}", f"{TEMPLATE}-{after}") in stage_plan.changes
         )
     assert len([c for c in stage_plan.changes if isinstance(c, MediaChange)]) == 4
 
@@ -204,7 +204,7 @@ def test_dropping_the_last_entry_reports_it_removed(
 
     stage_plan = _stage_plan(ctx, lock)
 
-    assert MediaChange(rank=4, before=f"{TEMPLATE}:moss", after=None) in stage_plan.changes
+    assert MediaChange(rank=4, before=f"{TEMPLATE}-moss", after=None) in stage_plan.changes
 
 
 def test_the_first_plan_reports_every_entry_as_new(workspace_root: Path, ctx: RunContext) -> None:
@@ -213,7 +213,7 @@ def test_the_first_plan_reports_every_entry_as_new(workspace_root: Path, ctx: Ru
 
     stage_plan = _stage_plan(ctx, a_lock())
 
-    assert stage_plan.changes == (MediaChange(rank=1, before=None, after=f"{TEMPLATE}:black"),)
+    assert stage_plan.changes == (MediaChange(rank=1, before=None, after=f"{TEMPLATE}-black"),)
 
 
 def test_dropping_a_media_entry_detaches_it_from_image_ids(
@@ -258,7 +258,7 @@ def test_an_image_deleted_outside_the_tool_is_drift_and_gets_reuploaded(
             contents=b"someone-elses-upload",
             rank=1,
             overwrite=True,
-            listing_image_id=original_ids[f"{TEMPLATE}:black"],
+            listing_image_id=original_ids[f"{TEMPLATE}-black"],
         ),
     )
 
@@ -295,7 +295,7 @@ def test_a_listing_full_of_old_images_makes_room_before_uploading(
     lock = _apply(ctx, _lock_with_listing_id())
 
     ours = lock.remote["etsy_image_ids"]
-    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}:{c}"] for c in COLOURS]
+    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}-{c}"] for c in COLOURS]
 
 
 def test_images_added_after_the_plan_was_read_still_get_room(
@@ -311,7 +311,7 @@ def test_images_added_after_the_plan_was_read_still_get_room(
     lock = execute(ctx, planned, lock)
 
     ours = lock.remote["etsy_image_ids"]
-    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}:{c}"] for c in COLOURS]
+    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}-{c}"] for c in COLOURS]
 
 
 def test_a_full_listing_keeps_our_unchanged_images_while_making_room(
@@ -325,7 +325,7 @@ def test_a_full_listing_keeps_our_unchanged_images_while_making_room(
 
     assert len(etsy.uploads) == uploads_before + 1
     ours = lock.remote["etsy_image_ids"]
-    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}:{c}"] for c in COLOURS]
+    assert _live_image_ids(etsy) == [ours[f"{TEMPLATE}-{c}"] for c in COLOURS]
 
 
 # ------------------------------------------------------------------ snapshot
@@ -342,7 +342,7 @@ def test_the_snapshot_names_every_desired_entry(workspace_root: Path, ctx: RunCo
     assert len(snapshot.desired) == 1
     row = snapshot.desired[0]
     assert row.rank == 1
-    assert row.ref == f"{TEMPLATE}:black"
+    assert row.ref == f"{TEMPLATE}-black"
     assert row.file.endswith("black.png")
     assert "\\" not in row.file, "workspace-relative paths are always forward-slashed"
     assert snapshot.live == ()
@@ -364,10 +364,10 @@ def test_the_snapshot_names_every_live_image_with_its_url_and_ref(
     assert snapshot is not None
     assert len(snapshot.live) == 1
     row = snapshot.live[0]
-    assert row.ref == f"{TEMPLATE}:black"
+    assert row.ref == f"{TEMPLATE}-black"
     assert row.url is not None
     assert row.url.startswith("https://fake-etsy.test/")
-    assert row.image_id == lock.remote["etsy_image_ids"][f"{TEMPLATE}:black"]
+    assert row.image_id == lock.remote["etsy_image_ids"][f"{TEMPLATE}-black"]
 
 
 # -------------------------------------------------------------- variation images
@@ -405,9 +405,9 @@ def test_variation_images_links_each_colour_to_its_uploaded_image(
     links = etsy.get_listing_variation_images(SHOP_ID, ETSY_LISTING_ID)
     assert len(links) == 4
     by_value_id = {link.value_id: link.image_id for link in links}
-    black_image_id = lock.remote["etsy_image_ids"][f"{TEMPLATE}:black"]
+    black_image_id = lock.remote["etsy_image_ids"][f"{TEMPLATE}-black"]
     assert by_value_id[100] == black_image_id
-    assert lock.applied["etsy_media"]["variation_images"]["black"] == f"{TEMPLATE}:black"
+    assert lock.applied["etsy_media"]["variation_images"]["black"] == f"{TEMPLATE}-black"
 
 
 def test_no_matching_colour_property_skips_the_feature_without_failing(
@@ -447,7 +447,7 @@ def test_a_video_in_media_is_not_part_of_the_image_manifest(
 
     assert "4 images" in (stage_plan.reason or "")
     assert [c.after for c in stage_plan.changes if isinstance(c, MediaChange)] == [
-        f"{TEMPLATE}:{c}" for c in COLOURS
+        f"{TEMPLATE}-{c}" for c in COLOURS
     ]
     assert stage_plan.snapshot is not None
     assert [row.rank for row in stage_plan.snapshot.desired] == [1, 2, 3, 4]
@@ -482,7 +482,7 @@ def test_a_shared_jpeg_uploads_like_a_png(
     result = _apply(ctx, _lock_with_listing_id())
 
     assert [e["ref"] for e in result.applied["etsy_media"]["manifest"]] == [
-        f"{TEMPLATE}:black",
+        f"{TEMPLATE}-black",
         f"common-media/{name}",
     ]
     assert b"jpeg-bytes" in etsy.uploads

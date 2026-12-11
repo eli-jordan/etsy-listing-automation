@@ -349,3 +349,32 @@ describe("reorder, within the gallery rules", () => {
     expect(canReorder(["a.png", "b.png"], 5, 0)).toBe(false);
   });
 });
+
+describe("entry ids", () => {
+  const black = { id: "flat-lay-01-black", template: "flat-lay-01", colour: "black" };
+  const porch = { id: "porch", ref: "./gallery/porch.jpg" };
+
+  it("are carried through a reorder and a removal unchanged", () => {
+    const media: MediaEntry[] = [black, "common-media/size.png", porch];
+
+    expect(entries(reorder(state({ media }), 0, 2))).toEqual([
+      "common-media/size.png",
+      porch,
+      black,
+    ]);
+    expect(entries(removeAt(state({ media }), 1))).toEqual([black, porch]);
+  });
+
+  it("are left for the server to make on a mockup the editor adds", () => {
+    expect(entries(toggleEntry(state({ media: [black] }), "flat-lay-01", "ivory"))).toEqual([
+      black,
+      { template: "flat-lay-01", colour: "ivory" },
+    ]);
+  });
+
+  it("let a file entry in object form be toggled off by its ref", () => {
+    const media: MediaEntry[] = [black, porch];
+
+    expect(entries(toggleFile(state({ media }), "./gallery/porch.jpg"))).toEqual([black]);
+  });
+});

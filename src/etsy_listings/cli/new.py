@@ -25,8 +25,8 @@ from etsy_listings.core.application.garment_profiles import (
 from etsy_listings.core.application.listing_creation import (
     ListingStub,
     build_media_entries,
+    create_listing_stub,
     load_template_kind,
-    validate_listing_stub,
 )
 from etsy_listings.core.application.pricing_plans import (
     GarmentOffer,
@@ -229,6 +229,5 @@ def run_new(
         brief="",
         media=media,
     ).document()
-    validate_listing_stub(listing_data, currency=workspace.defaults.etsy.currency)
-    path = ListingDocuments(workspace).create(design_name, listing_data)
+    path = create_listing_stub(workspace, design_name, listing_data)
     typer.echo(f"wrote {path}")

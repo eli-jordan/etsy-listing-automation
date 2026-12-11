@@ -57,7 +57,11 @@ export type PhraseScore = components["schemas"]["PhraseScore"];
 export type Issue = components["schemas"]["Issue"];
 export type IssueTab = Issue["tab"];
 export type ListingSummary = components["schemas"]["ListingSummary"];
-export type ListingDetail = components["schemas"]["ListingDetail"];
+/** Its `media` is the UI's {@link MediaEntry}: the listing-template editor shows a template's
+ * mockups, which have no ids, through the same shape. */
+export type ListingDetail = Omit<components["schemas"]["ListingDetail"], "media"> & {
+  media: MediaEntry[];
+};
 export type ListingStatus = ListingSummary["status"];
 export type GarmentProfileSummary = components["schemas"]["GarmentProfileSummary"];
 export type PricingPlanSummary = components["schemas"]["PricingPlanSummary"];
@@ -68,8 +72,11 @@ export type CommonCopySummary = components["schemas"]["CommonCopySummary"];
 export type CreateListingRequest = components["schemas"]["CreateListingRequest"];
 export type EtsySectionSummary = components["schemas"]["EtsySectionSummary"];
 export type EtsySectionsResponse = components["schemas"]["EtsySectionsResponse"];
-export type TemplateMediaEntry = components["schemas"]["TemplateMediaEntry"];
-export type MediaEntry = TemplateMediaEntry | string;
+/** A mockup in a listing's or a listing template's `media:`. The UI never makes an id: a
+ * mockup it adds gets one when the listing is saved, and edits carry it through. */
+export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & { id?: string };
+export type FileMediaEntry = components["schemas"]["FileMediaEntry"];
+export type MediaEntry = TemplateMediaEntry | FileMediaEntry | string;
 
 export type ListingTemplateSummary = components["schemas"]["ListingTemplateSummary"];
 export type ListingTemplateDetail = components["schemas"]["ListingTemplateDetail"];

@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from etsy_listings.core.application.mockup_templates import TemplateKind
 from etsy_listings.core.application.refusals import InvalidListing
 from etsy_listings.core.config.errors import format_validation_error
-from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import MAX_IMAGES
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.template_state import template_state
@@ -61,8 +60,8 @@ class ListingStub:
         }
 
 
-def validate_listing_stub(data: dict[str, Any], *, currency: str) -> Listing:
+def create_listing_stub(workspace: Workspace, name: str, data: dict[str, Any]) -> Path:
     try:
-        return Listing.model_validate(data, context={"currency": currency})
+        return ListingDocuments(workspace).create(name, data)
     except ValidationError as exc:
         raise format_validation_error(Path("<new listing stub>"), exc) from exc
