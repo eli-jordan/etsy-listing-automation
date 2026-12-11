@@ -155,6 +155,14 @@ describe("adding a Polaroid", () => {
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
+  it("leaves nothing to save once the added Polaroid is removed again", async () => {
+    const { dialog } = await edit(custom([mockup()]));
+    addPolaroid(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
   it("sets the caption and corner", async () => {
     const { onUpdate, dialog } = await edit(custom([mockup()]));
     addPolaroid(dialog);
@@ -407,6 +415,6 @@ describe("a broken Polaroid", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
     save(dialog);
 
-    expect(onUpdate).toHaveBeenCalledWith({ media: [mockup({ overlays: [] })] });
+    expect(onUpdate).toHaveBeenCalledWith({ media: [mockup()] });
   });
 });

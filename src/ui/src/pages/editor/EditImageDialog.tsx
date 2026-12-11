@@ -63,7 +63,12 @@ export function EditImageDialog({
   const [picking, setPicking] = useState<number | null>(null);
   const overlays = draft.overlays ?? [];
   const dirty = JSON.stringify(draft) !== JSON.stringify(entry);
-  const setOverlays = (next: Overlay[]) => setDraft({ ...draft, overlays: next });
+  // No overlays is no `overlays` key, as the server writes the YAML, so Save compares alike.
+  const setOverlays = (next: Overlay[]) => {
+    const edited = { ...draft, overlays: next };
+    if (next.length === 0) delete edited.overlays;
+    setDraft(edited);
+  };
   const setOverlay = (at: number, o: Overlay) =>
     setOverlays(overlays.map((x, j) => (j === at ? o : x)));
   const move = (from: number, to: number) => {
