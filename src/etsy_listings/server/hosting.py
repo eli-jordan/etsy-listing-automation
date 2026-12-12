@@ -10,6 +10,7 @@ import os
 
 import uvicorn
 
+from etsy_listings.core.ai.host import LOCAL_CLI_HOST
 from etsy_listings.core.application.follow_up_jobs import server_jobs
 from etsy_listings.core.application.orders.t3_project import SERVER_VAR
 from etsy_listings.core.application.simulator.clients import local_only_context, simulator_clients
@@ -17,6 +18,7 @@ from etsy_listings.core.push.sender import NoSender, WebPushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import SIMULATOR_PAGE, create_app
 from etsy_listings.server.api.simulator import SimulatorMode
+from etsy_listings.server.simulator_dev import serve_development
 
 SIMULATOR_HOST = "127.0.0.1"
 
@@ -34,7 +36,12 @@ def serve(
 
 
 def serve_simulator(
-    workspace: Workspace, *, port: int, host: str = SIMULATOR_HOST, push: bool = False
+    workspace: Workspace,
+    *,
+    port: int,
+    host: str = SIMULATOR_HOST,
+    push: bool = False,
+    static: bool = False,
 ) -> None:
     """The buyer simulator: this machine only unless ``host`` says otherwise (``0.0.0.0`` for
     a phone on the network), fake Etsy and Printify kept in ``workspace``, the real timed jobs,
@@ -51,4 +58,14 @@ def serve_simulator(
         simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE),
         push_sender=WebPushSender(workspace) if push else NoSender(),
     )
+    ui = SIMULATOR_PAGE.parents[1]
+    if (
+        not static
+        and host in {SIMULATOR_HOST, "localhost"}
+        and (ui / "scripts/simulator/start.mjs").is_file()
+    ):
+        serve_development(
+            uvicorn.Config(app, host=SIMULATOR_HOST, port=0), ui, port, LOCAL_CLI_HOST
+        )
+        return
     uvicorn.run(app, host=host, port=port)

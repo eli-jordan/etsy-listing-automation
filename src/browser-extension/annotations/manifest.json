@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Simulator annotations",
+  "description": "Pick a UI element and send a change request to the local T3 coding agent.",
+  "version": "1.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3O5gj1NkfoDWkCE0lBQTQQIEhgvm01s0l1FH1TedQvCTDQtvGryD8+YgrX65lLahSXMmCrfJWlMGadglHFTEeg1Ryt+t8vwx2ScBdbtxoHDqJOmXtJHMrmi7GQ2EBrJM7SSPWX/V72vgd8JN2u2SJFwnzNuH7iJL8VeLjdA+mS4JrPgorePUO+wLgBAOOJNOydD5cYcGmFuv2DzLroQmn2RIn5Sc+Pf6Sek19r1kpZl0tOxy2iK0/TSajEGRkK+Ad0O9BzbMbTzmkNgfoEkK7ExyTv8NJOk6G+lBXjx2bEAql8X59Iw37sSo8YFGo7xIwMxisD1Zxy4/6F3YdxzFWQIDAQAB",
+  "permissions": ["identity", "scripting"],
+  "host_permissions": ["http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["picker.js"]
+    }
+  ]
+}

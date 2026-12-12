@@ -1857,6 +1857,26 @@ and, when npm is absent, warns naming `src/ui` and lets Python-only
 development proceed with `/api` working and no SPA. CI builds with `npm ci`
 before editable `uv sync --frozen`.
 
+### Simulator development server
+
+On loopback in a source checkout, [the launcher](../src/etsy_listings/server/simulator_dev.py)
+owns a private ephemeral uvicorn socket and a managed Node process. [Vite](../src/ui/scripts/simulator/frontend.mjs)
+checks the private API's simulator flag and binds the requested public port.
+It preserves the browser Host for API and upload requests so simulator links
+return to Vite. Document requests use the same buyer paths as the API server.
+Only development HTML carries the annotation marker. Static, network and
+installed-wheel runs retain direct uvicorn serving.
+
+The [Chrome extension](../src/browser-extension/annotations) probes the marked
+origin from its service worker. The [bridge](../src/ui/scripts/simulator/bridge.mjs)
+checks Host and extension origin before accepting its limited operations.
+The [MCP client](../src/ui/scripts/simulator/session.mjs) discovers the local
+server from T3's runtime record, completes OAuth with PKCE through Chrome
+Identity and shares a session across submissions. The checkout determines
+the T3 project and worktree. A request ID deduplicates retries and associates
+each tab's progress with its own run. This process never calls the seller's
+design or SEO thread clients. See [setup](../README.md#editing-the-simulator-ui-from-chrome).
+
 ## Tests and enforcement
 
 | Layer | Answers |

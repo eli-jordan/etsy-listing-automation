@@ -25,6 +25,7 @@ identify the start of the work, not its release date.
 
 | Feature | Specification | Interactions | Plan |
 |---|---|---|---|
+| Simulator UI annotation | [Spec](features/simulator-ui-annotation-20261212/spec.md) | — | — |
 | Multi-placement rendering | [Spec](features/multi-placement-rendering-20260903/spec.md) | — | — |
 | Etsy listing integration | [Spec](features/etsy-listing-20260910/spec.md) | — | — |
 | Listings UI | [Spec](features/listings-ui-20260915/spec.md) | — | — |
@@ -69,6 +70,7 @@ does not imply a missing implementation.
 | [Architecture audit, 2026-09-30](research/architecture-audit-20260930.html) | Current module/dependency inventory, invariant violations, reproductions and proposed repairs |
 | [Marigold experiments, 2026-10-01](research/marigold-20261001/README.md) | Native Windows model trials, rendering comparisons, performance data and prototypes |
 | [Extra revision pricing, 2026-12](research/extra-revision-pricing-2026-12.md) | What comparable Etsy sellers charge for a revision past the free ones, and the seller's choice of USD 5.50 |
+| [Simulator UI annotation, 2026-12-12](research/simulator-ui-annotation.md) | Sending element feedback to a coding agent from T3 Code or Chrome and previewing the resulting edits |
 
 Research records evidence from the investigation date. Consult the current
 feature requirements and client code for application behaviour; a measurement
