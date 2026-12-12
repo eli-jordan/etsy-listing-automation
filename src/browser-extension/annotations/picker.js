@@ -9,7 +9,8 @@
     chrome.runtime
       .sendMessage(message)
       .catch(() => ({ error: "Reload this tab to reconnect." }));
-  if (!(await rpc({ op: "probe" }))?.simulator) return;
+  const probe = await rpc({ op: "probe" });
+  if (!probe?.simulator) return;
 
   const host = document.createElement("simulator-annotations");
   host.popover = "manual";
@@ -37,8 +38,10 @@
       #feedback{font-size:13px;overflow-wrap:anywhere;margin:6px 0 10px}
       #hint,a{font-size:12px;color:#466862}
       #outline{pointer-events:none;position:fixed;background:#23c9ad1c;border:2px solid #07836a;box-shadow:0 0 0 1px white;border-radius:4px}
+      #surface{position:fixed;inset:0;cursor:crosshair}
+      #surface:not([hidden]) ~ #toggle{pointer-events:none}
     </style>
-    <div id="outline" hidden></div>
+    <div id="surface" hidden></div><div id="outline" hidden></div>
     <button id="toggle" title="Pick an element (Alt+Shift+A)">
       <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2H2v6m10-6h6v6M2 12v6h6M8 8l10 4-4 1.5L12 18Z"/></svg>
       <span>Annotate</span>
@@ -57,6 +60,7 @@
   document.body.append(host);
   host.showPopover();
   const find = (selector) => root.querySelector(selector);
+  const surface = find("#surface");
   const toggle = find("#toggle"),
     panel = find("section"),
     outline = find("#outline"),
@@ -74,17 +78,19 @@
   }
   function idle(text = "Annotate") {
     clearTimeout(timer);
+    if (note) void rpc({ op: "dismiss" });
     mode = "idle";
     label(text);
     toggle.querySelector("span").textContent = text;
     toggle.hidden = false;
-    panel.hidden = outline.hidden = true;
+    panel.hidden = surface.hidden = outline.hidden = true;
     input.value = "";
     element = note = null;
   }
 
   function pick() {
     idle("Click an element · Esc");
+    surface.hidden = false;
     mode = "pick";
   }
 
@@ -119,8 +125,23 @@
     return parts.join(" > ").slice(-1500);
   }
 
+  function targetAt({ clientX: x, clientY: y }) {
+    let el = document
+      .elementsFromPoint(x, y)
+      .find((candidate) => candidate !== host);
+    while (el?.shadowRoot) {
+      const child = el.shadowRoot.elementFromPoint(x, y);
+      if (!child || child === el) break;
+      el = child;
+    }
+    return el;
+  }
+
+  let lookup;
   function describe(event) {
-    element = event.composedPath().find((e) => e instanceof Element);
+    element = targetAt(event);
+    if (!element) return;
+    surface.hidden = true;
     const x = event.clientX,
       y = event.clientY;
     const selected = {
@@ -133,7 +154,7 @@
     note = selected;
     mode = "write";
     draw();
-    rpc({ op: "source", x, y }).then((result) => {
+    lookup = rpc({ op: "source", x, y }).then((result) => {
       if (typeof result?.source === "string") selected.source = result.source;
     });
     toggle.hidden = true;
@@ -149,11 +170,14 @@
 
   function showStatus(result) {
     if (result.error || result.authorize) {
-      mode = "write";
       feedback.textContent = result.error || "Sign in to T3 to continue.";
       label(feedback.textContent);
-      input.hidden = send.hidden = false;
-      send.textContent = "Retry";
+      const tracking = mode === "status";
+      mode = tracking ? "disconnected" : "write";
+      input.hidden = tracking;
+      send.hidden = false;
+      send.textContent = tracking ? "Check again" : "Retry";
+      if (!tracking) input.focus();
       return;
     }
     const url = result.link?.match(/\((t3-thread:\/\/[^)]+)\)$/)?.[1];
@@ -200,6 +224,11 @@
     outline.hidden = find("#hint").hidden = true;
     feedback.textContent = "Connecting to T3…";
     const current = note;
+    await Promise.race([
+      lookup,
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]);
+    if (note !== current) return;
     const answer = await rpc({ op: "send", ...current });
     if (mode === "sending" && note === current) showStatus(answer);
   }
@@ -211,7 +240,9 @@
     if (e.isTrusted) idle();
   };
   send.onclick = (e) => {
-    if (e.isTrusted) void submit();
+    if (!e.isTrusted) return;
+    if (mode === "disconnected") showStatus({ status: "running" });
+    else void submit();
   };
   window.addEventListener(
     "keydown",
@@ -233,33 +264,14 @@
     },
     true,
   );
-  window.addEventListener(
-    "pointermove",
-    (e) => {
-      if (mode !== "pick" || e.target === host) return;
-      element = e.composedPath().find((item) => item instanceof Element);
-      draw();
-    },
-    true,
-  );
-  for (const name of [
-    "pointerdown",
-    "pointerup",
-    "mousedown",
-    "mouseup",
-    "click",
-  ]) {
-    window.addEventListener(
-      name,
-      (e) => {
-        if (mode !== "pick" || e.target === host || !e.isTrusted) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (name === "click") describe(e);
-      },
-      true,
-    );
-  }
+  surface.onpointermove = (e) => {
+    element = targetAt(e);
+    draw();
+  };
+  surface.onpointerdown = (e) => e.preventDefault();
+  surface.onclick = (e) => {
+    if (e.isTrusted) describe(e);
+  };
   window.addEventListener(
     "scroll",
     () => {
@@ -268,4 +280,10 @@
     true,
   );
   idle();
+  if (probe.pending) {
+    note = { id: probe.pending };
+    panel.hidden = false;
+    toggle.hidden = true;
+    showStatus({ status: "running" });
+  }
 })();

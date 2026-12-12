@@ -16,7 +16,7 @@ async function checkSimulator(target) {
   throw new Error("The simulator API did not start.");
 }
 
-export async function frontend(port, apiPort, plugins = []) {
+export async function frontend(port, apiPort, pages, plugins = []) {
   if (port === 8000 || apiPort === 8000 || !Number.isInteger(apiPort))
     throw new Error("Invalid simulator port.");
   const target = "http://127.0.0.1:" + apiPort;
@@ -29,9 +29,13 @@ export async function frontend(port, apiPort, plugins = []) {
         name: "simulator-pages",
         configureServer(vite) {
           vite.middlewares.use((req, _res, next) => {
-            const [path] = req.url.split("?");
+            const path = req.url.split("?")[0].replace(/\/$/, "");
             if (
-              /^\/(?:messages(?:\/.*)?|your\/orders\/sold|simulator(?:\/purchase)?)\/?$/.test(path)
+              pages.some(
+                (page) =>
+                  page === path ||
+                  (page.endsWith("{rest:path}") && path.startsWith(page.split("{")[0])),
+              )
             )
               req.url = "/simulator.html";
             next();

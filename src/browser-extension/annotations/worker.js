@@ -1,6 +1,8 @@
 // React's development stack is only visible in the page's JavaScript world.
 function sourceAt(x, y) {
-  let element = document.elementFromPoint(x, y);
+  let element = document
+    .elementsFromPoint(x, y)
+    .find((el) => el.localName !== "simulator-annotations");
   while (
     element?.shadowRoot?.elementFromPoint(x, y) &&
     element.shadowRoot.elementFromPoint(x, y) !== element
@@ -56,9 +58,35 @@ async function handle(message, sender) {
     });
     return { source: frame.result };
   }
-  const response = await request(url.origin, message);
-  if (!response.authorize || message.op !== "send") return response;
-  const login = new URL(response.authorize);
+  const key = "edit:" + sender.tab.id;
+  if (message.op === "dismiss") {
+    await chrome.storage.session.remove(key);
+    return {};
+  }
+  let response = await request(url.origin, message);
+  if (message.op === "probe" && response.simulator) {
+    const saved = (await chrome.storage.session.get(key))[key];
+    return {
+      simulator: true,
+      pending: saved?.origin === url.origin ? saved.id : null,
+    };
+  }
+  if (message.op !== "send") return response;
+  if (response.authorize) {
+    const auth = await loginToT3(url.origin, response.authorize);
+    if (!auth.connected) return auth;
+    response = await request(url.origin, message);
+  }
+  if (response.status) {
+    await chrome.storage.session.set({
+      [key]: { origin: url.origin, id: message.id },
+    });
+  }
+  return response;
+}
+
+async function loginToT3(origin, authorize) {
+  const login = new URL(authorize);
   if (
     login.protocol !== "http:" ||
     login.hostname !== "localhost" ||
@@ -72,14 +100,16 @@ async function handle(message, sender) {
   const result = new URL(redirect);
   if (result.origin + result.pathname !== chrome.identity.getRedirectURL("t3"))
     throw new Error();
-  const auth = await request(url.origin, {
+  return request(origin, {
     op: "authorize",
     code: result.searchParams.get("code"),
     state: result.searchParams.get("state"),
   });
-  if (!auth.connected) return auth;
-  return request(url.origin, message);
 }
+
+chrome.tabs.onRemoved.addListener((tab) =>
+  chrome.storage.session.remove("edit:" + tab),
+);
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   handle(message, sender).then(reply, () =>

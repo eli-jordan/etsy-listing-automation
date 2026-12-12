@@ -307,6 +307,8 @@ jobs:
 
       - name: simulator hot reload, Chrome picker and MCP
         working-directory: src/ui
+        env:
+          ETSY_LISTINGS_REQUIRE_EVERY_LAYER: "1"
         run: npm run test:simulator
 
       # Backup's set-up journey runs the pinned restic (workspace-backup

@@ -122,7 +122,7 @@ export class Session {
   async status(id) {
     const job = this.#accepted.get(id);
     if (!job) return { status: "unknown" };
-    return this.run(async () => {
+    const check = async () => {
       const answer = await this.call("t3_thread_wait", {
         threadId: this.thread,
         runId: job.runId,
@@ -130,6 +130,7 @@ export class Session {
       });
       job.response.status = answer.status;
       return job.response;
-    });
+    };
+    return this.client ? check() : this.run(check);
   }
 }

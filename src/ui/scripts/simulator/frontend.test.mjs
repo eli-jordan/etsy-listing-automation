@@ -11,7 +11,20 @@ test("the public origin keeps buyer routes, seller routes and simulator data tog
   }).listen(0, "127.0.0.1");
   t.after(() => backend.close());
   await once(backend, "listening");
-  const server = await frontend(0, backend.address().port);
+  const server = await frontend(
+    0,
+    backend.address().port,
+    ["/messages", "/messages/{rest:path}", "/your/orders/sold", "/simulator/purchase"],
+    [
+      {
+        name: "html-only-test",
+        config: () => ({
+          server: { preTransformRequests: false },
+          optimizeDeps: { noDiscovery: true },
+        }),
+      },
+    ],
+  );
   t.after(() => server.close());
   const host = "127.0.0.1:" + server.httpServer.address().port;
   const get = (path) => fetch("http://" + host + path, { headers: { accept: "text/html" } });
