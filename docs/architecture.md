@@ -1089,8 +1089,10 @@ is flagged to the seller instead.
 **Design runs**. Generation, photo checks, edits and print-file fixes run as turns of the
 `custom-order-design` skill in T3 Code (ADR-0065), in one thread per order and one per
 custom listing's samples. The same order thread takes the reading turns (*One receipt*
-below). The
-owner's thread is `thread.json` in its runs folder. `core/clients/t3.py`
+below). The T3 CLI has no grouping flag, so each regular or custom order turn asks the
+agent to call `t3_thread_group` if the thread is ungrouped. A fixed UUID keeps all such
+threads in **Etsy Orders** across projects. Listing samples skip this instruction.
+The owner's thread is `thread.json` in its runs folder. `core/clients/t3.py`
 runs, through the injected `CliHost`, `t3 thread start <project> - --json` for
 the owner's first job and `t3 thread send <thread> - --json` for every later
 one (a busy thread queues it as its next turn), both with the brief on stdin and

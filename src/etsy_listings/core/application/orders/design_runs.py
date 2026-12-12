@@ -33,7 +33,10 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.application.orders import design_sessions, run_outcome, samples
 from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
-from etsy_listings.core.application.orders.t3_project import run_host_words
+from etsy_listings.core.application.orders.t3_project import (
+    ORDER_GROUP_INSTRUCTIONS,
+    run_host_words,
+)
 from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.custom_designs import (
@@ -489,7 +492,8 @@ class DesignRuns:
         first job; ``None`` once T3 took it, else how the run ended. One owner's turns go
         one at a time, so its first two jobs never start two threads."""
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
-        message = brief + run_host_words()
+        grouping = ORDER_GROUP_INSTRUCTIONS if record.receipt is not None else ""
+        message = grouping + brief + run_host_words()
         with owner_lock(self._workspace, owner_of(record.id)):
             thread = saved_thread(self._workspace, record.id)
             if thread is None:

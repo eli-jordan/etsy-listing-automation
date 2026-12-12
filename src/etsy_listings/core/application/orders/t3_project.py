@@ -38,6 +38,13 @@ CLAUDE_IMPORT: Final = "@AGENTS.md"
 COMMANDS: Final = ("t3",)
 _OWN_COMMAND: Final = "etsy-listings"
 
+# The t3 CLI has no grouping flag. T3 identifies a group across projects by its UUID.
+ORDER_GROUP_INSTRUCTIONS: Final = (
+    "First, unless this thread is already grouped, call `t3_thread_group` with "
+    '`{"action":"group","group":{"id":"a2734966-1a20-4d5f-8e56-67593727c582",'
+    '"name":"Etsy Orders"}}`. If grouping is unavailable, continue with the order.\n\n'
+)
+
 
 @dataclass(frozen=True)
 class AgentHost:
