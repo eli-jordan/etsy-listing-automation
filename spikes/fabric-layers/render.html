@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- SPIKE, throwaway: the page Playwright's Chromium renders a scene in. -->
+<meta charset="utf-8" />
+<title>render</title>
+<script type="module">
+  import * as fabric from "./node_modules/fabric/dist/index.min.mjs";
+  import { SCENE, SIZE, FONT, buildScene } from "./layers.mjs";
+
+  const face = new FontFace(FONT, "url(assets/GochiHand-Regular.ttf)");
+  document.fonts.add(await face.load());
+  const env = { fabric, url: (p) => p, text: (p) => fetch(p).then((r) => r.text()) };
+
+  window.renderScene = async (scene = SCENE, level = "png") => {
+    const t0 = performance.now();
+    const c = new fabric.StaticCanvas(document.createElement("canvas"), {
+      width: SIZE,
+      height: SIZE,
+      enableRetinaScaling: false,
+    });
+    await buildScene(env, c, scene);
+    const t1 = performance.now();
+    const blob = await new Promise((r) => c.getElement().toBlob(r, "image/png"));
+    const t2 = performance.now();
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let s = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    const b64 = btoa(s);
+    const t3 = performance.now();
+    c.dispose();
+    return { b64, build: t1 - t0, encode: t2 - t1, transfer: t3 - t2 };
+  };
+  window.ready = true;
+</script>

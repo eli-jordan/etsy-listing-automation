@@ -1,0 +1,261 @@
+<!doctype html>
+<!-- SPIKE, throwaway: what the Edit image dialog could be with Fabric.js doing the canvas. -->
+<meta charset="utf-8" />
+<title>Edit image · Fabric spike</title>
+<style>
+  :root {
+    --bg: #f4ead8; --surface: #ebdcc5; --card: #f7efe2; --divider: #d8c6aa; --ink: #2b2622;
+    --soft: #7a6c5f; --accent: #c8733a; --accent-100: #f6e0cf;
+    font-family: "Figtree", system-ui, sans-serif; color: var(--ink);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #8d8172; height: 100vh; display: grid; place-items: center; }
+  .dialog { width: min(1400px, 96vw); height: min(900px, 94vh); background: var(--bg); border-radius: 14px;
+    padding: 18px 20px; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  .sub { font-size: 13px; color: var(--soft); }
+  .cols { display: grid; grid-template-columns: 240px minmax(0, 1fr) 320px; gap: 12px; min-height: 0; }
+  .pane { background: var(--surface); border: 1px solid var(--divider); border-radius: 10px; padding: 10px; overflow: auto; min-height: 0; }
+  .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); font-weight: 600; }
+  .row-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; position: relative; }
+  button { font: inherit; cursor: pointer; }
+  .btn { border: 1px solid var(--divider); background: var(--card); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+  .btn:hover { background: #fff8ee; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .menu { position: absolute; right: 0; top: 34px; z-index: 5; background: var(--card); border: 1px solid var(--divider); border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; width: 210px; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 6px; font-size: 14px; }
+  .menu button:hover { background: var(--accent-100); }
+  .menu small { display: block; color: var(--soft); font-size: 12px; }
+  .layer { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; border: 1px solid transparent; margin-bottom: 4px; cursor: pointer; }
+  .layer.on { background: var(--accent-100); border-color: var(--accent); }
+  .layer .icon { width: 34px; height: 34px; border-radius: 6px; background: var(--card); display: grid; place-items: center; font-size: 16px; flex: none; }
+  .layer .name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+  .layer .name small { display: block; font-weight: 400; color: var(--soft); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .layer .tools button { border: 0; background: none; padding: 2px 4px; color: var(--soft); font-size: 13px; }
+  .layer.hidden .icon, .layer.hidden .name { opacity: .45; }
+  .stage { background: #e9e0d0; border-radius: 10px; display: grid; place-items: center; min-height: 0; overflow: hidden; position: relative; }
+  .stage .hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--soft); }
+  .prop { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--divider); }
+  .prop:last-child { border-bottom: 0; }
+  .prop > span { font-size: 14px; color: var(--soft); }
+  .input, select { font: inherit; font-size: 14px; border: 1px solid var(--divider); background: var(--card); border-radius: 8px; padding: 6px 8px; width: 100%; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .pad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 64px; height: 64px; border: 1px solid var(--divider); border-radius: 6px; background: var(--card); }
+  .pad button { border: 0; background: none; display: flex; padding: 6px; }
+  .pad button span { width: 7px; height: 7px; border-radius: 50%; background: #a99a88; }
+  .pad button:hover span { width: 10px; height: 10px; background: var(--accent); }
+  .foot { display: flex; align-items: center; gap: 10px; }
+  .foot .grow { flex: 1; font-size: 12px; color: var(--soft); }
+  pre { margin: 0; font-size: 11px; max-height: 120px; overflow: auto; background: var(--card); border-radius: 8px; padding: 8px; border: 1px solid var(--divider); }
+  details summary { cursor: pointer; font-size: 12px; color: var(--soft); }
+</style>
+<div class="dialog">
+  <div>
+    <h1>Edit image</h1>
+    <div class="sub">Image 3 · cc1717-folded-with-hat-and-leaf · black — <b>Fabric.js spike</b>: drag, rotate and resize on the image; double-click text to type on it</div>
+  </div>
+  <div class="cols">
+    <div class="pane">
+      <div class="row-head"><span class="eyebrow">Layers</span>
+        <button class="btn" id="add">+ Add</button>
+        <div class="menu" id="menu" hidden>
+          <button data-add="text">Text<small>A line or two, in the shop's hand</small></button>
+          <button data-add="sticker">Sticker<small>A badge from the media library</small></button>
+          <button data-add="polaroid">Polaroid<small>One photo on a tilted card</small></button>
+          <button data-add="vignette">Vignette<small>Darkens the edges</small></button>
+        </div>
+      </div>
+      <div id="layers"></div>
+    </div>
+    <div class="stage" id="stage"><canvas id="c"></canvas><div class="hint">Shown at <span id="zoom"></span> · renders at 2048 × 2048</div></div>
+    <div class="pane" id="props"></div>
+  </div>
+  <div class="foot">
+    <details class="grow"><summary>What listing.yaml would store</summary><pre id="json"></pre></details>
+    <button class="btn" style="border:0;background:none;color:var(--accent)">Cancel</button>
+    <button class="btn btn-primary">Save</button>
+  </div>
+</div>
+<script type="module">
+  import * as fabric from "./node_modules/fabric/dist/index.min.mjs";
+  import { SCENE, SIZE, FONT, BLENDS, buildLayer, buildScene, readBack } from "./layers.mjs";
+
+  const face = new FontFace(FONT, "url(assets/GochiHand-Regular.ttf)");
+  document.fonts.add(await face.load());
+  const env = { fabric, url: (p) => p, text: (p) => fetch(p).then((r) => r.text()) };
+  const scene = structuredClone(SCENE);
+  let selected = "polaroid";
+
+  const canvas = new fabric.Canvas("c", { width: SIZE, height: SIZE, preserveObjectStacking: true, selection: false });
+  fabric.InteractiveFabricObject.ownDefaults = {
+    ...fabric.InteractiveFabricObject.ownDefaults,
+    cornerColor: "#c8733a", cornerStrokeColor: "#fff", borderColor: "#c8733a", cornerStyle: "circle",
+    transparentCorners: false, cornerSize: 34, borderScaleFactor: 4, padding: 8,
+  };
+  await buildScene(env, canvas, scene);
+  const stage = document.getElementById("stage");
+  function fit() {
+    const px = Math.min(stage.clientWidth, stage.clientHeight) - 30;
+    if (new URLSearchParams(location.search).has("full")) {
+      canvas.setDimensions({ width: px, height: px }, { cssOnly: true });
+    } else {
+      // Draw at the size on screen (times the screen's pixel ratio); the 2048 render happens on save.
+      canvas.setDimensions({ width: px, height: px });
+      canvas.setZoom(px / SIZE);
+    }
+    document.getElementById("zoom").textContent = `${Math.round((px / SIZE) * 100)}%`;
+  }
+  new ResizeObserver(fit).observe(stage);
+
+  const objOf = (id) => canvas.getObjects().find((o) => o.layerId === id);
+  const layerOf = (id) => scene.layers.find((l) => l.id === id);
+  const ICON = { text: "T", polaroid: "▣", sticker: "✸", vignette: "◐" };
+  const TITLE = { text: "Text", polaroid: "Polaroid", sticker: "Sticker", vignette: "Vignette" };
+  const detail = (l) => l.type === "text" ? l.text : l.type === "polaroid" ? (l.caption || "No caption") : l.type === "sticker" ? l.src.split("/").pop() : `${Math.round(l.strength * 100)}% · ${l.blend}`;
+
+  async function rebuild(id) {
+    const old = objOf(id);
+    const at = canvas.getObjects().indexOf(old);
+    const fresh = await buildLayer(env, layerOf(id));
+    canvas.remove(old);
+    canvas.insertAt(at, fresh);
+    if (selected === id && fresh.selectable !== false) canvas.setActiveObject(fresh);
+    canvas.requestRenderAll();
+  }
+  async function patch(id, change) {
+    Object.assign(layerOf(id), change);
+    const o = objOf(id);
+    const direct = { opacity: "opacity", blend: "globalCompositeOperation", angle: "angle", hidden: null };
+    if (Object.keys(change).every((k) => k in direct)) {
+      for (const [k, v] of Object.entries(change)) k === "hidden" ? o.set("visible", !v) : o.set(direct[k], v);
+      canvas.requestRenderAll();
+    } else if (layerOf(id).type === "text" && Object.keys(change).every((k) => ["text", "fill", "fontSize"].includes(k))) {
+      o.set(change);
+      canvas.requestRenderAll();
+    } else {
+      await rebuild(id);
+    }
+    paint();
+  }
+
+  function select(id) {
+    selected = id;
+    const o = objOf(id);
+    if (o && o.selectable !== false) canvas.setActiveObject(o); else canvas.discardActiveObject();
+    canvas.requestRenderAll();
+    paint();
+  }
+  canvas.on("selection:created", (e) => { selected = e.selected[0].layerId; paint(); });
+  canvas.on("selection:updated", (e) => { selected = e.selected[0].layerId; paint(); });
+  canvas.on("object:modified", (e) => {
+    const l = layerOf(e.target.layerId);
+    Object.assign(l, readBack(e.target, l));
+    paint();
+  });
+  canvas.on("text:changed", (e) => { layerOf(e.target.layerId).text = e.target.text; paintList(); paintJson(); });
+
+  function paintList() {
+    const el = document.getElementById("layers");
+    el.innerHTML = "";
+    [...scene.layers].reverse().forEach((l) => {
+      const i = scene.layers.indexOf(l);
+      const row = document.createElement("div");
+      row.className = `layer${l.id === selected ? " on" : ""}${l.hidden ? " hidden" : ""}`;
+      row.innerHTML = `<span class="icon">${ICON[l.type]}</span><span class="name">${TITLE[l.type]}<small>${detail(l)}</small></span>
+        <span class="tools"><button title="Show or hide">${l.hidden ? "◌" : "●"}</button><button title="Move up" ${i === scene.layers.length - 1 ? "disabled" : ""}>↑</button><button title="Move down" ${i === 0 ? "disabled" : ""}>↓</button></span>`;
+      row.onclick = () => select(l.id);
+      const [eye, up, down] = row.querySelectorAll(".tools button");
+      eye.onclick = (e) => { e.stopPropagation(); patch(l.id, { hidden: !l.hidden }); };
+      up.onclick = (e) => { e.stopPropagation(); move(i, i + 1); };
+      down.onclick = (e) => { e.stopPropagation(); move(i, i - 1); };
+      el.append(row);
+    });
+    const base = document.createElement("div");
+    base.className = "layer";
+    base.innerHTML = `<span class="icon">🔒</span><span class="name">Mockup<small>always at the bottom</small></span>`;
+    el.append(base);
+  }
+  function move(from, to) {
+    if (to < 0 || to >= scene.layers.length) return;
+    const [l] = scene.layers.splice(from, 1);
+    scene.layers.splice(to, 0, l);
+    canvas.moveObjectTo(objOf(l.id), to + 1);
+    canvas.requestRenderAll();
+    paint();
+  }
+
+  const row = (label, control) => `<div class="prop"><span>${label}</span><div>${control}</div></div>`;
+  function paintProps() {
+    const el = document.getElementById("props");
+    const l = layerOf(selected);
+    if (!l) { el.innerHTML = `<span class="eyebrow">Nothing selected</span>`; return; }
+    let html = `<div class="row-head"><strong>${TITLE[l.type]}</strong><button class="btn" id="del" style="border:0;background:none;color:var(--accent)">🗑 Remove</button></div>`;
+    if (l.type === "text") {
+      html += row("Text", `<input class="input" data-k="text" value="${l.text}">`);
+      html += row("Size", `<input type="range" min="40" max="240" data-k="fontSize" data-num value="${l.fontSize}">`);
+      html += row("Colour", `<input type="color" data-k="fill" value="${l.fill}">`);
+    }
+    if (l.type === "polaroid") {
+      html += row("Image", `<div style="display:flex;gap:8px;align-items:center"><img src="${l.image}" style="width:36px;height:36px;object-fit:cover;border-radius:4px"><span style="flex:1;font-size:13px;font-weight:600">photo.jpg</span><button class="btn">Change…</button></div>`);
+      html += row("Caption", `<input class="input" data-k="caption" value="${l.caption}" placeholder="No caption">`);
+      html += row("Colour", `<input type="range" min="-1" max="1" step="0.05" data-k="saturation" data-num value="${l.saturation}">`);
+    }
+    if (l.type === "vignette") html += row("Strength", `<input type="range" min="0" max="1" step="0.05" data-k="strength" data-num value="${l.strength}">`);
+    if (l.type !== "vignette") {
+      html += row("Snap to", `<div style="display:flex;gap:10px;align-items:center"><div class="pad">${["top-left", "top-right", "bottom-left", "bottom-right"].map((c) => `<button data-snap="${c}" title="${c.replace("-", " ")}" style="align-items:${c.startsWith("top") ? "start" : "end"};justify-content:${c.endsWith("left") ? "start" : "end"}"><span></span></button>`).join("")}</div><span style="font-size:12px;color:var(--soft)">or drag it on the image</span></div>`);
+      html += row("Angle", `<input type="range" min="-30" max="30" step="0.5" data-k="angle" data-num value="${l.angle}">`);
+    }
+    html += row("Opacity", `<input type="range" min="0" max="1" step="0.05" data-k="opacity" data-num value="${l.opacity}">`);
+    html += row("Blend", `<select data-k="blend">${BLENDS.map((b) => `<option ${b === l.blend ? "selected" : ""}>${b}</option>`).join("")}</select>`);
+    el.innerHTML = html;
+    el.querySelectorAll("[data-k]").forEach((input) => {
+      input.oninput = () => patch(l.id, { [input.dataset.k]: "num" in input.dataset ? Number(input.value) : input.value });
+    });
+    el.querySelectorAll("[data-snap]").forEach((b) => {
+      b.onclick = () => {
+        const o = objOf(l.id);
+        const r = o.getBoundingRect();
+        const m = 70;
+        const [v, h] = b.dataset.snap.split("-");
+        const left = h === "left" ? m + r.width / 2 : SIZE - m - r.width / 2;
+        const top = v === "top" ? m + r.height / 2 : SIZE - m - r.height / 2;
+        o.set({ left, top }); o.setCoords();
+        Object.assign(l, readBack(o, l));
+        canvas.requestRenderAll(); paint();
+      };
+    });
+    el.querySelector("#del").onclick = () => {
+      canvas.remove(objOf(l.id));
+      scene.layers.splice(scene.layers.indexOf(l), 1);
+      selected = null; canvas.discardActiveObject(); canvas.requestRenderAll(); paint();
+    };
+  }
+  function paintJson() { document.getElementById("json").textContent = JSON.stringify(scene.layers, null, 1); }
+  function paint() { paintList(); paintProps(); paintJson(); }
+
+  const menu = document.getElementById("menu");
+  document.getElementById("add").onclick = () => (menu.hidden = !menu.hidden);
+  let n = 0;
+  menu.querySelectorAll("[data-add]").forEach((b) => {
+    b.onclick = async () => {
+      menu.hidden = true;
+      const type = b.dataset.add;
+      const id = `${type}-${++n}`;
+      const base = { id, type, left: SIZE / 2, top: SIZE / 2, angle: 0, scale: 1, opacity: 1, blend: "source-over" };
+      const extra = {
+        text: { text: "Double-click to type", width: 1000, fontSize: 110, fill: "#fff7ea", shadow: true },
+        sticker: { src: "assets/sticker.svg", angle: -8, scale: 0.8 },
+        polaroid: { image: "assets/photo.jpg", caption: "", saturation: 0, angle: -5 },
+        vignette: { strength: 0.5, blend: "multiply" },
+      }[type];
+      const layer = { ...base, ...extra };
+      scene.layers.push(layer);
+      canvas.add(await buildLayer(env, layer));
+      select(id);
+    };
+  });
+  select(selected);
+  window.__canvas = canvas;
+  window.editorReady = true;
+</script>

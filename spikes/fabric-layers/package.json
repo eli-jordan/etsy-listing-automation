@@ -1,0 +1,11 @@
+{
+  "name": "spike-fabric-layers",
+  "private": true,
+  "type": "module",
+  "description": "SPIKE, throwaway: Fabric.js layer editor UI and Node vs Chrome rendering. Never merge.",
+  "dependencies": {
+    "fabric": "7.4.0",
+    "canvas": "3.2.0",
+    "jsdom": "26.1.0"
+  }
+}
