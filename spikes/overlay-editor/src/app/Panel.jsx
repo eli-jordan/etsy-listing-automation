@@ -8,7 +8,7 @@ import { canvasApi } from "./Canvas.jsx";
 import { Button, ColourField, IconButton, Menu, MenuItem, NumberField, Row, Section, Segmented, Slider, TextField, Toggle } from "./controls.jsx";
 import FontPicker from "./FontPicker.jsx";
 import { Icon } from "./icons.jsx";
-import { commit, ctxOf, get, imageByKey, inPreset, nodesOf, presetsOf, resetAll, setUi, toast, usagesOf, useStore } from "./store.js";
+import { commit, ctxOf, get, inPreset, nodesOf, presetsOf, resetAll, setUi, toast, usagesOf, useStore } from "./store.js";
 import { exportPng, imageScene, presetScene, useThumb } from "./thumbs.js";
 
 const EMOJI = "artist_palette balloon bone butterfly camera cat_face check_mark_button cherry_blossom christmas_tree crown dog dog_face fire four_leaf_clover glowing_star guitar hibiscus hundred_points musical_notes party_popper paw_prints raccoon rainbow red_heart ribbon rocket rose sparkles sparkling_heart star sun sunflower teddy_bear wrapped_gift".split(" ");
@@ -624,7 +624,6 @@ function defaultLabel(el, prop) {
 function PresetPanel({ draft }) {
   const s = get();
   const ctx = ctxOf(s);
-  const usages = usagesOf(s.doc, draft.id);
   return (
     <>
       <Header title="Preset" sub="Changes here apply to every linked image when you save." />
@@ -644,56 +643,7 @@ function PresetPanel({ draft }) {
           <VariableEditor key={v.name} v={v} draft={draft} ctx={ctx} />
         ))}
       </Section>
-      <Section title="Preview with">
-        <select className="field" value={s.ui.previewKey ?? ""} onChange={(e) => setUi({ previewKey: e.target.value })}>
-          {s.listings.map((l) => (
-            <optgroup key={l.name} label={l.label}>
-              {l.images.map((i) => (
-                <option key={i.key} value={i.key}>
-                  {i.mockup} · {i.colourName}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </Section>
-      <Section title={`Used on ${usages.length} image${usages.length === 1 ? "" : "s"}`}>
-        {usages.length ? (
-          <ul className="usages">
-            {usages.map((u) => (
-              <UsageRow key={u.key + u.node.id} usage={u} draft={draft} active={u.key === s.ui.previewKey} />
-            ))}
-          </ul>
-        ) : (
-          <p className="muted small">Not on any image yet.</p>
-        )}
-      </Section>
     </>
-  );
-}
-
-function UsageRow({ usage, draft, active }) {
-  const s = get();
-  const ctx = imageByKey(s, usage.key);
-  const nodes = s.doc.images[usage.key]?.elements ?? [];
-  const presets = s.doc.presets.map((p) => (p.id === draft.id ? draft : p));
-  const thumb = useThumb(ctx ? imageScene(nodes, presets, ctx) : null, 112);
-  if (!ctx) return null;
-  const overridden = Object.keys(usage.node.values ?? {}).length;
-  return (
-    <li>
-      <button type="button" className={`usage ${active ? "on" : ""}`} onClick={() => setUi({ previewKey: usage.key })}>
-        <span className="usage-thumb">{thumb ? <img src={thumb} alt="" /> : <span className="shimmer" />}</span>
-        <span className="usage-text">
-          <b>{ctx.listing.label}</b>
-          <span>
-            {ctx.image.mockup} · {ctx.image.colourName}
-            {overridden ? ` · ${overridden} changed` : ""}
-          </span>
-        </span>
-        {active && <span className="chip">Previewing</span>}
-      </button>
-    </li>
   );
 }
 

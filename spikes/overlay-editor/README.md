@@ -50,7 +50,9 @@ Differences only appear on glyph edges. For this check to hold:
 - `src/core/model.js` defines the elements and presets (text, image, shape, SVG art). Variable kinds: text, number, colour, show/hide, image and sample image.
 - `src/core/resolve.js` turns presets plus variables into concrete elements. Each value is taken from the per-image override, then the listing data, then the preset default.
 - `src/app/*` is the editor:
-  - a bottom dock with single-key shortcuts (V select, H hand, T text, S shape, I image, E emoji/stickers, L presets);
+  - a bounded artboard: the picture is fitted between the floating panels, zoom runs from fit to 800 %, and panning stops at its edges;
+  - a "Listings | Presets" switch at the top left; the Presets side lists every preset and opens the picked one in the preset editor, which shows the preset with its default values;
+  - a bottom dock with single-key shortcuts (V select, H hand, T text, S shape, I image, E emoji/stickers, L presets). The dock's Text button drops a "Your text" in the middle, ready to type; the T key arms click-to-place;
   - one contextual panel at the top right;
   - undo, copy and paste, transform handles, and in-place text editing.
 - `server/fonts-cache.mjs` is the Vite middleware that fetches the Google Fonts catalogue and caches the TTFs.
@@ -58,16 +60,17 @@ Differences only appear on glyph edges. For this check to hold:
 
 ## UI flows checked in the browser (T3 preview)
 
-- Text tool:
-  - clicking creates a text and focuses an in-place editor;
-  - Escape commits the text;
+- Text tool, with real clicks at fit and zoomed in:
+  - clicking creates a text and focuses an in-place editor; the dock button does the same in the middle;
+  - Escape, or clicking elsewhere on the canvas, commits the text. Any UI change that ends the edit commits it first (`setEditorFlush` in `store.js`), because the textarea unmounts before its blur fires;
   - font search (Bangers) works, as do curve, colour and outline.
 - Copy and paste works on the same image and across images, and undo navigates back.
 - Ctrl+A, then Save as preset, opens the preset canvas. From there:
   - bind Content to a new variable, which is named Caption;
   - set its default from listing data (Listing name);
   - save. The instance stays linked.
-- The presets library (L) shows thumbnails rendered with the current listing's data. Adding a preset to a second listing picks up that listing's name. The preset panel lists the images that use it, with a preview of each.
+- The presets library (L) shows thumbnails rendered with the current listing's data. Adding a preset to a second listing picks up that listing's name.
+- The Presets view: switching presets, New preset, Save, and the unsaved-changes guard (a toast with Discard).
 - Edit freely asks for confirmation, then unlinks, and Undo re-links.
 - The image tool shows the listing design, with an Upload button.
 

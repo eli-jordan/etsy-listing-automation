@@ -36,13 +36,30 @@ export function init(listings) {
     past: [],
     future: [],
     merge: null,
-    ui: { listing: first.name, imageKey, selection: [], tool: "select", editing: null, mode: "image", previewKey: null, toast: null },
+    ui: { listing: first.name, imageKey, selection: [], tool: "select", editing: null, mode: "image", view: "listings", previewKey: null, toast: null },
   };
   persist();
 }
 
+// The open in-place text editor registers how to commit what was typed. Any UI change that ends or
+// replaces the edit commits it first: the textarea unmounts before its blur would fire.
+let editorFlush = null;
+export function setEditorFlush(fn) {
+  editorFlush = fn;
+}
+function flushEditor() {
+  const f = editorFlush;
+  editorFlush = null;
+  f?.();
+}
+
 /** UI changes: not in the undo history. */
 export function setUi(patch) {
+  if (editorFlush && state.ui.editing) {
+    const peek = typeof patch === "function" ? patch(state.ui) : patch;
+    const ends = "editing" in peek && (peek.editing?.id !== state.ui.editing.id || peek.editing?.child !== state.ui.editing.child);
+    if (ends || "imageKey" in peek || "mode" in peek) flushEditor();
+  }
   const next = typeof patch === "function" ? patch(state.ui) : patch;
   state = { ...state, ui: { ...state.ui, ...next } };
   if (next.imageKey) localStorage.setItem(`${STORAGE}:at`, next.imageKey);
@@ -70,6 +87,7 @@ export function commit(fn, merge = null) {
 const pick = (ui) => ({ selection: ui.selection, imageKey: ui.imageKey, listing: ui.listing, mode: ui.mode });
 
 export function undo() {
+  flushEditor();
   const prev = state.past.at(-1);
   if (!prev) return;
   state = { ...state, doc: prev.doc, past: state.past.slice(0, -1), future: [{ doc: state.doc, ui: pick(state.ui) }, ...state.future], merge: null, ui: { ...state.ui, ...prev.ui, editing: null } };
@@ -78,6 +96,7 @@ export function undo() {
 }
 
 export function redo() {
+  flushEditor();
   const next = state.future[0];
   if (!next) return;
   state = { ...state, doc: next.doc, future: state.future.slice(1), past: [...state.past, { doc: state.doc, ui: pick(state.ui) }], merge: null, ui: { ...state.ui, ...next.ui, editing: null } };

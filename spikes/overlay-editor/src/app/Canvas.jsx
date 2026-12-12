@@ -9,9 +9,9 @@ import { fillTokens, needs, resolveNodes, tokenEdit, tokensIn, variableValues } 
 import { addNode, select, setVariable, update } from "./actions.js";
 import { ensureFonts, fontVersion, onFontsChange } from "./assets.js";
 import { SpecNode } from "./SpecNode.jsx";
-import { commit, ctxOf, get, inPreset, nodesIn, nodesOf, presetsOf, setUi, toast, useStore } from "./store.js";
+import { commit, ctxOf, get, inPreset, nodesIn, nodesOf, presetsOf, setEditorFlush, setUi, toast, useStore } from "./store.js";
 
-export const canvasApi = { selectionBox: () => null, zoomBy: () => {}, fit: () => {}, getView: () => null };
+export const canvasApi = { selectionBox: () => null, zoomBy: () => {}, fit: () => {}, getView: () => null, addText: () => {} };
 
 const BLUE = "#2f6fed";
 
@@ -60,13 +60,15 @@ export default function Canvas() {
   const tool = useStore((s) => s.ui.tool);
   const selection = useStore((s) => s.ui.selection);
   const editing = useStore((s) => s.ui.editing);
+  const uiView = useStore((s) => s.ui.view);
   const doc = useStore((s) => s.doc);
   const listings = useStore((s) => s.listings);
 
   const s = get();
   const preset = inPreset(s);
   const frame = preset ? { width: doc.draft.width, height: doc.draft.height } : { width: SIZE, height: SIZE };
-  const ctx = ctxOf(s);
+  // The preset editor shows the preset with its default values, not any listing's data.
+  const ctx = preset ? null : ctxOf(s);
   const nodes = nodesOf(s);
   const presets = presetsOf(s);
 
@@ -80,21 +82,31 @@ export default function Canvas() {
     ensureFonts(needs(resolved).fonts);
   }, [resolved]);
 
-  // ---- view: fit when the picture changes ----
-  const [view, setView] = useState({ scale: 0.3, x: 0, y: 0 });
-  const fit = useCallback(() => {
-    const left = preset ? 40 : 112;
-    const right = 336;
-    const top = preset ? 96 : 64;
-    const bottom = 136;
-    const availW = Math.max(200, size.width - left - right);
-    const availH = Math.max(200, size.height - top - bottom);
-    const k = preset ? 0.8 : 1;
-    const scale = Math.max(0.05, Math.min((availW * k) / frame.width, (availH * k) / frame.height, preset ? 1.6 : 1));
-    setView({ scale, x: left + (availW - frame.width * scale) / 2, y: top + (availH - frame.height * scale) / 2 });
-  }, [size.width, size.height, frame.width, frame.height, preset]);
+  // ---- view: a bounded artboard. The picture is fitted into the space between the floating
+  // panels; zoom goes from fit up to 800 %, and panning stops at the picture's edges. ----
+  const insets = {
+    left: uiView === "presets" ? 280 : preset ? 40 : 112,
+    right: 336,
+    top: preset ? 96 : 64,
+    bottom: 136,
+  };
+  const availW = Math.max(200, size.width - insets.left - insets.right);
+  const availH = Math.max(200, size.height - insets.top - insets.bottom);
+  const k = preset ? 0.8 : 1;
+  const fitScale = Math.max(0.05, Math.min((availW * k) / frame.width, (availH * k) / frame.height, preset ? 1.6 : 1));
+  const clampView = (v) => {
+    const scale = Math.max(fitScale, Math.min(8, v.scale));
+    // Smaller than the space: centred, no panning. Larger: its edges can't come inside the space.
+    const axis = (pos, len, start, avail) => (len <= avail ? start + (avail - len) / 2 : Math.min(start, Math.max(start + avail - len, pos)));
+    return { scale, x: axis(v.x, frame.width * scale, insets.left, availW), y: axis(v.y, frame.height * scale, insets.top, availH) };
+  };
+  const clampRef = useRef(clampView);
+  clampRef.current = clampView;
+  const [view, setRawView] = useState({ scale: 0.3, x: 0, y: 0 });
+  const setView = useCallback((next) => setRawView((v) => clampRef.current(typeof next === "function" ? next(v) : next)), []);
+  const fit = useCallback(() => setView({ scale: 0, x: 0, y: 0 }), [setView]);
   const frameKey = preset ? `p:${doc.draft.id}` : `i:${imageKey}`;
-  useLayoutEffect(fit, [frameKey, size.width, size.height]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(fit, [frameKey, size.width, size.height, uiView, frame.width, frame.height]); // eslint-disable-line react-hooks/exhaustive-deps
 
   canvasApi.fit = fit;
   canvasApi.selectionBox = () => {
@@ -108,13 +120,20 @@ export default function Canvas() {
     return { x, y, width: Math.max(...boxes.map((b) => b.x + b.width)) - x, height: Math.max(...boxes.map((b) => b.y + b.height)) - y };
   };
   canvasApi.getView = () => view;
-  canvasApi.zoomBy = (k) =>
+  canvasApi.zoomBy = (f) =>
     setView((v) => {
-      const cx = size.width / 2;
-      const cy = size.height / 2;
-      const scale = Math.max(0.05, Math.min(8, v.scale * k));
+      const cx = insets.left + availW / 2;
+      const cy = insets.top + availH / 2;
+      const scale = Math.max(0.05, Math.min(8, v.scale * f));
       return { scale, x: cx - ((cx - v.x) / v.scale) * scale, y: cy - ((cy - v.y) / v.scale) * scale };
     });
+  // The dock's Text button: a "Your text" in the middle of what's on screen, already being edited.
+  canvasApi.addText = () => {
+    const cx = (insets.left + availW / 2 - view.x) / view.scale;
+    const cy = (insets.top + availH / 2 - view.y) / view.scale;
+    const at = { x: Math.max(0, Math.min(frame.width, cx)), y: Math.max(0, Math.min(frame.height, cy)) };
+    addNode(newTextAt(at, preset), { edit: true });
+  };
 
   // ---- the picture ----
   const specs = useMemo(() => {
@@ -254,8 +273,7 @@ export default function Canvas() {
     if (tool === "text") {
       if (p.x < 0 || p.y < 0 || p.x > frame.width || p.y > frame.height) return;
       e.evt.preventDefault();
-      const el = newText({ text: "", fontFamily: "Montserrat", fontWeight: 700, fontSize: preset ? 60 : 110, width: preset ? 400 : 900 }, { x: p.x, y: p.y });
-      addNode(el, { edit: true });
+      addNode(newTextAt({ x: p.x, y: p.y }, preset, ""), { edit: true });
       return;
     }
     if (onEmpty && tool === "select") {
@@ -411,6 +429,9 @@ export default function Canvas() {
     if (value !== editEl.text) update([cur.id], { text: value });
   };
 
+  const finishRef = useRef(finishEdit);
+  finishRef.current = finishEdit;
+
   const cursor = panning ? (drag.current?.kind === "pan" ? "grabbing" : "grab") : tool === "text" ? "text" : "default";
   const frameName = preset ? "frame" : "frame";
 
@@ -476,10 +497,14 @@ export default function Canvas() {
         </Layer>
       </Stage>
       {editing && style && (
-        <TextEditor key={`${editing.id}/${editing.child ?? ""}`} style={style} initial={initialText} onDone={finishEdit} placeholder={editChild ? "" : "Type something"} />
+        <TextEditor key={`${editing.id}/${editing.child ?? ""}`} style={style} initial={initialText} onDone={(v) => finishRef.current(v)} placeholder={editChild ? "" : "Type something"} />
       )}
     </div>
   );
+}
+
+function newTextAt(at, preset, text = "Your text") {
+  return newText({ text, fontFamily: "Montserrat", fontWeight: 700, fontSize: preset ? 60 : 110, width: preset ? 400 : 900 }, at);
 }
 
 function TextEditor({ style, initial, onDone, placeholder }) {
@@ -498,6 +523,10 @@ function TextEditor({ style, initial, onDone, placeholder }) {
     t.focus();
     t.select();
     requestAnimationFrame(() => document.activeElement !== t && t.focus());
+    // Anything that ends the edit without a blur (a click on the canvas, a tool, another image)
+    // commits through this first.
+    setEditorFlush(end);
+    return () => setEditorFlush(null);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(fitHeight);
   const end = () => {

@@ -275,3 +275,69 @@ export function goToImage(key) {
   const hit = s.listings.find((l) => l.images.some((i) => i.key === key));
   setUi({ imageKey: key, listing: hit?.name ?? s.ui.listing, selection: [], editing: null });
 }
+
+// ---- the presets view (Listings | Presets) ----------------------------------------------------
+
+export function draftChanged(s = get()) {
+  const draft = s.doc.draft;
+  if (!draft) return false;
+  return JSON.stringify(s.doc.presets.find((p) => p.id === draft.id)) !== JSON.stringify(draft);
+}
+
+/** Runs `then` once the open preset is closed; asks first when it has unsaved changes. */
+function leavePreset(then) {
+  const s = get();
+  if (s.ui.mode !== "preset") return then();
+  if (draftChanged(s))
+    return toast(`${s.doc.draft.name} has unsaved changes.`, {
+      label: "Discard",
+      run: () => {
+        closePreset(false);
+        then();
+      },
+    });
+  closePreset(false);
+  then();
+}
+
+export function showView(view) {
+  const s = get();
+  if (view === s.ui.view) return;
+  if (view === "presets") {
+    setUi({ view: "presets", selection: [], tool: "select" });
+    if (s.ui.mode !== "preset" && s.doc.presets.length) openPreset(s.doc.presets[0].id);
+    return;
+  }
+  leavePreset(() => setUi({ view: "listings" }));
+}
+
+/** Pick a preset in the presets view: open it in the preset editor. */
+export function switchPreset(id) {
+  const s = get();
+  if (s.ui.mode === "preset" && s.doc.draft?.id === id) return;
+  leavePreset(() => {
+    setUi({ view: "presets" });
+    openPreset(id);
+  });
+}
+
+export function newPreset() {
+  leavePreset(() => {
+    const s = get();
+    const taken = new Set(s.doc.presets.map((p) => p.name));
+    let name = "New preset";
+    for (let n = 2; taken.has(name); n++) name = `New preset ${n}`;
+    const preset = { id: uid("preset"), name, category: "custom", width: 800, height: 600, elements: [], variables: [] };
+    commit((doc) => doc.presets.push(preset));
+    setUi({ view: "presets" });
+    openPreset(preset.id);
+  });
+}
+
+/** Save or discard from the preset bar. In the presets view the preset stays open afterwards. */
+export function finishPreset(save) {
+  const s = get();
+  const id = s.doc.draft?.id;
+  closePreset(save);
+  if (s.ui.view === "presets" && id) openPreset(id);
+}

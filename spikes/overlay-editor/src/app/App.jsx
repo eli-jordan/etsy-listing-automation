@@ -6,6 +6,7 @@ import { IconButton, Menu, MenuItem } from "./controls.jsx";
 import { Icon } from "./icons.jsx";
 import Panel from "./Panel.jsx";
 import { get, listingOf, nodesOf, redo, setUi, undo, usagesOf, useStore } from "./store.js";
+import { presetScene, useThumb } from "./thumbs.js";
 
 const TOOLS = [
   { id: "select", icon: "select", label: "Select", key: "V" },
@@ -24,7 +25,8 @@ export default function App() {
   return (
     <div className={`app mode-${mode}`}>
       <Canvas />
-      {mode === "preset" ? <PresetBar /> : <Filmstrip />}
+      <LeftColumn />
+      {mode === "preset" && <PresetBar />}
       <Panel />
       <QuickActions />
       <Dock />
@@ -48,7 +50,12 @@ function Dock() {
             type="button"
             className={`tool ${tool === t.id ? "on" : ""}`}
             disabled={t.imageOnly && mode === "preset"}
-            onClick={() => setUi({ tool: t.id, selection: t.id === "select" || t.id === "hand" ? get().ui.selection : [], editing: null })}
+            onClick={() => {
+              // Text from the dock drops a "Your text" in the middle, ready to type. The T key arms
+              // the tool instead, to click where the text goes.
+              if (t.id === "text") return canvasApi.addText();
+              setUi({ tool: t.id, selection: t.id === "select" || t.id === "hand" ? get().ui.selection : [], editing: null });
+            }}
             aria-label={t.label}
             data-tip={`${t.label}  ${t.key}`}
           >
@@ -92,6 +99,66 @@ function Zoom() {
   );
 }
 
+function LeftColumn() {
+  const view = useStore((s) => s.ui.view);
+  const mode = useStore((s) => s.ui.mode);
+  return (
+    <div className={`left left-${view}`}>
+      <div className="view-switch" role="tablist" aria-label="Browse">
+        {[
+          ["listings", "Listings"],
+          ["presets", "Presets"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "on" : ""} onClick={() => A.showView(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === "presets" ? <PresetList /> : mode === "image" ? <Filmstrip /> : null}
+    </div>
+  );
+}
+
+function PresetList() {
+  const presets = useStore((s) => s.doc.presets);
+  const openId = useStore((s) => (s.ui.mode === "preset" ? s.doc.draft?.id : null));
+  return (
+    <div className="preset-list">
+      <div className="preset-list-head">
+        <b>Presets</b>
+        <button type="button" className="btn btn-primary btn-small" onClick={A.newPreset}>
+          <Icon name="plus" size={14} /> New preset
+        </button>
+      </div>
+      <ul>
+        {presets.map((p) => (
+          <PresetRow key={p.id} preset={p} on={p.id === openId} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PresetRow({ preset, on }) {
+  const doc = useStore((s) => s.doc);
+  const thumb = useThumb(presetScene(preset, null), 112);
+  const uses = usagesOf(doc, preset.id).length;
+  const vars = preset.variables.length;
+  return (
+    <li>
+      <button type="button" className={`preset-row ${on ? "on" : ""}`} onClick={() => A.switchPreset(preset.id)}>
+        <span className="preset-row-thumb">{thumb ? <img src={thumb} alt="" /> : preset.elements.length ? <span className="shimmer" /> : <Icon name="preset" size={18} />}</span>
+        <span className="preset-row-text">
+          <b>{preset.name}</b>
+          <span>
+            {vars} variable{vars === 1 ? "" : "s"} · {uses ? `on ${uses} image${uses === 1 ? "" : "s"}` : "not used yet"}
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
 function Filmstrip() {
   const listingName = useStore((s) => s.ui.listing);
   const imageKey = useStore((s) => s.ui.imageKey);
@@ -101,7 +168,7 @@ function Filmstrip() {
   const [open, setOpen] = useState(false);
   const btn = useRef(null);
   return (
-    <div className="left">
+    <>
       <div className="listing-switch">
         <button ref={btn} type="button" className="listing-btn" onClick={() => setOpen((o) => !o)}>
           <span className="listing-btn-text">
@@ -141,7 +208,7 @@ function Filmstrip() {
           );
         })}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -151,9 +218,10 @@ function PresetBar() {
   const original = doc.presets.find((p) => p.id === draft?.id);
   const changed = JSON.stringify(original) !== JSON.stringify(draft);
   const uses = draft ? usagesOf(doc, draft.id).length : 0;
+  const inView = useStore((s) => s.ui.view === "presets");
   if (!draft) return null;
   return (
-    <div className="preset-bar">
+    <div className={`preset-bar ${inView ? "preset-bar-view" : ""}`}>
       <span className="preset-bar-icon">
         <Icon name="preset" size={18} />
       </span>
@@ -161,10 +229,18 @@ function PresetBar() {
         <b>Editing preset · {draft.name}</b>
         <span>{uses ? `Saving updates ${uses} linked image${uses === 1 ? "" : "s"}` : "Not used on any image yet"}</span>
       </span>
-      <button type="button" className="btn btn-ghost" onClick={() => A.closePreset(false)}>
-        {changed ? "Discard" : "Close"}
-      </button>
-      <button type="button" className="btn btn-primary" onClick={() => A.closePreset(true)} disabled={!changed}>
+      {inView ? (
+        changed && (
+          <button type="button" className="btn btn-ghost" onClick={() => A.finishPreset(false)}>
+            Discard changes
+          </button>
+        )
+      ) : (
+        <button type="button" className="btn btn-ghost" onClick={() => A.closePreset(false)}>
+          {changed ? "Discard" : "Close"}
+        </button>
+      )}
+      <button type="button" className="btn btn-primary" onClick={() => A.finishPreset(true)} disabled={!changed}>
         Save preset
       </button>
     </div>
