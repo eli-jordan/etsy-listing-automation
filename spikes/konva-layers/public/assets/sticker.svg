@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <polygon fill="#c8733a" stroke="#fff7ea" stroke-width="10" points="200,10 232,72 300,40 296,112 370,120 330,180 390,230 320,256 340,330 268,318 240,388 200,330 160,388 132,318 60,330 80,256 10,230 70,180 30,120 104,112 100,40 168,72"/>
+  <circle cx="200" cy="200" r="104" fill="none" stroke="#fff7ea" stroke-width="6" stroke-dasharray="14 10"/>
+  <text x="200" y="190" text-anchor="middle" font-family="Gochi Hand" font-size="64" fill="#fff7ea">Hand</text>
+  <text x="200" y="250" text-anchor="middle" font-family="Gochi Hand" font-size="64" fill="#fff7ea">made</text>
+</svg>

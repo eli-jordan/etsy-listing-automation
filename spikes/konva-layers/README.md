@@ -1,0 +1,47 @@
+# SPIKE: react-konva layer editor, rendered in Node and in Chrome
+
+Throwaway (branch `spike/fabric-layers`, never merge). It is the same scene, editor and measurements
+as `../fabric-layers`, built with Konva 10.14 and react-konva 19.3 so that the two can be compared.
+
+- `src/scene.js`: the layer model (same as Fabric's) plus the shared card and vignette geometry.
+- `src/Layers.jsx`: one react-konva component per layer type, and `<SceneStage>`.
+- `src/Editor.jsx`: the Edit image dialog. The layer model is React state, and the canvas, list,
+  properties and JSON are all views of it.
+- `render.html` + `src/render-main.jsx` + `render_chrome.py`: Playwright's Chromium mounts the
+  same `<SceneStage>` at 2048 and exports a PNG.
+- `render-node.mjs`: `konva/napi-backend` (`@napi-rs/canvas`, Skia). react-konva needs a DOM, so
+  Node builds the same nodes imperatively from the same model and geometry.
+- `compare.py`: pixel diffs against the Fabric renders, plus side-by-side crops in `out/`.
+
+Run: `npm install && npm run build`, `uv run python serve.py 8202`, open
+http://localhost:8202/; `node render-node.mjs 5`; `uv run python render_chrome.py 5`;
+`uv run python drag_fps.py`; `uv run python shots.py`; `uv run python compare.py`.
+
+## Results (Windows 10, 2026-12-12, scene = 2048 mockup + 4 layers)
+
+| | Fabric · Node (Cairo) | Fabric · Chrome | Konva · Node (Skia) | Konva · Chrome |
+|---|---|---|---|---|
+| Start-up | 0.6-0.9 s import | 0.5 s launch + 0.75 s page | **0.15 s import** | 1.5 s launch + 1.1 s page |
+| Warm render | 2.5 s (level 6) / 1.0 s (level 3) | 1.0 s | 1.45 s (build 0.09, PNG encode 1.36) | 1.0 s (build 0.07, encode 0.28) |
+| Bundled font | **Fails** (falls back to Sans) | Works | **Works** (`GlobalFonts.registerFromPath`) | Works |
+| Drop shadow | **Wrong** (grey band in the card) | Right | Right | Right |
+| SVG sticker text | n/a (font fails) | Right (SVG parsed to vectors) | Right (font embedded in the SVG) | Right (font embedded in the SVG) |
+| Pixels off the Chrome render by > 3 | 5.6 % | — | **0.16 %** (glyph edges only) | — |
+
+- Konva Chrome vs Fabric Chrome: 2.1 % of pixels differ. The sticker is drawn at a slightly
+  different size, and there are small text-metric and saturation-filter differences.
+- Editor drag (headless Chromium, real mouse, drawn at screen size): Fabric 17 ms median and
+  18 ms p90; Konva 16.9 ms median and 17.9 ms p90. Both run at 60 fps.
+- Node PNG encode (1.36 s) is most of Konva's Node time. `@napi-rs/canvas` has no compression
+  level setting. Encoding the raw pixels with a faster encoder would bring it near the Chrome
+  path's time.
+
+## How they compare to build with
+
+| | Fabric | Konva |
+|---|---|---|
+| Editor code | 261 lines of imperative DOM in `editor.html`: rebuild or patch objects, then repaint the panes by hand | 253 lines of React. Each layer is a component and the panes are views of state, just like the app's own UI |
+| Shared render code | One `buildLayer` for editor, Node and Chrome (181 lines) | Components for editor and Chrome (168 lines). Node needs a second, imperative builder (~50 lines) that has to be kept in step, though the pixel diff shows the two match |
+| Typing on the image | Built in (`Textbox`) | Hand-written textarea overlay (~40 lines, the pattern from Konva's docs) |
+| SVG | Parsed into vector objects (editable) | Drawn as an image. Its fonts must be embedded, because an SVG drawn as an `<img>` can't see page fonts |
+| Fits the app | Separate object model to sync with React | react-konva matches the app's React + TS stack |
