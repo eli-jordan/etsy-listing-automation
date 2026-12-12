@@ -48,6 +48,15 @@ LINK = "https://app.t3.codes/threads/3ed625a1-f57d-4b56-96e0-3220ea610123/mcp%3A
 NOT_RUNNING = "No running T3 Code server was found. Start T3 Code, then retry.\n"
 
 
+def assert_order_group(brief: str) -> None:
+    instructions = brief.partition("\n\n")[0]
+    assert "`t3_thread_group`" in instructions
+    assert (
+        '{"action":"group","group":{"id":"a2734966-1a20-4d5f-8e56-67593727c582",'
+        '"name":"Etsy Orders"}}' in instructions
+    )
+
+
 def t3_shown(
     *, thread: str = THREAD, link: str = LINK, busy: bool = False
 ) -> subprocess.CompletedProcess[str]:

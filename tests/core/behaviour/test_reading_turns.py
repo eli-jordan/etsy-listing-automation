@@ -48,6 +48,7 @@ from tests.support.orders import (
     delivered_regular_order,
     order_run,
 )
+from tests.support.t3 import assert_order_group
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -130,6 +131,7 @@ def test_a_custom_reply_is_a_turn_in_the_design_thread_and_its_reading_moves_the
 
     [(thread, brief)] = threads.sent
     assert (thread, threads.started) == ("design-7", [])
+    assert_order_group(brief)
     assert "> Could his collar be red?\n" in brief
     assert f"etsy-listings design reading {RECEIPT} m1 <approval|changes|question|note>" in brief
     assert f"{Path('versions') / 'v1.png'}`" in brief
@@ -172,6 +174,7 @@ def test_a_follow_up_reply_starts_the_orders_one_thread(workspace: Workspace) ->
 
     [start] = threads.started
     assert start.title == f"Order {RECEIPT}"
+    assert_order_group(start.brief)
     assert "> Fits great\n" in start.brief
     assert f"etsy-listings design reading {RECEIPT} m1 <happy|unhappy|question|unclear>" in (
         start.brief
