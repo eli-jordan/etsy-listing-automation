@@ -4,8 +4,8 @@ import type { SaveStatus } from "../../components/ui/SaveState";
 import { type Clock, WRITTEN, WriteLoop } from "../../hooks/writeLoop";
 import { Listeners } from "../../hooks/listeners";
 import { uid } from "../core/model";
-import { group, paste, ungroup, withGroups } from "../core/ops";
-import type { Layer } from "../core/types";
+import { detach, group, paste, reorder, ungroup, withGroups } from "../core/ops";
+import type { Component, Context, Layer, Value } from "../core/types";
 
 /** Where an image's layer file is read from and saved to. */
 export interface LayerTransport {
@@ -14,10 +14,14 @@ export interface LayerTransport {
   load(): Promise<LayerFile>;
 }
 
+/** The dock's tools (interactions.md, *Canvas*): V, T, I, S, R, L. */
+export type Tool = "select" | "text" | "image" | "sticker" | "shape" | "component";
+
 export interface EditorState {
   /** Bottom first, as the file stores them. */
   layers: Layer[];
   selection: string[];
+  tool: Tool;
   status: SaveStatus;
   canUndo: boolean;
   canRedo: boolean;
@@ -28,6 +32,8 @@ const SAVED: SaveStatus = { kind: "saved" };
 const CONFLICT =
   "This image's layers changed somewhere else since the editor opened them. Your edits are kept here.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const without = <T extends object>(object: T, key: string): T =>
+  Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
 /**
  * One open image editor: its layers, the selection, undo and redo while it is open, and the
@@ -41,6 +47,8 @@ export class LayerEditor {
   private past: Layer[][] = [];
   private future: Layer[][] = [];
   private clipboard: Layer[] = [];
+  /** The field the last edit typed into: the next edit to it joins the same undo step. */
+  private merging: string | null = null;
   private version: string;
   private conflicted = false;
   private readonly listeners = new Listeners();
@@ -53,7 +61,13 @@ export class LayerEditor {
     private readonly newId: (prefix?: string) => string = uid,
   ) {
     this.version = file.version;
-    this.state = { layers: file.layers, selection: [], status: SAVED, ...this.history() };
+    this.state = {
+      layers: file.layers,
+      selection: [],
+      tool: "select",
+      status: SAVED,
+      ...this.history(),
+    };
     this.loop = new WriteLoop<Layer[]>({
       send: (layers) => this.send(layers),
       merge: (_older, newer) => newer,
@@ -71,12 +85,76 @@ export class LayerEditor {
     if (!same(selection, this.state.selection)) this.show({ selection });
   };
 
-  /** Sets attributes on layers by id, as one undoable edit. */
-  change = (changes: Record<string, Partial<Layer>>) => {
+  setTool = (tool: Tool) => {
+    if (tool !== this.state.tool) this.show({ tool });
+  };
+
+  /** Sets attributes on layers by id, as one undoable edit; edits with the same `merge` key in a
+   * row (typing in one field) are one step, as the prototype's store merges them (P5). */
+  change = (changes: Record<string, Partial<Layer>>, { merge }: { merge?: string } = {}) => {
     this.commit(
       this.state.layers.map((layer) =>
         changes[layer.id] ? ({ ...layer, ...changes[layer.id] } as Layer) : layer,
       ),
+      this.state.selection,
+      merge,
+    );
+  };
+
+  /** Hidden layers aren't drawn (spec); shown is the default, so it's left out of the file. */
+  setVisible = (ids: string[], visible: boolean) => {
+    const picked = new Set(ids);
+    this.commit(
+      this.state.layers.map((layer) => {
+        if (!picked.has(layer.id)) return layer;
+        const rest = without(layer, "visible");
+        return (visible ? rest : { ...rest, visible: false }) as Layer;
+      }),
+    );
+  };
+
+  /** A component copy's value for one variable; `undefined` goes back to the default. */
+  setValue = (id: string, name: string, value: Value, { merge }: { merge?: string } = {}) => {
+    this.commit(
+      this.state.layers.map((layer) => {
+        if (layer.id !== id || layer.type !== "component") return layer;
+        const values = without(layer.values ?? {}, name);
+        return { ...layer, values: value === undefined ? values : { ...values, [name]: value } };
+      }),
+      this.state.selection,
+      merge,
+    );
+  };
+
+  /** New layers on top, selected; the tool that placed them goes back to select. */
+  add = (layers: Layer[]) => {
+    this.commit(
+      [...this.state.layers, ...layers],
+      layers.map((l) => l.id),
+    );
+    this.setTool("select");
+  };
+
+  /** A copy's parts in its place, grouped and selected; they stop following the component. */
+  detach = (id: string, component: Component, context: Context) => {
+    const before = new Set(this.state.layers.map((l) => l.id));
+    const layers = detach(this.state.layers, id, component, context, this.newId);
+    this.commit(
+      layers,
+      layers.filter((l) => !before.has(l.id)).map((l) => l.id),
+    );
+  };
+
+  reorder = (direction: "front" | "back" | "forward" | "backward") => {
+    this.commit(reorder(this.state.layers, this.state.selection, direction));
+  };
+
+  /** Deletes layers by id (the layers list's menu), whatever is selected. */
+  removeLayers = (ids: string[]) => {
+    const gone = new Set(ids);
+    this.commit(
+      this.state.layers.filter((l) => !gone.has(l.id)),
+      this.state.selection.filter((id) => !gone.has(id)),
     );
   };
 
@@ -162,18 +240,21 @@ export class LayerEditor {
     return this.state.layers.filter((l) => ids.has(l.id));
   }
 
-  private commit(layers: Layer[], selection = this.state.selection) {
+  private commit(layers: Layer[], selection = this.state.selection, merge?: string) {
     if (same(layers, this.state.layers)) {
       this.select(selection);
       return;
     }
-    this.past.push(this.state.layers);
+    const joins = merge !== undefined && merge === this.merging && this.past.length > 0;
+    this.merging = merge ?? null;
+    if (!joins) this.past.push(this.state.layers);
     this.future = [];
     this.show({ layers, selection });
     this.save();
   }
 
   private travel(from: Layer[][], to: Layer[][]) {
+    this.merging = null;
     const layers = from.pop();
     if (layers === undefined) return;
     to.push(this.state.layers);

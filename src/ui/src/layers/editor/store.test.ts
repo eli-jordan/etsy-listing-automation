@@ -4,7 +4,7 @@ import type { LayerFile } from "../../api/layers";
 import { AUTOSAVE_DEBOUNCE_MS } from "../../hooks/writeLoop";
 import { deferred, type Deferred } from "../../test/helpers";
 import { ManualClock, turns } from "../../test/manualClock";
-import type { Layer } from "../core/types";
+import type { Component, Layer } from "../core/types";
 import { LayerEditor, type LayerTransport } from "./store";
 
 const text = (id: string, extra: Partial<Layer> = {}): Layer =>
@@ -130,6 +130,99 @@ describe("editing", () => {
     editor.change({ t1: { x: 100 } });
 
     expect(state().canUndo).toBe(false);
+  });
+});
+
+describe("the side panel's and the add tools' edits", () => {
+  const BADGE: Component = {
+    id: "round-badge",
+    name: "Round badge",
+    size: [100, 100],
+    variables: [{ name: "top", label: "Top line", kind: "text", default: "Made for" }],
+    elements: [
+      { id: "disc", type: "shape", shape: "ellipse", x: 50, y: 50, width: 100, height: 100 },
+      { id: "top", type: "text", text: "{var.top}", x: 50, y: 50 },
+    ],
+  };
+
+  it("hides and shows layers as one undoable edit each", () => {
+    const { editor, state } = harness();
+
+    editor.setVisible(["inst_1", "t1"], false);
+    expect(state().layers.map((l) => l.visible)).toEqual([false, false]);
+
+    editor.setVisible(["t1"], true);
+    expect(state().layers[1]?.visible).toBeUndefined();
+    editor.undo();
+    expect(state().layers[1]?.visible).toBe(false);
+  });
+
+  it("deletes layers by id from the list's menu, and drops them from the selection", () => {
+    const { editor, state, ids } = harness();
+    editor.select(["inst_1", "t1"]);
+
+    editor.removeLayers(["t1"]);
+
+    expect(ids()).toEqual(["inst_1"]);
+    expect(state().selection).toEqual(["inst_1"]);
+  });
+
+  it("adds a layer on top, selects it and goes back to the select tool", () => {
+    const { editor, state, ids } = harness();
+    editor.setTool("text");
+    expect(state().tool).toBe("text");
+
+    editor.add([text("t2")]);
+
+    expect(ids()).toEqual(["inst_1", "t1", "t2"]);
+    expect(state().selection).toEqual(["t2"]);
+    expect(state().tool).toBe("select");
+  });
+
+  it("sets a copy's value and resets it to the component's default", () => {
+    const { editor, state } = harness();
+
+    editor.setValue("inst_1", "top", "Royal pet");
+    expect(state().layers[0]).toMatchObject({ values: { top: "Royal pet" } });
+
+    editor.setValue("inst_1", "top", undefined);
+    expect(state().layers[0]).toMatchObject({ values: {} });
+  });
+
+  it("merges a run of typing in one field into one undo step", () => {
+    const { editor, state } = harness();
+
+    editor.change({ t1: { text: "H" } }, { merge: "t1.text" });
+    editor.change({ t1: { text: "Hi" } }, { merge: "t1.text" });
+    editor.change({ t1: { x: 5 } });
+    editor.undo();
+    expect(state().layers[1]).toMatchObject({ text: "Hi", x: 100 });
+
+    editor.undo();
+    expect(state().layers[1]).toMatchObject({ text: "t1" });
+  });
+
+  it("detaches a copy into its parts, grouped, and selects them", () => {
+    const { editor, state } = harness();
+
+    editor.detach("inst_1", BADGE, {});
+
+    const parts = state().layers.slice(0, 2);
+    expect(parts.map((p) => p.type)).toEqual(["shape", "text"]);
+    expect(parts.map((p) => p.groupId)).toEqual(["group_new1", "group_new1"]);
+    expect(parts[1]).toMatchObject({ text: "Made for" });
+    expect(state().selection).toEqual(parts.map((p) => p.id));
+  });
+
+  it("brings the selection forward and sends it backward", () => {
+    const { editor, ids } = harness();
+    editor.select(["inst_1"]);
+
+    editor.reorder("forward");
+    expect(ids()).toEqual(["t1", "inst_1"]);
+
+    editor.reorder("backward");
+    expect(ids()).toEqual(["inst_1", "t1"]);
   });
 });
 
