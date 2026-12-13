@@ -26,6 +26,25 @@ def short_title(title: str) -> str:
     return title.split(",")[0].strip()
 
 
+# Comfort Colors 1717 swatches, approximate. The real app has no hex per colour yet; the prototype
+# needs one for {listing.image.colour_hex}.
+HEX = {
+    "bay": "#b9c3a8", "berry": "#7c2a4a", "black": "#1f1f22", "blossom": "#f2c9d4", "blue-jean": "#5b6f8a",
+    "blue-spruce": "#3e5a55", "brick": "#8e3b34", "butter": "#f3e3a3", "chalky-mint": "#a8dccb",
+    "chambray": "#c4d4e4", "chili": "#a3302c", "crimson": "#9a2333", "crunchberry": "#e0629a",
+    "espresso": "#4a3a30", "flo-blue": "#5b7fc7", "graphite": "#4b4b4f", "grey": "#9a9a98",
+    "island-reef": "#8fd3c0", "ivory": "#f1ead8", "lagoon-blue": "#8ccfe0", "light-green": "#7f9a6e",
+    "moss": "#5f6b45", "mustard": "#e2a83c", "navy": "#273449", "neon-pink": "#f25ca2",
+    "orchid": "#c9b3d9", "pepper": "#55524f", "red": "#b3282d", "sapphire": "#2f8bbf",
+    "violet": "#9b8cc4", "watermelon": "#e8606a", "white": "#f7f6f2", "yam": "#c46a2c",
+}
+
+
+def tones(workspace: Path, profile: str) -> dict:
+    doc = yaml.safe_load((workspace / "garment-profiles" / f"{profile}.yaml").read_text(encoding="utf-8"))
+    return doc.get("colors") or {}
+
+
 def pretty(colour: str) -> str:
     return colour.replace("-", " ").title()
 
@@ -54,25 +73,35 @@ def main() -> None:
         out = OUT / name
         out.mkdir(exist_ok=True)
         title = doc["etsy"]["title"]
+        tone_of = tones(WORKSPACE, doc.get("garment_profile", "comfort-colors-1717"))
+        raw = {k: v for k, v in doc.items() if k not in ("media", "template_positions")}
         entry = {
             "name": name,
             "title": title,
             "shortTitle": short_title(title),
+            "lead": ((doc["etsy"].get("description") or {}).get("lead")) or "",
+            "section": doc["etsy"].get("section") or "",
             "kind": doc.get("kind", "stock"),
             "design": None,
+            "designs": {},
+            "raw": json.loads(json.dumps(raw, default=str)),
             "questions": [],
             "samples": [],
             "images": [],
         }
-        design = WORKSPACE / "designs" / f"{name}.png"
-        if design.exists():
-            im = Image.open(design).convert("RGBA")
+        # The design map as the real app keeps it: default, on-light/on-dark, or a colour's own key.
+        for key, ref in (doc.get("design") or {}).items():
+            if not ref or not (WORKSPACE / ref).exists():
+                continue
+            im = Image.open(WORKSPACE / ref).convert("RGBA")
             im.thumbnail((1400, 1400))
-            im.save(out / "design.png", optimize=True)
-            entry["design"] = f"fixture/{name}/design.png"
+            file = "design.png" if key == "default" else f"design-{key}.png"
+            im.save(out / file, optimize=True)
+            entry["designs"][key] = f"fixture/{name}/{file}"
+        entry["design"] = entry["designs"].get("default")
         custom = doc.get("custom") or {}
         entry["questions"] = [
-            {"id": q["id"], "type": q["type"], "label": q["label"]} for q in custom.get("questions", [])
+            {"id": q["id"], "type": q["type"], "label": q["label"], "fills": q.get("fills") or q["id"]} for q in custom.get("questions", [])
         ]
         for sample_dir in sorted((folder / "samples").glob("s*")) if (folder / "samples").exists() else []:
             meta = json.loads((sample_dir / "sample.json").read_text(encoding="utf-8"))
@@ -104,6 +133,8 @@ def main() -> None:
                     "template": media["template"],
                     "colour": media["colour"],
                     "colourName": pretty(media["colour"]),
+                    "colourHex": HEX.get(media["colour"]),
+                    "tone": tone_of.get(media["colour"]),
                     "sample": media.get("sample"),
                     "src": f"fixture/{name}/{file}",
                 }
@@ -112,7 +143,7 @@ def main() -> None:
                 break
         listings.append(entry)
         print(name, len(entry["images"]), "images", len(entry["samples"]), "samples")
-    (OUT / "listings.json").write_text(json.dumps(listings, indent=1), encoding="utf-8")
+    (OUT / "listings.json").write_bytes(json.dumps(listings, indent=1).encode("utf-8"))
 
 
 main()

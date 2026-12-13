@@ -63,11 +63,13 @@ export function NumberField({ value, onChange, unit = "", format }) {
       <input
         value={shown}
         onFocus={(e) => e.target.select()}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          if (draft !== null && draft.trim() !== "" && !Number.isNaN(Number(draft))) onChange(Number(draft));
-          setDraft(null);
+        onChange={(e) => {
+          const v = e.target.value;
+          setDraft(v);
+          // Commit as you type: a click on the canvas never blurs this input.
+          if (v.trim() !== "" && !Number.isNaN(Number(v))) onChange(Number(v));
         }}
+        onBlur={() => setDraft(null)}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.target.blur();
           if (e.key === "Escape") {

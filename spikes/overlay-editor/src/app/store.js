@@ -1,9 +1,10 @@
 // SPIKE, throwaway. One store: the document (presets, images, the preset being edited) with an undo
 // history, plus UI state that isn't undone.
 import { useSyncExternalStore } from "react";
-import { SEED_IMAGES, SEED_PRESETS } from "../core/seeds.js";
+import { migrateDoc, seedDoc } from "../core/migrate.js";
 
-const STORAGE = "overlay-spike-v3";
+const STORAGE = "overlay-spike-v4";
+const OLD_STORAGE = "overlay-spike-v3";
 const listeners = new Set();
 let state = null;
 
@@ -18,18 +19,24 @@ export function useStore(selector) {
   return useSyncExternalStore(subscribe, () => selector(state));
 }
 
-export function init(listings) {
-  let doc = null;
+const readJson = (k) => {
   try {
-    doc = JSON.parse(localStorage.getItem(STORAGE));
+    return JSON.parse(localStorage.getItem(k));
   } catch {
-    doc = null;
+    return null;
   }
-  doc ??= { presets: structuredClone(SEED_PRESETS), images: structuredClone(SEED_IMAGES), draft: null };
+};
+
+/** `saved` is cache/project.json. The newest copy wins: this browser's, then the old-model copy
+ *  (converted), then the project file, then the seeds. */
+export function init(listings, saved = null) {
+  const found = readJson(STORAGE) ?? readJson(OLD_STORAGE) ?? (saved?.presets ? saved : null);
+  const doc = found ? migrateDoc(found, listings) : seedDoc();
+  doc.fields ??= {};
   doc.draft = null;
-  const saved = localStorage.getItem(`${STORAGE}:at`) ?? "";
-  const first = listings.find((l) => l.images.some((i) => i.key === saved)) ?? listings[0];
-  const imageKey = first.images.some((i) => i.key === saved) ? saved : first.images[0].key;
+  const at = localStorage.getItem(`${STORAGE}:at`) ?? localStorage.getItem(`${OLD_STORAGE}:at`) ?? "";
+  const first = listings.find((l) => l.images.some((i) => i.key === at)) ?? listings[0];
+  const imageKey = first.images.some((i) => i.key === at) ? at : first.images[0].key;
   state = {
     listings,
     doc,
@@ -108,14 +115,15 @@ let timer = null;
 function persist() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const { presets, images } = state.doc;
-    localStorage.setItem(STORAGE, JSON.stringify({ presets, images }));
-    fetch("/api/project", { method: "POST", body: JSON.stringify({ presets, images, listings: state.listings }) }).catch(() => {});
+    const { version, presets, images, fields } = state.doc;
+    localStorage.setItem(STORAGE, JSON.stringify({ version, presets, images, fields }));
+    fetch("/api/project", { method: "POST", body: JSON.stringify({ version, presets, images, fields, listings: state.listings }) }).catch(() => {});
   }, 400);
 }
 
 export function resetAll() {
   localStorage.removeItem(STORAGE);
+  localStorage.removeItem(OLD_STORAGE);
   location.reload();
 }
 
@@ -130,9 +138,15 @@ export function imageByKey(s, key) {
   return null;
 }
 export const inPreset = (s) => s.ui.mode === "preset" && !!s.doc.draft;
-/** The listing and gallery image whose data fills variables right now. */
-export const ctxOf = (s) => imageByKey(s, inPreset(s) ? s.ui.previewKey ?? s.ui.imageKey : s.ui.imageKey);
-export const nodesOf = (s) => (inPreset(s) ? s.doc.draft.elements : s.doc.images[s.ui.imageKey]?.elements ?? []);
+/** The listing, gallery image and listing fields whose data fills references right now. */
+export function ctxOf(s, key = inPreset(s) ? s.ui.previewKey ?? s.ui.imageKey : s.ui.imageKey) {
+  const hit = imageByKey(s, key);
+  return hit && { ...hit, fields: s.doc.fields?.[hit.listing.name] ?? EMPTY };
+}
+// One shared empty list, so store selectors return a stable value.
+const EMPTY = Object.freeze([]);
+export const fieldsOf = (s, listingName = s.ui.listing) => s.doc.fields?.[listingName] ?? EMPTY;
+export const nodesOf = (s) => (inPreset(s) ? s.doc.draft.elements : s.doc.images[s.ui.imageKey]?.elements ?? EMPTY);
 export const presetsOf = (s) => (inPreset(s) ? s.doc.presets.map((p) => (p.id === s.doc.draft.id ? s.doc.draft : p)) : s.doc.presets);
 
 /** The node list a document change should edit (the draft preset's, or the current image's). */

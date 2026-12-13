@@ -2,12 +2,16 @@
 // the Node renderer. Nothing here knows about React or Konva.
 //
 // An image holds a list of top-level nodes, bottom first. A node is either an element
-//   { id, type: "text" | "image" | "shape" | "art", x, y, rotation, scaleX, scaleY, opacity, visible, ...props, bind? }
+//   { id, type: "text" | "image" | "shape" | "art", x, y, rotation, scaleX, scaleY, opacity, visible, ...props }
 // (x, y is the element's centre) or a linked preset instance
-//   { id, type: "instance", preset, x, y, rotation, scale, values: { variable: value } }.
+//   { id, type: "instance", preset, x, y, rotation, scale, values: { variable: expression } }.
 // A preset is { id, name, category, width, height, elements, variables }. Its elements use the same
-// shape as above, in the preset's own frame (0..width, 0..height). `bind` maps an element property to
-// a variable; text also takes {{variable}} tokens.
+// shape as above, in the preset's own frame (0..width, 0..height).
+//
+// Every attribute in ATTRS holds a literal or exactly one reference, e.g. rotation: "{var.tilt}";
+// `text` is a template with inline references (see refs.js). A variable is
+// { name, label, kind, default } and a listing field { name, label, kind, value }; defaults, values
+// and instance values are literals or expressions of the variable's kind.
 
 export const SIZE = 2048;
 
@@ -15,90 +19,84 @@ let counter = 0;
 export const uid = (prefix = "el") =>
   `${prefix}_${Date.now().toString(36).slice(-4)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+/** Variable and field kinds: the reference types. */
 export const KINDS = {
   text: { label: "Text" },
   number: { label: "Number" },
   colour: { label: "Colour" },
-  visible: { label: "Show / hide" },
   image: { label: "Image" },
-  "sample-image": { label: "Sample image" },
+  visible: { label: "Show / hide" },
 };
 
-/** The properties a preset author can bind to a variable, per element type. */
-export const BINDABLE = {
+export const KIND_DEFAULTS = { text: "", number: 0, colour: "#1f1d1a", image: null, visible: true };
+
+export const SHAPES = [
+  { value: "rect", label: "Rectangle" },
+  { value: "ellipse", label: "Ellipse" },
+  { value: "line", label: "Line" },
+  { value: "triangle", label: "Triangle" },
+  { value: "star", label: "Star" },
+];
+
+// One attribute: { key, label, kind, control, section, default, factor?, unit?, min?, max?, step?,
+// options?, when?(resolvedEl) }. `factor` scales what the panel shows (and a bound variable holds)
+// to what the element stores: opacity 80 % is stored as 0.8.
+const n = (key, label, extra = {}) => ({ key, label, kind: "number", control: "slider", default: 0, ...extra });
+const LAYOUT = (size) => [
+  n("x", "X", { control: "number", section: "Layout", unit: "px" }),
+  n("y", "Y", { control: "number", section: "Layout", unit: "px" }),
+  ...size,
+  n("rotation", "Rotation", { section: "Layout", min: -180, max: 180, unit: "°" }),
+  n("scaleX", "Scale ↔", { control: "number", section: "Layout", factor: 100, unit: "%", default: 1 }),
+  n("scaleY", "Scale ↕", { control: "number", section: "Layout", factor: 100, unit: "%", default: 1 }),
+];
+const BOX = [n("width", "Width", { control: "number", section: "Layout", unit: "px", default: 100 }), n("height", "Height", { control: "number", section: "Layout", unit: "px", default: 100 })];
+const EFFECTS = [
+  n("opacity", "Opacity", { section: "Effects", min: 0, max: 100, factor: 100, unit: "%", default: 1 }),
+  n("shadow", "Shadow", { section: "Effects", min: 0, max: 100, factor: 100, unit: "%" }),
+  { key: "visible", label: "Visible", kind: "visible", control: "toggle", section: "Effects", default: true },
+];
+const isRect = (el) => el.shape === "rect";
+
+export const ATTRS = {
   text: [
-    { key: "text", label: "Text", kind: "text" },
-    { key: "fill", label: "Colour", kind: "colour" },
-    { key: "fontSize", label: "Size", kind: "number" },
-    { key: "visible", label: "Visible", kind: "visible" },
+    { key: "text", label: "Content", kind: "text", control: "template", section: "Text", default: "" },
+    { key: "fontFamily", label: "Font", kind: "text", control: "font", section: "Text", default: "Montserrat" },
+    { key: "fontWeight", label: "Weight", kind: "number", control: "segmented", section: "Text", default: 400, options: [{ value: 400, label: "Regular" }, { value: 700, label: "Bold" }] },
+    n("fontSize", "Size", { control: "number", section: "Text", unit: "px", default: 100, min: 1 }),
+    { key: "fill", label: "Colour", kind: "colour", control: "colour", section: "Text", default: "#1f1d1a" },
+    { key: "align", label: "Align", kind: "text", control: "segmented", section: "Text", default: "center", options: [{ value: "left", icon: "alignLeft", label: "Left" }, { value: "center", icon: "alignCenter", label: "Centre" }, { value: "right", icon: "alignRight", label: "Right" }] },
+    n("arc", "Curve", { section: "Style", min: -300, max: 300, step: 5, unit: "°" }),
+    n("letterSpacing", "Spacing", { section: "Style", min: -10, max: 40, step: 0.5 }),
+    n("lineHeight", "Line height", { section: "Style", min: 0.7, max: 2.2, step: 0.05, default: 1.15 }),
+    n("outline", "Outline", { section: "Style", min: 0, max: 100, factor: 100, unit: "%" }),
+    { key: "outlineColour", label: "Outline colour", kind: "colour", control: "colour", section: "Style", default: "#ffffff", when: (el) => (el.outline ?? 0) > 0 },
+    ...LAYOUT([n("width", "Wrap width", { control: "number", section: "Layout", unit: "px", default: 900 })]),
+    ...EFFECTS,
   ],
   image: [
-    { key: "src", label: "Picture", kind: "image" },
-    { key: "visible", label: "Visible", kind: "visible" },
+    { key: "src", label: "Picture", kind: "image", control: "image", section: "Picture", default: null },
+    { key: "fit", label: "Fit", kind: "text", control: "segmented", section: "Framing", default: "cover", options: [{ value: "cover", label: "Fill" }, { value: "contain", label: "Whole" }] },
+    n("focusX", "Focus ↔", { section: "Framing", min: 0, max: 100, factor: 100, unit: "%", default: 0.5, when: (el) => (el.fit ?? "cover") === "cover" }),
+    n("focusY", "Focus ↕", { section: "Framing", min: 0, max: 100, factor: 100, unit: "%", default: 0.5, when: (el) => (el.fit ?? "cover") === "cover" }),
+    n("cornerRadius", "Corners", { section: "Framing", min: 0, max: 400 }),
+    ...LAYOUT(BOX),
+    ...EFFECTS,
   ],
   shape: [
-    { key: "fill", label: "Fill", kind: "colour" },
-    { key: "stroke", label: "Outline", kind: "colour" },
-    { key: "visible", label: "Visible", kind: "visible" },
+    { key: "shape", label: "Kind", kind: "text", control: "shape", section: "Shape", default: "rect", options: SHAPES },
+    { key: "fill", label: "Fill", kind: "colour", control: "colour", section: "Shape", default: "#f4c542", when: (el) => el.shape !== "line" },
+    { key: "stroke", label: "Stroke", kind: "colour", control: "colour", section: "Shape", default: "#ffffff" },
+    n("strokeWidth", "Stroke width", { section: "Shape", min: 0, max: 60 }),
+    n("cornerRadius", "Corners", { section: "Shape", min: 0, max: 400, when: isRect }),
+    ...LAYOUT(BOX),
+    ...EFFECTS,
   ],
-  art: [
-    { key: "src", label: "Sticker", kind: "image" },
-    { key: "visible", label: "Visible", kind: "visible" },
-  ],
+  art: [{ key: "src", label: "Sticker", kind: "image", control: "sticker", section: "Sticker", default: null }, ...LAYOUT(BOX), ...EFFECTS],
 };
 
-/** Listing data a variable's default can come from. */
-export function sourceOptions(kind, listing) {
-  if (kind === "text") {
-    const answers = (listing?.questions ?? [])
-      .filter((q) => q.type === "text")
-      .map((q) => ({ value: `sample.answer:${q.id}`, label: `Sample's ${q.label}` }));
-    return [
-      { value: "listing.shortTitle", label: "Listing name" },
-      { value: "listing.title", label: "Listing title (full)" },
-      { value: "entry.colourName", label: "Shirt colour" },
-      { value: "sample.label", label: "Sample name" },
-      ...answers,
-    ];
-  }
-  if (kind === "image" || kind === "sample-image") {
-    const sample = [
-      { value: "sample.photo", label: "Sample's photo" },
-      { value: "sample.proof", label: "Sample's design (proof)" },
-    ];
-    return kind === "sample-image" ? sample : [...sample, { value: "listing.design", label: "Listing design" }];
-  }
-  return [];
-}
-
-export function sourceLabel(source, listing) {
-  if (!source) return null;
-  const all = [...sourceOptions("text", listing), ...sourceOptions("image", listing)];
-  return all.find((o) => o.value === source)?.label ?? (source.startsWith("sample.answer:") ? "Sample's answer" : source);
-}
-
-/** ctx = { listing, image } from the fixture. */
-export function sampleOf(ctx) {
-  const samples = ctx?.listing?.samples ?? [];
-  return samples.find((s) => s.id === ctx?.image?.sample?.id) ?? samples[0] ?? null;
-}
-
-export function readSource(source, ctx) {
-  if (!source || !ctx) return undefined;
-  const sample = sampleOf(ctx);
-  if (source === "listing.shortTitle") return ctx.listing.shortTitle;
-  if (source === "listing.title") return ctx.listing.title;
-  if (source === "listing.design") return ctx.listing.design ?? undefined;
-  if (source === "entry.colourName") return ctx.image?.colourName;
-  if (source === "sample.label") return sample?.label;
-  if (source === "sample.photo") return sample?.photo ?? undefined;
-  if (source === "sample.proof") {
-    if (!sample) return undefined;
-    return sample.proofs[ctx.image?.sample?.proof] ?? Object.values(sample.proofs)[0];
-  }
-  if (source.startsWith("sample.answer:")) return sample?.answers[source.slice("sample.answer:".length)];
-  return undefined;
-}
+export const attrsOf = (type) => ATTRS[type] ?? [];
+export const attrOf = (type, key) => attrsOf(type).find((a) => a.key === key);
 
 export const FEATURED_FONTS = [
   "Gochi Hand", "Caveat", "Permanent Marker", "Pacifico", "Shadows Into Light", "Amatic SC", "Lobster",
@@ -143,11 +141,12 @@ export function newArt(src, at) {
   };
 }
 
-export function newShape(shape, at) {
+export function newShape(shape, at, box = null) {
+  const line = shape === "line";
   return {
     id: uid("shape"), type: "shape", shape, x: at.x, y: at.y, rotation: 0, scaleX: 1, scaleY: 1, opacity: 1,
-    visible: true, width: 500, height: shape === "ellipse" ? 500 : 320, fill: "#f4c542", stroke: "#ffffff",
-    strokeWidth: 0, cornerRadius: shape === "rect" ? 24 : 0, shadow: 0,
+    visible: true, width: box?.width ?? (line ? 520 : 500), height: box?.height ?? (line ? 24 : shape === "rect" ? 320 : 500),
+    fill: "#f4c542", stroke: line ? "#1f1d1a" : "#ffffff", strokeWidth: line ? 14 : 0, cornerRadius: shape === "rect" ? 24 : 0, shadow: 0,
   };
 }
 

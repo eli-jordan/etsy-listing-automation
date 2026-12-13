@@ -6,7 +6,7 @@ import { resolveNodes } from "./resolve.js";
 export function ctxFor(project, key) {
   for (const listing of project.listings) {
     const image = listing.images.find((i) => i.key === key);
-    if (image) return { listing, image };
+    if (image) return { listing, image, fields: project.fields?.[listing.name] ?? [] };
   }
   return null;
 }

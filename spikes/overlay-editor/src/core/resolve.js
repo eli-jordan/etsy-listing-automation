@@ -1,65 +1,63 @@
-// SPIKE, throwaway. Variables and presets to concrete elements: the one expansion step. The editor,
-// the browser renderer and the Node renderer all call `resolveNodes`, so a filled preset can't come
-// out differently in two places.
-import { readSource } from "./model.js";
+// SPIKE, throwaway. References and presets to concrete elements: the one expansion step. The
+// editor, the browser renderer and the Node renderer all call `resolveNodes` before `describe`, so a
+// filled preset can't come out differently in two places.
+import { attrsOf } from "./model.js";
+import { envFor, escapeLit, evaluate, isRef, parse } from "./refs.js";
 
-const TOKEN = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
-
-export const tokensIn = (text) => [...String(text ?? "").matchAll(TOKEN)].map((m) => m[1]);
-
-export function fillTokens(text, values) {
-  return String(text ?? "").replace(TOKEN, (_, name) => {
-    const v = values[name];
-    return v === undefined || v === null ? "" : String(v);
+/** A preset's variables as the evaluator sees them: what each holds on this instance, and where it was written. */
+export function varsFor(preset, values = null) {
+  return preset.variables.map((v) => {
+    const own = values && Object.hasOwn(values, v.name);
+    return { ...v, expr: own ? values[v.name] : v.default, where: own ? "instance" : "default" };
   });
 }
 
-/** Each variable's value and where it came from: "override" (typed for this image), "listing" or "default". */
-export function variableState(preset, overrides, ctx) {
-  const out = {};
-  for (const v of preset.variables) {
-    const fromListing = readSource(v.source, ctx);
-    if (overrides && Object.hasOwn(overrides, v.name)) out[v.name] = { value: overrides[v.name], from: "override", listing: fromListing };
-    else if (fromListing !== undefined && fromListing !== null && fromListing !== "") out[v.name] = { value: fromListing, from: "listing", listing: fromListing };
-    else out[v.name] = { value: v.default ?? (v.kind === "visible" ? true : null), from: "default", listing: fromListing };
-  }
-  return out;
+/** One variable's current value: { value, issues, own } (own: the instance sets it). */
+export function variableValue(preset, values, name, ctx) {
+  const vars = varsFor(preset, values);
+  const v = vars.find((x) => x.name === name);
+  const r = evaluate(v.expr, v.kind, { ...envFor(ctx, { where: v.where, vars: [] }) });
+  return { ...r, own: v.where === "instance" };
 }
 
-export function variableValues(preset, overrides, ctx) {
-  return Object.fromEntries(Object.entries(variableState(preset, overrides, ctx)).map(([k, s]) => [k, s.value]));
-}
-
-function coerce(prop, value) {
-  if (prop === "visible") return value !== false && value !== "false";
-  if (prop === "fontSize") return Number(value) || 1;
-  return value;
-}
-
-/** One element with its bindings and tokens filled in. */
-export function fillElement(el, values) {
+/** One element with every reference filled in. Missing values fall back to nothing (images,
+ *  colours) or the attribute's default. */
+export function resolveElement(el, env, issues = [], where = {}) {
   const out = { ...el };
-  for (const [prop, name] of Object.entries(el.bind ?? {})) {
-    if (values[name] !== undefined && values[name] !== null) out[prop] = coerce(prop, values[name]);
-    else if (prop === "src") out.src = null;
+  for (const a of attrsOf(el.type)) {
+    const raw = el[a.key];
+    if (a.key === "text") {
+      const r = evaluate(raw ?? "", "text", env);
+      out.text = r.value;
+      issues.push(...r.issues.map((i) => ({ ...i, ...where, attr: a.key })));
+      continue;
+    }
+    if (!isRef(raw)) continue;
+    const r = evaluate(raw, a.kind, env);
+    issues.push(...r.issues.map((i) => ({ ...i, ...where, attr: a.key })));
+    let v = r.value;
+    if (v === undefined) v = a.kind === "image" ? null : a.kind === "colour" ? "rgba(0,0,0,0)" : a.default;
+    else if (a.factor) v /= a.factor;
+    if (a.options && !a.options.some((o) => o.value === v)) v = a.default;
+    out[a.key] = v;
   }
-  if (out.type === "text") out.text = fillTokens(out.text, values);
-  delete out.bind;
   return out;
 }
 
 /**
  * Top-level nodes to concrete ones. An instance becomes
  * { type: "group", id, x, y, rotation, scale, width, height, children } with its children filled.
- * `previewValues` (optional) fills bound elements outside instances, for the preset editor.
+ * ctx = { listing, image, fields }. `draft` (the preset editor): the nodes are that preset's own
+ * elements, filled with its defaults. `issues` collects missing values and broken references.
  */
-export function resolveNodes(nodes, presets, ctx, previewValues = null) {
+export function resolveNodes(nodes, presets, ctx, { draft = null, issues = [] } = {}) {
   const byId = new Map(presets.map((p) => [p.id, p]));
+  const free = draft ? envFor(ctx, { where: "preset", vars: varsFor(draft) }) : envFor(ctx, { where: "free" });
   return nodes.flatMap((node) => {
-    if (node.type !== "instance") return [previewValues ? fillElement(node, previewValues) : node];
+    if (node.type !== "instance") return [resolveElement(node, free, issues, { node: node.id })];
     const preset = byId.get(node.preset);
     if (!preset) return [];
-    const values = variableValues(preset, node.values, ctx);
+    const env = envFor(ctx, { where: "preset", vars: varsFor(preset, node.values) });
     return [
       {
         type: "group",
@@ -71,43 +69,56 @@ export function resolveNodes(nodes, presets, ctx, previewValues = null) {
         scale: node.scale ?? 1,
         width: preset.width,
         height: preset.height,
-        children: preset.elements.map((child) => ({ ...fillElement(child, values), id: `${node.id}/${child.id}` })),
+        children: preset.elements.map((child) => ({ ...resolveElement(child, env, issues, { node: node.id, child: child.id }), id: `${node.id}/${child.id}` })),
       },
     ];
   });
 }
 
-/** Unlink an instance: its children as plain top-level elements, placed where they were drawn. */
+/** Distinct problems on one image (or the draft preset): [{ level, message, … }], errors first. */
+export function issuesFor(nodes, presets, ctx, opts = {}) {
+  const issues = [];
+  resolveNodes(nodes, presets, ctx, { ...opts, issues });
+  const seen = new Map();
+  for (const i of issues) if (!seen.has(i.message)) seen.set(i.message, i);
+  return [...seen.values()].sort((a, b) => (a.level === b.level ? 0 : a.level === "error" ? -1 : 1));
+}
+
+/** Unlink an instance: its children as plain top-level elements with the values they show now. */
 export function detachInstance(node, preset, ctx, newId) {
-  const values = variableValues(preset, node.values, ctx);
+  const env = envFor(ctx, { where: "preset", vars: varsFor(preset, node.values) });
   const s = node.scale ?? 1;
   const r = ((node.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.cos(r);
   const sin = Math.sin(r);
   return preset.elements.map((child) => {
-    const filled = fillElement(child, values);
-    const lx = (child.x - preset.width / 2) * s;
-    const ly = (child.y - preset.height / 2) * s;
+    const filled = resolveElement(child, env);
+    if (filled.type === "text") filled.text = escapeLit(filled.text);
+    const lx = (filled.x - preset.width / 2) * s;
+    const ly = (filled.y - preset.height / 2) * s;
     return {
       ...filled,
       id: newId(child.type),
       x: node.x + lx * cos - ly * sin,
       y: node.y + lx * sin + ly * cos,
-      rotation: (child.rotation ?? 0) + (node.rotation ?? 0),
-      scaleX: (child.scaleX ?? 1) * s,
-      scaleY: (child.scaleY ?? 1) * s,
+      rotation: (filled.rotation ?? 0) + (node.rotation ?? 0),
+      scaleX: (filled.scaleX ?? 1) * s,
+      scaleY: (filled.scaleY ?? 1) * s,
     };
   });
 }
 
-/** For in-place editing of a text in a linked instance: if the text is "fixed{{v}}fixed" and the
- *  edited string keeps the fixed parts, return { name, value }; otherwise null. */
+/** For in-place editing of a text in a linked instance: if the template is "fixed{var.v}fixed" and the
+ *  edited string keeps the fixed parts, return { name, value } (value as a literal); otherwise null. */
 export function tokenEdit(template, edited) {
-  const names = tokensIn(template);
-  if (names.length !== 1) return null;
-  const [before, after] = template.split(/\{\{\s*[A-Za-z0-9_]+\s*\}\}/);
+  const parts = parse(template);
+  const refs = parts.filter((p) => p.ref);
+  if (refs.length !== 1 || !refs[0].ref.startsWith("var.")) return null;
+  const i = parts.indexOf(refs[0]);
+  const before = parts.slice(0, i).map((p) => p.lit).join("");
+  const after = parts.slice(i + 1).map((p) => p.lit).join("");
   if (!edited.startsWith(before) || !edited.endsWith(after) || edited.length < before.length + after.length) return null;
-  return { name: names[0], value: edited.slice(before.length, edited.length - after.length) };
+  return { name: refs[0].ref.slice(4), value: escapeLit(edited.slice(before.length, edited.length - after.length)) };
 }
 
 /** Every image source and font a resolved scene needs. */

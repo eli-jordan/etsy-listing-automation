@@ -143,6 +143,25 @@ const TYPES = {
     if (el.shape === "ellipse") {
       return { className: "Ellipse", attrs: { ...placement(el), radiusX: el.width / 2, radiusY: el.height / 2, ...paint } };
     }
+    const w = el.width / 2;
+    const h = el.height / 2;
+    if (el.shape === "line") {
+      // A straight stroke across the box; the box's height only gives the handles room.
+      return {
+        className: "Line",
+        attrs: { ...placement(el), points: [-w, 0, w, 0], stroke: el.stroke, strokeWidth: Math.max(1, el.strokeWidth || 1), lineCap: "round", hitStrokeWidth: Math.max(24, el.strokeWidth || 1), ...shadow(el.shadow, el.width / 600) },
+      };
+    }
+    if (el.shape === "triangle") return { className: "Line", attrs: { ...placement(el), points: [0, -h, w, h, -w, h], closed: true, lineJoin: "round", ...paint } };
+    if (el.shape === "star") {
+      const points = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const k = i % 2 ? 0.45 : 1;
+        points.push(Math.round(Math.cos(a) * w * k * 100) / 100, Math.round(Math.sin(a) * h * k * 100) / 100);
+      }
+      return { className: "Line", attrs: { ...placement(el), points, closed: true, lineJoin: "round", ...paint } };
+    }
     return {
       className: "Rect",
       attrs: { ...placement(el), width: el.width, height: el.height, offsetX: el.width / 2, offsetY: el.height / 2, cornerRadius: el.cornerRadius ?? 0, ...paint },

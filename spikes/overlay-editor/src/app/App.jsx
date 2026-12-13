@@ -5,7 +5,8 @@ import Canvas, { canvasApi } from "./Canvas.jsx";
 import { IconButton, Menu, MenuItem } from "./controls.jsx";
 import { Icon } from "./icons.jsx";
 import Panel from "./Panel.jsx";
-import { get, listingOf, nodesOf, redo, setUi, undo, usagesOf, useStore } from "./store.js";
+import { issuesFor } from "../core/resolve.js";
+import { ctxOf, get, listingOf, nodesOf, redo, setUi, undo, usagesOf, useStore } from "./store.js";
 import { presetScene, useThumb } from "./thumbs.js";
 
 const TOOLS = [
@@ -15,6 +16,7 @@ const TOOLS = [
   { id: "text", icon: "text", label: "Text", key: "T" },
   { id: "image", icon: "image", label: "Image", key: "I" },
   { id: "sticker", icon: "sticker", label: "Sticker", key: "S" },
+  { id: "shape", icon: "shape", label: "Shape", key: "R" },
   { id: "polaroid", icon: "polaroid", label: "Polaroid", key: "P", imageOnly: true },
   { id: "preset", icon: "preset", label: "Presets", key: "L", imageOnly: true },
 ];
@@ -141,7 +143,7 @@ function PresetList() {
 
 function PresetRow({ preset, on }) {
   const doc = useStore((s) => s.doc);
-  const thumb = useThumb(presetScene(preset, null), 112);
+  const thumb = useThumb(presetScene(preset, ctxOf(get())), 112);
   const uses = usagesOf(doc, preset.id).length;
   const vars = preset.variables.length;
   return (
@@ -163,6 +165,8 @@ function Filmstrip() {
   const listingName = useStore((s) => s.ui.listing);
   const imageKey = useStore((s) => s.ui.imageKey);
   const images = useStore((s) => s.doc.images);
+  const presets = useStore((s) => s.doc.presets);
+  useStore((s) => s.doc.fields);
   const listings = useStore((s) => s.listings);
   const listing = listingOf(get(), listingName);
   const [open, setOpen] = useState(false);
@@ -199,11 +203,19 @@ function Filmstrip() {
       <div className="filmstrip">
         {listing.images.map((img, i) => {
           const count = images[img.key]?.elements?.length ?? 0;
+          const issues = count ? issuesFor(images[img.key].elements, presets, ctxOf(get(), img.key)) : [];
+          const error = issues.some((x) => x.level === "error");
+          const tip = issues.length ? issues.map((x) => x.message).join("\n") : `${i + 1}. ${img.colourName}`;
           return (
-            <button key={img.key} type="button" className={`frame ${img.key === imageKey ? "on" : ""}`} onClick={() => A.goToImage(img.key)} title={`${i + 1}. ${img.colourName}`}>
+            <button key={img.key} type="button" className={`frame ${img.key === imageKey ? "on" : ""}`} onClick={() => A.goToImage(img.key)} data-tip={tip} aria-label={`Image ${i + 1}${issues.length ? `, ${issues.length} warning${issues.length === 1 ? "" : "s"}` : ""}`}>
               <img src={img.src} alt="" />
               <span className="frame-num">{i + 1}</span>
-              {count > 0 && <span className="frame-count">{count}</span>}
+              {count > 0 && !issues.length && <span className="frame-count">{count}</span>}
+              {issues.length > 0 && (
+                <span className={`frame-warn ${error ? "error" : ""}`}>
+                  <Icon name={error ? "error" : "warning"} size={12} stroke={2.2} />
+                </span>
+              )}
             </button>
           );
         })}

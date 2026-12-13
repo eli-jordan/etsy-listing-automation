@@ -29,15 +29,23 @@ It then compares the two results in two ways:
 - The Konva node trees must match exactly.
 - The pixels must match within a per-channel tolerance of 3. A pixel only counts as a difference if a 5×5 block of differences survives erosion, and the budget for those is 0. Anti-aliased edges are allowed to differ.
 
-Results on 2026-12-12 (5 images, 2048²). All 5 passed: the trees matched and no solid-block pixels differed.
+Results on 2026-12-13 (6 images, 2048²). All 6 passed: the trees matched and no solid-block pixels differed.
 
 | Image | Edge px differing | Max channel diff | Node render |
 |---|---|---|---|
-| foo / hanging-on-fence-mustard (Polaroid with a sample photo) | 0.057 % | 75 | 1.2 s |
-| boho-raccoon / fence-black (arc text in Bangers with synthetic bold, round badge with arc text, name tag, Polaroid) | 0.291 % | 197 | 1.2 s |
-| stained-glass-raccoon / fence-white | 0.038 % | 79 | 0.9 s |
-| boho-raccoon / woman-holding-a-bag-navy (linked preset with the listing name) | 0.073 % | 140 | 0.9 s |
-| calligraphy-capybara / umbrella-white | 0.083 % | 200 | 0.7 s |
+| foo / hanging-on-fence-mustard (Polaroid, photo from `{listing.sample.subject}`) | 0.057 % | 75 | 1.0 s |
+| boho-raccoon / fence-black (round badge with font, ink and show-icon variables, name tag, arc text) | 0.291 % | 197 | 1.2 s |
+| stained-glass-raccoon / fence-white (Polaroid · design, picture from `{listing.design}`) | 0.038 % | 79 | 1.0 s |
+| boho-raccoon / woman-holding-a-bag-navy (Mascot caption, default `{listing.name}`) | 0.073 % | 140 | 0.9 s |
+| calligraphy-capybara / umbrella-white (Mascot caption) | 0.083 % | 200 | 0.7 s |
+| foo / man-sitting-lagoon-blue (the references case, below) | 0.398 % | 209 | 1.0 s |
+
+The references case shows each new feature once:
+
+- free text `{listing.field.tagline}`, a listing field that holds `Long live {listing.sample.name}`, filled with `{listing.field.accent}`;
+- free text `Hi {listing.sample.name}!`, a sample answer inline;
+- a Round badge whose `tilt` variable (a number) drives the icon's rotation, whose `font` variable drives a font family, and whose `badge_colour` is a field;
+- a star whose fill is `{listing.field.accent}`, and a line. These cover the Konva `Line` class that line, triangle and star use.
 
 Differences only appear on glyph edges. For this check to hold:
 
@@ -45,14 +53,90 @@ Differences only appear on glyph edges. For this check to hold:
 - SVGs are rasterised at a fixed 1024 on both sides (`sizedSvg`), so neither side uses its own SVG renderer at display size.
 - Fonts come from the same TTF file on both sides.
 
+## References
+
+Anything that comes from the listing is written `{path}`.
+
+- A text holds any number of references inline: `Hi {listing.sample.name}!`.
+- Any other property (colour, number, image, font, show/hide, shape kind...) holds either a literal or exactly one reference.
+- `{{` writes a literal brace.
+- A value that is missing resolves to empty (text) or nothing (other kinds). The panel and the thumbnail show a warning, and Export is disabled. Cycles and out-of-scope references are errors.
+
+| Reference | What it is |
+|---|---|
+| `listing.name`, `listing.title`, `listing.lead`, `listing.section` | the listing's name, Etsy title, description lead and shop section |
+| `listing.design` | the design for this image's shirt colour, resolved like the app: colour key, then on-light / on-dark by garment tone, then the default |
+| `listing.design.on-light`, `listing.design.on-dark` | a specific variant, where the listing has it |
+| `listing.image.colour`, `listing.image.colour_hex` | this image's shirt colour name and swatch (the hex table is approximate) |
+| `listing.sample.<fills>` | the current sample's answer to a question, such as `listing.sample.name` or `listing.sample.subject` (a photo) |
+| `listing.sample.label`, `listing.sample.proof` | the sample's label and proof image |
+| `listing.samples.<id>.<fills>` | a specific sample |
+| `listing.field.<key>` | a listing field (below) |
+| `listing.raw.<path>` | anything else in `listing.yaml`, read as text |
+| `var.<name>` | inside a preset only: one of the preset's variables |
+
+Where a reference may be used:
+
+- Free elements on an image may use any `listing.*` reference.
+- Listing fields may use any `listing.*` reference, other fields included.
+- Elements inside a preset use only `{var.<name>}`.
+- A variable's default may use only data that every listing has: `listing.name`, `.title`, `.lead`, `.section`, `listing.design*`, `listing.image.*`, `listing.sample.label` and `listing.sample.proof`.
+- An instance's value may use any `listing.*` reference.
+
+Inserting a reference:
+
+- Typing `{` in a text opens an autocomplete with friendly labels ("Pet name", "Shirt colour") and the muted path, filtered as you type. Arrows or Enter pick.
+- A picked reference becomes a chip. Backspace deletes a whole chip, and hovering one shows its value on this image.
+- Typing a full `{listing.…}` or `{var.…}` with its closing brace also makes a chip.
+- The `{}` button opens the same list. On a non-text property it swaps the literal control for a chip, and the chip's × goes back to a literal.
+- The in-place canvas text editor keeps plain `{…}` text.
+
+## Listing fields
+
+When nothing is selected, the panel shows the image's layers and then the listing's Fields: add (choose a kind), rename, change kind, remove. This mirrors the real app, where the listing editor holds listing-level data and the images sit under it.
+
+- Field kinds are the variable kinds: text, number, colour, image, show/hide.
+- A field's value may hold references. Text fields show "Shows … on this image".
+- Renaming a field rewrites its references across the listing's images and fields.
+- Fields are stored per listing in `project.fields`.
+
+## Presets and instances
+
+- A preset's Variables list declares its variables up front: add (choose a kind), rename, change kind, reorder, remove, and set a default. Removing a variable puts its default back as a literal wherever it was used. Renaming one also renames it in linked instances.
+- Every element property in a preset can use a variable through its `{}` button. This is generic: `ATTRS` in `model.js` lists every property with its kind, control, section, unit and display factor. `resolveElement` reads that schema to resolve any property, and the panel's `AttrRow` reads it to draw any property with a `{}` button. No property has binding code of its own.
+- Number variables are in display units: opacity 80 means 0.8, the same as the slider.
+- An instance has one value per variable. It starts from the default (with a "Default" tag) and can be a literal or an expression. "Default" resets it. Linking rules are unchanged.
+- The preset editor previews with the current image's listing data.
+
+## Shape tool (R)
+
+- R, or the dock's Shape button, opens a picker: rectangle (with corner radius), ellipse, line, triangle and star.
+- Clicking places the shape at a default size; dragging places it in the dragged box. The new shape is selected.
+- The shape panel has kind, fill (not for lines), stroke, stroke width, corners (rectangles), and opacity, shadow and visible. Each has a `{}` button.
+- It works the same in the preset editor, where `{}` offers the preset's variables.
+
+## Migration
+
+The store is now `version: 2` (localStorage key `overlay-spike-v4`). `src/core/migrate.js` upgrades a v3 document on load (localStorage `overlay-spike-v3` or `cache/project.json`):
+
+- The seed presets are replaced by the new seeds (Polaroid, Polaroid · design, Round badge, Name tag, Ribbon banner, Speech bubble).
+- Other presets are converted: `bind` maps and `{{var}}` become inline `{var.x}`, and literal braces are escaped. An old "from listing" source that a default may use becomes the default. Any other source becomes the instance's value.
+- `{{pet name}}` typed into an instance became `{listing.sample.name}`.
+- Seed images and seed fields are added where they are missing.
+
+The Polaroid, name tag, round badge, ribbon, speech bubble and Mascot caption images keep their look.
+
 ## Code map
 
-- `src/core/model.js` defines the elements and presets (text, image, shape, SVG art). Variable kinds: text, number, colour, show/hide, image and sample image.
-- `src/core/resolve.js` turns presets plus variables into concrete elements. Each value is taken from the per-image override, then the listing data, then the preset default.
-- `src/app/*` is the editor:
+- `src/core/refs.js` handles the reference syntax, labels, scopes, the catalogue that pickers list, and evaluation with issues (missing, cycle, scope, unknown).
+- `src/core/model.js` defines the element kinds, the `ATTRS` schema, the variable kinds and the shapes.
+- `src/core/resolve.js` resolves presets, variables and references into concrete elements, before `describe`. Both renderers share it.
+- `src/core/migrate.js` upgrades v3 documents to v2.
+- `src/app/RefInput.jsx` holds the chip input, the `{}` picker, chips and hover tips.
+- `src/app/*` is the rest of the editor:
   - a bounded artboard: the picture is fitted between the floating panels, zoom runs from fit to 800 %, and panning stops at its edges;
-  - a "Listings | Presets" switch at the top left; the Presets side lists every preset and opens the picked one in the preset editor, which shows the preset with its default values;
-  - a bottom dock with single-key shortcuts (V select, H hand, T text, S shape, I image, E emoji/stickers, L presets). The dock's Text button drops a "Your text" in the middle, ready to type; the T key arms click-to-place;
+  - a "Listings | Presets" switch at the top left;
+  - a bottom dock with single-key shortcuts: V select, H hand, T text, I image, S sticker, R shape, P Polaroid, L presets;
   - one contextual panel at the top right;
   - undo, copy and paste, transform handles, and in-place text editing.
 - `server/fonts-cache.mjs` is the Vite middleware that fetches the Google Fonts catalogue and caches the TTFs.
@@ -60,22 +144,20 @@ Differences only appear on glyph edges. For this check to hold:
 
 ## UI flows checked in the browser (T3 preview)
 
-- Text tool, with real clicks at fit and zoomed in:
-  - clicking creates a text and focuses an in-place editor; the dock button does the same in the middle;
-  - Escape, or clicking elsewhere on the canvas, commits the text. Any UI change that ends the edit commits it first (`setEditorFlush` in `store.js`), because the textarea unmounts before its blur fires;
-  - font search (Bangers) works, as do curve, colour and outline.
-- Copy and paste works on the same image and across images, and undo navigates back.
-- Ctrl+A, then Save as preset, opens the preset canvas. From there:
-  - bind Content to a new variable, which is named Caption;
-  - set its default from listing data (Listing name);
-  - save. The instance stays linked.
-- The presets library (L) shows thumbnails rendered with the current listing's data. Adding a preset to a second listing picks up that listing's name.
-- The Presets view: switching presets, New preset, Save, and the unsaved-changes guard (a toast with Discard).
-- Edit freely asks for confirmation, then unlinks, and Undo re-links.
-- The image tool shows the listing design, with an Upload button.
+Checked on 2026-12-13 with real clicks and typing:
+
+1. Add a field: Fields → Add → Text, renamed to "Gift line". Typing `{pet` shows "Pet name · listing.sample.name · Chance". Enter makes a chip, and Backspace deletes it whole.
+2. Insert a reference: in a text's Content, `{pet n` → Pet name and `{shirt col` → Shirt colour. The canvas shows "Hello Chance in Mustard". The Colour `{}` offers only colour references ("Shirt colour swatch", "Accent").
+3. Bind a non-text attribute in the preset editor: Polaroid → Variables → Add → Number, named "Tilt" with default 6. Selecting the caption, Layout → Rotation `{}` → Tilt rotates the caption by 6°.
+4. Instance value as an expression: Polaroid on the mustard image. Card colour `{}` → Accent turns the card purple. The caption becomes `{Pet name}'s real face`, which the panel previews as "Chance's real face".
+5. Missing value: on a stock listing (Capybara), a text `Hi {listing.sample.name}!` shows an amber chip, the "1 thing needs a value · Name has no value on this listing" box, a warning badge on the thumbnail, and a disabled Export. The canvas draws "Hi !".
+6. Cycle: Tagline = `… {listing.field.gift_line}` while Gift line = `A gift for {listing.field.tagline}!` shows errors on both cards, a red chip, and a red badge on the thumbnail.
+7. Shape tool: R → Star, then a click places and selects a star. The panel shows Kind, Fill, Stroke, Stroke width and Effects; switching to Rectangle adds Corners. In the preset editor (Speech bubble), an ellipse is placed and its `{}` offers the preset's variables (here an empty state with "Open Variables").
+
+Earlier checks still apply: the Text tool, copy and paste, Save as preset, the Presets view, Edit freely, and the image tool.
 
 ## Not exercised
 
-- Drag, rotate and resize handles, and marquee selection: the driver cannot do real pointer drags.
+- Drag, rotate and resize handles, marquee selection, and drag-to-size shapes: the driver cannot do real pointer drags.
 - Uploading a file.
 - Exporting to PNG, which downloads a file.

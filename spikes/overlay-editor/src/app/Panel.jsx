@@ -1,20 +1,24 @@
 // SPIKE, throwaway. The one contextual panel: what it shows follows the selection, then the tool.
+// Element settings come from the attribute schema (model.js ATTRS): every row gets the same `{}`
+// affordance, so every attribute can hold a reference.
 import { useEffect, useRef, useState } from "react";
-import { BINDABLE, KINDS, TEXT_STYLES, newArt, newImage, newText, sourceLabel, sourceOptions } from "../core/model.js";
-import { tokensIn, variableState } from "../core/resolve.js";
+import { KINDS, KIND_DEFAULTS, SHAPES, TEXT_STYLES, attrsOf, newArt, newImage, newShape, newText } from "../core/model.js";
+import { envFor, evaluate, isRef, refOf, refsIn, singleRef } from "../core/refs.js";
+import { issuesFor, resolveElement, variableValue, varsFor } from "../core/resolve.js";
 import * as A from "./actions.js";
 import { ensureFont, naturalSize } from "./assets.js";
 import { canvasApi } from "./Canvas.jsx";
-import { Button, ColourField, IconButton, Menu, MenuItem, NumberField, Row, Section, Segmented, Slider, TextField, Toggle } from "./controls.jsx";
+import { Button, ColourField, IconButton, Menu, MenuItem, NumberField, Section, Segmented, Slider, TextField, Toggle } from "./controls.jsx";
 import FontPicker from "./FontPicker.jsx";
 import { Icon } from "./icons.jsx";
-import { commit, ctxOf, get, inPreset, nodesOf, presetsOf, resetAll, setUi, toast, usagesOf, useStore } from "./store.js";
+import { RefButton, RefChip, RefInput } from "./RefInput.jsx";
+import { commit, ctxOf, fieldsOf, get, inPreset, nodesOf, presetsOf, resetAll, setUi, toast, usagesOf, useStore } from "./store.js";
 import { exportPng, imageScene, presetScene, useThumb } from "./thumbs.js";
 
 const EMOJI = "artist_palette balloon bone butterfly camera cat_face check_mark_button cherry_blossom christmas_tree crown dog dog_face fire four_leaf_clover glowing_star guitar hibiscus hundred_points musical_notes party_popper paw_prints raccoon rainbow red_heart ribbon rocket rose sparkles sparkling_heart star sun sunflower teddy_bear wrapped_gift".split(" ");
 const emojiSrc = (n) => `stickers/fluent/${n}.svg`;
 
-const TYPE_NAMES = { text: "Text", image: "Image", shape: "Shape", art: "Sticker", instance: "Preset" };
+const KIND_ICON = { text: "type", number: "hash", colour: "palette", image: "image", visible: "eye" };
 
 export default function Panel() {
   const ui = useStore((s) => s.ui);
@@ -27,7 +31,8 @@ export default function Panel() {
   let body;
   if (picked.length > 1) body = <MultiPanel nodes={picked} preset={preset} />;
   else if (picked.length === 1 && picked[0].type === "instance") body = <InstancePanel node={picked[0]} />;
-  else if (picked.length === 1) body = <ElementPanel el={picked[0]} draft={preset ? doc.draft : null} />;
+  else if (picked.length === 1) body = <ElementPanel key={picked[0].id} el={picked[0]} draft={preset ? doc.draft : null} />;
+  else if (ui.tool === "shape") body = <ShapeLibrary />;
   else if (!preset && ui.tool === "text") body = <TextLibrary />;
   else if (ui.tool === "image") body = <ImageLibrary />;
   else if (ui.tool === "sticker") body = <StickerLibrary />;
@@ -60,7 +65,36 @@ function Header({ title, sub, chip, onClose }) {
 const deselect = () => A.select([]);
 const backToSelect = () => setUi({ tool: "select" });
 
-// ---- image (nothing selected) ------------------------------------------------------------------
+/** Problems as a compact list: amber for missing values, red for broken references and cycles. */
+function Issues({ issues, title }) {
+  if (!issues.length) return null;
+  const errors = issues.filter((i) => i.level === "error").length;
+  return (
+    <div className={`issues ${errors ? "has-error" : ""}`} role="alert">
+      <div className="issues-head">
+        <Icon name={errors ? "error" : "warning"} size={15} />
+        <b>{title ?? (issues.length === 1 ? "1 thing needs a value" : `${issues.length} things need attention`)}</b>
+      </div>
+      <ul>
+        {issues.map((i) => (
+          <li key={i.message} className={i.level}>
+            {i.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const InlineIssue = ({ issues }) =>
+  issues.length ? (
+    <div className={`inline-issue ${issues.some((i) => i.level === "error") ? "error" : ""}`}>
+      <Icon name={issues.some((i) => i.level === "error") ? "error" : "warning"} size={13} />
+      <span>{issues[0].message}</span>
+    </div>
+  ) : null;
+
+// ---- image (nothing selected): the image, then the listing's fields ----------------------------------
 
 function ImagePanel() {
   const s = get();
@@ -70,9 +104,15 @@ function ImagePanel() {
   const [busy, setBusy] = useState(false);
   if (!ctx) return null;
   const label = `${ctx.image.mockup} · ${ctx.image.colourName}`;
+  const issues = issuesFor(nodes, presets, ctx);
   return (
     <>
       <Header title={ctx.listing.label} sub={<span className="cap">{label}</span>} />
+      {issues.length > 0 && (
+        <div className="pad">
+          <Issues issues={issues} />
+        </div>
+      )}
       <Section title="On this image" aside={<span className="count">{nodes.length || ""}</span>}>
         {nodes.length ? (
           <ul className="layers">
@@ -88,17 +128,20 @@ function ImagePanel() {
           </div>
         )}
       </Section>
+      <FieldsSection listing={ctx.listing} />
       <div className="panel-foot">
-        <Button
-          icon="download"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await exportPng(imageScene(nodes, presets, ctx), `${ctx.image.entryId}.png`).finally(() => setBusy(false));
-          }}
-        >
-          {busy ? "Rendering…" : "Export PNG"}
-        </Button>
+        <span data-tip={issues.length ? "Fill in the missing values first" : undefined}>
+          <Button
+            icon="download"
+            disabled={busy || issues.length > 0}
+            onClick={async () => {
+              setBusy(true);
+              await exportPng(imageScene(nodes, presets, ctx), `${ctx.image.entryId}.png`).finally(() => setBusy(false));
+            }}
+          >
+            {busy ? "Rendering…" : "Export PNG"}
+          </Button>
+        </span>
         <Button kind="ghost" onClick={() => confirmReset()} title="Forget all changes and start from the seeded presets">
           Reset demo
         </Button>
@@ -114,13 +157,13 @@ function confirmReset() {
 function layerName(n, presets) {
   if (n.type === "instance") return presets.find((p) => p.id === n.preset)?.name ?? "Missing preset";
   if (n.type === "text") return n.text?.trim() || "Empty text";
-  if (n.type === "art") return (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
-  if (n.type === "shape") return n.shape === "ellipse" ? "Ellipse" : "Rectangle";
+  if (n.type === "art") return isRef(n.src) ? "Sticker" : (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
+  if (n.type === "shape") return SHAPES.find((x) => x.value === n.shape)?.label ?? "Shape";
   return "Image";
 }
 
 function LayerRow({ node, presets }) {
-  const icon = { instance: "preset", text: "text", image: "image", art: "sticker", shape: "grid" }[node.type];
+  const icon = { instance: "preset", text: "text", image: "image", art: "sticker", shape: "shape" }[node.type];
   return (
     <li>
       <button type="button" className="layer" onClick={() => A.select([node.id])}>
@@ -130,6 +173,173 @@ function LayerRow({ node, presets }) {
       </button>
     </li>
   );
+}
+
+// ---- listing fields ------------------------------------------------------------------------------
+
+/** Values defined once per listing, for every image of it: {listing.field.<name>}. */
+function FieldsSection({ listing }) {
+  const fields = useStore((s) => fieldsOf(s, listing.name));
+  const [adding, setAdding] = useState(false);
+  const btn = useRef(null);
+  const [focus, setFocus] = useState(null);
+  return (
+    <Section
+      title="Listing fields"
+      className="fields"
+      aside={
+        <span className="bind">
+          <button ref={btn} type="button" className="section-add" onClick={() => setAdding((o) => !o)}>
+            <Icon name="plus" size={13} /> Add
+          </button>
+          {adding && (
+            <KindMenu
+              anchor={btn.current}
+              title="New field"
+              onClose={() => setAdding(false)}
+              onPick={(k) => {
+                setFocus(A.addField(listing.name, k));
+                setAdding(false);
+              }}
+            />
+          )}
+        </span>
+      }
+    >
+      {fields.length === 0 ? (
+        <div className="fields-empty">
+          <Icon name="tag" size={18} />
+          <p>
+            Fields hold values you use on several images of this listing, like a tagline or an accent colour. Use one anywhere as <code>{"{listing.field.…}"}</code>.
+          </p>
+        </div>
+      ) : (
+        <p className="muted small">Used by any image of this listing as {"{listing.field.…}"}.</p>
+      )}
+      {fields.map((f, i) => (
+        <FieldRow key={i} field={f} listing={listing.name} autoFocus={focus === f.name} />
+      ))}
+    </Section>
+  );
+}
+
+function FieldRow({ field: f, listing, autoFocus }) {
+  const ctx = ctxOf(get());
+  const issues = evaluate(f.value, f.kind, envFor(ctx, { where: "field" })).issues;
+  return (
+    <VarCard
+      kind={f.kind}
+      label={f.label}
+      path={`listing.field.${f.name}`}
+      autoFocus={autoFocus}
+      onRename={(t) => A.renameField(listing, f.name, t)}
+      onKind={(k) => A.setFieldKind(listing, f.name, k)}
+      onRemove={() => A.removeField(listing, f.name)}
+      issues={issues}
+    >
+      <ValueEditor kind={f.kind} value={f.value} where="field" onChange={(v, merge) => A.setFieldValue(listing, f.name, v, merge)} preview />
+    </VarCard>
+  );
+}
+
+function KindMenu({ anchor, onClose, onPick, title, current }) {
+  return (
+    <Menu anchor={anchor} onClose={onClose} align="right">
+      {title && <div className="menu-title">{title}</div>}
+      {Object.entries(KINDS).map(([k, v]) => (
+        <MenuItem key={k} icon={KIND_ICON[k]} hint={current === k ? "✓" : null} onClick={() => onPick(k)}>
+          {v.label}
+        </MenuItem>
+      ))}
+    </Menu>
+  );
+}
+
+/** A named, typed value: a listing field or a preset variable. Rename in place, change its kind, remove. */
+function VarCard({ kind, label, path, onRename, onKind, onRemove, issues = [], note, children, autoFocus, onMove }) {
+  const [kindOpen, setKindOpen] = useState(false);
+  const kindBtn = useRef(null);
+  const input = useRef(null);
+  useEffect(() => {
+    if (autoFocus) {
+      input.current?.focus();
+      input.current?.select();
+    }
+  }, [autoFocus]);
+  return (
+    <div className={`var-card ${issues.some((i) => i.level === "error") ? "has-error" : ""}`}>
+      <div className="var-card-head">
+        <span className="bind">
+          <button ref={kindBtn} type="button" className={`kind-btn t-${kind}`} title={`${KINDS[kind].label} · change kind`} onClick={() => setKindOpen((o) => !o)}>
+            <Icon name={KIND_ICON[kind]} size={13} stroke={2} />
+          </button>
+          {kindOpen && (
+            <KindMenu
+              anchor={kindBtn.current}
+              title="Kind"
+              current={kind}
+              onClose={() => setKindOpen(false)}
+              onPick={(k) => {
+                onKind(k);
+                setKindOpen(false);
+              }}
+            />
+          )}
+        </span>
+        <span className="var-card-name">
+          <input ref={input} className="var-name" value={label} aria-label="Name" onChange={(e) => onRename(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.target.blur()} />
+          <code>{path}</code>
+        </span>
+        {onMove && (
+          <span className="var-move">
+            <IconButton icon="up" label="Move up" size={13} onClick={() => onMove(-1)} />
+            <IconButton icon="down" label="Move down" size={13} onClick={() => onMove(1)} />
+          </span>
+        )}
+        <IconButton icon="trash" label="Remove" size={14} className="var-remove" onClick={onRemove} />
+      </div>
+      <div className="var-card-body">{children}</div>
+      <InlineIssue issues={issues} />
+      {note && !issues.length && <div className="var-note">{note}</div>}
+    </div>
+  );
+}
+
+/**
+ * A value of one kind: text is a chip input; colour, image, number and show/hide get their usual
+ * control, plus a `{}` button that swaps in one reference.
+ */
+function ValueEditor({ kind, value, onChange, where, preview = false, placeholder }) {
+  const ctx = ctxOf(get());
+  if (kind === "text") {
+    const shown = preview && refsIn(value).length ? evaluate(value, "text", envFor(ctx, { where })).value : null;
+    return (
+      <>
+        <RefInput value={value ?? ""} onChange={(v) => onChange(v, true)} where={where} multiline placeholder={placeholder} />
+        {shown !== null && (
+          <div className="shows">
+            Shows <b>{shown || "nothing"}</b> on this image
+          </div>
+        )}
+      </>
+    );
+  }
+  const path = singleRef(value);
+  return (
+    <div className="value-ed">
+      <div className="value-ed-main">
+        {path ? <RefChip path={path} where={where} onRemove={() => onChange(KIND_DEFAULTS[kind], false)} /> : <KindControl kind={kind} value={value} onChange={onChange} ctx={ctx} />}
+      </div>
+      <RefButton slot={kind} where={where} bound={!!path} onPick={(p) => onChange(refOf(p), false)} />
+    </div>
+  );
+}
+
+function KindControl({ kind, value, onChange, ctx }) {
+  if (kind === "number") return <NumberField value={Number(value) || 0} onChange={(n) => onChange(n, false)} />;
+  if (kind === "colour") return <ColourField value={value ?? "#000000"} onChange={(c) => onChange(c, false)} />;
+  if (kind === "visible") return <Toggle value={value !== false} onChange={(b) => onChange(b, false)} label={value !== false ? "Shown" : "Hidden"} />;
+  return <ImagePicker value={value} onPick={(src) => onChange(src, false)} ctx={ctx} compact />;
 }
 
 // ---- several selected ----------------------------------------------------------------------------
@@ -188,7 +398,6 @@ function InstancePanel({ node }) {
   const ctx = ctxOf(s);
   const [confirm, setConfirm] = useState(false);
   if (!preset) return <Header title="Missing preset" onClose={deselect} />;
-  const states = variableState(preset, node.values, ctx);
   const uses = usagesOf(s.doc, preset.id).length;
   return (
     <>
@@ -202,12 +411,13 @@ function InstancePanel({ node }) {
         sub={`Follows its preset · on ${uses} image${uses === 1 ? "" : "s"}`}
         onClose={deselect}
       />
-      <Section title="Fill in">
+      <Section title="Values">
         {preset.variables.length ? (
-          preset.variables.map((v) => <VariableField key={v.name} variable={v} state={states[v.name]} instance={node} ctx={ctx} />)
+          preset.variables.map((v) => <InstanceValue key={v.name} variable={v} preset={preset} node={node} ctx={ctx} />)
         ) : (
           <p className="muted small">This preset has no variables. Edit the preset to choose what can change per image.</p>
         )}
+        {preset.variables.length > 0 && <p className="muted small hint">To share a value across images, point it at a listing field.</p>}
       </Section>
       <Section title="Preset">
         <div className="stack">
@@ -240,52 +450,254 @@ function InstancePanel({ node }) {
   );
 }
 
-function SourceNote({ variable, state, onReset, listing }) {
-  const label = sourceLabel(variable.source, listing);
-  if (state.from === "override")
-    return (
-      <div className="source">
-        <span className="dot dot-override" />
-        Changed for this image
-        <button type="button" className="link" onClick={onReset}>
-          <Icon name="reset" size={13} /> {label ? "Use listing value" : "Use default"}
-        </button>
-      </div>
-    );
-  if (state.from === "listing")
-    return (
-      <div className="source">
-        <span className="dot dot-listing" />
-        From listing · {label}
-      </div>
-    );
+function InstanceValue({ variable: v, preset, node, ctx }) {
+  const own = Object.hasOwn(node.values ?? {}, v.name);
+  const value = own ? node.values[v.name] : v.default;
+  const { issues } = variableValue(preset, node.values, v.name, ctx);
   return (
-    <div className="source">
-      <span className="dot" />
-      Preset default
-      {variable.source ? (variable.source.startsWith("sample.") && !listing?.samples?.length ? " · no custom samples on this listing" : ` · this listing has no ${label?.toLowerCase()}`) : ""}
+    <div className="inst-value">
+      <div className="inst-value-head">
+        <span className={`kind-dot t-${v.kind}`}>
+          <Icon name={KIND_ICON[v.kind]} size={11} stroke={2.1} />
+        </span>
+        <span className="inst-value-label">{v.label}</span>
+        {own ? (
+          <button type="button" className="link" onClick={() => A.setVariable(node.id, v.name, undefined, false)} title="Go back to the preset's default">
+            <Icon name="reset" size={12} /> Default
+          </button>
+        ) : (
+          <span className="default-tag">Default</span>
+        )}
+      </div>
+      <ValueEditor kind={v.kind} value={value} where="instance" onChange={(x, merge) => A.setVariable(node.id, v.name, x, merge)} preview />
+      <InlineIssue issues={issues} />
     </div>
   );
 }
 
-function VariableField({ variable: v, state, instance, ctx }) {
-  const set = (value, merge = true) => A.setVariable(instance.id, v.name, value, merge);
-  const reset = () => A.setVariable(instance.id, v.name, undefined, false);
+// ---- one element: every attribute from the schema, each bindable ----------------------------------
+
+const SECTION_ORDER = ["Text", "Picture", "Sticker", "Shape", "Style", "Framing", "Layout", "Effects"];
+const openSections = new Set(["Text", "Picture", "Sticker", "Shape", "Style", "Framing", "Effects"]);
+
+function ElementPanel({ el, draft }) {
+  const where = draft ? "preset" : "free";
+  const s = get();
+  const ctx = ctxOf(s);
+  const env = envFor(ctx, { where, vars: draft ? varsFor(draft) : [] });
+  const issues = [];
+  const resolved = resolveElement(el, env, issues);
+  const [, bump] = useState(0);
+  const title = { text: "Text", image: "Image", shape: SHAPES.find((x) => x.value === resolved.shape)?.label ?? "Shape", art: "Sticker" }[el.type];
+  const groups = new Map();
+  for (const a of attrsOf(el.type)) {
+    if (a.when && !isRef(el[a.key]) && !a.when(resolved)) continue;
+    if (!groups.has(a.section)) groups.set(a.section, []);
+    groups.get(a.section).push(a);
+  }
+  const bound = attrsOf(el.type).filter((a) => a.key !== "text" && isRef(el[a.key])).length;
+  const seen = new Map();
+  for (const i of issues) seen.set(i.message, i);
   return (
-    <div className="var-field">
-      <div className="var-label">{v.label}</div>
-      <ValueControl kind={v.kind} value={state.value} onChange={set} ctx={ctx} />
-      <SourceNote variable={v} state={state} onReset={reset} listing={ctx?.listing} />
+    <>
+      <Header
+        title={title}
+        sub={draft ? `Part of ${draft.name}${bound ? ` · ${bound} setting${bound === 1 ? "" : "s"} use variables` : ""}` : bound ? `${bound} setting${bound === 1 ? "" : "s"} use listing data` : null}
+        onClose={deselect}
+      />
+      {seen.size > 0 && (
+        <div className="pad">
+          <Issues issues={[...seen.values()]} />
+        </div>
+      )}
+      {SECTION_ORDER.filter((name) => groups.has(name)).map((name) => {
+        const attrs = groups.get(name);
+        const open = openSections.has(name) || attrs.some((a) => isRef(el[a.key]));
+        const n = attrs.filter((a) => a.key !== "text" && isRef(el[a.key])).length;
+        return (
+          <Section
+            key={name}
+            className={open ? "" : "closed"}
+            title={
+              <button
+                type="button"
+                className="section-toggle"
+                onClick={() => {
+                  if (openSections.has(name)) openSections.delete(name);
+                  else openSections.add(name);
+                  bump((x) => x + 1);
+                }}
+              >
+                <Icon name={open ? "down" : "chevronRight"} size={13} stroke={2} />
+                {name}
+              </button>
+            }
+            aside={n ? <span className="bound-count">{n} bound</span> : null}
+          >
+            {open && attrs.map((a) => <AttrRow key={a.key} el={el} a={a} resolved={resolved} where={where} />)}
+          </Section>
+        );
+      })}
+      <OrderSection />
+    </>
+  );
+}
+
+/** One attribute: its literal control, or the reference it holds as a chip. Same for every attribute. */
+function AttrRow({ el, a, resolved, where }) {
+  const raw = el[a.key];
+  const set = (v, merge) => A.setAttr(el.id, a.key, v, merge ? a.key : null);
+  if (a.control === "template") {
+    return (
+      <div className="attr attr-stack">
+        <span className="attr-label">{a.label}</span>
+        <RefInput value={raw ?? ""} onChange={(t) => set(t, true)} where={where} multiline label={a.label} />
+      </div>
+    );
+  }
+  const path = singleRef(raw);
+  const unbind = () => {
+    const v = resolved[a.key];
+    set(v === undefined || v === null || v === "rgba(0,0,0,0)" ? a.default : v);
+  };
+  const wide = a.control === "image" || a.control === "sticker" || a.control === "colour" || a.control === "shape";
+  return (
+    <div className={`attr ${wide ? "attr-stack" : ""} ${path ? "is-bound" : ""}`}>
+      <span className="attr-label">
+        {a.label}
+        <RefButton slot={a.kind} where={where} bound={!!path} onPick={(p) => set(refOf(p))} title={where === "preset" ? `Use a variable for ${a.label.toLowerCase()}` : `Use listing data for ${a.label.toLowerCase()}`} />
+      </span>
+      <div className="attr-control">{path ? <RefChip path={path} where={where} onRemove={unbind} /> : <Literal a={a} value={raw} resolved={resolved} onChange={set} />}</div>
     </div>
   );
 }
 
-function ValueControl({ kind, value, onChange, ctx }) {
-  if (kind === "text") return <TextField value={value ?? ""} onChange={(t) => onChange(t)} />;
-  if (kind === "number") return <Slider value={Number(value) || 0} min={6} max={400} onChange={(n) => onChange(n)} />;
-  if (kind === "colour") return <ColourField value={value ?? "#000000"} onChange={(c) => onChange(c, false)} />;
-  if (kind === "visible") return <Toggle value={value !== false} onChange={(b) => onChange(b, false)} label={value !== false ? "Shown" : "Hidden"} />;
-  return <ImagePicker kind={kind} value={value} onPick={(src) => onChange(src, false)} ctx={ctx} />;
+function Literal({ a, value, resolved, onChange }) {
+  const f = a.factor ?? 1;
+  const v = value ?? a.default;
+  switch (a.control) {
+    case "number":
+      return <NumberField value={(Number(v) || 0) * f} unit={a.unit === "px" ? "" : a.unit} onChange={(x) => onChange(Math.max(a.min ?? -Infinity, x) / f, true)} />;
+    case "slider":
+      return <Slider value={Math.round((Number(v) || 0) * f * 100) / 100} min={a.min} max={a.max} step={a.step ?? 1} unit={a.unit === "px" ? "" : a.unit} onChange={(x) => onChange(x / f, true)} />;
+    case "colour":
+      return <ColourField value={v} onChange={(c) => onChange(c)} />;
+    case "toggle":
+      return <Toggle value={v !== false} onChange={(b) => onChange(b)} label={v !== false ? "Shown" : "Hidden"} />;
+    case "segmented":
+      return (
+        <Segmented
+          value={v}
+          options={a.options}
+          onChange={(x) => {
+            if (a.key === "fontWeight") ensureFont(resolved.fontFamily, x);
+            onChange(x);
+          }}
+        />
+      );
+    case "font":
+      return <FontPicker value={v} onChange={(x) => onChange(x)} />;
+    case "image":
+      return <ImagePicker value={v} onPick={(x) => onChange(x)} ctx={ctxOf(get())} />;
+    case "sticker":
+      return (
+        <div className="emoji-grid">
+          {EMOJI.map((n) => (
+            <button key={n} type="button" className={`emoji ${v === emojiSrc(n) ? "on" : ""}`} onClick={() => onChange(emojiSrc(n))} title={n.replaceAll("_", " ")}>
+              <img src={emojiSrc(n)} alt="" />
+            </button>
+          ))}
+        </div>
+      );
+    case "shape":
+      return (
+        <div className="shape-kinds">
+          {SHAPES.map((o) => (
+            <button key={o.value} type="button" className={`shape-kind ${v === o.value ? "on" : ""}`} onClick={() => onChange(o.value)} title={o.label} aria-label={o.label}>
+              <Icon name={o.value} size={18} />
+            </button>
+          ))}
+        </div>
+      );
+    default:
+      return <TextField value={v} onChange={(x) => onChange(x, true)} />;
+  }
+}
+
+// ---- the preset being edited ---------------------------------------------------------------------
+
+function PresetPanel({ draft }) {
+  const [adding, setAdding] = useState(false);
+  const [focus, setFocus] = useState(null);
+  const btn = useRef(null);
+  const ctx = ctxOf(get());
+  return (
+    <>
+      <Header title="Preset" sub={ctx ? `Previewing with ${ctx.listing.label} · ${ctx.image.colourName}` : "Changes here apply to every linked image when you save."} />
+      <Section title="Name">
+        <TextField value={draft.name} onChange={(t) => A.renamePreset(t)} />
+      </Section>
+      <Section
+        title="Variables"
+        aside={
+          <span className="bind">
+            <button ref={btn} type="button" className="section-add" onClick={() => setAdding((o) => !o)}>
+              <Icon name="plus" size={13} /> Add
+            </button>
+            {adding && (
+              <KindMenu
+                anchor={btn.current}
+                title="New variable"
+                onClose={() => setAdding(false)}
+                onPick={(k) => {
+                  setFocus(A.addVariable(k));
+                  setAdding(false);
+                }}
+              />
+            )}
+          </span>
+        }
+      >
+        {draft.variables.length === 0 ? (
+          <div className="fields-empty">
+            <Icon name="variable" size={18} />
+            <p>Variables are what changes per image: a caption, a photo, a colour. Add one, then bind any setting of a part to it with the {"{ }"} button.</p>
+          </div>
+        ) : (
+          <p className="muted small">Each image starts from these defaults. Defaults can use data every listing has.</p>
+        )}
+        {draft.variables.map((v, i) => (
+          <VariableCard key={i} v={v} draft={draft} ctx={ctx} autoFocus={focus === v.name} />
+        ))}
+      </Section>
+    </>
+  );
+}
+
+function VariableCard({ v, draft, ctx, autoFocus }) {
+  const uses = draft.elements.filter((el) => attrsOf(el.type).some((a) => refsIn(el[a.key]).includes(`var.${v.name}`))).length;
+  const issues = evaluate(v.default, v.kind, envFor(ctx, { where: "default" })).issues.filter((i) => i.level === "error");
+  return (
+    <VarCard
+      kind={v.kind}
+      label={v.label}
+      path={`var.${v.name}`}
+      autoFocus={autoFocus}
+      onRename={(t) => A.renameVariable(v.name, t)}
+      onKind={(k) => A.setVariableKind(v.name, k)}
+      onRemove={() => A.removeVariable(v.name)}
+      onMove={(d) => A.moveVariable(v.name, d)}
+      issues={issues}
+      note={uses ? `Used by ${uses} part${uses === 1 ? "" : "s"}` : "Not used yet: select a part and bind a setting with { }"}
+    >
+      <div className="default-row">
+        <span className="default-label">Default</span>
+        <div className="default-value">
+          <ValueEditor kind={v.kind} value={v.default} where="default" onChange={(x, merge) => A.setVariableDefault(v.name, x, merge)} placeholder="Default, or { for listing data" />
+        </div>
+      </div>
+    </VarCard>
+  );
 }
 
 // ---- image choices -----------------------------------------------------------------------------
@@ -348,341 +760,6 @@ function ImagePicker({ kind = "image", value, onPick, ctx, large }) {
       {kind === "sample-image" && !opts.length && <p className="muted small">This listing has no custom samples.</p>}
     </div>
   );
-}
-
-// ---- one element -----------------------------------------------------------------------------
-
-function ElementPanel({ el, draft }) {
-  const set = (patch, merge) => A.update([el.id], patch, merge ? `${el.id}:${merge}` : null);
-  const title = { text: "Text", image: "Image", shape: "Shape", art: "Sticker" }[el.type];
-  const bindable = draft ? BINDABLE[el.type] ?? [] : [];
-  const bind = (key) => {
-    const b = bindable.find((x) => x.key === key);
-    return b ? <BindTag el={el} prop={b} draft={draft} /> : null;
-  };
-  const boundVar = (key) => (draft && el.bind?.[key] ? draft.variables.find((v) => v.name === el.bind[key]) : null);
-  // A bound property's control edits the variable's default.
-  const field = (key, fallback) => {
-    const v = boundVar(key);
-    if (!v) return { value: el[key] ?? fallback, onChange: (x, merge = key) => set({ [key]: x }, merge) };
-    return { value: v.default ?? fallback, onChange: (x) => A.updateVariable(v.name, { default: x }, `def:${v.name}`) };
-  };
-  return (
-    <>
-      <Header title={title} sub={draft ? `Part of ${draft.name}` : null} onClose={deselect} />
-      {el.type === "text" && <TextControls el={el} set={set} draft={draft} bind={bind} field={field} />}
-      {el.type === "image" && <ImageControls el={el} set={set} bind={bind} field={field} />}
-      {el.type === "shape" && <ShapeControls el={el} set={set} bind={bind} field={field} />}
-      {el.type === "art" && <ArtControls el={el} set={set} bind={bind} field={field} />}
-      <Section title="Effects">
-        <Row label="Opacity">
-          <Slider value={Math.round((el.opacity ?? 1) * 100)} min={0} max={100} unit="%" onChange={(v) => set({ opacity: v / 100 }, "opacity")} />
-        </Row>
-        <Row label="Shadow">
-          <Slider value={Math.round((el.shadow ?? 0) * 100)} min={0} max={100} unit="%" onChange={(v) => set({ shadow: v / 100 }, "shadow")} />
-        </Row>
-        {draft && (
-          <Row label="Visible" extra={bind("visible")}>
-            {boundVar("visible") ? <span className="muted small">Set per image</span> : <Toggle value={el.visible !== false} onChange={(b) => set({ visible: b })} />}
-          </Row>
-        )}
-      </Section>
-      <OrderSection />
-    </>
-  );
-}
-
-function TextControls({ el, set, draft, bind, field }) {
-  const textVars = draft ? draft.variables.filter((v) => v.kind === "text") : [];
-  const fill = field("fill", "#000000");
-  const size = field("fontSize", 100);
-  const single = draft && tokensIn(el.text).length === 1 && /^\s*\{\{[^}]+\}\}\s*$/.test(el.text);
-  const tokenVar = single ? draft.variables.find((v) => v.name === tokensIn(el.text)[0]) : null;
-  return (
-    <>
-      <Section title="Text">
-        {draft ? (
-          <>
-            <Row label="Content" extra={bind("text")}>
-              {tokenVar ? (
-                <TextField value={tokenVar.default ?? ""} placeholder="Default value" onChange={(t) => A.updateVariable(tokenVar.name, { default: t }, `def:${tokenVar.name}`)} />
-              ) : (
-                <TextField multiline value={el.text} onChange={(t) => set({ text: t }, "text")} />
-              )}
-            </Row>
-            {!tokenVar && textVars.length > 0 && (
-              <div className="token-row">
-                <span className="muted small">Insert</span>
-                {textVars.map((v) => (
-                  <button key={v.name} type="button" className="token" onClick={() => set({ text: `${el.text}{{${v.name}}}` })}>
-                    {`{{${v.name}}}`}
-                  </button>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <Row label="Content">
-            <TextField multiline value={el.text} onChange={(t) => set({ text: t }, "text")} />
-          </Row>
-        )}
-        <Row label="Font">
-          <FontPicker value={el.fontFamily} onChange={(f) => set({ fontFamily: f })} />
-        </Row>
-        <Row label="Size" extra={bind("fontSize")}>
-          <div className="pair">
-            <NumberField value={size.value} onChange={(v) => size.onChange(v, "size")} unit="px" />
-            <Segmented
-              value={Number(el.fontWeight) >= 600 ? 700 : 400}
-              options={[
-                { value: 400, label: "Regular" },
-                { value: 700, label: "Bold" },
-              ]}
-              onChange={(w) => {
-                ensureFont(el.fontFamily, w);
-                set({ fontWeight: w });
-              }}
-            />
-          </div>
-        </Row>
-        <Row label="Colour" extra={bind("fill")}>
-          <ColourField value={fill.value} onChange={(c) => fill.onChange(c, null)} />
-        </Row>
-        <Row label="Align">
-          <Segmented
-            value={el.align ?? "center"}
-            options={[
-              { value: "left", icon: "alignLeft", title: "Left" },
-              { value: "center", icon: "alignCenter", title: "Centre" },
-              { value: "right", icon: "alignRight", title: "Right" },
-            ]}
-            onChange={(a) => set({ align: a })}
-          />
-        </Row>
-      </Section>
-      <Section title="Shape">
-        <Row label="Curve">
-          <Slider value={el.arc ?? 0} min={-300} max={300} step={5} unit="°" onChange={(v) => set({ arc: v }, "arc")} />
-        </Row>
-        <Row label="Spacing">
-          <Slider value={el.letterSpacing ?? 0} min={-10} max={40} step={0.5} onChange={(v) => set({ letterSpacing: v }, "spacing")} />
-        </Row>
-        <Row label="Line height">
-          <Slider value={el.lineHeight ?? 1.15} min={0.7} max={2.2} step={0.05} onChange={(v) => set({ lineHeight: v }, "lh")} />
-        </Row>
-        <Row label="Outline">
-          <Slider value={Math.round((el.outline ?? 0) * 100)} min={0} max={100} unit="%" onChange={(v) => set({ outline: v / 100 }, "outline")} />
-        </Row>
-        {(el.outline ?? 0) > 0 && (
-          <Row label="Outline colour">
-            <ColourField value={el.outlineColour ?? "#ffffff"} onChange={(c) => set({ outlineColour: c })} />
-          </Row>
-        )}
-      </Section>
-    </>
-  );
-}
-
-function ImageControls({ el, set, bind, field }) {
-  const ctx = ctxOf(get());
-  const src = field("src", null);
-  return (
-    <>
-      <Section title="Picture" aside={bind("src")}>
-        <ImagePicker value={src.value} onPick={(v) => src.onChange(v, null)} ctx={ctx} />
-      </Section>
-      <Section title="Framing">
-        <Row label="Fit">
-          <Segmented
-            value={el.fit ?? "cover"}
-            options={[
-              { value: "cover", label: "Fill" },
-              { value: "contain", label: "Whole" },
-            ]}
-            onChange={(f) => set({ fit: f })}
-          />
-        </Row>
-        {(el.fit ?? "cover") === "cover" && (
-          <>
-            <Row label="Focus ↔">
-              <Slider value={Math.round((el.focusX ?? 0.5) * 100)} min={0} max={100} unit="%" onChange={(v) => set({ focusX: v / 100 }, "fx")} />
-            </Row>
-            <Row label="Focus ↕">
-              <Slider value={Math.round((el.focusY ?? 0.5) * 100)} min={0} max={100} unit="%" onChange={(v) => set({ focusY: v / 100 }, "fy")} />
-            </Row>
-          </>
-        )}
-        <Row label="Corners">
-          <Slider value={el.cornerRadius ?? 0} min={0} max={Math.round(Math.min(el.width, el.height) / 2)} onChange={(v) => set({ cornerRadius: v }, "radius")} />
-        </Row>
-      </Section>
-    </>
-  );
-}
-
-function ShapeControls({ el, set, bind, field }) {
-  const fill = field("fill", "#cccccc");
-  const stroke = field("stroke", "#ffffff");
-  return (
-    <Section title="Shape">
-      <Row label="Kind">
-        <Segmented
-          value={el.shape}
-          options={[
-            { value: "rect", label: "Rectangle" },
-            { value: "ellipse", label: "Ellipse" },
-          ]}
-          onChange={(v) => set({ shape: v })}
-        />
-      </Row>
-      <Row label="Fill" extra={bind("fill")}>
-        <ColourField value={fill.value} onChange={(c) => fill.onChange(c, null)} />
-      </Row>
-      <Row label="Outline" extra={bind("stroke")}>
-        <ColourField value={stroke.value} onChange={(c) => stroke.onChange(c, null)} />
-      </Row>
-      <Row label="Outline width">
-        <Slider value={el.strokeWidth ?? 0} min={0} max={60} onChange={(v) => set({ strokeWidth: v }, "sw")} />
-      </Row>
-      {el.shape === "rect" && (
-        <Row label="Corners">
-          <Slider value={el.cornerRadius ?? 0} min={0} max={Math.round(Math.min(el.width, el.height) / 2)} onChange={(v) => set({ cornerRadius: v }, "radius")} />
-        </Row>
-      )}
-    </Section>
-  );
-}
-
-function ArtControls({ el, bind, field }) {
-  const src = field("src", null);
-  return (
-    <Section title="Sticker" aside={bind("src")}>
-      <div className="emoji-grid">
-        {EMOJI.map((n) => (
-          <button key={n} type="button" className={`emoji ${src.value === emojiSrc(n) ? "on" : ""}`} onClick={() => src.onChange(emojiSrc(n), null)} title={n.replaceAll("_", " ")}>
-            <img src={emojiSrc(n)} alt="" />
-          </button>
-        ))}
-      </div>
-    </Section>
-  );
-}
-
-/** In the preset editor: bind a property to a variable, or show which one it uses. */
-function BindTag({ el, prop, draft }) {
-  const [open, setOpen] = useState(false);
-  const btn = useRef(null);
-  const isText = prop.key === "text";
-  const tokenName = isText && /^\s*\{\{[^}]+\}\}\s*$/.test(el.text) ? tokensIn(el.text)[0] : null;
-  const name = isText ? tokenName : el.bind?.[prop.key];
-  const v = name ? draft.variables.find((x) => x.name === name) : null;
-  const choices = draft.variables.filter((x) => x.kind === prop.kind || (prop.kind === "image" && x.kind === "sample-image"));
-  const current = isText ? el.text : el[prop.key];
-  return (
-    <span className="bind">
-      <button ref={btn} type="button" className={`bind-btn ${v ? "bound" : ""}`} onClick={() => setOpen((o) => !o)} title={v ? `Uses variable "${v.label}"` : "Make this a variable"}>
-        <Icon name="variable" size={13} />
-        {v && <span>{v.label}</span>}
-      </button>
-      {open && (
-        <Menu anchor={btn.current} onClose={() => setOpen(false)} align="left">
-          {v ? (
-            <>
-              <div className="menu-title">Uses “{v.label}”</div>
-              <MenuItem icon="unlink" onClick={() => { A.unbindProp(el.id, prop.key, v.default ?? current); setOpen(false); }}>
-                Stop using the variable
-              </MenuItem>
-            </>
-          ) : (
-            <>
-              <div className="menu-title">{prop.label}: changes per image</div>
-              <MenuItem icon="plus" onClick={() => { A.bindProp(el.id, prop.key, prop.kind, null, current, defaultLabel(el, prop)); setOpen(false); }}>
-                New variable
-              </MenuItem>
-              {choices.map((c) => (
-                <MenuItem key={c.name} icon="variable" onClick={() => { A.bindProp(el.id, prop.key, prop.kind, c.name, current); setOpen(false); }}>
-                  Use “{c.label}”
-                </MenuItem>
-              ))}
-            </>
-          )}
-        </Menu>
-      )}
-    </span>
-  );
-}
-
-function defaultLabel(el, prop) {
-  if (prop.key === "text") return "Caption";
-  if (prop.key === "src") return el.type === "art" ? "Sticker" : "Picture";
-  if (prop.key === "visible") return `Show ${TYPE_NAMES[el.type]?.toLowerCase() ?? "part"}`;
-  return `${TYPE_NAMES[el.type] ?? "Part"} ${prop.label.toLowerCase()}`;
-}
-
-// ---- the preset being edited ---------------------------------------------------------------------
-
-function PresetPanel({ draft }) {
-  const s = get();
-  const ctx = ctxOf(s);
-  return (
-    <>
-      <Header title="Preset" sub="Changes here apply to every linked image when you save." />
-      <Section title="Name">
-        <TextField value={draft.name} onChange={(t) => A.renamePreset(t)} />
-      </Section>
-      <Section
-        title="Variables"
-        aside={<span className="muted small">{draft.variables.length ? "" : "none yet"}</span>}
-      >
-        {draft.variables.length === 0 && (
-          <p className="muted small">
-            Select a part and press <Icon name="variable" size={12} /> next to a setting to let it change per image, e.g. a caption, a photo or a colour.
-          </p>
-        )}
-        {draft.variables.map((v) => (
-          <VariableEditor key={v.name} v={v} draft={draft} ctx={ctx} />
-        ))}
-      </Section>
-    </>
-  );
-}
-
-function VariableEditor({ v, draft, ctx }) {
-  const options = sourceOptions(v.kind, ctx?.listing);
-  const unused = !A.variableInUse(draft, v.name);
-  return (
-    <div className="var-edit">
-      <div className="var-edit-head">
-        <input className="var-name" value={v.label} onChange={(e) => A.updateVariable(v.name, { label: e.target.value }, `label:${v.name}`)} />
-        <span className="chip">{KINDS[v.kind]?.label}</span>
-        <IconButton icon="trash" label="Remove variable" size={15} onClick={() => A.removeVariable(v.name)} />
-      </div>
-      {unused && <p className="note small">Not used by any part yet.</p>}
-      {options.length > 0 && (
-        <Row label="From listing">
-          <select className="field" value={v.source ?? ""} onChange={(e) => A.updateVariable(v.name, { source: e.target.value || undefined })}>
-            <option value="">Nothing (default only)</option>
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Row>
-      )}
-      <Row label={v.source ? "Fallback" : "Default"}>
-        <DefaultControl v={v} ctx={ctx} />
-      </Row>
-    </div>
-  );
-}
-
-function DefaultControl({ v, ctx }) {
-  const set = (x) => A.updateVariable(v.name, { default: x }, `def:${v.name}`);
-  if (v.kind === "image" || v.kind === "sample-image") {
-    return <ImagePicker kind={v.kind} value={v.default} onPick={set} ctx={ctx} />;
-  }
-  return <ValueControl kind={v.kind} value={v.default ?? (v.kind === "visible" ? true : "")} onChange={set} ctx={ctx} />;
 }
 
 // ---- libraries for the add tools ---------------------------------------------------------------
@@ -796,6 +873,26 @@ function PresetCard({ preset, showEdit }) {
       </button>
       {showEdit && <IconButton icon="edit" label="Edit preset" size={15} className="preset-edit" onClick={() => A.openPreset(preset.id)} />}
     </div>
+  );
+}
+
+function ShapeLibrary() {
+  const kind = useStore((s) => s.ui.shapeKind ?? "rect");
+  return (
+    <>
+      <Header title="Shape" sub="Pick a shape, then click or drag on the canvas to place it." onClose={backToSelect} />
+      <Section>
+        <div className="shape-lib">
+          {SHAPES.map((o) => (
+            <button key={o.value} type="button" className={`shape-card ${kind === o.value ? "on" : ""}`} onClick={() => setUi({ shapeKind: o.value })} onDoubleClick={() => A.addNode(newShape(o.value, A.centre()))}>
+              <Icon name={o.value} size={26} stroke={1.5} />
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+        <p className="muted small hint">Double-click one to drop it in the middle. Fill, stroke, corners and everything else can use {inPreset(get()) ? "a variable" : "listing data"}.</p>
+      </Section>
+    </>
   );
 }
 

@@ -1,6 +1,7 @@
 // SPIKE, throwaway. Everything the UI can do to the document.
-import { SIZE, newInstance, uid } from "../core/model.js";
-import { detachInstance, tokensIn } from "../core/resolve.js";
+import { KIND_DEFAULTS, SIZE, attrsOf, newInstance, uid } from "../core/model.js";
+import { isRef, parse, refsIn, renameRefs, serialize, singleRef } from "../core/refs.js";
+import { detachInstance } from "../core/resolve.js";
 import { commit, ctxOf, get, nodesIn, nodesOf, presetsOf, setUi, toast, undo, usagesOf } from "./store.js";
 
 export const centre = () => {
@@ -161,7 +162,7 @@ export function saveAsPreset(name, bbox) {
   });
   setUi({ selection: [instance.id] });
   openPreset(preset.id);
-  toast(`Saved "${preset.name}". Mark what should change per image as variables.`);
+  toast(`Saved "${preset.name}". Add variables, then bind any setting to one with { }.`);
 }
 
 // ---- preset editing ---------------------------------------------------------------------------
@@ -190,6 +191,15 @@ export function closePreset(save) {
   const count = draft ? usagesOf(s.doc, draft.id).length : 0;
   commit((doc) => {
     if (save && doc.draft) {
+      // Variables renamed while editing: linked images keep their values under the new names.
+      for (const [from, to] of doc.draft.renames ?? [])
+        for (const img of Object.values(doc.images))
+          for (const n of img.elements)
+            if (n.type === "instance" && n.preset === doc.draft.id && Object.hasOwn(n.values ?? {}, from)) {
+              n.values[to] = n.values[from];
+              delete n.values[from];
+            }
+      delete doc.draft.renames;
       const i = doc.presets.findIndex((p) => p.id === doc.draft.id);
       doc.presets[i] = doc.draft;
     }
@@ -204,65 +214,173 @@ export function draftCommit(fn, merge = null) {
   commit((doc) => doc.draft && fn(doc.draft), merge);
 }
 
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "value";
+export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "value";
 
-export function uniqueVarName(draft, base) {
+function uniqueName(list, base, except = null) {
   let name = slug(base);
-  let n = 2;
-  while (draft.variables.some((v) => v.name === name)) name = `${slug(base)}_${n++}`;
+  for (let n = 2; list.some((v) => v.name === name && v !== except); n++) name = `${slug(base)}_${n}`;
   return name;
 }
 
-/** Bind an element property to a (new or existing) variable in the draft preset. */
-export function bindProp(elementId, prop, kind, varName, current, label) {
-  draftCommit((d) => {
-    const el = d.elements.find((e) => e.id === elementId);
-    if (!el) return;
-    let name = varName;
-    if (!name) {
-      name = uniqueVarName(d, label);
-      d.variables.push({ name, label, kind, default: current ?? null });
-    }
-    if (prop === "text") {
-      el.text = `{{${name}}}`;
-      el.bind = { ...(el.bind ?? {}) };
-      delete el.bind.text;
-    } else el.bind = { ...(el.bind ?? {}), [prop]: name };
-  });
+/** Rewrite references in every attribute of an element (text included). */
+function renameInElement(el, from, to) {
+  for (const a of attrsOf(el.type)) if (typeof el[a.key] === "string") el[a.key] = renameRefs(el[a.key], from, to);
 }
 
-export function unbindProp(elementId, prop, valueNow) {
-  draftCommit((d) => {
-    const el = d.elements.find((e) => e.id === elementId);
-    if (!el) return;
-    if (prop === "text") el.text = valueNow;
-    else {
-      const bind = { ...(el.bind ?? {}) };
-      delete bind[prop];
-      el.bind = bind;
-      if (valueNow !== undefined) el[prop] = valueNow;
-    }
-  });
+/** Drop references to `path` from an element: a bound attribute gets `fallback(attr)`, text loses the chip. */
+function dropInElement(el, path, fallback) {
+  for (const a of attrsOf(el.type)) {
+    const v = el[a.key];
+    if (typeof v !== "string") continue;
+    if (a.key === "text") el.text = serialize(parse(v).filter((p) => p.ref !== path));
+    else if (singleRef(v) === path) el[a.key] = fallback(a);
+  }
 }
 
-export function updateVariable(name, patch, merge = null) {
+// ---- preset variables (declared up front in the preset editor) ---------------------------------
+
+const KIND_LABELS = { text: "Text", number: "Number", colour: "Colour", image: "Image", visible: "Show" };
+
+export function addVariable(kind = "text") {
+  let name = null;
+  draftCommit((d) => {
+    const taken = new Set(d.variables.map((v) => v.label));
+    let label = KIND_LABELS[kind];
+    for (let n = 2; taken.has(label); n++) label = `${KIND_LABELS[kind]} ${n}`;
+    name = uniqueName(d.variables, label);
+    d.variables.push({ name, label, kind, default: KIND_DEFAULTS[kind] });
+  });
+  return name;
+}
+
+/** Rename a variable: its label, and the name its references use. Linked images' values follow on save. */
+export function renameVariable(name, label) {
   draftCommit((d) => {
     const v = d.variables.find((x) => x.name === name);
-    if (v) Object.assign(v, patch);
-  }, merge);
+    if (!v) return;
+    v.label = label;
+    const next = uniqueName(d.variables, label || v.name, v);
+    if (next === v.name) return;
+    for (const el of d.elements) renameInElement(el, `var.${v.name}`, `var.${next}`);
+    d.renames = [...(d.renames ?? []), [v.name, next]];
+    v.name = next;
+  }, `label:${name}`);
 }
 
-export function removeVariable(name) {
+export function setVariableKind(name, kind) {
   draftCommit((d) => {
-    d.variables = d.variables.filter((v) => v.name !== name);
-    for (const el of d.elements) {
-      if (el.bind) for (const [k, v] of Object.entries(el.bind)) if (v === name) delete el.bind[k];
-    }
+    const v = d.variables.find((x) => x.name === name);
+    if (!v || v.kind === kind) return;
+    v.kind = kind;
+    v.default = KIND_DEFAULTS[kind];
   });
 }
 
-export const variableInUse = (draft, name) =>
-  draft.elements.some((el) => Object.values(el.bind ?? {}).includes(name) || (el.type === "text" && tokensIn(el.text).includes(name)));
+export function setVariableDefault(name, value, merge = true) {
+  draftCommit((d) => {
+    const v = d.variables.find((x) => x.name === name);
+    if (v) v.default = value;
+  }, merge ? `def:${name}` : null);
+}
+
+export function moveVariable(name, step) {
+  draftCommit((d) => {
+    const i = d.variables.findIndex((v) => v.name === name);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= d.variables.length) return;
+    [d.variables[i], d.variables[j]] = [d.variables[j], d.variables[i]];
+  });
+}
+
+/** Remove a variable; whatever used it keeps the value it showed by default. */
+export function removeVariable(name) {
+  draftCommit((d) => {
+    const v = d.variables.find((x) => x.name === name);
+    d.variables = d.variables.filter((x) => x.name !== name);
+    const literal = v && !isRef(v.default) && v.default !== null && v.default !== undefined ? v.default : null;
+    for (const el of d.elements)
+      dropInElement(el, `var.${name}`, (a) => {
+        if (literal === null) return a.default;
+        return a.factor && typeof literal === "number" ? literal / a.factor : literal;
+      });
+  });
+}
+
+export const variableInUse = (draft, name) => draft.elements.some((el) => attrsOf(el.type).some((a) => refsIn(el[a.key]).includes(`var.${name}`)));
+
+/** Bind (or with null, unbind to `literal`) any attribute of an element to one reference. */
+export function setAttr(elementId, key, value, merge = null) {
+  update([elementId], { [key]: value }, merge ? `${elementId}:${merge}` : null);
+}
+
+// ---- listing fields ------------------------------------------------------------------------------
+
+function fieldsIn(doc, listing) {
+  doc.fields ??= {};
+  doc.fields[listing] ??= [];
+  return doc.fields[listing];
+}
+
+export function addField(listing, kind = "text") {
+  let name = null;
+  commit((doc) => {
+    const list = fieldsIn(doc, listing);
+    const taken = new Set(list.map((f) => f.label));
+    let label = "New field";
+    for (let n = 2; taken.has(label); n++) label = `New field ${n}`;
+    name = uniqueName(list, label);
+    list.push({ name, label, kind, value: KIND_DEFAULTS[kind] });
+  });
+  return name;
+}
+
+/** Every expression a listing's images and fields hold, to rewrite one reference everywhere. */
+function eachExpression(doc, listing, listings, fn) {
+  const keys = listings.find((l) => l.name === listing)?.images.map((i) => i.key) ?? [];
+  for (const key of keys)
+    for (const node of doc.images[key]?.elements ?? []) {
+      if (node.type === "instance") for (const k of Object.keys(node.values ?? {})) node.values[k] = fn(node.values[k]);
+      else for (const a of attrsOf(node.type)) node[a.key] = fn(node[a.key]);
+    }
+  for (const f of fieldsIn(doc, listing)) f.value = fn(f.value);
+}
+
+export function renameField(listing, name, label) {
+  const s = get();
+  commit((doc) => {
+    const list = fieldsIn(doc, listing);
+    const f = list.find((x) => x.name === name);
+    if (!f) return;
+    f.label = label;
+    const next = uniqueName(list, label || f.name, f);
+    if (next === f.name) return;
+    eachExpression(doc, listing, s.listings, (v) => renameRefs(v, `listing.field.${f.name}`, `listing.field.${next}`));
+    f.name = next;
+  }, `field-label:${listing}:${name}`);
+}
+
+export function setFieldKind(listing, name, kind) {
+  commit((doc) => {
+    const f = fieldsIn(doc, listing).find((x) => x.name === name);
+    if (f && f.kind !== kind) Object.assign(f, { kind, value: KIND_DEFAULTS[kind] });
+  });
+}
+
+export function setFieldValue(listing, name, value, merge = true) {
+  commit(
+    (doc) => {
+      const f = fieldsIn(doc, listing).find((x) => x.name === name);
+      if (f) f.value = value;
+    },
+    merge ? `field:${listing}:${name}` : null,
+  );
+}
+
+export function removeField(listing, name) {
+  commit((doc) => {
+    doc.fields[listing] = fieldsIn(doc, listing).filter((f) => f.name !== name);
+  });
+}
 
 export function renamePreset(name) {
   draftCommit((d) => {

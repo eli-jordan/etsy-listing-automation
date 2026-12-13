@@ -2,11 +2,11 @@
 // types; the caller adds editor handlers to top-level nodes only.
 import Konva from "konva";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Ellipse, Group, Image, Rect, Text, TextPath } from "react-konva";
+import { Ellipse, Group, Image, Line, Rect, Text, TextPath } from "react-konva";
 import { finish, konvaAttrs } from "../core/describe.js";
 import { loadImage } from "./assets.js";
 
-const COMPONENTS = { Group, Image, Rect, Text, TextPath, Ellipse };
+const COMPONENTS = { Group, Image, Rect, Text, TextPath, Ellipse, Line };
 
 /** Lets a render page know when every picture has loaded. */
 export const AssetReport = createContext(() => {});

@@ -4,8 +4,9 @@ import Konva from "konva";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Line, Rect, Stage, Transformer } from "react-konva";
 import { describeScene } from "../core/describe.js";
-import { SIZE, newText } from "../core/model.js";
-import { fillTokens, needs, resolveNodes, tokenEdit, tokensIn, variableValues } from "../core/resolve.js";
+import { SIZE, attrsOf, newShape, newText } from "../core/model.js";
+import { isRef, refsIn } from "../core/refs.js";
+import { needs, resolveNodes, tokenEdit } from "../core/resolve.js";
 import { addNode, select, setVariable, update } from "./actions.js";
 import { ensureFonts, fontVersion, onFontsChange } from "./assets.js";
 import { SpecNode } from "./SpecNode.jsx";
@@ -67,16 +68,17 @@ export default function Canvas() {
   const s = get();
   const preset = inPreset(s);
   const frame = preset ? { width: doc.draft.width, height: doc.draft.height } : { width: SIZE, height: SIZE };
-  // The preset editor shows the preset with its default values, not any listing's data.
-  const ctx = preset ? null : ctxOf(s);
+  // The preset editor shows the preset with its defaults, filled from its preview image's listing.
+  const ctx = ctxOf(s);
   const nodes = nodesOf(s);
   const presets = presetsOf(s);
 
-  const resolved = useMemo(() => {
-    const preview = preset ? variableValues(doc.draft, {}, ctx) : null;
-    return resolveNodes(nodes, presets, ctx, preview);
+  const resolved = useMemo(
+    () => resolveNodes(nodes, presets, ctx, { draft: preset ? doc.draft : null }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, presets, ctx?.image?.key, preset, doc.draft, listings]);
+    [nodes, presets, ctx?.image?.key, preset, doc.draft, doc.fields, listings],
+  );
+  const resolvedById = useMemo(() => new Map(resolved.map((r) => [r.id, r])), [resolved]);
 
   useEffect(() => {
     ensureFonts(needs(resolved).fonts);
@@ -201,13 +203,18 @@ export default function Canvas() {
     const changes = new Map();
     for (const id of selection) {
       const node = refs.current.get(id);
-      const el = nodes.find((n) => n.id === id);
-      if (!node || !el) continue;
+      const own = nodes.find((n) => n.id === id);
+      // Sizes come from what's drawn; attributes bound to a reference keep their reference.
+      const el = resolvedById.get(id);
+      if (!node || !own || !el) continue;
       const sx = node.scaleX();
       const sy = node.scaleY();
       const base = { x: node.x(), y: node.y(), rotation: node.rotation() };
-      if (el.type === "instance") changes.set(id, { ...base, scale: Math.round(sx * 1000) / 1000 });
-      else if (el.type === "text") {
+      if (el.type === "group") {
+        changes.set(id, { ...base, scale: Math.round(sx * 1000) / 1000 });
+        continue;
+      }
+      if (el.type === "text") {
         const kx = sx / (el.scaleX ?? 1);
         const ky = sy / (el.scaleY ?? 1);
         changes.set(id, { ...base, fontSize: Math.max(6, Math.round(el.fontSize * ky * 10) / 10), width: Math.max(40, Math.round(node.width() === el.width ? el.width * kx : node.width() * kx)) });
@@ -221,9 +228,18 @@ export default function Canvas() {
         node.scaleY(el.scaleY ?? 1);
       }
     }
+    const bound = [];
     commit((d) => {
-      for (const n of nodesIn(d)) if (changes.has(n.id)) Object.assign(n, changes.get(n.id));
+      for (const n of nodesIn(d)) {
+        if (!changes.has(n.id)) continue;
+        for (const [k, v] of Object.entries(changes.get(n.id))) {
+          if (isRef(n[k])) {
+            if (Math.abs((resolvedById.get(n.id)?.[k] ?? v) - v) > 0.5) bound.push(k);
+          } else n[k] = v;
+        }
+      }
     });
+    if (bound.length) toast(`${[...new Set(bound)].join(", ")} ${bound.length === 1 ? "follows" : "follow"} a reference. Unbind it in the panel to change it here.`);
   };
 
   // Text side handles change the wrap width, not the scale (like tldraw).
@@ -276,6 +292,11 @@ export default function Canvas() {
       addNode(newTextAt({ x: p.x, y: p.y }, preset, ""), { edit: true });
       return;
     }
+    if (tool === "shape") {
+      if (p.x < 0 || p.y < 0 || p.x > frame.width || p.y > frame.height) return;
+      drag.current = { kind: "shape", x: p.x, y: p.y, moved: false };
+      return;
+    }
     if (onEmpty && tool === "select") {
       drag.current = { kind: "marquee", x: p.x, y: p.y, moved: false, additive: e.evt.shiftKey };
       if (!e.evt.shiftKey) select([]);
@@ -286,8 +307,8 @@ export default function Canvas() {
     if (!d) return;
     const p = pointer();
     if (d.kind === "pan") setView({ ...d.view, x: d.view.x + p.sx - d.sx, y: d.view.y + p.sy - d.sy });
-    if (d.kind === "marquee") {
-      d.moved = true;
+    if (d.kind === "marquee" || d.kind === "shape") {
+      d.moved = d.moved || Math.hypot(p.x - d.x, p.y - d.y) * view.scale > 4;
       setMarquee({ x: Math.min(d.x, p.x), y: Math.min(d.y, p.y), width: Math.abs(p.x - d.x), height: Math.abs(p.y - d.y) });
     }
   };
@@ -302,6 +323,16 @@ export default function Canvas() {
         })
         .map((n) => n.id);
       select(d.additive ? [...new Set([...get().ui.selection, ...hit])] : hit);
+    }
+    if (d?.kind === "shape") {
+      // A click drops the shape at its own size; a drag draws its box.
+      const kind = get().ui.shapeKind ?? "rect";
+      const box = d.moved && marquee && marquee.width > 4 ? marquee : null;
+      const scale = preset ? Math.min(1, Math.min(frame.width, frame.height) / 900) : 1;
+      const at = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : { x: d.x, y: d.y };
+      const fresh = newShape(kind, at);
+      const size = box ? { width: Math.round(box.width), height: Math.round(kind === "line" ? Math.max(24, box.height) : box.height) } : { width: Math.round(fresh.width * scale), height: Math.round(fresh.height * scale) };
+      addNode({ ...fresh, ...size });
     }
     setMarquee(null);
   };
@@ -324,7 +355,7 @@ export default function Canvas() {
     if (!el) return { listening: false };
     const selectable = tool === "select" && !panning;
     return {
-      draggable: selectable && !editing,
+      draggable: selectable && !editing && !(isRef(el.x) || isRef(el.y)),
       listening: true,
       onMouseDown: (e) => {
         if (!selectable) return;
@@ -354,10 +385,11 @@ export default function Canvas() {
     const child = p?.elements.find((c) => c.id === t?.name());
     if (!child) return;
     if (child.type !== "text") {
-      const bound = Object.values(child.bind ?? {})[0];
-      return toast(bound ? `Change "${p.variables.find((v) => v.name === bound)?.label ?? bound}" in the panel` : "This part is fixed in the preset. Use Edit freely to change it.");
+      const used = attrsOf(child.type).flatMap((a) => refsIn(child[a.key])).find((r) => r.startsWith("var."));
+      const v = used && p.variables.find((x) => `var.${x.name}` === used);
+      return toast(v ? `Change "${v.label}" in the panel` : "This part is fixed in the preset. Use Edit freely to change it.");
     }
-    const names = tokensIn(child.text);
+    const names = refsIn(child.text);
     if (names.length === 1) return setUi({ editing: { id: el.id, child: child.id }, selection: [el.id] });
     toast(names.length ? "Change these values in the panel" : "This text is fixed in the preset. Use Edit freely or Edit preset to change it.");
   };
@@ -377,7 +409,8 @@ export default function Canvas() {
 
   const style = useMemo(() => {
     if (!editTarget || !editEl) return null;
-    const textEl = editChild ?? editEl;
+    const top = resolvedById.get(editEl.id);
+    const textEl = (editChild ? top?.children?.find((c) => c.id === `${editEl.id}/${editChild.id}`) : top) ?? editEl;
     const abs = editTarget.getAbsoluteTransform().decompose();
     const centre = editTarget.getAbsoluteTransform().point({ x: editTarget.offsetX(), y: editTarget.offsetY() });
     const isPath = editTarget.className === "TextPath";
@@ -400,10 +433,7 @@ export default function Canvas() {
 
   const initialText = useMemo(() => {
     if (!editEl) return "";
-    if (editChild) {
-      const values = variableValues(editPreset, editEl.values, ctx);
-      return fillTokens(editChild.text, values);
-    }
+    if (editChild) return resolvedById.get(editEl.id)?.children?.find((c) => c.id === `${editEl.id}/${editChild.id}`)?.text ?? "";
     return editEl.text;
   }, [editing?.id, editing?.child]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -432,7 +462,7 @@ export default function Canvas() {
   const finishRef = useRef(finishEdit);
   finishRef.current = finishEdit;
 
-  const cursor = panning ? (drag.current?.kind === "pan" ? "grabbing" : "grab") : tool === "text" ? "text" : "default";
+  const cursor = panning ? (drag.current?.kind === "pan" ? "grabbing" : "grab") : tool === "text" ? "text" : tool === "shape" ? "crosshair" : "default";
   const frameName = preset ? "frame" : "frame";
 
   return (

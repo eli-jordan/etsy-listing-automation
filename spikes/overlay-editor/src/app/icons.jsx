@@ -1,5 +1,46 @@
 // SPIKE, throwaway. Small stroke icons (24px grid).
 const P = {
+  shape: (
+    <>
+      <rect x="3.5" y="10.5" width="10" height="10" rx="2" />
+      <circle cx="15.5" cy="8.5" r="5" />
+    </>
+  ),
+  rect: <rect x="4" y="6" width="16" height="12" rx="2.5" />,
+  ellipse: <ellipse cx="12" cy="12" rx="8.5" ry="7" />,
+  line: <path d="M5 19L19 5" />,
+  triangle: <path d="M12 4.5l8.5 15h-17z" />,
+  star: <path d="M12 3.8l2.5 5.3 5.7.7-4.2 3.9 1.1 5.7L12 16.6l-5.1 2.8 1.1-5.7-4.2-3.9 5.7-.7z" />,
+  warning: (
+    <>
+      <path d="M12 4l9 15.5H3z" />
+      <path d="M12 10v4m0 2.8v.2" />
+    </>
+  ),
+  hash: <path d="M9.5 4l-2 16m9-16l-2 16M5 9h15M4 15h15" />,
+  tag: (
+    <>
+      <path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3a1.4 1.4 0 010 2l-6.7 6.7a1.4 1.4 0 01-2 0z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </>
+  ),
+  type: <path d="M5 7V5h14v2M12 5v14m-3 0h6" />,
+  palette: (
+    <>
+      <path d="M12 3.5a8.5 8.5 0 100 17c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.4-.9-2.4 0-.9.7-1.6 1.7-1.6h2a3.9 3.9 0 003.9-3.9C20.5 6.9 16.7 3.5 12 3.5z" />
+      <circle cx="7.8" cy="11" r=".9" fill="currentColor" />
+      <circle cx="10.5" cy="7.3" r=".9" fill="currentColor" />
+      <circle cx="15" cy="7.6" r=".9" fill="currentColor" />
+    </>
+  ),
+  error: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.8v4.6m0 3v.2" />
+    </>
+  ),
+  up: <path d="M7 14l5-5 5 5" />,
+  down: <path d="M7 10l5 5 5-5" />,
   select: <path d="M5 3.5l13 6.2-5.6 1.7-2 5.6L5 3.5z" />,
   hand: (
     <path d="M8 11V5.5a1.5 1.5 0 013 0V10m0-.5V4a1.5 1.5 0 013 0v6m0-4.5a1.5 1.5 0 013 0V13c0 4-2.6 7-6.5 7-2.6 0-4.3-1.2-5.6-3.3L4.3 13.6a1.4 1.4 0 012.2-1.7L8 13.5" />
