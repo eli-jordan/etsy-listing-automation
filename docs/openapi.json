@@ -13307,6 +13307,15 @@
             ],
             "title": "Colour"
           },
+          "entries": {
+            "default": [],
+            "description": "The ``media:`` entry ids (Etsy manifest refs) that show this scene.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
           "preview": {
             "title": "Preview",
             "type": "boolean"

@@ -682,6 +682,21 @@ def test_two_mockups_of_one_scene_with_different_samples_render_and_upload_apart
     assert [_ink(upload) for upload in _fake(ctx).uploads] == ["red", "blue"]
 
 
+def test_the_review_snapshot_names_the_entry_each_scene_shows(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    edit_listing(workspace_root, media=[_black("s1"), _black("s2")])
+
+    planned = plan_listings(ctx, [LISTING], real_stages()).outcomes[0].planned
+    assert planned is not None
+    [render] = [plan for plan in planned.plan.stage_plans if plan.stage == "render"]
+    assert render.snapshot is not None
+    assert [(scene.scene, scene.entries) for scene in render.snapshot.scenes] == [
+        ("flat-lay-01/black/s1-v1", ("flat-lay-01-black",)),
+        ("flat-lay-01/black/s2-v1", ("flat-lay-01-black-2",)),
+    ]
+
+
 def test_changing_one_mockups_sample_replaces_only_its_etsy_image_in_place(
     workspace_root: Path,
 ) -> None:
