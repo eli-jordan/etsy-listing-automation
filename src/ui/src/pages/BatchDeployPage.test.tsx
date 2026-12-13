@@ -263,6 +263,7 @@ describe("BatchDeployPage", () => {
                 scene: "front",
                 template: "flat-lay",
                 colour: null,
+                entries: ["flat-lay"],
                 state: "missing",
                 preview: false,
                 scene_hash: "a".repeat(64),
