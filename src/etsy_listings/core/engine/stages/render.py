@@ -32,6 +32,7 @@ from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult, St
 from etsy_listings.core.engine.stages.gates import (
     check_artwork,
     check_garment_profile_chosen,
+    check_layers,
     check_prepared_maps,
     check_render_photo,
     check_render_template,
@@ -39,6 +40,7 @@ from etsy_listings.core.engine.stages.gates import (
     check_template_positions,
     resolved_design,
 )
+from etsy_listings.core.layers.files import layer_facts
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
@@ -767,7 +769,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
                 for name, config in templates.configs.items()
             },
             sample_facts(workspace, listing) if listing_cfg.kind == "custom" else NO_SAMPLES,
-        )
+        ) or check_layers(listing_cfg, layer_facts(workspace, listing, listing_cfg))
         if blocked is not None:
             return blocked
 

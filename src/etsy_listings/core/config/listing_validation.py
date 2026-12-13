@@ -21,9 +21,21 @@ from etsy_listings.core.config.artwork import (
 )
 from etsy_listings.core.config.custom_listing import PROOF_MODELS, VARIABLE, CustomListing
 from etsy_listings.core.config.garment_profile import GarmentProfile
+from etsy_listings.core.config.layers import (
+    ComponentCopy,
+    LayerFile,
+    LayerValue,
+    layer_ref,
+    references,
+)
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import MockupChoice, ProbeFailure, VideoFacts
+from etsy_listings.core.config.media import (
+    MockupChoice,
+    ProbeFailure,
+    TemplateMediaEntry,
+    VideoFacts,
+)
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
 from etsy_listings.core.garment_shape.facts import garment_shape
@@ -503,6 +515,90 @@ def check_gallery_samples(
     ]
 
 
+@dataclass(frozen=True)
+class LayerFacts:
+    """What the layer checks need from disk (``layers/files.py`` gathers them)."""
+
+    files: Mapping[str, LayerFile | str] = MappingProxyType({})
+    """Each entry's own layer file, by its ``layers:`` path: the parsed file, or why it can't
+    be read."""
+    components: frozenset[str] = frozenset()
+    """The ids of the shop's graphic components."""
+    duplicate_fields: tuple[str, ...] = ()
+    """Field names ``listing.yaml`` writes twice: YAML keeps only the last."""
+
+
+_VAR_ONLY_IN_COMPONENTS = "which works only inside a graphic component"
+
+
+def _variables(values: Iterable[LayerValue]) -> list[str]:
+    return [ref for value in values for ref in references(value) if ref.split(".")[0] == "var"]
+
+
+def _layer_file_problems(layers: LayerFile, components: frozenset[str]) -> list[str]:
+    problems: list[str] = []
+    for layer in layers.layers:
+        if isinstance(layer, ComponentCopy):
+            values: Iterable[LayerValue] = layer.values.values()
+            if layer.component not in components:
+                problems.append(
+                    f"uses the graphic component {layer.component}, which doesn't exist."
+                )
+        else:
+            values = (layer.model_extra or {}).values()
+        problems += [
+            f"layer {layer.id} uses {{{ref}}}, {_VAR_ONLY_IN_COMPONENTS}."
+            for ref in dict.fromkeys(_variables(values))
+        ]
+    return problems
+
+
+def _entry_layer_problems(
+    entry: TemplateMediaEntry, owner: int | None, facts: LayerFacts
+) -> list[str]:
+    assert entry.layers is not None
+    if entry.layers != layer_ref(entry.id):
+        problems = [f"its layers must be in {layer_ref(entry.id)}, not {entry.layers}."]
+        if owner is not None:
+            problems.append(f"shares its layer file with image {owner}; each image needs its own.")
+        return problems
+    found = facts.files.get(entry.layers, "it is missing")
+    if isinstance(found, str):
+        return [f"its layer file {entry.layers} can't be read: {found}."]
+    return _layer_file_problems(found, facts.components)
+
+
+def _field_issues(listing: Listing, facts: LayerFacts) -> list[str]:
+    problems = [
+        f"Listing field {name} is written twice in listing.yaml; give each field its own name."
+        for name in facts.duplicate_fields
+    ]
+    problems += [
+        f"Listing field {name} uses {{{ref}}}, {_VAR_ONLY_IN_COMPONENTS}."
+        for name, listing_field in listing.fields.items()
+        for ref in _variables([listing_field.value])
+    ]
+    return problems
+
+
+def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
+    """The structural half of the layer checks: files, paths, components and where ``{var.*}``
+    may appear. Reference problems are the core's to find. Every one blocks deploy (P7)."""
+    owners: dict[str, int] = {}
+    problems: list[str] = []
+    for position, entry in enumerate(listing.media, start=1):
+        if not isinstance(entry, TemplateMediaEntry) or entry.layers is None:
+            continue
+        owner = owners.setdefault(entry.layers, position)
+        shared_with = None if owner == position else owner
+        problems += [
+            f"Image {position}: {problem}"
+            for problem in _entry_layer_problems(entry, shared_with, facts)
+        ]
+    problems += _field_issues(listing, facts)
+    return [Issue("block", "images", _GALLERY_WHERE, problem) for problem in problems]
+
+
 def check_artwork(
     listing: Listing,
     profile: GarmentProfile | None,
@@ -805,6 +901,8 @@ class CheckInputs:
     ``None`` when it does not resolve."""
     samples: Mapping[str, SampleFacts] = NO_SAMPLES
     """A custom listing's samples by id, which its mockup photos print."""
+    layers: LayerFacts = LayerFacts()
+    """The listing's layer files and the shop's components, for :func:`check_layers`."""
 
 
 MAX_QUESTIONS: Final = 5
@@ -973,6 +1071,7 @@ def check_listing(
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
     issues += check_customisation(listing, inputs)
+    issues += check_layers(listing, inputs.layers)
     if published is not None:
         issues += check_lifecycle_verb(listing.lifecycle, published=published)
     return issues

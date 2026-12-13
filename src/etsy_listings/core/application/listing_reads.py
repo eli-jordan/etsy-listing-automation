@@ -20,6 +20,7 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import (
     CheckInputs,
     Issue,
+    LayerFacts,
     SampleFacts,
     check_listing,
     check_listing_yaml_present,
@@ -39,6 +40,7 @@ from etsy_listings.core.engine.status import (
     remote_ids,
     workspace_listing_status,
 )
+from etsy_listings.core.layers.files import layer_facts
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -436,6 +438,7 @@ def _business_issues(
             inputs,
             style_reference=_resolve_style_reference(workspace, listing, listing_dir),
             samples=_gallery_samples(workspace, listing, inputs.listing_name),
+            layers=_layer_facts(workspace, listing, inputs.listing_name),
         ),
         design_paths=_resolve_design_paths(workspace, listing, listing_dir),
         published=published,
@@ -447,6 +450,11 @@ def _gallery_samples(workspace: Workspace, listing: Listing, name: str) -> dict[
     if listing.kind != "custom" or not name:
         return {}
     return sample_facts(workspace, name)
+
+
+def _layer_facts(workspace: Workspace, listing: Listing, name: str) -> LayerFacts:
+    """The unnamed draft has no layers yet: they are saved under a listing's name."""
+    return layer_facts(workspace, name, listing) if name else LayerFacts()
 
 
 def _resolve_style_reference(
