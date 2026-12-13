@@ -212,6 +212,43 @@ PR 3a deviations and details, 2026-12-13 (the technical design still describes t
 - `ListingDocuments._write` deletes a layer file whenever the document stops naming it, so dropping
   the `layers:` key also deletes the file. Only `./layers/<id>.yaml` paths are ever deleted.
 
+PR 3b deviations and details, 2026-12-13 (the technical design still describes the intent):
+
+- **The worker's `issues` answer also names what the scene needs and resolves to:**
+  `{ok, issues, needs: {srcs, fonts}, resolved}` (`protocol.ts`'s `inspect`). Python supplies those
+  picture and font files and never evaluates a reference (technical design, *Principle*).
+- **The layer hash covers the resolved nodes, not the whole context.** `LayerWork.recipe()` is
+  `{layers, components, resolved, assets, fonts, renderer, revision}`, plus the scene hash. The
+  context carries `listing.raw` and every sample, so hashing it would re-render on any
+  `listing.yaml` edit; the resolved nodes hold only the values references read, so editing an
+  answer or field the image doesn't show changes nothing (proved with the real renderer in
+  `test_layer_render_node.py`).
+- **The renderer version is `LayerRuntime.identity()`**, the lockfile and bundle digests read from
+  the sources, so an unchanged layered listing plans and validates without starting Node. The
+  inspection cache (`.cache/layers/issues/<hash>.json`) is keyed by `{layers, components, context,
+  renderer identity, LAYERS_REVISION}`.
+- **One shared renderer per process** (`renderer.shared_renderer()`), used by validation, the render
+  stage and `scene-preview`; its worker starts at the first layered scene. Tests swap it with
+  `using_renderer`; `tests/conftest.py`'s autouse `fake_layers` makes it the fake worker for every
+  test, and `layers_node` tests swap in the real one.
+- **Reference issues** come from `layer_issues` in `listing_reads` (validation) and from the render
+  stage's own `EntryPreparer` (it blocks with the entry's problems, so plan doesn't inspect twice).
+  Missing font or picture files block too, worded "Image N: The font Caveat (weight 400) isn't in
+  the font cache." / "Image N: the picture common-media/x.png isn't in the workspace."
+- `font_file` looks only in `.cache/fonts/<Family-Name>-<weight>.ttf`; PR 4 adds the download. A text
+  without `fontFamily` uses the core's default (Montserrat), which then needs that file too.
+- The render snapshot gains `layers: [{entry, scene, state, preview, layers_hash}]`; `needs_preview`
+  counts them. Lockfiles gain `layers` and `layer_hashes` only for listings with layers (P3).
+- `scene-preview?entry=…&layers=1` draws the layers over the **full-size** scene (layer
+  coordinates are in its pixels) and shrinks that for `scale=editor`. An entry whose layers have
+  problems shows its bare scene; the issues banner says why.
+- `swatch_refs` keeps colours in first-seen order: a colour's first entry, replaced by its first
+  entry without layers.
+- Not done in 3b: the preview stream's `on_ready` event and the deploy review's comparison view
+  still know only scenes, so a layered image's review thumbnail is its scene preview until a UI PR
+  reads `RenderSnapshot.layers`. Layer renders live in `renders/<listing>/layers/`, which a
+  template named `layers` would share.
+
 ### PR 4 — Fonts, stickers and uploads
 
 Spec: *What the image editor can do* (fonts, stickers, uploads), *Storage*. Technical design: *Fonts*,
