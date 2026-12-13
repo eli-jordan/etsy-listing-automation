@@ -47,14 +47,13 @@ export default function Panel() {
   );
 }
 
-function Header({ title, sub, chip, onClose }) {
+function Header({ title, chip, onClose }) {
   return (
     <header className="panel-head">
       <div className="panel-title">
         <h2>{title}</h2>
         {chip}
       </div>
-      {sub && <p className="panel-sub">{sub}</p>}
       {onClose && <IconButton icon="x" label="Close" size={16} className="panel-close" onClick={onClose} />}
     </header>
   );
@@ -100,11 +99,10 @@ function ImagePanel() {
   const nodes = nodesOf(s);
   const presets = presetsOf(s);
   if (!ctx) return null;
-  const label = `${ctx.image.mockup} · ${ctx.image.colourName}`;
   const issues = issuesFor(nodes, presets, ctx);
   return (
     <>
-      <Header title={ctx.listing.label} sub={<span className="cap">{label}</span>} />
+      <Header title={ctx.listing.label} />
       {issues.length > 0 && (
         <div className="pad">
           <Issues issues={issues} />
@@ -505,7 +503,7 @@ function MultiPanel({ nodes, preset }) {
   const group = A.selectedGroup();
   return (
     <>
-      <Header title={group ? "Group" : `${nodes.length} selected`} sub={group ? `${nodes.length} items · double-click one on the image to change it` : null} onClose={deselect} />
+      <Header title={group ? "Group" : `${nodes.length} selected`} onClose={deselect} />
       <Section title="Group">
         {group ? (
           <>
@@ -580,7 +578,6 @@ function InstancePanel({ node }) {
             <Icon name="link" size={13} /> Linked
           </span>
         }
-        sub={`Follows its component · on ${uses} image${uses === 1 ? "" : "s"}`}
         onClose={deselect}
       />
       <Section title="Values">
@@ -667,14 +664,12 @@ function ElementPanel({ el, draft }) {
     if (!groups.has(a.section)) groups.set(a.section, []);
     groups.get(a.section).push(a);
   }
-  const bound = attrsOf(el.type).filter((a) => a.key !== "text" && isRef(el[a.key])).length;
   const seen = new Map();
   for (const i of issues) seen.set(i.message, i);
   return (
     <>
       <Header
         title={title}
-        sub={draft ? `Part of ${draft.name}${bound ? ` · ${bound} setting${bound === 1 ? "" : "s"} use variables` : ""}` : bound ? `${bound} setting${bound === 1 ? "" : "s"} use listing data` : null}
         onClose={deselect}
       />
       {seen.size > 0 && (
@@ -805,7 +800,7 @@ function PresetPanel({ draft }) {
   const ctx = ctxOf(get());
   return (
     <>
-      <Header title="Component" sub={ctx ? `Previewing with ${ctx.listing.label} · ${ctx.image.colourName}` : "Changes here apply to every linked image."} />
+      <Header title="Component" />
       <Section title="Name">
         <TextField value={draft.name} onChange={(t) => A.renamePreset(t)} />
       </Section>
@@ -1018,7 +1013,7 @@ function TextLibrary() {
   }, []);
   return (
     <>
-      <Header title="Text" sub="Click on the image to start typing, or add a style." onClose={backToSelect} />
+      <Header title="Text" onClose={backToSelect} />
       <Section>
         <div className="styles">
           {TEXT_STYLES.map((t) => (
@@ -1044,7 +1039,7 @@ function ImageLibrary() {
   const add = async (src) => A.addNode(newImage(src, A.centre(), await naturalSize(src)));
   return (
     <>
-      <Header title="Image" sub="Pictures from this listing or the shop's common media, or upload your own." onClose={backToSelect} />
+      <Header title="Image" onClose={backToSelect} />
       {imageGroups("image", ctx).map((g) => (
         <Section key={g.title} title={g.title} aside={<span className="count">{g.opts.length}</span>}>
           {g.opts.length || g.upload ? <ImagePicker value={null} onPick={add} ctx={ctx} large opts={g.opts} upload={!!g.upload} /> : <p className="muted small">No pictures on this listing yet.</p>}
@@ -1059,7 +1054,7 @@ function StickerLibrary() {
   const preset = inPreset(s);
   return (
     <>
-      <Header title="Stickers" sub={preset ? "Emoji art for this component." : "Emoji art. Badges, tags and other graphics with text are components: Add component (L)."} onClose={backToSelect} />
+      <Header title="Stickers" onClose={backToSelect} />
       <Section title="Emoji" aside={<span className="muted tiny">Fluent Emoji · MIT</span>}>
         <div className="emoji-grid">
           {EMOJI.map((n) => (
@@ -1077,11 +1072,10 @@ function PresetLibrary() {
   const s = get();
   return (
     <>
-      <Header title="Add component" sub="Add one to this image. Each stays linked to its component." onClose={backToSelect} />
+      <Header title="Add component" onClose={backToSelect} />
       <Section>
         <PresetGrid presets={s.doc.presets} showEdit />
       </Section>
-      <p className="muted small pad">To make your own, select things on the image and choose New component, or open Graphic components.</p>
     </>
   );
 }

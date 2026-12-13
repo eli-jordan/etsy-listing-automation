@@ -88,7 +88,7 @@ export default function Canvas() {
   // panels; zoom goes from fit up to 800 %, and panning stops at the picture's edges. ----
   const insets = {
     left: uiView === "presets" ? 280 : preset ? 40 : 112,
-    right: 336,
+    right: 384,
     top: preset ? 96 : 64,
     bottom: 136,
   };

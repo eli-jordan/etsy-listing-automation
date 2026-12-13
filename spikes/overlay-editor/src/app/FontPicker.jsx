@@ -28,7 +28,7 @@ function FontRow({ family, category, on, onPick }) {
 }
 
 export default function FontPicker({ value, onChange }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(null); // the popup's fixed position while open
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(null);
   const [limit, setLimit] = useState(60);
@@ -38,9 +38,15 @@ export default function FontPicker({ value, onChange }) {
   }, [open, all]);
   useEffect(() => {
     if (!open) return;
-    const away = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
+    const away = (e) => box.current && !box.current.contains(e.target) && setOpen(null);
+    // Fixed to the window, so it would drift if the panel under it scrolled: close instead.
+    const scrolled = (e) => box.current && !box.current.contains(e.target) && setOpen(null);
     window.addEventListener("pointerdown", away);
-    return () => window.removeEventListener("pointerdown", away);
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("scroll", scrolled, true);
+    };
   }, [open]);
   useEffect(() => previewFont(value), [value]);
 
@@ -55,18 +61,28 @@ export default function FontPicker({ value, onChange }) {
     ensureFont(family, 400);
     ensureFont(family, 700);
     onChange(family);
-    setOpen(false);
+    setOpen(null);
     setQuery("");
+  };
+
+  // Fixed to the window so the panel's scrolling and clipping can't cut it off: below the button when
+  // it fits, otherwise above, right edges aligned (kept on screen).
+  const place = (btn) => {
+    const r = btn.getBoundingClientRect();
+    const h = 400;
+    const top = r.bottom + 6 + h <= window.innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h);
+    const width = Math.min(300, window.innerWidth - 16);
+    return { top, left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)) };
   };
 
   return (
     <div className="font-picker" ref={box}>
-      <button type="button" className="font-current" onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="font-current" onClick={(e) => { const b = e.currentTarget; setOpen((o) => (o ? null : place(b))); }}>
         <span style={{ fontFamily: `'${previewFamily(value)}', '${value}', system-ui` }}>{value}</span>
         <Icon name="chevronDown" size={15} />
       </button>
       {open && (
-        <div className="font-pop" onKeyDown={(e) => e.stopPropagation()}>
+        <div className="font-pop" style={open} onKeyDown={(e) => e.stopPropagation()}>
           <div className="font-search">
             <Icon name="search" size={15} />
             <input autoFocus placeholder={all ? `Search ${all.length.toLocaleString()} Google fonts` : "Loading fonts…"} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(60); }} />
