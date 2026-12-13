@@ -172,7 +172,7 @@ function ImageStrip({
 }) {
   return (
     <nav
-      className="absolute top-4 bottom-4 left-4 flex w-[92px] flex-col gap-2 overflow-y-auto rounded-lg bg-surface p-2 [box-shadow:var(--shadow-md)]"
+      className="absolute top-4 left-4 flex max-h-[calc(100%-96px)] w-[92px] flex-col gap-2 overflow-y-auto rounded-lg bg-surface p-2 [box-shadow:var(--shadow-md)]"
       aria-label="Images"
     >
       {mockups.map((mockup) => {
