@@ -276,6 +276,38 @@ class TestLayerFileLifecycle:
 
         assert layer_file.read_bytes() == b"layers: []\n"
 
+    def test_a_write_whose_entry_omits_layers_keeps_the_key_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        """Only the layer-file routes set or clear ``layers:``: a gallery saved from a page
+        loaded before the first layer save does not know the key, and must not lose it."""
+        stale = {key: value for key, value in LAYERED.items() if key != "layers"}
+
+        documents.write(NAME, a_document(media=[stale], brief="Rewritten."))
+
+        assert documents.read(NAME)["media"][0]["layers"] == LAYERED["layers"]
+        assert layer_file.exists()
+
+    def test_an_edit_that_drops_only_the_key_keeps_it_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        def drop_key(raw: Document) -> Document:
+            raw["media"][0].pop("layers")
+            return raw
+
+        documents.edit(NAME, drop_key)
+
+        assert documents.read(NAME)["media"][0]["layers"] == LAYERED["layers"]
+        assert layer_file.exists()
+
+    def test_clearing_the_layers_drops_the_key_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.clear_layers(NAME, "flat-lay-01-black")
+
+        assert "layers" not in documents.read(NAME)["media"][0]
+        assert not layer_file.exists()
+
     def test_a_refused_write_keeps_the_layer_file(
         self, documents: ListingDocuments, layer_file: Path
     ) -> None:
