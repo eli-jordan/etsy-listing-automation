@@ -180,6 +180,7 @@ const TYPES = {
       scaleY: el.scale,
       offsetX: el.width / 2,
       offsetY: el.height / 2,
+      ...(el.visible === false && { visible: false }),
     },
     children: el.children.map((c) => describeElement(c, opts)).filter(Boolean),
   }),

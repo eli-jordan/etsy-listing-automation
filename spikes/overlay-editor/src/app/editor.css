@@ -197,6 +197,19 @@ select.field { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg
 .layer { width: 100%; display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 8px; padding: 7px 8px; text-align: left; color: var(--ink-2); }
 .layer:hover { background: var(--hover); color: var(--ink); }
 .layer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.layer-row { display: flex; align-items: center; border-radius: 8px; }
+.layer-row:hover { background: var(--hover); }
+.layer-row .layer:hover { background: transparent; }
+.layer-row.on { background: var(--blue-soft); }
+.layer-row .layer { flex: 1; min-width: 0; }
+.layer-row.hidden .layer-name, .layer-row.hidden .layer > svg { opacity: 0.45; }
+.layer-eye, .layer-more { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 6px; color: var(--ink-3); }
+.layer-eye:hover, .layer-more:hover { background: rgba(0, 0, 0, 0.06); color: var(--ink); }
+.layer-eye.off { color: var(--ink-2); }
+.layer-eye.bound { color: var(--ink-3); cursor: help; }
+.layer-more { margin-right: 3px; opacity: 0; }
+.layer-row:hover .layer-more, .layer-row.on .layer-more, .layer-more:focus-visible { opacity: 1; }
+.layer-row:not(:hover):not(.on):not(.hidden) .layer-eye:not(:focus-visible) { opacity: 0; }
 
 /* variables on an instance */
 .var-field { margin-bottom: 14px; }

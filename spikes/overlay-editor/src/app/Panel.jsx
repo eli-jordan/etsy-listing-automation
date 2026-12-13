@@ -111,19 +111,9 @@ function ImagePanel() {
         </div>
       )}
       <FieldsSection listing={ctx.listing} />
-      <Section title="Layers" aside={<span className="count">{nodes.length + 1}</span>}>
-        <ul className="layers">
-          {layerRows(nodes).map((row) =>
-            row.group ? (
-              <GroupLayerRow key={row.group} members={row.members} presets={presets} />
-            ) : (
-              <LayerRow key={row.node.id} node={row.node} presets={presets} />
-            ),
-          )}
-          <MockupLayerRow image={ctx.image} />
-        </ul>
-        {!nodes.length && <p className="muted small hint">Add a component, a sticker or some text from the toolbar below.</p>}
-      </Section>
+      <LayersSection nodes={nodes} presets={presets} count={nodes.length + 1} bottom={<MockupLayerRow image={ctx.image} />}>
+        Add a component, a sticker or some text from the toolbar below.
+      </LayersSection>
     </>
   );
 }
@@ -189,10 +179,14 @@ export function MockupBar() {
   );
 }
 
-function layerName(n, presets) {
+function layerName(n, presets, variables = []) {
+  // Inside a component, {var.x} reads as the variable's label: "Bottom line", not "{var.bottom}".
+  const label = (name) => variables.find((v) => v.name === name)?.label ?? name;
+  const readable = (t) => t.replace(/\{var\.([A-Za-z0-9_]+)\}/g, (_, v) => label(v));
   if (n.type === "instance") return presets.find((p) => p.id === n.preset)?.name ?? "Missing component";
-  if (n.type === "text") return n.text?.trim() || "Empty text";
-  if (n.type === "art") return isRef(n.src) ? "Sticker" : (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
+  if (n.type === "text") return readable(n.text ?? "").trim() || "Empty text";
+  if ((n.type === "art" || n.type === "image") && isRef(n.src)) return readable(n.src);
+  if (n.type === "art") return (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
   if (n.type === "shape") return SHAPES.find((x) => x.value === n.shape)?.label ?? "Shape";
   return "Image";
 }
@@ -211,32 +205,125 @@ function layerRows(nodes) {
   return rows;
 }
 
-function GroupLayerRow({ members, presets }) {
+/** The Layers section of the image and component panels: top layer first, each with show / hide and a
+ *  menu (right-click or …) to delete it. `bottom` is a fixed row under the rest (the mockup photo). */
+function LayersSection({ nodes, presets, variables, count = nodes.length, bottom = null, children }) {
+  const selection = useStore((s) => s.ui.selection);
+  const [menu, setMenu] = useState(null); // { ids, label, x, y }
+  const open = (ids, label) => (e) => {
+    e.preventDefault();
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu({ ids, label, x: e.type === "contextmenu" ? e.clientX : r.right, y: e.type === "contextmenu" ? e.clientY : r.bottom });
+  };
+  const rowProps = { presets, variables, selection, open };
+  return (
+    <Section title="Layers" aside={<span className="count">{count}</span>}>
+      <ul className="layers">
+        {layerRows(nodes).map((row) =>
+          row.group ? <GroupLayerRow key={row.group} members={row.members} {...rowProps} /> : <LayerRow key={row.node.id} node={row.node} {...rowProps} />,
+        )}
+        {bottom}
+      </ul>
+      {!nodes.length && <p className="muted small hint">{children}</p>}
+      {menu && (
+        <Menu
+          anchor={null}
+          onClose={() => setMenu(null)}
+          style={{ position: "fixed", top: Math.min(menu.y + 4, window.innerHeight - 60), left: Math.min(menu.x, window.innerWidth - 220), right: "auto" }}
+        >
+          <div className="menu-title">{menu.label}</div>
+          <MenuItem
+            icon="trash"
+            danger
+            onClick={() => {
+              A.removeNodes(menu.ids);
+              setMenu(null);
+            }}
+          >
+            Delete
+          </MenuItem>
+        </Menu>
+      )}
+    </Section>
+  );
+}
+
+/** Show / hide for one or more layers. A layer whose visibility is bound to a variable shows the binding
+ *  instead: the variable decides, per image. */
+function EyeButton({ nodes, label }) {
+  const bound = nodes.length === 1 && isRef(nodes[0].visible) ? nodes[0].visible : null;
+  if (bound) {
+    return (
+      <span className="layer-eye bound" title={`Shown when ${bound} is on`}>
+        <Icon name="variable" size={14} />
+      </span>
+    );
+  }
+  const hidden = nodes.every((n) => n.visible === false);
+  return (
+    <button
+      type="button"
+      className={`layer-eye ${hidden ? "off" : ""}`}
+      aria-label={`${hidden ? "Show" : "Hide"} ${label}`}
+      aria-pressed={hidden}
+      title={hidden ? "Show" : "Hide"}
+      onClick={(e) => {
+        e.stopPropagation();
+        A.setVisible(nodes.map((n) => n.id), hidden);
+      }}
+    >
+      <Icon name={hidden ? "eyeOff" : "eye"} size={15} />
+    </button>
+  );
+}
+
+function MoreButton({ onOpen, label }) {
+  return (
+    <button type="button" className="layer-more" aria-label={`More for ${label}`} title="More" onClick={onOpen}>
+      <Icon name="more" size={15} />
+    </button>
+  );
+}
+
+function GroupLayerRow({ members, presets, variables, selection, open }) {
+  const ids = members.map((m) => m.id);
+  const on = ids.every((id) => selection.includes(id));
+  const hidden = members.every((m) => m.visible === false);
   return (
     <li>
-      <button type="button" className="layer" onClick={() => A.select(members.map((m) => m.id))}>
-        <Icon name="group" size={16} />
-        <span className="layer-name">Group</span>
-        <span className="count">{members.length}</span>
-      </button>
+      <div className={`layer-row ${on ? "on" : ""} ${hidden ? "hidden" : ""}`} onContextMenu={open(ids, "Group")}>
+        <button type="button" className="layer" onClick={() => A.select(ids)} aria-current={on || undefined}>
+          <Icon name="group" size={16} />
+          <span className="layer-name">Group</span>
+          <span className="count">{members.length}</span>
+        </button>
+        <EyeButton nodes={members} label="group" />
+        <MoreButton onOpen={open(ids, "Group")} label="group" />
+      </div>
       <ul className="layers layer-children">
         {members.map((m) => (
-          <LayerRow key={m.id} node={m} presets={presets} />
+          <LayerRow key={m.id} node={m} presets={presets} variables={variables} selection={selection} open={open} />
         ))}
       </ul>
     </li>
   );
 }
 
-function LayerRow({ node, presets }) {
+function LayerRow({ node, presets, variables, selection, open }) {
   const icon = { instance: "preset", text: "text", image: "image", art: "sticker", shape: "shape" }[node.type];
+  const name = layerName(node, presets, variables);
+  const on = selection.includes(node.id);
   return (
     <li>
-      <button type="button" className="layer" onClick={() => A.select([node.id])}>
-        <Icon name={icon} size={16} />
-        <span className="layer-name">{layerName(node, presets)}</span>
-        {node.type === "instance" && <span className="chip chip-linked">Linked</span>}
-      </button>
+      <div className={`layer-row ${on ? "on" : ""} ${node.visible === false ? "hidden" : ""}`} onContextMenu={open([node.id], name)}>
+        <button type="button" className="layer" onClick={() => A.select([node.id])} aria-current={on || undefined}>
+          <Icon name={icon} size={16} />
+          <span className="layer-name">{name}</span>
+          {node.type === "instance" && <span className="chip chip-linked">Linked</span>}
+        </button>
+        <EyeButton nodes={[node]} label={name} />
+        <MoreButton onOpen={open([node.id], name)} label={name} />
+      </div>
     </li>
   );
 }
@@ -763,6 +850,9 @@ function PresetPanel({ draft }) {
           <VariableCard key={i} v={v} draft={draft} ctx={ctx} autoFocus={focus === v.name} />
         ))}
       </Section>
+      <LayersSection nodes={draft.elements} presets={presetsOf(get())} variables={draft.variables}>
+        Add text, a picture, a sticker or a shape from the toolbar below.
+      </LayersSection>
     </>
   );
 }

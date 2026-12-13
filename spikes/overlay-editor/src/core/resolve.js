@@ -69,6 +69,7 @@ export function resolveNodes(nodes, presets, ctx, { draft = null, issues = [] } 
         scale: node.scale ?? 1,
         width: preset.width,
         height: preset.height,
+        ...(node.visible === false && { visible: false }),
         children: preset.elements.map((child) => ({ ...resolveElement(child, env, issues, { node: node.id, child: child.id }), id: `${node.id}/${child.id}` })),
       },
     ];

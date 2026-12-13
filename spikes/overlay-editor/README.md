@@ -123,6 +123,7 @@ When nothing is selected, the panel shows the image's layers and then the listin
 - A group is a shared `groupId` on its members, which sit next to each other in the stacking order. Groups don't nest: grouping a group with something else makes one group. The renderers don't know about groups.
 - A click on any member selects the whole group, and so does a marquee that touches one. A double-click selects only that member. Double-click a text member again to edit it.
 - The layer list shows a Group row with its members indented under it.
+- Every layer row has a show / hide eye and a menu (right-click, or the … button on hover) with Delete. A hidden layer isn't drawn on the canvas or in renders (`visible: false`; a hidden linked component is hidden as a whole). A layer whose visibility is bound to a variable shows the binding instead of the eye. The component editor has the same Layers section, under Variables, with `{var.x}` shown as the variable's label.
 - Detaching a component instance leaves its parts as a group. Copy and paste gives pasted groups new ids. New component drops the group ids.
 
 ## Migration

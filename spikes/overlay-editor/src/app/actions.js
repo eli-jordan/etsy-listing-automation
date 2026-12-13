@@ -92,15 +92,25 @@ export function update(ids, patch, merge = null) {
 }
 
 export function removeSelection() {
-  const s = get();
-  const set = new Set(s.ui.selection);
+  removeNodes(get().ui.selection);
+}
+
+/** Delete these layers (top-level nodes of the image or the open component). */
+export function removeNodes(ids) {
+  const set = new Set(ids);
   if (!set.size) return;
   commit((doc) => {
     const list = nodesIn(doc);
     const keep = list.filter((n) => !set.has(n.id));
     list.splice(0, list.length, ...keep);
   });
-  setUi({ selection: [], editing: null });
+  const s = get();
+  setUi({ selection: s.ui.selection.filter((id) => !set.has(id)), editing: null });
+}
+
+/** Show or hide layers. A hidden layer isn't drawn on the canvas or in renders. */
+export function setVisible(ids, visible) {
+  update(ids, { visible });
 }
 
 let clipboard = [];
