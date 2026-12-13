@@ -214,7 +214,7 @@ def test_replacing_leaves_a_prompt_setup_does_not_ship_alone(tmp_path: Path, scr
 def test_the_cli_flag_reaches_setup(tmp_path: Path, monkeypatch) -> None:
     seen: dict[str, object] = {}
 
-    def fake_run_setup(root: Path, *, replace_prompts: bool = False) -> None:
+    def fake_run_setup(root: Path, *, replace_prompts: bool = False, **_: object) -> None:
         seen.update(root=root, replace_prompts=replace_prompts)
 
     monkeypatch.setattr("etsy_listings.cli.app.run_setup", fake_run_setup)
