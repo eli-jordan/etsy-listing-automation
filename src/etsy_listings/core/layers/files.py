@@ -118,7 +118,7 @@ def save_layers(
         if not layers.layers:
             path.unlink(missing_ok=True)
             if "layers" in entry:
-                documents.edit(listing, lambda raw: _set_layers(raw, entry_id, None))
+                documents.clear_layers(listing, entry_id)
             return Versioned(LayerFile(), ABSENT_REVISION)
         data = yaml_bytes(current, layer_file_document(layers))
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -128,12 +128,10 @@ def save_layers(
         return Versioned(parse_layers_bytes(path, data), content_revision(data))
 
 
-def _set_layers(document: Document, entry_id: str, ref: str | None) -> Document:
+def _set_layers(document: Document, entry_id: str, ref: str) -> Document:
     for entry in document.get("media") or []:
         if isinstance(entry, dict) and entry.get("id") == entry_id:
-            entry.pop("layers", None)
-            if ref is not None:
-                entry["layers"] = ref
+            entry["layers"] = ref
     return document
 
 
