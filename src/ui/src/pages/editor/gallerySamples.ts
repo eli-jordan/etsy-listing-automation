@@ -69,7 +69,7 @@ export function sampleSignatures(
   const signatures: Record<string, string> = {};
   for (const entry of media) {
     if (typeof entry === "string") continue;
-    const key = sceneKey(entry.template, entry.colour ?? null);
+    const key = entry.id ?? sceneKey(entry.template, entry.colour ?? null);
     if (key in signatures) continue;
     signatures[key] = signature(entry.sample ?? null, samples ?? []);
   }

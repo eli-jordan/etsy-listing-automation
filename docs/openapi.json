@@ -8543,7 +8543,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -8741,7 +8741,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -9644,6 +9644,42 @@
           }
         },
         "title": "MessageSource",
+        "type": "object"
+      },
+      "MockupChoice": {
+        "additionalProperties": false,
+        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "MockupChoice",
         "type": "object"
       },
       "MultiplePreviewRequest": {
@@ -16587,7 +16623,6 @@
       },
       "TemplateMediaEntry": {
         "additionalProperties": false,
-        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
         "properties": {
           "colour": {
             "anyOf": [
@@ -16599,6 +16634,11 @@
               }
             ],
             "title": "Colour"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
           },
           "sample": {
             "anyOf": [
@@ -16616,7 +16656,8 @@
           }
         },
         "required": [
-          "template"
+          "template",
+          "id"
         ],
         "title": "TemplateMediaEntry",
         "type": "object"
@@ -23215,6 +23256,22 @@
               ],
               "title": "Placement"
             }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
+            }
           }
         ],
         "responses": {
@@ -23255,7 +23312,7 @@
     },
     "/api/listings/{name}/scene-preview": {
       "get": {
-        "description": "One of this listing's scenes, each layer printing the file its depicted\ncolour resolves to in the *saved* listing -- the Variants stage and\nevery Listing Images picture, multi-colour scenes included (spec:\n*Previews*). Resolved here rather than from a design name in the URL, so\nthe editor shows the file Printify prints.\n\nA layer that resolves to nothing is left bare rather than failing the\npicture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).\nEach layer prints at the listing's *saved* position where it holds one\n(ADR-0058), so a landed position save is the composite the render writes.\n``v`` is ignored; the editor sends a signature of the saved design so a\nlanded save is a new URL and the browser fetches it again.\n\nA full-size scene may be found under pixel digests remembered from before\na restart, which saves seconds of decoding; the editor then asks\n:func:`check_scene_preview` whether that was the right one.",
+        "description": "One of this listing's scenes, each layer printing the file its depicted\ncolour resolves to in the *saved* listing -- the Variants stage and\nevery Listing Images picture, multi-colour scenes included (spec:\n*Previews*). Resolved here rather than from a design name in the URL, so\nthe editor shows the file Printify prints.\n\nA layer that resolves to nothing is left bare rather than failing the\npicture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).\nEach layer prints at the listing's *saved* position where it holds one\n(ADR-0058), so a landed position save is the composite the render writes.\n``v`` is ignored; the editor sends a signature of the saved design so a\nlanded save is a new URL and the browser fetches it again.\n\nA full-size scene may be found under pixel digests remembered from before\na restart, which saves seconds of decoding; the editor then asks\n:func:`check_scene_preview` whether that was the right one.",
         "operationId": "scene_preview_api_listings__name__scene_preview_get",
         "parameters": [
           {
@@ -23320,6 +23377,22 @@
                 }
               ],
               "title": "V"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
             }
           }
         ],
@@ -23416,6 +23489,22 @@
                 }
               ],
               "title": "V"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
             }
           }
         ],

@@ -321,6 +321,19 @@ describe("pictureFor in the listing-template editor", () => {
 });
 
 describe("ownedTile", () => {
+  it.each(["tile", "full"] as const)("draws each saved entry at %s size", (size) => {
+    const first = { id: "first", template: "flat-lay-01", colour: "black" };
+    const second = { ...first, id: "second" };
+    const source = { listing: "pet-tee", version: "saved" };
+    const urls = [first, second].map(
+      (entry) => new URL(pictureFor(entry, source, size), "http://localhost"),
+    );
+    expect(urls.map((url) => url.pathname)).toEqual([
+      "/api/listings/pet-tee/scene-preview",
+      "/api/listings/pet-tee/scene-preview",
+    ]);
+    expect(urls.map((url) => url.searchParams.get("entry"))).toEqual(["first", "second"]);
+  });
   /* A card's picture of one gallery entry, whoever's `./` files it names: a
      listing's while Save as listing template is still a draft, a listing
      template's own once it is saved. */

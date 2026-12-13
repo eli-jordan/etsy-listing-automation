@@ -1486,8 +1486,9 @@ later. Each traces to a decision.
 - **A mockup template's name is a reference, so a rename moves every holder.**
   `core/application/template_rename.py` owns the list: the directory, frozen
   batch documents, listing templates, garment profiles, listings, their render
-  and preview caches, the preparation queue's records and the Etsy image refs
-  in each lockfile. A new place that stores a template's name joins that list.
+  and preview caches and the preparation queue's records. Etsy image refs are
+  stable gallery entry ids and hold no template name. A new place that stores
+  a template's name joins that list.
 - **Only the lockfile merges a lockfile.** `Lockfile.fold()` owns the
   replace-versus-merge rules for all four axes, `applied_for()` owns the
   per-stage lookup and `parse_applied_for()` owns the decode. A stage returns
@@ -1580,6 +1581,15 @@ later. Each traces to a decision.
   library-upgrade case described above.
 
 ### Rendering
+
+A mockup gallery entry has a stable id assigned by `ListingDocuments` on every
+write; listing templates omit ids until materialized. Etsy image manifests and
+colour swatches use that id, so changing an entry's sample replaces its image in
+place. Custom scenes include the entry's sample in their key
+(`template/colour/sample-proof`); identical scenes share a render. Stock keys and
+render hashes stay unchanged, including when an entry retains a sample choice.
+Listing previews look up the saved entry by its id; the Images tab keeps each
+entry's sample choice and saved preview signature separate.
 
 - **A listing's template position is absolute mockup geometry.**
   `config.template_positions` reuses `render.config.BoundingBox`; a single or

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal, Self
 
@@ -21,7 +21,9 @@ from etsy_listings.core.config.errors import (
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
+    ListingTemplateMedia,
     MediaKind,
+    MockupChoice,
     UnknownMediaTypeError,
     media_kind,
 )
@@ -97,7 +99,7 @@ def _refuse_malformed_design(design: Mapping[str, str | None], colors: list[str]
         )
 
 
-def _check_gallery(media: list[MediaEntry]) -> None:
+def _check_gallery(media: Sequence[MediaEntry | ListingTemplateMedia]) -> None:
     try:
         kinds: list[MediaKind] = [media_kind(entry) for entry in media]
     except UnknownMediaTypeError as exc:
@@ -126,6 +128,19 @@ def _check_gallery(media: list[MediaEntry]) -> None:
         )
 
 
+def _check_unique_ids(media: Sequence[MediaEntry]) -> None:
+    seen: dict[str, int] = {}
+    for position, entry in enumerate(media, start=1):
+        if isinstance(entry, str):
+            continue
+        if entry.id in seen:
+            raise ValueError(
+                f"media id {entry.id!r} is at gallery positions {seen[entry.id]} and {position}; "
+                f"each entry needs its own id"
+            )
+        seen[entry.id] = position
+
+
 def _check_currencies(
     prices: Mapping[str, Money], price_overrides: Mapping[str, Mapping[str, Money]], currency: str
 ) -> None:
@@ -141,7 +156,7 @@ def check_production_fields(
     colors: list[str],
     prices: Mapping[str, Money],
     price_overrides: Mapping[str, Mapping[str, Money]],
-    media: list[MediaEntry],
+    media: Sequence[MediaEntry | ListingTemplateMedia],
     currency: str | None,
 ) -> None:
     if currency:
@@ -155,7 +170,7 @@ def check_production_fields(
 
     for entry in media:
         if (
-            isinstance(entry, TemplateMediaEntry)
+            isinstance(entry, MockupChoice)
             and entry.colour is not None
             and entry.colour not in colors
         ):
@@ -261,6 +276,7 @@ class Listing(BaseModel):
             media=self.media,
             currency=(info.context or {}).get("currency"),
         )
+        _check_unique_ids(self.media)
         return self
 
     @classmethod

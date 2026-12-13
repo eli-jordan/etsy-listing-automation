@@ -49,7 +49,11 @@ def client(workspace_root: Path) -> TestClient:
 
 
 def _mockup(sample: str | None = None, proof: str = "v1") -> dict[str, Any]:
-    entry: dict[str, Any] = {"template": "flat-lay-01", "colour": "black"}
+    entry: dict[str, Any] = {
+        "id": "flat-lay-01-black",
+        "template": "flat-lay-01",
+        "colour": "black",
+    }
     if sample is not None:
         entry["sample"] = {"id": sample, "proof": proof}
     return entry
@@ -104,7 +108,8 @@ def test_the_scene_preview_prints_the_chosen_proof_cut_out(
     _patch(client, {"media": [_mockup("s2")]})
 
     response = client.get(
-        f"{URL}/scene-preview", params={"template": "flat-lay-01", "colour": "black"}
+        f"{URL}/scene-preview",
+        params={"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"},
     )
 
     assert response.status_code == 200, response.text
@@ -113,11 +118,38 @@ def test_the_scene_preview_prints_the_chosen_proof_cut_out(
     )
 
 
+def test_preview_draws_each_entrys_sample(client: TestClient, workspace_root: Path) -> None:
+    _patch(
+        client,
+        {
+            "media": [
+                {**_mockup("s1"), "id": "first"},
+                {**_mockup("s2"), "id": "second"},
+            ]
+        },
+    )
+
+    for entry, sample in [("first", "s1"), ("second", "s2")]:
+        response = client.get(
+            f"{URL}/scene-preview",
+            params={
+                "template": "flat-lay-01",
+                "colour": "black",
+                "entry": entry,
+            },
+        )
+        assert response.status_code == 200, response.text
+        assert response.content == expected_scene(
+            workspace_root, "flat-lay-01", "black", {"black": _cutout(workspace_root, sample, "v1")}
+        )
+
+
 def test_a_mockup_with_no_sample_previews_the_bare_shirt(
     client: TestClient, workspace_root: Path
 ) -> None:
     response = client.get(
-        f"{URL}/scene-preview", params={"template": "flat-lay-01", "colour": "black"}
+        f"{URL}/scene-preview",
+        params={"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"},
     )
 
     assert response.content == expected_scene(workspace_root, "flat-lay-01", "black", {})

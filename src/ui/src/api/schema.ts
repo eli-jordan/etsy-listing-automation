@@ -1977,7 +1977,7 @@ export interface paths {
      *     the editor shows the file Printify prints.
      *
      *     A layer that resolves to nothing is left bare rather than failing the
-     *     picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+     *     picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
      *     Each layer prints at the listing's *saved* position where it holds one
      *     (ADR-0058), so a landed position save is the composite the render writes.
      *     ``v`` is ignored; the editor sends a signature of the saved design so a
@@ -7254,7 +7254,7 @@ export interface components {
       /** Issues */
       issues: components["schemas"]["Issue"][];
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (components["schemas"]["MockupChoice"] | string)[];
       /** Modified At */
       modified_at: string | null;
       /** Name */
@@ -7342,7 +7342,7 @@ export interface components {
        */
       garment: string;
       /** Media */
-      media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      media: (components["schemas"]["MockupChoice"] | string)[];
       /** Name */
       name: string;
       /**
@@ -7718,6 +7718,21 @@ export interface components {
       ref?: string | null;
       /** Text */
       text?: string | null;
+    };
+    /**
+     * MockupChoice
+     * @description Always-explicit template reference -- there is no bare-colour
+     *     shorthand. ``colour`` is required when the referenced template is
+     *     ``colour-matrix`` kind (which colour's photo) and must be omitted for
+     *     ``multiple``/``single`` kind (exactly one output each, nothing to
+     *     disambiguate).
+     */
+    MockupChoice: {
+      /** Colour */
+      colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
+      /** Template */
+      template: string;
     };
     /** MultiplePreviewRequest */
     MultiplePreviewRequest: {
@@ -10712,17 +10727,12 @@ export interface components {
       /** Variation Images */
       variation_images?: string | null;
     };
-    /**
-     * TemplateMediaEntry
-     * @description Always-explicit template reference -- there is no bare-colour
-     *     shorthand. ``colour`` is required when the referenced template is
-     *     ``colour-matrix`` kind (which colour's photo) and must be omitted for
-     *     ``multiple``/``single`` kind (exactly one output each, nothing to
-     *     disambiguate).
-     */
+    /** TemplateMediaEntry */
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      /** Id */
+      id: string;
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
@@ -15242,6 +15252,7 @@ export interface operations {
         template: string;
         colour?: string | null;
         placement?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15287,6 +15298,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {
@@ -15323,6 +15335,7 @@ export interface operations {
         colour?: string | null;
         scale?: "editor" | "full";
         v?: string | null;
+        entry?: string | null;
       };
       header?: never;
       path: {

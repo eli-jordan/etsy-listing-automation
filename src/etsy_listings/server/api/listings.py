@@ -429,7 +429,7 @@ def scene_preview(
     the editor shows the file Printify prints.
 
     A layer that resolves to nothing is left bare rather than failing the
-    picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+    picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
     Each layer prints at the listing's *saved* position where it holds one
     (ADR-0058), so a landed position save is the composite the render writes.
     ``v`` is ignored; the editor sends a signature of the saved design so a
@@ -439,7 +439,7 @@ def scene_preview(
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
     """
-    layers = _scene_layers(target, template, query.colour)
+    layers = _scene_layers(target, template, query.colour, query.entry)
     if query.scale == "full":
         picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
     else:
@@ -458,12 +458,14 @@ def check_scene_preview(
     """Whether :func:`scene_preview` showed a scene found under a remembered
     digest that no longer names its file's pixels, so the editor should
     fetch the picture again. Computes the digests, which corrects them."""
-    layers = _scene_layers(target, template, query.colour)
+    layers = _scene_layers(target, template, query.colour, query.entry)
     changed = remembered_scene_was_wrong(target.workspace, template, layers, images=PREVIEW_IMAGES)
     return SceneCheckResponse(changed=changed)
 
 
-def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLayers:
+def _scene_layers(
+    target: Target, template: str, colour: str | None, entry: str | None
+) -> SceneLayers:
     """What ``template``'s scene paints for the *saved* listing."""
     try:
         listing = listing_scenes(target.workspace, target.name)
@@ -471,7 +473,13 @@ def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLay
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    return SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template))
+    selected = next((e for e in listing.entries if e.id == entry), None)
+    if entry is not None and selected is None:
+        raise HTTPException(status_code=404, detail=f"no gallery entry {entry!r}")
+    if selected is not None and (selected.template, selected.colour) != (template, colour):
+        raise HTTPException(status_code=422, detail="entry does not match template and colour")
+    sample = selected.sample if selected is not None else None
+    return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
 
 
 @router.get(
@@ -483,20 +491,15 @@ def scene_artwork_picture(
     template: str,
     colour: str | None = None,
     placement: str | None = None,
+    entry: str | None = None,
 ) -> Response:
     """The file one layer of this listing's scene prints, as the editor's live
     Position mode draws it: downscaled and with its transparency, unlike a list
     thumbnail. Resolved here for the reason :func:`scene_preview` is, so the
     picture under a drag and the render that replaces it print the same file."""
     workspace = target.workspace
-    try:
-        listing = listing_scenes(workspace, target.name)
-    except ConfigLoadError as exc:
-        raise HTTPException(
-            status_code=404, detail=f"listing {target.name!r} does not load"
-        ) from exc
     path = layer_artwork(
-        workspace, template, SceneLayers(colour, listing.artwork(template, colour)), placement
+        workspace, template, _scene_layers(target, template, colour, entry), placement
     )
     if path is None:
         raise HTTPException(status_code=404, detail="this layer prints nothing")

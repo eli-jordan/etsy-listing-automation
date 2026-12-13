@@ -6,12 +6,15 @@ two lists is refused, since Etsy accepts exactly these formats."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.slug import allocate, slugify
 
 MediaKind = Literal["image", "video"]
 
@@ -42,7 +45,7 @@ class SampleChoice(BaseModel):
     proof: str = Field(pattern=_SAMPLE_PART)
 
 
-class TemplateMediaEntry(BaseModel):
+class MockupChoice(BaseModel):
     """Always-explicit template reference -- there is no bare-colour
     shorthand. ``colour`` is required when the referenced template is
     ``colour-matrix`` kind (which colour's photo) and must be omitted for
@@ -58,22 +61,26 @@ class TemplateMediaEntry(BaseModel):
     stock listing ignores it, so a listing switched back to one design file keeps it."""
 
 
+class TemplateMediaEntry(MockupChoice):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+
+
+ListingTemplateMedia = MockupChoice | str
+SceneId = tuple[str, str | None, SampleChoice | None]
+
+
+def entry_scene(entry: TemplateMediaEntry, kind: ListingKind) -> SceneId:
+    return entry.template, entry.colour, entry.sample if kind == "custom" else None
+
+
 MediaEntry = TemplateMediaEntry | str
 """Either an explicit template reference, or a file ref (ADR-0046's two roots:
 no prefix for the workspace, ``./`` for the listing's own directory)."""
 
 
-def chosen_sample(
-    media: Sequence[MediaEntry], template: str, colour: str | None
-) -> SampleChoice | None:
-    """The sample the first ``template`` mockup in ``colour`` prints."""
-    for entry in media:
-        if isinstance(entry, TemplateMediaEntry) and (entry.template, entry.colour) == (
-            template,
-            colour,
-        ):
-            return entry.sample
-    return None
+def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
+    base = slugify(template if colour is None else f"{template}-{colour}")
+    return allocate(base, taken)
 
 
 class UnknownMediaTypeError(ValueError):
@@ -84,8 +91,8 @@ class UnknownMediaTypeError(ValueError):
         )
 
 
-def media_kind(entry: MediaEntry) -> MediaKind:
-    if isinstance(entry, TemplateMediaEntry):
+def media_kind(entry: MediaEntry | ListingTemplateMedia) -> MediaKind:
+    if isinstance(entry, MockupChoice):
         return "image"
     suffix = PurePosixPath(entry).suffix.lower()
     if suffix in IMAGE_EXTENSIONS:

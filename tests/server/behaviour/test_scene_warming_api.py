@@ -38,7 +38,7 @@ def test_a_saved_gallery_scene_is_cached_before_it_is_asked_for(
 ) -> None:
     response = client.patch(
         f"/api/listings/{FIXTURE_LISTING}",
-        json={"media": [{"template": "flat-lay-01", "colour": "moss"}]},
+        json={"media": [{"id": "flat-lay-01-moss", "template": "flat-lay-01", "colour": "moss"}]},
     )
     assert response.status_code == 200
 
@@ -53,7 +53,7 @@ def test_the_preview_of_a_warmed_scene_composes_nothing(
     """The warmer stores under the identity the preview endpoint looks up."""
     client.patch(
         f"/api/listings/{FIXTURE_LISTING}",
-        json={"media": [{"template": "flat-lay-01", "colour": "moss"}]},
+        json={"media": [{"id": "flat-lay-01-moss", "template": "flat-lay-01", "colour": "moss"}]},
     )
     (warmed,) = _cached_after_warming(client, workspace_root)
 
@@ -63,7 +63,7 @@ def test_the_preview_of_a_warmed_scene_composes_nothing(
     monkeypatch.setattr(scene_previews, "compose_preview", refuse)
     response = client.get(
         f"/api/listings/{FIXTURE_LISTING}/scene-preview",
-        params={"template": "flat-lay-01", "colour": "moss"},
+        params={"id": "flat-lay-01-moss", "template": "flat-lay-01", "colour": "moss"},
     )
 
     assert response.status_code == 200
@@ -77,7 +77,7 @@ def test_a_created_listing_is_warmed(client: TestClient, workspace_root: Path) -
         "colors": ["black"],
         "brief": "",
         "prices": {"S": "349 NOK"},
-        "media": [{"template": "flat-lay-01", "colour": "black"}],
+        "media": [{"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}],
     }
 
     response = client.post("/api/listings", json={"name": "fresh", "document": document})

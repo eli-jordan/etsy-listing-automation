@@ -144,7 +144,10 @@ def test_prune_removes_a_dropped_templates_whole_directory(workspace_root: Path)
 
     listing_path = workspace_root / "listings" / LISTING / "listing.yaml"
     text = listing_path.read_text(encoding="utf-8")
-    media_block = text.split("media:\n", 1)[0] + "media:\n  - { template: colour-chart-01 }\n"
+    media_block = (
+        text.split("media:\n", 1)[0]
+        + "media:\n  - { id: colour-chart-01, template: colour-chart-01 }\n"
+    )
     listing_path.write_text(media_block, encoding="utf-8")
 
     second = _render_state(ctx)

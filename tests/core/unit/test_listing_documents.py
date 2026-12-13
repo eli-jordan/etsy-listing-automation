@@ -208,6 +208,25 @@ class TestCreate:
 
 
 class TestWrite:
+    def test_refuses_duplicate_entry_ids(self, documents: ListingDocuments) -> None:
+        entry = {"id": "same", "template": "flat-lay-01", "colour": "black"}
+        with pytest.raises(ValidationError, match="gallery positions 1 and 2"):
+            documents.write(NAME, a_document(media=[entry, entry]))
+
+    def test_assigns_stable_distinct_ids_to_mockups(self, documents: ListingDocuments) -> None:
+        entry = {"template": "flat-lay-01", "colour": "black"}
+        documents.write(
+            NAME,
+            a_document(media=[entry, entry, "common-media/care.png"]),
+        )
+        saved = documents.read(NAME)
+        assert [entry["id"] for entry in saved["media"][:2]] == [
+            "flat-lay-01-black",
+            "flat-lay-01-black-2",
+        ]
+        documents.edit(NAME, lambda raw: raw)
+        assert documents.read(NAME) == saved
+
     def test_replaces_a_document_already_there(
         self, workspace: Workspace, documents: ListingDocuments
     ) -> None:
@@ -244,7 +263,7 @@ etsy:
   title: 'Take A Hike'
   tags: []
 media:
-  - { template: flat-lay-01, colour: black }
+  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }
 """
 
 
@@ -321,8 +340,8 @@ class TestSourcePreservation:
         documents.write(NAME, document)
 
         expected = HAND_EDITED.replace(
-            "  - { template: flat-lay-01, colour: black }\n",
-            "  - { template: flat-lay-01, colour: black }\n"
-            "  - template: flat-lay-01\n    colour: ivory\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n"
+            "  - id: flat-lay-01-ivory\n    template: flat-lay-01\n    colour: ivory\n",
         )
         assert hand_edited.read_bytes() == crlf(expected).encode("utf-8")

@@ -69,7 +69,12 @@ export function MediaReel({
 
   function focusFor(entry: MediaEntry) {
     if (typeof entry !== "string") {
-      onFocus({ kind: "template", template: entry.template, colour: entry.colour ?? null });
+      onFocus({
+        kind: "template",
+        template: entry.template,
+        colour: entry.colour ?? null,
+        ...(entry.id ? { entry: entry.id } : {}),
+      });
       return;
     }
     const asset = files.find((a) => a.ref === entry);

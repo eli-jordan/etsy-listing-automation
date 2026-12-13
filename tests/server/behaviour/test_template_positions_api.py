@@ -15,7 +15,7 @@ design: {default: designs/take-a-hike.png}  # keep this spelling
 colors: [black]
 brief: 'Original'  # a note
 prices: {S: 349 NOK}
-media: [{template: flat-lay-01, colour: black}]
+media: [{id: flat-lay-01-black, template: flat-lay-01, colour: black}]
 """
 BOX = [
     {"x": 144, "y": 126.72},

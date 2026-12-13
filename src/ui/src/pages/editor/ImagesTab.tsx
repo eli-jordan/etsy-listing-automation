@@ -216,7 +216,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     <PreviewPane
       view={view}
       positioning={positioning}
-      source={liveSource(detail, focus, scene)}
+      source={liveSource(detail, focus, scene, selectedIndex)}
       opener={reelOpener(view, setLightboxIndex)}
       emptyText={emptyStageText(phone)}
       phone={phone}
@@ -435,15 +435,20 @@ function liveSource(
   detail: ListingDetail,
   focus: Focus | null,
   scene: Artwork | null,
+  reelIndex: number | null,
 ): LiveSource | null {
   if (focus?.kind !== "template") return null;
   const { template, colour } = focus;
-  const sample = isSceneSource(scene) ? scene.samples?.[sceneKey(template, colour)] : undefined;
+  const entry = reelIndex === null ? undefined : detail.media[reelIndex];
+  const id = typeof entry === "object" ? entry.id : undefined;
+  const sample = isSceneSource(scene)
+    ? scene.samples?.[id ?? sceneKey(template, colour)]
+    : undefined;
   const version = sample ?? detail.design_content_hash ?? "";
   return {
     photo: templatePhotoUrl(template, colour),
     artwork: (placement) =>
-      listingSceneArtworkUrl(detail.name, template, colour, placement, version),
+      listingSceneArtworkUrl(detail.name, template, colour, placement, version, id ?? null),
     mask: (placement) => maskUrl(template, placement),
   };
 }

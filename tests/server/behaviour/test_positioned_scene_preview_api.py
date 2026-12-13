@@ -57,8 +57,8 @@ def _save(client: TestClient, positions: dict[str, object]) -> None:
         f"/api/listings/{LISTING}",
         json={
             "media": [
-                {"template": "flat-lay-01", "colour": "moss"},
-                {"template": "colour-chart-01"},
+                {"id": "flat-lay-01-moss", "template": "flat-lay-01", "colour": "moss"},
+                {"id": "colour-chart-01", "template": "colour-chart-01"},
             ],
             "template_positions": positions,
         },

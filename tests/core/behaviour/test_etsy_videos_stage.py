@@ -122,7 +122,7 @@ def _changes(stage_plan) -> list[tuple[str, object, object]]:
 
 
 def _refs(*media: object) -> list[str]:
-    return [f"{m['template']}:{m['colour']}" if isinstance(m, dict) else str(m) for m in media]
+    return [f"{m['template']}-{m['colour']}" if isinstance(m, dict) else str(m) for m in media]
 
 
 TWO_VIDEOS = [BLACK, FEATURED, BLUE_JEAN, SECOND, IVORY, MOSS]
@@ -322,7 +322,7 @@ def _swatches(etsy: FakeEtsyListingClient, lock: Lockfile) -> dict[int, str]:
     return {link.value_id: ref_by_image[link.image_id] for link in links}
 
 
-ALL_SWATCHES = {100 + i: f"{TEMPLATE}:{c}" for i, c in enumerate(COLOURS)}
+ALL_SWATCHES = {100 + i: f"{TEMPLATE}-{c}" for i, c in enumerate(COLOURS)}
 
 
 def test_swatches_are_re_set_after_the_cut_that_places_the_second(

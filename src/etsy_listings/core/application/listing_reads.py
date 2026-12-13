@@ -24,7 +24,7 @@ from etsy_listings.core.config.listing_validation import (
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import SampleChoice, chosen_sample
+from etsy_listings.core.config.media import SampleChoice, TemplateMediaEntry
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
@@ -150,35 +150,27 @@ LayerArtwork = Callable[[str | None], Path | None]
 
 @dataclass(frozen=True)
 class ListingScenes:
-    artwork: Callable[[str, str | None], LayerArtwork]
-    """``(template, colour) -> what that gallery scene's layers print``."""
+    artwork: Callable[[SampleChoice | None], LayerArtwork]
     positions: TemplatePositions | None
+    entries: tuple[TemplateMediaEntry, ...]
 
     def boxes(self, template: str) -> LayerBoxes:
         return layer_boxes(self.positions, template)
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
-    """A custom listing has no design file: each of its mockups prints the sample proof its
-    gallery entry chose, on every layer."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
+    entries = tuple(e for e in listing.media if isinstance(e, TemplateMediaEntry))
     if listing.kind == "custom":
         return ListingScenes(
-            lambda template, colour: _proof_artwork(
-                workspace, name, chosen_sample(listing.media, template, colour)
-            ),
+            lambda sample: _proof_artwork(workspace, name, sample),
             listing.template_positions,
+            entries,
         )
     stock = _artwork(workspace, name, listing)
-    return ListingScenes(lambda _template, _colour: stock, listing.template_positions)
-
-
-def scene_artwork(
-    workspace: Workspace, name: str, template: str, colour: str | None
-) -> LayerArtwork:
-    return listing_scenes(workspace, name).artwork(template, colour)
+    return ListingScenes(lambda _sample: stock, listing.template_positions, entries)
 
 
 def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:
@@ -214,7 +206,7 @@ def describe_draft(workspace: Workspace, document: Mapping[str, Any]) -> Listing
     currency = workspace.defaults.etsy.currency
     field_errors: dict[str, str] = {}
     try:
-        listing = Listing.model_validate(dict(document), context={"currency": currency})
+        listing = ListingDocuments(workspace).validated(document)
     except ValidationError as exc:
         listing = Listing.empty_draft(currency=currency)
         field_errors = field_errors_of(exc)

@@ -57,7 +57,9 @@ export type PhraseScore = components["schemas"]["PhraseScore"];
 export type Issue = components["schemas"]["Issue"];
 export type IssueTab = Issue["tab"];
 export type ListingSummary = components["schemas"]["ListingSummary"];
-export type ListingDetail = components["schemas"]["ListingDetail"];
+export type ListingDetail = Omit<components["schemas"]["ListingDetail"], "media"> & {
+  media: MediaEntry[];
+};
 export type ListingStatus = ListingSummary["status"];
 export type GarmentProfileSummary = components["schemas"]["GarmentProfileSummary"];
 export type PricingPlanSummary = components["schemas"]["PricingPlanSummary"];
@@ -68,7 +70,7 @@ export type CommonCopySummary = components["schemas"]["CommonCopySummary"];
 export type CreateListingRequest = components["schemas"]["CreateListingRequest"];
 export type EtsySectionSummary = components["schemas"]["EtsySectionSummary"];
 export type EtsySectionsResponse = components["schemas"]["EtsySectionsResponse"];
-export type TemplateMediaEntry = components["schemas"]["TemplateMediaEntry"];
+export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & { id?: string };
 export type MediaEntry = TemplateMediaEntry | string;
 
 export type ListingTemplateSummary = components["schemas"]["ListingTemplateSummary"];

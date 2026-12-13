@@ -42,6 +42,7 @@ class ScenePreviewQuery(PreviewQuery):
     sends -- a signature of the saved design -- and is otherwise ignored."""
 
     v: str | None = None
+    entry: str | None = None
 
 
 EDITOR_MEDIA_TYPE = "image/webp"

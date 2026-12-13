@@ -1,7 +1,7 @@
 import { templateDesignPreviewUrl, templatePhotoUrl, templateThumbnailUrl } from "./api/calibrator";
 import { fileUrl, SHOP } from "./api/files";
 import { listingScenePreviewUrl } from "./api/listings";
-import type { MediaEntry, TemplateSummary } from "./types";
+import type { MediaEntry, TemplateMediaEntry, TemplateSummary } from "./types";
 
 /** The domain questions about a `media:` entry (its name, kind, picture and
  * source file), layered over the api modules' one-per-endpoint URL builders. */
@@ -82,7 +82,7 @@ export function pictureFor(
   owner: MediaOwner | string | null = null,
 ): string {
   if (typeof entry === "string") return filePicture(entry, size, ownerOf(owner));
-  return templatePicture(entry.template, entry.colour ?? null, artwork, size);
+  return templatePicture(entry.template, entry.colour ?? null, artwork, size, entry);
 }
 
 /** What a render composites onto a template's photo: a saved listing's
@@ -119,7 +119,14 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
 export function galleryPicture(listing: string, version: string, entry: MediaEntry): string {
   return typeof entry === "string"
     ? pictureFor(entry, null, "full", listing)
-    : listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor");
+    : listingScenePreviewUrl(
+        listing,
+        entry.template,
+        entry.colour ?? null,
+        version,
+        "editor",
+        entry.id ?? null,
+      );
 }
 
 export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {
@@ -131,16 +138,28 @@ export function templatePicture(
   colour: string | null,
   artwork: Artwork | null,
   size: PictureSize = "full",
+  entry?: TemplateMediaEntry,
 ): string {
-  if (size === "tile") return templateThumbnailUrl(template, colour);
+  if (
+    size === "tile" &&
+    !(entry?.id && artwork !== null && typeof artwork === "object" && "listing" in artwork)
+  )
+    return templateThumbnailUrl(template, colour);
   if (artwork === null) return templatePhotoUrl(template, colour);
   if (typeof artwork === "string" || "testDesign" in artwork) {
     return templateDesignPreviewUrl(template, artwork, colour);
   }
   const position = artwork.positions?.[template];
-  const sample = artwork.samples?.[sceneKey(template, colour)];
+  const sample = artwork.samples?.[entry?.id ?? sceneKey(template, colour)];
   const version = [artwork.version, position, sample].filter(Boolean).join(".");
-  return listingScenePreviewUrl(artwork.listing, template, colour, version);
+  return listingScenePreviewUrl(
+    artwork.listing,
+    template,
+    colour,
+    version,
+    size === "tile" ? "editor" : "full",
+    entry?.id ?? null,
+  );
 }
 
 export function scenePath(

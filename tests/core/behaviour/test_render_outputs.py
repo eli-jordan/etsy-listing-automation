@@ -131,8 +131,9 @@ def test_a_multiple_kind_scene_lists_every_artwork_it_reads(workspace_root: Path
     text = listing_path.read_text(encoding="utf-8")
     listing_path.write_text(
         text.replace(
-            "  - { template: flat-lay-01, colour: moss }\n",
-            "  - { template: flat-lay-01, colour: moss }\n  - { template: colour-chart-01 }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n"
+            "  - { id: colour-chart-01, template: colour-chart-01 }\n",
         ),
         encoding="utf-8",
     )
@@ -167,8 +168,9 @@ def test_a_multiple_kind_scene_emits_one_swatch_per_placement(workspace_root: Pa
     text = listing_path.read_text(encoding="utf-8")
     listing_path.write_text(
         text.replace(
-            "  - { template: flat-lay-01, colour: moss }\n",
-            "  - { template: flat-lay-01, colour: moss }\n  - { template: colour-chart-01 }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n",
+            "  - { id: flat-lay-01-moss, template: flat-lay-01, colour: moss }\n"
+            "  - { id: colour-chart-01, template: colour-chart-01 }\n",
         ),
         encoding="utf-8",
     )

@@ -49,6 +49,41 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ImagesTab on a custom listing", () => {
+  it("previews and changes the selected entry when two mockups share a colour", async () => {
+    const onUpdate = vi.fn();
+    const first = {
+      id: "first",
+      template: "flat-lay-01",
+      colour: "black",
+      sample: { id: "s1", proof: "v1" },
+    };
+    const second = { ...first, id: "second", sample: { id: "s2", proof: "v1" } };
+    const { container } = render(
+      <ImagesTab
+        detail={custom({ media: [first, second] })}
+        onUpdate={onUpdate}
+        samples={SAMPLES}
+      />,
+    );
+    const tiles = await screen.findAllByAltText("flat-lay-01 · black");
+    const secondTile = tiles.find((tile) => tile.getAttribute("src")?.includes("entry=second"));
+    if (secondTile === undefined) throw new Error("second entry has no tile");
+    fireEvent.click(secondTile);
+    await waitFor(() =>
+      expect(container.querySelector(".preview-stage__open img")?.getAttribute("src")).toContain(
+        "entry=second",
+      ),
+    );
+    const pickers = await screen.findAllByRole("combobox", {
+      name: "Sample printed on flat-lay-01 · black",
+    });
+    const pane = pickers.at(-1);
+    if (pane === undefined) throw new Error("no preview sample picker");
+    fireEvent.change(pane, { target: { value: "s1/v2" } });
+    expect(onUpdate).toHaveBeenCalledWith({
+      media: [first, { ...second, sample: { id: "s1", proof: "v2" } }],
+    });
+  });
   it("adds a mockup printing the newest proof across the samples", async () => {
     const onUpdate = vi.fn();
     render(<ImagesTab detail={custom()} onUpdate={onUpdate} samples={SAMPLES} />);

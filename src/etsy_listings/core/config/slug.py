@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pydantic import RootModel
@@ -14,6 +15,18 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 def slugify(name: str) -> str:
     lowered = name.strip().lower()
     return _NON_ALNUM.sub("-", lowered).strip("-")
+
+
+def allocate(base: str, taken: Iterable[str]) -> str:
+    """``base``, or ``base-2``, ``base-3`` and so on: the first that ``taken`` lacks,
+    ignoring case."""
+    folded = {name.casefold() for name in taken}
+    if base.casefold() not in folded:
+        return base
+    suffix = 2
+    while f"{base}-{suffix}".casefold() in folded:
+        suffix += 1
+    return f"{base}-{suffix}"
 
 
 class ColourExceptions(RootModel[dict[str, str]]):

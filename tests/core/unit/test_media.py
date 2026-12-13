@@ -13,11 +13,11 @@ from etsy_listings.core.config.media import TemplateMediaEntry, UnknownMediaType
 
 
 def test_a_template_entry_is_an_image() -> None:
-    assert media_kind(TemplateMediaEntry(template="flat-lay-01", colour="black")) == "image"
+    assert media_kind(TemplateMediaEntry(id="a", template="flat-lay-01", colour="black")) == "image"
 
 
 def test_a_template_entry_without_a_colour_is_an_image() -> None:
-    assert media_kind(TemplateMediaEntry(template="colour-chart-01")) == "image"
+    assert media_kind(TemplateMediaEntry(id="a", template="colour-chart-01")) == "image"
 
 
 @pytest.mark.parametrize(

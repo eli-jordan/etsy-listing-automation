@@ -24,11 +24,12 @@ import type {
 
 /** A template's `null` colour is its fixed scene, as every `multiple`/`single` template's is. */
 export type Focus =
-  | { kind: "template"; template: string; colour: string | null }
+  | { kind: "template"; template: string; colour: string | null; entry?: string }
   | { kind: "file"; asset: MediaFileSummary };
 
 export type FocusRef =
-  { kind: "template"; template: string; colour: string | null } | { kind: "file"; ref: string };
+  | { kind: "template"; template: string; colour: string | null; entry?: string }
+  | { kind: "file"; ref: string };
 
 export function focusRef(focus: Focus): FocusRef {
   return focus.kind === "file" ? { kind: "file", ref: focus.asset.ref } : focus;
@@ -78,7 +79,12 @@ export function firstFocus(
   const ref: FocusRef =
     typeof first === "string"
       ? { kind: "file", ref: first }
-      : { kind: "template", template: first.template, colour: first.colour ?? null };
+      : {
+          kind: "template",
+          template: first.template,
+          colour: first.colour ?? null,
+          ...(first.id ? { entry: first.id } : {}),
+        };
   return restoreFocus(ref, templates, files);
 }
 
@@ -116,19 +122,28 @@ export function viewFocus(
     };
   }
   const summary = templates.find((t) => t.name === focus.template);
+  const reelIndex = found(
+    detail.media.findIndex(
+      (entry) =>
+        typeof entry !== "string" &&
+        entry.template === focus.template &&
+        (entry.colour ?? null) === focus.colour &&
+        (focus.entry === undefined || entry.id === focus.entry),
+    ),
+  );
+  const entry = reelIndex === null ? undefined : detail.media[reelIndex];
   return {
     title: mediaLabel({ template: focus.template, colour: focus.colour }),
     path: scenePath(summary, focus.template, focus.colour),
-    picture: templatePicture(focus.template, focus.colour, scene),
+    picture: templatePicture(
+      focus.template,
+      focus.colour,
+      scene,
+      "full",
+      typeof entry === "object" ? entry : undefined,
+    ),
     kind: "image",
     notes: [],
-    reelIndex: found(
-      detail.media.findIndex(
-        (entry) =>
-          typeof entry !== "string" &&
-          entry.template === focus.template &&
-          (entry.colour ?? null) === focus.colour,
-      ),
-    ),
+    reelIndex,
   };
 }
