@@ -386,12 +386,15 @@ Spec: *Where it lives* (phone). Interactions: *Phone*.
 
 Scope: a **Values** `PhoneSheet` per image in `ImagesTab`'s phone branch listing each component copy's
 variables and the listing fields the image uses; no canvas editing; saves through the same routes.
+On a custom listing the sheet also has the **Sample** select (PR 5a removed `SamplePicker`, the
+phone's only way to choose an image's sample), and it shows for every image there, layers or not.
 
 Exit when:
 
 - browser tests at a phone viewport: open Values on an image, change a copy's caption and a field,
   and the tile picture changes;
-- an image without layers shows no Values button;
+- an image without layers shows no Values button (on a stock listing);
+- on a custom listing, the sheet's Sample select changes the image's sample and its picture;
 - shared gates pass.
 
 ### PR 9 — Migration: seed components and replace hand-made images
