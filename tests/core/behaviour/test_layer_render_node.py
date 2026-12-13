@@ -17,10 +17,12 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.stages.render import RenderSnapshot, RenderStage
+from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context, a_lock, edit_listing, write_sample
+from tests.support.google_fonts import PACIFICO, FakeGoogleFonts
 from tests.support.layer_scenes import FIXTURES
 
 pytestmark = pytest.mark.layers_node
@@ -112,3 +114,21 @@ def test_only_an_edit_to_the_answer_it_shows_makes_it_stale(
 
     _answer(workspace_root, "s1", "Max")
     assert _layer_states(ctx, lock) == ["stale"]
+
+
+def test_a_text_without_a_family_renders_in_montserrat_once_its_file_is_fetched(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    """The core's default family is Montserrat: the render stage fetches its file (Google faked,
+    serving the fixture TTF under that name) rather than refusing."""
+    layers = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    layers.write_bytes(TEXT.replace(" fontFamily: Pacifico,", "").encode())
+    google = FakeGoogleFonts(files={("Montserrat", 400): PACIFICO.read_bytes()})
+
+    with google.client() as client, using_font_client(client):
+        lock = a_lock()
+        execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
+
+    fetched = workspace_root / ".cache" / "fonts" / "Montserrat-400.ttf"
+    assert fetched.read_bytes() == PACIFICO.read_bytes()
+    assert (workspace_root / ".cache" / "layer-renders" / LISTING / f"{ENTRY}.png").is_file()

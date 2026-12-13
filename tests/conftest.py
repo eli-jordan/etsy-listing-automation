@@ -8,11 +8,13 @@ from typing import NoReturn
 
 import pytest
 
+from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
 from etsy_listings.core.layers.runtime import LayerRuntime
 
 from tests.support import scripted as scripted_prompts
 from tests.support.clients import FakeClients
+from tests.support.google_fonts import refusing_client
 from tests.support.layer_doubles import fake_renderer
 from tests.support.shards import Shard
 from tests.support.worker_budget import budget as worker_budget
@@ -79,6 +81,14 @@ def fake_layers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     folder = tmp_path_factory.mktemp("layer-renderer")
     with fake_renderer(folder) as renderer, using_renderer(renderer):
         yield folder
+
+
+@pytest.fixture(autouse=True)
+def no_font_downloads() -> Iterator[None]:
+    """No test reaches Google Fonts: every font download is refused unless a test swaps in
+    ``tests/support/google_fonts.py``'s fake with ``using_font_client``."""
+    with refusing_client() as client, using_font_client(client):
+        yield
 
 
 @pytest.fixture

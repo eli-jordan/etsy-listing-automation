@@ -16,9 +16,11 @@ from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.preview import needs_preview
 from etsy_listings.core.engine.run import preview_listing
 from etsy_listings.core.engine.stages.render import RenderSnapshot, RenderStage
+from etsy_listings.core.layers.fonts import using_font_client
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context, a_lock, edit_listing
+from tests.support.google_fonts import FakeGoogleFonts
 from tests.support.layer_doubles import FILLED, INSPECTED, answer, calls
 
 ENTRY = "flat-lay-01-ivory"
@@ -171,3 +173,26 @@ def test_a_stale_layer_alone_needs_a_preview_until_one_is_drawn(
     assert needs_preview(build_plan(ctx, LISTING, lock, STAGES))
     preview_listing(ctx, build_plan(ctx, LISTING, lock, STAGES))
     assert not needs_preview(build_plan(ctx, LISTING, lock, STAGES))
+
+
+def test_a_missing_font_is_downloaded_and_a_download_that_differs_re_renders_the_entry(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    """Spec, *Storage*: fonts are re-downloaded when missing, and a font file whose bytes change
+    re-renders the images that use it."""
+    lock = _deploy(ctx)
+    cached = workspace_root / ".cache" / "fonts" / "Caveat-400.ttf"
+    cached.unlink()
+    google = FakeGoogleFonts(files={("Caveat", 400): b"\x00\x01\x00\x00font-2"})
+
+    with google.client() as client, using_font_client(client):
+        assert [(s.entry, s.state) for s in _snapshot(ctx, lock).layers] == [(ENTRY, "stale")]
+        lock = _deploy_from(ctx, lock)
+
+    assert cached.read_bytes() == b"\x00\x01\x00\x00font-2"
+    assert len(google.requests) == 2  # the CSS, then the file; the deploy reads the cache
+    assert [(s.entry, s.state) for s in _snapshot(ctx, lock).layers] == [(ENTRY, "cached")]
+
+
+def _deploy_from(ctx: RunContext, lock: Lockfile) -> Lockfile:
+    return execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)

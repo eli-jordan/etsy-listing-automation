@@ -46,9 +46,10 @@ CASES = {
         {**INSPECTED, "issues": [UNKNOWN]},
         "Image 2: Unknown reference {listing.nope}.",
     ),
-    "a font not in the cache": (
+    "a font not in the cache that can't be downloaded": (
         {**INSPECTED, "needs": {"srcs": [], "fonts": [{"family": "Caveat", "weight": 400}]}},
-        "Image 2: The font Caveat (weight 400) isn't in the font cache.",
+        "Image 2: The font Caveat (weight 400) isn't in the font cache: Google Fonts couldn't be"
+        " reached",
     ),
     "a picture not in the workspace": (
         {**INSPECTED, "needs": {"srcs": ["common-media/gone.png"], "fonts": []}},
