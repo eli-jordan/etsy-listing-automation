@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import io
 import mimetypes
+import os
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,8 @@ PARITY_BUNDLE = Path(__file__).parents[2] / "src" / "ui" / "dist-renderer" / "pa
 ORIGIN = "http://layers.test"
 TOLERANCE = 3  # per channel
 BLOCK = 5  # a real difference (wrap, place, size, colour, a missing glyph) covers solid blocks
+ARTIFACTS_ENV_VAR = "ETSY_LISTINGS_LAYER_PARITY_ARTIFACTS"
+"""Where a failing scene leaves its Node, Chrome and difference PNGs; CI uploads the folder."""
 
 
 def solid(mask: np.ndarray) -> np.ndarray:
@@ -58,11 +61,29 @@ def _served(job: RenderJob) -> tuple[dict[str, Any], dict[str, Path]]:
     return request, files
 
 
+UNHINTED = ["--font-render-hinting=none"]
+"""Chromium on Linux hints fonts by default: it rounds glyph advances and snaps glyph origins to
+whole pixels, so letter-spaced and curved text (both drawn glyph by glyph) drift a pixel or more
+from napi-skia, which lays text out unhinted, as Chrome on Windows and macOS does. Unhinted, all
+three agree. Other platforms ignore the flag."""
+
+
+@pytest.fixture(scope="module")
+def unhinted_chromium(browser_type):
+    launcher = getattr(browser_type, "browser_type", None)
+    if launcher is None:  # pragma: no cover -- the single-process fallback has no launcher
+        yield browser_type
+        return
+    browser = launcher.launch(args=UNHINTED)
+    yield browser
+    browser.close()
+
+
 @pytest.fixture
-def parity_page(browser_type, prerequisite_missing):
+def parity_page(unhinted_chromium, prerequisite_missing):
     if not PARITY_BUNDLE.is_file():
         prerequisite_missing(f"{PARITY_BUNDLE} is absent -- run `npm run build` in src/ui")
-    context = browser_type.new_context(viewport={"width": 800, "height": 600})
+    context = unhinted_chromium.new_context(viewport={"width": 800, "height": 600})
     page = context.new_page()
     served: dict[str, Path] = {
         f"{ORIGIN}/parity.js": PARITY_BUNDLE,
@@ -108,6 +129,28 @@ def test_node_and_browser_draw_the_same_scene(
     with Image.open(tmp_path / "node.png") as rendered:
         drawn = np.asarray(rendered.convert("RGB"), dtype=np.int16)
     difference = np.abs(drawn - browser).max(axis=2)
-    blocks = int(solid(difference > TOLERANCE).sum())
+    mask = solid(difference > TOLERANCE)
+    blocks = int(mask.sum())
     edges = float((difference > TOLERANCE).mean() * 100)
-    assert blocks == 0, f"{name}: {blocks} px differ in solid blocks ({edges:.3f} % on edges)"
+    if blocks:
+        _keep(name, drawn, browser, difference)
+    assert blocks == 0, (
+        f"{name}: {blocks} px differ in solid blocks ({edges:.3f} % on edges, max "
+        f"{int(difference.max())}) within x, y {_bounds(mask)}"
+    )
+
+
+def _bounds(mask: np.ndarray) -> tuple[int, int, int, int]:
+    ys, xs = np.nonzero(mask)
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def _keep(name: str, drawn: np.ndarray, browser: np.ndarray, difference: np.ndarray) -> None:
+    folder = os.environ.get(ARTIFACTS_ENV_VAR)
+    if not folder:
+        return
+    out = Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(drawn.astype(np.uint8)).save(out / f"{name}.node.png")
+    Image.fromarray(browser.astype(np.uint8)).save(out / f"{name}.chrome.png")
+    Image.fromarray(np.clip(difference * 8, 0, 255).astype(np.uint8)).save(out / f"{name}.diff.png")

@@ -355,4 +355,14 @@ jobs:
       - name: pytest -m browser (poe test-browser)
         env:
           ETSY_LISTINGS_REQUIRE_EVERY_LAYER: "1"
+          ETSY_LISTINGS_LAYER_PARITY_ARTIFACTS: ${{ runner.temp }}/layer-parity
         run: uv run poe test-browser
+
+      # A failing layer parity scene leaves its Node, Chrome and difference PNGs here.
+      - name: upload layer parity differences
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: layer-parity-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/layer-parity
+          if-no-files-found: ignore

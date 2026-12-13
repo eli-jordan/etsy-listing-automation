@@ -2303,7 +2303,10 @@ Tests marked `layers_node` run the real renderer installed under
 `ETSY_LISTINGS_LAYER_RENDERER_HOME` (`scripts/install_layer_renderer.py <home>`, which CI runs on
 every python leg and the browser job, cached on Node's version and the lockfile). Locally they skip
 when it is unset. The parity test (browser layer) holds the browser and Node to identical Konva trees
-and edge-only pixel differences; the goldens in `tests/core/golden/layers/` pin the Node output on
+and edge-only pixel differences. Its Chromium runs with `--font-render-hinting=none`: Linux
+Chromium otherwise hints fonts, rounding glyph advances that napi-skia and Chrome on Windows and macOS
+leave fractional, so a browser on a Linux desktop can place letter-spaced and curved text a pixel
+or two away from the deploy render. The goldens in `tests/core/golden/layers/` pin the Node output on
 Windows and ubuntu. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
 answers.
 
