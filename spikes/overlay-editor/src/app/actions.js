@@ -518,15 +518,37 @@ export function switchPreset(id) {
   });
 }
 
-/** A new empty component, without opening it (the component page opens it by its route). */
-export function createComponent() {
-  const s = get();
-  const taken = new Set(s.doc.presets.map((p) => p.name));
+/** A free "New component" name, for the New component dialog. */
+export function freeComponentName() {
+  const taken = new Set(get().doc.presets.map((p) => p.name));
   let name = "New component";
   for (let n = 2; taken.has(name); n++) name = `New component ${n}`;
-  const preset = { id: uid("preset"), name, category: "custom", width: 800, height: 600, elements: [], variables: [] };
+  return name;
+}
+
+/** A new empty component of the given size, without opening it (the component page opens it by its route). */
+export function createComponent({ name = freeComponentName(), width = 800, height = 600 } = {}) {
+  const preset = { id: uid("preset"), name, category: "custom", width, height, elements: [], variables: [] };
   commit((doc) => doc.presets.push(preset));
   return preset.id;
+}
+
+/** Delete a component. Copies on images are detached first (into grouped plain elements), so no image changes. */
+export function deleteComponent(presetId) {
+  const s = get();
+  const preset = s.doc.presets.find((p) => p.id === presetId);
+  if (!preset) return;
+  const detached = usagesOf(s.doc, presetId).map(({ key, node }) => {
+    const groupId = uid("group");
+    return { key, id: node.id, parts: detachInstance(node, preset, ctxOf(s, key), (t) => uid(t)).map((p) => ({ ...p, groupId })) };
+  });
+  commit((doc) => {
+    for (const { key, id, parts } of detached) {
+      const list = doc.images[key].elements;
+      list.splice(list.findIndex((n) => n.id === id), 1, ...parts);
+    }
+    doc.presets = doc.presets.filter((p) => p.id !== presetId);
+  });
 }
 
 export function newPreset() {

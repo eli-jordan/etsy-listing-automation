@@ -50,6 +50,7 @@ const PATHS = {
   shrink: <path d="M20 4l-6 6m0-5v5h5M4 20l6-6m0 5v-5H5" />,
   pencil: <path d="M14.5 5.5l4 4L8 20H4v-4L14.5 5.5zM12.5 7.5l4 4" />,
   layers: <path d="M12 4l8 4-8 4-8-4 8-4zm-8 8l8 4 8-4" />,
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   caret: <path d="M6 9.5l6 6 6-6" />,
