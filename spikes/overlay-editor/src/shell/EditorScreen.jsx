@@ -1,5 +1,5 @@
-// SPIKE, throwaway. The overlay editor inside the app frame: an image of a listing (as a full-screen
-// page or a near-full-screen dialog over the Images tab), or one graphic component (a page).
+// SPIKE, throwaway. The overlay editor inside the app frame: an image of a listing (a wide dialog over
+// the Images tab that can fill the screen), or one graphic component (a page).
 // The editor itself (src/app/App.jsx) is unchanged in what it draws; this adds the top bar and
 // keeps the store's open image or component in step with the address.
 import { useEffect, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import { Ico } from "./icons.jsx";
 import { back, go, imagePath, listingPath, replace } from "./router.js";
 
 const LAST_PREVIEW = "overlay-shell:preview-on";
+const FULL = "overlay-shell:editor-full";
 
 /** Open what the route names in the editor's store. Leaving a component saves its draft first. */
 export function syncEditor(route) {
@@ -79,20 +80,21 @@ function useOpenImage(routeKey) {
   return null;
 }
 
-/** The image editor. `form` is "page" (its own route) or "dialog" (over the Images tab). */
-export function ImageEditor({ route, form }) {
+/** The image editor: a wide dialog over the Images tab, which can grow to fill the whole screen. */
+export function ImageEditor({ route }) {
   const key = `${route.name}/${route.edit}`;
   const open = useOpenImage(key);
   const ready = useStore((s) => s.ui.mode === "image" && s.ui.imageKey === key);
+  const [full, setFull] = useState(() => localStorage.getItem(FULL) === "1");
+  const toggleFull = () =>
+    setFull((f) => {
+      localStorage.setItem(FULL, f ? "0" : "1");
+      return !f;
+    });
   const close = () => back(listingPath(route.name, "images"));
   if (!open) return null;
   const bar = (
     <div className="rs-topbar">
-      {form === "page" && (
-        <button type="button" className="rs-btn-icon" aria-label="Back to the Images tab" title="Back to Images" onClick={close}>
-          <Ico name="back" size={18} />
-        </button>
-      )}
       <div className="rs-topbar__title">
         <h2>{open.listing.label}</h2>
         <span className="rs-topbar__sub">
@@ -101,25 +103,26 @@ export function ImageEditor({ route, form }) {
       </div>
       <SaveIndicator />
       <span className="rs-topbar__fill" />
-      {form === "dialog" && (
-        <button type="button" className="rs-btn-icon" aria-label="Close" title="Close" onClick={close}>
-          <Ico name="x" size={18} />
-        </button>
-      )}
+      <button
+        type="button"
+        className="rs-btn-icon"
+        aria-label={full ? "Exit full screen" : "Full screen"}
+        aria-pressed={full}
+        title={full ? "Exit full screen" : "Full screen"}
+        onClick={toggleFull}
+      >
+        <Ico name={full ? "shrink" : "expand"} size={18} />
+      </button>
+      <button type="button" className="rs-btn-icon" aria-label="Close" title="Close" onClick={close}>
+        <Ico name="x" size={18} />
+      </button>
     </div>
   );
   const body = <div className="editor-host">{ready && <App />}</div>;
-  if (form === "page")
-    return (
-      <div className="rs-editor-screen">
-        {bar}
-        {body}
-      </div>
-    );
   return (
-    <div className="rs-modal">
+    <div className={`rs-modal ${full ? "rs-modal--full" : ""}`}>
       <div className="rs-modal__backdrop" onClick={close} />
-      <div className="rs-wide" role="dialog" aria-modal="true" aria-label={`Edit ${imageTitle(open.image)}`}>
+      <div className={`rs-wide ${full ? "rs-wide--full" : ""}`} role="dialog" aria-modal="true" aria-label={`Edit ${imageTitle(open.image)}`}>
         {bar}
         {body}
       </div>

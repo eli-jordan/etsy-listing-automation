@@ -155,12 +155,11 @@ In the UI, "presets" are now **Graphic components**: Add component (L), Edit com
 | Listing page | `#/listings/<name>/<tab>` | `ListingEditorPage`: `PageHead` crumbs, status tags, `SaveState`, a Deploy button and line `Tabs`. Images works; Variants, Pricing and Details are stubs. |
 | Listing issues | top of the listing page | `IssuesBanner`: "N to fix before deploying", a "Prevents deploying" pill and a link to the image. Deploy is disabled while any image has issues. |
 | Images tab | `#/listings/<name>/images` | `ImagesTab`: a simplified `MediaLocator`, `PreviewPane` and `MediaReel`. Each thumbnail is drawn by the shared renderer with its overlays. Badges show the layer count, plus an amber one for issues. Hovering shows Edit, which replaces `SamplePicker`, and the preview pane has its own Edit image button. |
-| Image editor, Page form | `#/listings/<name>/images/<entryId>` | A new full-screen route with a top bar: back arrow, listing and image name, Saved/Saving…. Browser back returns to the Images tab. Switching image in the strip replaces the URL. |
-| Image editor, Dialog form | same route, over the listing page | `WideDialog` holding the same editor, with a close X. |
+| Image editor | `#/listings/<name>/images/<entryId>`, over the listing page | `WideDialog` holding the editor. Top bar: listing and image name, Saved/Saving…, a full-screen toggle (fills the window, kept in `localStorage["overlay-shell:editor-full"]`) and a close X back to the Images tab. Switching image in the strip replaces the URL. |
 | Graphic components | `#/components` | New page modelled on `ListingTemplatesPage`: a card grid with thumbnails, the number of variables, "Used on N images" and New component. |
 | Component editor | `#/components/<id>?from=<image>` | New full-screen route. The top bar has back, the name, Saved, and "Preview on: listing · image ▾". |
 
-The floating **Mockup: Page | Dialog** switch at the bottom right flips the image editor between its two forms. The choice is kept in `localStorage["overlay-shell:editor-form"]`.
+The image editor is always a dialog (the page form was tried and dropped). Its full-screen button makes it fill the window; close returns to the Images tab.
 
 ### Editor changes inside the frame
 
@@ -180,7 +179,7 @@ The floating **Mockup: Page | Dialog** switch at the bottom right flips the imag
 
 ### Flows checked (T3 preview, 1440×900, 2026-12-13)
 
-1. Listings → foo → Images. Hover a tile → Edit opens the Page form; back returns to Images. The same from capybara in the Dialog form.
+1. Listings → foo → Images. Hover a tile → Edit opens the editor dialog; the full-screen button fills the window and back; close returns to Images.
 2. In the editor, picking image 2 in the strip updates the URL and the top bar.
 3. Mockup settings → Sample "Tabby · proof 1": the Polaroid shows the kitten, `{listing.sample.answer.name}` reads "Mochi", and Saving… then Saved appear.
 4. Typing into the Gift line field updates "Shows A gift for Long live Mochi! Woof".
@@ -194,7 +193,7 @@ The floating **Mockup: Page | Dialog** switch at the bottom right flips the imag
 - `src/core/model.js` defines the element kinds, the `ATTRS` schema, the variable kinds and the shapes.
 - `src/core/resolve.js` resolves presets, variables and references into concrete elements, before `describe`. Both renderers share it.
 - `src/core/migrate.js` upgrades v3 documents to v2.
-- `src/shell/*` is the app-frame mockup: `Root.jsx` (routes, sidebar, form switch), `router.js` (hash routes), `ListingPage.jsx`, `EditorScreen.jsx`, `ComponentsPage.jsx`, `data.js` and `shell.css`.
+- `src/shell/*` is the app-frame mockup: `Root.jsx` (routes, sidebar), `router.js` (hash routes), `ListingPage.jsx`, `EditorScreen.jsx`, `ComponentsPage.jsx`, `data.js` and `shell.css`.
 - `src/app/RefInput.jsx` holds the chip input, the `{}` picker, chips and hover tips.
 - `src/app/*` is the rest of the editor:
   - a bounded artboard: the picture is fitted between the floating panels, zoom runs from fit to 800 %, and panning stops at its edges;

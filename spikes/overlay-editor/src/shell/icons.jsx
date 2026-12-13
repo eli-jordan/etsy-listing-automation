@@ -46,6 +46,8 @@ const PATHS = {
   ),
   back: <path d="M19.5 12h-15m6-6l-6 6 6 6" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  expand: <path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />,
+  shrink: <path d="M20 4l-6 6m0-5v5h5M4 20l6-6m0 5v-5H5" />,
   pencil: <path d="M14.5 5.5l4 4L8 20H4v-4L14.5 5.5zM12.5 7.5l4 4" />,
   layers: <path d="M12 4l8 4-8 4-8-4 8-4zm-8 8l8 4 8-4" />,
   plus: <path d="M12 5v14M5 12h14" />,

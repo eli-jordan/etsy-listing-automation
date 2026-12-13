@@ -239,6 +239,8 @@ table.rs-listings tbody tr:last-child td { border-bottom: none; }
   position: relative; z-index: 1; display: flex; flex-direction: column; width: calc(100% - 48px); height: calc(100% - 48px); max-width: 1320px; overflow: hidden;
   border-radius: var(--radius-lg); background: var(--color-bg); box-shadow: var(--shadow-lg); animation: rs-wide-in 160ms ease-out;
 }
+.rs-wide--full { width: 100%; height: 100%; max-width: none; border-radius: 0; animation: none; }
+.rs-modal--full .rs-modal__backdrop { display: none; }
 @keyframes rs-wide-in { from { transform: scale(0.985); opacity: 0; } }
 
 /* Preview on ▾ */
