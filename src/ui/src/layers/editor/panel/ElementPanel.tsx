@@ -65,7 +65,7 @@ export function ElementPanel({
 
 function AttributeField({ attr, ...props }: ValueProps & { attr: Attribute }) {
   const labelled = { ...props, label: attr.label };
-  if (isRef(props.value)) return <PlainField {...labelled} />;
+  if (isRef(props.value) && attr.control !== "template") return <PlainField {...labelled} />;
   const controls = {
     number: AttributeNumber,
     slider: AttributeSlider,

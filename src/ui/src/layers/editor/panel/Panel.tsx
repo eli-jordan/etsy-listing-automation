@@ -24,6 +24,9 @@ export function Panel(props: PanelProps) {
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
   const selected = state.layers.filter((layer) => state.selection.includes(layer.id));
   const only = selected.length === 1 ? selected[0] : undefined;
+  const groupId = only?.groupId;
+  const singletonGroup =
+    groupId !== undefined && state.layers.filter((layer) => layer.groupId === groupId).length === 1;
   let content = (
     <>
       <PanelHead title={props.title} />
@@ -51,11 +54,12 @@ export function Panel(props: PanelProps) {
     );
   else if (only)
     content = <ElementPanel key={only.id} element={only} context={context} editor={editor} />;
-  if (selected.length > 1) content = <MultiPanel editor={editor} selected={selected} />;
+  if (selected.length > 1 || singletonGroup)
+    content = <MultiPanel editor={editor} selected={selected} />;
   return (
     <aside
       aria-label="Layer settings"
-      className="absolute top-4 right-4 bottom-4 w-[352px] overflow-y-auto rounded-lg bg-surface [box-shadow:var(--shadow-md)]"
+      className="absolute top-4 right-4 max-h-[calc(100%-32px)] w-[352px] overflow-y-auto rounded-lg bg-surface [box-shadow:var(--shadow-md)]"
     >
       {content}
       {selected.length > 0 && <Arrange editor={editor} />}

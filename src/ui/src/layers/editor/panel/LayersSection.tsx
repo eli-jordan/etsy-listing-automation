@@ -126,12 +126,12 @@ function LayerRow({
       : "opacity-0 group-hover/layer:opacity-100 group-focus-within/layer:opacity-100";
   return (
     <div
-      className={`group/layer flex items-center rounded-md px-1 ${selected ? "bg-accent-100" : "hover:bg-neutral-100"} ${hidden ? "text-ink-faint" : ""}`}
+      className={`group/layer flex items-center rounded-md px-1 ${selected ? "bg-accent-100" : "hover:bg-neutral-100"} ${hidden ? "text-ink-faint opacity-50" : ""}`}
       onContextMenu={onMenu}
     >
       <button
         type="button"
-        className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left text-sm"
+        className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left font-body text-sm font-normal"
         aria-current={selected || undefined}
         aria-label={label}
         onClick={() => editor.select(layers.map((layer) => layer.id))}
@@ -201,7 +201,7 @@ function LayerMenu({
       ref={root}
       className="fixed z-10 w-[210px]"
       style={{
-        left: Math.max(8, Math.min(menu.x, window.innerWidth - 226)),
+        left: Math.max(8, Math.min(menu.x - 210, window.innerWidth - 226)),
         top: Math.max(8, Math.min(menu.y + 4, window.innerHeight - 104)),
       }}
     >

@@ -10,9 +10,9 @@ export interface ValueProps {
 }
 
 export function ValueField({ kind, ...props }: ValueProps & { kind: Kind }) {
-  if (isRef(props.value)) return <PlainField {...props} />;
+  if (isRef(props.value) && kind !== "text") return <PlainField {...props} />;
   const controls = {
-    text: PlainField,
+    text: MultilineField,
     image: PlainField,
     font: PlainField,
     number: NumericField,
@@ -24,6 +24,17 @@ export function ValueField({ kind, ...props }: ValueProps & { kind: Kind }) {
 }
 
 export function PlainField({ label, value, onChange }: ValueProps) {
+  return (
+    <input
+      className="input w-full"
+      aria-label={label}
+      value={String(value ?? "")}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function MultilineField({ label, value, onChange }: ValueProps) {
   return <TextArea label={label} value={String(value ?? "")} onChange={onChange} />;
 }
 

@@ -35,11 +35,25 @@ function open(layers: Layer[], selection: string[] = [], definitions = [componen
 beforeEach(() => localStorage.clear());
 
 it("shows listing fields read-only above the layers when nothing is selected", () => {
-  const { editor } = open([]);
+  const { editor, rerender } = open([]);
   expect(screen.getByRole("button", { name: "Listing fields" })).toBeVisible();
   expect(screen.getByText("No listing fields yet.")).toBeVisible();
   expect(screen.getByRole("list", { name: "Layers" })).toBeVisible();
   expect(editor.snapshot().canUndo).toBe(false);
+  rerender(
+    <Panel
+      editor={editor}
+      components={[]}
+      context={{
+        fields: [{ name: "tagline", label: "Tagline", kind: "text", value: "Dog people" }],
+      }}
+      background="/mockup.png"
+      title="Dog shirt"
+    />,
+  );
+  expect(screen.getByText("Tagline")).toBeVisible();
+  expect(screen.getByText("Dog people")).toBeVisible();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });
 
 it("edits a component value and resets it to its default without changing the component", async () => {
@@ -74,6 +88,7 @@ it("confirms detach and selects the independent grouped parts", async () => {
   expect(editor.snapshot().layers[0]).toMatchObject({ type: "text", text: "Made for" });
   expect(editor.snapshot().layers[0]?.groupId).toBeTruthy();
   expect(editor.snapshot().selection).toEqual([editor.snapshot().layers[0]?.id]);
+  expect(screen.getByRole("heading", { name: "Group" })).toBeVisible();
   await act(() => editor.flush());
 });
 
