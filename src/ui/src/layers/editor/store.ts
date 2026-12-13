@@ -2,6 +2,7 @@ import { ApiError } from "../../api/client";
 import type { LayerFile } from "../../api/layers";
 import type { SaveStatus } from "../../components/ui/SaveState";
 import { type Clock, WRITTEN, WriteLoop } from "../../hooks/writeLoop";
+import { Listeners } from "../../hooks/listeners";
 import { uid } from "../core/model";
 import { group, paste, ungroup, withGroups } from "../core/ops";
 import type { Layer } from "../core/types";
@@ -42,7 +43,7 @@ export class LayerEditor {
   private clipboard: Layer[] = [];
   private version: string;
   private conflicted = false;
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private readonly loop: WriteLoop<Layer[]>;
 
   constructor(
@@ -61,10 +62,7 @@ export class LayerEditor {
     });
   }
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
-  };
+  subscribe = this.listeners.subscribe;
 
   snapshot = () => this.state;
 
@@ -216,6 +214,6 @@ export class LayerEditor {
 
   private show(next: Partial<EditorState>) {
     this.state = { ...this.state, ...next, ...this.history() };
-    for (const listener of this.listeners) listener();
+    this.listeners.notify();
   }
 }

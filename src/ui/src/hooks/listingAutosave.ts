@@ -1,5 +1,6 @@
 import type { Issue, ListingDetail } from "../types";
 import { type Clock, type Settled, WRITTEN, WriteLoop } from "./writeLoop";
+import { Listeners } from "./listeners";
 
 export type Patch = Record<string, unknown>;
 
@@ -74,7 +75,7 @@ function refusalMessage(fieldErrors: Record<string, string>): string {
 
 export class ListingAutosave {
   private view: AutosaveView;
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private name: string | null;
   private draftName = "";
   private naming = false;
@@ -100,10 +101,7 @@ export class ListingAutosave {
     });
   }
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
-  };
+  subscribe = this.listeners.subscribe;
 
   snapshot = () => this.view;
 
@@ -245,6 +243,6 @@ export class ListingAutosave {
 
   private show(next: Partial<AutosaveView>) {
     this.view = { ...this.view, ...next };
-    for (const listener of this.listeners) listener();
+    this.listeners.notify();
   }
 }
