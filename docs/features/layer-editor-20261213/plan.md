@@ -274,6 +274,29 @@ Exit when:
   replaces it;
 - shared gates pass.
 
+PR 4 details and deviations, 2026-12-13 (the technical design still describes the intent):
+
+- **`font_file` downloads**, so validation and the render stage both fetch a missing font (one
+  CSS request with the `Mozilla/4.0` User-Agent, then the TTF); a failed download blocks deploy
+  as "Image N: The font X (weight N) isn't in the font cache: <why>." A family without a bold
+  caches its regular file under `-700.ttf`, as the prototype falls back. Only 400 and 700 are
+  fetched. The catalogue keeps the prototype's filter (Noto Sans and Noto Serif are the only Noto
+  families) and is answered stale when Google can't be reached.
+- **No network in tests:** `tests/conftest.py`'s autouse `no_font_downloads` refuses every font
+  request; `tests/support/google_fonts.py` fakes Google at the HTTP layer
+  (`using_font_client`).
+- **Routes:** `GET /api/fonts/file` answers 404 when Google lacks the family, 502 when it can't
+  be reached, 422 for a weight other than 400/700; the catalogue answers 502 with nothing cached.
+  `GET /api/stickers` lists `{src, label, url}` for the editor's Stickers grid (screen 06), and
+  `GET /api/stickers/{set}/{name}.svg` serves one. The editor maps a `sticker:` src to its URL
+  with `stickerUrl` rather than through the layer context's assets.
+- Bundled stickers are not workspace inputs of a layer action (they live outside the
+  workspace); their bytes stay in the recipe's file hashes.
+- **Upload clash:** `used_by` lists listing names, not the gallery-overlays design's count, so
+  the editor can name what a replace changes. A listing uses a file when its `listing.yaml` or
+  a `layers/*.yaml` names `common-media/<name>` (read as text). The same bytes again is no clash.
+  The client reads the clash as `ApiError.nameTaken` (`nameTakenOf`).
+
 ### PR 5 — The image editor
 
 Spec: *Where it lives*, *What the image editor can do*. Interactions: *Opening the editors*, *The side
