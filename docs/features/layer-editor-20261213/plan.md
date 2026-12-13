@@ -75,6 +75,15 @@ Exit when:
   swatch template) and is idempotent;
 - shared gates pass, including the e2e workflow (this PR touches deploy).
 
+Delivery amendment, 2026-12-13: the seller runs one e2e workflow on the top of
+the completed stack (PR 9), working down the stack only if it fails. PR 1 does
+not dispatch e2e; its local gates and CI remain required.
+
+Gallery review: [before](screens/pr1-gallery-before.png) and
+[after](screens/pr1-gallery-after.png), using the same synthetic fixture workspace
+at a 1440 × 900 CSS viewport. Before uses the UI bundle from `94018e62`; after
+uses the PR 1 bundle. Only the gallery tiles gain the rendered artwork.
+
 ### PR 2 — Shared layer core and the Node renderer
 
 Spec: *Rendering*. Technical design: *The shared core*, *The Node renderer*, *Fonts* (font loading in
