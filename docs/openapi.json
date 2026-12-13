@@ -13765,6 +13765,47 @@
         "title": "RenameListingRequest",
         "type": "object"
       },
+      "RenderLayerSnapshot": {
+        "description": "One entry's layers, with a scene's ``state`` and ``preview`` meanings.",
+        "properties": {
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "layers_hash": {
+            "description": "Without its ``sha256:`` prefix: the name of this plan's preview file.",
+            "title": "Layers Hash",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "scene": {
+            "description": "The key of the scene it draws over.",
+            "title": "Scene",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "cached",
+              "stale",
+              "missing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "scene",
+          "state",
+          "preview",
+          "layers_hash"
+        ],
+        "title": "RenderLayerSnapshot",
+        "type": "object"
+      },
       "RenderSceneSnapshot": {
         "description": "One scene's domain facts for the before/after review.\n\n``state`` answers \"would this scene's rendered output change, and is it\neven there\" -- ``cached`` when neither is true, ``stale`` when the scene's\nown hash has moved since the last apply, ``missing`` when the file itself\nis absent (which wins over a hash comparison: a hash proves nothing about\na file that was deleted). ``preview`` answers a different question --\nwhether a full-size preview is already sitting in the cache for the\n*current* state, which is what tells a caller whether ``preview()`` has\nanything left to do for this scene.",
         "properties": {
@@ -13820,6 +13861,14 @@
       "RenderSnapshot": {
         "description": "Every referenced scene, in media order -- what the before/after review\nneeds and a ``Plan`` (changes only) cannot supply.",
         "properties": {
+          "layers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RenderLayerSnapshot"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
           "scenes": {
             "items": {
               "$ref": "#/components/schemas/RenderSceneSnapshot"
@@ -24471,6 +24520,16 @@
               ],
               "title": "Entry"
             }
+          },
+          {
+            "in": "query",
+            "name": "layers",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Layers",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -24582,6 +24641,16 @@
                 }
               ],
               "title": "Entry"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layers",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Layers",
+              "type": "boolean"
             }
           }
         ],

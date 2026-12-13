@@ -9603,6 +9603,31 @@ export interface components {
       new_name: string;
     };
     /**
+     * RenderLayerSnapshot
+     * @description One entry's layers, with a scene's ``state`` and ``preview`` meanings.
+     */
+    RenderLayerSnapshot: {
+      /** Entry */
+      entry: string;
+      /**
+       * Layers Hash
+       * @description Without its ``sha256:`` prefix: the name of this plan's preview file.
+       */
+      layers_hash: string;
+      /** Preview */
+      preview: boolean;
+      /**
+       * Scene
+       * @description The key of the scene it draws over.
+       */
+      scene: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "cached" | "stale" | "missing";
+    };
+    /**
      * RenderSceneSnapshot
      * @description One scene's domain facts for the before/after review.
      *
@@ -9642,6 +9667,11 @@ export interface components {
      *     needs and a ``Plan`` (changes only) cannot supply.
      */
     RenderSnapshot: {
+      /**
+       * Layers
+       * @default []
+       */
+      layers: components["schemas"]["RenderLayerSnapshot"][];
       /** Scenes */
       scenes: components["schemas"]["RenderSceneSnapshot"][];
     };
@@ -16004,6 +16034,7 @@ export interface operations {
         scale?: "editor" | "full";
         v?: string | null;
         entry?: string | null;
+        layers?: boolean;
       };
       header?: never;
       path: {
@@ -16041,6 +16072,7 @@ export interface operations {
         scale?: "editor" | "full";
         v?: string | null;
         entry?: string | null;
+        layers?: boolean;
       };
       header?: never;
       path: {

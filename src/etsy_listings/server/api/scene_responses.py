@@ -43,6 +43,8 @@ class ScenePreviewQuery(PreviewQuery):
 
     v: str | None = None
     entry: str | None = None
+    layers: bool = False
+    """With ``entry``: draw that entry's layers over its scene."""
 
 
 EDITOR_MEDIA_TYPE = "image/webp"
