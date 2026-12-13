@@ -112,10 +112,18 @@ When nothing is selected, the panel shows the image's layers and then the listin
 
 ## Shape tool (R)
 
-- R, or the dock's Shape button, opens a picker: rectangle (with corner radius), ellipse, line, triangle and star.
+- R, or the dock's Shape button, opens a flyout above the dock: rectangle (with corner radius), ellipse, line, triangle and star. The panel doesn't change. Picking one closes the flyout, and the dock button shows that shape. Escape closes the flyout.
 - Clicking places the shape at a default size; dragging places it in the dragged box. The new shape is selected.
 - The shape panel has kind, fill (not for lines), stroke, stroke width, corners (rectangles), and opacity, shadow and visible. Each has a `{}` button.
 - It works the same in the preset editor, where `{}` offers the preset's variables.
+
+## Groups
+
+- Ctrl G, or Group in the panel when several things are selected, groups them. Ctrl Shift G, or Ungroup, ungroups.
+- A group is a shared `groupId` on its members, which sit next to each other in the stacking order. Groups don't nest: grouping a group with something else makes one group. The renderers don't know about groups.
+- A click on any member selects the whole group, and so does a marquee that touches one. A double-click selects only that member. Double-click a text member again to edit it.
+- The layer list shows a Group row with its members indented under it.
+- Detaching a component instance leaves its parts as a group. Copy and paste gives pasted groups new ids. New component drops the group ids.
 
 ## Migration
 
@@ -163,6 +171,8 @@ The floating **Mockup: Page | Dialog** switch at the bottom right flips the imag
 
 ### Faked or decided here
 
+- The Image panel lists This listing (sample photos, proofs, the design), then Common media. Common media shows the sim workspace's two `common-media/` pictures (1024px copies in `public/mock/common-media/`) plus uploads. The real app would list `common-media/` through `GET /api/common-media`, and an upload here would save into it.
+- Changing a mockup's sample does not re-render the mockup photo, so the shirt keeps its old proof. The real implementation must re-render the mockup with the chosen sample's proof.
 - `foo` gets a second sample, "Tabby", made up in `src/main.jsx`. Its photo (`public/mock/s2-photo.jpg`) is a kitten from a simulator order. Its proof (`public/mock/s2-v1.png`) is a 1024px copy of the Pug proof. Picking Tabby changes the Polaroid photo and the name text, but not the shirt. Mockup photos are static JPEGs, and the real app would re-render the mockup.
 - The Draft and Custom tags, the Deploy button and the locator are visual only. Adding or removing media, reordering, and deploying do nothing.
 - Placement of the sidebar entry, the full-screen routes, the dialog size and the "Preview on" default order are my calls, open for review.
@@ -188,7 +198,7 @@ The floating **Mockup: Page | Dialog** switch at the bottom right flips the imag
 - `src/app/RefInput.jsx` holds the chip input, the `{}` picker, chips and hover tips.
 - `src/app/*` is the rest of the editor:
   - a bounded artboard: the picture is fitted between the floating panels, zoom runs from fit to 800 %, and panning stops at its edges;
-  - a bottom dock with single-key shortcuts: V select, H hand, T text, I image, S sticker, R shape, P Polaroid, L Add component;
+  - a bottom dock with single-key shortcuts: V select, T text, I image, S sticker, R shape, L Add component. Space-drag pans. There is no Hand or Polaroid tool: the Polaroid is an ordinary component in Add component, and the Sticker panel shows only emoji, because stickers with text are components;
   - one contextual panel at the top right;
   - undo, copy and paste, transform handles, and in-place text editing.
 - `server/fonts-cache.mjs` is the Vite middleware that fetches the Google Fonts catalogue and caches the TTFs.

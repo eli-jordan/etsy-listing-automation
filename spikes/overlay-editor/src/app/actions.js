@@ -37,6 +37,52 @@ export function addPreset(preset, at = null) {
   addNode(node);
 }
 
+// ---- groups: members share a `groupId` and sit next to each other in the stacking order ----------
+
+/** `ids` plus every member of any group they belong to. */
+export function withGroups(ids, nodes = nodesOf(get())) {
+  const groups = new Set(nodes.filter((n) => ids.includes(n.id) && n.groupId).map((n) => n.groupId));
+  return [...new Set([...ids, ...nodes.filter((n) => groups.has(n.groupId)).map((n) => n.id)])];
+}
+
+/** The group id when the selection is exactly one whole group, else null. */
+export function selectedGroup(s = get()) {
+  const nodes = nodesOf(s);
+  const picked = nodes.filter((n) => s.ui.selection.includes(n.id));
+  const g = picked[0]?.groupId;
+  if (!g || picked.some((n) => n.groupId !== g)) return null;
+  return nodes.filter((n) => n.groupId === g).length === picked.length ? g : null;
+}
+
+/** Group the selection (Ctrl G). Groups don't nest: grouping groups merges them into one. */
+export function groupSelection() {
+  const s = get();
+  const ids = withGroups(s.ui.selection);
+  if (ids.length < 2) return;
+  const set = new Set(ids);
+  const groupId = uid("group");
+  commit((doc) => {
+    const list = nodesIn(doc);
+    const picked = list.filter((n) => set.has(n.id));
+    const top = list.findLastIndex((n) => set.has(n.id));
+    const below = list.slice(0, top + 1).filter((n) => !set.has(n.id));
+    const above = list.slice(top + 1);
+    for (const n of picked) n.groupId = groupId;
+    list.splice(0, list.length, ...below, ...picked, ...above);
+  });
+  setUi({ selection: ids });
+}
+
+/** Ungroup (Ctrl Shift G): every group the selection touches. */
+export function ungroupSelection() {
+  const s = get();
+  const groups = new Set(nodesOf(s).filter((n) => s.ui.selection.includes(n.id) && n.groupId).map((n) => n.groupId));
+  if (!groups.size) return;
+  commit((doc) => {
+    for (const n of nodesIn(doc)) if (groups.has(n.groupId)) delete n.groupId;
+  });
+}
+
 /** Patch one or more nodes. `patch` is an object or (node) => object. */
 export function update(ids, patch, merge = null) {
   const set = new Set(ids);
@@ -72,6 +118,9 @@ export function paste(offset = 48) {
   const items = clipboard
     .filter((n) => !(inPresetMode && n.type === "instance"))
     .map((n) => ({ ...structuredClone(n), id: uid(n.type === "instance" ? "inst" : n.type), x: n.x + offset, y: n.y + offset }));
+  // Pasted groups are new groups.
+  const fresh = new Map();
+  for (const n of items) if (n.groupId) n.groupId = fresh.get(n.groupId) ?? fresh.set(n.groupId, uid("group")).get(n.groupId);
   if (!items.length) return toast("Components can't go inside a component");
   commit((doc) => nodesIn(doc).push(...items));
   clipboard = items.map((n) => structuredClone(n));
@@ -131,14 +180,16 @@ export function detach(instanceId) {
   const node = nodesOf(s).find((n) => n.id === instanceId);
   const preset = presetsOf(s).find((p) => p.id === node?.preset);
   if (!node || !preset) return;
-  const parts = detachInstance(node, preset, ctxOf(s), (t) => uid(t));
+  // The parts stay together as a group: click moves them as one, double-click picks a part.
+  const groupId = uid("group");
+  const parts = detachInstance(node, preset, ctxOf(s), (t) => uid(t)).map((p) => ({ ...p, groupId }));
   commit((doc) => {
     const list = nodesIn(doc);
     const i = list.findIndex((n) => n.id === instanceId);
     list.splice(i, 1, ...parts);
   });
   setUi({ selection: parts.map((p) => p.id) });
-  toast(`Detached from ${preset.name}. Its parts are now free to edit.`, { label: "Undo", run: undo });
+  toast(`Detached from ${preset.name}. Its parts are a group: double-click one to change it.`, { label: "Undo", run: undo });
 }
 
 /** Turn plain selected elements into a new preset, put a linked instance in their place, and open it. */
@@ -157,7 +208,7 @@ export function saveAsPreset(name, bbox) {
     category: "custom",
     width: Math.round(bbox.width + pad * 2),
     height: Math.round(bbox.height + pad * 2),
-    elements: picked.map((n) => ({ ...structuredClone(n), id: uid(n.type), x: n.x - x0, y: n.y - y0 })),
+    elements: picked.map(({ groupId: _g, ...n }) => ({ ...structuredClone(n), id: uid(n.type), x: n.x - x0, y: n.y - y0 })),
     variables: [],
   };
   const instance = { ...newInstance(preset, { x: x0 + preset.width / 2, y: y0 + preset.height / 2 }), scale: 1 };

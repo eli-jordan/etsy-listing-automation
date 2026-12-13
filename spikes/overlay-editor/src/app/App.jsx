@@ -6,18 +6,17 @@ import Canvas, { canvasApi } from "./Canvas.jsx";
 import { IconButton } from "./controls.jsx";
 import { Icon } from "./icons.jsx";
 import Panel from "./Panel.jsx";
+import { SHAPES } from "../core/model.js";
 import { issuesFor } from "../core/resolve.js";
 import { ctxOf, get, listingOf, nodesOf, redo, setUi, undo, useStore } from "./store.js";
 
 const TOOLS = [
   { id: "select", icon: "select", label: "Select", key: "V" },
-  { id: "hand", icon: "hand", label: "Hand", key: "H" },
   "sep",
   { id: "text", icon: "text", label: "Text", key: "T" },
   { id: "image", icon: "image", label: "Image", key: "I" },
   { id: "sticker", icon: "sticker", label: "Sticker", key: "S" },
   { id: "shape", icon: "shape", label: "Shape", key: "R" },
-  { id: "polaroid", icon: "polaroid", label: "Polaroid", key: "P", imageOnly: true },
   { id: "preset", icon: "preset", label: "Add component", key: "L", imageOnly: true },
 ];
 
@@ -37,31 +36,68 @@ export default function App() {
   );
 }
 
+// Arm a tool from the dock or its key. Shape opens its flyout of kinds above the dock.
+function pickTool(t, fromKey = false) {
+  const s = get();
+  if (t.id === "shape") {
+    const open = fromKey || !(s.ui.tool === "shape" && s.ui.shapeMenu);
+    return setUi({ tool: "shape", shapeMenu: open, selection: [], editing: null });
+  }
+  setUi({ tool: t.id, shapeMenu: false, selection: t.id === "select" ? s.ui.selection : [], editing: null });
+}
+
+function ShapeFlyout() {
+  const kind = useStore((s) => s.ui.shapeKind ?? "rect");
+  return (
+    <div className="flyout" role="menu" aria-label="Shapes">
+      {SHAPES.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="menuitemradio"
+          aria-checked={kind === o.value}
+          className={`tool ${kind === o.value ? "on" : ""}`}
+          onClick={() => setUi({ shapeKind: o.value, shapeMenu: false })}
+          aria-label={o.label}
+          data-tip={o.label}
+        >
+          <Icon name={o.value} size={20} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Dock() {
   const tool = useStore((s) => s.ui.tool);
   const mode = useStore((s) => s.ui.mode);
+  const shapeMenu = useStore((s) => s.ui.tool === "shape" && s.ui.shapeMenu);
+  const shapeKind = useStore((s) => s.ui.shapeKind ?? "rect");
   return (
     <nav className="dock" aria-label="Tools">
       {TOOLS.map((t, i) =>
         t === "sep" ? (
           <span key={i} className="dock-sep" />
         ) : (
-          <button
-            key={t.id}
-            type="button"
-            className={`tool ${tool === t.id ? "on" : ""}`}
-            disabled={t.imageOnly && mode === "preset"}
-            onClick={() => {
-              // Text from the dock drops a "Your text" in the middle, ready to type. The T key arms
-              // the tool instead, to click where the text goes.
-              if (t.id === "text") return canvasApi.addText();
-              setUi({ tool: t.id, selection: t.id === "select" || t.id === "hand" ? get().ui.selection : [], editing: null });
-            }}
-            aria-label={t.label}
-            data-tip={`${t.label}  ${t.key}`}
-          >
-            <Icon name={t.icon} size={20} />
-          </button>
+          <span key={t.id} className="tool-slot">
+            {t.id === "shape" && shapeMenu && <ShapeFlyout />}
+            <button
+              type="button"
+              className={`tool ${tool === t.id ? "on" : ""}`}
+              disabled={t.imageOnly && mode === "preset"}
+              onClick={() => {
+                // Text from the dock drops a "Your text" in the middle, ready to type. The T key arms
+                // the tool instead, to click where the text goes.
+                if (t.id === "text") return canvasApi.addText();
+                pickTool(t);
+              }}
+              aria-label={t.label}
+              aria-expanded={t.id === "shape" ? shapeMenu : undefined}
+              data-tip={shapeMenu && t.id === "shape" ? undefined : `${t.label}  ${t.key}`}
+            >
+              <Icon name={t.id === "shape" && tool === "shape" ? shapeKind : t.icon} size={20} />
+            </button>
+          </span>
         ),
       )}
     </nav>
@@ -72,6 +108,9 @@ function QuickActions() {
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const hasSel = useStore((s) => s.ui.selection.length > 0);
+  // The shape flyout sits where this bar is.
+  const shapeMenu = useStore((s) => s.ui.tool === "shape" && s.ui.shapeMenu);
+  if (shapeMenu) return null;
   return (
     <div className="quick">
       <IconButton icon="undo" label="Undo" kbd="Ctrl Z" onClick={undo} disabled={!canUndo} size={17} />
@@ -178,13 +217,17 @@ function useShortcuts() {
       if (mod && k === "c") return A.copySelection();
       if (mod && k === "v") return (e.preventDefault(), A.paste());
       if (mod && k === "d") return (e.preventDefault(), A.duplicate());
+      if (mod && k === "g") return (e.preventDefault(), e.shiftKey ? A.ungroupSelection() : A.groupSelection());
       if (mod && k === "a") {
         e.preventDefault();
         return A.select(nodesOf(s).map((n) => n.id));
       }
       if (mod) return;
       if (k === "delete" || k === "backspace") return A.removeSelection();
-      if (k === "escape") return s.ui.selection.length ? A.select([]) : setUi({ tool: "select" });
+      if (k === "escape") {
+        if (s.ui.shapeMenu) return setUi({ shapeMenu: false });
+        return s.ui.selection.length ? A.select([]) : setUi({ tool: "select" });
+      }
       if (k === "]") return A.reorder(e.shiftKey ? "front" : "forward");
       if (k === "[") return A.reorder(e.shiftKey ? "back" : "backward");
       if (k === "enter" && s.ui.selection.length === 1) {
@@ -199,7 +242,7 @@ function useShortcuts() {
         return A.update(s.ui.selection, (n) => ({ x: n.x + dx, y: n.y + dy }), "nudge");
       }
       const t = keys[k];
-      if (t && !(t.imageOnly && s.ui.mode === "preset")) setUi({ tool: t.id, editing: null, selection: t.id === "select" || t.id === "hand" ? s.ui.selection : [] });
+      if (t && !(t.imageOnly && s.ui.mode === "preset")) pickTool(t, true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

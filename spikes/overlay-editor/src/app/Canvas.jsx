@@ -7,7 +7,7 @@ import { describeScene } from "../core/describe.js";
 import { SIZE, attrsOf, newShape, newText } from "../core/model.js";
 import { isRef, refsIn } from "../core/refs.js";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve.js";
-import { addNode, select, setVariable, update } from "./actions.js";
+import { addNode, select, setVariable, update, withGroups } from "./actions.js";
 import { ensureFonts, fontVersion, onFontsChange } from "./assets.js";
 import { SpecNode } from "./SpecNode.jsx";
 import { commit, ctxOf, get, inPreset, nodesIn, nodesOf, presetsOf, setEditorFlush, setUi, toast, useStore } from "./store.js";
@@ -277,7 +277,7 @@ export default function Canvas() {
       window.removeEventListener("keyup", up);
     };
   }, []);
-  const panning = tool === "hand" || spaceDown;
+  const panning = spaceDown;
 
   const onStageDown = (e) => {
     const p = pointer();
@@ -322,7 +322,8 @@ export default function Canvas() {
           return node && Konva.Util.haveIntersection(marquee, node.getClientRect({ relativeTo: content.current, skipShadow: true }));
         })
         .map((n) => n.id);
-      select(d.additive ? [...new Set([...get().ui.selection, ...hit])] : hit);
+      const all = withGroups(hit, nodes);
+      select(d.additive ? [...new Set([...get().ui.selection, ...all])] : all);
     }
     if (d?.kind === "shape") {
       // A click drops the shape at its own size; a drag draws its box.
@@ -360,9 +361,11 @@ export default function Canvas() {
       onMouseDown: (e) => {
         if (!selectable) return;
         e.cancelBubble = true;
+        // A click on a grouped element picks its whole group; a double-click goes inside it.
         const cur = get().ui.selection;
-        if (e.evt.shiftKey) select(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
-        else if (!cur.includes(id)) select([id]);
+        const ids = withGroups([id], nodes);
+        if (e.evt.shiftKey) select(cur.includes(id) ? cur.filter((x) => !ids.includes(x)) : [...new Set([...cur, ...ids])]);
+        else if (!cur.includes(id)) select(ids);
       },
       onDragMove: (e) => snap(e.target),
       onDragEnd: () => {
@@ -377,6 +380,8 @@ export default function Canvas() {
   };
 
   const startEdit = (el, target) => {
+    const cur = get().ui.selection;
+    if (el.groupId && !(cur.length === 1 && cur[0] === el.id)) return select([el.id]);
     if (el.type === "text") return setUi({ editing: { id: el.id }, selection: [el.id] });
     if (el.type !== "instance") return;
     const p = presets.find((x) => x.id === el.preset);

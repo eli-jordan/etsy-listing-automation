@@ -2,7 +2,7 @@
 // Element settings come from the attribute schema (model.js ATTRS): every row gets the same `{}`
 // affordance, so every attribute can hold a reference.
 import { useEffect, useRef, useState } from "react";
-import { KINDS, KIND_DEFAULTS, SHAPES, TEXT_STYLES, attrsOf, newArt, newImage, newShape, newText } from "../core/model.js";
+import { KINDS, KIND_DEFAULTS, SHAPES, TEXT_STYLES, attrsOf, newArt, newImage, newText } from "../core/model.js";
 import { envFor, evaluate, isRef, refOf, refsIn, singleRef } from "../core/refs.js";
 import { issuesFor, resolveElement, variableValue, varsFor } from "../core/resolve.js";
 import * as A from "./actions.js";
@@ -32,11 +32,9 @@ export default function Panel() {
   if (picked.length > 1) body = <MultiPanel nodes={picked} preset={preset} />;
   else if (picked.length === 1 && picked[0].type === "instance") body = <InstancePanel node={picked[0]} />;
   else if (picked.length === 1) body = <ElementPanel key={picked[0].id} el={picked[0]} draft={preset ? doc.draft : null} />;
-  else if (ui.tool === "shape") body = <ShapeLibrary />;
   else if (!preset && ui.tool === "text") body = <TextLibrary />;
   else if (ui.tool === "image") body = <ImageLibrary />;
   else if (ui.tool === "sticker") body = <StickerLibrary />;
-  else if (!preset && ui.tool === "polaroid") body = <PresetLibrary category="polaroid" />;
   else if (!preset && ui.tool === "preset") body = <PresetLibrary />;
   else if (preset) body = <PresetPanel draft={doc.draft} />;
   else if (ui.tool === "text") body = <TextLibrary />;
@@ -114,12 +112,16 @@ function ImagePanel() {
       )}
       <Section title="Layers" aside={<span className="count">{nodes.length + 1}</span>}>
         <ul className="layers">
-          {[...nodes].reverse().map((n) => (
-            <LayerRow key={n.id} node={n} presets={presets} />
-          ))}
+          {layerRows(nodes).map((row) =>
+            row.group ? (
+              <GroupLayerRow key={row.group} members={row.members} presets={presets} />
+            ) : (
+              <LayerRow key={row.node.id} node={row.node} presets={presets} />
+            ),
+          )}
           <MockupLayerRow image={ctx.image} />
         </ul>
-        {!nodes.length && <p className="muted small hint">Add a Polaroid, a sticker or some text from the toolbar below.</p>}
+        {!nodes.length && <p className="muted small hint">Add a component, a sticker or some text from the toolbar below.</p>}
       </Section>
       <MockupSection ctx={ctx} />
       <FieldsSection listing={ctx.listing} />
@@ -208,6 +210,37 @@ function layerName(n, presets) {
   if (n.type === "art") return isRef(n.src) ? "Sticker" : (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
   if (n.type === "shape") return SHAPES.find((x) => x.value === n.shape)?.label ?? "Shape";
   return "Image";
+}
+
+/** Top to bottom. A group shows once, where its topmost member is, with its members under it. */
+function layerRows(nodes) {
+  const rows = [];
+  const seen = new Set();
+  for (const n of [...nodes].reverse()) {
+    if (!n.groupId) rows.push({ node: n });
+    else if (!seen.has(n.groupId)) {
+      seen.add(n.groupId);
+      rows.push({ group: n.groupId, members: [...nodes].reverse().filter((m) => m.groupId === n.groupId) });
+    }
+  }
+  return rows;
+}
+
+function GroupLayerRow({ members, presets }) {
+  return (
+    <li>
+      <button type="button" className="layer" onClick={() => A.select(members.map((m) => m.id))}>
+        <Icon name="group" size={16} />
+        <span className="layer-name">Group</span>
+        <span className="count">{members.length}</span>
+      </button>
+      <ul className="layers layer-children">
+        {members.map((m) => (
+          <LayerRow key={m.id} node={m} presets={presets} />
+        ))}
+      </ul>
+    </li>
+  );
 }
 
 function LayerRow({ node, presets }) {
@@ -396,9 +429,27 @@ function MultiPanel({ nodes, preset }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const hasInstance = nodes.some((n) => n.type === "instance");
+  const group = A.selectedGroup();
   return (
     <>
-      <Header title={`${nodes.length} selected`} onClose={deselect} />
+      <Header title={group ? "Group" : `${nodes.length} selected`} sub={group ? `${nodes.length} items · double-click one on the image to change it` : null} onClose={deselect} />
+      <Section title="Group">
+        {group ? (
+          <>
+            <p className="muted small">These move, resize and arrange together.</p>
+            <Button icon="ungroup" onClick={A.ungroupSelection}>
+              Ungroup <kbd>Ctrl Shift G</kbd>
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="muted small">Keep these together, so they move, resize and arrange as one.</p>
+            <Button icon="group" onClick={A.groupSelection}>
+              Group <kbd>Ctrl G</kbd>
+            </Button>
+          </>
+        )}
+      </Section>
       {!preset && (
         <Section title="New component">
           <p className="muted small">Save these as a graphic component you can add to any image. You'll choose what changes per listing next.</p>
@@ -758,18 +809,30 @@ function uploads() {
   }
 }
 
-function imageOptions(kind, ctx) {
-  const opts = [];
+// Mockup only: the sim workspace's common-media pictures (1024px copies). The real app lists
+// common-media/ through GET /api/common-media, and an upload here would save into it.
+const COMMON_MEDIA = [
+  { src: "mock/common-media/cc1717-info-card.jpg", label: "Info card" },
+  { src: "mock/common-media/cc1717-size-guide-male-and-female.jpg", label: "Size guide, male and female" },
+];
+
+/** Pictures by where they come from: this listing, then the shop's common media and uploads. */
+function imageGroups(kind, ctx) {
+  const listing = [];
   for (const sample of ctx?.listing?.samples ?? []) {
-    if (sample.photo) opts.push({ src: sample.photo, label: `${sample.label} · photo` });
-    for (const [id, src] of Object.entries(sample.proofs)) opts.push({ src, label: `${sample.label} · proof ${id}` });
+    if (sample.photo) listing.push({ src: sample.photo, label: `${sample.label} · photo` });
+    for (const [id, src] of Object.entries(sample.proofs)) listing.push({ src, label: `${sample.label} · proof ${id}` });
   }
-  if (kind !== "sample-image") {
-    if (ctx?.listing?.design) opts.push({ src: ctx.listing.design, label: "Listing design" });
-    for (const u of uploads()) opts.push({ src: u.src, label: u.name });
-  }
-  return opts;
+  if (kind === "sample-image") return [{ title: "This listing", opts: listing }];
+  if (ctx?.listing?.design) listing.push({ src: ctx.listing.design, label: "Listing design" });
+  const common = [...COMMON_MEDIA, ...uploads().map((u) => ({ src: u.src, label: u.name }))];
+  return [
+    { title: "This listing", opts: listing },
+    { title: "Common media", opts: common, upload: true },
+  ];
 }
+
+const imageOptions = (kind, ctx) => imageGroups(kind, ctx).flatMap((g) => g.opts);
 
 export async function uploadFile(file) {
   const res = await fetch(`/api/upload?name=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
@@ -778,8 +841,8 @@ export async function uploadFile(file) {
   return src;
 }
 
-function ImagePicker({ kind = "image", value, onPick, ctx, large }) {
-  const opts = imageOptions(kind, ctx);
+function ImagePicker({ kind = "image", value, onPick, ctx, large, opts: only, upload = kind !== "sample-image" }) {
+  const opts = only ?? imageOptions(kind, ctx);
   const input = useRef(null);
   return (
     <div className={`pick-grid ${large ? "large" : ""}`}>
@@ -788,7 +851,7 @@ function ImagePicker({ kind = "image", value, onPick, ctx, large }) {
           <img src={o.src} alt={o.label} loading="lazy" />
         </button>
       ))}
-      {kind !== "sample-image" && (
+      {upload && (
         <button type="button" className="pick pick-upload" onClick={() => input.current.click()} title="Upload a picture">
           <Icon name="upload" size={18} />
           <span>Upload</span>
@@ -844,10 +907,12 @@ function ImageLibrary() {
   const add = async (src) => A.addNode(newImage(src, A.centre(), await naturalSize(src)));
   return (
     <>
-      <Header title="Image" sub="Pictures from this listing, or upload your own." onClose={backToSelect} />
-      <Section>
-        <ImagePicker value={null} onPick={add} ctx={ctx} large />
-      </Section>
+      <Header title="Image" sub="Pictures from this listing or the shop's common media, or upload your own." onClose={backToSelect} />
+      {imageGroups("image", ctx).map((g) => (
+        <Section key={g.title} title={g.title} aside={<span className="count">{g.opts.length}</span>}>
+          {g.opts.length || g.upload ? <ImagePicker value={null} onPick={add} ctx={ctx} large opts={g.opts} upload={!!g.upload} /> : <p className="muted small">No pictures on this listing yet.</p>}
+        </Section>
+      ))}
     </>
   );
 }
@@ -857,12 +922,7 @@ function StickerLibrary() {
   const preset = inPreset(s);
   return (
     <>
-      <Header title="Stickers" sub={preset ? "Emoji art for this component." : "Stickers with text are graphic components: fill them in per image."} onClose={backToSelect} />
-      {!preset && (
-        <Section title="With text">
-          <PresetGrid presets={s.doc.presets.filter((p) => p.category === "sticker")} />
-        </Section>
-      )}
+      <Header title="Stickers" sub={preset ? "Emoji art for this component." : "Emoji art. Badges, tags and other graphics with text are components: Add component (L)."} onClose={backToSelect} />
       <Section title="Emoji" aside={<span className="muted tiny">Fluent Emoji · MIT</span>}>
         <div className="emoji-grid">
           {EMOJI.map((n) => (
@@ -876,20 +936,15 @@ function StickerLibrary() {
   );
 }
 
-function PresetLibrary({ category }) {
+function PresetLibrary() {
   const s = get();
-  const list = category ? s.doc.presets.filter((p) => p.category === category) : s.doc.presets;
   return (
     <>
-      <Header
-        title={category === "polaroid" ? "Polaroid" : "Add component"}
-        sub={category === "polaroid" ? "A photo card that fills from the listing's sample." : "Add one to this image. Each stays linked to its component."}
-        onClose={backToSelect}
-      />
+      <Header title="Add component" sub="Add one to this image. Each stays linked to its component." onClose={backToSelect} />
       <Section>
-        <PresetGrid presets={list} showEdit />
+        <PresetGrid presets={s.doc.presets} showEdit />
       </Section>
-      {!category && <p className="muted small pad">To make your own, select things on the image and choose New component, or open Graphic components.</p>}
+      <p className="muted small pad">To make your own, select things on the image and choose New component, or open Graphic components.</p>
     </>
   );
 }
@@ -921,26 +976,6 @@ function PresetCard({ preset, showEdit }) {
       </button>
       {showEdit && <IconButton icon="edit" label="Edit component" size={15} className="preset-edit" onClick={() => A.editComponent(preset.id)} />}
     </div>
-  );
-}
-
-function ShapeLibrary() {
-  const kind = useStore((s) => s.ui.shapeKind ?? "rect");
-  return (
-    <>
-      <Header title="Shape" sub="Pick a shape, then click or drag on the canvas to place it." onClose={backToSelect} />
-      <Section>
-        <div className="shape-lib">
-          {SHAPES.map((o) => (
-            <button key={o.value} type="button" className={`shape-card ${kind === o.value ? "on" : ""}`} onClick={() => setUi({ shapeKind: o.value })} onDoubleClick={() => A.addNode(newShape(o.value, A.centre()))}>
-              <Icon name={o.value} size={26} stroke={1.5} />
-              <span>{o.label}</span>
-            </button>
-          ))}
-        </div>
-        <p className="muted small hint">Double-click one to drop it in the middle. Fill, stroke, corners and everything else can use {inPreset(get()) ? "a variable" : "listing data"}.</p>
-      </Section>
-    </>
   );
 }
 

@@ -137,6 +137,20 @@ const P = {
   bold: <path d="M7 5h6a3.5 3.5 0 010 7H7zm0 7h7a3.5 3.5 0 010 7H7z" />,
   arc: <path d="M4 16c3-6 13-6 16 0" />,
   reset: <path d="M4.5 12a7.5 7.5 0 102.2-5.3M4.5 4.5v4h4" />,
+  group: (
+    <>
+      <path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2" />
+      <rect x="7.5" y="7.5" width="5.5" height="5.5" rx="1" />
+      <rect x="11" y="11" width="5.5" height="5.5" rx="1" />
+    </>
+  ),
+  ungroup: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.2" />
+      <rect x="13" y="13" width="7" height="7" rx="1.2" />
+      <path d="M15 5h3a1 1 0 011 1v3M9 19H6a1 1 0 01-1-1v-3" strokeDasharray="2 2" />
+    </>
+  ),
   grid: (
     <>
       <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
