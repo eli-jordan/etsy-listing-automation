@@ -25,6 +25,7 @@ from etsy_listings.core.engine.lock import Lockfile, canonical_hash
 from etsy_listings.core.engine.plan import PlannedRun, build_plan
 from etsy_listings.core.engine.preview import render_pending
 from etsy_listings.core.engine.stage import AnyStage
+from etsy_listings.core.engine.stages.render import LayerWork, SceneWork
 from etsy_listings.core.errors import UserFacingError
 
 if TYPE_CHECKING:
@@ -138,8 +139,17 @@ def preview_listing(
         ctx,
         planned,
         should_stop=should_stop or _never_stop,
-        on_ready=lambda work: on_event(EnginePreviewRendered(listing, work.template, work.colour)),
+        on_ready=lambda work: on_event(_rendered(listing, work)),
     )
+
+
+def _rendered(listing: str, work: SceneWork | LayerWork) -> EnginePreviewRendered:
+    if isinstance(work, LayerWork):
+        scene = work.scene
+        return EnginePreviewRendered(
+            listing, scene.template, scene.colour, (work.entry_id,), layers=True
+        )
+    return EnginePreviewRendered(listing, work.template, work.colour, work.entries)
 
 
 class _StopLatch:

@@ -23734,6 +23734,75 @@
         ]
       }
     },
+    "/api/listings/{name}/layer-previews/{entry}": {
+      "get": {
+        "description": "One gallery entry's layers drawn over its scene, as the reviewed plan's\n``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile).",
+        "operationId": "listing_layer_preview_api_listings__name__layer_previews__entry__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "title": "Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No layer preview rendered yet for this image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing Layer Preview",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
     "/api/listings/{name}/layers/{entry}": {
       "get": {
         "operationId": "get_layers_api_listings__name__layers__entry__get",

@@ -16,7 +16,6 @@ import {
   type TextBlock,
 } from "./comparison";
 import { DriftTextRow, DriftValueRow } from "./DriftRows";
-import { previewKey } from "./deployState";
 import { BLOCK_LABEL, DIFF } from "./ui";
 import { wordDiff } from "./wordDiff";
 import { Spinner } from "../../components/ui/Spinner";
@@ -57,6 +56,11 @@ function sceneOf(renderSnapshot: RenderSnapshot | null, ref: string) {
   return renderSnapshot?.scenes.find((s) => s.entries.includes(ref)) ?? null;
 }
 
+/** The entry's layers when it has any: its image is them drawn over the scene. */
+function layersOf(renderSnapshot: RenderSnapshot | null, ref: string) {
+  return renderSnapshot?.layers.find((l) => l.entry === ref) ?? null;
+}
+
 interface TileImage {
   src: string | null;
   pending: boolean;
@@ -77,8 +81,18 @@ function afterTileImage(
     const src = file ? pictureFor(ref, listing.scene, "full", listing.name || null) : null;
     return { src, pending: false };
   }
-  if (previewsWaiting.has(previewKey(scene.template, scene.colour))) {
+  const layers = layersOf(renderSnapshot, ref);
+  // previews_waiting's keys (run_overview.previews_waiting): the entry, or its layer render.
+  if (previewsWaiting.has(layers === null ? ref : `${ref}+layers`)) {
     return { src: null, pending: true };
+  }
+  const picture = { id: ref, template: scene.template, colour: scene.colour };
+  if (layers !== null) {
+    if (layers.state !== "cached") {
+      return { src: layerPreviewUrl(listing.name, ref, layers.layers_hash), pending: false };
+    }
+    const layered = { ...picture, layers: `./layers/${ref}.yaml` };
+    return { src: pictureFor(layered, listing.scene, "full"), pending: false };
   }
   if (scene.state !== "cached") {
     return {
@@ -86,7 +100,6 @@ function afterTileImage(
       pending: false,
     };
   }
-  const picture = { id: ref, template: scene.template, colour: scene.colour };
   return { src: pictureFor(picture, listing.scene, "full"), pending: false };
 }
 
@@ -123,6 +136,10 @@ function AfterTile({
       </div>
     </figure>
   );
+}
+
+function layerPreviewUrl(listing: string, entry: string, layersHash: string): string {
+  return `/api/listings/${encodeURIComponent(listing)}/layer-previews/${encodeURIComponent(entry)}?hash=${encodeURIComponent(layersHash)}`;
 }
 
 /** Without `hash` the server re-plans the listing to find the preview. */

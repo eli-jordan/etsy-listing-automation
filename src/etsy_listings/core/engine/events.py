@@ -40,6 +40,10 @@ class EnginePreviewRendered:
     listing: str
     template: str
     colour: str | None
+    entries: tuple[str, ...] = ()
+    """The gallery entries whose preview this is."""
+    layers: bool = False
+    """The entries' layers drawn over the scene, not the bare scene."""
 
 
 @dataclass(frozen=True)

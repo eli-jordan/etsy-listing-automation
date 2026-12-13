@@ -1862,6 +1862,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/layer-previews/{entry}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listing Layer Preview
+     * @description One gallery entry's layers drawn over its scene, as the reviewed plan's
+     *     ``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile).
+     */
+    get: operations["listing_layer_preview_api_listings__name__layer_previews__entry__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/layers/{entry}": {
     parameters: {
       query?: never;
@@ -15630,6 +15651,49 @@ export interface operations {
       };
       /** @description Etsy still has the listing, or the listing has no Etsy id */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  listing_layer_preview_api_listings__name__layer_previews__entry__get: {
+    parameters: {
+      query: {
+        hash: string;
+      };
+      header?: never;
+      path: {
+        entry: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No layer preview rendered yet for this image */
+      404: {
         headers: {
           [name: string]: unknown;
         };

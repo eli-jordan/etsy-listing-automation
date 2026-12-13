@@ -31,6 +31,7 @@ from etsy_listings.core.application.deploy.run_overview import (
     RunOverview,
     listing_group,
     listing_status,
+    preview_keys,
     previews_waiting,
     run_overview,
 )
@@ -223,10 +224,10 @@ def _listing_failed(view: ListingRunView, event: ListingFailedEvent) -> ListingR
 
 
 def _preview(view: ListingRunView, event: PreviewRenderedEvent) -> ListingRunView:
-    key = f"{event.template}|{event.colour or ''}"
-    if key in view.previews_rendered:
+    keys = [key for key in preview_keys(view, event) if key not in view.previews_rendered]
+    if not keys:
         return view
-    return view.model_copy(update={"previews_rendered": (*view.previews_rendered, key)})
+    return view.model_copy(update={"previews_rendered": (*view.previews_rendered, *keys)})
 
 
 _LISTING_FOLDS: dict[type[AnyRunEvent], Callable[[ListingRunView, Any], ListingRunView]] = {

@@ -12,6 +12,7 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import PlannedRun
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages.render import (
+    LayerWork,
     RenderApplied,
     RenderLayerSnapshot,
     RenderSceneSnapshot,
@@ -45,7 +46,7 @@ def render_pending(
     planned: PlannedRun,
     *,
     should_stop: Callable[[], bool] = _never_stop,
-    on_ready: Callable[[SceneWork], None] | None = None,
+    on_ready: Callable[[SceneWork | LayerWork], None] | None = None,
 ) -> tuple[SceneWork, ...]:
     render_state = next((s for s in planned.states if s.stage.name == RenderStage.name), None)
     if render_state is None or isinstance(render_state.desired, Blocked):

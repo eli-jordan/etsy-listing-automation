@@ -838,6 +838,7 @@ def _preview_layers(
     desired: RenderDesired,
     drawing: Sequence[LayerWork],
     should_stop: Callable[[], bool],
+    on_ready: Callable[[SceneWork | LayerWork], None] | None,
 ) -> None:
     for work in drawing:
         if should_stop():
@@ -847,6 +848,8 @@ def _preview_layers(
             scene_preview = preview_path(workspace, desired, work.scene)
             base = scene_preview if scene_preview.is_file() else work.scene.output
             _draw_layers(work, base, target)
+        if on_ready is not None:
+            on_ready(work)
 
 
 def _write_layers(workspace: Workspace, desired: RenderDesired, work: LayerWork) -> None:
@@ -896,7 +899,7 @@ class _PreviewBatch:
     workspace: Workspace
     desired: RenderDesired
     should_stop: Callable[[], bool]
-    on_ready: Callable[[SceneWork], None] | None
+    on_ready: Callable[[SceneWork | LayerWork], None] | None
     ready: list[SceneWork] = field(default_factory=list)
 
     def _mark_ready(self, work: SceneWork) -> None:
@@ -1178,7 +1181,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         live: RenderLive | None,
         *,
         should_stop: Callable[[], bool] = lambda: False,
-        on_ready: Callable[[SceneWork], None] | None = None,
+        on_ready: Callable[[SceneWork | LayerWork], None] | None = None,
     ) -> tuple[SceneWork, ...]:
         """``should_stop`` is checked before each submission; work in flight
         finishes, leaving no half-written file. ``on_ready`` fires on this
@@ -1189,7 +1192,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         pending = batch.collect(needed)
         if pending:
             batch.render(pending, self._render_preview)
-        _preview_layers(workspace, desired, drawing, should_stop)
+        _preview_layers(workspace, desired, drawing, should_stop, on_ready)
         self._prune_previews(workspace, desired)
         return tuple(batch.ready)
 

@@ -417,6 +417,23 @@ def listing_preview_coloured(
     return _preview_response(request, target, template, colour, content_hash)
 
 
+@router.get(
+    "/{name}/layer-previews/{entry}",
+    responses=refusals({404: "No layer preview rendered yet for this image"}),
+)
+def listing_layer_preview(
+    target: Annotated[Target, Depends(target)],
+    entry: str,
+    content_hash: Annotated[str, Query(alias="hash")],
+) -> Response:
+    """One gallery entry's layers drawn over its scene, as the reviewed plan's
+    ``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile)."""
+    path = target.workspace.layer_preview_file(target.name, entry, content_hash)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="no layer preview rendered yet for this image")
+    return _png(path)
+
+
 @router.get("/{name}/scene-preview")
 def scene_preview(
     target: Annotated[Target, Depends(target)],

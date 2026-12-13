@@ -368,7 +368,7 @@ describe("ComparisonView's rendered scenes", () => {
         }),
       ],
       {
-        previewsWaiting: new Set(["flat-lay|black"]),
+        previewsWaiting: new Set(["flat-lay-black"]),
         renderSnapshot: {
           layers: [],
           scenes: [
@@ -388,6 +388,66 @@ describe("ComparisonView's rendered scenes", () => {
 
     expect(screen.queryByAltText("flat-lay-black")).toBeNull();
     expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
+  });
+});
+
+describe("ComparisonView: an image with layers", () => {
+  const ref = "flat-lay-ivory";
+  const scene = {
+    scene: "flat-lay/ivory",
+    template: "flat-lay",
+    colour: "ivory",
+    entries: [ref],
+    state: "stale" as const,
+    preview: true,
+    scene_hash: "e".repeat(64),
+  };
+  const layer = (state: "stale" | "cached") => ({
+    entry: ref,
+    scene: "flat-lay/ivory",
+    state,
+    preview: state !== "cached",
+    layers_hash: "f".repeat(64),
+  });
+
+  function showLayered(state: "stale" | "cached", waiting: string[] = []) {
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: { desired: [{ rank: 1, ref, file: "x.png" }], live: [] },
+        }),
+      ],
+      {
+        listing: { name: "take-a-hike", scene: { listing: "take-a-hike", version: "v1" } },
+        previewsWaiting: new Set(waiting),
+        renderSnapshot: { scenes: [scene], layers: [layer(state)] },
+      },
+    );
+  }
+
+  it("shows the plan's layer render, not the bare scene", () => {
+    showLayered("stale");
+
+    expect(screen.getByAltText(ref).getAttribute("src")).toBe(
+      `/api/listings/take-a-hike/layer-previews/${ref}?hash=${"f".repeat(64)}`,
+    );
+  });
+
+  it("waits for the layer render even when the scene's preview is ready", () => {
+    showLayered("stale", [`${ref}+layers`]);
+
+    expect(screen.queryByAltText(ref)).toBeNull();
+    expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
+  });
+
+  it("shows an unchanged layered image with its layers drawn", () => {
+    showLayered("cached");
+
+    const src = screen.getByAltText(ref).getAttribute("src") ?? "";
+    const query = new URLSearchParams(src.split("?")[1]);
+    expect(query.get("entry")).toBe(ref);
+    expect(query.get("layers")).toBe("1");
   });
 });
 

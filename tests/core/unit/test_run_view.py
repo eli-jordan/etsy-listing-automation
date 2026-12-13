@@ -38,6 +38,11 @@ from etsy_listings.core.application.deploy.registry import (
     RunRegistry,
 )
 from etsy_listings.core.application.deploy.run_view import Applied, Applying, Failed
+from etsy_listings.core.engine.stages.render import (
+    RenderLayerSnapshot,
+    RenderSceneSnapshot,
+    RenderSnapshot,
+)
 
 RENDER = RenderStagePlanDTO(outcome=WorkOutcomeDTO(reason="artwork changed"))
 PUBLISH = PublishStagePlanDTO(outcome=IdleOutcomeDTO())
@@ -163,6 +168,69 @@ def test_a_review_keeps_each_listing_plan_preview_and_order_to_itself() -> None:
     assert view.listings["alpha"].previews_rendered == ("flat-lay|black",)
     assert view.listings["bravo"].previews_rendered == ("flat-lay|",)
     assert (view.current_listing, view.current_stage) == ("alpha", "render")
+
+
+def _with_scenes(listing: str) -> PlanDTO:
+    scenes = (
+        RenderSceneSnapshot(
+            scene="flat-lay/black",
+            template="flat-lay",
+            colour="black",
+            entries=("front", "back"),
+            state="stale",
+            preview=False,
+            scene_hash="h1",
+        ),
+        RenderSceneSnapshot(
+            scene="flat-lay/moss",
+            template="flat-lay",
+            colour="moss",
+            entries=("moss",),
+            state="stale",
+            preview=False,
+            scene_hash="h2",
+        ),
+    )
+    layers = (
+        RenderLayerSnapshot(
+            entry="back", scene="flat-lay/black", state="missing", preview=False, layers_hash="l1"
+        ),
+    )
+    render = RenderStagePlanDTO(
+        outcome=WorkOutcomeDTO(reason="artwork changed"),
+        snapshot=RenderSnapshot(scenes=scenes, layers=layers),
+    )
+    return _plan(listing, render, PUBLISH)
+
+
+def test_previews_are_ready_per_entry_and_a_layered_entry_waits_for_its_layers() -> None:
+    run = _create(RunRegistry(), ListingPlan(("tee",)))
+    _feed(run, _planned("tee", _with_scenes("tee"), "fp"))
+    assert run.view.listings["tee"].previews_waiting == ("front", "moss", "back+layers")
+
+    _feed(
+        run,
+        lambda i: PreviewRenderedEvent(
+            id=i, listing="tee", template="flat-lay", colour="black", entries=("front", "back")
+        ),
+        lambda i: PreviewRenderedEvent(
+            id=i,
+            listing="tee",
+            template="flat-lay",
+            colour="black",
+            entries=("back",),
+            layers=True,
+        ),
+    )
+    assert run.view.listings["tee"].previews_waiting == ("moss",)
+
+
+def test_an_old_preview_event_without_entries_readies_its_scene_entries() -> None:
+    run = _create(RunRegistry(), ListingPlan(("tee",)))
+    _feed(run, _planned("tee", _with_scenes("tee"), "fp"), _preview("tee", "flat-lay", "moss"))
+
+    assert run.view.listings["tee"].previews_rendered == ("moss",)
+    assert run.view.listings["tee"].previews_waiting == ("front", "back+layers")
 
 
 def test_a_reviewed_apply_overlays_its_progress_on_the_review() -> None:

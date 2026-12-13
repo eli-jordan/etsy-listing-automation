@@ -11,6 +11,7 @@ from PIL import Image
 
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.context import RunContext
+from etsy_listings.core.engine.events import EnginePreviewRendered, EngineRunEvent
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.preview import needs_preview
@@ -173,6 +174,23 @@ def test_a_stale_layer_alone_needs_a_preview_until_one_is_drawn(
     assert needs_preview(build_plan(ctx, LISTING, lock, STAGES))
     preview_listing(ctx, build_plan(ctx, LISTING, lock, STAGES))
     assert not needs_preview(build_plan(ctx, LISTING, lock, STAGES))
+
+
+def test_preview_listing_tells_each_entry_its_preview_is_ready(ctx: RunContext) -> None:
+    """The deploy review waits per entry (plan PR 5a): the layered entry's own render is
+    announced apart from the scene it draws over."""
+    events: list[EnginePreviewRendered] = []
+
+    def sink(event: EngineRunEvent) -> None:
+        if isinstance(event, EnginePreviewRendered):
+            events.append(event)
+
+    preview_listing(ctx, build_plan(ctx, LISTING, a_lock(), STAGES), sink)
+
+    announced = {(e.template, e.colour, e.entries, e.layers) for e in events}
+    assert ("flat-lay-01", "black", ("flat-lay-01-black",), False) in announced
+    assert ("flat-lay-01", "ivory", (ENTRY,), False) in announced
+    assert ("flat-lay-01", "ivory", (ENTRY,), True) in announced
 
 
 def test_a_missing_font_is_downloaded_and_a_download_that_differs_re_renders_the_entry(
