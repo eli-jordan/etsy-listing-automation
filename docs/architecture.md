@@ -40,6 +40,7 @@ Versions here describe this checkout, not the latest vendor releases.
 | Web server | FastAPI (0.141.1), python-multipart and uvicorn; `ui` runs the application under uvicorn in the foreground and the user opens the printed URL in any browser |
 | Frontend | React/React DOM 19, React Router 7, Phosphor icons and openapi-fetch; TypeScript 5 and Vite 8 build the SPA; openapi-typescript generates `src/ui/src/api/schema.ts` from `docs/openapi.json` (ADR-0011) |
 | Layer descriptions | `src/ui/src/layers/core/` owns references, resolution, document operations, seed components and drawing descriptions; its imperative builder accepts Konva 10.14.0 from the caller |
+| Layer renderer | Node 24.24.0 (pinned, installed per user) runs `src/ui/renderer/main.ts`, built to `dist-renderer/render.mjs`, on Konva 10.14.0 and @napi-rs/canvas 1.2.1; Pillow encodes its PNGs |
 | Development | uv/hatchling, ruff, strict mypy, Import Linter, pytest/pytest-cov, Playwright; frontend ESLint, Prettier, Vitest, Testing Library and V8 coverage; marver is a design dependency |
 | AI processes | A running T3 Code and its `t3` CLI, invoked behind `AiProvider`: each AI task is a T3 thread on a provider and model T3 Code offers |
 
@@ -2272,6 +2273,39 @@ When one does, `POST /api/backup/setup` and `backup init` connect it (the
 first copy that opens and passes a check) instead of creating, and the
 coordinator holds the `connect` slot meanwhile. The answer's `connected` names
 the destination and the snapshot count.
+
+## Node layer renderer
+
+The [layer editor](features/layer-editor-20261213/technical-design.md) draws an image's layers in
+Node with the same shared core the browser uses (*The Node renderer*). Three pieces:
+
+- `src/ui/renderer/`: its own `package.json` and lockfile (Konva, @napi-rs/canvas), `protocol.ts`
+  and two entries. `main.ts` reads JSON lines on stdin and answers each on stdout: `render` (writes
+  raw RGBA to `out`, answers the core's issues and, on request, the Konva tree), `issues` (no
+  drawing) and `version` (the bundle's SHA-256, Konva's and the canvas's versions). It draws with
+  `konva/napi-backend`, which matched Chrome on every spike scene. `parity.ts` is the same
+  protocol on Konva's browser build, for the parity test only. `npm run build` writes both to
+  `src/ui/dist-renderer/`; the wheel carries `render.mjs` and the package files in
+  `core/layers/renderer/`.
+- `core/layers/runtime.py`'s `LayerRuntime` installs Node 24.24.0, pinned by the SHA-256 of each
+  OS's archive, into `<home>/.etsy-listings/node/<version>/` through `core/pinned_release.py`. It runs
+  that Node's `npm ci --omit=dev` of the renderer lockfile into
+  `<home>/.etsy-listings/layer-renderer/<lockfile hash>/` and copies the bundle beside it as
+  `render-<bundle hash>.mjs`, so Node resolves the packages from the bundle's folder and a new bundle
+  needs no reinstall. `etsy-listings setup` installs both; `ensure()` installs lazily. A failure
+  names `etsy-listings setup`.
+- `core/layers/renderer.py`'s `LayerRenderer` keeps one warm worker per render run, started on
+  first use. Pillow encodes the PNG from the raw pixels (napi-rs's own PNG encoding was ~870 ms
+  of a ~900 ms render). A refused request leaves the worker up. A crash or a timeout stops it with a
+  `LayerRenderError`, and the next call starts a new one.
+
+Tests marked `layers_node` run the real renderer installed under
+`ETSY_LISTINGS_LAYER_RENDERER_HOME` (`scripts/install_layer_renderer.py <home>`, which CI runs on
+every python leg and the browser job, cached on Node's version and the lockfile). Locally they skip
+when it is unset. The parity test (browser layer) holds the browser and Node to identical Konva trees
+and edge-only pixel differences; the goldens in `tests/core/golden/layers/` pin the Node output on
+Windows and ubuntu. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
+answers.
 
 ## Durable Marigold maps and CPU composition
 

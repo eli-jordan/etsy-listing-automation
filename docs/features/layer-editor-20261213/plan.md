@@ -130,6 +130,22 @@ Exit when:
 - a worker that crashes or times out gives a clear error, and the worker restarts for the next job;
 - shared gates pass.
 
+PR 2b deviations, 2026-12-13 (the technical design still describes the intent):
+
+- The protocol's `size` is `{width, height}`, like the core's scene size. Every answer carries
+  `ok`; a refused request answers `{ok: false, error}` and the worker stays up. `render` takes an
+  optional `tree: true` and then also answers the drawn Konva tree, which the parity test reads.
+- The bundle is copied beside the installed packages as
+  `layer-renderer/<lockfile hash>/render-<bundle hash>.mjs`. Node resolves bare imports from the
+  file's folder, so this needs no `NODE_PATH`, and a rebuilt bundle needs no `npm ci`.
+- The parity test's browser side is `src/ui/renderer/parity.ts` (built to
+  `dist-renderer/parity.js`, never packaged): the same protocol and the core's imperative
+  `buildStage` on Konva's browser build. The react-konva editor arrives in PR 5; if it draws through
+  another path, PR 5 extends the parity test to it.
+- `etsy-listings setup` reports a failed renderer install as a warning and finishes the rest of the
+  workspace; a render then refuses with the same message.
+- The PR 2a core is used unchanged.
+
 ### PR 3 — Layer files, components, render and Etsy media
 
 Spec: *Graphic components* (storage and deletion), *Storage*, *Lifecycle*, *References* (problems block
