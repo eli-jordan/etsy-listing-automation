@@ -101,7 +101,6 @@ export class LayerEditor {
     );
   };
 
-  /** Hidden layers aren't drawn (spec); shown is the default, so it's left out of the file. */
   setVisible = (ids: string[], visible: boolean) => {
     const picked = new Set(ids);
     this.commit(
@@ -113,7 +112,6 @@ export class LayerEditor {
     );
   };
 
-  /** A component copy's value for one variable; `undefined` goes back to the default. */
   setValue = (id: string, name: string, value: Value, { merge }: { merge?: string } = {}) => {
     this.commit(
       this.state.layers.map((layer) => {
@@ -126,7 +124,6 @@ export class LayerEditor {
     );
   };
 
-  /** New layers on top, selected; the tool that placed them goes back to select. */
   add = (layers: Layer[]) => {
     this.commit(
       [...this.state.layers, ...layers],
@@ -135,7 +132,6 @@ export class LayerEditor {
     this.setTool("select");
   };
 
-  /** A copy's parts in its place, grouped and selected; they stop following the component. */
   detach = (id: string, component: Component, context: Context) => {
     const before = new Set(this.state.layers.map((l) => l.id));
     const layers = detach(this.state.layers, id, component, context, this.newId);
@@ -149,7 +145,6 @@ export class LayerEditor {
     this.commit(reorder(this.state.layers, this.state.selection, direction));
   };
 
-  /** Deletes layers by id (the layers list's menu), whatever is selected. */
   removeLayers = (ids: string[]) => {
     const gone = new Set(ids);
     this.commit(

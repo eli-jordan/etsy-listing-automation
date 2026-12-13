@@ -7,14 +7,16 @@ const CLOSED = "image-editor-sections";
 
 function remembered(): Record<string, boolean> {
   try {
-    return JSON.parse(localStorage.getItem(CLOSED) ?? "{}") as Record<string, boolean>;
+    const parsed: unknown = JSON.parse(localStorage.getItem(CLOSED) ?? "{}");
+    if (parsed === null || typeof parsed !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, value]) => typeof value === "boolean"),
+    );
   } catch {
     return {};
   }
 }
 
-/** A panel section whose heading opens and closes it; the browser remembers which are open
- * (interactions.md, *The side panel*). `closed` is how it starts before the seller chooses. */
 export function Section({
   title,
   aside,
@@ -41,7 +43,7 @@ export function Section({
       <div className="flex min-h-7 items-center justify-between gap-2">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider text-ink-soft uppercase"
+          className="eyebrow inline-flex items-center gap-1.5"
           aria-expanded={open}
           aria-controls={body}
           onClick={toggle}
@@ -60,7 +62,6 @@ export function Section({
   );
 }
 
-/** The panel's head: a title (and a chip), and a close button that deselects. */
 export function PanelHead({
   title,
   chip,
@@ -75,7 +76,12 @@ export function PanelHead({
       <h2 className="truncate text-base font-semibold">{title}</h2>
       {chip}
       {onClose && (
-        <button type="button" className="btn-icon ml-auto" aria-label="Close" onClick={onClose}>
+        <button
+          type="button"
+          className="btn-icon ml-auto"
+          aria-label="Deselect layer"
+          onClick={onClose}
+        >
           <XIcon aria-hidden="true" />
         </button>
       )}
@@ -83,7 +89,6 @@ export function PanelHead({
   );
 }
 
-/** A labelled setting: label at the left, its control at the right, or under it when `stack`. */
 export function Row({
   label,
   stack = false,
@@ -105,7 +110,6 @@ export function Row({
 
 const round = (value: number) => String(Math.round(value * 100) / 100);
 
-/** A number typed in place, committed as it's typed (a click on the canvas never blurs it). */
 export function NumberField({
   label,
   value,
@@ -130,7 +134,7 @@ export function NumberField({
         onChange={(e) => {
           setDraft(e.target.value);
           const next = Number(e.target.value);
-          if (e.target.value.trim() !== "" && !Number.isNaN(next)) onChange(next);
+          if (e.target.value.trim() !== "" && Number.isFinite(next)) onChange(next);
         }}
         onBlur={() => setDraft(null)}
         onKeyDown={(e) => {
@@ -171,7 +175,12 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <NumberField label={`${label} value`} value={value} unit={unit} onChange={onChange} />
+      <NumberField
+        label={`${label} value`}
+        value={value}
+        {...(unit ? { unit } : {})}
+        onChange={onChange}
+      />
     </span>
   );
 }
@@ -189,7 +198,6 @@ const SWATCHES = [
   "#8a5a3c",
 ];
 
-/** The prototype's swatches and a custom colour (P5). */
 export function ColourField({
   label,
   value,
@@ -210,7 +218,7 @@ export function ColourField({
           aria-checked={current === colour}
           aria-label={colour}
           className={[
-            "size-6 rounded-full border border-divider",
+            "size-6 rounded-pill border border-divider",
             current === colour ? "outline-2 outline-offset-2 outline-accent" : "",
           ].join(" ")}
           style={{ background: colour }}
@@ -218,7 +226,7 @@ export function ColourField({
         />
       ))}
       <label
-        className="relative size-6 cursor-pointer overflow-hidden rounded-full border border-divider [background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]"
+        className="relative size-6 cursor-pointer overflow-hidden rounded-pill border border-divider [background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]"
         title="Custom colour"
       >
         <input
@@ -233,7 +241,6 @@ export function ColourField({
   );
 }
 
-/** Plain text, references typed in braces as text (the `{}` picker arrives in PR 6). */
 export function TextArea({
   label,
   value,

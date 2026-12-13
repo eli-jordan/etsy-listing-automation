@@ -1,8 +1,4 @@
-"""The image editor through the built SPA (plan, PR 5a; interactions.md, *Opening the editors*,
-*Canvas*, *Saving*): opened from a gallery tile and from the preview pane, it moves, resizes and
-deletes layers, undoes, autosaves the layer file, and the tile's picture follows. A save over a
-file changed underneath shows the conflict and loses nothing. The layer renderer is the fake
-worker (P6), so a layered tile is its fill colour."""
+"""The image editor's canvas, selection panels and saved layers through the built SPA."""
 
 from __future__ import annotations
 
@@ -40,6 +36,11 @@ TEXT = {"id": "el_text", "type": "text", "text": "Hello", "x": 240, "y": 150, "w
 
 def _layer_file(root: Path) -> Path:
     return root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml"
+
+
+@pytest.fixture
+def screenshots(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return tmp_path_factory.mktemp("image-editor-screens")
 
 
 def _write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
@@ -249,3 +250,81 @@ def test_the_sample_select_changes_the_entrys_sample_and_the_picture(
     new_base = _base(dialog)
     assert parse_qs(urlparse(new_base).query)["entry"] == [ENTRY]
     assert _saved(workspace_root) == [COPY, TEXT]
+
+
+def test_panel_values_and_text_settings_save_and_change_the_tile(
+    page, workspace_root: Path, screenshots: Path
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    before = _tile_src(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.wait_for(timeout=10_000)
+    assert panel.bounding_box()["width"] == 352
+    page.screenshot(path=str(screenshots / "02-image-editor.png"))
+    panel.get_by_role("button", name="Round badge", exact=True).click()
+    panel.get_by_role("textbox", name="Top line").fill("Royal pet")
+    _eventually(
+        page,
+        lambda: (
+            (_by_id(workspace_root, "inst_1") or {}).get("values", {}).get("top") == "Royal pet"
+        ),
+        "the component value",
+    )
+    panel.get_by_role("button", name="Reset Top line to default").click()
+    _eventually(
+        page,
+        lambda: "top" not in (_by_id(workspace_root, "inst_1") or {}).get("values", {}),
+        "the default",
+    )
+    panel.get_by_role("textbox", name="Top line").fill("Royal pet")
+    page.screenshot(path=str(screenshots / "03-component-copy-selected.png"))
+    panel.get_by_role("button", name="Deselect layer").click()
+    panel.get_by_role("button", name="Hello", exact=True).click()
+    panel.get_by_role("textbox", name="Content").fill("Hello dogs")
+    panel.get_by_role("textbox", name="Size", exact=True).fill("64")
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("fontSize") == 64,
+        "the text settings",
+    )
+    page.screenshot(path=str(screenshots / "04-text-selected.png"))
+    dialog.get_by_role("button", name="Close", exact=True).click()
+    dialog.wait_for(state="hidden")
+    _eventually(page, lambda: _tile_src(page) != before, "the tile picture")
+    assert (_by_id(workspace_root, "el_text") or {})["text"] == "Hello dogs"
+
+
+def test_layer_visibility_and_delete_menu_save_and_undo(
+    page, workspace_root: Path, screenshots: Path
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.wait_for(timeout=10_000)
+    panel.get_by_role("button", name="Hide Hello", exact=True).click()
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("visible") is False,
+        "hidden text",
+    )
+    panel.get_by_role("button", name="More for Hello").click()
+    page.screenshot(path=str(screenshots / "10-layer-menu.png"))
+    page.keyboard.press("Escape")
+    assert dialog.is_visible()
+    assert panel.get_by_role("menu").count() == 0
+    panel.get_by_role("button", name="More for Hello").click()
+    panel.get_by_role("menuitem", name="Delete").click()
+    _eventually(page, lambda: _by_id(workspace_root, "el_text") is None, "deleted text")
+    dialog.get_by_role("button", name="Undo (Ctrl Z)", exact=True).click()
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("visible") is False,
+        "restored hidden text",
+    )
+    panel.get_by_role("button", name="Show Hello", exact=True).click()
+    _eventually(
+        page, lambda: "visible" not in (_by_id(workspace_root, "el_text") or {}), "shown text"
+    )

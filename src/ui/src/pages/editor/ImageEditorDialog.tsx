@@ -19,6 +19,7 @@ import { Dock } from "../../layers/editor/Dock";
 import { pictureLoader } from "../../layers/editor/assets";
 import { commandFor, run } from "../../layers/editor/keys";
 import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
+import { Panel } from "../../layers/editor/panel/Panel";
 import type { Component } from "../../layers/core/types";
 import { mediaLabel, pictureFor } from "../../media";
 import { queryClient, useData } from "../../shell/query";
@@ -37,9 +38,7 @@ const isMockup = (entry: MediaEntry): entry is Mockup =>
   typeof entry !== "string" && entry.id !== undefined;
 
 const FULL_SCREEN = "image-editor-full-screen";
-/** Room the floating strip and dock leave the picture (the prototype's insets, without the
- * side panel PR 5b adds at the right). */
-const INSETS: Insets = { left: 132, right: 40, top: 32, bottom: 150 };
+const INSETS: Insets = { left: 132, right: 392, top: 32, bottom: 150 };
 
 function useFullScreen(): [boolean, () => void] {
   const [full, setFull] = useState(() => {
@@ -254,6 +253,7 @@ function EditorArea({
   return (
     <LoadedEditor
       listing={listing}
+      title={detail.etsy.title || detail.name}
       entry={entry.id}
       file={file.data}
       context={context.data}
@@ -267,6 +267,7 @@ function EditorArea({
 
 function LoadedEditor({
   listing,
+  title,
   entry,
   file,
   context,
@@ -276,6 +277,7 @@ function LoadedEditor({
   onEditor,
 }: {
   listing: string;
+  title: string;
   entry: string;
   file: LayerFile;
   context: LayerContext;
@@ -336,6 +338,13 @@ function LoadedEditor({
       >
         <Dock editor={editor} state={state} />
       </Canvas>
+      <Panel
+        editor={editor}
+        components={components}
+        context={context.context}
+        background={background}
+        title={title}
+      />
       {state.status.kind === "conflict" && (
         <ConflictNotice editor={editor} message={state.status.message} />
       )}
