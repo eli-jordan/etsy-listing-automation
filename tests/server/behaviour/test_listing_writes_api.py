@@ -46,3 +46,28 @@ class TestDesignMap:
         assert body["field_errors"] == {}
         assert _listing(workspace)["design"] == pair
         assert client.get(f"/api/listings/{NAME}").json()["design"] == pair
+
+
+class TestListingFields:
+    """Layer editor technical design, *API*: fields travel in the listing PATCH."""
+
+    def test_fields_are_saved_in_order_and_sent_back(
+        self, client: TestClient, workspace: Workspace
+    ) -> None:
+        fields = {
+            "tagline": {"label": "Tagline", "kind": "text", "value": "Long live {listing.name}"},
+            "accent": {"label": "Accent", "kind": "colour", "value": "#7a4fd6"},
+        }
+
+        body = client.patch(f"/api/listings/{NAME}", json={"fields": fields}).json()
+
+        assert body["fields"] == fields
+        assert list(_listing(workspace)["fields"]) == ["tagline", "accent"]
+
+    def test_a_field_of_an_unknown_kind_is_a_field_error(self, client: TestClient) -> None:
+        body = client.patch(
+            f"/api/listings/{NAME}",
+            json={"fields": {"tagline": {"label": "T", "kind": "sparkle", "value": ""}}},
+        ).json()
+
+        assert any(key.startswith("fields") for key in body["field_errors"])

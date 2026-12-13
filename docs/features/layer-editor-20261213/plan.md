@@ -178,6 +178,35 @@ Exit when:
 - each validation case blocks deploy with the message in spec, *References*;
 - shared gates pass, including the e2e workflow (this PR touches deploy).
 
+PR 3 delivery split, 2026-12-13: **3a** "Layer files, components and context" (models, context and
+its route, layer file and component routes, lifecycle, structural validation, client functions) and
+**3b** (`LayerWork`, `entry_image`, Etsy media, `swatch_refs`, reference issues from the worker and
+their cache, listings without layers never start Node).
+
+PR 3a deviations and details, 2026-12-13 (the technical design still describes the intent):
+
+- **Versions** are the file's sha256 (`core/workspace/revisions.py`'s `content_revision`), or
+  `absent` while it has none. A stale save is a `409` (a `ConflictError`), as the technical design
+  says, not the `412` other document saves answer, so the editor can show SaveState `conflict`.
+- **Wire shapes** follow the core's types: a component's `variables` is a list of
+  `{name, label, kind, default}` over the API and the ordered mapping in the file; a copy and an
+  element leave out attributes equal to their defaults both on disk and on the wire, so the client
+  types layer bodies as the core's `Layer` rather than the generated schema's open `Element`.
+- **Component delete** (`POST /api/graphic-components/{id}/delete`, body `{files: [{listing, entry,
+  layers, version}]}`) also refuses (`409`) when an image using the component is missing from
+  `files` (a copy added since the client read the usages), and (`422`) when a rewritten file still
+  uses the component. The checks all run under the listings' locks before anything is written.
+- **Layer context** answers `{context, assets}`: `context` is the core's `Context` with each picture
+  an asset id (its workspace-relative path); `assets` maps ids to `/api/files` URLs (the core's
+  `LayerContext.assets` maps them to paths for the renderer). `listing.design` is the Python
+  resolver's pick, and on a custom listing the entry's sample's proof. `image.colourHex` is the
+  template's sampled swatch when it has one.
+- **Structural checks** run in `check_listing` and as a render-stage gate. Two the technical design
+  doesn't list: `{var.*}` in a listing field's value, and a field name `listing.yaml` writes twice
+  (YAML would keep only the last). Field and variable names are `[A-Za-z0-9_-]+` (no dots).
+- `ListingDocuments._write` deletes a layer file whenever the document stops naming it, so dropping
+  the `layers:` key also deletes the file. Only `./layers/<id>.yaml` paths are ever deleted.
+
 ### PR 4 — Fonts, stickers and uploads
 
 Spec: *What the image editor can do* (fonts, stickers, uploads), *Storage*. Technical design: *Fonts*,
