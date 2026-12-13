@@ -27,6 +27,7 @@
     "openapi-react-query": "0.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-konva": "19.2.7",
     "react-router-dom": "^7.18.4"
   },
   "devDependencies": {

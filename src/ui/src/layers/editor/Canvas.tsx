@@ -1,0 +1,482 @@
+import Konva from "konva";
+import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Group, Layer as KonvaLayer, Rect, Stage, Transformer } from "react-konva";
+import type { LoadImage } from "../core/build";
+import { describeScene, type Spec } from "../core/describe";
+import { numberOf } from "../core/model";
+import { withGroups } from "../core/ops";
+import { isRef } from "../core/refs";
+import { needs, resolveNodes } from "../core/resolve";
+import type { Component, Context, Element, Layer, Resolved } from "../core/types";
+import { useFonts } from "./assets";
+import { SpecNode } from "./SpecNode";
+
+const BLUE = "#2f6fed";
+const MAX_ZOOM = 8;
+const FIT = { scale: 0, x: 0, y: 0 };
+
+export interface Insets {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+interface View {
+  scale: number;
+  x: number;
+  y: number;
+}
+type Size = { width: number; height: number };
+type Changes = Record<string, Partial<Layer>>;
+type Box = { x: number; y: number; width: number; height: number };
+
+function useSize(ref: RefObject<HTMLDivElement | null>): Size {
+  const [size, setSize] = useState<Size>({ width: 800, height: 600 });
+  useLayoutEffect(() => {
+    const target = ref.current;
+    if (!target) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+/** The view, bounded as the prototype bounds it: the picture fitted between the floating
+ * panels, zoom from fit to 800 %, and panning stops at the picture's edges (spec, *What the
+ * image editor can do*). */
+function useView(frame: Size, size: Size, insets: Insets, frameKey: string) {
+  const availW = Math.max(200, size.width - insets.left - insets.right);
+  const availH = Math.max(200, size.height - insets.top - insets.bottom);
+  const fitScale = Math.max(0.02, Math.min(availW / frame.width, availH / frame.height, 1));
+  const clamp = (v: View): View => {
+    const scale = Math.max(fitScale, Math.min(MAX_ZOOM, v.scale));
+    const axis = (pos: number, len: number, start: number, avail: number) =>
+      len <= avail
+        ? start + (avail - len) / 2
+        : Math.min(start, Math.max(start + avail - len, pos));
+    return {
+      scale,
+      x: axis(v.x, frame.width * scale, insets.left, availW),
+      y: axis(v.y, frame.height * scale, insets.top, availH),
+    };
+  };
+  // Kept as asked, for this picture, and bounded as shown, so a resize re-bounds it. Scale 0
+  // is "fit", and another picture starts fitted.
+  const key = `${frameKey}|${frame.width}x${frame.height}`;
+  const [asked, setAsked] = useState<{ key: string; view: View }>({ key, view: FIT });
+  const view = clamp(asked.key === key ? asked.view : FIT);
+  const setView = (next: View) => setAsked({ key, view: clamp(next) });
+  const fit = () => setAsked({ key, view: FIT });
+  const zoomBy = (factor: number) => {
+    const cx = insets.left + availW / 2;
+    const cy = insets.top + availH / 2;
+    const scale = Math.max(0.02, Math.min(MAX_ZOOM, view.scale * factor));
+    setView({
+      scale,
+      x: cx - ((cx - view.x) / view.scale) * scale,
+      y: cy - ((cy - view.y) / view.scale) * scale,
+    });
+  };
+  return { view, setView, fit, zoomBy };
+}
+
+function useSpaceHeld(): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+      if (e.code !== "Space" || typing) return;
+      setHeld(true);
+      e.preventDefault();
+    };
+    const up = (e: KeyboardEvent) => e.code === "Space" && setHeld(false);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, []);
+  return held;
+}
+
+/** The transform handles a selection gets (the prototype's): corners only where a side handle
+ * would distort (a copy, art, curved text), wrap-width sides on a straight text. */
+function anchorsFor(layers: Layer[]): string[] {
+  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
+  const only = layers.length === 1 ? layers[0] : undefined;
+  if (only?.type === "component" || only?.type === "art") return corners;
+  if (only?.type === "text") {
+    return Math.abs(numberOf(only, "arc", 0)) >= 1
+      ? corners
+      : [...corners, "middle-left", "middle-right"];
+  }
+  return [...corners, "top-center", "middle-left", "middle-right", "bottom-center"];
+}
+
+/** What a drag or a transform did to `node`, as attribute changes (the prototype's
+ * `writeBack`): copies keep one scale, a text its font size and wrap width, anything else its
+ * width and height. Sizes come from what's drawn. */
+function changesOf(node: Konva.Node, el: Resolved): Partial<Layer> {
+  const sx = node.scaleX();
+  const sy = node.scaleY();
+  const base = { x: node.x(), y: node.y(), rotation: node.rotation() };
+  if (el.type === "group") return { ...base, scale: Math.round(sx * 1000) / 1000 };
+  const ownX = numberOf(el, "scaleX", 1);
+  const ownY = numberOf(el, "scaleY", 1);
+  node.scaleX(ownX);
+  node.scaleY(ownY);
+  if (el.type === "text") {
+    const width = numberOf(el, "width");
+    const drawn = node.width() === width ? width : node.width();
+    return {
+      ...base,
+      fontSize: Math.max(6, Math.round(numberOf(el, "fontSize") * (sy / ownY) * 10) / 10),
+      width: Math.max(40, Math.round(drawn * (sx / ownX))),
+    };
+  }
+  return {
+    ...base,
+    width: Math.max(8, Math.round(numberOf(el, "width") * Math.abs(sx / ownX))),
+    height: Math.max(8, Math.round(numberOf(el, "height") * Math.abs(sy / ownY))),
+  };
+}
+
+/** Leaves out an attribute bound to a reference: it follows its value, not the drag. */
+function literalOnly(layer: Layer, changes: Partial<Layer>): Partial<Layer> {
+  const own = layer as unknown as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(changes).filter(([key]) => !isRef(own[key])));
+}
+
+export interface CanvasProps {
+  layers: Layer[];
+  selection: string[];
+  components: Component[];
+  context: Context;
+  /** The mockup's scene, drawn under the layers (technical design, *Editor UI*). */
+  background: string;
+  size: Size;
+  load: LoadImage;
+  insets: Insets;
+  frameKey: string;
+  onSelect: (ids: string[], options?: { group?: boolean }) => void;
+  onChange: (changes: Changes) => void;
+  /** Floating controls over the canvas: the dock and the edit buttons. */
+  children?: ReactNode;
+}
+
+/**
+ * The image editor's stage (P5, the prototype's `Canvas`): the scene and the resolved layers
+ * drawn through the shared description, with selection (a click selects a whole group, a
+ * double-click one member, a drag on empty canvas a marquee), handles that move, rotate and
+ * resize, Space-drag and wheel pan, and zoom. Snapping and in-place text editing arrive with
+ * the side panel (PR 5b).
+ */
+export function Canvas(props: CanvasProps) {
+  const { layers, selection, components, context, background, load, onSelect, onChange } = props;
+  const wrap = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<Konva.Stage>(null);
+  const content = useRef<Konva.Group>(null);
+  const transformer = useRef<Konva.Transformer>(null);
+  const nodes = useRef(new Map<string, Konva.Group | Konva.Shape>());
+  const size = useSize(wrap);
+  const { view, setView, fit, zoomBy } = useView(props.size, size, props.insets, props.frameKey);
+  const panning = useSpaceHeld();
+  const [ready, setReady] = useState<string | null>(null);
+
+  const resolved = useMemo(
+    () => resolveNodes(layers, components, context),
+    [layers, components, context],
+  );
+  const fonts = useFonts(needs(resolved).fonts);
+  const resolvedById = useMemo(() => new Map(resolved.map((r) => [r.id, r])), [resolved]);
+  const specs = useMemo(
+    () => describeScene({ background, size: props.size, nodes: resolved }, { placeholders: true }),
+    [background, props.size, resolved],
+  );
+
+  useEffect(() => {
+    let live = true;
+    load(background).then(
+      () => live && setReady(background),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [background, load]);
+
+  useEffect(() => {
+    const t = transformer.current;
+    if (!t) return;
+    t.nodes(selection.flatMap((id) => nodes.current.get(id) ?? []).filter((n) => n.getStage()));
+    t.getLayer()?.batchDraw();
+  });
+
+  const box = (node: Konva.Node): Box =>
+    node.getClientRect({
+      ...(content.current ? { relativeTo: content.current } : {}),
+      skipShadow: true,
+    });
+
+  const writeBack = () => {
+    const changes: Changes = {};
+    for (const id of selection) {
+      const node = nodes.current.get(id);
+      const el = resolvedById.get(id);
+      const layer = layers.find((l) => l.id === id);
+      if (node && el && layer) changes[id] = literalOnly(layer, changesOf(node, el));
+    }
+    onChange(changes);
+  };
+
+  // A straight text's side handles change its wrap width, not its scale (like tldraw).
+  const onTransform = (e: Konva.KonvaEventObject<Event>) => {
+    const node = e.target;
+    const anchor = transformer.current?.getActiveAnchor();
+    if (!(node instanceof Konva.Text) || (anchor !== "middle-left" && anchor !== "middle-right"))
+      return;
+    node.width(Math.max(40, node.width() * node.scaleX()));
+    node.scaleX(1);
+    node.offsetX(node.width() / 2);
+    node.offsetY(node.height() / 2);
+  };
+
+  const pointer = () => {
+    const p = stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 };
+    return { x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale, sx: p.x, sy: p.y };
+  };
+  const drag = useRef<
+    | { kind: "pan"; sx: number; sy: number; view: View }
+    | { kind: "marquee"; x: number; y: number; moved: boolean; additive: boolean }
+    | null
+  >(null);
+  const [marquee, setMarquee] = useState<Box | null>(null);
+
+  const onStageDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
+    const p = pointer();
+    if (panning || e.evt.button === 1) {
+      drag.current = { kind: "pan", sx: p.sx, sy: p.sy, view };
+      return;
+    }
+    const empty =
+      e.target === stageRef.current || ["background", "frame"].includes(e.target.name());
+    if (!empty) return;
+    drag.current = { kind: "marquee", x: p.x, y: p.y, moved: false, additive: e.evt.shiftKey };
+    if (!e.evt.shiftKey) onSelect([]);
+  };
+  const onStageMove = () => {
+    const d = drag.current;
+    if (!d) return;
+    const p = pointer();
+    if (d.kind === "pan") {
+      setView({ ...d.view, x: d.view.x + p.sx - d.sx, y: d.view.y + p.sy - d.sy });
+      return;
+    }
+    d.moved = d.moved || Math.hypot(p.x - d.x, p.y - d.y) * view.scale > 4;
+    setMarquee({
+      x: Math.min(d.x, p.x),
+      y: Math.min(d.y, p.y),
+      width: Math.abs(p.x - d.x),
+      height: Math.abs(p.y - d.y),
+    });
+  };
+  const onStageUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.kind === "marquee" && d.moved && marquee) {
+      const hit = layers
+        .filter((l) => {
+          const node = nodes.current.get(l.id);
+          return node !== undefined && Konva.Util.haveIntersection(marquee, box(node));
+        })
+        .map((l) => l.id);
+      const picked = withGroups(hit, layers);
+      onSelect(d.additive ? [...new Set([...selection, ...picked])] : picked);
+    }
+    setMarquee(null);
+  };
+  const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
+    e.evt.preventDefault();
+    const p = stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 };
+    if (e.evt.ctrlKey || e.evt.metaKey) {
+      const scale = Math.max(
+        0.02,
+        Math.min(MAX_ZOOM, view.scale * Math.exp(-e.evt.deltaY * 0.0025)),
+      );
+      setView({
+        scale,
+        x: p.x - ((p.x - view.x) / view.scale) * scale,
+        y: p.y - ((p.y - view.y) / view.scale) * scale,
+      });
+    } else setView({ ...view, x: view.x - e.evt.deltaX, y: view.y - e.evt.deltaY });
+  };
+
+  const handlersFor = (spec: Spec): Record<string, unknown> => {
+    const id = String(spec.attrs.id);
+    const layer = layers.find((l) => l.id === id);
+    if (!layer) return { listening: false };
+    const selectable = !panning;
+    return {
+      draggable: selectable && !(isRef(layer.x) || isRef(layer.y)),
+      listening: true,
+      onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => {
+        if (!selectable) return;
+        e.cancelBubble = true;
+        const ids = withGroups([id], layers);
+        if (e.evt.shiftKey)
+          onSelect(
+            selection.includes(id)
+              ? selection.filter((x) => !ids.includes(x))
+              : [...new Set([...selection, ...ids])],
+          );
+        else if (!selection.includes(id)) onSelect(ids);
+      },
+      onDragEnd: writeBack,
+      onTransform,
+      onTransformEnd: writeBack,
+      // A double-click goes inside a group: just this member.
+      onDblClick: () => (layer as Element).groupId !== undefined && onSelect([id]),
+    };
+  };
+
+  const cursor = panning ? "grab" : "default";
+  const only = selection.flatMap((id) => layers.find((l) => l.id === id) ?? []);
+
+  return (
+    <div
+      className="layer-canvas absolute inset-0 overflow-hidden"
+      ref={wrap}
+      style={{ cursor }}
+      data-scale={view.scale}
+      data-x={view.x}
+      data-y={view.y}
+      data-base={background}
+      data-ready={ready === background && view.scale > 0}
+    >
+      <Stage
+        ref={stageRef}
+        width={size.width}
+        height={size.height}
+        onMouseDown={onStageDown}
+        onMouseMove={onStageMove}
+        onMouseUp={onStageUp}
+        onWheel={onWheel}
+      >
+        <KonvaLayer key={fonts}>
+          <Group ref={content} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
+            <Rect
+              name="frame"
+              width={props.size.width}
+              height={props.size.height}
+              fill="#ffffff"
+              shadowColor="#1b1a17"
+              shadowOpacity={0.14}
+              shadowBlur={40}
+              shadowOffset={{ x: 0, y: 12 }}
+            />
+            {specs.map((spec) =>
+              spec.attrs.locked ? (
+                <SpecNode
+                  key="background"
+                  spec={{ ...spec, attrs: { ...spec.attrs, listening: true } }}
+                  load={load}
+                />
+              ) : (
+                <SpecNode
+                  key={String(spec.attrs.id)}
+                  spec={spec}
+                  load={load}
+                  handlers={handlersFor(spec)}
+                  nodeRef={(n) => {
+                    if (n) nodes.current.set(String(spec.attrs.id), n);
+                    else nodes.current.delete(String(spec.attrs.id));
+                  }}
+                />
+              ),
+            )}
+            {marquee && (
+              <Rect
+                {...marquee}
+                fill="rgba(47,111,237,0.08)"
+                stroke={BLUE}
+                strokeWidth={1 / view.scale}
+                listening={false}
+              />
+            )}
+          </Group>
+          <Transformer
+            ref={transformer}
+            enabledAnchors={anchorsFor(only)}
+            keepRatio
+            rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
+            rotationSnapTolerance={4}
+            anchorSize={9}
+            anchorCornerRadius={2.5}
+            anchorStroke={BLUE}
+            anchorFill="#ffffff"
+            anchorStrokeWidth={1.25}
+            borderStroke={BLUE}
+            borderStrokeWidth={1.25}
+            rotateAnchorOffset={26}
+            padding={3}
+            ignoreStroke
+            flipEnabled={false}
+            boundBoxFunc={(old, next) =>
+              Math.abs(next.width) < 12 || Math.abs(next.height) < 12 ? old : next
+            }
+          />
+        </KonvaLayer>
+      </Stage>
+      <ZoomControls scale={view.scale} onZoom={zoomBy} onFit={fit} />
+      {props.children}
+    </div>
+  );
+}
+
+function ZoomControls({
+  scale,
+  onZoom,
+  onFit,
+}: {
+  scale: number;
+  onZoom: (factor: number) => void;
+  onFit: () => void;
+}) {
+  return (
+    <div className="absolute bottom-4 left-4 flex items-center gap-1 rounded-md bg-surface p-1 [box-shadow:var(--shadow-md)]">
+      <button
+        type="button"
+        className="btn-icon"
+        aria-label="Zoom out"
+        onClick={() => onZoom(1 / 1.25)}
+      >
+        <MinusIcon aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="min-w-[52px] rounded-sm px-1 text-sm tabular-nums text-ink-soft hover:bg-neutral-100"
+        title="Fit the picture"
+        onClick={onFit}
+      >
+        {Math.round(scale * 100)}%
+      </button>
+      <button type="button" className="btn-icon" aria-label="Zoom in" onClick={() => onZoom(1.25)}>
+        <PlusIcon aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

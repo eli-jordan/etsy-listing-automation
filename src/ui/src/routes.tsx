@@ -33,7 +33,13 @@ export const routes: RouteObject[] = [
         handle: "Deploying listings",
       },
       { path: "/listings/new", element: <ListingEditorPage />, handle: "New listing" },
-      { path: "/listings/:name", element: <ListingEditorPage />, handle: byName },
+      {
+        path: "/listings/:name",
+        element: <ListingEditorPage />,
+        handle: byName,
+        // The image editor opens over the listing page, which stays mounted (useImageEditorRoute).
+        children: [{ path: "images/:entryId", element: null, handle: byName }],
+      },
       {
         path: "/listings/:name/deploy",
         element: <DeployEntry />,

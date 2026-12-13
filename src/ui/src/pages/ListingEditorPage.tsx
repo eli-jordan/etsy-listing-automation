@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useCallback,
 } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -39,6 +40,7 @@ import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
+import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import type { ListingBatch } from "../api/batches";
@@ -178,6 +180,7 @@ function ListingEditorPageContent({
       detail={detail}
       update={update}
       flush={flush}
+      adopt={adopt}
       onDesignChange={changeDesign}
       aiSeo={aiSeo}
       head={
@@ -343,6 +346,8 @@ type ShellProps = {
       kind?: "listing";
       onDesignChange: (next: DesignMap) => void;
       aiSeo: AiSeoMode;
+      /** The autosave's: shows a fresh read without sending it (the image editor's). */
+      adopt?: (patch: Record<string, unknown>) => void;
     }
   | {
       kind: "listing-template";
@@ -396,6 +401,11 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
   useEffect(() => {
     if (custom && tab === "details") recheck?.();
   }, [custom, tab, recheck]);
+}
+
+/** A saved listing's autosave adopts fresh reads; a listing template has no image editor. */
+function adoptOf(props: ShellProps) {
+  return props.kind === "listing-template" ? undefined : props.adopt;
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -460,6 +470,15 @@ export function ListingEditorShell(props: ShellProps) {
     tab,
     commit,
     openCustomisation: () => pickTab("customisation"),
+  });
+  const showImages = useCallback(() => setTab("images"), [setTab]);
+  const imageEditor = useImageEditorRoute({
+    detail,
+    update,
+    flush,
+    samples: perOrder.samples,
+    adopt: adoptOf(props),
+    showImages,
   });
 
   return (
@@ -553,6 +572,7 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={perOrder.samples}
+            {...imageEditor.edit}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
           />
@@ -584,6 +604,7 @@ export function ListingEditorShell(props: ShellProps) {
         )}
       </TabPanel>
       {perOrder.dialog}
+      {imageEditor.dialog}
     </div>
   );
 }

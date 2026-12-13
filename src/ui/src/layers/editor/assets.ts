@@ -1,0 +1,69 @@
+import { useEffect, useState } from "react";
+import { fontFileUrl, stickerUrl } from "../../api/layerAssets";
+import type { LoadImage } from "../core/build";
+import { sizedSvg } from "../core/describe";
+
+function picture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Could not load ${url}`));
+    image.src = url;
+  });
+}
+
+/** An SVG drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
+async function svgPicture(url: string): Promise<HTMLImageElement> {
+  const svg = sizedSvg(await (await fetch(url)).text());
+  return picture(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+}
+
+/** Loads a picture value as the renderer would: a sticker from its route, an asset id from the
+ * layer context's URLs, anything else (the scene) as the URL it is. Each loads once. */
+export function pictureLoader(assets: Readonly<Record<string, string>>): LoadImage {
+  const loaded = new Map<string, Promise<HTMLImageElement>>();
+  return (src) => {
+    const url = stickerUrl(src) ?? assets[src] ?? src;
+    const known = loaded.get(url);
+    if (known) return known;
+    const next = url.split("?")[0]?.toLowerCase().endsWith(".svg") ? svgPicture(url) : picture(url);
+    loaded.set(url, next);
+    return next;
+  };
+}
+
+const requested = new Set<string>();
+
+/** Loads each font the layers draw from the app's font cache, the file the Node renderer
+ * draws with; answers a number that grows as fonts arrive, so the canvas draws again. A font
+ * that can't be fetched leaves the browser's fallback. */
+export function useFonts(fonts: readonly { family: string; weight: number }[]): number {
+  const [arrived, setArrived] = useState(0);
+  const wanted = fonts.map((f) => `${f.family}|${f.weight}`).join(",");
+  useEffect(() => {
+    let live = true;
+    for (const key of wanted.split(",").filter(Boolean)) {
+      if (requested.has(key)) continue;
+      requested.add(key);
+      const [family = "", weight = "400"] = key.split("|");
+      const face = new FontFace(
+        family,
+        `url(${fontFileUrl(family, weight === "700" ? 700 : 400)})`,
+        {
+          weight,
+        },
+      );
+      face.load().then(
+        (done) => {
+          document.fonts.add(done);
+          if (live) setArrived((n) => n + 1);
+        },
+        () => undefined,
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
+  return arrived;
+}

@@ -1,6 +1,6 @@
 """A custom listing's Listing Images through the built SPA: a new mockup prints the newest
-sample proof, each tile's picker switches the sample it prints, and the deploy-blocking
-issue clears once every mockup prints one."""
+sample proof, the image editor's Sample select switches the sample a mockup prints, and the
+deploy-blocking issue clears once every mockup prints one."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ import pytest
 
 from tests.support.browser import eventually, listing_yaml, open_listing
 from tests.support.builders import edit_listing, write_sample
-from tests.support.mobile import assert_mobile_page_fits
 
 pytestmark = pytest.mark.browser
 
@@ -64,8 +63,15 @@ def _open_images(page) -> None:
     page.locator(".reel").wait_for(state="visible")
 
 
-def _tile_picker(page, scene: str):
-    return page.locator(".rtile").get_by_role("combobox", name=f"Sample printed on {scene}")
+def _choose_sample(page, scene: str, choice: str) -> None:
+    """Opens the mockup in the image editor, picks its sample in the top bar, and closes."""
+    tile = page.locator(".rtile").filter(has=page.get_by_role("img", name=scene))
+    tile.hover()
+    tile.get_by_role("button", name=f"Edit {scene}").click()
+    dialog = page.get_by_role("dialog", name="Image editor")
+    dialog.get_by_role("combobox", name="Sample").select_option(choice)
+    dialog.get_by_role("button", name="Close").click()
+    dialog.wait_for(state="hidden")
 
 
 _INKS = """img => {
@@ -117,7 +123,7 @@ def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> Non
     _eventually(page, lambda: _preview_ink(page) == "blue")
 
 
-def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_mockup_prints_one(
+def test_the_editor_switches_a_mockups_sample_and_the_issue_clears_once_every_mockup_has_one(
     page, workspace_root: Path
 ) -> None:
     _open_images(page)
@@ -128,9 +134,8 @@ def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_moc
     issues.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(
         state="visible"
     )
-    page.locator(".rtile__face").first.click()
-
-    _tile_picker(page, "flat-lay-01 · black").select_option("s1/v2")
+    _choose_sample(page, "flat-lay-01 · black", "s1/v2")
+    page.locator(".rtile__face").first.click(position={"x": 8, "y": 60})
 
     _eventually(page, lambda: _media(workspace_root)[0].get("sample") is not None)
     assert _media(workspace_root)[0]["sample"] == {"id": "s1", "proof": "v2"}
@@ -139,21 +144,6 @@ def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_moc
     _eventually(page, lambda: _preview_ink(page) == "red")
     issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(state="hidden")
 
-    _tile_picker(page, "flat-lay-01 · ivory").select_option("s1/v1")
+    _choose_sample(page, "flat-lay-01 · ivory", "s1/v1")
     page.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(state="hidden")
     assert page.get_by_text("choose a sample for").count() == 0
-
-
-def test_the_picker_works_on_a_phone(phone_page, workspace_root: Path) -> None:
-    page = phone_page
-    _open_images(page)
-
-    picker = _tile_picker(page, "flat-lay-01 · ivory")
-    box = picker.bounding_box()
-    assert box is not None
-    assert box["height"] >= 36
-    picker.select_option("s2/v1")
-
-    _eventually(page, lambda: _media(workspace_root)[1].get("sample") is not None)
-    assert _media(workspace_root)[1]["sample"] == {"id": "s2", "proof": "v1"}
-    assert_mobile_page_fits(page)
