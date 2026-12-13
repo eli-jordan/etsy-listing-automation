@@ -203,3 +203,43 @@ def test_the_renderer_pins_the_editors_konva() -> None:
     editor = json.loads((sources.package.parents[1] / "package.json").read_text(encoding="utf-8"))
     assert renderer["konva"] == editor["dependencies"]["konva"]
     assert renderer["@napi-rs/canvas"] == "1.2.1"
+
+
+def test_a_new_bundle_replaces_the_old_copies_but_keeps_the_packages(tmp_path: Path) -> None:
+    archive = tmp_path / NODE_ASSETS[WINDOWS].name
+    runtime = _runtime(tmp_path, windows_archive(archive), FakeDownload(archive))
+    first = runtime.install()
+    unrelated = first.script.parent / "notes.txt"
+    unrelated.write_bytes(b"kept")
+    runtime.sources.script.write_bytes(b"// a newer bundle\n")
+
+    second = runtime.ensure()
+
+    folder = second.script.parent
+    assert sorted(p.name for p in folder.glob("render-*.mjs")) == [second.script.name]
+    assert not first.script.exists()
+    assert (folder / "node_modules" / "konva" / "package.json").is_file()
+    assert (folder / "package-lock.json").is_file()
+    assert unrelated.read_bytes() == b"kept"
+
+
+def test_an_old_bundle_a_running_worker_holds_is_left_for_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = tmp_path / NODE_ASSETS[WINDOWS].name
+    runtime = _runtime(tmp_path, windows_archive(archive), FakeDownload(archive))
+    first = runtime.install()
+    runtime.sources.script.write_bytes(b"// a newer bundle\n")
+    unlink = Path.unlink
+
+    def held(path: Path, *, missing_ok: bool = False) -> None:
+        if path == first.script:
+            raise PermissionError("in use")
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", held)
+
+    second = runtime.ensure()
+
+    assert second.script.is_file()
+    assert first.script.is_file()

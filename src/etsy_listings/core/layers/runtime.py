@@ -209,6 +209,7 @@ class LayerRuntime:
                 self._install_packages()
             if not script.is_file():
                 _copy_atomically(self.sources.script, script)
+            _remove_other_bundles(script)
         except (InstallationError, OSError) as exc:
             raise LayerRuntimeError(
                 f"Could not install the layer renderer: {exc}. {_SETUP}"
@@ -245,6 +246,16 @@ class LayerRuntime:
 
         target.parent.mkdir(parents=True, exist_ok=True)
         install_release(target, fill, done=target.is_dir, label="layer renderer")
+
+
+def _remove_other_bundles(script: Path) -> None:
+    """Earlier bundles beside the same packages; one a running worker still holds stays."""
+    for old in script.parent.glob("render-*.mjs"):
+        if old != script:
+            try:
+                old.unlink()
+            except PermissionError:
+                continue
 
 
 def _copy_atomically(source: Path, target: Path) -> None:
