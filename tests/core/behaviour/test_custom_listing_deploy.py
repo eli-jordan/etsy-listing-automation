@@ -704,3 +704,5 @@ def test_changing_one_mockups_sample_replaces_only_its_etsy_image_in_place(
     kept, replaced = _live_image_ids(ctx)
     assert kept == first
     assert replaced != second
+    manifest = _lock(workspace_root).applied["etsy_media"]["manifest"]
+    assert [entry["ref"] for entry in manifest] == ["flat-lay-01-black", "flat-lay-01-black-2"]
