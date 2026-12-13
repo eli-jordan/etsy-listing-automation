@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import io
 import mimetypes
+import os
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,8 @@ PARITY_BUNDLE = Path(__file__).parents[2] / "src" / "ui" / "dist-renderer" / "pa
 ORIGIN = "http://layers.test"
 TOLERANCE = 3  # per channel
 BLOCK = 5  # a real difference (wrap, place, size, colour, a missing glyph) covers solid blocks
+ARTIFACTS_ENV_VAR = "ETSY_LISTINGS_LAYER_PARITY_ARTIFACTS"
+"""Where a failing scene leaves its Node, Chrome and difference PNGs; CI uploads the folder."""
 
 
 def solid(mask: np.ndarray) -> np.ndarray:
@@ -108,6 +111,28 @@ def test_node_and_browser_draw_the_same_scene(
     with Image.open(tmp_path / "node.png") as rendered:
         drawn = np.asarray(rendered.convert("RGB"), dtype=np.int16)
     difference = np.abs(drawn - browser).max(axis=2)
-    blocks = int(solid(difference > TOLERANCE).sum())
+    mask = solid(difference > TOLERANCE)
+    blocks = int(mask.sum())
     edges = float((difference > TOLERANCE).mean() * 100)
-    assert blocks == 0, f"{name}: {blocks} px differ in solid blocks ({edges:.3f} % on edges)"
+    if blocks:
+        _keep(name, drawn, browser, difference)
+    assert blocks == 0, (
+        f"{name}: {blocks} px differ in solid blocks ({edges:.3f} % on edges, max "
+        f"{int(difference.max())}) within x, y {_bounds(mask)}"
+    )
+
+
+def _bounds(mask: np.ndarray) -> tuple[int, int, int, int]:
+    ys, xs = np.nonzero(mask)
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def _keep(name: str, drawn: np.ndarray, browser: np.ndarray, difference: np.ndarray) -> None:
+    folder = os.environ.get(ARTIFACTS_ENV_VAR)
+    if not folder:
+        return
+    out = Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(drawn.astype(np.uint8)).save(out / f"{name}.node.png")
+    Image.fromarray(browser.astype(np.uint8)).save(out / f"{name}.chrome.png")
+    Image.fromarray(np.clip(difference * 8, 0, 255).astype(np.uint8)).save(out / f"{name}.diff.png")
