@@ -50,6 +50,7 @@ from etsy_listings.core.layers.scenes import (
     EntryPreparer,
     layered_entries,
 )
+from etsy_listings.core.layers.stickers import PREFIX
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
@@ -253,7 +254,10 @@ class LayerWork:
         }
 
     def inputs(self, relative: Callable[[Path], str]) -> tuple[str, ...]:
-        files = [self.layer_file, *self.layers.assets.values()]
+        # A bundled sticker ships with the app, outside the workspace: it isn't a workspace
+        # input, and its bytes are already in the recipe's file hashes.
+        pictures = (p for src, p in self.layers.assets.items() if not src.startswith(PREFIX))
+        files = [self.layer_file, *pictures]
         files += [font.file for font in self.layers.fonts]
         return (*self.scene.inputs(relative), *dict.fromkeys(map(relative, files)))
 

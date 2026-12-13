@@ -122,6 +122,9 @@ def test_wheel_ships_built_assets_but_no_npm_project(stale_project_wheel: Path) 
         names = archive.namelist()
     assert f"{WHEEL_ASSETS}/assets/app.js" in names
     assert "etsy_listings/core/layers/layers-schema.json" in names
+    stickers = "etsy_listings/core/layers/stickers/fluent"
+    assert f"{stickers}/LICENSE.txt" in names
+    assert f"{stickers}/red_heart.svg" in names
     # The renderer's own package files ship on purpose: setup installs them (runtime.py).
     renderer = sorted(
         n.removeprefix(f"{WHEEL_RENDERER}/") for n in names if n.startswith(f"{WHEEL_RENDERER}/")

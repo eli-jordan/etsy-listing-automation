@@ -20,6 +20,7 @@ from typing import Any, Final
 from etsy_listings.core.config.layers import ComponentCopy, LayerFile, layer_ref_entry
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.components import read_component
 from etsy_listings.core.layers.context import ColourHex, layer_context
 from etsy_listings.core.layers.files import parse_layers_bytes, read_versioned
@@ -136,6 +137,11 @@ def inspect(workspace: Workspace, renderer: LayerRenderer, scene: LayerScene) ->
 def _picture(workspace: Workspace, listing: str, src: str, assets: Mapping[str, Path]) -> Path:
     if src in assets:
         return assets[src]
+    if src.startswith(stickers.PREFIX):
+        sticker = stickers.sticker_src_file(src)
+        if sticker is None:
+            raise UserFacingError(f"the sticker {src} isn't bundled with the app")
+        return sticker
     try:
         path = workspace.resolve_ref(src, listing_dir=workspace.listing_dir(listing))
     except InvalidRefError:

@@ -132,3 +132,26 @@ def test_a_text_without_a_family_renders_in_montserrat_once_its_file_is_fetched(
     fetched = workspace_root / ".cache" / "fonts" / "Montserrat-400.ttf"
     assert fetched.read_bytes() == PACIFICO.read_bytes()
     assert (workspace_root / ".cache" / "layer-renders" / LISTING / f"{ENTRY}.png").is_file()
+
+
+def test_a_fluent_sticker_is_drawn_from_the_bundled_set(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    layers = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    layers.write_bytes(
+        b"layers:\n- {id: el_1, type: art, src: 'sticker:fluent/red_heart', x: 400, y: 400,"
+        b" width: 300, height: 300}\n"
+    )
+    lock = a_lock()
+    execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
+
+    cache = workspace_root / ".cache"
+    with (
+        Image.open(cache / "layer-renders" / LISTING / f"{ENTRY}.png") as layered,
+        Image.open(cache / "renders" / LISTING / "flat-lay-01" / "ivory" / "s1-v1.png") as scene,
+    ):
+        red, green, blue = layered.convert("RGB").getpixel((400, 400))
+        assert scene.convert("RGB").getpixel((400, 400)) != (red, green, blue)
+    assert red > 150  # the heart's red, at its centre
+    assert green < 100
+    assert blue < 120

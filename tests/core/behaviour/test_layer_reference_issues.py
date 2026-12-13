@@ -55,6 +55,10 @@ CASES = {
         {**INSPECTED, "needs": {"srcs": ["common-media/gone.png"], "fonts": []}},
         "Image 2: the picture common-media/gone.png isn't in the workspace.",
     ),
+    "a sticker the app doesn't bundle": (
+        {**INSPECTED, "needs": {"srcs": ["sticker:fluent/nope"], "fonts": []}},
+        "Image 2: the sticker sticker:fluent/nope isn't bundled with the app.",
+    ),
     "a worker that fails": (
         {"crash": "konva exploded"},
         "Image 2: The layer renderer stopped unexpectedly: konva exploded.",
@@ -123,3 +127,17 @@ def test_a_listing_without_layers_never_starts_the_worker(
         planned = build_plan(a_context(workspace_root), LISTING, a_lock(), STAGES)
 
     assert all(not stage.blocked for stage in planned.plan.stage_plans if stage.stage == "render")
+
+
+def test_a_bundled_sticker_resolves_without_a_problem(
+    workspace_root: Path, fake_layers: Path
+) -> None:
+    """``sticker:fluent/<name>`` is drawn from the app's own Fluent Emoji set, not the workspace."""
+    answer(
+        fake_layers,
+        "issues",
+        {**INSPECTED, "needs": {"srcs": ["sticker:fluent/red_heart"], "fonts": []}},
+    )
+    _layered(workspace_root)
+
+    assert _blocking(workspace_root) == []
