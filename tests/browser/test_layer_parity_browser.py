@@ -61,11 +61,29 @@ def _served(job: RenderJob) -> tuple[dict[str, Any], dict[str, Path]]:
     return request, files
 
 
+UNHINTED = ["--font-render-hinting=none"]
+"""Chromium on Linux hints fonts by default: it rounds glyph advances and snaps glyph origins to
+whole pixels, so letter-spaced and curved text (both drawn glyph by glyph) drift a pixel or more
+from napi-skia, which lays text out unhinted, as Chrome on Windows and macOS does. Unhinted, all
+three agree. Other platforms ignore the flag."""
+
+
+@pytest.fixture(scope="module")
+def unhinted_chromium(browser_type):
+    launcher = getattr(browser_type, "browser_type", None)
+    if launcher is None:  # pragma: no cover -- the single-process fallback has no launcher
+        yield browser_type
+        return
+    browser = launcher.launch(args=UNHINTED)
+    yield browser
+    browser.close()
+
+
 @pytest.fixture
-def parity_page(browser_type, prerequisite_missing):
+def parity_page(unhinted_chromium, prerequisite_missing):
     if not PARITY_BUNDLE.is_file():
         prerequisite_missing(f"{PARITY_BUNDLE} is absent -- run `npm run build` in src/ui")
-    context = browser_type.new_context(viewport={"width": 800, "height": 600})
+    context = unhinted_chromium.new_context(viewport={"width": 800, "height": 600})
     page = context.new_page()
     served: dict[str, Path] = {
         f"{ORIGIN}/parity.js": PARITY_BUNDLE,
