@@ -18,17 +18,17 @@ def manifest_ref(entry: MediaEntry) -> str:
 
 
 def swatch_refs(media: Sequence[MediaEntry], template: str | None) -> dict[str, str]:
+    """Per colour, the first entry on ``template`` without layers, else the first: a swatch
+    shows the plain garment, not a picture drawn over it."""
     if template is None:
         return {}
-    refs: dict[str, str] = {}
+    chosen: dict[str, TemplateMediaEntry] = {}
     for entry in media:
-        if (
-            isinstance(entry, TemplateMediaEntry)
-            and entry.template == template
-            and entry.colour is not None
-        ):
-            refs.setdefault(entry.colour, manifest_ref(entry))
-    return refs
+        if isinstance(entry, TemplateMediaEntry) and entry.template == template and entry.colour:
+            first = chosen.setdefault(entry.colour, entry)
+            if first.layers is not None and entry.layers is None:
+                chosen[entry.colour] = entry
+    return {colour: manifest_ref(entry) for colour, entry in chosen.items()}
 
 
 def set_variation_images(
