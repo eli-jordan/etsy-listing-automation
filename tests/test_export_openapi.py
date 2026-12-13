@@ -34,3 +34,10 @@ def test_the_committed_contract_is_the_current_export() -> None:
         "docs/openapi.json is stale: run `uv run python scripts/export_openapi.py`, "
         "then `npm run gen:api` in src/ui"
     )
+
+
+def test_the_export_uses_lf_on_every_platform() -> None:
+    exported = render_schema()
+
+    assert exported.endswith(b"\n")
+    assert b"\r" not in exported
