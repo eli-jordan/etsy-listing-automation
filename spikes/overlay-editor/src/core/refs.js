@@ -3,7 +3,7 @@
 // Pure data; the editor, the browser renderer and the Node renderer all resolve through here.
 //
 // Syntax
-//   "Hi {listing.sample.name}!"   text: references inline; `{{` writes a literal `{`
+//   "Hi {listing.sample.answer.name}!"   text: references inline; `{{` writes a literal `{`
 //   "{var.tilt}"                  any other value: a literal, or exactly one reference
 //
 // Types: text, number, colour, image, visible (show/hide). A reference fits a slot when its type
@@ -71,13 +71,24 @@ export function sampleOf(ctx) {
 
 const questionByFills = (listing, fills) => (listing?.questions ?? []).find((q) => q.fills === fills);
 
-function answer(listing, sample, fills, proofId) {
-  if (!sample) return undefined;
-  if (fills === "label") return sample.label;
-  if (fills === "proof") return sample.proofs[proofId] ?? Object.values(sample.proofs)[0];
-  const q = questionByFills(listing, fills);
-  if (!q) return undefined;
+/** The listing's first photo question, by question order. */
+const firstPhotoQuestion = (listing) => (listing?.questions ?? []).find((q) => q.type === "photo");
+
+/** A sample's answer to a question: the photo for a photo question, else the typed answer. */
+function answerTo(sample, q) {
+  if (!sample || !q) return undefined;
   return q.type === "photo" ? sample.photo ?? undefined : sample.answers[q.id];
+}
+
+/** A sample reference after the sample: ["label"], ["proof"], ["first_image"] or ["answer", fills]. */
+function readSample(listing, sample, rest, proofId) {
+  if (!sample) return undefined;
+  const [k, fills] = rest;
+  if (rest.length === 1 && k === "label") return sample.label;
+  if (rest.length === 1 && k === "proof") return sample.proofs[proofId] ?? Object.values(sample.proofs)[0];
+  if (rest.length === 1 && k === "first_image") return answerTo(sample, firstPhotoQuestion(listing));
+  if (rest.length === 2 && k === "answer") return answerTo(sample, questionByFills(listing, fills));
+  return undefined;
 }
 
 /** The design printed on this image's shirt colour, as the real app picks it (artwork.resolve). */
@@ -106,7 +117,7 @@ export function describeRef(path, ctx, vars = null) {
   }
   if (seg[0] !== "listing") return null;
   const listing = ctx?.listing;
-  const [, a, b, c, d] = seg;
+  const [, a, b] = seg;
   const fixed = {
     name: ["text", "Listing name"],
     title: ["text", "Listing title"],
@@ -119,20 +130,24 @@ export function describeRef(path, ctx, vars = null) {
     return { type: "image", label: b === "on-light" ? "Design · light shirts" : "Design · dark shirts", group: "Listing", scope: "basic" };
   if (a === "image" && seg.length === 3 && b === "colour") return { type: "text", label: "Shirt colour", group: "This image", scope: "basic" };
   if (a === "image" && seg.length === 3 && b === "colour_hex") return { type: "colour", label: "Shirt colour swatch", group: "This image", scope: "basic" };
-  const sampleRef = (fills, prefix) => {
-    if (fills === "label") return { type: "text", label: `${prefix}sample name`, scope: "basic" };
-    if (fills === "proof") return { type: "image", label: `${prefix}sample proof`, scope: "basic" };
+  // rest = what follows the sample: label | proof | first_image | answer.<fills>
+  const sampleRef = (rest, prefix) => {
+    const [k, fills] = rest;
+    if (rest.length === 1 && k === "label") return { type: "text", label: `${prefix}sample name`, scope: "basic" };
+    if (rest.length === 1 && k === "proof") return { type: "image", label: `${prefix}sample proof`, scope: "basic" };
+    if (rest.length === 1 && k === "first_image") return { type: "image", label: `${prefix}first photo`, scope: "basic" };
+    if (rest.length !== 2 || k !== "answer") return null;
     const q = questionByFills(listing, fills);
     if (!q) return null;
     return { type: q.type === "photo" ? "image" : "text", label: `${prefix}${q.label}`, scope: "sample" };
   };
-  if (a === "sample" && seg.length === 3) {
-    const r = sampleRef(b, "");
+  if (a === "sample") {
+    const r = sampleRef(seg.slice(2), "");
     return r && { ...r, label: cap(r.label), group: "Sample on this image" };
   }
-  if (a === "samples" && seg.length === 4) {
+  if (a === "samples") {
     const sample = listing?.samples?.find((s) => s.id === b);
-    const r = sample && sampleRef(c, `${sample.label} · `);
+    const r = sample && sampleRef(seg.slice(3), `${sample.label} · `);
     return r && { ...r, group: "Samples", scope: "sample" };
   }
   if (a === "field" && seg.length === 3) {
@@ -140,7 +155,6 @@ export function describeRef(path, ctx, vars = null) {
     return f ? { type: f.kind, label: f.label, group: "Listing fields", scope: "field" } : null;
   }
   if (a === "raw" && seg.length >= 3) return { type: "text", label: seg.slice(2).join("."), group: "Raw listing data", scope: "raw", raw: true };
-  void d;
   return null;
 }
 
@@ -152,7 +166,7 @@ function readListing(path, ctx) {
   const listing = ctx?.listing;
   const image = ctx?.image;
   if (!listing) return undefined;
-  const [, a, b, c] = seg;
+  const [, a, b] = seg;
   if (seg.length === 2) {
     if (a === "name") return listing.shortTitle;
     if (a === "title") return listing.title;
@@ -163,10 +177,10 @@ function readListing(path, ctx) {
   if (a === "design" && (b === "on-light" || b === "on-dark")) return listing.designs?.[b];
   if (a === "image" && b === "colour") return image?.colourName;
   if (a === "image" && b === "colour_hex") return image?.colourHex;
-  if (a === "sample") return answer(listing, sampleOf(ctx), b, image?.sample?.proof);
+  if (a === "sample") return readSample(listing, sampleOf(ctx), seg.slice(2), image?.sample?.proof);
   if (a === "samples") {
     const sample = listing.samples?.find((s) => s.id === b);
-    return answer(listing, sample, c, Object.keys(sample?.proofs ?? {})[0]);
+    return readSample(listing, sample, seg.slice(3), Object.keys(sample?.proofs ?? {})[0]);
   }
   if (a === "raw") return rawAt(listing.raw, seg.slice(2));
   return undefined;
@@ -222,7 +236,7 @@ export function allowed(path, where) {
   if (where === "default") {
     const [, a, b] = info;
     if (["name", "title", "lead", "section", "design", "image"].includes(a)) return true;
-    return a === "sample" && (b === "label" || b === "proof");
+    return a === "sample" && info.length === 3 && ["label", "proof", "first_image"].includes(b);
   }
   return true;
 }
@@ -250,9 +264,11 @@ export function catalogue({ ctx, where, slot = null, vars = [] }) {
     if ("on-dark" in designs) paths.push("listing.design.on-dark");
     paths.push("listing.image.colour", "listing.image.colour_hex");
     const qs = ctx?.listing?.questions ?? [];
-    for (const q of qs) paths.push(`listing.sample.${q.fills}`);
-    if (ctx?.listing?.samples?.length || where === "default") paths.push("listing.sample.label", "listing.sample.proof");
-    for (const s of ctx?.listing?.samples ?? []) for (const f of [...qs.map((q) => q.fills), "label", "proof"]) paths.push(`listing.samples.${s.id}.${f}`);
+    const builtIn = ["label", "proof", "first_image"];
+    const answers = qs.map((q) => `answer.${q.fills}`);
+    for (const f of answers) paths.push(`listing.sample.${f}`);
+    if (ctx?.listing?.samples?.length || where === "default") for (const f of builtIn) paths.push(`listing.sample.${f}`);
+    for (const s of ctx?.listing?.samples ?? []) for (const f of [...answers, ...builtIn]) paths.push(`listing.samples.${s.id}.${f}`);
     for (const f of ctx?.fields ?? []) paths.push(`listing.field.${f.name}`);
     const raw = [];
     flatten(ctx?.listing?.raw, "listing.raw", raw);
@@ -313,8 +329,8 @@ function lookup(path, env, issues) {
         ? `There's no field "${seg[2]}" on this listing`
         : seg[1] === "samples"
           ? `There's no sample "${seg[2]}" on this listing`
-          : seg[1] === "sample" && seg[2]
-            ? `${cap(seg[2].replaceAll("_", " "))} has no value on this listing`
+          : seg[1] === "sample" && seg.at(-1)
+            ? `${cap(seg.at(-1).replaceAll("_", " "))} has no value on this listing`
             : `Unknown reference {${path}}`;
     // A sample answer or field another listing has: missing data, not a broken reference.
     issues.push(issue(seg[1] === "sample" || seg[1] === "samples" || seg[1] === "field" ? "warning" : "error", seg[1] === "sample" ? "missing" : "unknown", path, path, what));

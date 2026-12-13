@@ -1,9 +1,9 @@
 // SPIKE, throwaway. Old saved projects (variables with a "from listing" source, `bind` maps and
 // {{token}} text) to the reference model, so saved images keep their look.
 import { SEED_FIELDS, SEED_IMAGES, SEED_PRESETS } from "./seeds.js";
-import { allowed, escapeLit, refOf, sampleOf } from "./refs.js";
+import { allowed, escapeLit, parse, refOf, sampleOf, serialize } from "./refs.js";
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 const OLD_TOKEN = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 
@@ -21,11 +21,11 @@ function sourcePath(source, listing) {
   if (simple[source]) return simple[source];
   if (source === "sample.photo") {
     const q = listing?.questions?.find((x) => x.type === "photo");
-    return q ? `listing.sample.${q.fills}` : null;
+    return q ? `listing.sample.answer.${q.fills}` : null;
   }
   if (source.startsWith("sample.answer:")) {
     const q = listing?.questions?.find((x) => x.id === source.slice("sample.answer:".length));
-    return q ? `listing.sample.${q.fills}` : null;
+    return q ? `listing.sample.answer.${q.fills}` : null;
   }
   return null;
 }
@@ -65,7 +65,7 @@ function migrateValue(value, v, listing, ctx) {
   if (v.kind === "image" || v.kind === "sample-image") {
     const sample = sampleOf(ctx);
     const photoQ = listing?.questions?.find((q) => q.type === "photo");
-    if (sample && photoQ && value === sample.photo) return refOf(`listing.sample.${photoQ.fills}`);
+    if (sample && photoQ && value === sample.photo) return refOf(`listing.sample.answer.${photoQ.fills}`);
     if (sample && value === sample.proofs[ctx.image?.sample?.proof]) return refOf("listing.sample.proof");
     return value;
   }
@@ -73,13 +73,47 @@ function migrateValue(value, v, listing, ctx) {
   return value.replace(/\{\{\s*([^{}]+?)\s*\}\}|(\{)/g, (m, label, brace) => {
     if (brace) return "{{";
     const q = listing?.questions?.find((x) => x.label.toLowerCase() === label.toLowerCase() || x.fills === label);
-    return q ? refOf(`listing.sample.${q.fills}`) : escapeLit(m);
+    return q ? refOf(`listing.sample.answer.${q.fills}`) : escapeLit(m);
   });
+}
+
+// ---- version 2 → 3: sample answers move under `answer.` -------------------------------------------
+
+const BUILT_IN = new Set(["label", "proof", "first_image"]);
+
+/** listing.sample.<fills> → listing.sample.answer.<fills>; listing.samples.<id>.<fills> likewise. */
+function answerPath(path) {
+  const seg = path.split(".");
+  if (seg[0] !== "listing") return path;
+  if (seg[1] === "sample" && seg.length === 3 && !BUILT_IN.has(seg[2])) return ["listing", "sample", "answer", seg[2]].join(".");
+  if (seg[1] === "samples" && seg.length === 4 && !BUILT_IN.has(seg[3])) return ["listing", "samples", seg[2], "answer", seg[3]].join(".");
+  return path;
+}
+
+/** Every string in a saved document, with its references rewritten. */
+function rewriteRefs(value) {
+  if (typeof value === "string") {
+    if (!value.includes("listing.sample")) return value;
+    return serialize(parse(value).map((p) => (p.ref ? { ref: answerPath(p.ref) } : p)));
+  }
+  if (Array.isArray(value)) return value.map(rewriteRefs);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewriteRefs(v)]));
+  return value;
+}
+
+function v2to3(doc) {
+  const out = rewriteRefs(doc);
+  // The Polaroid's photo now follows the listing's first photo question, so it needs no setup.
+  const polaroid = out.presets.find((p) => p.id === "polaroid");
+  const photo = polaroid?.variables.find((v) => v.name === "photo");
+  if (photo?.default === "{listing.sample.proof}") photo.default = "{listing.sample.first_image}";
+  return { ...out, version: 3 };
 }
 
 /** doc = { presets, images, fields? }; listings = the fixture. Returns a new doc at VERSION. */
 export function migrateDoc(doc, listings) {
   if (doc?.version === VERSION) return doc;
+  if (doc?.version === 2) return v2to3(doc);
   const listingOf = (key) => listings.find((l) => l.images.some((i) => i.key === key));
   const oldById = new Map(doc.presets.map((p) => [p.id, p]));
   const seedIds = new Set(SEED_PRESETS.map((p) => p.id));

@@ -21,7 +21,7 @@ export const SEED_PRESETS = [
       text({ id: "caption", x: 290, y: 627, width: 520, text: "{var.caption}", fontFamily: "Gochi Hand", fontSize: 62, fill: "#2b2622" }),
     ],
     variables: [
-      { name: "photo", label: "Photo", kind: "image", default: "{listing.sample.proof}" },
+      { name: "photo", label: "Photo", kind: "image", default: "{listing.sample.first_image}" },
       { name: "caption", label: "Caption", kind: "text", default: "your photo" },
       { name: "card_colour", label: "Card colour", kind: "colour", default: "#fbfaf6" },
     ],
@@ -123,7 +123,7 @@ export const SEED_PRESETS = [
 /** Listing fields, by listing name: values any image of that listing can reference. */
 export const SEED_FIELDS = {
   foo: [
-    { name: "tagline", label: "Tagline", kind: "text", value: "Long live {listing.sample.name}" },
+    { name: "tagline", label: "Tagline", kind: "text", value: "Long live {listing.sample.answer.name}" },
     { name: "accent", label: "Accent", kind: "colour", value: "#7a4fd6" },
   ],
 };
@@ -140,9 +140,13 @@ export const SEED_IMAGES = {
         y: 1560,
         rotation: -6,
         scale: 1,
-        values: { caption: "{listing.sample.name}'s photo", photo: "{listing.sample.subject}" },
+        values: { caption: "{listing.sample.answer.name}'s photo", photo: "{listing.sample.answer.subject}" },
       },
     ],
+  },
+  // A new Polaroid with nothing set: its photo is the default {listing.sample.first_image}.
+  "foo/cc1717-folded-with-hat-and-leaf-bay": {
+    elements: [{ id: "inst_seed_first", type: "instance", preset: "polaroid", x: 1475, y: 1475, rotation: -5, scale: 0.94, values: {} }],
   },
   "artistic-boho-raccoon/cc1717-hanging-on-fence-black": {
     elements: [{ id: "inst_seed2", type: "instance", preset: "round-badge", x: 1700, y: 360, rotation: 8, scale: 0.8, values: { top: "Trash panda", bottom: "approved", show_icon: false } }],
@@ -155,7 +159,7 @@ export const SEED_IMAGES = {
   "foo/cc1717-man-sitting-with-hat-and-glasses-lagoon-blue": {
     elements: [
       text({ id: "text_refs1", x: 1024, y: 250, width: 1500, text: "{listing.field.tagline}", fontFamily: "Pacifico", fontSize: 120, fill: "{listing.field.accent}", outline: 0.4, outlineColour: "#ffffff" }),
-      text({ id: "text_refs2", x: 520, y: 1720, width: 700, rotation: -8, text: "Hi {listing.sample.name}!", fontFamily: "Permanent Marker", fontSize: 110, fill: "#1f1d1a" }),
+      text({ id: "text_refs2", x: 520, y: 1720, width: 700, rotation: -8, text: "Hi {listing.sample.answer.name}!", fontFamily: "Permanent Marker", fontSize: 110, fill: "#1f1d1a" }),
       {
         id: "inst_refs3",
         type: "instance",
@@ -164,7 +168,7 @@ export const SEED_IMAGES = {
         y: 1600,
         rotation: 6,
         scale: 0.85,
-        values: { top: "Royal pet", bottom: "{listing.sample.name}", font: "Permanent Marker", tilt: -24, badge_colour: "{listing.field.accent}", ink: "#ffffff", icon: "stickers/fluent/crown.svg" },
+        values: { top: "Royal pet", bottom: "{listing.sample.answer.name}", font: "Permanent Marker", tilt: -24, badge_colour: "{listing.field.accent}", ink: "#ffffff", icon: "stickers/fluent/crown.svg" },
       },
       shape({ id: "shape_star1", shape: "star", x: 246, y: 635, width: 500, height: 500, fill: "{listing.field.accent}", stroke: "#ffffff", strokeWidth: 0 }),
       shape({ id: "shape_line1", shape: "line", x: 1024, y: 396, width: 520, height: 24, stroke: "#1f1d1a", strokeWidth: 14 }),

@@ -29,21 +29,22 @@ It then compares the two results in two ways:
 - The Konva node trees must match exactly.
 - The pixels must match within a per-channel tolerance of 3. A pixel only counts as a difference if a 5×5 block of differences survives erosion, and the budget for those is 0. Anti-aliased edges are allowed to differ.
 
-Results on 2026-12-13 (6 images, 2048²). All 6 passed: the trees matched and no solid-block pixels differed.
+Results on 2026-12-13 (7 images, 2048²). All 7 passed: the trees matched and no solid-block pixels differed.
 
 | Image | Edge px differing | Max channel diff | Node render |
 |---|---|---|---|
-| foo / hanging-on-fence-mustard (Polaroid, photo from `{listing.sample.subject}`) | 0.057 % | 75 | 1.0 s |
+| foo / hanging-on-fence-mustard (Polaroid, photo from `{listing.sample.answer.subject}`) | 0.057 % | 75 | 1.0 s |
 | boho-raccoon / fence-black (round badge with font, ink and show-icon variables, name tag, arc text) | 0.291 % | 197 | 1.2 s |
 | stained-glass-raccoon / fence-white (Polaroid · design, picture from `{listing.design}`) | 0.038 % | 79 | 1.0 s |
 | boho-raccoon / woman-holding-a-bag-navy (Mascot caption, default `{listing.name}`) | 0.073 % | 140 | 0.9 s |
 | calligraphy-capybara / umbrella-white (Mascot caption) | 0.083 % | 200 | 0.7 s |
 | foo / man-sitting-lagoon-blue (the references case, below) | 0.398 % | 209 | 1.0 s |
+| foo / folded-bay (a new Polaroid with nothing set: photo from the default `{listing.sample.first_image}`) | 0.035 % | 75 | 0.7 s |
 
 The references case shows each new feature once:
 
-- free text `{listing.field.tagline}`, a listing field that holds `Long live {listing.sample.name}`, filled with `{listing.field.accent}`;
-- free text `Hi {listing.sample.name}!`, a sample answer inline;
+- free text `{listing.field.tagline}`, a listing field that holds `Long live {listing.sample.answer.name}`, filled with `{listing.field.accent}`;
+- free text `Hi {listing.sample.answer.name}!`, a sample answer inline;
 - a Round badge whose `tilt` variable (a number) drives the icon's rotation, whose `font` variable drives a font family, and whose `badge_colour` is a field;
 - a star whose fill is `{listing.field.accent}`, and a line. These cover the Konva `Line` class that line, triangle and star use.
 
@@ -57,7 +58,7 @@ Differences only appear on glyph edges. For this check to hold:
 
 Anything that comes from the listing is written `{path}`.
 
-- A text holds any number of references inline: `Hi {listing.sample.name}!`.
+- A text holds any number of references inline: `Hi {listing.sample.answer.name}!`.
 - Any other property (colour, number, image, font, show/hide, shape kind...) holds either a literal or exactly one reference.
 - `{{` writes a literal brace.
 - A value that is missing resolves to empty (text) or nothing (other kinds). The panel and the thumbnail show a warning, and Export is disabled. Cycles and out-of-scope references are errors.
@@ -68,9 +69,10 @@ Anything that comes from the listing is written `{path}`.
 | `listing.design` | the design for this image's shirt colour, resolved like the app: colour key, then on-light / on-dark by garment tone, then the default |
 | `listing.design.on-light`, `listing.design.on-dark` | a specific variant, where the listing has it |
 | `listing.image.colour`, `listing.image.colour_hex` | this image's shirt colour name and swatch (the hex table is approximate) |
-| `listing.sample.<fills>` | the current sample's answer to a question, such as `listing.sample.name` or `listing.sample.subject` (a photo) |
+| `listing.sample.answer.<fills>` | the current sample's answer to a question, such as `listing.sample.answer.name` or `listing.sample.answer.subject` (a photo). Answers sit under `answer.` so a question can't collide with the built-in sample references |
 | `listing.sample.label`, `listing.sample.proof` | the sample's label and proof image |
-| `listing.samples.<id>.<fills>` | a specific sample |
+| `listing.sample.first_image` | the sample's answer to the listing's first photo question, by question order; empty (a warning) when the listing has no photo question or no sample |
+| `listing.samples.<id>.answer.<fills>`, `listing.samples.<id>.label`, `.proof`, `.first_image` | the same, for a specific sample |
 | `listing.field.<key>` | a listing field (below) |
 | `listing.raw.<path>` | anything else in `listing.yaml`, read as text |
 | `var.<name>` | inside a preset only: one of the preset's variables |
@@ -80,7 +82,7 @@ Where a reference may be used:
 - Free elements on an image may use any `listing.*` reference.
 - Listing fields may use any `listing.*` reference, other fields included.
 - Elements inside a preset use only `{var.<name>}`.
-- A variable's default may use only data that every listing has: `listing.name`, `.title`, `.lead`, `.section`, `listing.design*`, `listing.image.*`, `listing.sample.label` and `listing.sample.proof`.
+- A variable's default may use only data that every listing has: `listing.name`, `.title`, `.lead`, `.section`, `listing.design*`, `listing.image.*`, `listing.sample.label`, `listing.sample.proof` and `listing.sample.first_image`. The Polaroid's photo defaults to `{listing.sample.first_image}`, so on a custom listing a new Polaroid shows the buyer's photo with no setup.
 - An instance's value may use any `listing.*` reference.
 
 Inserting a reference:
@@ -117,11 +119,15 @@ When nothing is selected, the panel shows the image's layers and then the listin
 
 ## Migration
 
-The store is now `version: 2` (localStorage key `overlay-spike-v4`). `src/core/migrate.js` upgrades a v3 document on load (localStorage `overlay-spike-v3` or `cache/project.json`):
+The store is now `version: 3` (localStorage key `overlay-spike-v4`). `src/core/migrate.js` upgrades older documents on load, from localStorage (`overlay-spike-v4`, or `overlay-spike-v3`) or `cache/project.json`.
+
+Version 2 → 3 rewrites every saved string: `{listing.sample.<fills>}` becomes `{listing.sample.answer.<fills>}` and `{listing.samples.<id>.<fills>}` becomes `{listing.samples.<id>.answer.<fills>}`. Label, proof and first_image stay as they are. A Polaroid whose photo default is still `{listing.sample.proof}` moves to `{listing.sample.first_image}`.
+
+The older format (before references) goes straight to version 3:
 
 - The seed presets are replaced by the new seeds (Polaroid, Polaroid · design, Round badge, Name tag, Ribbon banner, Speech bubble).
 - Other presets are converted: `bind` maps and `{{var}}` become inline `{var.x}`, and literal braces are escaped. An old "from listing" source that a default may use becomes the default. Any other source becomes the instance's value.
-- `{{pet name}}` typed into an instance became `{listing.sample.name}`.
+- `{{pet name}}` typed into an instance became `{listing.sample.answer.name}`.
 - Seed images and seed fields are added where they are missing.
 
 The Polaroid, name tag, round badge, ribbon, speech bubble and Mascot caption images keep their look.
@@ -146,13 +152,14 @@ The Polaroid, name tag, round badge, ribbon, speech bubble and Mascot caption im
 
 Checked on 2026-12-13 with real clicks and typing:
 
-1. Add a field: Fields → Add → Text, renamed to "Gift line". Typing `{pet` shows "Pet name · listing.sample.name · Chance". Enter makes a chip, and Backspace deletes it whole.
+1. Add a field: Fields → Add → Text, renamed to "Gift line". Typing `{pet` shows "Pet name · listing.sample.answer.name · Chance". Enter makes a chip, and Backspace deletes it whole.
 2. Insert a reference: in a text's Content, `{pet n` → Pet name and `{shirt col` → Shirt colour. The canvas shows "Hello Chance in Mustard". The Colour `{}` offers only colour references ("Shirt colour swatch", "Accent").
 3. Bind a non-text attribute in the preset editor: Polaroid → Variables → Add → Number, named "Tilt" with default 6. Selecting the caption, Layout → Rotation `{}` → Tilt rotates the caption by 6°.
 4. Instance value as an expression: Polaroid on the mustard image. Card colour `{}` → Accent turns the card purple. The caption becomes `{Pet name}'s real face`, which the panel previews as "Chance's real face".
-5. Missing value: on a stock listing (Capybara), a text `Hi {listing.sample.name}!` shows an amber chip, the "1 thing needs a value · Name has no value on this listing" box, a warning badge on the thumbnail, and a disabled Export. The canvas draws "Hi !".
+5. Missing value: on a stock listing (Capybara), a text `Hi {listing.sample.answer.name}!` shows an amber chip, the "1 thing needs a value · Name has no value on this listing" box, a warning badge on the thumbnail, and a disabled Export. The canvas draws "Hi !".
 6. Cycle: Tagline = `… {listing.field.gift_line}` while Gift line = `A gift for {listing.field.tagline}!` shows errors on both cards, a red chip, and a red badge on the thumbnail.
 7. Shape tool: R → Star, then a click places and selects a star. The panel shows Kind, Fill, Stroke, Stroke width and Effects; switching to Rectangle adds Corners. In the preset editor (Speech bubble), an ellipse is placed and its `{}` offers the preset's variables (here an empty state with "Open Variables").
+8. First photo: on `foo` (image 1, bay), P → Polaroid places a card that already shows the pet photo; its Photo value is the default "First photo" chip. On Capybara, the same steps show an empty photo, the amber "First photo has no value on this listing" warning, and a warning badge on the thumbnail.
 
 Earlier checks still apply: the Text tool, copy and paste, Save as preset, the Presets view, Edit freely, and the image tool.
 
