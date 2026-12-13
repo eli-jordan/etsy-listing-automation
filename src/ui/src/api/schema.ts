@@ -5145,6 +5145,8 @@ export interface components {
      * @description A ``409`` from an upload whose name ``common-media/`` already holds another file.
      */
     CommonMediaTaken: {
+      /** Components */
+      components: string[];
       /** Detail */
       detail: string;
       /** Name */

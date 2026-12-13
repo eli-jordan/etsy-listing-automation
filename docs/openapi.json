@@ -3242,6 +3242,13 @@
       "CommonMediaTaken": {
         "description": "A ``409`` from an upload whose name ``common-media/`` already holds another file.",
         "properties": {
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
           "detail": {
             "title": "Detail",
             "type": "string"
@@ -3266,7 +3273,8 @@
           "detail",
           "name",
           "suggestion",
-          "used_by"
+          "used_by",
+          "components"
         ],
         "title": "CommonMediaTaken",
         "type": "object"

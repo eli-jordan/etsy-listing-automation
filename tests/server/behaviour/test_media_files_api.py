@@ -135,7 +135,7 @@ class TestCommonMediaUpload:
         }
         assert (workspace_root / "common-media" / "paw.png").read_bytes() == _png("red")
 
-    def test_a_taken_name_is_a_409_with_a_free_name_and_the_listings_using_it(
+    def test_a_taken_name_is_a_409_with_a_free_name_and_the_listings_and_components_using_it(
         self, client: TestClient, shared: Path, listing: Path, workspace_root: Path
     ) -> None:
         (shared / "paw.png").write_bytes(_png("red"))
@@ -149,15 +149,24 @@ class TestCommonMediaUpload:
         other = workspace_root / "listings" / "unrelated" / "layers" / "fl.yaml"
         other.parent.mkdir()
         other.write_bytes(b"layers:\n- {id: a, type: image, src: common-media/paw.png.bak.png}\n")
+        components = workspace_root / "graphic-components"
+        components.mkdir(exist_ok=True)
+        (components / "polaroid.yaml").write_bytes(
+            b"name: Polaroid\nsize: [400, 400]\nvariables:\n"
+            b"  photo: {label: Photo, kind: image, default: common-media/paw.png}\nelements: []\n"
+        )
+        (components / "badge.yaml").write_bytes(b"name: Badge\nsize: [400, 400]\nelements: []\n")
 
         response = _upload(client, "paw.png", _png("green"))
 
         assert response.status_code == 409
         body = response.json()
-        assert {k: body[k] for k in ("name", "suggestion", "used_by")} == {
+        assert {k: body[k] for k in ("name", "suggestion", "used_by", "components")} == {
             "name": "paw.png",
             "suggestion": "paw-3.png",
             "used_by": ["by-layers", "take-a-hike"],
+            # Replacing the file changes these components, and every image using them.
+            "components": ["polaroid"],
         }
         assert "paw.png" in body["detail"]
         assert (shared / "paw.png").read_bytes() == _png("red")

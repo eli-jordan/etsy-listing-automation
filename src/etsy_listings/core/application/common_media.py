@@ -19,13 +19,18 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 
 class CommonMediaTakenError(ConflictError):
-    def __init__(self, name: str, suggestion: str, used_by: list[str]) -> None:
+    def __init__(
+        self, name: str, suggestion: str, used_by: list[str], components: list[str]
+    ) -> None:
         super().__init__(f"common-media/{name} already holds another file")
         self.name = name
         self.suggestion = suggestion
         """The first free ``<stem>-N<ext>``, N from 2."""
         self.used_by = used_by
         """The listings whose ``listing.yaml`` or layer files name it."""
+        self.components = components
+        """The graphic components whose files name it: replacing it changes them too, and every
+        image using them."""
 
 
 def save_common_media(
@@ -39,7 +44,10 @@ def save_common_media(
     path = workspace.common_media_file(name)
     if path.is_file() and not overwrite and path.read_bytes() != payload:
         raise CommonMediaTakenError(
-            name, _free_name(workspace, name), listings_using(workspace, name)
+            name,
+            _free_name(workspace, name),
+            listings_using(workspace, name),
+            components_using(workspace, name),
         )
     path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes_atomic(path, payload)
@@ -78,14 +86,25 @@ def listings_using(workspace: Workspace, name: str) -> list[str]:
     """Listings whose ``listing.yaml`` or ``layers/*.yaml`` name ``common-media/<name>``, read as
     text so every place a ref can sit counts (media, design, a layer's src, a copy's value, a
     field) without an index (the gallery-overlays design: count with the listing iteration)."""
-    ref = re.compile(rf"(?<![\w./-]){re.escape(f'{layout.COMMON_MEDIA_DIR}/{name}')}(?![\w./-])")
     found = []
     for listing in workspace.listing_names():
         folder = workspace.listing_dir(listing)
-        files = [
-            folder / layout.LISTING_FILE,
-            *sorted((folder / layout.LISTING_LAYERS_DIR).glob("*.yaml")),
-        ]
-        if any(path.is_file() and ref.search(path.read_text(encoding="utf-8")) for path in files):
+        layers = sorted((folder / layout.LISTING_LAYERS_DIR).glob("*.yaml"))
+        if _names(name, [folder / layout.LISTING_FILE, *layers]):
             found.append(listing)
     return found
+
+
+def components_using(workspace: Workspace, name: str) -> list[str]:
+    """Graphic components whose file names ``common-media/<name>``: a variable's default or an
+    element's src. Replacing the file changes them, and every image with a copy of them."""
+    return [
+        component
+        for component in workspace.graphic_component_ids()
+        if _names(name, [workspace.graphic_component_file(component)])
+    ]
+
+
+def _names(name: str, files: list[Path]) -> bool:
+    ref = re.compile(rf"(?<![\w./-]){re.escape(f'{layout.COMMON_MEDIA_DIR}/{name}')}(?![\w./-])")
+    return any(path.is_file() and ref.search(path.read_text(encoding="utf-8")) for path in files)

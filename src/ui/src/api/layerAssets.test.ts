@@ -78,6 +78,7 @@ describe("common-media uploads", () => {
       name: "paw.png",
       suggestion: "paw-2.png",
       used_by: ["pet-tee"],
+      components: ["polaroid"],
     };
     const error = await ApiError.of(Response.json(taken, { status: 409 }));
     vi.spyOn(client, "POST").mockRejectedValue(error);
@@ -88,6 +89,7 @@ describe("common-media uploads", () => {
       name: "paw.png",
       suggestion: "paw-2.png",
       usedBy: ["pet-tee"],
+      components: ["polaroid"],
     });
     expect(nameTakenOf(new ApiError(409, "other"))).toBeNull();
     expect(nameTakenOf(new Error("x"))).toBeNull();

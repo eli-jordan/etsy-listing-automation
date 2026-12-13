@@ -294,7 +294,9 @@ PR 4 details and deviations, 2026-12-13 (the technical design still describes th
   workspace); their bytes stay in the recipe's file hashes.
 - **Upload clash:** `used_by` lists listing names, not the gallery-overlays design's count, so
   the editor can name what a replace changes. A listing uses a file when its `listing.yaml` or
-  a `layers/*.yaml` names `common-media/<name>` (read as text). The same bytes again is no clash.
+  a `layers/*.yaml` names `common-media/<name>` (read as text). A separate `components` list
+  names the graphic components whose files name it (a replace changes them and every image using
+  them). The same bytes again is no clash.
   The client reads the clash as `ApiError.nameTaken` (`nameTakenOf`).
 
 ### PR 5 — The image editor

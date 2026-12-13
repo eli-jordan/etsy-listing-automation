@@ -39,6 +39,8 @@ class CommonMediaTaken(Refusal):
     """A free name to upload it under instead."""
     used_by: list[str]
     """The listings using the file a replace would change."""
+    components: list[str]
+    """The graphic components using it: a replace changes them and every image using them."""
 
 
 @router.post(
@@ -60,7 +62,11 @@ async def upload_common_media(
         path = save_common_media(workspace, file.filename or "", payload, overwrite=overwrite)
     except CommonMediaTakenError as exc:
         taken = CommonMediaTaken(
-            detail=str(exc), name=exc.name, suggestion=exc.suggestion, used_by=exc.used_by
+            detail=str(exc),
+            name=exc.name,
+            suggestion=exc.suggestion,
+            used_by=exc.used_by,
+            components=exc.components,
         )
         return JSONResponse(status_code=409, content=taken.model_dump())
     return _summary(workspace, workspace.common_media_dir(), path, local=False)

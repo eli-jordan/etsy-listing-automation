@@ -17,11 +17,13 @@ interface Extras {
   nameTaken?: NameTaken | null;
 }
 
-/** A taken upload name: a free name to use instead, and the listings using the taken file. */
+/** A taken upload name: a free name to use instead, and the listings and graphic components
+ * using the taken file (a replace changes those components and every image using them). */
 export interface NameTaken {
   name: string;
   suggestion: string;
   usedBy: string[];
+  components: string[];
 }
 
 /** Why a call to the server failed: its status, the server's sentence for the seller
@@ -66,11 +68,15 @@ export class ApiError extends Error {
 }
 
 function nameTakenIn(body: Record<string, unknown> | null): NameTaken | null {
-  const { name, suggestion, used_by: usedBy } = body ?? {};
+  const { name, suggestion, used_by: usedBy, components } = body ?? {};
   if (typeof name !== "string" || typeof suggestion !== "string" || !Array.isArray(usedBy)) {
     return null;
   }
-  return { name, suggestion, usedBy: usedBy.filter((l): l is string => typeof l === "string") };
+  return { name, suggestion, usedBy: strings(usedBy), components: strings(components) };
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
 function parsed(text: string): Record<string, unknown> | null {
