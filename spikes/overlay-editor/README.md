@@ -187,6 +187,29 @@ The image editor is always a dialog (the page form was tried and dropped). Its f
 6. Graphic components lists the library. Opening Round badge, Preview on → foo · Mustard updates the panel. A rename saves to `cache/project.json`. New component opens `#/components/<new id>`; setting Size to 1500 × 300 turns the canvas 5:1. Delete on an unused card removes it; Delete on Name tag (used on 1 image) leaves its parts as a group on that image.
 7. On foo image 3, selecting the Round badge instance → Edit component opens it previewing that image. Back returns to the image. L opens the Add component library.
 
+## Node backend comparison (2026-12-13)
+
+`backends.py` renders the 8 saved images and 4 stress scenes (`node scripts/stress-project.mjs`: curved,
+wrapped, aligned, outlined and spaced text in 8 fonts; every shape with strokes and shadows; 8 emoji
+stickers and cropped, rounded, contained pictures; every component) with each of Konva's Node backends
+(`BACKEND=napi|skia|canvas node render-node.mjs`) and compares each against Chrome with `parity.py`'s rule
+(tolerance 3, no solid 5x5 blocks). Windows 10, Node 24, Konva 10.14, 2048 px.
+
+| Backend | Konva import | Konva trees | Images with solid differences | Median render, warm | Install |
+|---|---|---|---|---|---|
+| @napi-rs/canvas 1.2 (Skia) | `konva/napi-backend` | all same | **0 / 12** | 830 ms saved, 980 ms stress | 27 MB prebuilt binary |
+| skia-canvas 4.0 (Skia) | `konva/skia-backend` | all same | 3 / 12 (stress only: 3-61 px) | **360 ms saved, 330 ms stress** | 23 MB prebuilt binary |
+| node-canvas 3.2 (Cairo) | `konva/canvas-backend` | 1 differs | 12 / 12 (up to 16 % of the image) | 1170 ms saved, 1290 ms stress | 35 MB prebuilt binary |
+
+- **node-canvas is out.** On this machine `registerFont` never takes effect, even in a three-line script
+  that registers before any canvas exists, so every custom font falls back to Sans.
+- **skia-canvas's differences** are 1 px glyph offsets in right-aligned serif text and slightly different
+  resampling of scaled-down pictures. Not visible at normal size, but it doesn't pass the 0-block rule.
+- **napi-rs's extra time is PNG encoding, not drawing.** A 2048 px canvas: raw RGBA 11 ms, JPEG 92 76 ms,
+  PNG 870 ms (7.5 MB; skia-canvas's PNG takes 430 ms but is 10.9 MB). Handing raw pixels or a JPEG to the
+  caller would make napi-rs the fastest too.
+- Startup is ~110-150 ms and memory ~220-270 MB RSS for all three.
+
 ## Code map
 
 - `src/core/refs.js` handles the reference syntax, labels, scopes, the catalogue that pickers list, and evaluation with issues (missing, cycle, scope, unknown).

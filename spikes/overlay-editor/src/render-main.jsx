@@ -28,8 +28,8 @@ function Scene({ specs, size, onStage }) {
   );
 }
 
-window.renderImage = async (key) => {
-  const project = await (await fetch("/api/project")).json();
+window.renderImage = async (key, given) => {
+  const project = given ?? (await (await fetch("/api/project")).json());
   const scene = sceneFor(project, key);
   await ensureFonts(needs(scene.nodes).fonts);
   await document.fonts.ready;

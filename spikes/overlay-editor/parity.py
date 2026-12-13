@@ -52,7 +52,7 @@ def first_difference(a, b, where):
 node = subprocess.run(
     ["node", "render-node.mjs", "out/parity", *sys.argv[1:]], cwd=HERE, check=True, capture_output=True, text=True, shell=sys.platform == "win32"
 )
-renders = json.loads(node.stdout.strip().splitlines()[-1])
+renders = json.loads(node.stdout.strip().splitlines()[-1])["results"]
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -72,14 +72,14 @@ for r in renders:
     name = r["name"]
     # Exact: both interpreters built the same Konva tree from the same description.
     drift = first_difference(
-        json.loads((OUT / f"{name}.node.json").read_text()), json.loads((OUT / f"{name}.chrome.json").read_text()), "layer"
+        json.loads((OUT / f"{name}.napi.json").read_text()), json.loads((OUT / f"{name}.chrome.json").read_text()), "layer"
     )
     if drift:
         print(f"FAIL {r['key']:62} tree: {drift}")
         failed.append(name)
         continue
     # Pixels: the two Skias drew that tree the same way (fonts, SVGs, TextPath, filters).
-    a = np.asarray(Image.open(OUT / f"{name}.node.png").convert("RGB"), dtype=np.int16)
+    a = np.asarray(Image.open(OUT / f"{name}.napi.png").convert("RGB"), dtype=np.int16)
     b = np.asarray(Image.open(OUT / f"{name}.chrome.png").convert("RGB"), dtype=np.int16)
     d = np.abs(a - b).max(axis=2)
     blocks = solid(d > TOLERANCE)
