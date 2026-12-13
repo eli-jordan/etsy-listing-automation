@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NoReturn
 
 import pytest
+
+from etsy_listings.core.layers.renderer import LayerRenderer
+from etsy_listings.core.layers.runtime import LayerRuntime
 
 from tests.support import scripted as scripted_prompts
 from tests.support.clients import FakeClients
@@ -46,6 +49,25 @@ def restic_binary(prerequisite_missing: Callable[[str], NoReturn]) -> Path:
     if not named or not Path(named).is_file():
         prerequisite_missing("restic not found: set ETSY_LISTINGS_RESTIC_BINARY to restic 0.19.1")
     return Path(named)
+
+
+LAYER_RENDERER_HOME_ENV_VAR = "ETSY_LISTINGS_LAYER_RENDERER_HOME"
+
+
+@pytest.fixture(scope="session")
+def layer_renderer(prerequisite_missing: Callable[[str], NoReturn]) -> Iterator[LayerRenderer]:
+    """The real Node layer renderer for tests marked ``layers_node`` (P6), installed under
+    ``ETSY_LISTINGS_LAYER_RENDERER_HOME`` by ``scripts/install_layer_renderer.py``; skipped when
+    that is unset. A bundle rebuilt since is copied in beside the installed packages."""
+    named = os.environ.get(LAYER_RENDERER_HOME_ENV_VAR)
+    if not named:
+        prerequisite_missing(
+            f"no layer renderer: run scripts/install_layer_renderer.py <home> and set "
+            f"{LAYER_RENDERER_HOME_ENV_VAR} to that home"
+        )
+    runtime = LayerRuntime(home=Path(named))
+    with LayerRenderer(lambda: runtime.ensure().command()) as renderer:
+        yield renderer
 
 
 @pytest.fixture
