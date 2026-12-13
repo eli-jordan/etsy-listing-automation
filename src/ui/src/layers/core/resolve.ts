@@ -58,7 +58,10 @@ export function resolveElement(
   return out;
 }
 function resolvedValue(raw: Value, attr: Attribute): Value {
-  if (raw === undefined) return attr.kind === "image" ? null : attr.default;
+  if (raw === undefined) {
+    if (attr.kind === "image") return null;
+    return attr.kind === "colour" ? "rgba(0,0,0,0)" : attr.default;
+  }
   const value = attr.factor && typeof raw === "number" ? raw / attr.factor : raw;
   return attr.options && !attr.options.some((o) => o.value === value) ? attr.default : value;
 }

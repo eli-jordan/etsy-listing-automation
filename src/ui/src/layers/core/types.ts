@@ -6,6 +6,7 @@ export interface Element {
   [key: string]: Value;
   id: string;
   type: ElementType;
+  groupId?: string;
 }
 export interface Copy {
   id: string;

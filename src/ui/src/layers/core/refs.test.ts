@@ -121,6 +121,7 @@ test("kinds coerce display values and filter references by the receiving slot", 
   expect(coerce("#abcdef", "colour")).toBe("#abcdef");
   expect(coerce("garbage", "colour")).toBeUndefined();
   expect(coerce("garbage", "number")).toBeUndefined();
+  expect(coerce(true, "number")).toBeUndefined();
   expect(coerce(false, "text")).toBeUndefined();
   expect(fits("text", "font")).toBe(true);
   expect(fits("image", "text")).toBe(false);

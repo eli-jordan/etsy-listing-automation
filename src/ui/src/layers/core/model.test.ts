@@ -17,6 +17,7 @@ test("new layers use centred coordinates and the schema exposes every editable a
   });
   expect(newArt("sticker:test", { x: 0, y: 0 })).toMatchObject({ width: 360, height: 360 });
   expect(newShape("line", { x: 1, y: 2 })).toMatchObject({ shape: "line", strokeWidth: 14 });
+  expect(newShape("rect", { x: 1, y: 2 })).toMatchObject({ width: 500, height: 320 });
   expect(newComponent({ id: "card" }, { x: 1, y: 2 })).toMatchObject({
     type: "component",
     component: "card",

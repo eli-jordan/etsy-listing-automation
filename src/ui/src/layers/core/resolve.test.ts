@@ -89,3 +89,13 @@ test("missing components and references report deduplicated errors before warnin
     { level: "warning", code: "missing", node: text.id, attr: "text" },
   ]);
 });
+
+test("missing paint and pictures resolve to nothing; other missing attributes use defaults", () => {
+  const element = newText(
+    { fill: "{listing.field.ink}", fontSize: "{listing.field.size}" },
+    { x: 0, y: 0 },
+  );
+  expect(resolveNodes([element], [], ctx)).toMatchObject([
+    { fill: "rgba(0,0,0,0)", fontSize: 100 },
+  ]);
+});

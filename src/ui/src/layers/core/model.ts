@@ -298,10 +298,11 @@ export function newShape(
   box?: { width: number; height: number },
 ): Element {
   const line = shape === "line";
+  const height = shape === "rect" ? 320 : 500;
   return element("shape", at, {
     shape,
     width: box?.width ?? (line ? 520 : 500),
-    height: box?.height ?? (line ? 24 : 500),
+    height: box?.height ?? (line ? 24 : height),
     stroke: line ? "#1f1d1a" : "#ffffff",
     strokeWidth: line ? 14 : 0,
     cornerRadius: shape === "rect" ? 24 : 0,

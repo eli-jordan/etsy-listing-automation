@@ -179,7 +179,7 @@ export function coerce(value: Value, kind: Kind): Value {
 }
 const COERCE: Record<Kind, (v: Exclude<Value, null | undefined>) => Value> = {
   text: (v) => (typeof v === "boolean" ? undefined : String(v)),
-  number: (v) => (Number.isFinite(Number(v)) ? Number(v) : undefined),
+  number: (v) => (Number.isFinite(Number(String(v).trim())) ? Number(v) : undefined),
   colour: (v) =>
     typeof v === "string" && /^#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})$/i.test(v.trim())
       ? v.trim()
