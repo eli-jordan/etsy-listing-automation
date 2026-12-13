@@ -25,10 +25,11 @@ export const KINDS = {
   number: { label: "Number" },
   colour: { label: "Colour" },
   image: { label: "Image" },
+  font: { label: "Font" },
   visible: { label: "Show / hide" },
 };
 
-export const KIND_DEFAULTS = { text: "", number: 0, colour: "#1f1d1a", image: null, visible: true };
+export const KIND_DEFAULTS = { text: "", number: 0, colour: "#1f1d1a", image: null, font: "Montserrat", visible: true };
 
 export const SHAPES = [
   { value: "rect", label: "Rectangle" },
@@ -61,7 +62,7 @@ const isRect = (el) => el.shape === "rect";
 export const ATTRS = {
   text: [
     { key: "text", label: "Content", kind: "text", control: "template", section: "Text", default: "" },
-    { key: "fontFamily", label: "Font", kind: "text", control: "font", section: "Text", default: "Montserrat" },
+    { key: "fontFamily", label: "Font", kind: "font", control: "font", section: "Text", default: "Montserrat" },
     { key: "fontWeight", label: "Weight", kind: "number", control: "segmented", section: "Text", default: 400, options: [{ value: 400, label: "Regular" }, { value: 700, label: "Bold" }] },
     n("fontSize", "Size", { control: "number", section: "Text", unit: "px", default: 100, min: 1 }),
     { key: "fill", label: "Colour", kind: "colour", control: "colour", section: "Text", default: "#1f1d1a" },

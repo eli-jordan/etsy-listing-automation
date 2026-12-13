@@ -18,7 +18,7 @@ import { presetScene, useThumb } from "./thumbs.js";
 const EMOJI = "artist_palette balloon bone butterfly camera cat_face check_mark_button cherry_blossom christmas_tree crown dog dog_face fire four_leaf_clover glowing_star guitar hibiscus hundred_points musical_notes party_popper paw_prints raccoon rainbow red_heart ribbon rocket rose sparkles sparkling_heart star sun sunflower teddy_bear wrapped_gift".split(" ");
 const emojiSrc = (n) => `stickers/fluent/${n}.svg`;
 
-const KIND_ICON = { text: "type", number: "hash", colour: "palette", image: "image", visible: "eye" };
+const KIND_ICON = { text: "type", number: "hash", colour: "palette", image: "image", font: "font", visible: "eye" };
 
 export default function Panel() {
   const ui = useStore((s) => s.ui);
@@ -405,7 +405,8 @@ function KindControl({ kind, value, onChange, ctx }) {
   if (kind === "number") return <NumberField value={Number(value) || 0} onChange={(n) => onChange(n, false)} />;
   if (kind === "colour") return <ColourField value={value ?? "#000000"} onChange={(c) => onChange(c, false)} />;
   if (kind === "visible") return <Toggle value={value !== false} onChange={(b) => onChange(b, false)} label={value !== false ? "Shown" : "Hidden"} />;
-  return <ImagePicker value={value} onPick={(src) => onChange(src, false)} ctx={ctx} compact />;
+  if (kind === "font") return <FontPicker value={value || KIND_DEFAULTS.font} onChange={(f) => onChange(f, false)} />;
+  return <ImageSelect value={value} onPick={(src) => onChange(src, false)} ctx={ctx} />;
 }
 
 // ---- several selected ----------------------------------------------------------------------------
@@ -682,7 +683,7 @@ function Literal({ a, value, resolved, onChange }) {
     case "font":
       return <FontPicker value={v} onChange={(x) => onChange(x)} />;
     case "image":
-      return <ImagePicker value={v} onPick={(x) => onChange(x)} ctx={ctxOf(get())} />;
+      return <ImageSelect value={v} onPick={(x) => onChange(x)} ctx={ctxOf(get())} />;
     case "sticker":
       return (
         <div className="emoji-grid">
@@ -834,6 +835,46 @@ export async function uploadFile(file) {
   const { src } = await res.json();
   localStorage.setItem("overlay-spike-uploads", JSON.stringify([{ src, name: file.name }, ...uploads()].slice(0, 24)));
   return src;
+}
+
+/** An image value as one compact row (thumbnail and name); the pictures open in a flyout. */
+function ImageSelect({ value, onPick, ctx }) {
+  const [open, setOpen] = useState(null);
+  const btn = useRef(null);
+  // Fixed to the window, beside the panel's scroll box: below the row when it fits, else above.
+  const place = () => {
+    const r = btn.current.getBoundingClientRect();
+    const h = Math.min(472, window.innerHeight * 0.6 + 12);
+    const top = r.bottom + 6 + h <= window.innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h);
+    return { position: "fixed", top, right: Math.max(8, window.innerWidth - r.right), left: "auto" };
+  };
+  const known = imageGroups("image", ctx)
+    .flatMap((g) => g.opts)
+    .find((o) => o.src === value);
+  const name = !value ? "Choose a picture" : known?.label ?? decodeURIComponent(value.split("/").pop()).replace(/\.[a-z0-9]+$/i, "");
+  return (
+    <span className="bind image-select">
+      <button ref={btn} type="button" className={`image-select-btn ${open ? "on" : ""}`} onClick={() => setOpen((o) => (o ? null : place()))} aria-expanded={!!open}>
+        <span className={`image-select-thumb ${known?.sticker ? "sticker" : ""}`}>{value ? <img src={value} alt="" /> : <Icon name="image" size={15} />}</span>
+        <span className="image-select-name">{name}</span>
+        <Icon name="chevronDown" size={14} />
+      </button>
+      {open && (
+        <Menu anchor={btn.current} onClose={() => setOpen(null)} align="right" style={open}>
+          <div className="image-flyout">
+            <ImagePicker
+              value={value}
+              ctx={ctx}
+              onPick={(src) => {
+                onPick(src);
+                setOpen(null);
+              }}
+            />
+          </div>
+        </Menu>
+      )}
+    </span>
+  );
 }
 
 function ImagePicker({ kind = "image", value, onPick, ctx, large, opts: only, upload = kind !== "sample-image" }) {

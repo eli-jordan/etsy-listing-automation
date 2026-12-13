@@ -7,8 +7,8 @@ import { varsFor } from "../core/resolve.js";
 import { Icon } from "./icons.jsx";
 import { ctxOf, get, setUi, useStore } from "./store.js";
 
-const TYPE_ICON = { text: "type", number: "hash", colour: "palette", image: "image", visible: "eye" };
-const KIND_WORD = { text: "text", number: "number", colour: "colour", image: "image", visible: "show / hide" };
+const TYPE_ICON = { text: "type", number: "hash", colour: "palette", image: "image", font: "font", visible: "eye" };
+const KIND_WORD = { text: "text", number: "number", colour: "colour", image: "image", font: "font", visible: "show / hide" };
 const ZW = "​";
 
 /** What references resolve against here: the current image (or the preset's preview image). */
@@ -53,6 +53,7 @@ function ValuePreview({ type, value, long }) {
     );
   if (type === "image") return <img className={`vp-img ${long ? "big" : ""}`} src={value} alt="" />;
   if (type === "visible") return <span className="vp">{value ? "Shown" : "Hidden"}</span>;
+  if (type === "font") return <span className="vp vp-text" style={{ fontFamily: `'${value}', system-ui` }}>{value}</span>;
   const t = String(value);
   return <span className="vp vp-text">{long ? t : t.length > 28 ? `${t.slice(0, 27)}…` : t}</span>;
 }

@@ -3,7 +3,7 @@
 import { SEED_FIELDS, SEED_IMAGES, SEED_PRESETS } from "./seeds.js";
 import { allowed, escapeLit, parse, refOf, sampleOf, serialize } from "./refs.js";
 
-export const VERSION = 3;
+export const VERSION = 4;
 
 const OLD_TOKEN = /\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g;
 
@@ -110,10 +110,32 @@ function v2to3(doc) {
   return { ...out, version: 3 };
 }
 
+// ---- version 3 → 4: a Font kind ------------------------------------------------------------------
+
+/** Text variables that only ever fill a font become Font variables (the panel shows the font picker). */
+function v3to4(doc) {
+  const presets = doc.presets.map((p) => ({
+    ...p,
+    variables: p.variables.map((v) => {
+      if (v.kind !== "text") return v;
+      const ref = `{var.${v.name}}`;
+      const asFont = p.elements.some((el) => el.fontFamily === ref);
+      const elsewhere = p.elements.some((el) => Object.entries(el).some(([k, x]) => k !== "fontFamily" && typeof x === "string" && x.includes(ref)));
+      return asFont && !elsewhere ? { ...v, kind: "font", default: typeof v.default === "string" ? v.default.replaceAll("{{", "{") : v.default } : v;
+    }),
+  }));
+  return { ...doc, presets, version: 4 };
+}
+
 /** doc = { presets, images, fields? }; listings = the fixture. Returns a new doc at VERSION. */
 export function migrateDoc(doc, listings) {
   if (doc?.version === VERSION) return doc;
-  if (doc?.version === 2) return v2to3(doc);
+  if (doc?.version === 3) return v3to4(doc);
+  if (doc?.version === 2) return v3to4(v2to3(doc));
+  return v3to4(migrateV1(doc, listings));
+}
+
+function migrateV1(doc, listings) {
   const listingOf = (key) => listings.find((l) => l.images.some((i) => i.key === key));
   const oldById = new Map(doc.presets.map((p) => [p.id, p]));
   const seedIds = new Set(SEED_PRESETS.map((p) => p.id));
@@ -145,7 +167,7 @@ export function migrateDoc(doc, listings) {
   }
   for (const [key, img] of Object.entries(SEED_IMAGES)) if (!images[key]?.elements?.length) images[key] = structuredClone(img);
   const fields = { ...structuredClone(SEED_FIELDS), ...(doc.fields ?? {}) };
-  return { version: VERSION, presets, images, fields };
+  return { version: 3, presets, images, fields };
 }
 
 export const seedDoc = () => ({ version: VERSION, presets: structuredClone(SEED_PRESETS), images: structuredClone(SEED_IMAGES), fields: structuredClone(SEED_FIELDS) });

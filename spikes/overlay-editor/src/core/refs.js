@@ -10,7 +10,7 @@
 // can be used there (text takes anything that can be shown as text).
 
 export const TYPES = ["text", "number", "colour", "image", "visible"];
-export const TYPE_LABELS = { text: "Text", number: "Number", colour: "Colour", image: "Image", visible: "Show / hide" };
+export const TYPE_LABELS = { text: "Text", number: "Number", colour: "Colour", image: "Image", font: "Font", visible: "Show / hide" };
 
 const PATH = /^[A-Za-z0-9_.\-]+$/;
 const SINGLE = /^\{\s*([A-Za-z0-9_.\-]+)\s*\}$/;
@@ -200,6 +200,7 @@ export function coerce(value, type) {
   }
   if (type === "colour") return typeof value === "string" && HEX.test(value.trim()) ? value.trim() : undefined;
   if (type === "image") return typeof value === "string" ? value : undefined;
+  if (type === "font") return typeof value === "string" && value.trim() ? value.trim() : undefined;
   if (type === "visible") {
     if (typeof value === "boolean") return value;
     if (typeof value === "number") return value !== 0;
@@ -213,7 +214,9 @@ export function coerce(value, type) {
 
 /** Can a reference of `refType` fill a slot of `slot` type? `value` lets raw data fit when it parses. */
 export function fits(refType, slot, { raw = false, value } = {}) {
-  if (slot === "text") return refType === "text" || refType === "number" || refType === "colour";
+  if (slot === "text") return refType === "text" || refType === "number" || refType === "colour" || refType === "font";
+  // A font slot takes a font, or text that names one (a listing field, an answer).
+  if (slot === "font") return refType === "font" || refType === "text";
   if (refType === slot) return true;
   if (raw && (slot === "number" || slot === "colour")) return coerce(value, slot) !== undefined;
   return false;

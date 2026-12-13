@@ -159,7 +159,7 @@ export function ColourField({ value, onChange }) {
 }
 
 /** A tiny anchored menu. */
-export function Menu({ anchor, onClose, children, align = "right" }) {
+export function Menu({ anchor, onClose, children, align = "right", style }) {
   const ref = useRef(null);
   useEffect(() => {
     const away = (e) => {
@@ -174,7 +174,7 @@ export function Menu({ anchor, onClose, children, align = "right" }) {
     };
   }, [anchor, onClose]);
   return (
-    <div ref={ref} className={`menu menu-${align}`} onKeyDown={(e) => e.stopPropagation()}>
+    <div ref={ref} className={`menu menu-${align}`} style={style} onKeyDown={(e) => e.stopPropagation()}>
       {children}
     </div>
   );

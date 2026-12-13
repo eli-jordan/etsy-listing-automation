@@ -62,7 +62,7 @@ export const SEED_PRESETS = [
       { name: "bottom", label: "Bottom line", kind: "text", default: "dog people" },
       { name: "badge_colour", label: "Badge colour", kind: "colour", default: "#f2b84b" },
       { name: "ink", label: "Ink", kind: "colour", default: "#3a2312" },
-      { name: "font", label: "Font", kind: "text", default: "Bebas Neue" },
+      { name: "font", label: "Font", kind: "font", default: "Bebas Neue" },
       { name: "icon", label: "Icon", kind: "image", default: FLUENT("paw_prints") },
       { name: "tilt", label: "Icon tilt", kind: "number", default: 0 },
       { name: "show_icon", label: "Show icon", kind: "visible", default: true },
