@@ -41,6 +41,7 @@ from etsy_listings.core.engine.status import (
     workspace_listing_status,
 )
 from etsy_listings.core.layers.files import layer_facts
+from etsy_listings.core.layers.issues import layer_issues
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -454,7 +455,12 @@ def _gallery_samples(workspace: Workspace, listing: Listing, name: str) -> dict[
 
 def _layer_facts(workspace: Workspace, listing: Listing, name: str) -> LayerFacts:
     """The unnamed draft has no layers yet: they are saved under a listing's name."""
-    return layer_facts(workspace, name, listing) if name else LayerFacts()
+    if not name:
+        return LayerFacts()
+    facts = layer_facts(workspace, name, listing)
+    if not facts.files:
+        return facts
+    return replace(facts, references=layer_issues(workspace, name, listing))
 
 
 def _resolve_style_reference(

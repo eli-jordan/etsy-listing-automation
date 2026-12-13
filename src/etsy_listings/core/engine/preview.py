@@ -13,6 +13,8 @@ from etsy_listings.core.engine.plan import PlannedRun
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages.render import (
     RenderApplied,
+    RenderLayerSnapshot,
+    RenderSceneSnapshot,
     RenderSnapshot,
     RenderStage,
     SceneWork,
@@ -31,9 +33,11 @@ def needs_preview(planned: PlannedRun) -> bool:
     snapshot = render_state.stage_plan.snapshot
     if not isinstance(snapshot, RenderSnapshot):
         return False
-    return any(
-        scene.state in ("stale", "missing") and not scene.preview for scene in snapshot.scenes
+    items: tuple[RenderSceneSnapshot | RenderLayerSnapshot, ...] = (
+        *snapshot.scenes,
+        *snapshot.layers,
     )
+    return any(item.state in ("stale", "missing") and not item.preview for item in items)
 
 
 def render_pending(

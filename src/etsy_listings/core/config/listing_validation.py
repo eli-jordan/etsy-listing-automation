@@ -526,6 +526,9 @@ class LayerFacts:
     """The ids of the shop's graphic components."""
     duplicate_fields: tuple[str, ...] = ()
     """Field names ``listing.yaml`` writes twice: YAML keeps only the last."""
+    references: tuple[str, ...] = ()
+    """The core's reference problems and missing files, already ``Image N: …``
+    (``core/layers/issues.py``)."""
 
 
 _VAR_ONLY_IN_COMPONENTS = "which works only inside a graphic component"
@@ -582,8 +585,8 @@ def _field_issues(listing: Listing, facts: LayerFacts) -> list[str]:
 
 
 def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
-    """The structural half of the layer checks: files, paths, components and where ``{var.*}``
-    may appear. Reference problems are the core's to find. Every one blocks deploy (P7)."""
+    """The structural layer checks (files, paths, components and where ``{var.*}`` may
+    appear), then the reference problems the core found. Every one blocks deploy (P7)."""
     owners: dict[str, int] = {}
     problems: list[str] = []
     for position, entry in enumerate(listing.media, start=1):
@@ -596,6 +599,7 @@ def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
             for problem in _entry_layer_problems(entry, shared_with, facts)
         ]
     problems += _field_issues(listing, facts)
+    problems += facts.references
     return [Issue("block", "images", _GALLERY_WHERE, problem) for problem in problems]
 
 
