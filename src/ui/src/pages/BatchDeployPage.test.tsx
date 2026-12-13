@@ -257,6 +257,7 @@ describe("BatchDeployPage", () => {
         stage("render", {
           will_run: true,
           snapshot: {
+            layers: [],
             scenes: [
               {
                 scene: "front",

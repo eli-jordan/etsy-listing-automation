@@ -87,6 +87,7 @@ describe("ComparisonView: an image re-rendered in place", () => {
         listing: { name: "x", scene: null },
         etsyListingId: 1,
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
               scene: "hanging-on-fence/chambray",
@@ -254,6 +255,7 @@ describe("ComparisonView's rendered scenes", () => {
       ],
       {
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
               scene: "flat-lay:black",
