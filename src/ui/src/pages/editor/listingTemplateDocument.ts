@@ -21,6 +21,7 @@ export function templateAsListing(template: ListingTemplateDetail): ListingDetai
     media: template.media,
     design: {},
     printify_placement: {},
+    fields: {},
     brief: "",
     kind: "stock",
     kind_locked: false,

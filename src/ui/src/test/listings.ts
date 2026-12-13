@@ -42,6 +42,7 @@ export function listingDetail(over: Partial<ListingDetail> = {}): ListingDetail 
     garment_profile: "comfort-colors-1717",
     design: { default: "designs/take-a-hike.png" },
     printify_placement: {},
+    fields: {},
     colors: ["black"],
     brief: "",
     kind: "stock",
