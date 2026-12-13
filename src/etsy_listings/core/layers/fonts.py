@@ -55,9 +55,13 @@ class CatalogueFont(TypedDict):
 
 
 class FontMissingError(MissingError):
-    def __init__(self, family: str, weight: int, reason: str = "") -> None:
+    def __init__(
+        self, family: str, weight: int, reason: str = "", *, unreachable: bool = False
+    ) -> None:
         detail = f": {reason}" if reason else ""
         super().__init__(f"The font {family} (weight {weight}) isn't in the font cache{detail}")
+        self.unreachable = unreachable
+        """Google Fonts couldn't be reached or failed, rather than not having the font."""
 
 
 class CatalogueUnavailableError(MissingError):
@@ -71,6 +75,10 @@ class _UnavailableError(Exception):
     def __init__(self, reason: str, status: int | None = None) -> None:
         super().__init__(reason)
         self.status = status
+
+    @property
+    def unreachable(self) -> bool:
+        return self.status is None or self.status >= httpx.codes.INTERNAL_SERVER_ERROR
 
 
 _client: httpx.Client | None = None
@@ -124,7 +132,7 @@ def font_file(workspace: Workspace, family: str, weight: int) -> Path:
     try:
         data = _download(family, weight)
     except _UnavailableError as exc:
-        raise FontMissingError(family, weight, str(exc)) from exc
+        raise FontMissingError(family, weight, str(exc), unreachable=exc.unreachable) from exc
     path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes_atomic(path, data)
     return path
@@ -140,9 +148,9 @@ def _download(family: str, weight: int) -> bytes:
             continue
         data = _get(url).content
         if not data.startswith(_TTF_MAGIC):
-            raise _UnavailableError(f"Google Fonts sent {url}, which is not a TrueType font")
+            raise _UnavailableError(f"Google Fonts sent {url}, which is not a TrueType font", 200)
         return data
-    raise _UnavailableError(f"Google Fonts has no TrueType file for {family}")
+    raise _UnavailableError(f"Google Fonts has no TrueType file for {family}", 404)
 
 
 def _ttf_url(family: str, weight: int) -> str | None:

@@ -7393,6 +7393,42 @@
         "title": "FollowUpsSettings",
         "type": "object"
       },
+      "FontFamily": {
+        "description": "One Google Fonts family, trimmed to what the font picker shows.",
+        "properties": {
+          "c": {
+            "description": "Category, e.g. ``Handwriting``.",
+            "title": "C",
+            "type": "string"
+          },
+          "f": {
+            "description": "Family, e.g. ``Pacifico``.",
+            "title": "F",
+            "type": "string"
+          },
+          "p": {
+            "description": "Popularity rank: 1 is the most used.",
+            "title": "P",
+            "type": "integer"
+          },
+          "w": {
+            "description": "Its numeric weights; the renderer draws 400 and 700.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "W",
+            "type": "array"
+          }
+        },
+        "required": [
+          "f",
+          "c",
+          "p",
+          "w"
+        ],
+        "title": "FontFamily",
+        "type": "object"
+      },
       "GarmentProfileSummary": {
         "properties": {
           "colors": {
@@ -16928,6 +16964,31 @@
         "title": "StartSamplesRunRequest",
         "type": "object"
       },
+      "StickerBody": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "src": {
+            "description": "What a layer stores, e.g. ``sticker:fluent/red_heart``.",
+            "title": "Src",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where the editor loads its SVG.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "src",
+          "label",
+          "url"
+        ],
+        "title": "StickerBody",
+        "type": "object"
+      },
       "Stroke": {
         "additionalProperties": false,
         "properties": {
@@ -22005,6 +22066,110 @@
         "summary": "Unskip",
         "tags": [
           "follow-ups"
+        ]
+      }
+    },
+    "/api/fonts/catalogue": {
+      "get": {
+        "description": "Most popular first; cached in the workspace for a week.",
+        "operationId": "get_font_catalogue_api_fonts_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FontFamily"
+                  },
+                  "title": "Response Get Font Catalogue Api Fonts Catalogue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts couldn't be reached and nothing is cached"
+          }
+        },
+        "summary": "Get Font Catalogue",
+        "tags": [
+          "layer-assets"
+        ]
+      }
+    },
+    "/api/fonts/file": {
+      "get": {
+        "description": "The family's TTF at ``weight``, fetched from Google Fonts once into the font cache.",
+        "operationId": "get_font_file_api_fonts_file_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weight",
+            "required": true,
+            "schema": {
+              "title": "Weight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "font/ttf": {}
+            },
+            "description": "The TrueType file"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts has no such family"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not 400 or 700"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts couldn't be reached and nothing is cached"
+          }
+        },
+        "summary": "Get Font File",
+        "tags": [
+          "layer-assets"
         ]
       }
     },
@@ -28089,6 +28254,89 @@
         "summary": "Confirm Staging",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/stickers": {
+      "get": {
+        "description": "Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid.",
+        "operationId": "list_stickers_api_stickers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StickerBody"
+                  },
+                  "title": "Response List Stickers Api Stickers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Stickers",
+        "tags": [
+          "layer-assets"
+        ]
+      }
+    },
+    "/api/stickers/{collection}/{name}.svg": {
+      "get": {
+        "operationId": "get_sticker_api_stickers__collection___name__svg_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "collection",
+            "required": true,
+            "schema": {
+              "title": "Collection",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/svg+xml": {}
+            },
+            "description": "The sticker's SVG"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such sticker"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sticker",
+        "tags": [
+          "layer-assets"
         ]
       }
     },

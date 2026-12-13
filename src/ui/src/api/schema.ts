@@ -1348,6 +1348,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/fonts/catalogue": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Font Catalogue
+     * @description Most popular first; cached in the workspace for a week.
+     */
+    get: operations["get_font_catalogue_api_fonts_catalogue_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/fonts/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Font File
+     * @description The family's TTF at ``weight``, fetched from Google Fonts once into the font cache.
+     */
+    get: operations["get_font_file_api_fonts_file_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/garment-profiles": {
     parameters: {
       query?: never;
@@ -3183,6 +3223,43 @@ export interface paths {
      *     second one.
      */
     post: operations["confirm_staging_api_staging__session_id__confirm_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/stickers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Stickers
+     * @description Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid.
+     */
+    get: operations["list_stickers_api_stickers_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/stickers/{collection}/{name}.svg": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Sticker */
+    get: operations["get_sticker_api_stickers__collection___name__svg_get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -6854,6 +6931,32 @@ export interface components {
        * @description ``{signature}``: the name the messages are signed with. Empty, its line is left out.
        */
       signature?: string | null;
+    };
+    /**
+     * FontFamily
+     * @description One Google Fonts family, trimmed to what the font picker shows.
+     */
+    FontFamily: {
+      /**
+       * C
+       * @description Category, e.g. ``Handwriting``.
+       */
+      c: string;
+      /**
+       * F
+       * @description Family, e.g. ``Pacifico``.
+       */
+      f: string;
+      /**
+       * P
+       * @description Popularity rank: 1 is the most used.
+       */
+      p: number;
+      /**
+       * W
+       * @description Its numeric weights; the renderer draws 400 and 700.
+       */
+      w: number[];
     };
     /** GarmentProfileSummary */
     GarmentProfileSummary: {
@@ -10982,6 +11085,21 @@ export interface components {
        */
       max_spend?: number | string | null;
     };
+    /** StickerBody */
+    StickerBody: {
+      /** Label */
+      label: string;
+      /**
+       * Src
+       * @description What a layer stores, e.g. ``sticker:fluent/red_heart``.
+       */
+      src: string;
+      /**
+       * Url
+       * @description Where the editor loads its SVG.
+       */
+      url: string;
+    };
     /** Stroke */
     Stroke: {
       /** Diameter Px */
@@ -14303,6 +14421,85 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_font_catalogue_api_fonts_catalogue_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FontFamily"][];
+        };
+      };
+      /** @description Google Fonts couldn't be reached and nothing is cached */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  get_font_file_api_fonts_file_get: {
+    parameters: {
+      query: {
+        family: string;
+        weight: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The TrueType file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "font/ttf": unknown;
+        };
+      };
+      /** @description Google Fonts has no such family */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not 400 or 700 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Google Fonts couldn't be reached and nothing is cached */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
@@ -18445,6 +18642,67 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_stickers_api_stickers_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StickerBody"][];
+        };
+      };
+    };
+  };
+  get_sticker_api_stickers__collection___name__svg_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        collection: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The sticker's SVG */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/svg+xml": unknown;
+        };
+      };
+      /** @description No such sticker */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
       };
       /** @description Validation Error */
       422: {
