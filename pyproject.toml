@@ -55,6 +55,7 @@ packages = ["src/etsy_listings"]
 path = "hatch_build.py"
 frontend-dir = "src/ui"
 assets-dir = "etsy_listings/server/static"
+renderer-dir = "etsy_listings/core/layers/renderer"
 
 [dependency-groups]
 dev = [

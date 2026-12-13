@@ -30,6 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Where the wheel carries the built SPA, relative to its root.
 WHEEL_ASSETS = "etsy_listings/server/static"
+# Where it carries the layer renderer's bundle and package files (core/layers/runtime.py).
+WHEEL_RENDERER = "etsy_listings/core/layers/renderer"
 
 BUILD_SCRIPT = """const fs = require("fs");
 const source = fs.readFileSync("source.txt", "utf8");
@@ -37,6 +39,8 @@ fs.mkdirSync("dist/assets", {recursive: true});
 fs.writeFileSync("dist/index.html",
   `<html><script type="module" src="/assets/app.js"></script>${source}</html>`);
 fs.writeFileSync("dist/assets/app.js", `console.log(${JSON.stringify(source)});`);
+fs.mkdirSync("dist-renderer", {recursive: true});
+fs.writeFileSync("dist-renderer/render.mjs", `// renderer: ${source}`);
 """
 
 
@@ -64,6 +68,9 @@ def _project(tmp_path: Path, *, build_script: str = BUILD_SCRIPT) -> Path:
     (ui / "build.cjs").write_text(build_script)
     (ui / "source.txt").write_text("current frontend")
     (ui / "src" / "main.tsx").write_text("export {};\n")
+    (ui / "renderer").mkdir()
+    (ui / "renderer" / "package.json").write_text('{"name":"renderer","dependencies":{}}')
+    (ui / "renderer" / "package-lock.json").write_text('{"lockfileVersion":3}')
     (ui / "dist" / "assets").mkdir(parents=True)
     (ui / "dist" / "index.html").write_text("stale frontend")
     (ui / "node_modules" / "left-pad").mkdir(parents=True)
@@ -115,12 +122,22 @@ def test_wheel_ships_built_assets_but_no_npm_project(stale_project_wheel: Path) 
         names = archive.namelist()
     assert f"{WHEEL_ASSETS}/assets/app.js" in names
     assert "etsy_listings/core/layers/layers-schema.json" in names
+    # The renderer's own package files ship on purpose: setup installs them (runtime.py).
+    renderer = sorted(
+        n.removeprefix(f"{WHEEL_RENDERER}/") for n in names if n.startswith(f"{WHEEL_RENDERER}/")
+    )
+    assert renderer == ["package-lock.json", "package.json", "render.mjs"]
+    with zipfile.ZipFile(stale_project_wheel) as archive:
+        assert "current frontend" in archive.read(f"{WHEEL_RENDERER}/render.mjs").decode()
     frontend_source = [
         name
         for name in names
-        if "node_modules" in name
-        or name.endswith(("package.json", "package-lock.json", ".tsx", "build.cjs"))
-        or "/dist/" in name
+        if not name.startswith(f"{WHEEL_RENDERER}/")
+        and (
+            "node_modules" in name
+            or name.endswith(("package.json", "package-lock.json", ".tsx", "build.cjs"))
+            or "/dist/" in name
+        )
     ]
     assert frontend_source == []
 
@@ -148,11 +165,16 @@ def test_sdist_carries_what_a_wheel_build_needs(tmp_path: Path) -> None:
         "src/ui/build.cjs",
         "src/ui/source.txt",
         "src/ui/src/main.tsx",
+        "src/ui/renderer/package.json",
+        "src/ui/renderer/package-lock.json",
     } <= names
     built_or_installed = [
         name
         for name in names
-        if "node_modules" in name or "/dist/" in name or name.endswith("app.js")
+        if "node_modules" in name
+        or "/dist/" in name
+        or "dist-renderer" in name
+        or name.endswith("app.js")
     ]
     assert built_or_installed == []
 
@@ -182,6 +204,12 @@ SERVE_SCRIPT = textwrap.dedent(
     asset = re.search(r'src="(/assets/[^"]+)"', index.text).group(1)
     served = client.get(asset)
     assert served.status_code == 200 and "current frontend" in served.text, served.text
+    from etsy_listings.core.layers.runtime import RendererSources
+
+    sources = RendererSources.find()
+    assert sources.script.is_relative_to(install), sources.script
+    assert "current frontend" in sources.script.read_text()
+    assert sources.lockfile.is_file() and sources.package.is_file()
     print("served")
     """
 )
