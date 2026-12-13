@@ -51,25 +51,10 @@ export interface ListingMediaContext {
   scene: SceneSource | null;
 }
 
-function parseRef(ref: string): { template: string; colour: string | null } | null {
-  const colon = ref.indexOf(":");
-  if (colon === -1) {
-    // A bare template name (a `multiple`/`single`-kind scene has no colour
-    // segment) reads as a template only when it isn't a shared-asset path --
-    // the one distinction `_ref()` on the backend doesn't need to make,
-    // because it already knows which case it is building.
-    if (ref.includes("/") || ref.includes(".")) return null;
-    return { template: ref, colour: null };
-  }
-  return { template: ref.slice(0, colon), colour: ref.slice(colon + 1) };
-}
-
-function sceneState(
-  renderSnapshot: RenderSnapshot | null,
-  template: string,
-  colour: string | null,
-) {
-  return renderSnapshot?.scenes.find((s) => s.template === template && s.colour === colour) ?? null;
+/** The scene that shows the `media:` entry `ref` names; `null` for a shared-asset or
+ * listing file, which has no scene. */
+function sceneOf(renderSnapshot: RenderSnapshot | null, ref: string) {
+  return renderSnapshot?.scenes.find((s) => s.entries.includes(ref)) ?? null;
 }
 
 interface TileImage {
@@ -85,21 +70,23 @@ function afterTileImage(
   imageUrlForRef: ((ref: string) => string | null) | undefined,
 ): TileImage {
   if (imageUrlForRef !== undefined) return { src: imageUrlForRef(ref), pending: false };
-  const parsed = parseRef(ref);
-  if (parsed === null) {
-    return { src: pictureFor(ref, listing.scene, "full", listing.name || null), pending: false };
+  const scene = sceneOf(renderSnapshot, ref);
+  if (scene === null) {
+    // An entry id has no slash or dot; a file ref always has one.
+    const file = ref.includes("/") || ref.includes(".");
+    const src = file ? pictureFor(ref, listing.scene, "full", listing.name || null) : null;
+    return { src, pending: false };
   }
-  const scene = sceneState(renderSnapshot, parsed.template, parsed.colour);
-  if (previewsWaiting.has(previewKey(parsed.template, parsed.colour))) {
+  if (previewsWaiting.has(previewKey(scene.template, scene.colour))) {
     return { src: null, pending: true };
   }
-  if (scene !== null && scene.state !== "cached") {
+  if (scene.state !== "cached") {
     return {
-      src: previewUrl(listing.name, parsed.template, parsed.colour, scene.scene_hash),
+      src: previewUrl(listing.name, scene.template, scene.colour, scene.scene_hash),
       pending: false,
     };
   }
-  const picture = { template: parsed.template, colour: parsed.colour };
+  const picture = { id: ref, template: scene.template, colour: scene.colour };
   return { src: pictureFor(picture, listing.scene, "full"), pending: false };
 }
 

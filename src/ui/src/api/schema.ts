@@ -9306,6 +9306,12 @@ export interface components {
     RenderSceneSnapshot: {
       /** Colour */
       colour: string | null;
+      /**
+       * Entries
+       * @description The ``media:`` entry ids (Etsy manifest refs) that show this scene.
+       * @default []
+       */
+      entries: string[];
       /** Preview */
       preview: boolean;
       /** Scene */
