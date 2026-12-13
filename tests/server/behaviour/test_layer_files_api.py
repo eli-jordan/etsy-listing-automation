@@ -88,6 +88,33 @@ def test_saving_an_empty_list_deletes_the_file_and_the_entry_key(
     assert "layers" not in _media(listing_dir)[0]
 
 
+def test_a_listing_patch_with_media_read_before_the_first_save_keeps_the_layers(
+    client: TestClient, listing_dir: Path
+) -> None:
+    """Only the layer routes set or clear ``layers:``; a gallery the page read before the first
+    layer save has no ``layers:`` key and must not delete the file it names."""
+    stale_media = client.get(f"/api/listings/{LISTING}").json()["media"]
+    saved = _save(client, [TEXT], "absent").json()
+
+    response = client.patch(f"/api/listings/{LISTING}", json={"media": stale_media})
+
+    assert response.status_code == 200
+    assert response.json()["field_errors"] == {}
+    assert _media(listing_dir)[0]["layers"] == f"./layers/{ENTRY}.yaml"
+    assert client.get(URL).json() == saved
+
+
+def test_a_listing_patch_that_removes_the_image_deletes_its_layer_file(
+    client: TestClient, listing_dir: Path
+) -> None:
+    _save(client, [TEXT], "absent")
+    media = client.get(f"/api/listings/{LISTING}").json()["media"]
+
+    client.patch(f"/api/listings/{LISTING}", json={"media": media[1:]})
+
+    assert not (listing_dir / "layers" / f"{ENTRY}.yaml").exists()
+
+
 def test_a_layer_the_schema_refuses_is_a_422(client: TestClient) -> None:
     response = _save(client, [{**TEXT, "fontSize": "big"}], "absent")
 

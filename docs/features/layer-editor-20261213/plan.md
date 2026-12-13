@@ -209,8 +209,11 @@ PR 3a deviations and details, 2026-12-13 (the technical design still describes t
 - **Structural checks** run in `check_listing` and as a render-stage gate. Two the technical design
   doesn't list: `{var.*}` in a listing field's value, and a field name `listing.yaml` writes twice
   (YAML would keep only the last). Field and variable names are `[A-Za-z0-9_-]+` (no dots).
-- `ListingDocuments._write` deletes a layer file whenever the document stops naming it, so dropping
-  the `layers:` key also deletes the file. Only `./layers/<id>.yaml` paths are ever deleted.
+- Only the layer-file routes set or clear an entry's `layers:` key. A listing PATCH or media write
+  whose entry omits the key keeps the stored value, matched by entry id, so a gallery the page read
+  before the first layer save can't delete the file. Removing the entry deletes its file in the
+  same write; an empty layer save goes through `ListingDocuments.clear_layers`, which drops the key
+  and the file. Only `./layers/<id>.yaml` paths are ever deleted.
 
 ### PR 4 — Fonts, stickers and uploads
 

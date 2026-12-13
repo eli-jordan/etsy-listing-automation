@@ -250,7 +250,8 @@ Listing fields travel in the existing `PATCH /api/listings/{name}` (`fields:`), 
 computes the new files with `ops` and saves them, then the fields patch.
 
 **Lifecycle in `ListingDocuments.write`:** when a mockup entry with `layers:` disappears from `media`,
-its layer file is deleted in the same write. After every HTTP change, export OpenAPI and regenerate
+its layer file is deleted in the same write. Only the layer-file routes set or clear `layers:`: a
+write whose entry omits the key keeps the stored value, matched by entry id. After every HTTP change, export OpenAPI and regenerate
 `src/ui/src/api/schema.ts`.
 
 ## Editor UI
