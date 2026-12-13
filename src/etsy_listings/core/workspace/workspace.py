@@ -849,15 +849,25 @@ class Workspace:
             return directory / f"{stem}.png"
         return directory / stem / f"{_segment(sample)}.png"
 
+    def layer_renders_dir(self, listing: str) -> Path:
+        return self.cache(layout.LAYER_RENDERS_DIR, _segment(listing))
+
     def layer_render_file(self, listing: str, entry_id: str) -> Path:
         """Entry ``entry_id``'s layers drawn over its scene: what Etsy gets for that image."""
-        directory = self.renders_dir(listing) / layout.LAYER_RENDERS_DIR
-        return directory / f"{_segment(entry_id)}.png"
+        return self.layer_renders_dir(listing) / f"{_segment(entry_id)}.png"
+
+    def layer_previews_dir(self, listing: str) -> Path:
+        return self.cache(layout.LAYER_PREVIEWS_DIR, _segment(listing))
 
     def layer_preview_file(self, listing: str, entry_id: str, layers_hash: str) -> Path:
         """Content-addressed by the layer work's hash, like :meth:`preview_file`."""
-        directory = self.preview_dir(listing) / layout.LAYER_RENDERS_DIR
-        return directory / f"{_segment(entry_id)}-{_segment(layers_hash)}.png"
+        filename = f"{_segment(entry_id)}-{_segment(layers_hash)}.png"
+        return self.layer_previews_dir(listing) / filename
+
+    def prune_layer_previews(self, listing: str, keep: set[str]) -> None:
+        for file in _listed(self.layer_previews_dir(listing), "*.png"):
+            if file.name not in keep:
+                file.unlink(missing_ok=True)
 
     def layer_issues_file(self, key: str) -> Path:
         return self.cache(*layout.LAYER_ISSUES_DIR.split("/"), f"{_segment(key)}.json")

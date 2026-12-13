@@ -206,7 +206,9 @@ gallery-overlays design's `OverlayWork` did):
 
 - `LayerWork{key, entry_id, scene, layer_file, components, context, assets, fonts, output}` for each
   mockup entry with layers. Key `layers/<entry id>`; output
-  `Workspace.layer_render_file(listing, entry_id)` → `.cache/renders/<listing>/layers/<entry id>.png`.
+  `Workspace.layer_render_file(listing, entry_id)` → `.cache/layer-renders/<listing>/<entry id>.png`
+  (outside `renders/<listing>/`, whose folders are template names), previews in
+  `.cache/layer-previews/<listing>/<entry id>-<hash>.png`; both move and go with the listing.
 - Its hash is `canonical_hash({scene_hash, layers (parsed), components used (parsed), context values,
   asset file hashes, font file hashes, renderer version, LAYERS_REVISION})`. Anything shown changes →
   stale; nothing else.

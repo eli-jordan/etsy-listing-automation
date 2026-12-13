@@ -244,10 +244,16 @@ PR 3b deviations and details, 2026-12-13 (the technical design still describes t
   problems shows its bare scene; the issues banner says why.
 - `swatch_refs` keeps colours in first-seen order: a colour's first entry, replaced by its first
   entry without layers.
-- Not done in 3b: the preview stream's `on_ready` event and the deploy review's comparison view
-  still know only scenes, so a layered image's review thumbnail is its scene preview until a UI PR
-  reads `RenderSnapshot.layers`. Layer renders live in `renders/<listing>/layers/`, which a
-  template named `layers` would share.
+- Layer renders live in `.cache/layer-renders/<listing>/<entry id>.png` and their previews in
+  `.cache/layer-previews/<listing>/`, outside `renders/<listing>/` and `previews/<listing>/`, whose
+  folders are template names (a template named `layers` would otherwise share them). Both move
+  and go with the listing (`listing_artifacts._KEYED_PATHS`).
+- **Moved to PR 5:** the deploy review showing a layered image's layer render. The preview
+  stream's `on_ready` event names only scenes and the comparison view picks thumbnails from the
+  render snapshot's scenes; it needs the entry on the event, entry and layer facts on the media
+  snapshot's rows, a layer-preview route and the view reading `RenderSnapshot.layers` (well over
+  the 150 lines 3b allowed for it). The same view still parses refs as `template:colour`, which PR 1
+  replaced with entry ids, so it shows no mockup thumbnails at all today; PR 5 fixes both.
 
 ### PR 4 — Fonts, stickers and uploads
 

@@ -66,12 +66,12 @@ def test_the_layered_image_is_uploaded_in_place_of_its_scene(
     assert isinstance(media.snapshot, EtsyMediaSnapshot)
     assert [(row.ref, row.file) for row in media.snapshot.desired] == [
         ("flat-lay-01-black", f".cache/renders/{LISTING}/flat-lay-01/black.png"),
-        (ENTRY, f".cache/renders/{LISTING}/layers/{ENTRY}.png"),
+        (ENTRY, f".cache/layer-renders/{LISTING}/{ENTRY}.png"),
     ]
 
     _deploy(ctx)
 
-    layered = (workspace_root / f".cache/renders/{LISTING}/layers/{ENTRY}.png").read_bytes()
+    layered = (workspace_root / f".cache/layer-renders/{LISTING}/{ENTRY}.png").read_bytes()
     scene = (workspace_root / f".cache/renders/{LISTING}/flat-lay-01/ivory.png").read_bytes()
     assert layered in _etsy(ctx).uploads
     assert scene not in _etsy(ctx).uploads

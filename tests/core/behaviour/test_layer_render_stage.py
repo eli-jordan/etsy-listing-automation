@@ -73,7 +73,7 @@ def test_an_entry_with_layers_plans_previews_and_applies_an_extra_output(
 ) -> None:
     planned = build_plan(ctx, LISTING, a_lock(), STAGES)
     (render,) = planned.plan.stage_plans
-    output = f".cache/renders/{LISTING}/layers/{ENTRY}.png"
+    output = f".cache/layer-renders/{LISTING}/{ENTRY}.png"
 
     layer_action = next(a for a in render.actions if a.description == f"render {KEY}")
     assert layer_action.outputs == (output,)
@@ -105,7 +105,7 @@ def test_apply_without_a_preview_draws_the_layers_over_the_written_scene(
     _deploy(ctx)
 
     assert calls(fake_layers).count("render") == 1
-    assert (workspace_root / f".cache/renders/{LISTING}/layers/{ENTRY}.png").is_file()
+    assert (workspace_root / f".cache/layer-renders/{LISTING}/{ENTRY}.png").is_file()
 
 
 EDITS = {
@@ -144,7 +144,7 @@ def test_a_deleted_layer_render_is_missing_and_re_rendered(
     ctx: RunContext, workspace_root: Path
 ) -> None:
     lock = _deploy(ctx)
-    (workspace_root / f".cache/renders/{LISTING}/layers/{ENTRY}.png").unlink()
+    (workspace_root / f".cache/layer-renders/{LISTING}/{ENTRY}.png").unlink()
 
     (render,) = build_plan(ctx, LISTING, lock, STAGES).plan.stage_plans
 

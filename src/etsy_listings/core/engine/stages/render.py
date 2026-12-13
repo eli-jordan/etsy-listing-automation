@@ -80,7 +80,6 @@ from etsy_listings.core.render.maps import DerivedMapCache
 from etsy_listings.core.render.pipeline import Layer, render_scene
 from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.render.types import RGB, RGBA
-from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.facts import template_info
 from etsy_listings.core.workspace.template_state import TemplateLoaded, template_state
 from etsy_listings.core.workspace.workspace import Workspace
@@ -258,7 +257,7 @@ class LayerWork:
 
 
 def _layer_key(entry_id: str) -> str:
-    return f"{layout.LAYER_RENDERS_DIR}/{entry_id}"
+    return f"layers/{entry_id}"
 
 
 @dataclass(frozen=True)
@@ -1245,10 +1244,11 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         for work in desired.works:
             name = preview_path(workspace, desired, work).name
             valid.setdefault(work.template, set()).add(name)
-        valid[layout.LAYER_RENDERS_DIR] = {
-            layer_preview_path(workspace, desired, work).name for work in desired.layers
-        }
         workspace.prune_previews(desired.listing, valid)
+        workspace.prune_layer_previews(
+            desired.listing,
+            {layer_preview_path(workspace, desired, work).name for work in desired.layers},
+        )
 
     @override
     def apply(

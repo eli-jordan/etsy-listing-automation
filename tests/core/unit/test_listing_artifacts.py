@@ -31,6 +31,12 @@ def _seed_caches(workspace: Workspace, name: str = NAME) -> None:
     preview = workspace.preview_file(name, "flat-lay-01", "black", "deadbeef")
     preview.parent.mkdir(parents=True)
     preview.write_bytes(b"preview")
+    for layered in (
+        workspace.layer_render_file(name, "flat-lay-01-black"),
+        workspace.layer_preview_file(name, "flat-lay-01-black", "deadbeef"),
+    ):
+        layered.parent.mkdir(parents=True)
+        layered.write_bytes(b"layers")
     seed_snapshot(workspace.root, name)
     seed_proposal(workspace.root, name)
 
@@ -40,6 +46,10 @@ def _keyed_by(workspace: Workspace, name: str) -> dict[str, bool]:
         "listing": workspace.listing_file(name).is_file(),
         "renders": workspace.renders_dir(name).is_dir(),
         "previews": workspace.preview_dir(name).is_dir(),
+        "layer renders": workspace.layer_render_file(name, "flat-lay-01-black").is_file(),
+        "layer previews": workspace.layer_preview_file(
+            name, "flat-lay-01-black", "deadbeef"
+        ).is_file(),
         "snapshot": workspace.market_snapshot_file(name).is_file(),
         "proposal": has_proposal(workspace.root, name),
     }
@@ -112,9 +122,11 @@ class TestRemove:
         remove_listing(workspace, NAME)
 
         keyed = _keyed_by(workspace, "another-listing")
-        assert {key: keyed[key] for key in ("renders", "previews", "snapshot", "proposal")} == {
+        assert {key: value for key, value in keyed.items() if key != "listing"} == {
             "renders": True,
             "previews": True,
+            "layer renders": True,
+            "layer previews": True,
             "snapshot": True,
             "proposal": True,
         }
@@ -157,6 +169,23 @@ class TestDiscardResearch:
             "listing": True,
             "renders": True,
             "previews": True,
+            "layer renders": True,
+            "layer previews": True,
             "snapshot": False,
             "proposal": False,
         }
+
+
+def test_layer_renders_share_no_folder_with_a_template_named_layers(workspace: Workspace) -> None:
+    """Entry ids and colours are both slugs, so a template called ``layers`` must not hold an
+    entry's layer render (or its preview) among its scenes."""
+    scene = workspace.render_file(NAME, "layers", "black")
+    preview = workspace.preview_file(NAME, "layers", "black", "deadbeef")
+
+    assert workspace.layer_render_file(NAME, "black").parent != scene.parent
+    assert not workspace.layer_render_file(NAME, "black").is_relative_to(
+        workspace.renders_dir(NAME)
+    )
+    assert not workspace.layer_preview_file(NAME, "black", "deadbeef").is_relative_to(
+        preview.parents[1]
+    )

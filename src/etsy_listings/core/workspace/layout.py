@@ -180,9 +180,12 @@ by `scene_hash` under `PREVIEWS_DIR/<listing>/<template>/`. Sibling to
 `RENDERS_DIR` rather than nested inside it -- a preview is not yet an applied
 render, and either must be wipeable without the other."""
 SCENES_DIR = "scenes"
-LAYER_RENDERS_DIR = "layers"
-"""An image's layers drawn over its scene: ``RENDERS_DIR/<listing>/layers/<entry id>.png`` and,
-content-addressed like scene previews, ``PREVIEWS_DIR/<listing>/layers/<entry id>-<hash>.png``."""
+LAYER_RENDERS_DIR = "layer-renders"
+"""An image's layers drawn over its scene, ``LAYER_RENDERS_DIR/<listing>/<entry id>.png``. Its own
+folder rather than one inside ``RENDERS_DIR/<listing>``, whose folders are template names."""
+LAYER_PREVIEWS_DIR = "layer-previews"
+"""Like ``PREVIEWS_DIR``, content-addressed:
+``LAYER_PREVIEWS_DIR/<listing>/<entry id>-<hash>.png``."""
 LAYER_ISSUES_DIR = "layers/issues"
 """The layer renderer's answer to ``issues`` per scene, ``<hash>.json`` (``core/layers/issues.py``):
 re-asking costs a Node start, so an unchanged listing validates without one."""

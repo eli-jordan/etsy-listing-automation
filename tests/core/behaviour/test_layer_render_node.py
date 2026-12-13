@@ -89,10 +89,10 @@ def test_the_entry_draws_its_samples_answer_over_its_scene(
     lock = a_lock()
     execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
 
-    renders = workspace_root / ".cache" / "renders" / LISTING
+    cache = workspace_root / ".cache"
     with (
-        Image.open(renders / "layers" / f"{ENTRY}.png") as layered,
-        Image.open(renders / "flat-lay-01" / "ivory" / "s1-v1.png") as scene,
+        Image.open(cache / "layer-renders" / LISTING / f"{ENTRY}.png") as layered,
+        Image.open(cache / "renders" / LISTING / "flat-lay-01" / "ivory" / "s1-v1.png") as scene,
     ):
         assert layered.size == scene.size
         changed = ImageChops.difference(layered.convert("RGB"), scene.convert("RGB")).getbbox()
