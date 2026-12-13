@@ -306,6 +306,7 @@ describe("ComparisonView's rendered scenes", () => {
       ],
       {
         renderSnapshot: {
+          layers: [],
           scenes: [
             scene("flat-lay/black/s1-p1", "flat-lay-black", first),
             scene("flat-lay/black/s2-p1", "flat-lay-black-2", second),
@@ -335,6 +336,7 @@ describe("ComparisonView's rendered scenes", () => {
       {
         listing: { name: "take-a-hike", scene: { listing: "take-a-hike", version: "v1" } },
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
               scene: "flat-lay/black/s2-p1",
@@ -368,6 +370,7 @@ describe("ComparisonView's rendered scenes", () => {
       {
         previewsWaiting: new Set(["flat-lay|black"]),
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
               scene: "flat-lay/black",
