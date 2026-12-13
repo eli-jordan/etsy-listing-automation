@@ -164,6 +164,8 @@ class SceneWork:
     layers: tuple[ResolvedLayer, ...]
     output: Path
     render: SceneRender
+    entries: tuple[str, ...] = ()
+    """The ids of the ``media:`` entries that show this scene; enters no hash."""
 
     def recipe(self) -> dict[str, object]:
         """No path enters: the template's and photo's bytes are hashed
@@ -288,6 +290,8 @@ class RenderSceneSnapshot(BaseModel):
     scene: str
     template: str
     colour: str | None
+    entries: tuple[str, ...] = ()
+    """The ``media:`` entry ids (Etsy manifest refs) that show this scene."""
     state: RenderSceneState
     preview: bool
     scene_hash: str
@@ -590,6 +594,14 @@ def _scene_designs(
     return lambda _scene, _sample: design_for
 
 
+def _scene_entries(listing_cfg: Listing, scene: SceneId) -> tuple[str, ...]:
+    return tuple(
+        entry.id
+        for entry in listing_cfg.media
+        if isinstance(entry, TemplateMediaEntry) and entry_scene(entry, listing_cfg.kind) == scene
+    )
+
+
 def _resolve_scenes(
     workspace: Workspace,
     listing: str,
@@ -615,7 +627,9 @@ def _resolve_scenes(
         )
         if isinstance(work, Blocked):
             return work
-        works.append(work)
+        works.append(
+            replace(work, entries=_scene_entries(listing_cfg, (template_name, colour, sample)))
+        )
 
         # Per scene, not per template: a colour-matrix set has one photo per colour.
         base_hash[work.key] = hash_file(work.base_image)
@@ -868,6 +882,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
                     scene=work.key,
                     template=work.template,
                     colour=work.colour,
+                    entries=work.entries,
                     state=state,
                     preview=desired.preview_exists.get(work.key, False),
                     scene_hash=_hash_token(scene_hash(desired, work)),
