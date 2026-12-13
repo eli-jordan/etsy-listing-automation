@@ -39,8 +39,14 @@ Versions here describe this checkout, not the latest vendor releases.
 | Videos | PyAV (`av>=15`, locked 18.1.0) probes streams, dimensions and duration; the tool uploads original video bytes rather than encoding them |
 | Web server | FastAPI (0.141.1), python-multipart and uvicorn; `ui` runs the application under uvicorn in the foreground and the user opens the printed URL in any browser |
 | Frontend | React/React DOM 19, React Router 7, Phosphor icons and openapi-fetch; TypeScript 5 and Vite 8 build the SPA; openapi-typescript generates `src/ui/src/api/schema.ts` from `docs/openapi.json` (ADR-0011) |
+| Layer descriptions | `src/ui/src/layers/core/` owns references, resolution, document operations, seed components and drawing descriptions; its imperative builder accepts Konva 10.14.0 from the caller |
 | Development | uv/hatchling, ruff, strict mypy, Import Linter, pytest/pytest-cov, Playwright; frontend ESLint, Prettier, Vitest, Testing Library and V8 coverage; marver is a design dependency |
 | AI processes | A running T3 Code and its `t3` CLI, invoked behind `AiProvider`: each AI task is a T3 thread on a provider and model T3 Code offers |
+
+`npm run build` also generates `core/layers/layers-schema.json` from the TypeScript attribute model.
+The JSON ships as Python package data; the schema freshness test compares it with the source model.
+The shared core has no React or DOM imports. Drawing takes an injected Konva API and image loader,
+so the browser and a Node backend can interpret the same description.
 
 There is no native window or GUI toolkit: the module-structure specification
 removed pywebview and the `--browser`/`--debug` flags, and that removal is the

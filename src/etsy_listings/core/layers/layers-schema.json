@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "elements": {
+    "text": {
+      "text": {
+        "kind": "text",
+        "default": ""
+      },
+      "fontFamily": {
+        "kind": "font",
+        "default": "Montserrat"
+      },
+      "fontWeight": {
+        "kind": "number",
+        "default": 400,
+        "options": [
+          400,
+          700
+        ]
+      },
+      "fontSize": {
+        "kind": "number",
+        "default": 100
+      },
+      "fill": {
+        "kind": "colour",
+        "default": "#1f1d1a"
+      },
+      "align": {
+        "kind": "text",
+        "default": "center",
+        "options": [
+          "left",
+          "center",
+          "right"
+        ]
+      },
+      "arc": {
+        "kind": "number",
+        "default": 0
+      },
+      "letterSpacing": {
+        "kind": "number",
+        "default": 0
+      },
+      "lineHeight": {
+        "kind": "number",
+        "default": 1.15
+      },
+      "outline": {
+        "kind": "number",
+        "default": 0,
+        "factor": 100
+      },
+      "outlineColour": {
+        "kind": "colour",
+        "default": "#ffffff"
+      },
+      "x": {
+        "kind": "number",
+        "default": 0
+      },
+      "y": {
+        "kind": "number",
+        "default": 0
+      },
+      "width": {
+        "kind": "number",
+        "default": 900
+      },
+      "rotation": {
+        "kind": "number",
+        "default": 0
+      },
+      "scaleX": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "scaleY": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "opacity": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "shadow": {
+        "kind": "number",
+        "default": 0,
+        "factor": 100
+      },
+      "visible": {
+        "kind": "visible",
+        "default": true
+      }
+    },
+    "image": {
+      "src": {
+        "kind": "image",
+        "default": null
+      },
+      "fit": {
+        "kind": "text",
+        "default": "cover",
+        "options": [
+          "cover",
+          "contain"
+        ]
+      },
+      "focusX": {
+        "kind": "number",
+        "default": 0.5,
+        "factor": 100
+      },
+      "focusY": {
+        "kind": "number",
+        "default": 0.5,
+        "factor": 100
+      },
+      "cornerRadius": {
+        "kind": "number",
+        "default": 0
+      },
+      "x": {
+        "kind": "number",
+        "default": 0
+      },
+      "y": {
+        "kind": "number",
+        "default": 0
+      },
+      "width": {
+        "kind": "number",
+        "default": 100
+      },
+      "height": {
+        "kind": "number",
+        "default": 100
+      },
+      "rotation": {
+        "kind": "number",
+        "default": 0
+      },
+      "scaleX": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "scaleY": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "opacity": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "shadow": {
+        "kind": "number",
+        "default": 0,
+        "factor": 100
+      },
+      "visible": {
+        "kind": "visible",
+        "default": true
+      }
+    },
+    "shape": {
+      "shape": {
+        "kind": "text",
+        "default": "rect",
+        "options": [
+          "rect",
+          "ellipse",
+          "line",
+          "triangle",
+          "star"
+        ]
+      },
+      "fill": {
+        "kind": "colour",
+        "default": "#f4c542"
+      },
+      "stroke": {
+        "kind": "colour",
+        "default": "#ffffff"
+      },
+      "strokeWidth": {
+        "kind": "number",
+        "default": 0
+      },
+      "cornerRadius": {
+        "kind": "number",
+        "default": 0
+      },
+      "x": {
+        "kind": "number",
+        "default": 0
+      },
+      "y": {
+        "kind": "number",
+        "default": 0
+      },
+      "width": {
+        "kind": "number",
+        "default": 100
+      },
+      "height": {
+        "kind": "number",
+        "default": 100
+      },
+      "rotation": {
+        "kind": "number",
+        "default": 0
+      },
+      "scaleX": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "scaleY": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "opacity": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "shadow": {
+        "kind": "number",
+        "default": 0,
+        "factor": 100
+      },
+      "visible": {
+        "kind": "visible",
+        "default": true
+      }
+    },
+    "art": {
+      "src": {
+        "kind": "image",
+        "default": null
+      },
+      "x": {
+        "kind": "number",
+        "default": 0
+      },
+      "y": {
+        "kind": "number",
+        "default": 0
+      },
+      "width": {
+        "kind": "number",
+        "default": 100
+      },
+      "height": {
+        "kind": "number",
+        "default": 100
+      },
+      "rotation": {
+        "kind": "number",
+        "default": 0
+      },
+      "scaleX": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "scaleY": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "opacity": {
+        "kind": "number",
+        "default": 1,
+        "factor": 100
+      },
+      "shadow": {
+        "kind": "number",
+        "default": 0,
+        "factor": 100
+      },
+      "visible": {
+        "kind": "visible",
+        "default": true
+      }
+    }
+  },
+  "kinds": {
+    "text": {
+      "label": "Text"
+    },
+    "number": {
+      "label": "Number"
+    },
+    "colour": {
+      "label": "Colour"
+    },
+    "image": {
+      "label": "Image"
+    },
+    "font": {
+      "label": "Font"
+    },
+    "visible": {
+      "label": "Show / hide"
+    }
+  },
+  "kind_defaults": {
+    "text": "",
+    "number": 0,
+    "colour": "#1f1d1a",
+    "image": null,
+    "font": "Montserrat",
+    "visible": true
+  },
+  "reference_roots": [
+    "listing",
+    "var"
+  ]
+}

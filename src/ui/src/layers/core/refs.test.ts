@@ -128,3 +128,8 @@ test("kinds coerce display values and filter references by the receiving slot", 
   expect(fits("text", "number", { raw: true, value: "12" })).toBe(true);
   expect(evaluate("{listing.name}", "number", envFor(ctx)).issues[0]?.code).toBe("type");
 });
+
+test("the context can supply the design already selected by the artwork resolver", () => {
+  const context = { ...ctx, listing: { ...ctx.listing, name: "Rocky", design: "resolved.png" } };
+  expect(evaluate("{listing.design}", "image", envFor(context)).value).toBe("resolved.png");
+});

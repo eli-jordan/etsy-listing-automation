@@ -35,7 +35,8 @@ Each PR is based on the preceding tip.
 |---|---|---|---|
 | 0 | Stack base: docs and screens | — | `feat/layer-editor-0-docs` |
 | 1 | Entry ids and one scene per entry | hard | `feat/layer-editor-1-entry-ids` |
-| 2 | Shared layer core and the Node renderer | hard | `feat/layer-editor-2-renderer` |
+| 2a | Shared layer core and layers schema | hard | `feat/layer-editor-2a-core` |
+| 2b | Node renderer and runtime | hard | `feat/layer-editor-2b-renderer` |
 | 3 | Layer files, components, render and Etsy media | hard | `feat/layer-editor-3-storage` |
 | 4 | Fonts, stickers and uploads | standard | `feat/layer-editor-4-assets` |
 | 5 | The image editor | hard | `feat/layer-editor-5-image-editor` |
@@ -88,6 +89,21 @@ uses the PR 1 bundle. Only the gallery tiles gain the rendered artwork.
 
 Spec: *Rendering*. Technical design: *The shared core*, *The Node renderer*, *Fonts* (font loading in
 the renderer only). Decision P6.
+
+Delivery is split at the shared-core boundary. PR 2a ports the core, operations and six seed
+components, generates and packages the schema, and tests its freshness. PR 2b adds the Node bundle,
+runtime, worker, setup and CI installation, parity and goldens. Strict TypeScript types, the attribute
+metadata and the port's tests put PR 2a above the original line budget; keeping one complete shared
+core avoids dividing its public interfaces between reviews.
+
+PR 2a uses the file-format names (`component`, `size`, `listing.name`) rather than the prototype's
+`instance`, `width`/`height` and `shortTitle`. Photo answers are keyed by question id, so distinct photo
+questions remain distinct. A context without an entry sample has no sample reference value; it does
+not silently select the listing's first sample. Removing a variable substitutes its literal default
+in inline text as well as bound attributes, matching the prototype README's stated behaviour.
+Paste preserves reference-bound coordinates and offsets numeric coordinates. Contexts can supply
+`listing.design` already selected by the Python artwork resolver; it takes priority over the
+prototype's design-map fallback.
 
 Scope:
 

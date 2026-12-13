@@ -98,15 +98,20 @@ function describeText(el: Element): Spec {
   };
 }
 
+function boxAttrs(el: Element) {
+  return {
+    ...placement(el),
+    width: numberOf(el, "width"),
+    height: numberOf(el, "height"),
+    offsetX: numberOf(el, "width") / 2,
+    offsetY: numberOf(el, "height") / 2,
+  };
+}
 function placeholder(el: Element): Spec {
   return {
     className: "Rect",
     attrs: {
-      ...placement(el),
-      width: numberOf(el, "width"),
-      height: numberOf(el, "height"),
-      offsetX: numberOf(el, "width") / 2,
-      offsetY: numberOf(el, "height") / 2,
+      ...boxAttrs(el),
       fill: "#e7e4de",
       stroke: "#b9b3a8",
       strokeWidth: Math.max(2, numberOf(el, "width") / 120),
@@ -116,48 +121,30 @@ function placeholder(el: Element): Spec {
   };
 }
 
+function picture(el: Element, opts: DescribeOptions, extra: Spec["attrs"]): Spec | null {
+  if (!el.src) return opts.placeholders ? placeholder(el) : null;
+  return { className: "Image", attrs: { ...boxAttrs(el), src: el.src, ...extra } };
+}
+
 const TYPES: Record<ElementType, (el: Element, opts: DescribeOptions) => Spec | null> = {
   text: describeText,
 
-  image: (el, opts) => {
-    if (!el.src) return opts.placeholders ? placeholder(el) : null;
-    return {
-      className: "Image",
-      attrs: {
-        ...placement(el),
-        src: el.src,
-        width: numberOf(el, "width"),
-        height: numberOf(el, "height"),
-        offsetX: numberOf(el, "width") / 2,
-        offsetY: numberOf(el, "height") / 2,
-        fit: el.fit ?? "cover",
-        focusX: numberOf(el, "focusX", 0.5),
-        focusY: numberOf(el, "focusY", 0.5),
-        cornerRadius: numberOf(el, "cornerRadius", 0),
-        ...shadow(
-          numberOf(el, "shadow"),
-          Math.max(numberOf(el, "width"), numberOf(el, "height")) / 600,
-        ),
-      },
-    };
-  },
-
-  art: (el, opts) => {
-    if (!el.src) return opts.placeholders ? placeholder(el) : null;
-    return {
-      className: "Image",
-      attrs: {
-        ...placement(el),
-        src: el.src,
-        width: numberOf(el, "width"),
-        height: numberOf(el, "height"),
-        offsetX: numberOf(el, "width") / 2,
-        offsetY: numberOf(el, "height") / 2,
-        fit: "contain",
-        ...shadow(numberOf(el, "shadow"), numberOf(el, "width") / 600),
-      },
-    };
-  },
+  image: (el, opts) =>
+    picture(el, opts, {
+      fit: el.fit ?? "cover",
+      focusX: numberOf(el, "focusX", 0.5),
+      focusY: numberOf(el, "focusY", 0.5),
+      cornerRadius: numberOf(el, "cornerRadius"),
+      ...shadow(
+        numberOf(el, "shadow"),
+        Math.max(numberOf(el, "width"), numberOf(el, "height")) / 600,
+      ),
+    }),
+  art: (el, opts) =>
+    picture(el, opts, {
+      fit: "contain",
+      ...shadow(numberOf(el, "shadow"), numberOf(el, "width") / 600),
+    }),
 
   shape: (el) => {
     const paint = {
@@ -226,11 +213,7 @@ const TYPES: Record<ElementType, (el: Element, opts: DescribeOptions) => Spec | 
     return {
       className: "Rect",
       attrs: {
-        ...placement(el),
-        width: numberOf(el, "width"),
-        height: numberOf(el, "height"),
-        offsetX: numberOf(el, "width") / 2,
-        offsetY: numberOf(el, "height") / 2,
+        ...boxAttrs(el),
         cornerRadius: numberOf(el, "cornerRadius", 0),
         ...paint,
       },

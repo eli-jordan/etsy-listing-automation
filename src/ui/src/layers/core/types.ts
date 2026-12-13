@@ -70,6 +70,7 @@ export interface Context {
     title?: string;
     lead?: string;
     section?: string;
+    design?: string | null;
     designs?: Record<string, string>;
     questions?: Question[];
     samples?: Sample[];

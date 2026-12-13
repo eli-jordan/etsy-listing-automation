@@ -39,7 +39,12 @@ export function paste(layers: Layer[], newId = uid, offset = 48): Layer[] {
       groups.set(n.groupId, groupId);
       n.groupId = groupId;
     }
-    return { ...n, id, x: Number(n.x ?? 0) + offset, y: Number(n.y ?? 0) + offset };
+    return {
+      ...n,
+      id,
+      ...(typeof n.x === "number" ? { x: n.x + offset } : {}),
+      ...(typeof n.y === "number" ? { y: n.y + offset } : {}),
+    };
   });
 }
 export function reorder(

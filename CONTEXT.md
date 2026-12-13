@@ -39,6 +39,17 @@ unreadable (one that will not load), needs repair (a calibration transaction
 stands in the way) or loaded.
 _Avoid_: calibration status, which the rail derives from a loaded config
 
+**Graphic component**:
+A shared layer composition with declared variables and a canvas size. An image
+holds a copy that follows the component and supplies its own variable values.
+Detaching a copy replaces it with grouped elements showing the same values.
+_Avoid_: preset, instance
+
+**Listing field**:
+A named, typed value that a listing's images can reference. A field can itself
+refer to listing data or another field; cycles and missing values are issues.
+_Avoid_: component variable (which belongs to a graphic component)
+
 **Label**:
 Free-form text a seller tags a mockup template with, for finding it, such as
 `shot:flat lay`. The text before a colon is its group. A label exists only while

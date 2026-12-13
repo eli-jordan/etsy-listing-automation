@@ -133,3 +133,8 @@ test("reordering preserves selection order and stops at the stacking boundaries"
   expect(reorder(layers, ["b", "c"], "backward").map((n) => n.id)).toEqual(["b", "c", "a", "d"]);
   expect(reorder(layers, ["d"], "forward").map((n) => n.id)).toEqual(["a", "b", "c", "d"]);
 });
+
+test("pasting keeps bound coordinates as references and offsets literal coordinates", () => {
+  const text = newText({ x: "{listing.raw.x}" }, { x: 0, y: 10 });
+  expect(paste([text], () => "new")).toMatchObject([{ x: "{listing.raw.x}", y: 58 }]);
+});

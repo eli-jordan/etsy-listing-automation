@@ -114,6 +114,7 @@ def test_wheel_ships_built_assets_but_no_npm_project(stale_project_wheel: Path) 
     with zipfile.ZipFile(stale_project_wheel) as archive:
         names = archive.namelist()
     assert f"{WHEEL_ASSETS}/assets/app.js" in names
+    assert "etsy_listings/core/layers/layers-schema.json" in names
     frontend_source = [
         name
         for name in names

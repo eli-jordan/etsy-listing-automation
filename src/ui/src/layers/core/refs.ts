@@ -58,6 +58,7 @@ export const envFor = (
 export const sampleOf = (ctx: Context) =>
   ctx.listing?.samples?.find((s) => s.id === ctx.image?.sample?.id);
 export function designFor(ctx: Context): Value {
+  if (ctx.listing?.design !== undefined) return ctx.listing.design;
   const designs = ctx.listing?.designs ?? {};
   const image = ctx.image;
   if (image?.colour && designs[image.colour]) return designs[image.colour];
