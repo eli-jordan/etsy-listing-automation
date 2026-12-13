@@ -849,6 +849,21 @@ class Workspace:
             return directory / f"{stem}.png"
         return directory / stem / f"{_segment(sample)}.png"
 
+    def layer_render_file(self, listing: str, entry_id: str) -> Path:
+        """Entry ``entry_id``'s layers drawn over its scene: what Etsy gets for that image."""
+        directory = self.renders_dir(listing) / layout.LAYER_RENDERS_DIR
+        return directory / f"{_segment(entry_id)}.png"
+
+    def layer_preview_file(self, listing: str, entry_id: str, layers_hash: str) -> Path:
+        """Content-addressed by the layer work's hash, like :meth:`preview_file`."""
+        directory = self.preview_dir(listing) / layout.LAYER_RENDERS_DIR
+        return directory / f"{_segment(entry_id)}-{_segment(layers_hash)}.png"
+
+    def layer_issues_file(self, key: str) -> Path:
+        return self.cache(*layout.LAYER_ISSUES_DIR.split("/"), f"{_segment(key)}.json")
+
+    font_cache_dir = _at(layout.CACHE_DIR, layout.FONTS_DIR)
+
     def listing_template_caches(self, listing: str, template: str) -> TemplateCaches:
         return TemplateCaches(
             self.renders_dir(listing) / _segment(template),

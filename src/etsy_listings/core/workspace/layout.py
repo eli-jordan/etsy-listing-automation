@@ -180,6 +180,14 @@ by `scene_hash` under `PREVIEWS_DIR/<listing>/<template>/`. Sibling to
 `RENDERS_DIR` rather than nested inside it -- a preview is not yet an applied
 render, and either must be wipeable without the other."""
 SCENES_DIR = "scenes"
+LAYER_RENDERS_DIR = "layers"
+"""An image's layers drawn over its scene: ``RENDERS_DIR/<listing>/layers/<entry id>.png`` and,
+content-addressed like scene previews, ``PREVIEWS_DIR/<listing>/layers/<entry id>-<hash>.png``."""
+LAYER_ISSUES_DIR = "layers/issues"
+"""The layer renderer's answer to ``issues`` per scene, ``<hash>.json`` (``core/layers/issues.py``):
+re-asking costs a Node start, so an unchanged listing validates without one."""
+FONTS_DIR = "fonts"
+"""Font files the layers use, ``<Family-Name>-<weight>.ttf`` (``core/layers/fonts.py``)."""
 """Composed Marigold scenes, one PNG per scene identity, shared by every
 listing and template (``core/preparation/scene_cache.py``). Least recently
 read go first past a byte budget, so nothing here follows a listing."""
