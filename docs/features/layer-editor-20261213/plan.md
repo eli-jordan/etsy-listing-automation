@@ -324,6 +324,28 @@ Exit when:
 - screenshots at 1440 × 900 match screens 02–06 and 10 in layout and content (restyled to the app);
 - shared gates pass.
 
+PR 5a details and deviations, 2026-12-13 (the dialog, canvas and saving; the side panel, layers
+list and adding come in 5b):
+
+- **Store:** `layers/editor/store.ts` keeps whole-document undo/redo stacks (P5) and saves
+  through `WriteLoop`, not `useAutosave`: a 412 stops saving and shows the conflict
+  (**Keep mine** re-saves over the fresh version, **Use theirs** loads it), and edits made while
+  conflicted stay local. A save that creates or deletes the layer file re-reads the listing so a
+  later listing PATCH carries the new `layers:` value.
+- **Canvas:** react-konva 19.2.7 (19.3 needs React 19.3). `SpecNode` draws each described node
+  with the core's `konvaAttrs` and `finish`, and the parity page mounts the scene through it too,
+  so the parity test checks the editor builds the Node renderer's tree. Snapping and in-place
+  text editing are left to 5b. Only V, undo, redo, duplicate and delete work in the dock.
+- **Tiles:** a tile's version carries its entry's sample and the layer file's version in place
+  of the sample signatures; a layered tile asks `scene-preview?entry=…&layers=1`. The amber badge
+  marks an image named by an `Image N:` issue.
+- **Deploy review:** `preview_rendered` names the entries it readies, and a layer render is its
+  own event (`layers: true`); `previews_waiting` lists entry ids, `<id>+layers` for a layered
+  entry. An event stored before 5a names no entries and readies every entry of its scene. The
+  comparison view draws a re-rendered layered entry from
+  `GET /api/listings/{name}/layer-previews/{entry}?hash=` (its `layers_hash`). No browser test:
+  the fixture has no Etsy shop, so the review draws no image tiles; component tests cover it.
+
 ### PR 6 — References and listing fields in the editor
 
 Spec: *References*, *Words* (listing field). Interactions: *References in values*, *The side panel*
