@@ -110,6 +110,7 @@ function ImagePanel() {
           <Issues issues={issues} />
         </div>
       )}
+      <FieldsSection listing={ctx.listing} />
       <Section title="Layers" aside={<span className="count">{nodes.length + 1}</span>}>
         <ul className="layers">
           {layerRows(nodes).map((row) =>
@@ -123,8 +124,6 @@ function ImagePanel() {
         </ul>
         {!nodes.length && <p className="muted small hint">Add a component, a sticker or some text from the toolbar below.</p>}
       </Section>
-      <MockupSection ctx={ctx} />
-      <FieldsSection listing={ctx.listing} />
     </>
   );
 }
@@ -144,63 +143,49 @@ function MockupLayerRow({ image }) {
   );
 }
 
-/** Mockup settings: on a custom listing, which sample (and proof) this mockup prints. It used to
- *  sit under the gallery tile (the real app's SamplePicker); it decides {listing.sample.*}. */
-function MockupSection({ ctx }) {
+/** Mockup settings, for the editor dialog's top bar: the shirt colour, and on a custom listing which
+ *  sample (and proof) this mockup prints. It decides {listing.sample.*}. Template and colour name are
+ *  already in the dialog title. */
+export function MockupBar() {
+  const ctx = ctxOf(useStore((s) => s)); // the whole state: ctxOf builds a new object each call
+  if (!ctx) return null;
   const { listing, image } = ctx;
   const samples = listing.samples ?? [];
-  const custom = listing.kind === "custom";
   const value = image.sample ? `${image.sample.id}:${image.sample.proof}` : "";
   return (
-    <Section title="Mockup settings">
-      <div className="row">
-        <span className="row-label">Template</span>
-        <span className="cap">{image.mockup}</span>
-      </div>
-      <div className="row">
-        <span className="row-label">Shirt colour</span>
-        <span className="mock-colour">
-          <span className="mock-swatch" style={{ background: image.colourHex }} />
-          {image.colourName}
-        </span>
-      </div>
-      {custom ? (
-        <>
-          <div className="row">
-            <span className="row-label">Sample</span>
-            <select
-              className="field"
-              aria-label={`Sample printed on ${image.mockup}`}
-              value={value}
-              onChange={(e) => {
-                const [id, proof] = e.target.value.split(":");
-                setSamplePick(image.key, { id, proof });
-              }}
-            >
-              {!value && (
-                <option value="" disabled>
-                  Choose a sample
-                </option>
-              )}
-              {samples.map((sm) => (
-                <optgroup key={sm.id} label={sm.label}>
-                  {Object.keys(sm.proofs).map((proof, i) => (
-                    <option key={proof} value={`${sm.id}:${proof}`}>
-                      {`${sm.label} · proof ${i + 1}`}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <p className="muted small hint">
-            The shirt prints this sample&apos;s proof, and <code>{"{listing.sample.…}"}</code> reads its answers on this image.
-          </p>
-        </>
+    <div className="mock-bar">
+      <span className="mock-swatch" style={{ background: image.colourHex }} title={`Shirt colour: ${image.colourName}`} />
+      {listing.kind === "custom" ? (
+        <label className="mock-bar__sample" title="The shirt prints this sample's proof, and {listing.sample.…} reads its answers on this image.">
+          <span>Sample</span>
+          <select
+            aria-label={`Sample printed on ${image.mockup}`}
+            value={value}
+            onChange={(e) => {
+              const [id, proof] = e.target.value.split(":");
+              setSamplePick(image.key, { id, proof });
+            }}
+          >
+            {!value && (
+              <option value="" disabled>
+                Choose a sample
+              </option>
+            )}
+            {samples.map((sm) => (
+              <optgroup key={sm.id} label={sm.label}>
+                {Object.keys(sm.proofs).map((proof, i) => (
+                  <option key={proof} value={`${sm.id}:${proof}`}>
+                    {`${sm.label} · proof ${i + 1}`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
       ) : (
-        <p className="muted small hint">A stock listing prints its design. Custom listings choose a sample here.</p>
+        <span className="mock-bar__note">Prints the listing design</span>
       )}
-    </Section>
+    </div>
   );
 }
 
@@ -834,9 +819,11 @@ function imageGroups(kind, ctx) {
   if (kind === "sample-image") return [{ title: "This listing", opts: listing }];
   if (ctx?.listing?.design) listing.push({ src: ctx.listing.design, label: "Listing design" });
   const common = [...COMMON_MEDIA, ...uploads().map((u) => ({ src: u.src, label: u.name }))];
+  const stickers = EMOJI.map((n) => ({ src: emojiSrc(n), label: n.replaceAll("_", " "), sticker: true }));
   return [
     { title: "This listing", opts: listing },
     { title: "Common media", opts: common, upload: true },
+    { title: "Stickers", opts: stickers },
   ];
 }
 
@@ -850,33 +837,44 @@ export async function uploadFile(file) {
 }
 
 function ImagePicker({ kind = "image", value, onPick, ctx, large, opts: only, upload = kind !== "sample-image" }) {
-  const opts = only ?? imageOptions(kind, ctx);
+  const groups = only ? [{ title: null, opts: only, upload }] : imageGroups(kind, ctx).map((g) => ({ ...g, upload: upload && g.upload }));
   const input = useRef(null);
   return (
-    <div className={`pick-grid ${large ? "large" : ""}`}>
-      {opts.map((o) => (
-        <button key={o.src} type="button" className={`pick ${o.src === value ? "on" : ""}`} onClick={() => onPick(o.src)} title={o.label}>
-          <img src={o.src} alt={o.label} loading="lazy" />
-        </button>
-      ))}
-      {upload && (
-        <button type="button" className="pick pick-upload" onClick={() => input.current.click()} title="Upload a picture">
-          <Icon name="upload" size={18} />
-          <span>Upload</span>
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={async (e) => {
-              const file = e.target.files?.[0];
-              if (file) onPick(await uploadFile(file));
-              e.target.value = "";
-            }}
-          />
-        </button>
+    <div className="pick-groups">
+      {groups.map((g, gi) =>
+        g.opts.length || g.upload ? (
+          <div key={gi}>
+            {g.title && groups.length > 1 && <div className="pick-group-title">{g.title}</div>}
+            <div className={`pick-grid ${large ? "large" : ""} ${g.opts[0]?.sticker ? "stickers" : ""}`}>
+              {g.opts.map((o) => (
+                <button key={o.src} type="button" className={`pick ${o.sticker ? "pick-sticker" : ""} ${o.src === value ? "on" : ""}`} onClick={() => onPick(o.src)} title={o.label}>
+                  <img src={o.src} alt={o.label} loading="lazy" />
+                </button>
+              ))}
+              {g.upload && (
+                <button type="button" className="pick pick-upload" onClick={() => input.current.click()} title="Upload a picture">
+                  <Icon name="upload" size={18} />
+                  <span>Upload</span>
+                </button>
+              )}
+            </div>
+          </div>
+        ) : null,
       )}
-      {kind === "sample-image" && !opts.length && <p className="muted small">This listing has no custom samples.</p>}
+      {upload && (
+        <input
+          ref={input}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (file) onPick(await uploadFile(file));
+            e.target.value = "";
+          }}
+        />
+      )}
+      {kind === "sample-image" && !groups.some((g) => g.opts.length) && <p className="muted small">This listing has no custom samples.</p>}
     </div>
   );
 }

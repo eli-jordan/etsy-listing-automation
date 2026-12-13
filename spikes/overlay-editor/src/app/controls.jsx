@@ -2,16 +2,35 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons.jsx";
 
+// Panel sections with a plain-text title open and close from their heading; closed ones are remembered.
+const CLOSED = "overlay-spike:closed-sections";
+const closedSections = new Set(JSON.parse(localStorage.getItem(CLOSED) ?? "[]"));
+
 export function Section({ title, aside, children, className = "" }) {
+  const collapsible = typeof title === "string";
+  const [open, setOpen] = useState(() => !collapsible || !closedSections.has(title));
+  const toggle = () => {
+    if (open) closedSections.add(title);
+    else closedSections.delete(title);
+    localStorage.setItem(CLOSED, JSON.stringify([...closedSections]));
+    setOpen(!open);
+  };
   return (
-    <section className={`section ${className}`}>
+    <section className={`section ${open ? "" : "closed"} ${className}`}>
       {(title || aside) && (
         <div className="section-head">
-          <span>{title}</span>
-          {aside}
+          {collapsible ? (
+            <button type="button" className="section-toggle" aria-expanded={open} onClick={toggle}>
+              <Icon name={open ? "down" : "chevronRight"} size={13} stroke={2} />
+              {title}
+            </button>
+          ) : (
+            <span>{title}</span>
+          )}
+          {open && aside}
         </div>
       )}
-      {children}
+      {open && children}
     </section>
   );
 }

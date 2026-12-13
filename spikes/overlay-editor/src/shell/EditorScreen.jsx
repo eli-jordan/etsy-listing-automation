@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as A from "../app/actions.js";
 import App from "../app/App.jsx";
+import { MockupBar } from "../app/Panel.jsx";
 import { get, setUi, subscribe, useSaveState, useStore } from "../app/store.js";
 import { imageTitle } from "./data.js";
 import { Ico } from "./icons.jsx";
@@ -134,6 +135,7 @@ export function ImageEditor({ route }) {
     <EditorDialog
       label={`Edit ${imageTitle(open.image)}`}
       saving={false}
+      actions={ready && <MockupBar />}
       onClose={close}
       title={
         <>

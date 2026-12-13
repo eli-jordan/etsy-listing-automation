@@ -164,7 +164,7 @@ The image editor is always a dialog (the page form was tried and dropped). Its f
 ### Editor changes inside the frame
 
 - Removed: the listing selector, the Listings | Presets switch, Reset demo and Export PNG.
-- The layer list ends with a locked **Mockup** row. With nothing selected, the panel shows Mockup settings (template, shirt colour, and on custom listings the sample and proof), then the listing Fields. The sample choice changes `{listing.sample.*}` at once. It is stored on the image entry (`image.sample`), so parity sees the same pick.
+- The layer list ends with a locked **Mockup** row. Mockup settings sit in the dialog's top bar: a shirt-colour dot, and on custom listings a Sample select (sample and proof); template and colour name are in the title. With nothing selected, the panel shows Listing fields, then Layers. Every panel section with a plain title opens and closes from its heading, and closed sections are remembered (localStorage). Image values (and the image control) list This listing, Common media and Stickers. The sample choice changes `{listing.sample.*}` at once. It is stored on the image entry (`image.sample`), so parity sees the same pick.
 - Saving is automatic. The top bar shows Saving… during the 400 ms debounce and Saved after the POST to `/api/project`. Component edits copy into the library 500 ms after the last change, outside undo history.
 - **Edit component** on an instance, or its pencil in the Add component library, opens `#/components/<id>?from=<image>`. Preview on defaults to that image, otherwise to the last one used. Back returns to the image with the instance still selected.
 
@@ -181,7 +181,7 @@ The image editor is always a dialog (the page form was tried and dropped). Its f
 
 1. Listings → foo → Images. Hover a tile → Edit opens the editor dialog; the full-screen button fills the window and back; close returns to Images.
 2. In the editor, picking image 2 in the strip updates the URL and the top bar.
-3. Mockup settings → Sample "Tabby · proof 1": the Polaroid shows the kitten, `{listing.sample.answer.name}` reads "Mochi", and Saving… then Saved appear.
+3. Top bar → Sample "Tabby · proof 1": the Polaroid shows the kitten, `{listing.sample.answer.name}` reads "Mochi", and Saving… then Saved appear.
 4. Typing into the Gift line field updates "Shows A gift for Long live Mochi! Woof".
 5. A Polaroid added on capybara image 2 shows the amber "First photo has no value on this listing" warning. After closing, the listing issues banner, the disabled Deploy, the Images tab badge and the tile warning badge all show it.
 6. Graphic components lists the library. Opening Round badge, Preview on → foo · Mustard updates the panel. A rename saves to `cache/project.json`. New component opens `#/components/<new id>`; setting Size to 1500 × 300 turns the canvas 5:1. Delete on an unused card removes it; Delete on Name tag (used on 1 image) leaves its parts as a group on that image.

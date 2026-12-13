@@ -283,3 +283,13 @@ table.rs-listings tbody tr:last-child td { border-bottom: none; }
 .rs-dialog__head h2 { margin: 0; font-family: var(--font-heading); font-weight: 400; font-size: var(--text-lg); }
 .rs-dialog__text { margin: 0; font-size: var(--text-md); line-height: 1.5; color: var(--ink-muted); }
 .rs-dialog__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+
+/* Mockup settings in the image editor's top bar */
+.mock-bar { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-body); font-size: var(--text-sm); }
+.mock-bar .mock-swatch { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: none; }
+.mock-bar__sample { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 600; }
+.mock-bar__sample select {
+  font: inherit; font-weight: 400; color: var(--color-text); padding: 5px 26px 5px 10px; border: 1px solid var(--color-divider); border-radius: var(--radius-sm);
+  background: var(--color-neutral-100); cursor: pointer;
+}
+.mock-bar__note { color: var(--ink-soft); }
