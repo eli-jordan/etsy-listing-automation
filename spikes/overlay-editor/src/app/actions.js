@@ -2,7 +2,16 @@
 import { KIND_DEFAULTS, SIZE, attrsOf, newInstance, uid } from "../core/model.js";
 import { isRef, parse, refsIn, renameRefs, serialize, singleRef } from "../core/refs.js";
 import { detachInstance } from "../core/resolve.js";
-import { commit, ctxOf, get, nodesIn, nodesOf, presetsOf, setUi, toast, undo, usagesOf } from "./store.js";
+import { commit, ctxOf, get, nodesIn, nodesOf, patchDoc, presetsOf, setUi, toast, undo, usagesOf } from "./store.js";
+
+// The app-frame mockup (src/shell) plugs in here: "Edit component" opens the component's own page.
+export const shellHooks = { editComponent: null };
+
+/** "Edit component": the component page in the app frame, else the in-editor preset mode. */
+export function editComponent(presetId) {
+  if (shellHooks.editComponent) return shellHooks.editComponent(presetId);
+  openPreset(presetId);
+}
 
 export const centre = () => {
   const s = get();
@@ -21,7 +30,7 @@ export function addNode(node, { edit = false } = {}) {
 
 export function addPreset(preset, at = null) {
   const s = get();
-  if (s.ui.mode === "preset") return toast("Finish editing this preset first");
+  if (s.ui.mode === "preset") return toast("Finish editing this component first");
   const pos = at ?? { x: SIZE * 0.72, y: SIZE * 0.72 };
   const scale = Math.min(1, (SIZE * 0.32) / Math.max(preset.width, preset.height));
   const node = { ...newInstance(preset, pos, Math.round(scale * 100) / 100), rotation: preset.category === "polaroid" ? -5 : 0 };
@@ -63,7 +72,7 @@ export function paste(offset = 48) {
   const items = clipboard
     .filter((n) => !(inPresetMode && n.type === "instance"))
     .map((n) => ({ ...structuredClone(n), id: uid(n.type === "instance" ? "inst" : n.type), x: n.x + offset, y: n.y + offset }));
-  if (!items.length) return toast("Presets can't go inside a preset");
+  if (!items.length) return toast("Components can't go inside a component");
   commit((doc) => nodesIn(doc).push(...items));
   clipboard = items.map((n) => structuredClone(n));
   setUi({ selection: items.map((n) => n.id), editing: null });
@@ -129,7 +138,7 @@ export function detach(instanceId) {
     list.splice(i, 1, ...parts);
   });
   setUi({ selection: parts.map((p) => p.id) });
-  toast(`Unlinked from ${preset.name}. Its parts are now free to edit.`, { label: "Undo", run: undo });
+  toast(`Detached from ${preset.name}. Its parts are now free to edit.`, { label: "Undo", run: undo });
 }
 
 /** Turn plain selected elements into a new preset, put a linked instance in their place, and open it. */
@@ -138,7 +147,7 @@ export function saveAsPreset(name, bbox) {
   const set = new Set(s.ui.selection);
   const picked = nodesOf(s).filter((n) => set.has(n.id));
   if (!picked.length) return;
-  if (picked.some((n) => n.type === "instance")) return toast("Unlink presets in the selection first (Edit freely)");
+  if (picked.some((n) => n.type === "instance")) return toast("Detach components in the selection first");
   const pad = 8;
   const x0 = bbox.x - pad;
   const y0 = bbox.y - pad;
@@ -161,7 +170,7 @@ export function saveAsPreset(name, bbox) {
     list.splice(0, list.length, ...rest);
   });
   setUi({ selection: [instance.id] });
-  openPreset(preset.id);
+  editComponent(preset.id);
   toast(`Saved "${preset.name}". Add variables, then bind any setting to one with { }.`);
 }
 
@@ -208,6 +217,25 @@ export function closePreset(save) {
   const back = s.ui.returnTo ?? {};
   setUi({ mode: "image", selection: back.selection ?? [], editing: null, previewKey: null, ...("imageKey" in back ? { imageKey: back.imageKey, listing: back.listing } : {}) });
   if (save && draft) toast(count ? `Saved ${draft.name}. Updated ${count} linked image${count === 1 ? "" : "s"}.` : `Saved ${draft.name}.`);
+}
+
+/** Auto-save for the component page: copy the open draft into the presets, outside the undo
+ *  history, so linked images follow at once. Renamed variables carry their values over. */
+export function syncDraft() {
+  if (!draftChanged()) return false;
+  patchDoc((doc) => {
+    for (const [from, to] of doc.draft.renames ?? [])
+      for (const img of Object.values(doc.images))
+        for (const n of img.elements)
+          if (n.type === "instance" && n.preset === doc.draft.id && Object.hasOwn(n.values ?? {}, from)) {
+            n.values[to] = n.values[from];
+            delete n.values[from];
+          }
+    delete doc.draft.renames;
+    const i = doc.presets.findIndex((p) => p.id === doc.draft.id);
+    doc.presets[i] = structuredClone(doc.draft);
+  });
+  return true;
 }
 
 export function draftCommit(fn, merge = null) {
@@ -437,6 +465,17 @@ export function switchPreset(id) {
     setUi({ view: "presets" });
     openPreset(id);
   });
+}
+
+/** A new empty component, without opening it (the component page opens it by its route). */
+export function createComponent() {
+  const s = get();
+  const taken = new Set(s.doc.presets.map((p) => p.name));
+  let name = "New component";
+  for (let n = 2; taken.has(name); n++) name = `New component ${n}`;
+  const preset = { id: uid("preset"), name, category: "custom", width: 800, height: 600, elements: [], variables: [] };
+  commit((doc) => doc.presets.push(preset));
+  return preset.id;
 }
 
 export function newPreset() {

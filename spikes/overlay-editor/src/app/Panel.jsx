@@ -12,8 +12,8 @@ import { Button, ColourField, IconButton, Menu, MenuItem, NumberField, Section, 
 import FontPicker from "./FontPicker.jsx";
 import { Icon } from "./icons.jsx";
 import { RefButton, RefChip, RefInput } from "./RefInput.jsx";
-import { commit, ctxOf, fieldsOf, get, inPreset, nodesOf, presetsOf, resetAll, setUi, toast, usagesOf, useStore } from "./store.js";
-import { exportPng, imageScene, presetScene, useThumb } from "./thumbs.js";
+import { commit, ctxOf, fieldsOf, get, inPreset, nodesOf, presetsOf, setSamplePick, setUi, toast, usagesOf, useStore } from "./store.js";
+import { presetScene, useThumb } from "./thumbs.js";
 
 const EMOJI = "artist_palette balloon bone butterfly camera cat_face check_mark_button cherry_blossom christmas_tree crown dog dog_face fire four_leaf_clover glowing_star guitar hibiscus hundred_points musical_notes party_popper paw_prints raccoon rainbow red_heart ribbon rocket rose sparkles sparkling_heart star sun sunflower teddy_bear wrapped_gift".split(" ");
 const emojiSrc = (n) => `stickers/fluent/${n}.svg`;
@@ -101,7 +101,6 @@ function ImagePanel() {
   const ctx = ctxOf(s);
   const nodes = nodesOf(s);
   const presets = presetsOf(s);
-  const [busy, setBusy] = useState(false);
   if (!ctx) return null;
   const label = `${ctx.image.mockup} · ${ctx.image.colourName}`;
   const issues = issuesFor(nodes, presets, ctx);
@@ -113,49 +112,98 @@ function ImagePanel() {
           <Issues issues={issues} />
         </div>
       )}
-      <Section title="On this image" aside={<span className="count">{nodes.length || ""}</span>}>
-        {nodes.length ? (
-          <ul className="layers">
-            {[...nodes].reverse().map((n) => (
-              <LayerRow key={n.id} node={n} presets={presets} />
-            ))}
-          </ul>
-        ) : (
-          <div className="empty">
-            <Icon name="sparkle" size={20} />
-            <p>Nothing on this image yet.</p>
-            <p className="muted">Add a Polaroid, a sticker or some text from the toolbar below.</p>
-          </div>
-        )}
+      <Section title="Layers" aside={<span className="count">{nodes.length + 1}</span>}>
+        <ul className="layers">
+          {[...nodes].reverse().map((n) => (
+            <LayerRow key={n.id} node={n} presets={presets} />
+          ))}
+          <MockupLayerRow image={ctx.image} />
+        </ul>
+        {!nodes.length && <p className="muted small hint">Add a Polaroid, a sticker or some text from the toolbar below.</p>}
       </Section>
+      <MockupSection ctx={ctx} />
       <FieldsSection listing={ctx.listing} />
-      <div className="panel-foot">
-        <span data-tip={issues.length ? "Fill in the missing values first" : undefined}>
-          <Button
-            icon="download"
-            disabled={busy || issues.length > 0}
-            onClick={async () => {
-              setBusy(true);
-              await exportPng(imageScene(nodes, presets, ctx), `${ctx.image.entryId}.png`).finally(() => setBusy(false));
-            }}
-          >
-            {busy ? "Rendering…" : "Export PNG"}
-          </Button>
-        </span>
-        <Button kind="ghost" onClick={() => confirmReset()} title="Forget all changes and start from the seeded presets">
-          Reset demo
-        </Button>
-      </div>
     </>
   );
 }
 
-function confirmReset() {
-  toast("This clears every change in this prototype.", { label: "Reset", run: resetAll });
+/** The mockup photo: always the bottom layer, locked. Nothing selected means it is. */
+function MockupLayerRow({ image }) {
+  return (
+    <li>
+      <button type="button" className="layer layer-mockup on" onClick={() => A.select([])} aria-current="true">
+        <span className="layer-mockup-thumb">
+          <img src={image.src} alt="" />
+        </span>
+        <span className="layer-name">Mockup · {image.mockup}</span>
+        <Icon name="lock" size={14} />
+      </button>
+    </li>
+  );
+}
+
+/** Mockup settings: on a custom listing, which sample (and proof) this mockup prints. It used to
+ *  sit under the gallery tile (the real app's SamplePicker); it decides {listing.sample.*}. */
+function MockupSection({ ctx }) {
+  const { listing, image } = ctx;
+  const samples = listing.samples ?? [];
+  const custom = listing.kind === "custom";
+  const value = image.sample ? `${image.sample.id}:${image.sample.proof}` : "";
+  return (
+    <Section title="Mockup settings">
+      <div className="row">
+        <span className="row-label">Template</span>
+        <span className="cap">{image.mockup}</span>
+      </div>
+      <div className="row">
+        <span className="row-label">Shirt colour</span>
+        <span className="mock-colour">
+          <span className="mock-swatch" style={{ background: image.colourHex }} />
+          {image.colourName}
+        </span>
+      </div>
+      {custom ? (
+        <>
+          <div className="row">
+            <span className="row-label">Sample</span>
+            <select
+              className="field"
+              aria-label={`Sample printed on ${image.mockup}`}
+              value={value}
+              onChange={(e) => {
+                const [id, proof] = e.target.value.split(":");
+                setSamplePick(image.key, { id, proof });
+              }}
+            >
+              {!value && (
+                <option value="" disabled>
+                  Choose a sample
+                </option>
+              )}
+              {samples.map((sm) => (
+                <optgroup key={sm.id} label={sm.label}>
+                  {Object.keys(sm.proofs).map((proof, i) => (
+                    <option key={proof} value={`${sm.id}:${proof}`}>
+                      {`${sm.label} · proof ${i + 1}`}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <p className="muted small hint">
+            The shirt prints this sample&apos;s proof, and <code>{"{listing.sample.…}"}</code> reads its answers on this image.
+          </p>
+        </>
+      ) : (
+        <p className="muted small hint">A stock listing prints its design. Custom listings choose a sample here.</p>
+      )}
+    </Section>
+  );
 }
 
 function layerName(n, presets) {
-  if (n.type === "instance") return presets.find((p) => p.id === n.preset)?.name ?? "Missing preset";
+  if (n.type === "instance") return presets.find((p) => p.id === n.preset)?.name ?? "Missing component";
   if (n.type === "text") return n.text?.trim() || "Empty text";
   if (n.type === "art") return isRef(n.src) ? "Sticker" : (n.src ?? "").split("/").pop().replace(".svg", "").replaceAll("_", " ");
   if (n.type === "shape") return SHAPES.find((x) => x.value === n.shape)?.label ?? "Shape";
@@ -352,20 +400,20 @@ function MultiPanel({ nodes, preset }) {
     <>
       <Header title={`${nodes.length} selected`} onClose={deselect} />
       {!preset && (
-        <Section title="Make a preset">
-          <p className="muted small">Save these as a preset you can add to any image. You'll choose what changes per listing next.</p>
+        <Section title="New component">
+          <p className="muted small">Save these as a graphic component you can add to any image. You'll choose what changes per listing next.</p>
           {hasInstance ? (
-            <p className="note">The selection includes a linked preset. Unlink it with Edit freely first.</p>
+            <p className="note">The selection includes a linked component. Detach it first.</p>
           ) : naming ? (
             <div className="inline-form">
-              <TextField value={name} onChange={setName} placeholder="Preset name" autoFocus />
+              <TextField value={name} onChange={setName} placeholder="Component name" autoFocus />
               <Button kind="primary" onClick={() => A.saveAsPreset(name.trim(), canvasApi.selectionBox())}>
                 Save
               </Button>
             </div>
           ) : (
             <Button kind="primary" icon="preset" onClick={() => setNaming(true)}>
-              Save as preset
+              New component
             </Button>
           )}
         </Section>
@@ -397,7 +445,7 @@ function InstancePanel({ node }) {
   const preset = presets.find((p) => p.id === node.preset);
   const ctx = ctxOf(s);
   const [confirm, setConfirm] = useState(false);
-  if (!preset) return <Header title="Missing preset" onClose={deselect} />;
+  if (!preset) return <Header title="Missing component" onClose={deselect} />;
   const uses = usagesOf(s.doc, preset.id).length;
   return (
     <>
@@ -408,30 +456,30 @@ function InstancePanel({ node }) {
             <Icon name="link" size={13} /> Linked
           </span>
         }
-        sub={`Follows its preset · on ${uses} image${uses === 1 ? "" : "s"}`}
+        sub={`Follows its component · on ${uses} image${uses === 1 ? "" : "s"}`}
         onClose={deselect}
       />
       <Section title="Values">
         {preset.variables.length ? (
           preset.variables.map((v) => <InstanceValue key={v.name} variable={v} preset={preset} node={node} ctx={ctx} />)
         ) : (
-          <p className="muted small">This preset has no variables. Edit the preset to choose what can change per image.</p>
+          <p className="muted small">This component has no variables. Edit the component to choose what can change per image.</p>
         )}
         {preset.variables.length > 0 && <p className="muted small hint">To share a value across images, point it at a listing field.</p>}
       </Section>
-      <Section title="Preset">
+      <Section title="Component">
         <div className="stack">
-          <Button icon="edit" onClick={() => A.openPreset(preset.id)}>
-            Edit preset
+          <Button icon="edit" onClick={() => A.editComponent(preset.id)}>
+            Edit component
           </Button>
           {confirm ? (
             <div className="confirm">
               <p>
-                Unlink this copy so you can move and restyle its parts? It stops following changes to <b>{preset.name}</b>.
+                Detach this copy so you can move and restyle its parts? It stops following changes to <b>{preset.name}</b>.
               </p>
               <div className="btn-row">
                 <Button kind="danger" icon="unlink" onClick={() => A.detach(node.id)}>
-                  Unlink and edit
+                  Detach
                 </Button>
                 <Button kind="ghost" onClick={() => setConfirm(false)}>
                   Cancel
@@ -440,7 +488,7 @@ function InstancePanel({ node }) {
             </div>
           ) : (
             <Button kind="ghost" icon="unlink" onClick={() => setConfirm(true)}>
-              Edit freely…
+              Detach…
             </Button>
           )}
         </div>
@@ -462,7 +510,7 @@ function InstanceValue({ variable: v, preset, node, ctx }) {
         </span>
         <span className="inst-value-label">{v.label}</span>
         {own ? (
-          <button type="button" className="link" onClick={() => A.setVariable(node.id, v.name, undefined, false)} title="Go back to the preset's default">
+          <button type="button" className="link" onClick={() => A.setVariable(node.id, v.name, undefined, false)} title="Go back to the component's default">
             <Icon name="reset" size={12} /> Default
           </button>
         ) : (
@@ -633,7 +681,7 @@ function PresetPanel({ draft }) {
   const ctx = ctxOf(get());
   return (
     <>
-      <Header title="Preset" sub={ctx ? `Previewing with ${ctx.listing.label} · ${ctx.image.colourName}` : "Changes here apply to every linked image when you save."} />
+      <Header title="Component" sub={ctx ? `Previewing with ${ctx.listing.label} · ${ctx.image.colourName}` : "Changes here apply to every linked image."} />
       <Section title="Name">
         <TextField value={draft.name} onChange={(t) => A.renamePreset(t)} />
       </Section>
@@ -809,7 +857,7 @@ function StickerLibrary() {
   const preset = inPreset(s);
   return (
     <>
-      <Header title="Stickers" sub={preset ? "Emoji art for this preset." : "Stickers with text are presets: fill them in per image."} onClose={backToSelect} />
+      <Header title="Stickers" sub={preset ? "Emoji art for this component." : "Stickers with text are graphic components: fill them in per image."} onClose={backToSelect} />
       {!preset && (
         <Section title="With text">
           <PresetGrid presets={s.doc.presets.filter((p) => p.category === "sticker")} />
@@ -834,14 +882,14 @@ function PresetLibrary({ category }) {
   return (
     <>
       <Header
-        title={category === "polaroid" ? "Polaroid" : "Presets"}
-        sub={category === "polaroid" ? "A photo card that fills from the listing's sample." : "Add one to this image. Each stays linked to its preset."}
+        title={category === "polaroid" ? "Polaroid" : "Add component"}
+        sub={category === "polaroid" ? "A photo card that fills from the listing's sample." : "Add one to this image. Each stays linked to its component."}
         onClose={backToSelect}
       />
       <Section>
         <PresetGrid presets={list} showEdit />
       </Section>
-      {!category && <p className="muted small pad">To make your own, select things on the image and choose Save as preset.</p>}
+      {!category && <p className="muted small pad">To make your own, select things on the image and choose New component, or open Graphic components.</p>}
     </>
   );
 }
@@ -871,7 +919,7 @@ function PresetCard({ preset, showEdit }) {
           {uses ? ` · on ${uses}` : ""}
         </span>
       </button>
-      {showEdit && <IconButton icon="edit" label="Edit preset" size={15} className="preset-edit" onClick={() => A.openPreset(preset.id)} />}
+      {showEdit && <IconButton icon="edit" label="Edit component" size={15} className="preset-edit" onClick={() => A.editComponent(preset.id)} />}
     </div>
   );
 }

@@ -130,6 +130,7 @@ const P = {
     </>
   ),
   layers: <path d="M12 4l8 4-8 4-8-4 8-4zm-8 8l8 4 8-4" />,
+  lock: <path d="M7 11V8a5 5 0 0110 0v3M5.5 11h13v9h-13z" />,
   alignLeft: <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />,
   alignCenter: <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />,
   alignRight: <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />,

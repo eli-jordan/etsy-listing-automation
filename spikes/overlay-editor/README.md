@@ -132,17 +132,63 @@ The older format (before references) goes straight to version 3:
 
 The Polaroid, name tag, round badge, ribbon, speech bubble and Mascot caption images keep their look.
 
+## App-frame mockup (desktop only)
+
+`npm run dev` now opens the editor inside a mock of the real app, so we can judge how it would fit. The shell copies the look of `src/ui/src` (Organic tokens, Caprasimo and Figtree, the sidebar, page heads, line tabs, IssuesBanner, WideDialog). All of its CSS is prefixed `rs-` in `src/shell/shell.css`. The editor core and both renderers are unchanged.
+
+In the UI, "presets" are now **Graphic components**: Add component (L), Edit component, Detach, New component. The code still says preset.
+
+### Screens and where they would live in the real app
+
+| Mockup screen | Route | Real-app counterpart |
+| --- | --- | --- |
+| Sidebar | all shell pages | `ShellSidebar` / `AppShell`, with a new "Graphic components" entry after Listing and Mockup Templates. Dashboard, Orders, Batches, both template pages and Admin open placeholders. |
+| Listings list | `#/listings` | `ListingsPage` (a simplified table) |
+| Listing page | `#/listings/<name>/<tab>` | `ListingEditorPage`: `PageHead` crumbs, status tags, `SaveState`, a Deploy button and line `Tabs`. Images works; Variants, Pricing and Details are stubs. |
+| Listing issues | top of the listing page | `IssuesBanner`: "N to fix before deploying", a "Prevents deploying" pill and a link to the image. Deploy is disabled while any image has issues. |
+| Images tab | `#/listings/<name>/images` | `ImagesTab`: a simplified `MediaLocator`, `PreviewPane` and `MediaReel`. Each thumbnail is drawn by the shared renderer with its overlays. Badges show the layer count, plus an amber one for issues. Hovering shows Edit, which replaces `SamplePicker`, and the preview pane has its own Edit image button. |
+| Image editor, Page form | `#/listings/<name>/images/<entryId>` | A new full-screen route with a top bar: back arrow, listing and image name, Saved/Saving…. Browser back returns to the Images tab. Switching image in the strip replaces the URL. |
+| Image editor, Dialog form | same route, over the listing page | `WideDialog` holding the same editor, with a close X. |
+| Graphic components | `#/components` | New page modelled on `ListingTemplatesPage`: a card grid with thumbnails, the number of variables, "Used on N images" and New component. |
+| Component editor | `#/components/<id>?from=<image>` | New full-screen route. The top bar has back, the name, Saved, and "Preview on: listing · image ▾". |
+
+The floating **Mockup: Page | Dialog** switch at the bottom right flips the image editor between its two forms. The choice is kept in `localStorage["overlay-shell:editor-form"]`.
+
+### Editor changes inside the frame
+
+- Removed: the listing selector, the Listings | Presets switch, Reset demo and Export PNG.
+- The layer list ends with a locked **Mockup** row. With nothing selected, the panel shows Mockup settings (template, shirt colour, and on custom listings the sample and proof), then the listing Fields. The sample choice changes `{listing.sample.*}` at once. It is stored on the image entry (`image.sample`), so parity sees the same pick.
+- Saving is automatic. The top bar shows Saving… during the 400 ms debounce and Saved after the POST to `/api/project`. Component edits copy into the library 500 ms after the last change, outside undo history.
+- **Edit component** on an instance, or its pencil in the Add component library, opens `#/components/<id>?from=<image>`. Preview on defaults to that image, otherwise to the last one used. Back returns to the image with the instance still selected.
+
+### Faked or decided here
+
+- `foo` gets a second sample, "Tabby", made up in `src/main.jsx`. Its photo (`public/mock/s2-photo.jpg`) is a kitten from a simulator order. Its proof (`public/mock/s2-v1.png`) is a 1024px copy of the Pug proof. Picking Tabby changes the Polaroid photo and the name text, but not the shirt. Mockup photos are static JPEGs, and the real app would re-render the mockup.
+- The Draft and Custom tags, the Deploy button and the locator are visual only. Adding or removing media, reordering, and deploying do nothing.
+- Placement of the sidebar entry, the full-screen routes, the dialog size and the "Preview on" default order are my calls, open for review.
+- The component editor has no Delete. New component starts as an empty 800×600 component named "New component".
+
+### Flows checked (T3 preview, 1440×900, 2026-12-13)
+
+1. Listings → foo → Images. Hover a tile → Edit opens the Page form; back returns to Images. The same from capybara in the Dialog form.
+2. In the editor, picking image 2 in the strip updates the URL and the top bar.
+3. Mockup settings → Sample "Tabby · proof 1": the Polaroid shows the kitten, `{listing.sample.answer.name}` reads "Mochi", and Saving… then Saved appear.
+4. Typing into the Gift line field updates "Shows A gift for Long live Mochi! Woof".
+5. A Polaroid added on capybara image 2 shows the amber "First photo has no value on this listing" warning. After closing, the listing issues banner, the disabled Deploy, the Images tab badge and the tile warning badge all show it.
+6. Graphic components lists the library. Opening Round badge, Preview on → foo · Mustard updates the panel. A rename saves to `cache/project.json`. New component opens `#/components/<new id>`.
+7. On foo image 3, selecting the Round badge instance → Edit component opens it previewing that image. Back returns to the image. L opens the Add component library.
+
 ## Code map
 
 - `src/core/refs.js` handles the reference syntax, labels, scopes, the catalogue that pickers list, and evaluation with issues (missing, cycle, scope, unknown).
 - `src/core/model.js` defines the element kinds, the `ATTRS` schema, the variable kinds and the shapes.
 - `src/core/resolve.js` resolves presets, variables and references into concrete elements, before `describe`. Both renderers share it.
 - `src/core/migrate.js` upgrades v3 documents to v2.
+- `src/shell/*` is the app-frame mockup: `Root.jsx` (routes, sidebar, form switch), `router.js` (hash routes), `ListingPage.jsx`, `EditorScreen.jsx`, `ComponentsPage.jsx`, `data.js` and `shell.css`.
 - `src/app/RefInput.jsx` holds the chip input, the `{}` picker, chips and hover tips.
 - `src/app/*` is the rest of the editor:
   - a bounded artboard: the picture is fitted between the floating panels, zoom runs from fit to 800 %, and panning stops at its edges;
-  - a "Listings | Presets" switch at the top left;
-  - a bottom dock with single-key shortcuts: V select, H hand, T text, I image, S sticker, R shape, P Polaroid, L presets;
+  - a bottom dock with single-key shortcuts: V select, H hand, T text, I image, S sticker, R shape, P Polaroid, L Add component;
   - one contextual panel at the top right;
   - undo, copy and paste, transform handles, and in-place text editing.
 - `server/fonts-cache.mjs` is the Vite middleware that fetches the Google Fonts catalogue and caches the TTFs.
@@ -167,4 +213,4 @@ Earlier checks still apply: the Text tool, copy and paste, Save as preset, the P
 
 - Drag, rotate and resize handles, marquee selection, and drag-to-size shapes: the driver cannot do real pointer drags.
 - Uploading a file.
-- Exporting to PNG, which downloads a file.
+- Exporting to PNG: the button is gone from the framed mockup (`exportPng` remains in the code).

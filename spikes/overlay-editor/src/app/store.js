@@ -30,6 +30,7 @@ const readJson = (k) => {
 /** `saved` is cache/project.json. The newest copy wins: this browser's, then the old-model copy
  *  (converted), then the project file, then the seeds. */
 export function init(listings, saved = null) {
+  listings = withPicks(listings, readJson(`${STORAGE}:picks`) ?? {});
   const found = readJson(STORAGE) ?? readJson(OLD_STORAGE) ?? (saved?.presets ? saved : null);
   const doc = found ? migrateDoc(found, listings) : seedDoc();
   doc.fields ??= {};
@@ -73,6 +74,46 @@ export function setUi(patch) {
   emit();
 }
 
+/** A document change outside the undo history (the component page's auto-save). */
+export function patchDoc(fn) {
+  const doc = structuredClone(state.doc);
+  fn(doc);
+  state = { ...state, doc };
+  emit();
+  persist();
+}
+
+// ---- the sample a custom listing's mockup prints (the real app's SamplePicker) ----------------
+// Kept on the listing's gallery entry, like listing.yaml's media[].sample, so the saved project
+// (and the Node renderer) see the same choice.
+function withPicks(listings, picks) {
+  return listings.map((l) => ({ ...l, images: l.images.map((i) => (picks[i.key] ? { ...i, sample: picks[i.key] } : i)) }));
+}
+export function setSamplePick(key, choice) {
+  const picks = { ...(readJson(`${STORAGE}:picks`) ?? {}), [key]: choice };
+  localStorage.setItem(`${STORAGE}:picks`, JSON.stringify(picks));
+  state = { ...state, listings: withPicks(state.listings, { [key]: choice }) };
+  emit();
+  persist();
+}
+
+// ---- save state, for the app frame's "Saved" indicator -----------------------------------------
+let saveState = { kind: "saved", at: Date.now() };
+const saveListeners = new Set();
+function setSave(next) {
+  saveState = next;
+  saveListeners.forEach((l) => l());
+}
+export function useSaveState() {
+  return useSyncExternalStore(
+    (fn) => {
+      saveListeners.add(fn);
+      return () => saveListeners.delete(fn);
+    },
+    () => saveState,
+  );
+}
+
 /** A document change, undoable. Changes with the same `merge` key within a second fold into one step. */
 export function commit(fn, merge = null) {
   const doc = structuredClone(state.doc);
@@ -112,12 +153,22 @@ export function redo() {
 }
 
 let timer = null;
+let lastSaved = null;
 function persist() {
+  const { version, presets, images, fields } = state.doc;
+  const body = JSON.stringify({ version, presets, images, fields, listings: state.listings });
+  // Opening or closing a preset changes only the draft, which isn't saved: nothing to show.
+  if (body === lastSaved) return;
+  lastSaved = body;
   clearTimeout(timer);
+  if (saveState.kind !== "saving") setSave({ kind: "saving" });
   timer = setTimeout(() => {
-    const { version, presets, images, fields } = state.doc;
+    timer = null;
     localStorage.setItem(STORAGE, JSON.stringify({ version, presets, images, fields }));
-    fetch("/api/project", { method: "POST", body: JSON.stringify({ version, presets, images, fields, listings: state.listings }) }).catch(() => {});
+    fetch("/api/project", { method: "POST", body: lastSaved })
+      .catch(() => {})
+      // Held a moment so "Saving…" is readable after a quick change.
+      .then(() => setTimeout(() => timer === null && setSave({ kind: "saved", at: Date.now() }), 350));
   }, 400);
 }
 
