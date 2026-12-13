@@ -243,3 +243,18 @@ def test_an_old_bundle_a_running_worker_holds_is_left_for_later(
 
     assert second.script.is_file()
     assert first.script.is_file()
+
+
+def test_identity_names_the_bundle_and_packages_without_installing(tmp_path: Path) -> None:
+    """What the render stage hashes as the renderer version (technical design, *Render
+    stage*): known before Node starts, so an unchanged layered listing plans without it."""
+    archive = tmp_path / NODE_ASSETS[WINDOWS].name
+    runtime = _runtime(tmp_path, windows_archive(archive), FakeDownload(archive))
+    first = runtime.identity()
+
+    assert not (tmp_path / "home").exists()
+    runtime.sources.script.write_bytes(b"// a newer bundle\n")
+    second = runtime.identity()
+    runtime.sources.lockfile.write_bytes(b'{"lockfileVersion": 4}\n')
+
+    assert len({first, second, runtime.identity()}) == 3

@@ -32,6 +32,25 @@ test("issues evaluates references without drawing", async () => {
   ]);
 });
 
+test("issues also answers the pictures and fonts the scene needs and its resolved values", async () => {
+  const text = {
+    ...newText({ text: "Hi {listing.name}", fontFamily: "Pacifico" }, { x: 0, y: 0 }),
+    id: "t",
+  };
+  const image = { id: "p", type: "image", src: "{listing.design}", x: 1, y: 1 };
+  const context = { listing: { name: "demo", design: "designs/a.png", title: "unused" } };
+  const answer = await ask({ op: "issues", layers: [text, image], components: [], context });
+  expect(answer.needs).toEqual({
+    srcs: ["designs/a.png"],
+    fonts: [{ family: "Pacifico", weight: 400 }],
+  });
+  expect(answer.resolved).toEqual([
+    expect.objectContaining({ id: "t", text: "Hi demo" }),
+    expect.objectContaining({ id: "p", src: "designs/a.png" }),
+  ]);
+  expect(JSON.stringify(answer.resolved)).not.toContain("unused");
+});
+
 test("a malformed line, an unknown op and a failed draw are answers, not crashes", async () => {
   expect(await handle("{not json", backend())).toEqual({
     ok: false,

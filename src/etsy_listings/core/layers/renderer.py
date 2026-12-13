@@ -15,7 +15,8 @@ import subprocess
 import threading
 import uuid
 from collections import deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Self
@@ -74,8 +75,49 @@ class RenderResult:
     """The drawn Konva tree, when asked for (the parity test)."""
 
 
+@dataclass(frozen=True)
+class Inspection:
+    """The worker's ``issues`` answer: what a scene needs drawn and the values it draws."""
+
+    issues: list[dict[str, Any]]
+    srcs: tuple[str, ...] = ()
+    """Every picture value the resolved layers draw."""
+    fonts: tuple[tuple[str, int], ...] = ()
+    """Every ``(family, weight)`` the resolved texts use."""
+    resolved: list[dict[str, Any]] = field(default_factory=list)
+    """The resolved nodes: only the values references actually read, so the render stage
+    hashes what is shown and nothing else."""
+
+    @classmethod
+    def of(cls, answer: Mapping[str, Any]) -> Inspection:
+        needs = answer.get("needs") or {}
+        return cls(
+            issues=list(answer.get("issues", [])),
+            srcs=tuple(needs.get("srcs", [])),
+            fonts=tuple((f["family"], int(f["weight"])) for f in needs.get("fonts", [])),
+            resolved=list(answer.get("resolved", [])),
+        )
+
+    def document(self) -> dict[str, Any]:
+        return {
+            "issues": self.issues,
+            "needs": {
+                "srcs": list(self.srcs),
+                "fonts": [{"family": family, "weight": weight} for family, weight in self.fonts],
+            },
+            "resolved": self.resolved,
+        }
+
+
 def _installed_command() -> Sequence[str]:
     return LayerRuntime().ensure().command()
+
+
+def _installed_identity() -> str:
+    try:
+        return LayerRuntime().identity()
+    except LayerRuntimeError as exc:
+        raise LayerRenderError(str(exc)) from exc
 
 
 class _Worker:
@@ -143,8 +185,16 @@ class _Worker:
 class LayerRenderer:
     """Renders layer scenes through one warm worker, started on first use."""
 
-    def __init__(self, command: Command | None = None, *, timeout: float = RENDER_TIMEOUT) -> None:
+    def __init__(
+        self,
+        command: Command | None = None,
+        *,
+        timeout: float = RENDER_TIMEOUT,
+        identity: Callable[[], str] | None = None,
+    ) -> None:
         self._command = command or _installed_command
+        self.identity = identity or _installed_identity
+        """The renderer's version for hashes, known without starting the worker."""
         self.timeout = timeout
         self._worker: _Worker | None = None
         self._lock = threading.Lock()
@@ -185,8 +235,10 @@ class LayerRenderer:
         return RenderResult(issues=answer.get("issues", []), tree=answer.get("tree"))
 
     def issues(self, scene: LayerScene) -> list[dict[str, Any]]:
-        issues: list[dict[str, Any]] = self._call({"op": "issues", **scene.request()})["issues"]
-        return issues
+        return self.inspect(scene).issues
+
+    def inspect(self, scene: LayerScene) -> Inspection:
+        return Inspection.of(self._call({"op": "issues", **scene.request()}))
 
     def version(self) -> dict[str, str]:
         answer = self._call({"op": "version"})
@@ -243,3 +295,31 @@ class LayerRenderer:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+
+_shared: LayerRenderer | None = None
+_shared_lock = threading.Lock()
+
+
+def shared_renderer() -> LayerRenderer:
+    """The process's one renderer, used by validation and the render stage alike. Making it
+    starts nothing: its worker starts at the first scene that needs drawing or inspecting, so
+    a listing without layers never starts Node."""
+    global _shared  # noqa: PLW0603 -- one warm worker per process
+    with _shared_lock:
+        if _shared is None:
+            _shared = LayerRenderer()
+        return _shared
+
+
+@contextmanager
+def using_renderer(renderer: LayerRenderer) -> Iterator[LayerRenderer]:
+    """Makes ``renderer`` the shared one for a block: tests give a fake worker (P6)."""
+    global _shared  # noqa: PLW0603 -- swapped back on exit
+    with _shared_lock:
+        before, _shared = _shared, renderer
+    try:
+        yield renderer
+    finally:
+        with _shared_lock:
+            _shared = before

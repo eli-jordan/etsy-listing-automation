@@ -6,7 +6,8 @@ protocol, so the worker client is tested without Node.
 ``answers.json`` maps each op to a list of answers, used in turn across restarts (the calls so
 far are counted in ``<answers.json>.calls``); the last answer repeats. An answer may instead be
 ``{"crash": "<stderr text>"}`` (exit at once) or ``{"hang": true}`` (never answer). A render
-answer with ``fill`` writes that RGBA colour over the requested size to the request's ``out``.
+answer with ``fill`` writes that RGBA colour over the requested size to the request's ``out``;
+an ``issues`` answer with ``echo`` answers the request's layers as its ``resolved`` nodes.
 """
 
 from __future__ import annotations
@@ -44,6 +45,9 @@ def main(answers: Path) -> None:
             sys.exit(3)
         if answer.get("hang"):
             time.sleep(3600)
+        if answer.get("echo"):
+            answer = {**answer, "resolved": request["layers"]}
+            del answer["echo"]
         if "fill" in answer:
             size = request["size"]
             pixel = bytes(answer.pop("fill"))

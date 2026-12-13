@@ -16,6 +16,8 @@ from etsy_listings.core.layers.renderer import (
     LayerRenderError,
     LayerScene,
     RenderJob,
+    shared_renderer,
+    using_renderer,
 )
 
 from tests.support import fake_layer_worker
@@ -168,3 +170,36 @@ def test_the_request_carries_the_protocol_fields(tmp_path: Path) -> None:
     assert sent["fonts"] == [font]
     assert sent["tree"] is True
     assert Path(sent["out"]).parent == tmp_path
+
+
+def test_inspect_answers_issues_needs_and_resolved_values(tmp_path: Path) -> None:
+    needs = {"srcs": ["designs/a.png"], "fonts": [{"family": "Pacifico", "weight": 700}]}
+    resolved = [{"id": "t", "type": "text", "text": "Hi"}]
+    answers = {"issues": [{"ok": True, "issues": [ISSUE], "needs": needs, "resolved": resolved}]}
+
+    with _renderer(tmp_path, answers) as renderer:
+        found = renderer.inspect(SCENE)
+
+    assert found.issues == [ISSUE]
+    assert found.srcs == ("designs/a.png",)
+    assert found.fonts == (("Pacifico", 700),)
+    assert found.resolved == resolved
+
+
+def test_the_identity_is_given_or_read_from_the_runtime_without_starting_a_worker(
+    tmp_path: Path,
+) -> None:
+    renderer = LayerRenderer(lambda: ["no-such-node"], identity=lambda: "bundle-1")
+
+    assert renderer.identity() == "bundle-1"
+    assert renderer.pid is None
+
+
+def test_using_renderer_swaps_the_shared_renderer_for_a_block(tmp_path: Path) -> None:
+    fake = _renderer(tmp_path, {})
+    before = shared_renderer()
+
+    with using_renderer(fake):
+        assert shared_renderer() is fake
+
+    assert shared_renderer() is before

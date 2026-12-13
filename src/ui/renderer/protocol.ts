@@ -48,8 +48,16 @@ export interface Backend {
   container?: string;
 }
 
-const problems = (req: Pick<DrawRequest, "layers" | "components" | "context">): Issue[] =>
-  issuesFor(req.layers, req.components, req.context);
+type Scene = Pick<DrawRequest, "layers" | "components" | "context">;
+const problems = (req: Scene): Issue[] => issuesFor(req.layers, req.components, req.context);
+
+/** The scene's issues, the pictures and fonts it needs and its resolved nodes: Python supplies
+ * those files and hashes the values drawn, without evaluating references itself (technical
+ * design, *Principle*). */
+function inspect(req: Scene) {
+  const resolved = resolveNodes(req.layers, req.components, req.context);
+  return { issues: problems(req), needs: needs(resolved), resolved };
+}
 
 export async function draw(
   backend: Backend,
@@ -119,7 +127,7 @@ export async function handle(line: string, backend: Backend): Promise<Record<str
   try {
     const req = JSON.parse(line) as Request;
     if (req.op === "render") return await render(backend, req);
-    if (req.op === "issues") return { ok: true, issues: problems(req) };
+    if (req.op === "issues") return { ok: true, ...inspect(req) };
     if (req.op === "version") return { ok: true, ...backend.versions() };
     return { ok: false, error: `Unknown request ${JSON.stringify((req as { op?: unknown }).op)}` };
   } catch (error) {

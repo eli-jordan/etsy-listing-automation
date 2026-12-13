@@ -191,6 +191,11 @@ class LayerRuntime:
             )
         return self._packages() / f"render-{_digest(self.sources.script)}.mjs"
 
+    def identity(self) -> str:
+        """The renderer this runtime runs, by its packages' lockfile and its bundle, read from
+        the sources so nothing is installed or started to know it."""
+        return f"{_digest(self.sources.lockfile)}/{self._script().stem.removeprefix('render-')}"
+
     def installed(self) -> Installed | None:
         script = self._script()
         if self.node.is_file() and script.is_file():
