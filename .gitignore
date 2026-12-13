@@ -16,6 +16,7 @@ dist/
 # Node / frontend
 node_modules/
 src/ui/dist/
+src/ui/dist-renderer/
 
 # Workspace-local secrets (never present in this repo, guarded anyway)
 .env

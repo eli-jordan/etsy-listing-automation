@@ -1,0 +1,11 @@
+{
+  "name": "etsy-listings-layer-renderer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The Node layer renderer's runtime packages, installed per user by `etsy-listings setup` (technical design, *The Node renderer*).",
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "konva": "10.14.0"
+  }
+}

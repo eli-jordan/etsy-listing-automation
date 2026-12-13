@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/gen-layers-schema.mjs && tsc -b && vite build",
+    "build": "node scripts/gen-layers-schema.mjs && tsc -b && vite build && npm run build:renderer",
+    "build:renderer": "vite build -c vite.renderer.config.ts --mode node && vite build -c vite.renderer.config.ts --mode parity",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -35,6 +36,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
+    "@types/node": "24.19.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.1.1",
