@@ -448,3 +448,34 @@ def test_a_printify_placement_for_no_design_is_refused() -> None:
 def test_a_printify_placement_needs_a_positive_scale() -> None:
     with pytest.raises(ValidationError, match="scale"):
         _load(printify_placement={"default": {"x": 0.5, "y": 0.4, "scale": 0}})
+
+
+# ------------------------------------------------ layers and listing fields
+
+
+def test_a_mockup_entry_may_name_its_layer_file_and_omits_none() -> None:
+    entry = {**THUMB, "layers": "./layers/flat-lay-01-black.yaml"}
+    listing = _load(media=[entry])
+
+    assert isinstance(listing.media[0], TemplateMediaEntry)
+    assert listing.media[0].layers == "./layers/flat-lay-01-black.yaml"
+    assert "layers" not in _load().model_dump()["media"][0]
+
+
+def test_listing_fields_are_kept_in_order_by_name() -> None:
+    fields = {
+        "tagline": {"label": "Tagline", "kind": "text", "value": "Long live {listing.name}"},
+        "accent": {"label": "Accent", "kind": "colour", "value": "#7a4fd6"},
+    }
+
+    listing = _load(fields=fields)
+
+    assert list(listing.fields) == ["tagline", "accent"]
+    assert listing.fields["accent"].kind == "colour"
+    assert _load().fields == {}
+
+
+def test_a_field_name_with_a_dot_is_refused() -> None:
+    """``{listing.field.a.b}`` could not tell the name from a path."""
+    with pytest.raises(ValidationError, match="fields"):
+        _load(fields={"a.b": {"label": "A", "kind": "text", "value": ""}})

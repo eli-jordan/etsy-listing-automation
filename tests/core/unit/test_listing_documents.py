@@ -235,6 +235,67 @@ class TestWrite:
         assert _on_disk(workspace)["brief"] == "Rewritten."
 
 
+LAYERED = {
+    "id": "flat-lay-01-black",
+    "template": "flat-lay-01",
+    "colour": "black",
+    "layers": "./layers/flat-lay-01-black.yaml",
+}
+
+
+class TestLayerFileLifecycle:
+    """Spec, *Lifecycle*: removing an image from the gallery deletes its layer file in the same
+    save, whichever writer removes it."""
+
+    @pytest.fixture
+    def layer_file(self, workspace: Workspace, documents: ListingDocuments) -> Path:
+        documents.write(NAME, a_document(media=[LAYERED]))
+        path = workspace.layer_file(NAME, "flat-lay-01-black")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"layers: []\n")
+        return path
+
+    def test_a_write_without_the_entry_deletes_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.write(NAME, a_document(media=[]))
+
+        assert not layer_file.exists()
+
+    def test_an_edit_that_drops_the_entry_deletes_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.edit(NAME, lambda raw: {**raw, "media": []})
+
+        assert not layer_file.exists()
+
+    def test_a_write_that_keeps_the_entry_keeps_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.write(NAME, a_document(media=[LAYERED], brief="Rewritten."))
+
+        assert layer_file.read_bytes() == b"layers: []\n"
+
+    def test_a_refused_write_keeps_the_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        with pytest.raises(ValidationError):
+            documents.write(NAME, a_document(media=[], colors="not a list"))
+
+        assert layer_file.exists()
+
+    def test_a_layers_path_outside_the_listing_is_never_deleted(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        """A hand-edited path is a validation issue, not something to delete."""
+        outside = workspace.root / "designs" / "take-a-hike.png"
+        documents.write(NAME, a_document(media=[{**LAYERED, "layers": "designs/take-a-hike.png"}]))
+
+        documents.write(NAME, a_document(media=[]))
+
+        assert outside.exists()
+
+
 class TestLock:
     """Scope, case and name checks are the keyed locks' own
     (``test_workspace_locks.py``)."""

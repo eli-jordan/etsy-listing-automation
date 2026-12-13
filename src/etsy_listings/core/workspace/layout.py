@@ -53,6 +53,10 @@ FOLLOW_UP_MESSAGES_DIR = f"{COMMON_COPY_DIR}/follow_up_messages"
 """The shipped note, the delivered check-in and the review request every order gets, one file
 each."""
 LISTINGS_DIR = "listings"
+LISTING_LAYERS_DIR = "layers"
+"""Inside a listing's directory: ``<entry id>.yaml``, each gallery image's layers."""
+GRAPHIC_COMPONENTS_DIR = "graphic-components"
+"""Shop-wide, one ``<id>.yaml`` per graphic component (layer editor spec, *Storage*)."""
 LISTING_TEMPLATES_DIR = "listing-templates"
 """ADR-0047: a listing's reusable production settings, one directory per listing
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what

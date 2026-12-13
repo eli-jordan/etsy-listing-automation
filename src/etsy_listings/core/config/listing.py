@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Final, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
+    StringConstraints,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -18,6 +19,7 @@ from etsy_listings.core.config.description import DescriptionConfig
 from etsy_listings.core.config.errors import (
     load_model,
 )
+from etsy_listings.core.config.layers import NAME_PATTERN, ListingField
 from etsy_listings.core.config.media import (
     MAX_IMAGES,
     MAX_VIDEOS,
@@ -244,6 +246,9 @@ class Listing(BaseModel):
     """``custom`` makes a design per order from ``custom``; absent is ``stock``. Explicit rather
     than inferred from ``custom``, so a mismatch is an issue, not a silent stock listing."""
     custom: CustomListing | None = None
+    fields: dict[Annotated[str, StringConstraints(pattern=NAME_PATTERN)], ListingField] = {}
+    """Typed values every image of the listing may use as ``{listing.field.<name>}``, in order
+    (spec, *Words*)."""
 
     @field_validator("design")
     @classmethod

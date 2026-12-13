@@ -312,6 +312,18 @@ class Workspace:
     def listing_dir(self, listing: str) -> Path:
         return self.root / layout.LISTINGS_DIR / _segment(listing)
 
+    def layer_file(self, listing: str, entry_id: str) -> Path:
+        """Where entry ``entry_id``'s layers are, whether or not they exist yet."""
+        return self.listing_dir(listing) / layout.LISTING_LAYERS_DIR / f"{_segment(entry_id)}.yaml"
+
+    graphic_components_dir = _at(layout.GRAPHIC_COMPONENTS_DIR)
+
+    def graphic_component_file(self, component_id: str) -> Path:
+        return self.graphic_components_dir() / f"{_segment(component_id)}.yaml"
+
+    def graphic_component_ids(self) -> list[str]:
+        return sorted(p.stem for p in _listed(self.graphic_components_dir(), "*.yaml"))
+
     def draft_listing_dir(self) -> Path:
         return self.root / layout.LISTINGS_DIR / "_"
 

@@ -63,6 +63,11 @@ class MockupChoice(BaseModel):
 
 class TemplateMediaEntry(MockupChoice):
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
+    layers: str | None = Field(default=None, exclude_if=lambda layers: layers is None)
+    """``./layers/<id>.yaml``: what is drawn over this mockup. Only a listing's entries carry
+    layers, never a listing template's (spec, *Where it lives*). Validation, not this model,
+    checks the path, so a wrong one is an issue on the gallery rather than an unreadable
+    listing."""
 
 
 ListingTemplateMedia = MockupChoice | str

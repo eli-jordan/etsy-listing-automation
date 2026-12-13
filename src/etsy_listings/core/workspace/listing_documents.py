@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from etsy_listings.core.config.layers import layer_ref_entry, media_layer_refs
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import new_entry_id
 from etsy_listings.core.errors import ConflictError, MissingError
@@ -120,10 +121,23 @@ class ListingDocuments:
         )
 
     def _write(self, name: str, document: Mapping[str, Any]) -> Path:
+        """Spec, *Lifecycle*: a layer file the document no longer names is deleted once the
+        document is written, so removing an image from the gallery removes its layers."""
         path = self._workspace.listing_file(name)
+        before = self._layer_refs(name)
         write_yaml_atomic(
             path,
             document,
             new=lambda: yaml.safe_dump(dict(document), sort_keys=False, allow_unicode=True),
         )
+        for ref in set(before) - set(media_layer_refs(document.get("media"))):
+            entry_id = layer_ref_entry(ref)
+            if entry_id is not None:  # a hand-edited path elsewhere is never deleted
+                self._workspace.layer_file(name, entry_id).unlink(missing_ok=True)
         return path
+
+    def _layer_refs(self, name: str) -> list[str]:
+        try:
+            return media_layer_refs(self.read(name).get("media"))
+        except (ListingMissingError, yaml.YAMLError):
+            return []
