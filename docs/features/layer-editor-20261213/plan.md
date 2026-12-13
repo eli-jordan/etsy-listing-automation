@@ -186,8 +186,11 @@ their cache, listings without layers never start Node).
 PR 3a deviations and details, 2026-12-13 (the technical design still describes the intent):
 
 - **Versions** are the file's sha256 (`core/workspace/revisions.py`'s `content_revision`), or
-  `absent` while it has none. A stale save is a `409` (a `ConflictError`), as the technical design
-  says, not the `412` other document saves answer, so the editor can show SaveState `conflict`.
+  `absent` while it has none. A stale save (layer file PUT, component PUT, a stale file in a
+  component delete) is a `412`, the app's "changed since you read it" (`api/refusal.ts` maps it to
+  `stale`, as message files, SEO and the calibrator do), not the `409` the technical design first
+  said; the editor's conflict state reuses it. `409` stays for a component delete that leaves out
+  an image using it, `422` for a rewritten file that still uses it.
 - **Wire shapes** follow the core's types: a component's `variables` is a list of
   `{name, label, kind, default}` over the API and the ordered mapping in the file; a copy and an
   element leave out attributes equal to their defaults both on disk and on the wire, so the client
@@ -196,6 +199,8 @@ PR 3a deviations and details, 2026-12-13 (the technical design still describes t
   layers, version}]}`) also refuses (`409`) when an image using the component is missing from
   `files` (a copy added since the client read the usages), and (`422`) when a rewritten file still
   uses the component. The checks all run under the listings' locks before anything is written.
+  The set of listings to lock is read just before locking, so a copy added in another listing in
+  that instant could slip past; accepted for a local, single-seller app.
 - **Layer context** answers `{context, assets}`: `context` is the core's `Context` with each picture
   an asset id (its workspace-relative path); `assets` maps ids to `/api/files` URLs (the core's
   `LayerContext.assets` maps them to paths for the renderer). `listing.design` is the Python

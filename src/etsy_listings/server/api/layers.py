@@ -55,7 +55,7 @@ def get_layers(listing: Annotated[Target, Depends(target)], entry: str) -> Layer
     responses=refusals(
         _MISSING
         | {
-            409: "The layer file changed since `version`; nothing was written",
+            412: "The layer file changed since `version`; nothing was written",
             422: "A layer the schema refuses",
         }
     ),

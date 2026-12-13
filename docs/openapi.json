@@ -22115,7 +22115,7 @@
             },
             "description": "No such graphic component"
           },
-          "409": {
+          "412": {
             "content": {
               "application/json": {
                 "schema": {
@@ -22189,7 +22189,17 @@
                 }
               }
             },
-            "description": "A file changed since the client read it, or another image uses the component now; nothing was written"
+            "description": "Another image uses the component now; nothing was written"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A layer file changed since the client read it; nothing was written"
           },
           "422": {
             "content": {
@@ -23488,7 +23498,7 @@
             },
             "description": "No such listing, or no gallery image with that id"
           },
-          "409": {
+          "412": {
             "content": {
               "application/json": {
                 "schema": {

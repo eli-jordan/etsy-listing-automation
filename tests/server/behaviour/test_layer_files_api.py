@@ -72,7 +72,7 @@ def test_a_save_against_an_older_version_is_refused_and_writes_nothing(
 
     response = _save(client, [{**TEXT, "text": "Stale"}], first["version"])
 
-    assert response.status_code == 409
+    assert response.status_code == 412
     assert client.get(URL).json()["layers"][0]["text"] == "Second"
 
 

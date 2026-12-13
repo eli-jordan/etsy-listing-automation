@@ -16,7 +16,7 @@ from etsy_listings.server.api.schemas import ApiModel
 router = APIRouter(prefix="/api/graphic-components", tags=["graphic-components"])
 
 _MISSING = {404: "No such graphic component"}
-_STALE = {409: "The file changed since `version`; nothing was written"}
+_STALE = {412: "The file changed since `version`; nothing was written"}
 
 
 class ComponentBody(ApiModel):
@@ -118,8 +118,8 @@ def graphic_component_usages(request: Request, component_id: str) -> list[Compon
     responses=refusals(
         _MISSING
         | {
-            409: "A file changed since the client read it, or another image uses the "
-            "component now; nothing was written",
+            409: "Another image uses the component now; nothing was written",
+            412: "A layer file changed since the client read it; nothing was written",
             422: "A rewritten file still uses the component, or a layer the schema refuses",
         }
     ),

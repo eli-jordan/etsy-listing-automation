@@ -42,11 +42,11 @@ describe("layer files", () => {
 
   it("saves the layers against a version and says when they changed meanwhile", async () => {
     const server = fakeApi().on("PUT", "/api/listings/{name}/layers/{entry}", () =>
-      refusal(409, "fl-black.yaml changed since it was loaded; reload it first"),
+      refusal(412, "fl-black.yaml changed since it was loaded; reload it first"),
     );
 
     await expect(saveLayers("pet", "fl-black", [TEXT], "v1")).rejects.toEqual(
-      new ApiError(409, "fl-black.yaml changed since it was loaded; reload it first"),
+      new ApiError(412, "fl-black.yaml changed since it was loaded; reload it first"),
     );
     expect(server.taken[0]?.body).toEqual({ layers: [TEXT], version: "v1" });
   });

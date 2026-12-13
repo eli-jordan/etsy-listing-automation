@@ -236,10 +236,10 @@ gallery-overlays design's `OverlayWork` did):
 | Route | Does |
 |---|---|
 | `GET /api/listings/{name}/layers/{entry}` | the layer file (empty list if none), with a version |
-| `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 409 (the editor shows SaveState `conflict`) |
+| `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 412, the app's `stale` refusal (the editor shows SaveState `conflict`) |
 | `GET /api/listings/{name}/layers/{entry}/context` | the layer context with URLs |
-| `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write |
-| `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version, writes them all under the listings' locks, then deletes the component |
+| `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write (stale version → 412) |
+| `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version (stale → 412; an image using it left out → 409; a file still using it → 422), writes them all under the listings' locks, then deletes the component |
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |

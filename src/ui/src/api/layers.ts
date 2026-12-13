@@ -43,7 +43,7 @@ export async function getLayers(listing: string, entry: string): Promise<LayerFi
   return found as LayerFile;
 }
 
-/** Refused with a `409` when the file changed since `version`; an empty list deletes it. */
+/** Refused with a `412` (`stale`) when the file changed since `version`; an empty list deletes it. */
 export async function saveLayers(
   listing: string,
   entry: string,
@@ -80,7 +80,7 @@ export async function getGraphicComponent(id: string): Promise<VersionedComponen
   return found as VersionedComponent;
 }
 
-/** Refused with a `409` when the file changed since `version`. */
+/** Refused with a `412` (`stale`) when the file changed since `version`. */
 export async function saveGraphicComponent(
   component: Component,
   version: string,
@@ -97,7 +97,8 @@ export function graphicComponentUsages(id: string): Promise<ComponentUsage[]> {
   return dataOf(client.GET("/api/graphic-components/{component_id}/usages", componentPath(id)));
 }
 
-/** Saves every rewritten file, then deletes the component; a stale file (`409`) refuses all. */
+/** Saves every rewritten file, then deletes the component; a stale file (`412`) or an image
+ * left out of `files` (`409`) refuses all. */
 export async function deleteGraphicComponent(
   id: string,
   files: RewrittenLayerFile[],

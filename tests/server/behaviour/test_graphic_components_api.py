@@ -100,7 +100,7 @@ class TestLibrary:
 
         assert saved.status_code == 200
         assert saved.json()["component"]["name"] == "Big badge"
-        assert stale.status_code == 409
+        assert stale.status_code == 412
         on_disk = yaml.safe_load((components_dir / "round-badge.yaml").read_text("utf-8"))
         assert on_disk["name"] == "Big badge"
         assert on_disk["variables"] == BADGE["variables"]
@@ -166,7 +166,7 @@ class TestDelete:
             ],
         )
 
-        assert response.status_code == 409
+        assert response.status_code == 412
         assert (components_dir / "round-badge.yaml").exists()
         assert client.get(_layers_url(ENTRIES[0])).json()["layers"] == [copy_of("round-badge")]
 

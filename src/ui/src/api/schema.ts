@@ -14405,7 +14405,7 @@ export interface operations {
         };
       };
       /** @description The file changed since `version`; nothing was written */
-      409: {
+      412: {
         headers: {
           [name: string]: unknown;
         };
@@ -14455,8 +14455,17 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description A file changed since the client read it, or another image uses the component now; nothing was written */
+      /** @description Another image uses the component now; nothing was written */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A layer file changed since the client read it; nothing was written */
+      412: {
         headers: {
           [name: string]: unknown;
         };
@@ -15403,7 +15412,7 @@ export interface operations {
         };
       };
       /** @description The layer file changed since `version`; nothing was written */
-      409: {
+      412: {
         headers: {
           [name: string]: unknown;
         };

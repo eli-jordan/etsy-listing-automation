@@ -1,7 +1,7 @@
 """An image's layer file, read and saved with a version (technical design, *API*).
 
 The version is the file's content hash, or ``absent`` while it has none, so a save made from an
-older read is refused rather than overwriting an edit made meanwhile. Saves hold the listing's
+older read is refused (412) rather than overwriting an edit made meanwhile. Saves hold the listing's
 lock, which also guards ``listing.yaml``: the first save names the file on the entry, and an
 empty list deletes the file and the key (spec, *Lifecycle*).
 """
@@ -25,7 +25,7 @@ from etsy_listings.core.config.layers import (
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import LayerFacts
 from etsy_listings.core.config.media import TemplateMediaEntry
-from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
+from etsy_listings.core.errors import MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_bytes_atomic
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
 from etsy_listings.core.workspace.revisions import ABSENT_REVISION, content_revision
@@ -38,8 +38,9 @@ class EntryMissingError(MissingError):
         super().__init__(f"{listing} has no gallery image {entry_id!r}")
 
 
-class StaleVersionError(ConflictError):
-    """409: the editor shows SaveState ``conflict`` and keeps the seller's edit."""
+class StaleVersionError(StaleError):
+    """412, the app's "changed since you read it" (``api/refusal.ts``'s ``stale``): the editor
+    shows its conflict state and keeps the seller's edit."""
 
     def __init__(self, path: Path) -> None:
         super().__init__(f"{path.name} changed since it was loaded; reload it first")
