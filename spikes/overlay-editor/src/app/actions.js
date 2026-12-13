@@ -467,6 +467,22 @@ export function renamePreset(name) {
   }, "preset-name");
 }
 
+/** Resize the component's canvas around its centre, so its parts and its copies on images stay put. */
+export function resizePreset(width, height) {
+  draftCommit((d) => {
+    const w = Math.max(50, Math.min(SIZE, Math.round(width ?? d.width)));
+    const h = Math.max(50, Math.min(SIZE, Math.round(height ?? d.height)));
+    const dx = (w - d.width) / 2;
+    const dy = (h - d.height) / 2;
+    for (const el of d.elements) {
+      if (typeof el.x === "number") el.x += dx;
+      if (typeof el.y === "number") el.y += dy;
+    }
+    d.width = w;
+    d.height = h;
+  }, "preset-size");
+}
+
 export function goToImage(key) {
   const s = get();
   const hit = s.listings.find((l) => l.images.some((i) => i.key === key));
@@ -518,17 +534,12 @@ export function switchPreset(id) {
   });
 }
 
-/** A free "New component" name, for the New component dialog. */
-export function freeComponentName() {
+/** A new empty component, without opening it (the component page opens it by its route). Size it in its editor. */
+export function createComponent() {
   const taken = new Set(get().doc.presets.map((p) => p.name));
   let name = "New component";
   for (let n = 2; taken.has(name); n++) name = `New component ${n}`;
-  return name;
-}
-
-/** A new empty component of the given size, without opening it (the component page opens it by its route). */
-export function createComponent({ name = freeComponentName(), width = 800, height = 600 } = {}) {
-  const preset = { id: uid("preset"), name, category: "custom", width, height, elements: [], variables: [] };
+  const preset = { id: uid("preset"), name, category: "custom", width: 800, height: 600, elements: [], variables: [] };
   commit((doc) => doc.presets.push(preset));
   return preset.id;
 }

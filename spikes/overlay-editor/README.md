@@ -156,7 +156,7 @@ In the UI, "presets" are now **Graphic components**: Add component (L), Edit com
 | Listing issues | top of the listing page | `IssuesBanner`: "N to fix before deploying", a "Prevents deploying" pill and a link to the image. Deploy is disabled while any image has issues. |
 | Images tab | `#/listings/<name>/images` | `ImagesTab`: a simplified `MediaLocator`, `PreviewPane` and `MediaReel`. Each thumbnail is drawn by the shared renderer with its overlays. Badges show the layer count, plus an amber one for issues. Hovering shows Edit, which replaces `SamplePicker`, and the preview pane has its own Edit image button. |
 | Image editor | `#/listings/<name>/images/<entryId>`, over the listing page | `WideDialog` holding the editor. Top bar: listing and image name, Saved/Saving…, a full-screen toggle (fills the window, kept in `localStorage["overlay-shell:editor-full"]`) and a close X back to the Images tab. Switching image in the strip replaces the URL. |
-| Graphic components | `#/components` | New page modelled on `ListingTemplatesPage`: a card grid with thumbnails, the number of variables, "Used on N images", a Delete (trash) button on each card and New component. New component opens a small dialog: name, plus a size (Square 1000×1000, Landscape 1200×800, Portrait 800×1200, Banner 1600×400, or Custom W×H, 50 to 2048 px). Delete confirms first; copies on images are detached into grouped plain elements, so no image changes. |
+| Graphic components | `#/components` | New page modelled on `ListingTemplatesPage`: a card grid with thumbnails, the number of variables, "Used on N images", a Delete (trash) button on each card and New component. Delete confirms first; copies on images are detached into grouped plain elements, so no image changes. |
 | Component editor | `#/components/<id>?from=<image>`, over the Graphic components page | The same `WideDialog` as the image editor: name, Saved, "Preview on: listing · image ▾", the shared full-screen toggle and a close X (back to where it was opened from: the library or the image). |
 
 The image editor is always a dialog (the page form was tried and dropped). Its full-screen button makes it fill the window; close returns to the Images tab.
@@ -175,7 +175,7 @@ The image editor is always a dialog (the page form was tried and dropped). Its f
 - `foo` gets a second sample, "Tabby", made up in `src/main.jsx`. Its photo (`public/mock/s2-photo.jpg`) is a kitten from a simulator order. Its proof (`public/mock/s2-v1.png`) is a 1024px copy of the Pug proof. Picking Tabby changes the Polaroid photo and the name text, but not the shirt. Mockup photos are static JPEGs, and the real app would re-render the mockup.
 - The Draft and Custom tags, the Deploy button and the locator are visual only. Adding or removing media, reordering, and deploying do nothing.
 - Placement of the sidebar entry, the full-screen routes, the dialog size and the "Preview on" default order are my calls, open for review.
-- Delete lives on the library cards, not in the component editor. A component's size is set only when you create it; there's no resize later yet.
+- Delete lives on the library cards, not in the component editor. New component starts as an empty 800×600 "New component"; its size is the Size W × H setting in the component editor panel (50 to 2048 px), which resizes around the centre so parts and copies on images stay put.
 
 ### Flows checked (T3 preview, 1440×900, 2026-12-13)
 
@@ -184,7 +184,7 @@ The image editor is always a dialog (the page form was tried and dropped). Its f
 3. Mockup settings → Sample "Tabby · proof 1": the Polaroid shows the kitten, `{listing.sample.answer.name}` reads "Mochi", and Saving… then Saved appear.
 4. Typing into the Gift line field updates "Shows A gift for Long live Mochi! Woof".
 5. A Polaroid added on capybara image 2 shows the amber "First photo has no value on this listing" warning. After closing, the listing issues banner, the disabled Deploy, the Images tab badge and the tile warning badge all show it.
-6. Graphic components lists the library. Opening Round badge, Preview on → foo · Mustard updates the panel. A rename saves to `cache/project.json`. New component → Custom 1500 × 300 → Create opens `#/components/<new id>` with a 5:1 canvas. Delete on an unused card removes it; Delete on Name tag (used on 1 image) leaves its parts as a group on that image.
+6. Graphic components lists the library. Opening Round badge, Preview on → foo · Mustard updates the panel. A rename saves to `cache/project.json`. New component opens `#/components/<new id>`; setting Size to 1500 × 300 turns the canvas 5:1. Delete on an unused card removes it; Delete on Name tag (used on 1 image) leaves its parts as a group on that image.
 7. On foo image 3, selecting the Round badge instance → Edit component opens it previewing that image. Back returns to the image. L opens the Add component library.
 
 ## Code map

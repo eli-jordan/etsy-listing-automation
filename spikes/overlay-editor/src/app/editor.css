@@ -149,6 +149,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .row-control { min-width: 0; }
 .pair { display: flex; gap: 6px; align-items: center; }
 .pair .number { width: 70px; flex: none; }
+.size-pair .number { width: auto; flex: 1; }
+.size-pair__k { font-size: 12px; font-weight: 600; opacity: 0.6; }
 .pair .segmented { flex: 1; min-width: 0; }
 .pair .segmented button { flex: 1; padding: 0 6px; }
 .muted { color: var(--ink-3); }

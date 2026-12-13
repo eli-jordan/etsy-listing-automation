@@ -736,6 +736,14 @@ function PresetPanel({ draft }) {
       <Section title="Name">
         <TextField value={draft.name} onChange={(t) => A.renamePreset(t)} />
       </Section>
+      <Section title="Size">
+        <div className="pair size-pair">
+          <span className="size-pair__k">W</span>
+          <NumberField value={draft.width} unit="px" onChange={(n) => A.resizePreset(n, null)} />
+          <span className="size-pair__k">H</span>
+          <NumberField value={draft.height} unit="px" onChange={(n) => A.resizePreset(null, n)} />
+        </div>
+      </Section>
       <Section
         title="Variables"
         aside={
