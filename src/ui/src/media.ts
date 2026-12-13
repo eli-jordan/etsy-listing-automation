@@ -33,13 +33,10 @@ export interface SceneSource {
   version: string;
   /** Each template's saved-position signature. */
   positions?: Readonly<Record<string, string>>;
-  /** A custom listing's: each gallery scene's sample signature, by `sceneKey`. */
-  samples?: Readonly<Record<string, string>>;
+  /** Each gallery entry's own part of its picture's URL, by entry id: what it prints (a
+   * custom listing's sample) and its layers' version, so a change to either is a new URL. */
+  entries?: Readonly<Record<string, string>>;
 }
-
-/** A scene's key, as `render_file` keys it: the template, then its colour if it has one. */
-export const sceneKey = (template: string, colour: string | null) =>
-  colour === null ? template : `${template}/${colour}`;
 
 export function sceneSource(
   listing: string,
@@ -150,8 +147,8 @@ export function templatePicture(
     return templateDesignPreviewUrl(template, artwork, colour);
   }
   const position = artwork.positions?.[template];
-  const sample = artwork.samples?.[entry?.id ?? sceneKey(template, colour)];
-  const version = [artwork.version, position, sample].filter(Boolean).join(".");
+  const own = entry?.id === undefined ? undefined : artwork.entries?.[entry.id];
+  const version = [artwork.version, position, own].filter(Boolean).join(".");
   return listingScenePreviewUrl(
     artwork.listing,
     template,
@@ -159,6 +156,7 @@ export function templatePicture(
     version,
     size === "tile" ? "editor" : "full",
     entry?.id ?? null,
+    typeof entry?.layers === "string",
   );
 }
 

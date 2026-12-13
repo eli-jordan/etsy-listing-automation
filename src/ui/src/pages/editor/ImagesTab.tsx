@@ -1,3 +1,4 @@
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { type ReactNode, useCallback, useState } from "react";
 import { templatePhotoUrl } from "../../api/calibrator";
 import { listingSceneArtworkUrl } from "../../api/listings";
@@ -14,12 +15,12 @@ import {
   mediaKind,
   mediaLabel,
   pictureFor,
-  sceneKey,
   sceneSource,
 } from "../../media";
 import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
-import { type SampleChoice, chooseSample, defaultSample, sampleSignatures } from "./gallerySamples";
-import { SamplePicker } from "./SamplePicker";
+import { type EntryLayers, imagesWithIssues, useEntryLayers } from "./entryLayers";
+import { defaultSample } from "./gallerySamples";
+import { newestProof } from "./perOrder";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
 import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
@@ -56,6 +57,8 @@ interface Props {
   onFlush?: () => void;
   /** A custom listing's samples, whose proofs its mockups print; `null` until they load. */
   samples?: Sample[] | null;
+  /** Opens the image editor on a gallery mockup, by entry id; only a saved listing's. */
+  onEdit?: (entry: string) => void;
 }
 
 function mediaOwner(owner: MediaOwner | null | undefined, name: string): MediaOwner | null {
@@ -77,7 +80,7 @@ function failedLoad(loads: [{ error: Error | null }, string][]): string {
 }
 const NO_FILES: MediaFileSummary[] = [];
 
-export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
+export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, onEdit }: Props) {
   const templatesRead = useData(templatesQuery);
   const sharedRead = useData({
     queryKey: ["common-media"],
@@ -147,9 +150,10 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
 
   const saved = useSavedPositions(detail);
   const savedMedia = useSavedMedia(detail);
+  const layers = useEntryLayers(editedListing(onEdit, detail.name), detail.media);
   const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
   const scene: Artwork | null =
-    artwork !== undefined ? artwork : listingScene(detail, saved, savedMedia, perOrder);
+    artwork !== undefined ? artwork : listingScene(detail, saved, savedMedia, perOrder, layers);
   const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
 
   function apply(patch: Record<string, unknown> | null) {
@@ -224,23 +228,13 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
       actions={
         view === null ? null : (
           <>
-            <PanePicker
-              media={detail.media}
-              index={view.reelIndex}
-              samples={perOrder}
-              onChoose={chooseFor}
-            />
+            <EditImage media={detail.media} index={view.reelIndex} onEdit={onEdit} />
             <ToggleButton view={view} onToggle={toggleFocused} />
           </>
         )
       }
     />
   );
-
-  function chooseFor(index: number, choice: SampleChoice) {
-    apply(chooseSample(detail.media, index, choice));
-    onFlush?.();
-  }
 
   function toggleFocused() {
     if (focus === null) return;
@@ -280,7 +274,9 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
           onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
-          {...reelPicker(perOrder, chooseFor)}
+          layerCounts={layerCounts(layers)}
+          withIssues={imagesWithIssues(detail.issues)}
+          {...editing(onEdit)}
           {...phoneReel(phone, {
             onAdd: () => setAdding(true),
             onView: setLightboxIndex,
@@ -410,24 +406,52 @@ function useSavedMedia(detail: ListingDetail): readonly MediaEntry[] {
   return saved.at === detail.modified_at ? saved.media : detail.media;
 }
 
-/** A custom listing has no design file: each scene's URL changes with its mockup's sample. */
+/** Only an editable listing's layer files are read. */
+function editedListing(onEdit: ((entry: string) => void) | undefined, name: string): string {
+  return onEdit === undefined ? "" : name;
+}
+
+function editing(onEdit: ((entry: string) => void) | undefined) {
+  return onEdit === undefined ? {} : { onEdit };
+}
+
+function layerCounts(layers: Readonly<Record<string, EntryLayers>>): Record<string, number> {
+  return Object.fromEntries(Object.entries(layers).map(([entry, { count }]) => [entry, count]));
+}
+
+/** Each entry's URL changes with what it prints and with its layers. A custom listing has no
+ * design file: its scenes print each entry's sample, and its newest proof stands for the rest,
+ * since a new samples run makes proofs again under the same ids. */
 function listingScene(
   detail: ListingDetail,
   saved: Positions | null | undefined,
   savedMedia: readonly MediaEntry[],
   perOrder: readonly Sample[] | null | undefined,
+  layers: Readonly<Record<string, EntryLayers>>,
 ): SceneSource | null {
   const signatures = Object.fromEntries(
     Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
   );
-  if (perOrder === undefined)
-    return sceneSource(detail.name, detail.design_content_hash, signatures);
+  const entries = Object.fromEntries(
+    savedMedia.flatMap((entry) => {
+      if (typeof entry === "string" || entry.id === undefined) return [];
+      const sample =
+        perOrder !== undefined && entry.sample ? `${entry.sample.id}-${entry.sample.proof}` : "";
+      const own = [sample, layers[entry.id]?.version.slice(0, 12)].filter(Boolean).join(".");
+      return own ? [[entry.id, own]] : [];
+    }),
+  );
+  if (perOrder === undefined) {
+    const source = sceneSource(detail.name, detail.design_content_hash, signatures);
+    return source && { ...source, entries };
+  }
   if (detail.name === "") return null;
+  const newest = newestProof(perOrder ?? [])?.proof.made_at ?? "";
   return {
     listing: detail.name,
-    version: "per-order",
+    version: `per-order${newest.replace(/\D/g, "")}`,
     positions: signatures,
-    samples: sampleSignatures(savedMedia, perOrder),
+    entries,
   };
 }
 
@@ -441,9 +465,7 @@ function liveSource(
   const { template, colour } = focus;
   const entry = reelIndex === null ? undefined : detail.media[reelIndex];
   const id = typeof entry === "object" ? entry.id : undefined;
-  const sample = isSceneSource(scene)
-    ? scene.samples?.[id ?? sceneKey(template, colour)]
-    : undefined;
+  const sample = isSceneSource(scene) && id !== undefined ? scene.entries?.[id] : undefined;
   const version = sample ?? detail.design_content_hash ?? "";
   return {
     photo: templatePhotoUrl(template, colour),
@@ -486,35 +508,25 @@ function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
   return typeof artwork === "object" && artwork !== null && "listing" in artwork;
 }
 
-function reelPicker(
-  samples: readonly Sample[] | null | undefined,
-  onChooseSample: (index: number, choice: SampleChoice) => void,
-) {
-  return samples === undefined ? {} : { samples, onChooseSample };
-}
-
-/** Beside the preview of a custom listing's gallery mockup: the sample it prints. */
-function PanePicker({
+/** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
+ * is chosen too (interactions.md, *Opening the editors*). A plain file has none. */
+function EditImage({
   media,
   index,
-  samples,
-  onChoose,
+  onEdit,
 }: {
   media: readonly MediaEntry[];
   index: number | null;
-  samples: readonly Sample[] | null | undefined;
-  onChoose: (index: number, choice: SampleChoice) => void;
+  onEdit: ((entry: string) => void) | undefined;
 }) {
   const entry = index === null ? undefined : media[index];
-  if (index === null || entry === undefined || typeof entry === "string" || !samples) return null;
+  if (onEdit === undefined || typeof entry !== "object" || entry.id === undefined) return null;
+  const id = entry.id;
   return (
-    <SamplePicker
-      choice={entry.sample ?? null}
-      samples={samples}
-      scene={mediaLabel(entry)}
-      className="max-w-[220px]"
-      onChoose={(choice) => onChoose(index, choice)}
-    />
+    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(id)}>
+      <PencilSimpleIcon aria-hidden="true" />
+      Edit image
+    </button>
   );
 }
 

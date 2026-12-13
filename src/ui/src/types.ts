@@ -70,7 +70,11 @@ export type CommonCopySummary = components["schemas"]["CommonCopySummary"];
 export type CreateListingRequest = components["schemas"]["CreateListingRequest"];
 export type EtsySectionSummary = components["schemas"]["EtsySectionSummary"];
 export type EtsySectionsResponse = components["schemas"]["EtsySectionsResponse"];
-export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & { id?: string };
+/** `layers` is `./layers/<id>.yaml` while the image has layers drawn over it. */
+export type TemplateMediaEntry = components["schemas"]["MockupChoice"] & {
+  id?: string;
+  layers?: string | null;
+};
 export type MediaEntry = TemplateMediaEntry | string;
 
 export type ListingTemplateSummary = components["schemas"]["ListingTemplateSummary"];

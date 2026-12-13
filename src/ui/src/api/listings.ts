@@ -76,12 +76,15 @@ export function listingScenePreviewUrl(
   cacheKey: string,
   scale: "editor" | "full" = "full",
   entry: string | null = null,
+  layers = false,
 ): string {
   const params = new URLSearchParams({ template });
   if (colour) params.set("colour", colour);
   if (scale === "editor") params.set("scale", scale);
   params.set("v", cacheKey);
   if (entry !== null) params.set("entry", entry);
+  // The entry's layers drawn over its scene (technical design, *API*).
+  if (entry !== null && layers) params.set("layers", "1");
   return `/api/listings/${encodeURIComponent(listing)}/scene-preview?${params.toString()}`;
 }
 
