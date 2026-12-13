@@ -25,8 +25,12 @@ async function registerFont({ family, weight, file }: FontFile) {
   document.fonts.add(await face.load());
 }
 
+const stageHolder = document.body.appendChild(document.createElement("div"));
+stageHolder.id = "stage";
+
 const backend: Backend = {
   api: Konva,
+  container: stageHolder.id,
   loadImage,
   registerFont,
   pixels: () => new Uint8Array(),

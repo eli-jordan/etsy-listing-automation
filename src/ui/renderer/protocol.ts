@@ -44,6 +44,8 @@ export interface Backend {
   pixels(stage: Konva.Stage): Uint8Array | Uint8ClampedArray;
   write(out: string, bytes: Uint8Array | Uint8ClampedArray): Promise<void>;
   versions(): Record<string, string>;
+  /** The id of the element a browser stage mounts in; Node stages have none. */
+  container?: string;
 }
 
 const problems = (req: Pick<DrawRequest, "layers" | "components" | "context">): Issue[] =>
@@ -64,6 +66,7 @@ export async function draw(
     backend.api,
     { size: req.size, nodes, ...(base ? { background: base } : {}) },
     load,
+    backend.container ? { container: backend.container } : {},
   );
   return { stage, issues: problems(req) };
 }
