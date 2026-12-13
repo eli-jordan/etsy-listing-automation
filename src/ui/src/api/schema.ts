@@ -1365,6 +1365,82 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/graphic-components": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Graphic Components */
+    get: operations["list_graphic_components_api_graphic_components_get"];
+    put?: never;
+    /**
+     * Create Graphic Component
+     * @description An empty 800 x 600 ``New component N``.
+     */
+    post: operations["create_graphic_component_api_graphic_components_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/graphic-components/{component_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Graphic Component */
+    get: operations["get_graphic_component_api_graphic_components__component_id__get"];
+    /** Put Graphic Component */
+    put: operations["put_graphic_component_api_graphic_components__component_id__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/graphic-components/{component_id}/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Delete Graphic Component
+     * @description Saves the rewritten layer files, then deletes the component; all or nothing.
+     */
+    post: operations["delete_graphic_component_api_graphic_components__component_id__delete_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/graphic-components/{component_id}/usages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Graphic Component Usages */
+    get: operations["graphic_component_usages_api_graphic_components__component_id__usages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/health": {
     parameters: {
       query?: never;
@@ -1735,6 +1811,24 @@ export interface paths {
      * @description A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**.
      */
     post: operations["relink_deleted_listing_api_listings__name__deleted_on_etsy_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/layers/{entry}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Layers */
+    get: operations["get_layers_api_listings__name__layers__entry__get"];
+    /** Put Layers */
+    put: operations["put_layers_api_listings__name__layers__entry__put"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4939,6 +5033,100 @@ export interface components {
        */
       title: string;
     };
+    /** ComponentBody */
+    ComponentBody: {
+      component: components["schemas"]["GraphicComponent"];
+      /**
+       * Version
+       * @description The file's content hash: what the next save names.
+       */
+      version: string;
+    };
+    /**
+     * ComponentCopy
+     * @description A graphic component placed on an image: the prototype's ``instance``. It holds only the
+     *     variable values that differ from the component's defaults.
+     */
+    ComponentCopy: {
+      /** Component */
+      component: string;
+      /** Groupid */
+      groupId?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Rotation
+       * @default 0
+       */
+      rotation: number;
+      /**
+       * Scale
+       * @default 1
+       */
+      scale: number;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "component";
+      /**
+       * Values
+       * @default {}
+       */
+      values: {
+        [key: string]: boolean | number | string | null;
+      };
+      /**
+       * Visible
+       * @default true
+       */
+      visible: boolean;
+      /** X */
+      x: number;
+      /** Y */
+      y: number;
+    };
+    /** ComponentDelete */
+    ComponentDelete: {
+      /**
+       * Files
+       * @description Every image that uses the component, rewritten; empty for an unused one.
+       */
+      files: components["schemas"]["RewrittenLayerFile"][];
+    };
+    /** ComponentSave */
+    ComponentSave: {
+      /** @description Its ``id`` must be the one in the path: an id never changes. */
+      component: components["schemas"]["GraphicComponent"];
+      /** Version */
+      version: string;
+    };
+    /** ComponentSummaryBody */
+    ComponentSummaryBody: {
+      component: components["schemas"]["GraphicComponent"];
+      /**
+       * Usage Count
+       * @description Images with a copy of it, each counted once.
+       */
+      usage_count: number;
+      /** Variable Count */
+      variable_count: number;
+      /**
+       * Version
+       * @description The file's content hash: what the next save names.
+       */
+      version: string;
+    };
+    /** ComponentUsage */
+    ComponentUsage: {
+      /**
+       * Entry
+       * @description The gallery entry's id.
+       */
+      entry: string;
+      /** Listing */
+      listing: string;
+    };
     /** ConnectionRow */
     ConnectionRow: {
       /**
@@ -5813,6 +6001,23 @@ export interface components {
       /** Id */
       id: string;
     };
+    /**
+     * Element
+     * @description A text, image, art (sticker) or shape. Its drawing attributes are the extra keys.
+     */
+    Element: {
+      /** Groupid */
+      groupId?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: "art" | "image" | "shape" | "text";
+    } & {
+      [key: string]: unknown;
+    };
     /** EntryPhoto */
     EntryPhoto: {
       /** Alt */
@@ -6649,6 +6854,28 @@ export interface components {
       /** Sizes */
       sizes: string[];
     };
+    /**
+     * GraphicComponent
+     * @description ``graphic-components/<id>.yaml``; the id is the file's stem and never changes.
+     */
+    GraphicComponent: {
+      /**
+       * Elements
+       * @default []
+       */
+      elements: components["schemas"]["Element"][];
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Size */
+      size: [number, number];
+      /**
+       * Variables
+       * @default []
+       */
+      variables: components["schemas"]["Variable"][];
+    };
     /** GroupCounts */
     GroupCounts: {
       /**
@@ -6751,6 +6978,32 @@ export interface components {
        * @description Monthly credits left.
        */
       remaining: number;
+    };
+    /** LayerFileBody */
+    LayerFileBody: {
+      /**
+       * Layers
+       * @description Bottom first; attributes equal to their defaults are left out.
+       */
+      layers: (components["schemas"]["Element"] | components["schemas"]["ComponentCopy"])[];
+      /**
+       * Version
+       * @description The file's content hash, or ``absent`` while it has none: what the next save names.
+       */
+      version: string;
+    };
+    /** LayerFileSave */
+    LayerFileSave: {
+      /**
+       * Layers
+       * @description An empty list deletes the file and the entry's ``layers:``.
+       */
+      layers: (components["schemas"]["Element"] | components["schemas"]["ComponentCopy"])[];
+      /**
+       * Version
+       * @description The version this edit was made from.
+       */
+      version: string;
     };
     /** ListChangeDTO */
     ListChangeDTO: {
@@ -6891,6 +7144,13 @@ export interface components {
       field_errors: {
         [key: string]: string;
       };
+      /**
+       * Fields
+       * @default {}
+       */
+      fields: {
+        [key: string]: components["schemas"]["ListingField"];
+      };
       /** Garment Brand */
       garment_brand?: string | null;
       /**
@@ -6999,6 +7259,21 @@ export interface components {
         [key: string]:
           components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"];
       } | null;
+    };
+    /**
+     * ListingField
+     * @description One of ``listing.yaml``'s ``fields:``, keyed there by its name.
+     */
+    ListingField: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "text" | "number" | "colour" | "image" | "font" | "visible";
+      /** Label */
+      label: string;
+      /** Value */
+      value?: boolean | number | string | null;
     };
     /** ListingMessage */
     ListingMessage: {
@@ -9514,6 +9789,23 @@ export interface components {
       /** Reviewed */
       reviewed: boolean;
     };
+    /** RewrittenLayerFile */
+    RewrittenLayerFile: {
+      /** Entry */
+      entry: string;
+      /**
+       * Layers
+       * @description The file with every copy of the component detached (``ops.deleteComponent``).
+       */
+      layers: (components["schemas"]["Element"] | components["schemas"]["ComponentCopy"])[];
+      /** Listing */
+      listing: string;
+      /**
+       * Version
+       * @description The version of the file the client rewrote.
+       */
+      version: string;
+    };
     /**
      * RowReview
      * @description One unique design on the staging page.
@@ -10733,6 +11025,8 @@ export interface components {
       colour?: string | null;
       /** Id */
       id: string;
+      /** Layers */
+      layers?: string | null;
       sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
@@ -10950,6 +11244,20 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** Variable */
+    Variable: {
+      /** Default */
+      default?: boolean | number | string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "text" | "number" | "colour" | "image" | "font" | "visible";
+      /** Label */
+      label: string;
+      /** Name */
+      name: string;
     };
     /** Variant */
     Variant: {
@@ -13946,6 +14254,221 @@ export interface operations {
       };
     };
   };
+  list_graphic_components_api_graphic_components_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ComponentSummaryBody"][];
+        };
+      };
+    };
+  };
+  create_graphic_component_api_graphic_components_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ComponentBody"];
+        };
+      };
+    };
+  };
+  get_graphic_component_api_graphic_components__component_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        component_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ComponentBody"];
+        };
+      };
+      /** @description No such graphic component */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file can't be read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  put_graphic_component_api_graphic_components__component_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        component_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ComponentSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ComponentBody"];
+        };
+      };
+      /** @description No such graphic component */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed since `version`; nothing was written */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A component the schema refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  delete_graphic_component_api_graphic_components__component_id__delete_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        component_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ComponentDelete"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such graphic component */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A file changed since the client read it, or another image uses the component now; nothing was written */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A rewritten file still uses the component, or a layer the schema refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  graphic_component_usages_api_graphic_components__component_id__usages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        component_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ComponentUsage"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   health_api_health_get: {
     parameters: {
       query?: never;
@@ -14763,6 +15286,101 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_layers_api_listings__name__layers__entry__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LayerFileBody"];
+        };
+      };
+      /** @description No such listing, or no gallery image with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The layer file on disk can't be read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  put_layers_api_listings__name__layers__entry__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LayerFileSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LayerFileBody"];
+        };
+      };
+      /** @description No such listing, or no gallery image with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The layer file changed since `version`; nothing was written */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A layer the schema refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

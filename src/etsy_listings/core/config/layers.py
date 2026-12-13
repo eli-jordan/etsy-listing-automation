@@ -125,6 +125,11 @@ def _attribute_problems(element_type: str, attributes: Mapping[str, LayerValue])
     return problems
 
 
+def _group() -> Any:
+    """A layer's group, left out of what is written and sent while it has none."""
+    return Field(default=None, exclude_if=lambda group: group is None)
+
+
 class Element(BaseModel):
     """A text, image, art (sticker) or shape. Its drawing attributes are the extra keys."""
 
@@ -132,7 +137,7 @@ class Element(BaseModel):
 
     id: str = Field(pattern=_ID_PATTERN)
     type: ElementType
-    groupId: str | None = None  # noqa: N815 -- the core's key, kept as written
+    groupId: str | None = _group()  # noqa: N815 -- the core's key, kept as written
 
     @model_validator(mode="after")
     def _attributes(self) -> Element:
@@ -163,15 +168,15 @@ class ComponentCopy(BaseModel):
     component: str
     x: int | float
     y: int | float
-    rotation: int | float = 0
-    scale: int | float = 1
-    visible: bool = True
-    groupId: str | None = None  # noqa: N815 -- the core's key, kept as written
-    values: dict[str, LayerValue] = {}
+    rotation: int | float = Field(default=0, exclude_if=lambda rotation: rotation == 0)
+    scale: int | float = Field(default=1, exclude_if=lambda scale: scale == 1)
+    visible: bool = Field(default=True, exclude_if=lambda visible: visible is True)
+    groupId: str | None = _group()  # noqa: N815 -- the core's key, kept as written
+    values: dict[str, LayerValue] = Field(default={}, exclude_if=lambda values: not values)
+    """Only the values that differ from the component's defaults."""
 
     def document(self) -> dict[str, Any]:
-        written = self.model_dump(exclude_defaults=True)
-        return {"id": self.id, "type": self.type, **written}
+        return self.model_dump()
 
 
 Layer = Annotated[Element | ComponentCopy, Field(discriminator="type")]
