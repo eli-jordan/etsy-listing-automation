@@ -1,0 +1,325 @@
+# Layer editor technical design
+
+Status: agreed 2026-12-13. The [spec](spec.md) owns what the feature does and
+[interactions.md](interactions.md) owns the UI. This document says how it's built and where. Paths are
+relative to `src/etsy_listings/` unless they start with `src/ui/`, `scripts/`, `tests/` or `docs/`.
+
+**Principle:** extend the seams that exist and add as little as possible. Each rule lives in one
+function, and the server and the UI call it rather than copy it. One description of layers, one
+resolver, one Konva builder — in TypeScript — used by the editor and by the Node renderer alike.
+Python never re-implements reference evaluation or drawing.
+
+## Shape of the solution
+
+```
+                 src/ui/src/layers/core   (TypeScript, no DOM, no React)
+                 refs · model(ATTRS) · resolve · describe · build(Konva)
+                    │                                   │
+     browser editor (react-konva)            Node renderer (konva/napi-backend,
+     src/ui/src/layers/editor/*              @napi-rs/canvas) src/ui/renderer/main.ts
+                    │                                   │ JSON lines over stdin/stdout
+     /api/... layer files, components,       core/layers/renderer.py  (warm worker)
+     context, fonts, stickers, uploads              │
+                    └──────────── Python ───────────┘
+          files · validation · render stage work · Etsy media · migration
+```
+
+## The shared core (`src/ui/src/layers/core/`)
+
+Port the prototype's `src/core/` to TypeScript, keeping behaviour and tests:
+
+- `refs.ts` (`refs.js`): reference syntax, labels, scopes, the picker catalogue, `evaluate` with
+  issues (missing, cycle, scope, unknown), `fits(refKind, slotKind)`, `coerce`.
+- `model.ts` (`model.js`): element types, `ATTRS` (key, label, kind, control, section, default,
+  factor, unit, min/max/step, options, `when`), `KINDS`, `KIND_DEFAULTS`, `SHAPES`, `SIZE = 2048`.
+- `resolve.ts` (`resolve.js`): `resolveNodes`, `resolveElement`, `detachInstance`, `issuesFor`,
+  `needs` (pictures and fonts a resolved scene uses). Hidden layers (`visible: false`, including a
+  hidden copy) are skipped.
+- `describe.ts` and `build.ts` (`describe.js`, `build.js`): the `{className, attrs, children}`
+  description and the imperative Konva builder with its `finish()` step, `sizedSvg` (SVGs rasterised
+  at a fixed 1024 on both sides).
+- `ops.ts`: the document operations from the prototype's `src/app/actions.js` as pure functions over a
+  layer list or a component: detach, delete component (returns the rewritten layer lists),
+  resize component around the centre, rename / remove / re-kind a variable or field (rewriting
+  references), group / ungroup, reorder, paste with new ids.
+- `seeds.ts`: the seed components.
+- `schema.ts` → a generated `layers-schema.json` (per element type: attribute keys, kinds and
+  defaults; the kinds; the reference roots). It's the single source the Python validator reads.
+
+The core imports nothing from the DOM, React or the app. Vitest covers it (port the prototype's
+behaviour: every README flow that is pure logic becomes a test).
+
+## File formats
+
+All YAML, through the workspace's existing YAML source handling (ADR-0055 keeps comments and
+formatting on edit). Attributes equal to their `ATTRS` default are omitted when writing.
+
+**Graphic component**, `graphic-components/<id>.yaml`:
+
+```yaml
+name: Round badge
+size: [520, 520]
+variables:            # ordered
+  top:       {label: Top line,  kind: text,    default: Made for}
+  font:      {label: Font,      kind: font,    default: Bebas Neue}
+  icon:      {label: Icon,      kind: image,   default: "sticker:fluent/paw_prints"}
+  show_icon: {label: Show icon, kind: visible, default: true}
+elements:             # bottom first
+  - {id: disc, type: shape, shape: ellipse, x: 260, y: 260, width: 500, height: 500, fill: "{var.badge_colour}"}
+  - {id: icon, type: image, src: "{var.icon}", x: 260, y: 260, width: 180, height: 180, visible: "{var.show_icon}"}
+  - {id: bottom, type: text, text: "{var.bottom}", x: 260, y: 415, width: 260, arc: -110, fontFamily: "{var.font}", fontSize: 64}
+```
+
+The id is the file stem: a slug of the name at creation (`round-badge`, then `-2`…), never changed.
+`new_component_id(existing, name)` is the only place ids are made.
+
+**An image's layers**, `listings/<name>/layers/<entry id>.yaml`:
+
+```yaml
+layers:               # bottom first, like the prototype's `elements`
+  - {id: inst_1, type: component, component: polaroid, x: 1650, y: 1560, rotation: -6, scale: 1,
+     values: {caption: "Rocky's real face"}}
+  - {id: el_2, type: text, text: "{listing.field.gift_line}", x: 1024, y: 180, fontFamily: Caveat, fontSize: 96,
+     groupId: g_1}
+```
+
+`type: component` is the prototype's `type: "instance"`; `component:` is its `preset:`. Ids are the
+prototype's `uid()` style, unique within the file.
+
+**The media entry** gains `layers` (`core/config/media.py`):
+
+```yaml
+media:
+- id: cc1717-hanging-on-fence-mustard
+  template: cc1717-hanging-on-fence
+  colour: mustard
+  sample: {id: s2, proof: v2}
+  layers: ./layers/cc1717-hanging-on-fence-mustard.yaml
+```
+
+**Listing fields**, in `listing.yaml` (`core/config/listing.py`, the `Listing` model):
+
+```yaml
+fields:               # ordered
+  tagline: {label: Tagline, kind: text, value: "Long live {listing.sample.answer.name}"}
+  accent:  {label: Accent,  kind: colour, value: "#7a4fd6"}
+```
+
+**Picture values:** a workspace ref (`common-media/x.png`; uploads always go there),
+`sticker:fluent/<name>`, or a reference such as
+`{listing.sample.answer.subject}`. Resolution of file refs uses `Workspace.resolve_ref` (ADR-0046).
+
+**Python models** (`core/config/layers.py`): `GraphicComponent`, `LayerFile`, `Layer`
+(discriminated on `type`: `text | image | art | shape | component`), `ListingField`. Element attribute
+keys and kinds come from `layers-schema.json` (shipped as package data, regenerated by `npm run build`
+and checked by a test that fails when it's stale). Values are a literal of the attribute's kind or a
+string containing a reference; Python checks shape, kind and that references parse, and leaves
+evaluation to the core.
+
+## Entry ids and per-entry scenes
+
+Carried over from the closed gallery-overlays design (branch `feat/gallery-overlays-0-docs`,
+`docs/features/gallery-overlays-20261211/technical-design.md`, *Media entries* and *Render* →
+*Scene identity includes the sample*). In short:
+
+- `TemplateMediaEntry.id: str`, slug pattern `^[a-z0-9][a-z0-9-]*$`, required once migrated.
+  `new_entry_id(media, template, colour)` makes ids; `ListingDocuments` assigns missing ids on every
+  write (`with_entry_ids`), so every writer gets them. Listing templates may omit them.
+- `chosen_sample` is deleted; every caller has the entry. A custom listing's scene is
+  `(template, colour, sample)`; its key becomes `template/colour/<sample id>-<proof>`. Stock scene keys
+  don't change, so stock listings don't re-render.
+- `manifest_ref(entry)` returns `entry.id` for mockup entries, the path for a bare string. Changing an
+  entry's sample or layers changes its file's hash under the same ref, which replaces the Etsy image
+  in place (ADR-0031).
+- `swatch_refs` picks, per colour, the first entry on the swatch template **without layers**, falling
+  back to the first.
+- Template rename: refs no longer hold template names, so the image-ref half of
+  `renamed_media_refs` / `follow_template_rename_locked` becomes dead and is deleted (check video refs
+  first).
+
+## Layer context
+
+`core/layers/context.py` → `layer_context(workspace, listing, entry) -> LayerContext`, the one builder
+of the data references read. It holds: the listing's name, title, lead, section and raw document; the
+designs (default, on-light, on-dark, by colour) for the entry's colour; the image's colour name and
+hex; the entry's sample (label, proof, answers with photo answers as files, first photo) and every
+sample by id; the listing fields. Pictures are **asset ids** with a path (for Node) and a URL (for the
+browser).
+
+- `GET /api/listings/{name}/layers/{entry}/context` returns it with URLs; the editor feeds it to the
+  core exactly where the prototype's `ctxFor` was.
+- The render stage passes it to the Node renderer with paths.
+
+## The Node renderer
+
+**Runtime.** `core/layers/runtime.py` follows the restic / realesrgan pattern (`core/pinned_release.py`):
+
+- `NODE_VERSION` pinned with per-OS sha256; installed to `~/.etsy-listings/node/<version>/`
+  (`core/user_directory.py`).
+- The renderer package: `src/ui/renderer/package.json` + lockfile pinning `konva` and
+  `@napi-rs/canvas`, installed with that Node's `npm ci --omit=dev` into
+  `~/.etsy-listings/layer-renderer/<lockfile hash>/`, plus the built bundle.
+- `etsy-listings setup` installs both; `ensure()` installs lazily if missing; a failed install is a
+  clear error naming `etsy-listings setup`.
+
+**Bundle.** `src/ui/renderer/main.ts` imports the shared core and `konva/napi-backend`. Vite builds it
+(library mode, Node target) to `src/ui/dist-renderer/render.mjs` during `npm run build`; the build
+hook copies it into the package beside the UI's `dist/` (see `pyproject.toml`'s hook and
+`server/api/app.py`'s packaged-or-checkout lookup).
+
+**Protocol.** A warm worker like Marigold's (`core/preparation/worker_client.py`): one long-lived
+`node render.mjs` per render run, JSON lines on stdin/stdout.
+
+| Request | Answer |
+|---|---|
+| `{op: "render", size, base, layers, components, context, assets, fonts, out}` | `{ok, issues, out}`; writes raw RGBA (`size.w × size.h × 4`) to `out` |
+| `{op: "issues", layers, components, context}` | `{issues}` (no drawing) |
+| `{op: "version"}` | `{renderer, konva, canvas}` |
+
+`base` is the rendered mockup path, drawn as the bottom layer. Python encodes the PNG with Pillow
+(PNG encoding in napi-rs costs ~870 ms of a ~900 ms render; raw pixels cost 11 ms). Fonts are
+registered from the given files by family name before drawing; pictures load from `assets`.
+
+## Fonts
+
+- `GET /api/fonts/catalogue` → the Google Fonts catalogue trimmed to `[{f, c, p, w}]`
+  (family, category, popularity, weights), fetched from `https://fonts.google.com/metadata/fonts` and
+  cached in `.cache/fonts/catalogue.json` (refresh after a week).
+- `GET /api/fonts/file?family&weight` → the TTF, fetched once from the Google Fonts CSS API with an
+  old User-Agent (which yields TTF URLs) into `.cache/fonts/<Family-Name>-<weight>.ttf`. Weights are
+  400 and 700 (the core's `fontWeightOf`).
+- `core/layers/fonts.py` `font_file(workspace, family, weight) -> Path` is the only resolver; the
+  render stage calls it and hashes the bytes into the recipe, so a re-downloaded file that differs
+  re-renders. No network in tests: tests use a font fixture.
+- The prototype's `server/fonts-cache.mjs` shows both requests.
+
+## Stickers
+
+`core/layers/stickers/fluent/*.svg` + `LICENSE.txt` (Fluent Emoji, MIT, the prototype's
+`public/stickers/fluent/` set), package data. `sticker:fluent/<name>` resolves there;
+`GET /api/stickers/fluent/<name>.svg` serves them; the README's third-party section credits them.
+
+## Render stage
+
+`core/engine/stages/render.py`, extending the scene loops rather than adding parallel ones (as the
+gallery-overlays design's `OverlayWork` did):
+
+- `LayerWork{key, entry_id, scene, layer_file, components, context, assets, fonts, output}` for each
+  mockup entry with layers. Key `layers/<entry id>`; output
+  `Workspace.layer_render_file(listing, entry_id)` → `.cache/renders/<listing>/layers/<entry id>.png`.
+- Its hash is `canonical_hash({scene_hash, layers (parsed), components used (parsed), context values,
+  asset file hashes, font file hashes, renderer version, LAYERS_REVISION})`. Anything shown changes →
+  stale; nothing else.
+- `snapshot` / `preview` / `apply` treat it like a scene: preview composes from the scene's preview,
+  apply from the written render or promotes the preview (ADR-0040). `RenderDesired.works` keeps scenes;
+  a new `layers` tuple holds these.
+- `entry_image(desired, entry) -> Path`: the layer output when the entry has layers, else the scene
+  render. `etsy_media._manifest_entry` uploads `entry_image(...)`.
+- A worker failure blocks the work with the worker's message; issues of level error or warning
+  block (validation, below).
+
+## Validation
+
+`core/config/listing_validation.py`:
+
+- Structural (Python): layer file exists and parses; components exist; `layers:` path is
+  `./layers/<entry id>.yaml`; no two entries share a file; field names unique; `{var.*}` only inside
+  components.
+- Reference issues (core): `core/layers/issues.py` `layer_issues(workspace, listing)` asks the worker
+  (`op: issues`) per entry with layers and caches the answer in `.cache/layers/issues/<hash>.json`,
+  keyed by the same inputs as the render hash minus pixels. Each becomes a **block** issue on the
+  `images` tab naming the gallery position, e.g. "Image 5: Pet name has no value on this listing."
+  Listings with no layers never start Node.
+
+## API
+
+| Route | Does |
+|---|---|
+| `GET /api/listings/{name}/layers/{entry}` | the layer file (empty list if none), with a version |
+| `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 409 (the editor shows SaveState `conflict`) |
+| `GET /api/listings/{name}/layers/{entry}/context` | the layer context with URLs |
+| `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write |
+| `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version, writes them all under the listings' locks, then deletes the component |
+| `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
+| `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
+| `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |
+| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1` |
+
+Listing fields travel in the existing `PATCH /api/listings/{name}` (`fields:`), through
+`ListingDocuments`. Renaming a field rewrites references in the listing's layer files: the client
+computes the new files with `ops` and saves them, then the fields patch.
+
+**Lifecycle in `ListingDocuments.write`:** when a mockup entry with `layers:` disappears from `media`,
+its layer file is deleted in the same write. After every HTTP change, export OpenAPI and regenerate
+`src/ui/src/api/schema.ts`.
+
+## Editor UI
+
+`src/ui/src/layers/editor/`: the prototype's `src/app/` ported to TypeScript and the app's primitives
+(interactions.md, *What to copy*): `Canvas` (react-konva), `Panel` and its parts, `RefInput`,
+`FontPicker`, `ImageSelect`, `LayersSection`, the dock. State is a small store per open editor
+(undo/redo, selection), loaded from and autosaved to the API with `useAutosave`.
+
+- **Image editor:** `pages/editor/ImageEditorDialog.tsx` on `WideDialog`, routed as
+  `listings/:name/images/:entryId` under the listing page (`routes.tsx`). The tile's **Edit**
+  (`MediaReel.tsx`) and the preview pane's **Edit image** open it. The base picture is
+  `scene-preview?entry=…` (no layers); layers draw on top client-side.
+- **Delete from the Images tab:** `SamplePicker.tsx`, `chooseSample`, `sampleSignatures`, `sceneKey`
+  sample bookkeeping (`gallerySamples.ts`, `media.ts`) are replaced by the editor's top-bar Sample
+  select writing the entry's `sample`. Tiles use `scene-preview?entry=…&layers=1`.
+- **Graphic components:** `pages/GraphicComponentsPage.tsx` (pattern: `ListingTemplatesPage.tsx`),
+  a sidebar `NavLink` in `shell/AppShell.tsx` after Mockup Templates, routes `graphic-components` and
+  `graphic-components/:id` (the component editor dialog, `?from=<listing>/<entry>`).
+- **Issues:** the new issues arrive through the existing issues list; `IssuesBanner` needs no change.
+- **Phone:** `ImagesTab`'s phone branch gets a **Values** `PhoneSheet` per image (interactions.md,
+  *Phone*) built from the same value controls; no canvas.
+
+## Migration script
+
+`scripts/migrate_layer_editor.py <workspace> [--dry-run]`, idempotent, deleted after use (ADR-0073):
+
+1. Entry ids and lockfile refs, exactly as the gallery-overlays design's `migrate_media_ids.py`
+   (for each listing `ListingDocuments.edit` assigns ids; rename `template:colour` refs in
+   `AppliedEtsyMedia.manifest`, `variation_images` and the lock's image-id map to the first matching
+   entry's id).
+2. Seed `graphic-components/` with the seed components that aren't there.
+3. `custom-metal-guitar-pet` only: replace each hand-made entry with a mockup entry and a layer file
+   holding one Polaroid copy, placed to match the hand-made image (card bottom-right or top-right, about
+   70 px from the edges at 2048 px, tilted −6° / 5°, caption "your photo"):
+
+   | Replaces | Template | Colour | Sample | Corner |
+   |---|---|---|---|---|
+   | `./gallery/tank-mustard-with-photo.png` | `cc1717-woman-with-oversize-fit` (check) | mustard | s2, v2 | bottom-right |
+   | `./gallery/taco-ivory-with-photo.png` | `cc1717-man-with-tattoos-standing` (check) | ivory | s5, v2 | top-right |
+   | `./gallery/salem-butter-with-photo.png` | `cc1717-hanging-on-fence` (check) | butter | s4, v2 | bottom-right |
+
+   The templates are read off the pictures: confirm each by rendering the new entry and comparing it
+   with the hand-made file at normal size. The new entries keep the old ones' gallery positions; the
+   old files stay in `./gallery/`, unreferenced. Their Etsy images are replaced on the next deploy.
+
+Tested against a fixture workspace (stock listing, custom listing, two entries on one template and
+colour, a swatch template, a listing shaped like `custom-metal-guitar-pet`).
+
+## Tests
+
+- **Core (vitest):** references (parse, labels, scopes, fits, evaluate, cycles), resolve (variables,
+  defaults, copies, hidden layers), ops (detach, delete component, resize, rename/remove variable and
+  field, group), describe (trees for each element type).
+- **Parity (pytest, browser marker):** the prototype's `parity.py` rule — the Konva trees from the
+  browser build and the Node renderer are identical, and pixels differ only on edges (tolerance 3, no
+  solid 5×5 blocks) — on a synthetic scene set covering every element type, a component, curved text
+  and a sticker.
+- **Renderer (pytest):** protocol round trip; goldens for a few synthetic layer renders through
+  `assert_matches_golden` (tolerance 3 per channel) on Windows and ubuntu.
+- **Render stage:** an entry with layers plans and applies an extra output; editing the layer file,
+  a component it uses, a font file or a referenced answer marks only it stale; an untouched stock
+  listing keeps its `input_hash` and scene keys (no re-render, no re-upload).
+- **Files and API:** parse/serialise round trips (defaults omitted); layer file lifecycle (create on
+  first PUT, delete with the entry, empty list deletes); component create/delete with usages; upload
+  clash; version conflicts.
+- **Validation:** each structural issue; reference issues map to block issues with the gallery
+  position; listings without layers never start the worker.
+- **UI (vitest + browser):** the flows in interactions.md: open from a tile, add a component, bind a
+  reference, hide and delete a layer, edit a component and see the image follow, delete a component in
+  use, phone values sheet.
+- **Migration:** the fixture cases above, idempotence, `--dry-run`.

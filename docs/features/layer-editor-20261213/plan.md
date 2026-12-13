@@ -1,0 +1,263 @@
+# Layer editor implementation plan
+
+Written 2026-12-13 from the [specification](spec.md), the [interactions document](interactions.md) and
+the [technical design](technical-design.md). Status: not started. This plan owns the delivery order.
+The spec owns what the feature does, the interactions document owns the UI, and the technical design
+owns where the code goes. Cite their sections rather than restating them.
+
+**The mockup is a working prototype**, not a marver board: branch `spike/overlay-editor`, folder
+`spikes/overlay-editor/` (run instructions in interactions.md, *The prototype*). Screenshots for
+comparison are in [`screens/`](screens/). The prototype never merges into `main`.
+
+## Decisions
+
+| Id | Decision |
+|---|---|
+| P0 | Every delegate runs on `claudeAgent` `claude-opus-5-5` at medium effort, whatever the PR's difficulty. Fall back down the skill's table only when Claude has no headroom. At most about 6 local delegates at once. |
+| P1 | Split: entry ids and per-entry scenes first (the risky change to render identity, needed by everything); then the shared core and the Node renderer (the other unknown); then storage, render and Etsy; then the UI in four slices; then phone; then the migration's last steps. Back end before UI, so every UI PR runs against a real API. |
+| P2 | Never touch the live workspace (`C:\Users\Admin\naturally-inked-studio-workspace`) or the sim workspaces. Tests use `tests/fixtures/workspace/` copied to `tmp_path`. Per-user installs (Node, the renderer packages) take a `home` parameter so no test writes to the real `~/.etsy-listings`. Run Python with `env -u ETSY_LISTINGS_ROOT`. |
+| P3 | Stock listings must not re-render or re-upload. Every PR that touches the render stage or Etsy media keeps a regression test proving an untouched stock listing's `input_hash`, scene keys and manifest refs are unchanged after migration. |
+| P4 | The closed gallery-overlays stack has reusable work: `feat/gallery-overlays-1-entry-ids` (entry ids, the migration script for ids and lockfile refs) and `feat/gallery-overlays-2-entry-images` (per-entry scenes, sample in the scene key). PR 1 may cherry-pick from them, but the result must match this plan and the technical design; their polaroid and strip work is not reused. Their design doc is on `feat/gallery-overlays-0-docs`, `docs/features/gallery-overlays-20261211/technical-design.md`. |
+| P5 | Code ported from the prototype becomes TypeScript under the app's lint, types and primitives (interactions.md, *What to copy*). Keep its behaviour; don't keep its file layout or styling where the app has its own. |
+| P6 | Tests that need Node and the renderer are marked `layers_node`. CI installs the pinned Node and the renderer packages once per run (cache them). Locally they run when installed and skip otherwise. Everything else uses a fake worker that replays recorded answers. |
+| P7 | Missing values (warnings) and errors from references both block deploy (spec, *References*). |
+| P8 | The seller runs the migration script on the live workspace after the stack merges, then `etsy-listings setup`. No agent runs it on the live workspace. A follow-up PR deletes the script (ADR-0073). |
+| P9 | The stack base is a branch from `main` holding only this feature's docs (`feat/layer-editor-0-docs`). |
+
+## Delivery sequence
+
+Commit the spec, interactions, technical design, screens, this plan, the `docs/README.md` row and the
+two research notes (`docs/research/image-layer-libraries-20261212.md`,
+`docs/research/listing-image-layer-templates-20261212.md`) as PR 0. That commit is the stack base.
+Each PR is based on the preceding tip.
+
+| PR | Title | Difficulty | Branch |
+|---|---|---|---|
+| 0 | Stack base: docs and screens | — | `feat/layer-editor-0-docs` |
+| 1 | Entry ids and one scene per entry | hard | `feat/layer-editor-1-entry-ids` |
+| 2 | Shared layer core and the Node renderer | hard | `feat/layer-editor-2-renderer` |
+| 3 | Layer files, components, render and Etsy media | hard | `feat/layer-editor-3-storage` |
+| 4 | Fonts, stickers and uploads | standard | `feat/layer-editor-4-assets` |
+| 5 | The image editor | hard | `feat/layer-editor-5-image-editor` |
+| 6 | References and listing fields in the editor | standard | `feat/layer-editor-6-references` |
+| 7 | Graphic components page and component editor | standard | `feat/layer-editor-7-components` |
+| 8 | Phone value edits | standard | `feat/layer-editor-8-phone` |
+| 9 | Migration: seed components and replace hand-made images | standard | `feat/layer-editor-9-migration` |
+
+Size: aim for under about 1,500 changed lines per PR, not counting generated OpenAPI and client files,
+`layers-schema.json`, lockfiles, the sticker SVGs and golden PNGs. A PR that cannot fit splits at a
+seam the orchestrator agrees (PR 5 is the likeliest: canvas and tools, then panels and layers).
+
+### PR 1 — Entry ids and one scene per entry
+
+Spec: *Each gallery entry is its own image*, *Migration and rollout* step 1. Technical design: *Entry
+ids and per-entry scenes*, *Migration script* step 1. Decisions P3, P4.
+
+Scope:
+
+- `TemplateMediaEntry.id`, `new_entry_id`, `with_entry_ids` in `ListingDocuments`; listing templates
+  may omit ids.
+- Delete `chosen_sample`; a custom listing's scene key includes the sample; stock keys unchanged.
+- `manifest_ref` returns the entry id; lockfile refs follow. Delete the dead image-ref half of the
+  template-rename code.
+- `scene-preview` takes `entry`; the Images tab's tiles and preview pane pass it (no editor yet; the
+  sample picker keeps working, writing the entry's own `sample`).
+- `scripts/migrate_layer_editor.py` with step 1 only, `--dry-run`, idempotent.
+
+Exit when:
+
+- two entries on the same template and colour with different samples render, preview and upload as
+  two images;
+- changing an entry's sample replaces its Etsy image in place (same ref, new hash);
+- the P3 regression test passes: an untouched stock listing's `input_hash`, scene keys and refs are
+  unchanged after migration;
+- the migration script is tested on a fixture workspace (stock, custom, duplicate template/colour,
+  swatch template) and is idempotent;
+- shared gates pass, including the e2e workflow (this PR touches deploy).
+
+### PR 2 — Shared layer core and the Node renderer
+
+Spec: *Rendering*. Technical design: *The shared core*, *The Node renderer*, *Fonts* (font loading in
+the renderer only). Decision P6.
+
+Scope:
+
+- `src/ui/src/layers/core/` ported to TypeScript (refs, model, resolve, describe, build, ops, seeds,
+  schema) with vitest; `layers-schema.json` generated by `npm run build`, shipped as package data, a
+  test that fails when it's stale.
+- `src/ui/renderer/` (package.json + lockfile, `main.ts`), built to `dist-renderer/render.mjs` and
+  packaged by the build hook.
+- `core/layers/runtime.py`: pinned Node download (`core/pinned_release.py`), `npm ci` of the renderer
+  packages, `ensure()`; `etsy-listings setup` installs both.
+- `core/layers/renderer.py`: the warm worker and protocol (`render`, `issues`, `version`); PNG encoded
+  by Pillow from raw RGBA.
+- CI installs Node and the renderer packages (cached) on ubuntu and Windows.
+
+Exit when:
+
+- vitest covers every pure flow listed in technical design, *Tests* → *Core*;
+- a parity test proves the browser build and the Node renderer produce identical Konva trees, and
+  pixels that differ only on edges, for a synthetic scene set covering every element type, a
+  component, curved text and a sticker;
+- goldens for those scenes pass through `assert_matches_golden` on ubuntu and Windows CI;
+- `etsy-listings setup` installs Node and the renderer into a temp home in a test (download faked
+  with a local file and a matching digest), and a corrupt download is refused;
+- a worker that crashes or times out gives a clear error, and the worker restarts for the next job;
+- shared gates pass.
+
+### PR 3 — Layer files, components, render and Etsy media
+
+Spec: *Graphic components* (storage and deletion), *Storage*, *Lifecycle*, *References* (problems block
+deploy), *Rendering*. Technical design: *File formats*, *Layer context*, *Render stage*, *Validation*,
+*API* (all but uploads, fonts, stickers). Decisions P3, P7.
+
+Scope:
+
+- `core/config/layers.py` models; `entry.layers`; `Listing.fields`.
+- `core/layers/context.py` and its route.
+- Layer file and component routes with versions and conflicts; component delete with the client's
+  rewritten files; lifecycle in `ListingDocuments.write` (removing an entry deletes its file).
+- `LayerWork` in the render stage; `entry_image`; Etsy media uploads the layer output;
+  `swatch_refs` skips entries with layers.
+- Validation: structural issues and cached reference issues as block issues naming the gallery
+  position.
+- OpenAPI and the typed client regenerated.
+
+Exit when:
+
+- an entry with a layer file plans, previews and applies an extra output, and uploads it to Etsy in
+  place of the scene;
+- editing the layer file, a component it uses, a font file, an asset or a referenced sample answer
+  marks only that entry stale; the P3 regression test still passes;
+- a listing with no layers never starts the Node worker (validation and render);
+- removing an entry deletes its layer file in the same write; a PUT of an empty list deletes the file
+  and the key;
+- deleting a component in use rewrites every listing's files (detached copies) and only then deletes
+  the component; a stale version refuses the whole delete;
+- each validation case blocks deploy with the message in spec, *References*;
+- shared gates pass, including the e2e workflow (this PR touches deploy).
+
+### PR 4 — Fonts, stickers and uploads
+
+Spec: *What the image editor can do* (fonts, stickers, uploads), *Storage*. Technical design: *Fonts*,
+*Stickers*, `POST /api/common-media`.
+
+Scope: font catalogue and file routes cached in `.cache/fonts/`, `font_file()` used by the render
+stage; the Fluent sticker set as package data with its licence and route; the common-media upload route
+with the clash answer and `overwrite`. No UI beyond the client functions.
+
+Exit when:
+
+- font routes are tested with the network faked (catalogue trimmed, TTF cached, a re-download that
+  differs re-renders the entry);
+- `sticker:fluent/<name>` resolves in the renderer and the route serves the SVG; the README credits
+  Fluent Emoji (MIT);
+- an upload with a taken name returns 409 with a suggestion and the listings using it; `overwrite`
+  replaces it;
+- shared gates pass.
+
+### PR 5 — The image editor
+
+Spec: *Where it lives*, *What the image editor can do*. Interactions: *Opening the editors*, *The side
+panel*, *Canvas*, *Saving*. Screens 01–06, 10. Decision P5.
+
+Scope:
+
+- `ImageEditorDialog` routed at `listings/:name/images/:entryId`, opened from a tile's **Edit** and the
+  preview pane's **Edit image**.
+- Canvas (react-konva), dock, keys, undo/redo, selection, groups; side panel per selection; layers
+  list with show/hide and the Delete menu; add text, image, shape, art and component copies; the image
+  flyout and font picker on the PR 4 routes.
+- The top-bar Sample select replaces `SamplePicker`; delete `SamplePicker`, `chooseSample` and the
+  sample signatures.
+- Autosave through `useAutosave` with SaveState, conflicts included.
+- References are typed as text here; the picker and labels come in PR 6.
+
+Exit when:
+
+- browser tests: open from a tile, add a component copy, change a value, move and resize it, hide
+  and delete a layer, undo, close, and the tile's picture and the saved layer file both change;
+- a conflicting save shows the conflict state and loses nothing;
+- screenshots at 1440 × 900 match screens 02–06 and 10 in layout and content (restyled to the app);
+- shared gates pass.
+
+### PR 6 — References and listing fields in the editor
+
+Spec: *References*, *Words* (listing field). Interactions: *References in values*, *The side panel*
+(names show labels). Screen 04.
+
+Scope: the reference picker and inline chips (`RefInput`), labels everywhere a reference shows (never
+raw braces), issues shown on the field and the layer; listing fields: add, rename, re-kind, remove
+(rewriting references through `ops`), saved through the listing PATCH.
+
+Exit when:
+
+- browser tests: bind a text to `{listing.sample.answer.name}`, see the sample's value; add a field,
+  use it, rename it and see every use follow; remove a used field and see the issue and the deploy
+  block;
+- no raw `{…}` appears in the layers list or panel headers in any screenshot;
+- shared gates pass.
+
+### PR 7 — Graphic components page and component editor
+
+Spec: *Graphic components*. Interactions: *Opening the editors* (component editor), the component
+editor sections. Screens 07–09.
+
+Scope: `GraphicComponentsPage` with a sidebar `NavLink` after Mockup Templates; the component editor
+dialog (`graphic-components/:id`, `?from=` back to the image) with variables, layers, Preview on,
+size; New component; Delete with the usage count and detach.
+
+Exit when:
+
+- browser tests: create a component, add a variable and bind an element to it, use it on an image,
+  edit the component and see the image follow, delete it and see the copy on the image detached and
+  unchanged;
+- screenshots match screens 07–09;
+- shared gates pass.
+
+### PR 8 — Phone value edits
+
+Spec: *Where it lives* (phone). Interactions: *Phone*.
+
+Scope: a **Values** `PhoneSheet` per image in `ImagesTab`'s phone branch listing each component copy's
+variables and the listing fields the image uses; no canvas editing; saves through the same routes.
+
+Exit when:
+
+- browser tests at a phone viewport: open Values on an image, change a copy's caption and a field,
+  and the tile picture changes;
+- an image without layers shows no Values button;
+- shared gates pass.
+
+### PR 9 — Migration: seed components and replace hand-made images
+
+Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.
+
+Scope: steps 2 and 3 of `scripts/migrate_layer_editor.py`; a short guide section for the seller in the
+spec's *Migration and rollout* (commands, in order: stop the app, back up, run with `--dry-run`, run,
+`etsy-listings setup`, start, review the three images, deploy).
+
+Exit when:
+
+- the script is tested on a fixture shaped like `custom-metal-guitar-pet` (three `./gallery/*.png`
+  entries at positions 1, 7 and 8): it writes three mockup entries with Polaroid layer files in the
+  same positions and leaves the PNGs on disk; a second run changes nothing;
+- the seeds are written only where missing;
+- the orchestrator (not a delegate) checks the three template names: copy the live workspace's
+  `custom-metal-guitar-pet` folder and `graphic-components/` into a temp workspace (read only on the
+  live side), run the script there, render, and compare each with its hand-made PNG at normal size;
+  fix the table in the technical design if one is wrong;
+- shared gates pass, including the e2e workflow on this top branch.
+
+## Shared gates
+
+| Gate | Exit condition |
+|---|---|
+| G1 | Test-first for production behaviour (`tdd` skill). Fakes for the Node worker except in `layers_node` tests (P6). No new real-shop e2e cases. |
+| G2 | `uv run poe check` from the repository root, with `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, after checking no other `poe check` or pytest is running. Python and frontend keep their branch-coverage floors. Don't lower gates or exclude new code. |
+| G3 | UI PRs run `npm run build` first (`poe check` doesn't build `src/ui/dist`), then the relevant `pytest -m browser` cases. |
+| G4 | After API shape changes, regenerate `docs/openapi.json` and the typed client in the same commit. Core stays free of server and CLI imports; Import Linter passes. |
+| G5 | UI PRs compare against the screens and interactions.md: keyboard, focus, saving and conflict states. Light theme only. |
+| G6 | No local e2e. After green CI, run `gh workflow run e2e --ref <branch>` for PRs that say so, one run at a time, and record the URL. Never use the live or sim workspaces (P2). |
+| G7 | Least code: extend existing seams (technical design, *Principle*); delete what the feature replaces in the same PR. Update affected docs (spec, architecture, `CONTEXT.md`, README) in the PR that owns the change, and record deviations here under the PR. |
+| G8 | Python writes CRLF on this machine: write files with `write_bytes` or LF-preserving tools and grep staged files for `\r` before committing. Commit with Git for Windows. |

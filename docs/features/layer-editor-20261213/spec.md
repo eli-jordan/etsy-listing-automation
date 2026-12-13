@@ -1,0 +1,195 @@
+# Layer editor spec
+
+Status: agreed with the seller on 2026-12-13, after a working prototype, several rounds of UI review in
+it, a storage grilling and a renderer spike. This document owns **what** the feature does. Related
+documents:
+
+- [interactions.md](interactions.md) owns UI behaviour and says which prototype code to copy;
+- [technical-design.md](technical-design.md) owns how it is built;
+- [plan.md](plan.md) owns the delivery sequence.
+
+The clickable source is the prototype on branch `spike/overlay-editor`, folder
+`spikes/overlay-editor/` (how to run it: interactions.md, *The prototype*). Where this spec and the
+prototype disagree, this spec wins.
+
+## Why
+
+Listing gallery images are mockup photos of the design on a shirt. The seller wants to put things on
+top of them: a Polaroid of the buyer's pet photo on a custom listing, a "Made for dog people" badge,
+a name tag, a caption. Today that means making the image by hand in another tool
+(`custom-metal-guitar-pet` has three such files in `./gallery/`), and the copies go stale whenever a
+sample's proof or photo changes.
+
+The app should let the seller **compose layers on any mockup image in the gallery**, keep them linked
+to the listing's data (pet name, sample photo, shirt colour, design), reuse designed pieces across
+listings as **graphic components**, and render the result itself, like every other mockup.
+
+This replaces the earlier *gallery overlays* design (PRs #480–#489, closed unmerged on 2026-12-13).
+Two parts of it carry over: stable ids on gallery entries and drawing each entry from its own sample.
+
+## Words
+
+| Word | Meaning |
+|---|---|
+| **Layer** | One thing drawn over a mockup image: a text, a picture, a sticker, a shape, or a copy of a graphic component. Layers are listed top first. |
+| **Element** | A layer that isn't a component copy: text, image, sticker (emoji art) or shape. |
+| **Graphic component** | A reusable, named design made of elements, with its own canvas size and **variables**. Shop-wide. The code may call it a preset internally; the UI always says graphic component. |
+| **Copy** (instance) | A component placed on an image. It stays linked: editing the component changes every copy. A copy holds only the variable values that differ from the defaults. |
+| **Variable** | A typed input of a component (a caption, a photo, a colour…). It has a label, a kind and a default. |
+| **Listing field** | A typed value defined once per listing and usable by every image of it, e.g. a tagline. |
+| **Reference** | `{path}` in any value: it reads listing data, a field, a sample answer or a variable. |
+| **Kind** | The type of a variable, field or reference: Text, Number, Colour, Image, Font, Show / hide. |
+| **Group** | Several layers that select and move together. |
+
+## Where it lives
+
+| Decision | Choice |
+|---|---|
+| Editing images | From the listing editor's **Images** tab: each gallery mockup tile has **Edit**, which opens the **image editor** in a wide dialog over the listing page, with a full-screen toggle. Close returns to the Images tab. |
+| Editing components | A new **Graphic components** page in the sidebar, after Listing Templates and Mockup Templates: a card grid with New component, Edit and Delete. Edit opens the **component editor** in the same dialog style. A copy on an image also offers **Edit component**, which opens the component editor previewing that image; closing returns to the image. |
+| Not in the editor | No listing selector, no Listings/Presets switch, no reset, no export button. The editor is always about one image of one listing (or one component). |
+| Which images | Mockup entries of a listing's gallery, on stock and custom listings. Not plain file entries (they're finished pictures), not listing templates, not order proof mockups. |
+| Desktop vs phone | Composing layers is desktop only. The phone UI shows the rendered images and can edit **values**: a component copy's variable values and the listing's fields. No canvas editing on the phone. |
+
+## What the image editor can do
+
+Everything below is in the prototype and is in scope for v1.
+
+- **Canvas:** the mockup photo, fitted between the floating panels; zoom from fit to 800 %; space-drag
+  pans; panning stops at the picture's edges.
+- **Tools** (bottom dock, single keys): V select, T text, I image, S sticker, R shape, L add component.
+- **Elements:**
+  - *Text:* content with inline references, Google font, weight, size, colour, alignment, curve
+    (arc), letter spacing, line height, outline and outline colour, wrap width.
+  - *Image:* a picture with Fill or Whole fit, focus point and corner radius.
+  - *Sticker:* emoji art from a bundled set (Fluent Emoji, MIT).
+  - *Shape:* rectangle (corner radius), ellipse, line, triangle, star; fill, stroke, stroke width.
+  - Every element: position, rotation, scale, opacity, shadow, visible.
+- **Component copies:** add from the library (L), edit each variable's value (a literal, or a
+  reference), reset a value to its default, **Edit component**, **Detach** (turn the copy into a group
+  of plain elements that look the same).
+- **Selection and arrangement:** click, marquee, transform handles, in-place text editing, copy and
+  paste, duplicate, delete, bring forward / send back, group (Ctrl G) and ungroup (Ctrl Shift G),
+  undo and redo.
+- **Layers list:** top first; a group shows once with its members indented; the mockup photo is the
+  locked bottom row. Each row has a show / hide button and a menu (right-click or …) with Delete. A
+  layer whose visibility is bound to a variable shows the binding instead of the button.
+- **Listing fields** in the side panel when nothing is selected, above the layers: add (choose a
+  kind), rename, change kind, remove, set the value. Renaming a field rewrites its references across
+  the listing.
+- **Mockup settings** in the dialog's top bar: the shirt colour, and on a custom listing which
+  **sample and proof** the mockup prints. Changing the sample re-renders the mockup with that proof
+  and changes every `{listing.sample.*}` reference on the image.
+- **Save** is automatic, with Saving… / Saved in the top bar, like the rest of the listing editor.
+
+## Graphic components
+
+- A component has a **name**, a **size** (W × H, 50–2048 px; changing it resizes around the centre so
+  parts and copies on images stay put), **variables** and **elements**.
+- **Variables:** add (choose a kind), rename, change kind, reorder, remove, set a default. Any element
+  setting can be bound to a variable through its `{}` button. Removing a variable puts its default
+  back as a literal wherever it was used. Renaming one renames it in every copy.
+- A default may use only data every listing has (see *References*), so a component works anywhere.
+- The component editor has the same canvas, tools (no Add component inside a component), layers list
+  with show / hide and Delete, and a **Preview on** picker: which listing image to preview with.
+  It defaults to the image it was opened from, else the last one used.
+- **New component** creates an empty 800 × 600 "New component N" and opens it.
+- **Delete** (on the library card) asks first. Copies on images are detached into grouped plain
+  elements, so no image changes.
+- The library ships with these seed components, matching the prototype's `src/core/seeds.js`:
+  Polaroid (photo, caption "your photo", card colour; photo defaults to the sample's first photo),
+  Polaroid · design (the listing's design on a card), Round badge (top and bottom text, colours,
+  font, icon, icon tilt, show icon), Name tag, Ribbon banner, Speech bubble.
+
+## References
+
+Anything that comes from the listing is written `{path}`. The syntax and paths are exactly the
+prototype's (README, *References*):
+
+| Reference | What it reads |
+|---|---|
+| `listing.name`, `.title`, `.lead`, `.section` | the listing's name, Etsy title, description lead and shop section |
+| `listing.design`, `listing.design.on-light`, `.on-dark` | the design for this image's shirt colour (or a variant) |
+| `listing.image.colour`, `listing.image.colour_hex` | this image's shirt colour name and swatch |
+| `listing.sample.answer.<question>` | the image's sample's answer, e.g. `listing.sample.answer.name`, `…subject` (a photo) |
+| `listing.sample.label`, `.proof`, `.first_image` | the sample's label, its proof, its answer to the first photo question |
+| `listing.samples.<id>.…` | the same for a named sample |
+| `listing.field.<name>` | a listing field |
+| `listing.raw.<path>` | anything else in `listing.yaml`, as text |
+| `var.<name>` | inside a component only: one of its variables |
+
+- A text holds any number of references inline (`Hi {listing.sample.answer.name}!`); every other
+  setting holds a literal or exactly one reference of a fitting kind. `{{` writes a literal brace.
+- Font settings take a Font or a Text reference.
+- Typing `{` opens an autocomplete with friendly labels; a picked reference becomes a chip that shows
+  its value on hover.
+- **Scope:** free elements, fields and copy values may use any `listing.*` reference. Component
+  elements use only `{var.*}`. Defaults use only data every listing has.
+- **Problems:** a missing value (e.g. no sample on a stock listing) is a **warning**; a cycle, an
+  out-of-scope or unknown reference is an **error**. Both show on the panel, the layer, the gallery
+  tile and the listing's issues banner, and **both block deploying** that listing until fixed.
+
+## Storage
+
+The workspace keeps everything as YAML next to what it belongs to. Examples are in
+technical-design.md, *File formats*.
+
+| What | Where |
+|---|---|
+| Graphic components | Shop-wide, one file each: `graphic-components/<id>.yaml`. The id is a slug made from the name when created and never changes. |
+| An image's layers | Their own file in the listing folder, `listings/<name>/layers/<entry id>.yaml`, named after the gallery entry's id and referenced from the entry by `layers: ./layers/<entry id>.yaml`. One file per image; two entries may not share a file (v1). |
+| Listing fields | In `listing.yaml`, under `fields:`. |
+| Uploaded pictures | The shop-wide `common-media/`, like every other upload in the app. A taken name asks before overwriting. |
+| Stickers | Bundled with the app, referenced as `sticker:fluent/<name>`. |
+| Fonts | Downloaded from Google Fonts on first use into the app's font cache, and re-downloaded when missing. A font file whose bytes change re-renders the images that use it. |
+| UI state | Open/closed panel sections, the last preview image and the full-screen toggle stay in the browser. |
+
+**Lifecycle:** removing an image from the gallery deletes its layer file in the same save; deleting a
+component rewrites the layer files that use it (copies become grouped elements).
+
+## Each gallery entry is its own image
+
+Carried over from the gallery overlays design.
+
+| Decision | Choice |
+|---|---|
+| Stable name | Every mockup entry has an `id`, a readable slug of template and colour made when the entry is created (`cc1717-folded-with-hat-and-leaf-mustard`, then `-2`, `-3`…). The Etsy image id is stored under it. The app never changes an id and the editor never shows it. |
+| Image content | Each entry is drawn from its own template, colour, sample and layers. Two entries on the same template and colour no longer share a sample. |
+| Editing | Changing an entry's sample or layers replaces its Etsy image in the same gallery slot. |
+| File entries | A bare string still works and uses its path as its name. |
+| Colour photos | Etsy's per-colour image is the first entry for that colour with no layers; if every entry for the colour has layers, the first one. |
+
+## Rendering
+
+- The editor draws layers live in the browser with Konva. Deploy-time renders draw the **same
+  description** of the layers in Node with Konva and `@napi-rs/canvas` (Skia), which matched Chrome on
+  every scene in the spike (README of the prototype, *Node backend comparison*).
+- `etsy-listings setup` downloads a **pinned Node** for the renderer; the renderer's own packages are
+  installed with it. Renders refuse with a clear message if the renderer isn't installed.
+- A layered image re-renders when anything it shows changes: the base mockup, the layer file, a
+  component it uses, a picture, a font file, a field or reference value.
+- Untouched listings must not re-render or re-upload because of this feature.
+
+## Out of scope for v1
+
+- Layers on plain file entries, on listing templates and on order proof mockups.
+- Sharing one layer file between images.
+- Canvas editing on the phone.
+- Listing-only (non-shared) components.
+- Export to PNG from the editor.
+
+## Migration and rollout
+
+ADR-0073 retired one-off migration commands, so the migration is a script in `scripts/`, deleted once
+the workspaces are migrated.
+
+1. **The stack merges.**
+2. **Deploy**, with the seller's OK: stop the service, back up, run the script on the live and sim
+   workspaces, run `etsy-listings setup` (installs the renderer), restart. The script:
+   1. gives every mockup entry an id, and renames each lockfile's Etsy image refs from
+      `template:colour` to that id, so nothing is re-uploaded;
+   2. seeds `graphic-components/` with the seed components;
+   3. in `custom-metal-guitar-pet`, replaces the three hand-made entries with mockup entries carrying
+      a Polaroid copy (technical-design.md, *Migration script*), and leaves the old files in
+      `./gallery/` unreferenced.
+3. **A follow-up PR deletes the script.**

@@ -1,0 +1,154 @@
+# Layer editor interactions and mockup reference
+
+Status: agreed with the seller on 2026-12-13. This document covers behaviour a screenshot can't
+explain and says which prototype code to copy. The [spec](spec.md) owns what the feature does; if the
+two disagree, the spec wins and this document gets corrected.
+
+## The prototype
+
+The mockup is a working prototype, not a marver board. It runs the real editor inside a mock of the
+app's shell (sidebar, listing page, Images tab, dialogs) so the flows can be clicked end to end.
+
+- Branch `spike/overlay-editor` on origin, folder `spikes/overlay-editor/`. It is throwaway and never
+  merges.
+- Its README is the detailed behaviour reference: *References*, *Listing fields*, *Presets and
+  instances*, *Shape tool*, *Groups*, *App-frame mockup* and *Node backend comparison*.
+
+To run it (Windows, from a checkout of the branch):
+
+```sh
+cd spikes/overlay-editor
+npm install
+env -u ETSY_LISTINGS_ROOT uv run python scripts/make_fixture.py   # reads the sim workspace (read only), writes public/fixture/
+npm run dev                                                       # http://localhost:8203
+```
+
+The fixture script reads `C:\Users\Admin\naturally-inked-studio-workspace-sim`. Never point it at the
+live workspace. The editor saves its state to `spikes/overlay-editor/cache/project.json`; delete that
+file to start again from the seeds.
+
+Screenshots of every screen are in [screens/](screens/), taken at 1440 × 900:
+
+| File | Shows |
+|---|---|
+| `01-images-tab.jpg` | The listing's Images tab: tiles with layer-count badges and Edit |
+| `02-image-editor.jpg` | The image editor, nothing selected: top bar with sample, listing fields, layers |
+| `03-component-copy-selected.jpg` | A Round badge copy selected: its values, with Default tags and `{}` |
+| `04-text-selected.jpg` | A text selected: content with a reference chip, font, style, effects |
+| `05-add-component.jpg` | The Add component library (L) |
+| `06-image-flyout.jpg` | An image value's flyout: This listing, Common media (with Upload), Stickers |
+| `07-graphic-components-page.jpg` | The Graphic components page |
+| `08-component-editor-variables.jpg` | The component editor: variables with typed defaults |
+| `09-component-editor-layers.jpg` | The component editor: the Layers section |
+| `10-layer-menu.jpg` | A hidden layer, and the layer menu with Delete |
+
+## What to copy and what not to
+
+- **Copy the logic** (port it to TypeScript in `src/ui`, keeping behaviour):
+  - `src/core/refs.js`: reference syntax, labels, scopes, the picker catalogue, evaluation and issues;
+  - `src/core/model.js`: element kinds, the `ATTRS` schema, kinds and defaults, shapes;
+  - `src/core/resolve.js`: resolving components, variables and references into concrete elements;
+  - `src/core/describe.js` and `src/core/build.js`: the one description both renderers build Konva
+    from, including `finish()` and `sizedSvg`;
+  - `src/core/seeds.js`: the seed components (the migration writes them as YAML);
+  - `src/app/actions.js`: the edit operations (detach, delete component, resize component, rename and
+    remove variable or field, group, reorder…), as pure functions over the document.
+- **Copy the UI**, restyled with the app's tokens and primitives: `src/app/Panel.jsx` (panels,
+  sections, variable and field cards, layers list), `src/app/RefInput.jsx` (chip input and `{}`
+  picker), `src/app/FontPicker.jsx`, `src/app/controls.jsx` (collapsible `Section`, `Menu`),
+  `src/app/Canvas.jsx` and `src/app/SpecNode.jsx` (the Konva stage, handles, in-place text), the dock in
+  `src/app/App.jsx`.
+- **Don't copy:**
+  - `src/shell/*`: it's a mock of the real app. Use the real `ListingEditorPage`, `ImagesTab`,
+    `MediaReel`, wide dialog, sidebar and page components (technical-design.md, *Editor UI*).
+  - `src/app/store.js` persistence (localStorage plus one `project.json`): the real editor loads and
+    saves through the API, per file (technical-design.md, *API*).
+  - `src/core/migrate.js`: prototype-only document versions.
+  - `server/fonts-cache.mjs`: the real font cache is the app's (technical-design.md, *Fonts*).
+  - The fixture data, `public/mock/` and the made-up second sample "Tabby".
+
+## Opening the editors
+
+- **Images tab** (`01`): each mockup tile shows a layer-count badge when it has layers and an amber
+  badge when it has issues. Hovering a tile shows **Edit**; the preview pane has **Edit image**. Both
+  open the image editor. **Edit replaces today's sample picker on the tile**: the sample is now chosen
+  in the editor's top bar. Plain file entries have no Edit.
+- **Image editor** (`02`): a wide dialog over the listing page. Top bar, left to right: listing title,
+  then `name · template · colour`, then Saving… / Saved; on the right a shirt-colour dot, the Sample
+  select (custom listings only; stock listings show "Prints the listing design"), full screen and
+  close. Full screen is remembered in the browser. Close returns to the Images tab. The left strip
+  lists the gallery's mockup images; picking one switches the editor to it and replaces the URL
+  (no new history entry).
+- **Graphic components page** (`07`): a card grid like Listing Templates. Each card: a thumbnail drawn
+  by the shared renderer, the name, "N variables · Used on N images", **Edit**, and a trash button.
+  The head has **New component**.
+- **Component editor** (`08`, `09`): the same dialog. Top bar: "Graphic components / <name>", Saved,
+  "Preview on: listing · image ▾", full screen, close. Close returns where it was opened from (the
+  page, or the image with the copy still selected).
+
+## The side panel
+
+One panel at the top right, 352 px wide, shows what fits the selection. Section headings open and
+close; closed sections are remembered in the browser. Panel headers have a title only, no subtitle.
+
+| Selection | Panel |
+|---|---|
+| Nothing (image editor) | Listing fields, then Layers |
+| Nothing (component editor) | Name, Size (W × H), Variables, then Layers |
+| A component copy (`03`) | Values (one card per variable, with Default tag, reset and `{}`), Component (Edit component, Detach…), Arrange |
+| An element (`04`) | Its settings by section (Text, Style, Layout, Effects…), every setting with `{}` |
+| Several, or a group | Group / Ungroup, align, delete |
+| A tool with nothing selected | Its library: Text styles, Image, Stickers, Add component (`05`) |
+
+- **Layers list:** top first; group rows with members indented; the locked mockup row last. Each row:
+  icon, name, a "Linked" chip on copies, then show / hide and **…**. The name shows references by
+  label ("Bottom line" for `{var.bottom}`, "Tagline" for `{listing.field.tagline}`), never raw
+  braces. The show / hide button and … appear on hover, on the selected row, and always on a hidden
+  row. Right-click or … opens a menu titled with the layer's name, with **Delete**. A row whose
+  visibility is bound to a variable shows a variable marker (tooltip "Shown when {var.x} is on")
+  instead of the button. Clicking a row selects it.
+- **Hidden layers** are greyed in the list and not drawn on the canvas, in thumbnails or in renders.
+- **Image values** (`06`) are one row (thumbnail, name, chevron). It opens a flyout fixed to the window,
+  below the row when it fits, otherwise above, with groups This listing (sample photos, proofs, the
+  design), Common media (with Upload) and Stickers. Picking closes it.
+- **Font values** use the font picker: a searchable list of Google fonts, each in its own face,
+  featured first. The list is fixed to the window (below the button when it fits, else above) so the
+  panel can't clip it, and it closes if the panel scrolls.
+- **Kinds** have a coloured icon each (Text, Number, Colour, Image, Font, Show / hide). Adding a
+  variable or field opens a kind menu.
+
+## References in values
+
+- Typing `{` opens the autocomplete: friendly label, then the muted path, filtered as you type; arrows
+  and Enter pick. A picked reference is a chip; Backspace deletes it whole; hovering shows its value on
+  this image. A text field shows "Shows … on this image" below it.
+- The `{}` button on a non-text setting swaps the control for a reference chip; the chip's × goes back
+  to a literal. It offers only references of a fitting kind (a colour setting offers colour
+  references).
+- **Problems:** a missing value shows an amber chip and an issue box in the panel; an error (cycle,
+  unknown, out of scope) shows red. The tile badge, the listing's issues banner ("N to fix before
+  deploying", with a link to the image) and a disabled Deploy follow.
+
+## Canvas
+
+- The bottom dock: V select, T text, I image, S sticker, R shape (opens a shape flyout above the dock),
+  L add component. Undo, redo, duplicate and delete float above the dock. Zoom controls at bottom left.
+- Click places a text or shape at a default size; drag places a shape in the dragged box.
+- Click selects (a whole group); double-click selects one member, and again edits a text in place.
+  Marquee selects. Handles move, rotate and resize. Space-drag pans.
+- Keyboard: Delete, Ctrl C / V / D, Ctrl Z / Shift Z, Ctrl G / Shift G, Escape deselects.
+
+## Phone
+
+There is no separate phone editor: the listing editor re-stacks for phone (`ListingEditorPage`,
+`useIsPhone`) and the Images tab has phone branches (`ImagesTab`, `PhoneSheet`). Each gallery image
+shows as rendered, with its layers. An image with layers gets a **Values** button that opens a
+`PhoneSheet` listing the listing fields that image uses and each component copy's variables, with the same typed
+controls (text, number, colour swatches, image picker, font list, toggle) but no `{}` binding: a value
+that is a reference shows its chip read-only with "Change on desktop". Saving re-renders the preview.
+
+## Saving
+
+Autosave, debounced, like the rest of the listing editor; the top bar shows Saving… then Saved, and a
+failed save shows the app's usual error. Undo history lasts while the dialog is open. Component edits
+apply to the library as they're made (the component editor shows Saved too).
