@@ -252,3 +252,35 @@ def test_a_missing_restic_fails_the_python_legs_rather_than_skipping() -> None:
     for step in _python_steps():
         if str(step.get("run", "")).startswith("uv run poe test"):
             assert step.get("env", {}).get("ETSY_LISTINGS_REQUIRE_EVERY_LAYER") == "1"  # type: ignore[union-attr]  # -- YAML mapping
+
+
+@pytest.mark.parametrize("job", ["python", "browser"])
+def test_every_python_leg_installs_the_layer_renderer_before_its_tests(job: str) -> None:
+    """Tests marked ``layers_node`` (the goldens, and the parity test in the browser layer) need
+    the pinned Node and the renderer packages (P6). The app's own installer fetches them, so
+    the digests stay in ``core/layers/runtime.py``; the cache follows Node and the lockfile."""
+    from etsy_listings.core.layers.runtime import NODE_VERSION
+
+    steps = _python_steps(job)
+    runs = [str(step.get("run", "")) for step in steps]
+    install = next(i for i, run in enumerate(runs) if "scripts/install_layer_renderer.py" in run)
+    tests = [i for i, run in enumerate(runs) if run.startswith("uv run poe test")]
+    assert "if" not in steps[install]
+    assert "ETSY_LISTINGS_LAYER_RENDERER_HOME=" in runs[install]
+    assert "$GITHUB_ENV" in runs[install]
+    assert all(install < i for i in tests)
+    key = _cache(steps, "layer renderer")["key"]
+    assert f"node{NODE_VERSION}" in key
+    assert "hashFiles('src/ui/renderer/package-lock.json')" in key
+    assert "src/ui/dist-renderer" in _cache(steps, "built calibrator frontend")["path"]
+
+
+def _cache(steps: list[dict[str, object]], named: str) -> dict[str, str]:
+    """The ``with`` of the cache step whose name mentions ``named``."""
+    step = next(
+        s
+        for s in steps
+        if named in str(s.get("name", "")) and str(s.get("uses", "")).startswith("actions/cache")
+    )
+    settings: dict[str, str] = step["with"]  # type: ignore[assignment]  # -- YAML mapping
+    return settings

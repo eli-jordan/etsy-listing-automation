@@ -192,3 +192,14 @@ def test_the_checkout_sources_are_the_renderer_package_and_its_bundle() -> None:
     assert sources.package.parent.name == "renderer"
     assert sources.lockfile.is_file()
     assert sources.script.name == "render.mjs"
+
+
+def test_the_renderer_pins_the_editors_konva() -> None:
+    """Parity holds only while both sides draw with the same Konva (P6)."""
+    import json
+
+    sources = RendererSources.find()
+    renderer = json.loads(sources.package.read_text(encoding="utf-8"))["dependencies"]
+    editor = json.loads((sources.package.parents[1] / "package.json").read_text(encoding="utf-8"))
+    assert renderer["konva"] == editor["dependencies"]["konva"]
+    assert renderer["@napi-rs/canvas"] == "1.2.1"
