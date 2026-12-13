@@ -1835,6 +1835,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/layers/{entry}/context": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Layer Context
+     * @description The data the image's references read, as the editor feeds it to the core.
+     */
+    get: operations["get_layer_context_api_listings__name__layers__entry__context_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/market": {
     parameters: {
       query?: never;
@@ -6978,6 +6998,23 @@ export interface components {
        * @description Monthly credits left.
        */
       remaining: number;
+    };
+    /** LayerContextBody */
+    LayerContextBody: {
+      /**
+       * Assets
+       * @description Asset id → the URL the editor loads it from.
+       */
+      assets: {
+        [key: string]: string;
+      };
+      /**
+       * Context
+       * @description The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are asset ids.
+       */
+      context: {
+        [key: string]: unknown;
+      };
     };
     /** LayerFileBody */
     LayerFileBody: {
@@ -15381,6 +15418,47 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  get_layer_context_api_listings__name__layers__entry__context_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        entry: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LayerContextBody"];
+        };
+      };
+      /** @description No such listing, or no gallery image with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

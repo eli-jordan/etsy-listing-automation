@@ -7727,6 +7727,30 @@
         "title": "KittlBalance",
         "type": "object"
       },
+      "LayerContextBody": {
+        "properties": {
+          "assets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Asset id \u2192 the URL the editor loads it from.",
+            "title": "Assets",
+            "type": "object"
+          },
+          "context": {
+            "additionalProperties": true,
+            "description": "The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are asset ids.",
+            "title": "Context",
+            "type": "object"
+          }
+        },
+        "required": [
+          "context",
+          "assets"
+        ],
+        "title": "LayerContextBody",
+        "type": "object"
+      },
       "LayerFileBody": {
         "properties": {
           "layers": {
@@ -23486,6 +23510,68 @@
           }
         },
         "summary": "Put Layers",
+        "tags": [
+          "layers"
+        ]
+      }
+    },
+    "/api/listings/{name}/layers/{entry}/context": {
+      "get": {
+        "description": "The data the image's references read, as the editor feeds it to the core.",
+        "operationId": "get_layer_context_api_listings__name__layers__entry__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerContextBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing, or no gallery image with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Layer Context",
         "tags": [
           "layers"
         ]

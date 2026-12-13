@@ -101,3 +101,14 @@ def test_a_layer_the_schema_refuses_is_a_422(client: TestClient) -> None:
 def test_an_unknown_listing_or_entry_is_a_404(client: TestClient, url: str) -> None:
     assert client.get(url).status_code == 404
     assert client.put(url, json={"layers": [TEXT], "version": "absent"}).status_code == 404
+
+
+def test_the_context_names_each_picture_by_asset_id_with_a_url(client: TestClient) -> None:
+    response = client.get(f"{URL}/context")
+
+    assert response.status_code == 200
+    found = response.json()
+    assert found["context"]["listing"]["design"] == "designs/take-a-hike.png"
+    assert found["context"]["image"]["colourName"] == "Black"
+    assert found["assets"] == {"designs/take-a-hike.png": "/api/files/designs/shop/take-a-hike"}
+    assert client.get(found["assets"]["designs/take-a-hike.png"]).status_code == 200
