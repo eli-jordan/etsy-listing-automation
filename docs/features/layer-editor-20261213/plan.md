@@ -79,8 +79,8 @@ Delivery amendment, 2026-12-13: the seller runs one e2e workflow on the top of
 the completed stack (PR 9), working down the stack only if it fails. PR 1 does
 not dispatch e2e; its local gates and CI remain required.
 
-Gallery review: [before](screens/pr1-gallery-before.png) and
-[after](screens/pr1-gallery-after.png), using the same synthetic fixture workspace
+Gallery review: [before](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/layer-editor-1-entry-ids/pr1-gallery-before.png?raw=true) and
+[after](https://github.com/eli-jordan/etsy-listing-automation/blob/pr-screenshots/layer-editor-1-entry-ids/pr1-gallery-after.png?raw=true), using the same synthetic fixture workspace
 at a 1440 × 900 CSS viewport. Before uses the UI bundle from `94018e62`; after
 uses the PR 1 bundle. Only the gallery tiles gain the rendered artwork.
 
