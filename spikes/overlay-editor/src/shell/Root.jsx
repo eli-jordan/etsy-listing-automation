@@ -25,24 +25,21 @@ export default function Root() {
     document.title = { listing: route.name, component: "Graphic component", components: "Graphic components" }[route.page] ?? "Listings";
   }, [route]);
 
-  let screen;
-  if (route.page === "component") screen = <ComponentEditor route={route} />;
-  else
-    screen = (
-      <Shell route={route}>
-        {route.page === "listings" ? (
-          <ListingsPage />
-        ) : route.page === "listing" ? (
-          <ListingPage name={route.name} tab={route.tab} />
-        ) : route.page === "components" ? (
-          <ComponentsPage />
-        ) : (
-          <Placeholder route={route} />
-        )}
-        {route.page === "listing" && route.edit && <ImageEditor route={route} />}
-      </Shell>
-    );
-  return screen;
+  return (
+    <Shell route={route}>
+      {route.page === "listings" ? (
+        <ListingsPage />
+      ) : route.page === "listing" ? (
+        <ListingPage name={route.name} tab={route.tab} />
+      ) : route.page === "components" || route.page === "component" ? (
+        <ComponentsPage />
+      ) : (
+        <Placeholder route={route} />
+      )}
+      {route.page === "listing" && route.edit && <ImageEditor route={route} />}
+      {route.page === "component" && <ComponentEditor route={route} />}
+    </Shell>
+  );
 }
 
 function Shell({ route, children }) {

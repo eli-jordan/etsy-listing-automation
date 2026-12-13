@@ -80,92 +80,105 @@ function useOpenImage(routeKey) {
   return null;
 }
 
-/** The image editor: a wide dialog over the Images tab, which can grow to fill the whole screen. */
-export function ImageEditor({ route }) {
-  const key = `${route.name}/${route.edit}`;
-  const open = useOpenImage(key);
-  const ready = useStore((s) => s.ui.mode === "image" && s.ui.imageKey === key);
+/** Whether editor dialogs fill the window; one choice shared by the image and component editors. */
+function useFullScreen() {
   const [full, setFull] = useState(() => localStorage.getItem(FULL) === "1");
-  const toggleFull = () =>
+  const toggle = () =>
     setFull((f) => {
       localStorage.setItem(FULL, f ? "0" : "1");
       return !f;
     });
-  const close = () => back(listingPath(route.name, "images"));
-  if (!open) return null;
-  const bar = (
-    <div className="rs-topbar">
-      <div className="rs-topbar__title">
-        <h2>{open.listing.label}</h2>
-        <span className="rs-topbar__sub">
-          <span className="rs-faint">{open.listing.name} ·</span> {imageTitle(open.image)}
-        </span>
-      </div>
-      <SaveIndicator />
-      <span className="rs-topbar__fill" />
-      <button
-        type="button"
-        className="rs-btn-icon"
-        aria-label={full ? "Exit full screen" : "Full screen"}
-        aria-pressed={full}
-        title={full ? "Exit full screen" : "Full screen"}
-        onClick={toggleFull}
-      >
-        <Ico name={full ? "shrink" : "expand"} size={18} />
-      </button>
-      <button type="button" className="rs-btn-icon" aria-label="Close" title="Close" onClick={close}>
-        <Ico name="x" size={18} />
-      </button>
-    </div>
-  );
-  const body = <div className="editor-host">{ready && <App />}</div>;
+  return [full, toggle];
+}
+
+/** A wide dialog holding an editor: title on the left, then `actions`, full screen and close. */
+function EditorDialog({ label, title, saving, actions, onClose, children }) {
+  const [full, toggleFull] = useFullScreen();
   return (
     <div className={`rs-modal ${full ? "rs-modal--full" : ""}`}>
-      <div className="rs-modal__backdrop" onClick={close} />
-      <div className={`rs-wide ${full ? "rs-wide--full" : ""}`} role="dialog" aria-modal="true" aria-label={`Edit ${imageTitle(open.image)}`}>
-        {bar}
-        {body}
+      <div className="rs-modal__backdrop" onClick={onClose} />
+      <div className={`rs-wide ${full ? "rs-wide--full" : ""}`} role="dialog" aria-modal="true" aria-label={label}>
+        <div className="rs-topbar">
+          <div className="rs-topbar__title">{title}</div>
+          {saving !== undefined && <SaveIndicator pending={saving} />}
+          <span className="rs-topbar__fill" />
+          {actions}
+          <button
+            type="button"
+            className="rs-btn-icon"
+            aria-label={full ? "Exit full screen" : "Full screen"}
+            aria-pressed={full}
+            title={full ? "Exit full screen" : "Full screen"}
+            onClick={toggleFull}
+          >
+            <Ico name={full ? "shrink" : "expand"} size={18} />
+          </button>
+          <button type="button" className="rs-btn-icon" aria-label="Close" title="Close" onClick={onClose}>
+            <Ico name="x" size={18} />
+          </button>
+        </div>
+        {children}
       </div>
     </div>
   );
 }
 
-/** One graphic component, full screen. Edits save as they are made (the draft syncs to it). */
+/** The image editor: a wide dialog over the Images tab, which can grow to fill the whole screen. */
+export function ImageEditor({ route }) {
+  const key = `${route.name}/${route.edit}`;
+  const open = useOpenImage(key);
+  const ready = useStore((s) => s.ui.mode === "image" && s.ui.imageKey === key);
+  const close = () => back(listingPath(route.name, "images"));
+  if (!open) return null;
+  return (
+    <EditorDialog
+      label={`Edit ${imageTitle(open.image)}`}
+      saving={false}
+      onClose={close}
+      title={
+        <>
+          <h2>{open.listing.label}</h2>
+          <span className="rs-topbar__sub">
+            <span className="rs-faint">{open.listing.name} ·</span> {imageTitle(open.image)}
+          </span>
+        </>
+      }
+    >
+      <div className="editor-host">{ready && <App />}</div>
+    </EditorDialog>
+  );
+}
+
+/** One graphic component, in the same dialog over the Graphic components page. Edits save as they
+ * are made (the draft syncs to it). Close goes back where it was opened from: the library or an image. */
 export function ComponentEditor({ route }) {
   const draft = useStore((s) => (s.ui.mode === "preset" ? s.doc.draft : null));
   const preset = useStore((s) => s.doc.presets.find((p) => p.id === route.id));
   const [pending, setPending] = useState(false);
   useAutosaveDraft(setPending);
   const ready = draft?.id === route.id;
+  const close = () => back("/components");
   if (!preset)
     return (
-      <div className="rs-editor-screen">
-        <div className="rs-topbar">
-          <button type="button" className="rs-btn-icon" aria-label="Back to Graphic components" onClick={() => back("/components")}>
-            <Ico name="back" size={18} />
-          </button>
-          <div className="rs-topbar__title">
-            <h2>No such component</h2>
-          </div>
-        </div>
-      </div>
+      <EditorDialog label="No such component" onClose={close} title={<h2>No such component</h2>}>
+        <div className="rs-stub">This component doesn&apos;t exist any more.</div>
+      </EditorDialog>
     );
   return (
-    <div className="rs-editor-screen">
-      <div className="rs-topbar">
-        <button type="button" className="rs-btn-icon" aria-label="Back" title={route.query.from ? "Back to the image" : "Back to Graphic components"} onClick={() => back("/components")}>
-          <Ico name="back" size={18} />
-        </button>
-        <div className="rs-topbar__title">
+    <EditorDialog
+      label={`Edit component ${(draft ?? preset).name}`}
+      saving={pending}
+      onClose={close}
+      actions={ready && <PreviewOn />}
+      title={
+        <>
           <span className="rs-topbar__crumb">Graphic components /</span>
           <h2>{(draft ?? preset).name}</h2>
-        </div>
-        <SaveIndicator pending={pending} />
-        <span className="rs-topbar__fill" />
-        {ready && <PreviewOn />}
-      </div>
+        </>
+      }
+    >
       <div className="editor-host">{ready && <App />}</div>
-    </div>
+    </EditorDialog>
   );
 }
 

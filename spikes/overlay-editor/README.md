@@ -157,7 +157,7 @@ In the UI, "presets" are now **Graphic components**: Add component (L), Edit com
 | Images tab | `#/listings/<name>/images` | `ImagesTab`: a simplified `MediaLocator`, `PreviewPane` and `MediaReel`. Each thumbnail is drawn by the shared renderer with its overlays. Badges show the layer count, plus an amber one for issues. Hovering shows Edit, which replaces `SamplePicker`, and the preview pane has its own Edit image button. |
 | Image editor | `#/listings/<name>/images/<entryId>`, over the listing page | `WideDialog` holding the editor. Top bar: listing and image name, Saved/Saving…, a full-screen toggle (fills the window, kept in `localStorage["overlay-shell:editor-full"]`) and a close X back to the Images tab. Switching image in the strip replaces the URL. |
 | Graphic components | `#/components` | New page modelled on `ListingTemplatesPage`: a card grid with thumbnails, the number of variables, "Used on N images" and New component. |
-| Component editor | `#/components/<id>?from=<image>` | New full-screen route. The top bar has back, the name, Saved, and "Preview on: listing · image ▾". |
+| Component editor | `#/components/<id>?from=<image>`, over the Graphic components page | The same `WideDialog` as the image editor: name, Saved, "Preview on: listing · image ▾", the shared full-screen toggle and a close X (back to where it was opened from: the library or the image). |
 
 The image editor is always a dialog (the page form was tried and dropped). Its full-screen button makes it fill the window; close returns to the Images tab.
 
