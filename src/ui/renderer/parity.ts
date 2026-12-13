@@ -1,8 +1,15 @@
 // The browser side of the parity test (tests/browser/test_layer_parity_browser.py): the same
-// protocol and shared core as main.ts, drawn by Konva's browser build on Chrome's canvas. Built
-// to dist-renderer/parity.js for the test only; the wheel never carries it.
+// protocol and shared core as main.ts, drawn by Konva's browser build on Chrome's canvas, and
+// by the image editor's react-konva interpreter (SpecNode). Built to dist-renderer/parity.js
+// for the test only; the wheel never carries it.
 import Konva from "konva";
-import { sizedSvg } from "../src/layers/core/describe";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { Layer, Stage } from "react-konva";
+import { describeScene, sizedSvg, sourcesOf } from "../src/layers/core/describe";
+import { resolveNodes } from "../src/layers/core/resolve";
+import { SpecNode } from "../src/layers/editor/SpecNode";
 import { draw, treeOf, type Backend, type DrawRequest, type FontFile } from "./protocol";
 
 function picture(src: string): Promise<HTMLImageElement> {
@@ -47,4 +54,52 @@ async function renderLayers(req: DrawRequest) {
   }
 }
 
-Object.assign(window, { renderLayers });
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** The same request drawn as the image editor draws it (PR 5a): the shared description
+ * interpreted by react-konva's SpecNode, with each picture loaded before it mounts. */
+async function renderLayersEditor(req: DrawRequest) {
+  for (const font of req.fonts) await registerFont(font);
+  const base = req.base ?? undefined;
+  const nodes = resolveNodes(req.layers, req.components, req.context);
+  const specs = describeScene({ size: req.size, nodes, ...(base ? { background: base } : {}) });
+  const pictures = new Map<string, Promise<HTMLImageElement>>();
+  const load = (src: string) => {
+    const known = pictures.get(src) ?? loadImage(req.assets[src] ?? src);
+    pictures.set(src, known);
+    return known;
+  };
+  await Promise.all(sourcesOf(specs).map(load));
+  const holder = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(holder);
+  let stage: Konva.Stage | null = null;
+  flushSync(() =>
+    root.render(
+      createElement(
+        Stage,
+        {
+          ...req.size,
+          ref: (mounted: Konva.Stage | null) => {
+            if (mounted) stage = mounted;
+          },
+        },
+        createElement(
+          Layer,
+          null,
+          specs.map((spec, i) => createElement(SpecNode, { key: i, spec, load })),
+        ),
+      ),
+    ),
+  );
+  // Each picture's node mounts once its promise has answered.
+  for (let i = 0; i < 3; i++) await frame();
+  try {
+    if (stage === null) throw new Error("react-konva mounted no stage");
+    return { tree: treeOf(stage) };
+  } finally {
+    root.unmount();
+    holder.remove();
+  }
+}
+
+Object.assign(window, { renderLayers, renderLayersEditor });

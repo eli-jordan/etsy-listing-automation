@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
   const node = mode !== "parity";
   return {
     publicDir: false,
+    // React reads NODE_ENV, which library mode leaves for the host to define.
+    ...(node ? {} : { define: { "process.env.NODE_ENV": JSON.stringify("production") } }),
     build: {
       outDir: "dist-renderer",
       emptyOutDir: false,

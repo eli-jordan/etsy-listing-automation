@@ -2,7 +2,8 @@
 ``parity.py`` rule on the synthetic scenes. Konva's browser build on Chrome's canvas
 (``dist-renderer/parity.js``) and the Node renderer on @napi-rs/canvas build identical Konva trees
 from the same request, and their pixels differ only along anti-aliased edges: no pixel over the
-tolerance whose whole 5 x 5 neighbourhood is over it too."""
+tolerance whose whole 5 x 5 neighbourhood is over it too. The image editor's react-konva
+interpreter (``SpecNode``, PR 5a) builds that same tree too."""
 
 from __future__ import annotations
 
@@ -104,7 +105,7 @@ def parity_page(unhinted_chromium, prerequisite_missing):
 
     page.route(f"{ORIGIN}/**", fulfil)
     page.goto(f"{ORIGIN}/")
-    page.wait_for_function("typeof window.renderLayers === 'function'")
+    page.wait_for_function("typeof window.renderLayersEditor === 'function'")
     yield page, served
     context.close()
 
@@ -124,6 +125,8 @@ def test_node_and_browser_draw_the_same_scene(
     assert chrome["issues"] == node.issues
     # Exact: both interpreters built the same Konva tree from the same description.
     assert chrome["tree"] == node.tree
+    editor = page.evaluate("(request) => window.renderLayersEditor(request)", request)
+    assert editor["tree"] == node.tree
     png = base64.b64decode(chrome["png"].split(",", 1)[1])
     browser = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=np.int16)
     with Image.open(tmp_path / "node.png") as rendered:
