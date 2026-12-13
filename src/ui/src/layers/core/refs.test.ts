@@ -92,7 +92,10 @@ test("listing references read answers, designs, named samples and nested fields"
 test("scopes, missing values and cycles produce actionable issues", () => {
   const env = envFor(ctx);
   expect(evaluate("{var.missing}", "text", env).issues[0]?.code).toBe("scope");
-  expect(evaluate("{listing.unknown}", "text", env).issues[0]?.level).toBe("error");
+  expect(evaluate("{listing.unknown}", "text", env).issues[0]).toMatchObject({
+    level: "error",
+    code: "unknown",
+  });
   expect(evaluate("{listing.sample.answer.unknown}", "text", env)).toMatchObject({
     value: "",
     issues: [{ level: "warning", code: "missing" }],
