@@ -698,7 +698,12 @@ export interface paths {
      */
     get: operations["list_common_media_api_common_media_get"];
     put?: never;
-    post?: never;
+    /**
+     * Upload Common Media
+     * @description Adds a file to the shared ``common-media/`` (the image editor's Upload). A taken name is a
+     *     ``409`` naming a free one and the listings using it, unless ``overwrite`` replaces it.
+     */
+    post: operations["upload_common_media_api_common_media_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4881,6 +4886,11 @@ export interface components {
       /** Image */
       image: string;
     };
+    /** Body_upload_common_media_api_common_media_post */
+    Body_upload_common_media_api_common_media_post: {
+      /** File */
+      file: string;
+    };
     /** Body_upload_design_api_designs_post */
     Body_upload_design_api_designs_post: {
       /** File */
@@ -5129,6 +5139,20 @@ export interface components {
        * @description The file's front-matter title.
        */
       title: string;
+    };
+    /**
+     * CommonMediaTaken
+     * @description A ``409`` from an upload whose name ``common-media/`` already holds another file.
+     */
+    CommonMediaTaken: {
+      /** Detail */
+      detail: string;
+      /** Name */
+      name: string;
+      /** Suggestion */
+      suggestion: string;
+      /** Used By */
+      used_by: string[];
     };
     /** ComponentBody */
     ComponentBody: {
@@ -12975,6 +12999,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MediaFileSummary"][];
+        };
+      };
+    };
+  };
+  upload_common_media_api_common_media_post: {
+    parameters: {
+      query?: {
+        overwrite?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_common_media_api_common_media_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MediaFileSummary"];
+        };
+      };
+      /** @description Not a name the workspace takes */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The name holds another file */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CommonMediaTaken"];
+        };
+      };
+      /** @description Not a picture or a video */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

@@ -2624,6 +2624,20 @@
         "title": "Body_supply_print_file_api_orders__receipt__print_file_post",
         "type": "object"
       },
+      "Body_upload_common_media_api_common_media_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_common_media_api_common_media_post",
+        "type": "object"
+      },
       "Body_upload_design_api_designs_post": {
         "properties": {
           "file": {
@@ -3223,6 +3237,38 @@
           "title"
         ],
         "title": "CommonCopySummary",
+        "type": "object"
+      },
+      "CommonMediaTaken": {
+        "description": "A ``409`` from an upload whose name ``common-media/`` already holds another file.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "name",
+          "suggestion",
+          "used_by"
+        ],
+        "title": "CommonMediaTaken",
         "type": "object"
       },
       "ComponentBody": {
@@ -20032,6 +20078,78 @@
           }
         },
         "summary": "List Common Media",
+        "tags": [
+          "media-files"
+        ]
+      },
+      "post": {
+        "description": "Adds a file to the shared ``common-media/`` (the image editor's Upload). A taken name is a\n``409`` naming a free one and the listings using it, unless ``overwrite`` replaces it.",
+        "operationId": "upload_common_media_api_common_media_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overwrite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overwrite",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_common_media_api_common_media_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaFileSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a name the workspace takes"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommonMediaTaken"
+                }
+              }
+            },
+            "description": "The name holds another file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a picture or a video"
+          }
+        },
+        "summary": "Upload Common Media",
         "tags": [
           "media-files"
         ]

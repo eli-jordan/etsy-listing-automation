@@ -4,11 +4,16 @@ Serving them is `test_files_api.py`'s. Real files on disk, no network, no fakes.
 
 from __future__ import annotations
 
+import io
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
+
+from tests.support.builders import edit_listing
 
 VIDEOS = Path(__file__).parents[2] / "fixtures" / "video"
 CLIP = VIDEOS / "valid-3s-512.mp4"
@@ -100,3 +105,90 @@ class TestListingMediaFiles:
 
     def test_an_unknown_listing_404s(self, client: TestClient) -> None:
         assert client.get("/api/listings/no-such-listing/media-files").status_code == 404
+
+
+def _png(colour: str) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), colour).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def _upload(client: TestClient, name: str, data: bytes, **params: object) -> Any:
+    return client.post("/api/common-media", params=params, files={"file": (name, data)})
+
+
+class TestCommonMediaUpload:
+    """``POST /api/common-media`` (technical design, *API*): a taken name asks before
+    overwriting."""
+
+    def test_a_new_file_lands_in_common_media_with_its_ref(
+        self, client: TestClient, workspace_root: Path
+    ) -> None:
+        response = _upload(client, "paw.png", _png("red"))
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "name": "paw.png",
+            "file": "common-media/paw.png",
+            "ref": "common-media/paw.png",
+            "kind": "image",
+        }
+        assert (workspace_root / "common-media" / "paw.png").read_bytes() == _png("red")
+
+    def test_a_taken_name_is_a_409_with_a_free_name_and_the_listings_using_it(
+        self, client: TestClient, shared: Path, listing: Path, workspace_root: Path
+    ) -> None:
+        (shared / "paw.png").write_bytes(_png("red"))
+        (shared / "paw-2.png").write_bytes(_png("blue"))
+        shutil.copytree(listing, workspace_root / "listings" / "by-layers")
+        shutil.copytree(listing, workspace_root / "listings" / "unrelated")
+        edit_listing(workspace_root, media=["common-media/paw.png"])
+        layers = workspace_root / "listings" / "by-layers" / "layers" / "fl.yaml"
+        layers.parent.mkdir()
+        layers.write_bytes(b"layers:\n- {id: a, type: image, src: common-media/paw.png}\n")
+        other = workspace_root / "listings" / "unrelated" / "layers" / "fl.yaml"
+        other.parent.mkdir()
+        other.write_bytes(b"layers:\n- {id: a, type: image, src: common-media/paw.png.bak.png}\n")
+
+        response = _upload(client, "paw.png", _png("green"))
+
+        assert response.status_code == 409
+        body = response.json()
+        assert {k: body[k] for k in ("name", "suggestion", "used_by")} == {
+            "name": "paw.png",
+            "suggestion": "paw-3.png",
+            "used_by": ["by-layers", "take-a-hike"],
+        }
+        assert "paw.png" in body["detail"]
+        assert (shared / "paw.png").read_bytes() == _png("red")
+
+    def test_overwrite_replaces_the_taken_file(self, client: TestClient, shared: Path) -> None:
+        (shared / "paw.png").write_bytes(_png("red"))
+
+        response = _upload(client, "paw.png", _png("green"), overwrite=True)
+
+        assert response.status_code == 200
+        assert (shared / "paw.png").read_bytes() == _png("green")
+
+    def test_the_same_file_again_is_no_clash(self, client: TestClient, shared: Path) -> None:
+        (shared / "paw.png").write_bytes(_png("red"))
+
+        assert _upload(client, "paw.png", _png("red")).status_code == 200
+
+    @pytest.mark.parametrize(
+        ("name", "data"),
+        [
+            ("notes.txt", b"hello"),
+            ("../escape.png", _png("red")),
+            (".png", _png("red")),
+            ("broken.png", b"not a picture"),
+        ],
+        ids=["not media", "a path", "no name", "not a picture"],
+    )
+    def test_a_file_it_cannot_take_is_a_422(
+        self, client: TestClient, workspace_root: Path, name: str, data: bytes
+    ) -> None:
+        response = _upload(client, name, data)
+
+        assert response.status_code == 422
+        assert not (workspace_root / "common-media" / "escape.png").exists()

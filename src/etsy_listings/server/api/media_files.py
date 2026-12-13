@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
+from fastapi.responses import JSONResponse
 
+from etsy_listings.core.application.common_media import CommonMediaTakenError, save_common_media
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.refusal_status import Refusal, refusals
 from etsy_listings.server.api.schemas import MediaFileSummary
 
 router = APIRouter(tags=["media-files"])
@@ -26,6 +29,41 @@ def list_common_media(request: Request) -> list[MediaFileSummary]:
     workspace = app_state.workspace(request)
     files = workspace.common_media_files()
     return _rows(workspace, workspace.common_media_dir(), files, local=False)
+
+
+class CommonMediaTaken(Refusal):
+    """A ``409`` from an upload whose name ``common-media/`` already holds another file."""
+
+    name: str
+    suggestion: str
+    """A free name to upload it under instead."""
+    used_by: list[str]
+    """The listings using the file a replace would change."""
+
+
+@router.post(
+    "/api/common-media",
+    response_model=MediaFileSummary,
+    responses={
+        409: {"model": CommonMediaTaken, "description": "The name holds another file"},
+        **refusals({400: "Not a name the workspace takes", 422: "Not a picture or a video"}),
+    },
+)
+async def upload_common_media(
+    request: Request, file: UploadFile, *, overwrite: Annotated[bool, Query()] = False
+) -> MediaFileSummary | JSONResponse:
+    """Adds a file to the shared ``common-media/`` (the image editor's Upload). A taken name is a
+    ``409`` naming a free one and the listings using it, unless ``overwrite`` replaces it."""
+    workspace = app_state.workspace(request)
+    payload = await file.read()
+    try:
+        path = save_common_media(workspace, file.filename or "", payload, overwrite=overwrite)
+    except CommonMediaTakenError as exc:
+        taken = CommonMediaTaken(
+            detail=str(exc), name=exc.name, suggestion=exc.suggestion, used_by=exc.used_by
+        )
+        return JSONResponse(status_code=409, content=taken.model_dump())
+    return _summary(workspace, workspace.common_media_dir(), path, local=False)
 
 
 @router.get(
