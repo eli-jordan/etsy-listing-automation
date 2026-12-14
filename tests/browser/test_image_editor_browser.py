@@ -249,6 +249,7 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     apply = review.get_by_role("button", name="Apply 0 listings", exact=True)
     assert apply.is_disabled()
     assert page.get_by_text("Everything is up to date.", exact=True).count() == 0
+    assert "Resolve the blocked listings, then plan again." in review.inner_text()
     apply.scroll_into_view_if_needed()
     page.screenshot(path=str(screenshots / "04-blocked-review.png"))
 
