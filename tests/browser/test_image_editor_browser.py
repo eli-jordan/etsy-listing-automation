@@ -112,6 +112,7 @@ def _editor(page):
     dialog = page.get_by_role("dialog", name="Image editor")
     dialog.wait_for(state="visible")
     dialog.locator(".layer-canvas[data-ready='true']").wait_for(state="attached")
+    dialog.evaluate("el => Promise.all(el.getAnimations().map(animation => animation.finished))")
     return dialog
 
 
