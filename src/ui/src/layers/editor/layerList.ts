@@ -3,7 +3,9 @@ import { describeRef, parse, singleRef } from "../core/refs";
 import type { Component, Context, Layer, Value, Variable } from "../core/types";
 
 export function refLabel(path: string, ctx: Context, vars: Variable[] = []): string {
-  return describeRef(path, ctx, vars)?.label ?? path.split(".").at(-1) ?? path;
+  return (
+    describeRef(path, ctx, vars)?.label ?? (path.split(".").at(-1) ?? path).replaceAll("_", " ")
+  );
 }
 
 export function readable(value: Value, ctx: Context, vars: Variable[] = []): string {

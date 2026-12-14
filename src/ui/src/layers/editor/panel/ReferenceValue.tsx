@@ -14,12 +14,16 @@ import { referenceChoices } from "./referenceChoices";
 import type { ReferenceScope } from "./RefInput";
 import type { ValueProps } from "./ValueField";
 import { KindIcon } from "./KindIcon";
+import { refLabel } from "../layerList";
 
 export function ReferenceIssues({ issues }: { issues: Issue[] }) {
   const distinct = [...new Map(issues.map((issue) => [issue.message, issue])).values()];
   if (!distinct.length) return null;
   return (
-    <Alert tone={distinct.some((issue) => issue.level === "error") ? "danger" : "warn"}>
+    <Alert
+      className="editor-ref-issues"
+      tone={distinct.some((issue) => issue.level === "error") ? "danger" : "warn"}
+    >
       <span>{distinct.map((issue) => issue.message).join(". ")}</span>
     </Alert>
   );
@@ -39,7 +43,7 @@ export function ReferenceTip({ path, env, rect }: { path: string; env: Env; rect
       }}
     >
       <Tip>
-        <b>{meta?.label ?? path}</b>
+        <b>{refLabel(path, env.ctx, env.vars)}</b>
         <code>{path}</code>
         {meta?.type === "image" && result.value ? (
           <img src={pictureUrl(String(result.value), assets)} alt={`${meta.label} on this image`} />
@@ -104,10 +108,10 @@ export function ReferenceControl({
                   setTip(null);
                   onChange(fallback);
                 }}
-                removeLabel={`Stop using ${meta?.label ?? path}`}
+                removeLabel={`Stop using ${refLabel(path, context, vars)}`}
               >
                 <KindIcon kind={meta?.type ?? kind} />
-                {meta?.label ?? path.split(".").at(-1)}
+                {refLabel(path, context, vars)}
               </Chip>
               {tip && <ReferenceTip path={path} env={env} rect={tip} />}
             </span>

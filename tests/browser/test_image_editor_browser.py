@@ -224,6 +224,8 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     assert (_by_id(workspace_root, "el_text") or {})["text"] == "{listing.field.gift_line}"
     assert "{listing.field.field_1}" not in _layer_file(workspace_root).read_text("utf-8")
     assert "{listing.field.gift_line}" in second.read_text("utf-8")
+    dialog.get_by_text("Saved", exact=True).wait_for()
+    dialog.locator(".layer-canvas[data-ready='true']").wait_for()
     page.screenshot(path=str(screenshots / "02-listing-fields.png"))
     panel.get_by_role("button", name="Gift line", exact=True).click()
     panel.get_by_text("Shows", exact=False).filter(has_text="Dog people").wait_for()
@@ -232,9 +234,11 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     _change_field_value(page, dialog, panel, workspace_root)
     panel.get_by_role("button", name="Remove Gift line").click()
     _eventually(page, lambda: not listing_yaml(workspace_root).get("fields"), "the field removal")
-    panel.get_by_label("Issues in gift_line").wait_for()
-    panel.get_by_role("button", name="gift_line", exact=True).click()
+    panel.get_by_label("Issues in gift line").wait_for()
+    panel.get_by_role("button", name="gift line", exact=True).click()
     panel.get_by_role("alert").filter(has_text="gift line has no value").wait_for()
+    dialog.get_by_text("Saved", exact=True).wait_for()
+    dialog.locator(".layer-canvas[data-ready='true']").wait_for()
     page.screenshot(path=str(screenshots / "04-missing-reference.png"))
     dialog.get_by_role("button", name="Close").click()
     page.get_by_text("Image 3: gift line has no value", exact=False).wait_for()
@@ -243,6 +247,7 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     review.get_by_text("gift line has no value", exact=False).first.wait_for()
     review.get_by_role("button", name="Plan again", exact=True).wait_for()
     assert review.get_by_role("button", name="Apply", exact=False).count() == 0
+    review.get_by_role("button", name="Plan again", exact=True).scroll_into_view_if_needed()
     page.screenshot(path=str(screenshots / "04-blocked-review.png"))
 
 

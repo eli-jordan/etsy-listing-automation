@@ -1,6 +1,7 @@
 import { describeRef, escapeLit, parse, refOf } from "../../core/refs";
 import type { Env, Value } from "../../core/types";
 import { KIND_ICONS } from "./kindIcons";
+import { refLabel } from "../layerList";
 
 const SPACER = "\u200b";
 export const plainText = (text: string) => text.replaceAll(SPACER, "");
@@ -19,7 +20,7 @@ export function chip(path: string, env: Env): HTMLSpanElement {
   line.setAttribute("d", KIND_ICONS[meta?.type ?? "text"]);
   icon.append(line);
   const label = document.createElement("span");
-  label.textContent = meta?.label ?? path.split(".").at(-1) ?? path;
+  label.textContent = refLabel(path, env.ctx, env.vars);
   node.append(icon, label);
   return node;
 }
