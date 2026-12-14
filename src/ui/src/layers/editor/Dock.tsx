@@ -30,8 +30,6 @@ const TOOLS: { key: string; label: string; icon: ReactNode }[] = [
   { key: "L", label: "Add component", icon: <StackIcon aria-hidden="true" /> },
 ];
 
-const BAR = "flex items-center gap-1 rounded-lg bg-surface p-1 [box-shadow:var(--shadow-md)]";
-
 function Action({
   label,
   disabled,
@@ -70,8 +68,12 @@ export function Dock({
   const root = useRef<HTMLDivElement>(null);
   useMenuDismiss(state.shapeMenu, root, editor.closeShapes);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 [&>*]:pointer-events-auto">
-      <div className={BAR + (state.shapeMenu ? " invisible" : "")} role="toolbar" aria-label="Edit">
+    <div className="editor-dock-stack">
+      <div
+        className={`editor-quick${state.shapeMenu ? " invisible" : ""}`}
+        role="toolbar"
+        aria-label="Edit"
+      >
         <Action label="Undo (Ctrl Z)" disabled={!state.canUndo} onClick={editor.undo}>
           <ArrowArcLeftIcon aria-hidden="true" />
         </Action>
@@ -85,18 +87,13 @@ export function Dock({
           <TrashIcon aria-hidden="true" />
         </Action>
       </div>
-      <div ref={root} className={`relative ${BAR}`} role="toolbar" aria-label="Tools">
+      <div ref={root} className="editor-dock" role="toolbar" aria-label="Tools">
         {state.shapeMenu && <ShapeFlyout editor={editor} shape={state.shape} />}
         {TOOLS.map((tool, i) => (
           <button
             key={tool.key}
             type="button"
-            className={[
-              "grid size-10 place-items-center rounded-md text-lg",
-              TOOL_IDS[i] === state.tool
-                ? "bg-accent text-bg"
-                : "text-ink-soft hover:bg-neutral-100",
-            ].join(" ")}
+            className="editor-tool"
             aria-label={`${tool.label} (${tool.key})`}
             aria-pressed={TOOL_IDS[i] === state.tool}
             aria-expanded={tool.key === "R" ? state.shapeMenu : undefined}
@@ -124,10 +121,7 @@ function ShapeFlyout({ editor, shape }: { editor: LayerEditor; shape: string }) 
     ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, []);
   return (
-    <Menu
-      menuRef={ref}
-      className="absolute right-0 bottom-[calc(100%+8px)] left-0 flex justify-center gap-1 p-2"
-    >
+    <Menu menuRef={ref} className="editor-shape-flyout">
       {SHAPES.map((item, index) => {
         const Icon = SHAPE_ICONS[index] ?? RectangleIcon;
         return (

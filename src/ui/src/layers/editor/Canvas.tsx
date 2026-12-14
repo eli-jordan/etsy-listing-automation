@@ -592,7 +592,7 @@ function ZoomControls({
   onFit: () => void;
 }) {
   return (
-    <div className="absolute bottom-4 left-4 flex items-center gap-1 rounded-md bg-surface p-1 [box-shadow:var(--shadow-md)]">
+    <div className="editor-zoom">
       <button
         type="button"
         className="btn-icon"

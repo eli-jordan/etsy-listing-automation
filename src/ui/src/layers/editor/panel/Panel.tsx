@@ -66,10 +66,7 @@ export function Panel(props: PanelProps) {
     content = <MultiPanel editor={editor} selected={selected} />;
   return (
     <Pictures value={{ context, assets: props.assets ?? {} }}>
-      <aside
-        aria-label="Layer settings"
-        className="absolute top-4 right-4 max-h-[calc(100%-32px)] w-[352px] overflow-y-auto rounded-lg bg-surface [box-shadow:var(--shadow-md)]"
-      >
+      <aside aria-label="Layer settings" className="editor-panel">
         {content}
         {selected.length > 0 && <Arrange editor={editor} />}
       </aside>
@@ -103,10 +100,7 @@ function CopyPanel({
           const result = variableValue(component, copy.values ?? {}, variable.name, context);
           const value = result.own ? copy.values?.[variable.name] : variable.default;
           return (
-            <div
-              key={variable.name}
-              className="flex flex-col gap-2 rounded-md border border-divider p-3"
-            >
+            <div key={variable.name} className="editor-copy-value">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="font-semibold">{variable.label}</span>
                 {result.own ? (

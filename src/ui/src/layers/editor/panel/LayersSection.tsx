@@ -80,7 +80,9 @@ export function LayersSection({ editor, components, context, background }: Props
             </li>
           ),
         )}
-        <li className="mt-1 flex items-center gap-2 rounded-md bg-neutral-100 px-2 py-2 text-sm text-ink-soft">
+        <li
+          className={`mt-1 flex items-center gap-2 rounded-md px-2 py-2 text-sm text-ink-soft ${state.selection.length === 0 ? "bg-accent-100" : "hover:bg-neutral-100"}`}
+        >
           <img src={background} alt="" className="size-6 rounded-sm object-cover" />
           <span className="flex-1">Mockup</span>
           <LockSimpleIcon aria-label="Locked" />
@@ -126,7 +128,7 @@ function LayerRow({
       : "opacity-0 group-hover/layer:opacity-100 group-focus-within/layer:opacity-100";
   return (
     <div
-      className={`group/layer flex items-center rounded-md px-1 ${selected ? "bg-accent-100" : "hover:bg-neutral-100"} ${hidden ? "text-ink-faint opacity-50" : ""}`}
+      className={`editor-layer-row group/layer flex items-center rounded-md px-1 ${selected ? "bg-accent-100" : "hover:bg-neutral-100"} ${hidden ? "text-ink-faint opacity-50" : ""}`}
       onContextMenu={onMenu}
     >
       <button
@@ -199,7 +201,7 @@ function LayerMenu({
   return (
     <div
       ref={root}
-      className="fixed z-10 w-[210px]"
+      className="layer-editor-chrome fixed z-10 w-[210px]"
       style={{
         left: Math.max(8, Math.min(menu.x - 210, window.innerWidth - 226)),
         top: Math.max(8, Math.min(menu.y + 4, window.innerHeight - 104)),

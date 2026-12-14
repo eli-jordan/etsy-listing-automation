@@ -41,7 +41,7 @@ export function FontPicker({ label, value, onChange }: ValueProps) {
       <button
         type="button"
         ref={anchor}
-        className="input flex w-full items-center justify-between gap-2 text-left"
+        className="editor-font-current"
         aria-label={`${label}: ${String(value)}`}
         aria-haspopup="dialog"
         aria-expanded={position !== null}
@@ -85,7 +85,7 @@ function FontList({ value, onChange }: Omit<ValueProps, "label">) {
     <>
       <input
         type="search"
-        className="input mb-2 w-full flex-none"
+        className="editor-font-search"
         aria-label="Search fonts"
         placeholder="Search Google fonts"
         value={query}
@@ -97,7 +97,7 @@ function FontList({ value, onChange }: Omit<ValueProps, "label">) {
       {read.isPending && <LoadingLine>Loading fonts…</LoadingLine>}
       {read.error && <ErrorText>{read.error.message}</ErrorText>}
       <div
-        className="min-h-0 overflow-y-auto"
+        className="editor-font-list"
         onScroll={(e) => {
           const t = e.currentTarget;
           if (t.scrollTop + t.clientHeight > t.scrollHeight - 200) setLimit((n) => n + 60);
@@ -166,7 +166,7 @@ function FontRow({
       aria-label={family}
       aria-pressed={selected}
       onClick={() => onPick(family)}
-      className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-2 text-left hover:bg-neutral-100 aria-pressed:bg-accent-100"
+      className="editor-font-row"
     >
       <span className="text-lg" style={{ fontFamily: `'${family}', sans-serif` }}>
         {family}

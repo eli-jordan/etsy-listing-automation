@@ -25,7 +25,7 @@ export function ComponentPreview({ component, load }: { component: Component; lo
   const fonts = useFonts(needs(scene.nodes).fonts);
   const scale = 120 / Math.max(...component.size);
   return (
-    <span className="mb-2 block overflow-hidden rounded-sm bg-neutral-100" aria-hidden="true">
+    <span className="editor-component-preview" aria-hidden="true">
       <Stage width={132} height={132} listening={false}>
         <Layer key={fonts}>
           <Group

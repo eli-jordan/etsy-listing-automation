@@ -59,18 +59,14 @@ export function ImageSelect({ label, value, onChange }: ValueProps) {
       <button
         ref={anchor}
         type="button"
-        className="input flex w-full items-center gap-2 text-left"
+        className="editor-image-select"
         aria-label={`${label}: ${name}`}
         aria-haspopup="dialog"
         aria-expanded={position !== null}
         onClick={toggle}
       >
         {src && (
-          <img
-            src={pictureUrl(src, data.assets, version)}
-            alt=""
-            className="size-8 rounded-sm object-contain"
-          />
+          <img src={pictureUrl(src, data.assets, version)} alt="" className="editor-image-thumb" />
         )}
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <CaretDownIcon aria-hidden="true" />
@@ -107,7 +103,7 @@ export function ImageChoices({
   });
   const stickers = useData({ queryKey: ["stickers"], queryFn: listStickers, staleTime: Infinity });
   return (
-    <div className="flex flex-col gap-3">
+    <div className="editor-picture-groups">
       {!stickersOnly && (
         <>
           <PictureGroup
@@ -150,13 +146,13 @@ function PictureGroup({
   const version = useAssetVersion();
   return (
     <section>
-      <h3 className="eyebrow mb-2">{title}</h3>
-      <div className={title === "Stickers" ? "grid grid-cols-6 gap-1" : "grid grid-cols-4 gap-2"}>
+      <h3 className="editor-picture-heading">{title}</h3>
+      <div className={`editor-picture-grid${title === "Stickers" ? " editor-stickers" : ""}`}>
         {choices.map((p) => (
           <button
             key={`${p.src}/${p.label}`}
             type="button"
-            className="aspect-square overflow-hidden rounded-md border border-transparent p-1 hover:border-divider aria-pressed:border-accent aria-pressed:bg-accent-100"
+            className="editor-picture"
             title={p.label}
             aria-label={p.label}
             aria-pressed={p.src === value}

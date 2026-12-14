@@ -39,11 +39,11 @@ export function Section({
     }
   };
   return (
-    <section className="border-b border-divider px-5 py-3 last:border-b-0">
-      <div className="flex min-h-7 items-center justify-between gap-2">
+    <section className="editor-section">
+      <div className="editor-section-head">
         <button
           type="button"
-          className="eyebrow inline-flex items-center gap-1.5"
+          className="editor-section-toggle"
           aria-expanded={open}
           aria-controls={body}
           onClick={toggle}
@@ -54,7 +54,7 @@ export function Section({
         {aside}
       </div>
       {open && (
-        <div id={body} className="flex flex-col gap-3 pt-2 pb-1">
+        <div id={body} className="editor-section-body">
           {children}
         </div>
       )}
@@ -72,13 +72,13 @@ export function PanelHead({
   onClose?: () => void;
 }) {
   return (
-    <header className="flex min-h-14 items-center gap-2 border-b border-divider px-5">
-      <h2 className="truncate text-base font-semibold">{title}</h2>
+    <header className="editor-panel-head">
+      <h2 className="truncate">{title}</h2>
       {chip}
       {onClose && (
         <button
           type="button"
-          className="btn-icon ml-auto"
+          className="btn-icon editor-panel-close"
           aria-label="Deselect layer"
           onClick={onClose}
         >
@@ -99,10 +99,8 @@ export function Row({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={stack ? "flex flex-col gap-1.5" : "grid grid-cols-[96px_1fr] items-center gap-2"}
-    >
-      <span className="text-sm text-ink-soft">{label}</span>
+    <div className={`editor-row${stack ? " editor-row-stack" : ""}`}>
+      <span className="editor-row-label">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -123,11 +121,11 @@ export function NumberField({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="editor-number">
       <input
         type="text"
         inputMode="decimal"
-        className="input w-[84px] text-right tabular-nums"
+        className="editor-number-input"
         aria-label={label}
         value={draft ?? round(value)}
         onFocus={(e) => e.target.select()}
@@ -141,7 +139,7 @@ export function NumberField({
           if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
         }}
       />
-      {unit && <span className="text-sm text-ink-soft">{unit}</span>}
+      {unit && <span>{unit}</span>}
     </span>
   );
 }
@@ -209,7 +207,7 @@ export function ColourField({
 }) {
   const current = value.toLowerCase();
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={label}>
+    <div className="editor-colours" role="radiogroup" aria-label={label}>
       {SWATCHES.map((colour) => (
         <button
           key={colour}
@@ -217,18 +215,12 @@ export function ColourField({
           role="radio"
           aria-checked={current === colour}
           aria-label={colour}
-          className={[
-            "size-6 rounded-pill border border-divider",
-            current === colour ? "outline-2 outline-offset-2 outline-accent" : "",
-          ].join(" ")}
+          className="editor-swatch"
           style={{ background: colour }}
           onClick={() => onChange(colour)}
         />
       ))}
-      <label
-        className="relative size-6 cursor-pointer overflow-hidden rounded-pill border border-divider [background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]"
-        title="Custom colour"
-      >
+      <label className="editor-swatch editor-swatch-custom" title="Custom colour">
         <input
           type="color"
           className="absolute inset-0 cursor-pointer opacity-0"
@@ -252,9 +244,9 @@ export function TextArea({
 }) {
   return (
     <textarea
-      className="input min-h-[60px] w-full resize-y py-2"
+      className="input editor-text-value"
       aria-label={label}
-      rows={2}
+      rows={1}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

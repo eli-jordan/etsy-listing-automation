@@ -38,7 +38,7 @@ export function Picker({
       aria-label={label}
       style={style}
       onKeyDown={navigate}
-      className="z-50 flex flex-col overflow-y-auto rounded-md border border-divider bg-surface p-3 [box-shadow:var(--shadow-lg)]"
+      className="layer-editor-chrome editor-picker"
     >
       {children}
     </div>

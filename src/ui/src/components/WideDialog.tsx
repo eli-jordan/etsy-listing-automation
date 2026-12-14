@@ -15,6 +15,7 @@ export function WideDialog({
   footer,
   full = false,
   flush = false,
+  className = "",
   onClose,
   onEscape = onClose,
   children,
@@ -31,6 +32,7 @@ export function WideDialog({
   full?: boolean;
   /** The body without padding, for a canvas. */
   flush?: boolean;
+  className?: string;
   onClose: () => void;
   /** What Escape does, when it isn't closing (the image editor first deselects). */
   onEscape?: () => void;
@@ -47,7 +49,7 @@ export function WideDialog({
     <div className="fixed inset-0 z-20 grid place-items-center">
       <div className="modal-backdrop" onClick={onClose} />
       <div
-        className={`relative z-1 flex ${size} animate-[wide-dialog-in_160ms_ease-out] flex-col overflow-hidden bg-bg [box-shadow:var(--shadow-lg)] motion-reduce:animate-none`}
+        className={`relative z-1 flex ${size} animate-[wide-dialog-in_160ms_ease-out] flex-col overflow-hidden bg-bg [box-shadow:var(--shadow-lg)] motion-reduce:animate-none ${className}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}

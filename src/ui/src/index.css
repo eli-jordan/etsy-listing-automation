@@ -19,12 +19,10 @@
    the tokens already carry.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* Linked at runtime rather than self-hosted, by decision. The trade is
-   explicit: with no network the two faces fall back to `system-ui` via the
-   stacks in `--font-heading` / `--font-body`, so the page stays legible but
-   loses its typographic voice. Must stay the first rule in the file -- CSS
+/* Linked at runtime rather than self-hosted: without network the faces fall
+   back to the system stacks. Must stay the first rule in the file -- CSS
    ignores an `@import` that follows any other rule. */
-@import url("https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Caprasimo:wght@400&family=Figtree:wght@400;600;700&family=Inter:wght@400;500;600&display=swap");
 
 :root {
   --shell-sidebar-width: 240px;

@@ -97,7 +97,7 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
             <button
               key={name}
               type="button"
-              className="rounded-md border border-divider px-3 py-4 text-center hover:bg-neutral-100"
+              className="editor-text-style"
               aria-label={`Add ${name}`}
               style={{ fontFamily: `'${style.fontFamily}', sans-serif` }}
               onClick={() => editor.add([newText(style, at)])}
@@ -124,12 +124,12 @@ export function ComponentLibrary({
   return (
     <>
       <PanelHead title="Add component" onClose={() => editor.setTool("select")} />
-      <div className="grid grid-cols-2 gap-3 p-4">
+      <div className="editor-component-grid">
         {components.map((component) => (
           <button
             key={component.id}
             type="button"
-            className="flex flex-col items-stretch rounded-md border border-divider p-2 text-left hover:bg-neutral-100"
+            className="editor-component-card"
             aria-label={`Add ${component.name}`}
             onClick={() =>
               editor.add([

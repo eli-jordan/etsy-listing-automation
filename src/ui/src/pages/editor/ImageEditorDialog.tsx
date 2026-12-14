@@ -26,6 +26,7 @@ import { mediaLabel, pictureFor } from "../../media";
 import { queryClient, useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey, useEntryLayers } from "./entryLayers";
+import "../../layers/editor/chrome.css";
 import {
   type SampleChoice,
   choiceValue,
@@ -39,7 +40,7 @@ const isMockup = (entry: MediaEntry): entry is Mockup =>
   typeof entry !== "string" && entry.id !== undefined;
 
 const FULL_SCREEN = "image-editor-full-screen";
-const INSETS: Insets = { left: 132, right: 392, top: 32, bottom: 150 };
+const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
 
 function useFullScreen(): [boolean, () => void] {
   const [full, setFull] = useState(() => {
@@ -129,11 +130,12 @@ export function ImageEditorDialog(props: Props) {
       }
       footer={null}
       full={full}
+      className={full ? "" : "image-editor-dialog"}
       flush
       onClose={close}
       onEscape={escape}
     >
-      <div className="absolute inset-0 bg-neutral-100">
+      <div className="layer-editor-chrome layer-editor-host absolute inset-0">
         <EditorArea
           key={entry.id}
           detail={detail}
@@ -173,10 +175,7 @@ function ImageStrip({
 }) {
   const layers = useEntryLayers(detail.name, detail.media);
   return (
-    <nav
-      className="absolute top-4 left-4 flex max-h-[calc(100%-96px)] w-[92px] flex-col gap-2 overflow-y-auto rounded-lg bg-surface p-2 [box-shadow:var(--shadow-md)]"
-      aria-label="Images"
-    >
+    <nav className="editor-filmstrip" aria-label="Images">
       {mockups.map((mockup) => {
         const position = detail.media.indexOf(mockup) + 1;
         const here = mockup.id === current;
@@ -184,10 +183,7 @@ function ImageStrip({
           <button
             key={mockup.id}
             type="button"
-            className={[
-              "relative aspect-square w-full flex-none overflow-hidden rounded-md border-2",
-              here ? "border-accent" : "border-transparent hover:border-divider",
-            ].join(" ")}
+            className="editor-frame"
             aria-label={mediaLabel(mockup)}
             aria-current={here ? "page" : undefined}
             onClick={() => !here && onSwitch(mockup.id)}
@@ -213,14 +209,9 @@ function ImageStrip({
               alt=""
               draggable={false}
             />
-            <span className="absolute top-[3px] left-[3px] grid size-[17px] place-items-center rounded-full bg-bg text-2xs font-semibold">
-              {position}
-            </span>
+            <span className="editor-frame-number">{position}</span>
             {(layers[mockup.id]?.count ?? 0) > 0 && (
-              <span
-                className="absolute top-[3px] right-[3px] grid size-[17px] place-items-center rounded-pill bg-accent text-2xs font-semibold text-bg"
-                title={`${layers[mockup.id]?.count} layers`}
-              >
+              <span className="editor-frame-count" title={`${layers[mockup.id]?.count} layers`}>
                 {layers[mockup.id]?.count}
               </span>
             )}

@@ -44,7 +44,7 @@ export function UploadPicture({ onPick }: { onPick: (src: string) => void }) {
       />
       <button
         type="button"
-        className="btn btn-secondary btn-sm self-start"
+        className="btn btn-secondary btn-sm editor-upload"
         disabled={busy}
         onClick={() => input.current?.click()}
       >
