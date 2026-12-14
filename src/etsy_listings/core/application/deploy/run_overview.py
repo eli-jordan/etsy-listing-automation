@@ -287,7 +287,13 @@ def _work(view: RunView, plans: list[PlanDTO], *, publishing: bool) -> Work:
         for listing in view.listings.values()
     )
     return Work(
-        listings=changing, nothing_to_do=view.phase == "ready" and not failed and not changing
+        listings=changing,
+        nothing_to_do=(
+            view.phase == "ready"
+            and not failed
+            and not changing
+            and all(_is_clean(plan) for plan in plans)
+        ),
     )
 
 
