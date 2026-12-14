@@ -104,7 +104,7 @@ export function RefInput({
     if (at && path && root.current) {
       inserted.current = null;
       const range = document.createRange();
-      range.setStart(at.node, at.end - path.length - 2);
+      range.setStart(at.node, at.before.lastIndexOf("{"));
       range.setEnd(at.node, at.end);
       insertChip(root.current, path, env, range);
       setMenu(null);

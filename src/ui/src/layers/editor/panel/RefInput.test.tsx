@@ -68,3 +68,13 @@ it("filters the text reference button's choices as the user types", async () => 
     "Hi {listing.sample.answer.name}",
   );
 });
+
+it("chips a complete typed reference with the whitespace the shared parser accepts", async () => {
+  const user = userEvent.setup();
+  render(<Input />);
+  const input = screen.getByRole("textbox", { name: "Content" });
+  await user.click(input);
+  window.getSelection()?.collapse(input.firstChild, 3);
+  await user.keyboard("{{ listing.name }");
+  expect(screen.getByLabelText("Stored content").textContent).toBe("Hi {listing.name}");
+});
