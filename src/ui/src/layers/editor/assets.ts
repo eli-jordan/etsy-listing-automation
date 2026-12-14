@@ -32,30 +32,39 @@ export function pictureLoader(assets: Readonly<Record<string, string>>): LoadIma
   };
 }
 
-const requested = new Set<string>();
+const requested = new Map<string, Promise<void>>();
+
+function loadFont(key: string): Promise<void> {
+  const known = requested.get(key);
+  if (known) return known;
+  const [family = "", weight = "400"] = key.split("|");
+  const face = new FontFace(family, `url(${fontFileUrl(family, weight === "700" ? 700 : 400)})`, {
+    weight,
+  });
+  const pending = face
+    .load()
+    .then((done) => {
+      document.fonts.add(done);
+    })
+    .catch((error: unknown) => {
+      requested.delete(key);
+      throw error;
+    });
+  requested.set(key, pending);
+  return pending;
+}
 
 /** Loads each font the layers draw from the app's font cache, the file the Node renderer
  * draws with; answers a number that grows as fonts arrive, so the canvas draws again. A font
- * that can't be fetched leaves the browser's fallback. */
+ * that can't be fetched leaves the browser's fallback until another consumer retries it. */
 export function useFonts(fonts: readonly { family: string; weight: number }[]): number {
   const [arrived, setArrived] = useState(0);
   const wanted = fonts.map((f) => `${f.family}|${f.weight}`).join(",");
   useEffect(() => {
     let live = true;
     for (const key of wanted.split(",").filter(Boolean)) {
-      if (requested.has(key)) continue;
-      requested.add(key);
-      const [family = "", weight = "400"] = key.split("|");
-      const face = new FontFace(
-        family,
-        `url(${fontFileUrl(family, weight === "700" ? 700 : 400)})`,
-        {
-          weight,
-        },
-      );
-      face.load().then(
-        (done) => {
-          document.fonts.add(done);
+      void loadFont(key).then(
+        () => {
           if (live) setArrived((n) => n + 1);
         },
         () => undefined,
