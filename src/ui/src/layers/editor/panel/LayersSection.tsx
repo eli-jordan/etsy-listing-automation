@@ -57,7 +57,12 @@ export function LayersSection({ editor, components, context, background }: Props
       group={group}
       editor={editor}
       selected={layers.every((layer) => state.selection.includes(layer.id))}
-      issues={issuesFor(layers, components, context)}
+      issues={issuesFor(
+        layers,
+        components,
+        context,
+        state.component ? { draft: state.component } : {},
+      )}
       onMenu={(event) => open(layers, label, event)}
     />
   );
@@ -70,26 +75,36 @@ export function LayersSection({ editor, components, context, background }: Props
         {layerRows(state.layers).map((item) =>
           "layer" in item ? (
             <li key={item.layer.id}>
-              {row([item.layer], layerName(item.layer, components, context))}
+              {row(
+                [item.layer],
+                layerName(item.layer, components, context, state.component?.variables),
+              )}
             </li>
           ) : (
             <li key={item.group}>
               {row(item.members, "Group", true)}
               <ul className="m-0 list-none p-0 pl-5" aria-label="Group members">
                 {item.members.map((layer) => (
-                  <li key={layer.id}>{row([layer], layerName(layer, components, context))}</li>
+                  <li key={layer.id}>
+                    {row(
+                      [layer],
+                      layerName(layer, components, context, state.component?.variables),
+                    )}
+                  </li>
                 ))}
               </ul>
             </li>
           ),
         )}
-        <li
-          className={`mt-1 flex items-center gap-2 rounded-md px-2 py-2 text-sm text-ink-soft ${state.selection.length === 0 ? "bg-accent-100" : "hover:bg-neutral-100"}`}
-        >
-          <img src={background} alt="" className="size-6 rounded-sm object-cover" />
-          <span className="flex-1">Mockup</span>
-          <LockSimpleIcon aria-label="Locked" />
-        </li>
+        {!state.component && (
+          <li
+            className={`mt-1 flex items-center gap-2 rounded-md px-2 py-2 text-sm text-ink-soft ${state.selection.length === 0 ? "bg-accent-100" : "hover:bg-neutral-100"}`}
+          >
+            <img src={background} alt="" className="size-6 rounded-sm object-cover" />
+            <span className="flex-1">Mockup</span>
+            <LockSimpleIcon aria-label="Locked" />
+          </li>
+        )}
       </ul>
       {state.layers.length === 0 && (
         <p className="hint">Add text, pictures, stickers or shapes from the dock.</p>

@@ -14,14 +14,26 @@ import {
   reorder,
   ungroup,
   withGroups,
+  renameVariable,
+  removeVariable,
+  reKindVariable,
+  resizeComponent,
 } from "../core/ops";
-import type { Component, Context, Field, Kind, Layer, Value } from "../core/types";
+import type { Component, Context, Element, Field, Kind, Layer, Value } from "../core/types";
 
-interface EditorDocument {
+export interface EditorDocument {
   /** Bottom first, as the file stores them. */
   layers: Layer[];
   fields: Field[];
   files: Record<string, Layer[]>;
+  component?: Component;
+}
+interface EditorFile extends LayerFile {
+  component?: Component;
+}
+export interface ComponentEditing {
+  initial: Component;
+  loadFiles(): Promise<Record<string, Layer[]>>;
 }
 export interface FieldTransport {
   load(): Promise<Pick<EditorDocument, "fields" | "files">>;
@@ -31,8 +43,8 @@ export interface FieldTransport {
 /** Where an image's layer file is read from and saved to. */
 export interface LayerTransport {
   /** Refused with a `412` when the file changed since `version`. */
-  save(layers: Layer[], version: string): Promise<LayerFile>;
-  load(): Promise<LayerFile>;
+  save(layers: Layer[], version: string, document?: EditorDocument): Promise<LayerFile>;
+  load(): Promise<EditorFile>;
   onSaved?: () => void;
 }
 
@@ -56,6 +68,7 @@ const CONFLICT =
   "This image's layers changed somewhere else since the editor opened them. Your edits are kept here.";
 const FIELD_CONFLICT =
   "The image or listing changed somewhere else. Your pending edits are kept here. Earlier file saves may already be on disk.";
+const COMPONENT_CONFLICT = "This component changed somewhere else. Your edits are kept here.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
@@ -73,6 +86,7 @@ export class LayerEditor {
   private readonly listeners = new Listeners();
   private readonly loop: WriteLoop<EditorDocument>;
   private savedLayers: Layer[];
+  private savedComponent: Component | undefined;
 
   constructor(
     file: LayerFile,
@@ -80,13 +94,16 @@ export class LayerEditor {
     clock?: Clock,
     private readonly newId: (prefix?: string) => string = uid,
     private readonly fieldEditing?: { initial: Field[]; transport: FieldTransport },
+    private readonly componentEditing?: ComponentEditing,
   ) {
     this.version = file.version;
     this.savedLayers = file.layers;
+    this.savedComponent = componentEditing?.initial;
     this.state = {
       layers: file.layers,
       fields: fieldEditing?.initial ?? [],
       files: {},
+      ...(componentEditing ? { component: componentEditing.initial } : {}),
       selection: [],
       tool: "select",
       shape: "rect",
@@ -114,6 +131,7 @@ export class LayerEditor {
   };
 
   setTool = (tool: Tool) => {
+    if (this.componentEditing && tool === "component") return;
     this.show({
       tool,
       shapeMenu: tool === "shape",
@@ -123,6 +141,88 @@ export class LayerEditor {
   };
 
   setShape = (shape: string) => this.show({ shape, shapeMenu: false });
+
+  changeComponent = (component: Component, merge?: string, files = this.state.files) => {
+    this.commit(component.elements, this.state.selection, merge, { component, files });
+  };
+
+  renameComponent = (name: string) => {
+    if (this.state.component)
+      this.changeComponent({ ...this.state.component, name }, "component.name");
+  };
+
+  resizeComponent = (width: number, height: number) => {
+    if (this.state.component)
+      this.changeComponent(resizeComponent(this.state.component, width, height));
+  };
+
+  addVariable = (kind: Kind) => {
+    const component = this.state.component;
+    if (!component) return;
+    let index = 1;
+    while (component.variables.some((v) => v.name === `variable_${index}`)) index++;
+    this.changeComponent({
+      ...component,
+      variables: [
+        ...component.variables,
+        {
+          name: `variable_${index}`,
+          label: `${KINDS[kind].label} ${index}`,
+          kind,
+          default: KIND_DEFAULTS[kind],
+        },
+      ],
+    });
+  };
+
+  setVariableDefault = (name: string, value: Value) => {
+    const component = this.state.component;
+    if (component)
+      this.changeComponent(
+        {
+          ...component,
+          variables: component.variables.map((v) =>
+            v.name === name ? { ...v, default: value } : v,
+          ),
+        },
+        `variable.${name}`,
+      );
+  };
+
+  renameVariable = async (name: string, label: string) => {
+    if (!this.componentEditing || !label.trim()) return;
+    const settled = await this.flush();
+    if (!settled.written) throw new Error(settled.message);
+    const files = await this.componentEditing.loadFiles();
+    this.show({ files });
+    const component = this.state.component;
+    if (!component) return;
+    const result = renameVariable(component, name, label.trim(), files);
+    this.changeComponent(result.component, undefined, result.files);
+  };
+
+  reKindVariable = (name: string, kind: Kind) => {
+    if (this.state.component)
+      this.changeComponent(reKindVariable(this.state.component, name, kind));
+  };
+
+  removeVariable = (name: string) => {
+    if (this.state.component) this.changeComponent(removeVariable(this.state.component, name));
+  };
+
+  moveVariable = (name: string, direction: number) => {
+    const component = this.state.component;
+    if (!component) return;
+    const variables = [...component.variables];
+    const index = variables.findIndex((v) => v.name === name);
+    const other = index + direction;
+    if (index < 0 || other < 0 || other >= variables.length) return;
+    const current = variables[index];
+    const neighbour = variables[other];
+    if (!current || !neighbour) return;
+    [variables[index], variables[other]] = [neighbour, current];
+    this.changeComponent({ ...component, variables });
+  };
 
   setFieldValue = (name: string, value: Value) => {
     this.commit(this.state.layers, this.state.selection, `field.${name}`, {
@@ -300,6 +400,7 @@ export class LayerEditor {
     const fresh = await this.transport.load();
     this.version = fresh.version;
     this.savedLayers = fresh.layers;
+    this.savedComponent = fresh.component;
     this.conflicted = false;
     if (this.fieldEditing) await this.fieldEditing.transport.load();
     this.loop.edit(this.document());
@@ -313,11 +414,13 @@ export class LayerEditor {
     this.conflicted = false;
     this.version = fresh.version;
     this.savedLayers = fresh.layers;
+    this.savedComponent = fresh.component;
     this.past = [];
     this.future = [];
     const kept = new Set(fresh.layers.map((l) => l.id));
     this.show({
       layers: fresh.layers,
+      ...(fresh.component ? { component: fresh.component } : {}),
       ...(this.fieldEditing ? await this.fieldEditing.transport.load() : {}),
       selection: this.state.selection.filter((id) => kept.has(id)),
       status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
@@ -330,8 +433,8 @@ export class LayerEditor {
   }
 
   private document(): EditorDocument {
-    const { layers, fields, files } = this.state;
-    return { layers, fields, files };
+    const { layers, fields, files, component } = this.state;
+    return { layers, fields, files, ...(component ? { component } : {}) };
   }
 
   private commit(
@@ -340,7 +443,11 @@ export class LayerEditor {
     merge?: string,
     patch: Partial<EditorDocument> = {},
   ) {
-    const next = { ...this.document(), layers, ...patch };
+    const accepted = this.componentEditing
+      ? layers.filter((l): l is Element => l.type !== "component")
+      : layers;
+    const next = { ...this.document(), layers: accepted, ...patch };
+    if (next.component) next.component = { ...next.component, elements: accepted as Element[] };
     if (same(next, this.document())) {
       this.select(selection);
       return;
@@ -369,12 +476,18 @@ export class LayerEditor {
     this.loop.edit(this.document());
   }
 
-  private async send({ layers, fields, files }: EditorDocument) {
+  private async send(document: EditorDocument) {
+    const { layers, fields, files, component } = document;
     this.show({ status: { kind: "saving" } });
-    if (!same(layers, this.savedLayers)) {
-      const saved = await this.transport.save(layers, this.version);
+    if (
+      !same(layers, this.savedLayers) ||
+      !same(component, this.savedComponent) ||
+      (component && Object.keys(files).length > 0)
+    ) {
+      const saved = await this.transport.save(layers, this.version, document);
       this.version = saved.version;
       this.savedLayers = layers;
+      this.savedComponent = component;
     }
     await this.fieldEditing?.transport.save(fields, files);
     this.transport.onSaved?.();
@@ -388,12 +501,17 @@ export class LayerEditor {
       this.conflicted = true;
       this.loop.discard();
       this.show({
-        status: { kind: "conflict", message: this.fieldEditing ? FIELD_CONFLICT : CONFLICT },
+        status: { kind: "conflict", message: this.conflictMessage() },
       });
     } else {
       this.show({ status: { kind: "error", message } });
     }
     return message;
+  }
+
+  private conflictMessage(): string {
+    if (this.componentEditing) return COMPONENT_CONFLICT;
+    return this.fieldEditing ? FIELD_CONFLICT : CONFLICT;
   }
 
   private history() {

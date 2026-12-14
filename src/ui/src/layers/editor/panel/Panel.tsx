@@ -13,6 +13,7 @@ import { Library } from "./Library";
 import { Pictures } from "./pictures";
 import type { LoadImage } from "../../core/build";
 import { FieldsSection } from "./FieldsSection";
+import { ComponentSection } from "./ComponentSection";
 
 export interface PanelProps {
   editor: LayerEditor;
@@ -23,6 +24,7 @@ export interface PanelProps {
   size?: { width: number; height: number };
   assets?: Record<string, string>;
   load?: LoadImage;
+  onEditComponent?: (id: string, copy: string) => void;
 }
 
 export function Panel(props: PanelProps) {
@@ -35,8 +37,14 @@ export function Panel(props: PanelProps) {
     groupId !== undefined && state.layers.filter((layer) => layer.groupId === groupId).length === 1;
   let content = (
     <>
-      <PanelHead title={props.title} />
-      <FieldsSection editor={editor} />
+      {state.component ? (
+        <ComponentSection editor={editor} component={state.component} />
+      ) : (
+        <>
+          <PanelHead title={props.title} />
+          <FieldsSection editor={editor} />
+        </>
+      )}
       <LayersSection {...props} />
     </>
   );
@@ -50,6 +58,7 @@ export function Panel(props: PanelProps) {
         components={components}
         context={context}
         editor={editor}
+        {...(props.onEditComponent ? { onEdit: props.onEditComponent } : {})}
       />
     );
   else if (only)
@@ -57,7 +66,9 @@ export function Panel(props: PanelProps) {
   if (selected.length > 1 || singletonGroup)
     content = <MultiPanel editor={editor} selected={selected} />;
   return (
-    <Pictures value={{ context, assets: props.assets ?? {} }}>
+    <Pictures
+      value={{ context, assets: props.assets ?? {}, restricted: state.component !== undefined }}
+    >
       <aside aria-label="Layer settings" className="editor-panel">
         {content}
         {selected.length > 0 && <Arrange editor={editor} />}
@@ -71,11 +82,13 @@ function CopyPanel({
   components,
   context,
   editor,
+  onEdit,
 }: {
   copy: Copy;
   components: Component[];
   context: Context;
   editor: LayerEditor;
+  onEdit?: (id: string, copy: string) => void;
 }) {
   const [detaching, setDetaching] = useState(false);
   const component = components.find((item) => item.id === copy.component);
@@ -130,6 +143,12 @@ function CopyPanel({
         <a
           className="btn btn-secondary"
           href={`/graphic-components/${encodeURIComponent(component.id)}`}
+          onClick={(event) => {
+            if (onEdit) {
+              event.preventDefault();
+              onEdit(component.id, copy.id);
+            }
+          }}
         >
           Edit component
         </a>

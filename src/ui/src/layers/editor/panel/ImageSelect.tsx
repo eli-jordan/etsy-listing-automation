@@ -53,7 +53,8 @@ export function ImageSelect({ label, value, onChange }: ValueProps) {
   const version = useAssetVersion();
   const { root, anchor, position, close, toggle } = usePicker(472, 300);
   const src = String(value ?? "");
-  const name = src ? pictureName(src, listingPictures(data)) : "Choose a picture";
+  const choices = data.restricted ? [] : listingPictures(data);
+  const name = src ? pictureName(src, choices) : "Choose a picture";
   return (
     <span ref={root} className="block min-w-0">
       <button
@@ -106,12 +107,14 @@ export function ImageChoices({
     <div className="editor-picture-groups">
       {!stickersOnly && (
         <>
-          <PictureGroup
-            title="This listing"
-            choices={listingPictures(data)}
-            value={value}
-            onPick={onPick}
-          />
+          {!data.restricted && (
+            <PictureGroup
+              title="This listing"
+              choices={listingPictures(data)}
+              value={value}
+              onPick={onPick}
+            />
+          )}
           <PictureGroup
             title="Common media"
             choices={(common.data ?? [])

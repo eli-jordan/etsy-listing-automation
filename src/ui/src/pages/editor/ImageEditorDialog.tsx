@@ -1,6 +1,7 @@
 import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
 import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { modelInfo } from "../../api/customListings";
 import {
   getLayerContext,
@@ -27,6 +28,7 @@ import { queryClient, useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey, useEntryLayers } from "./entryLayers";
 import { imageFields } from "./imageFields";
+import { useFullScreen } from "../../layers/editor/useFullScreen";
 import "../../layers/editor/chrome.css";
 import {
   type SampleChoice,
@@ -40,27 +42,7 @@ type Mockup = TemplateMediaEntry & { id: string };
 const isMockup = (entry: MediaEntry): entry is Mockup =>
   typeof entry !== "string" && entry.id !== undefined;
 
-const FULL_SCREEN = "image-editor-full-screen";
 const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
-
-function useFullScreen(): [boolean, () => void] {
-  const [full, setFull] = useState(() => {
-    try {
-      return localStorage.getItem(FULL_SCREEN) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const toggle = () => {
-    setFull(!full);
-    try {
-      localStorage.setItem(FULL_SCREEN, full ? "0" : "1");
-    } catch {
-      // A browser without storage forgets it.
-    }
-  };
-  return [full, toggle];
-}
 
 interface Props {
   detail: ListingDetail;
@@ -312,6 +294,8 @@ function LoadedEditor({
   onListingChanged: (patch: Record<string, unknown>) => void;
   onEditor: (editor: LayerEditor | null) => void;
 }) {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [editor] = useState(() => {
     const transport: LayerTransport = {
       save: async (layers, version) => {
@@ -327,10 +311,13 @@ function LoadedEditor({
       onSaved: onLayersFileChanged,
     };
     const fields = context.context.fields ?? [];
-    return new LayerEditor(file, transport, undefined, undefined, {
+    const opened = new LayerEditor(file, transport, undefined, undefined, {
       initial: fields,
       transport: imageFields(listing, entry, fields, onListingChanged),
     });
+    const selected = params.get("selected");
+    if (selected) opened.select([selected]);
+    return opened;
   });
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
   const resolvedContext = { ...context.context, fields: state.fields };
@@ -386,6 +373,13 @@ function LoadedEditor({
         size={size}
         assets={context.assets}
         load={load}
+        onEditComponent={(id, copy) => {
+          void editor.flush().then((result) => {
+            if (!result.written) return;
+            const query = new URLSearchParams({ from: `${listing}/${entry}`, selected: copy });
+            navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
+          });
+        }}
       />
       {state.status.kind === "conflict" && (
         <ConflictNotice editor={editor} message={state.status.message} />

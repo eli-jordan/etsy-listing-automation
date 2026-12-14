@@ -15,6 +15,7 @@ import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
 import { AppShell } from "./shell/AppShell";
+import { GraphicComponentsPage } from "./pages/GraphicComponentsPage";
 import type { PageTitle } from "./shell/pageTitle";
 
 /** A listing or template page leads its tab title with the thing's name. */
@@ -70,6 +71,16 @@ export const routes: RouteObject[] = [
       { path: "/batches/:id", element: <BatchSummaryPage />, handle: "Batch" },
       { path: "/admin", element: <AdminPage />, handle: "Admin" },
       { path: "/templates", element: <CalibratorPage />, handle: "Mockup Templates" },
+      {
+        path: "/graphic-components",
+        element: <GraphicComponentsPage />,
+        handle: "Graphic components",
+      },
+      {
+        path: "/graphic-components/:id",
+        element: <GraphicComponentsPage />,
+        handle: "Graphic components",
+      },
     ],
   },
 ];

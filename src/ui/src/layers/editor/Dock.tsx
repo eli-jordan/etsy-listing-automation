@@ -89,24 +89,26 @@ export function Dock({
       </div>
       <div ref={root} className="editor-dock" role="toolbar" aria-label="Tools">
         {state.shapeMenu && <ShapeFlyout editor={editor} shape={state.shape} />}
-        {TOOLS.map((tool, i) => (
-          <button
-            key={tool.key}
-            type="button"
-            className="editor-tool"
-            aria-label={`${tool.label} (${tool.key})`}
-            aria-pressed={TOOL_IDS[i] === state.tool}
-            aria-expanded={tool.key === "R" ? state.shapeMenu : undefined}
-            title={`${tool.label} (${tool.key})`}
-            onClick={() => {
-              if (tool.key === "T") return onText();
-              if (tool.key === "R" && state.shapeMenu) return editor.closeShapes();
-              editor.setTool(TOOL_IDS[i] ?? "select");
-            }}
-          >
-            {tool.icon}
-          </button>
-        ))}
+        {TOOLS.map((tool, i) =>
+          state.component && tool.key === "L" ? null : (
+            <button
+              key={tool.key}
+              type="button"
+              className="editor-tool"
+              aria-label={`${tool.label} (${tool.key})`}
+              aria-pressed={TOOL_IDS[i] === state.tool}
+              aria-expanded={tool.key === "R" ? state.shapeMenu : undefined}
+              title={`${tool.label} (${tool.key})`}
+              onClick={() => {
+                if (tool.key === "T") return onText();
+                if (tool.key === "R" && state.shapeMenu) return editor.closeShapes();
+                editor.setTool(TOOL_IDS[i] ?? "select");
+              }}
+            >
+              {tool.icon}
+            </button>
+          ),
+        )}
       </div>
     </div>
   );

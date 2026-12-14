@@ -125,6 +125,10 @@ export function AppShell() {
             <MockupsIcon />
             Mockup Templates
           </NavLink>
+          <NavLink to="/graphic-components" className={rareClass}>
+            <StackIcon aria-hidden="true" />
+            Graphic components
+          </NavLink>
           {isPhone && <MoreTab warning={Boolean(warning)} />}
         </nav>
       </ShellSidebar>

@@ -169,6 +169,7 @@ export interface CanvasProps {
   layers: Layer[];
   selection: string[];
   components: Component[];
+  draft?: Component;
   context: Context;
   /** The mockup's scene, drawn under the layers (technical design, *Editor UI*). */
   background: string;
@@ -198,8 +199,8 @@ export function Canvas(props: CanvasProps) {
   const [ready, setReady] = useState<string | null>(null);
 
   const resolved = useMemo(
-    () => resolveNodes(layers, components, context),
-    [layers, components, context],
+    () => resolveNodes(layers, components, context, props.draft ? { draft: props.draft } : {}),
+    [layers, components, context, props.draft],
   );
   const fonts = useFonts(needs(resolved).fonts);
   const resolvedById = useMemo(() => new Map(resolved.map((r) => [r.id, r])), [resolved]);

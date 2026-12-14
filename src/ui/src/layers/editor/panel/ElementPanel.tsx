@@ -1,12 +1,13 @@
 import { Segmented } from "../../../components/ui/Segmented";
 import { attrsOf, SHAPES, type Attribute } from "../../core/model";
 import { envFor, isRef } from "../../core/refs";
-import { resolveElement } from "../../core/resolve";
+import { resolveElement, varsFor } from "../../core/resolve";
 import type { Context, Element, Value } from "../../core/types";
 import type { LayerEditor } from "../store";
 import { NumberField, PanelHead, Row, Section, Slider } from "./controls";
 import { ValueField, type ValueProps } from "./ValueField";
 import { ReferenceControl } from "./ReferenceValue";
+import type { ReferenceScope } from "./RefInput";
 
 export function ElementPanel({
   element,
@@ -17,7 +18,9 @@ export function ElementPanel({
   context: Context;
   editor: LayerEditor;
 }) {
-  const resolved = resolveElement(element, envFor(context));
+  const component = editor.snapshot().component;
+  const scope: ReferenceScope = component ? { where: "component", vars: varsFor(component) } : {};
+  const resolved = resolveElement(element, envFor(context, scope));
   const attrs = attrsOf(element.type).filter(
     (attr) => !attr.when || isRef(element[attr.key]) || attr.when(resolved),
   );
@@ -42,6 +45,7 @@ export function ElementPanel({
                 stack={["template", "colour", "image", "sticker", "shape"].includes(attr.control)}
               >
                 <AttributeField
+                  {...scope}
                   attr={attr}
                   label={attr.label}
                   value={element[attr.key] ?? attr.default}
@@ -64,7 +68,7 @@ export function ElementPanel({
   );
 }
 
-function AttributeField({ attr, ...props }: ValueProps & { attr: Attribute }) {
+function AttributeField({ attr, ...props }: ValueProps & ReferenceScope & { attr: Attribute }) {
   const labelled = { ...props, label: attr.label };
   const controls = {
     number: AttributeNumber,
