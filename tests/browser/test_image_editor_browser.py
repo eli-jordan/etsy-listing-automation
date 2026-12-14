@@ -245,9 +245,11 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     page.get_by_role("button", name="Deploy changes →", exact=True).click()
     review = page.get_by_role("dialog", name=FIXTURE_LISTING, exact=True)
     review.get_by_text("gift line has no value", exact=False).first.wait_for()
-    review.get_by_role("button", name="Plan again", exact=True).wait_for()
-    assert review.get_by_role("button", name="Apply", exact=False).count() == 0
-    review.get_by_role("button", name="Plan again", exact=True).scroll_into_view_if_needed()
+    page.get_by_role("heading", name="Deploy", exact=True).wait_for()
+    apply = review.get_by_role("button", name="Apply 0 listings", exact=True)
+    assert apply.is_disabled()
+    assert page.get_by_text("Everything is up to date.", exact=True).count() == 0
+    apply.scroll_into_view_if_needed()
     page.screenshot(path=str(screenshots / "04-blocked-review.png"))
 
 

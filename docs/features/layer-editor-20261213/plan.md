@@ -428,9 +428,9 @@ the render stage's hash rules are unchanged.
 
 The listing header's **Deploy changes** remains a route to review. Refusal belongs to the actual
 reviewed apply boundary: the removed-field browser journey names the reference issue in the review,
-which offers Plan again and no Apply action when nothing is runnable. This preserves issue discovery
-without permitting the invalid layer render. The existing reference warning/error stage gates remain
-unchanged. Acceptance uses the real renderer with synthetic samples and images; no API shape changed.
+whose Apply action remains disabled when nothing is runnable. This preserves issue discovery without
+permitting the invalid layer render. The existing reference warning/error stage gates remain unchanged.
+Acceptance uses the real renderer with synthetic samples and images; no API shape changed.
 
 ### PR 7 — Graphic components page and component editor
 
