@@ -486,6 +486,11 @@ def test_image_flyout_upload_names_collisions_and_affected_uses(
     flyout = dialog.get_by_role("dialog", name="Choose picture")
     flyout.get_by_role("button", name="Listing design").wait_for()
     flyout.get_by_role("button", name="crown", exact=True).wait_for()
+    flyout.evaluate(
+        "el => Promise.all([...el.querySelectorAll('img')]"
+        ".filter(img => img.getBoundingClientRect().top < el.getBoundingClientRect().bottom)"
+        ".map(img => img.decode()))"
+    )
     page.screenshot(path=str(screenshots / "06-image-flyout.png"))
     flyout.get_by_label("Upload picture").set_input_files(
         {"name": "pet.png", "mimeType": "image/png", "buffer": upload.read_bytes()}
