@@ -14,6 +14,15 @@ export function imageFields(
 ): FieldTransport {
   const versions: Record<string, LayerFile> = {};
   let stored = initial;
+  const accept = (detail: ListingDetail) => {
+    stored = fieldsOf(detail);
+    adopt({
+      fields: detail.fields,
+      media: detail.media,
+      issues: detail.issues,
+      modified_at: detail.modified_at,
+    });
+  };
   return {
     load: async () => {
       const detail = await getListing(listing);
@@ -26,10 +35,12 @@ export function imageFields(
         entries.map(async (entry) => {
           const file = await getLayers(listing, entry);
           versions[entry] = file;
+          queryClient.setQueryData(layersKey(listing, entry), file);
           return [entry, file.layers] as const;
         }),
       );
-      return { files: Object.fromEntries(files), fields: fieldsOf(detail) };
+      accept(detail);
+      return { files: Object.fromEntries(files), fields: stored };
     },
     save: async (fields, files) => {
       for (const [entry, layers] of Object.entries(files)) {
@@ -45,13 +56,7 @@ export function imageFields(
       });
       const refusal = Object.values(fresh.field_errors)[0];
       if (refusal) throw new Error(refusal);
-      stored = fields;
-      adopt({
-        fields: fresh.fields,
-        media: fresh.media,
-        issues: fresh.issues,
-        modified_at: fresh.modified_at,
-      });
+      accept(fresh);
     },
   };
 }

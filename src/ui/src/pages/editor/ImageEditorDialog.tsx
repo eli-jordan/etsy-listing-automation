@@ -319,7 +319,11 @@ function LoadedEditor({
         queryClient.setQueryData(layersKey(listing, entry), saved);
         return saved;
       },
-      load: () => getLayers(listing, entry),
+      load: async () => {
+        const fresh = await getLayers(listing, entry);
+        queryClient.setQueryData(layersKey(listing, entry), fresh);
+        return fresh;
+      },
       onSaved: onLayersFileChanged,
     };
     const fields = context.context.fields ?? [];
@@ -409,8 +413,6 @@ function useSceneSize(
   return size && { width: size.width, height: size.height };
 }
 
-/** A save refused because the file changed elsewhere: nothing was written, every edit is
- * still here, and the seller keeps theirs or takes the file's (interactions.md, *Saving*). */
 function ConflictNotice({ editor, message }: { editor: LayerEditor; message: string }) {
   return (
     <div

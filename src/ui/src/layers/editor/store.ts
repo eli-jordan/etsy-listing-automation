@@ -54,6 +54,8 @@ const PENDING: SaveStatus = { kind: "pending", message: "Unsaved changes" };
 const SAVED: SaveStatus = { kind: "saved" };
 const CONFLICT =
   "This image's layers changed somewhere else since the editor opened them. Your edits are kept here.";
+const FIELD_CONFLICT =
+  "The image or listing changed elsewhere. Your pending edits are kept here. Earlier file saves may already be on disk.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
@@ -318,7 +320,7 @@ export class LayerEditor {
       layers: fresh.layers,
       ...(this.fieldEditing ? await this.fieldEditing.transport.load() : {}),
       selection: this.state.selection.filter((id) => kept.has(id)),
-      status: SAVED,
+      status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
     });
   };
 
@@ -385,7 +387,9 @@ export class LayerEditor {
     if (error instanceof ApiError && error.status === 412) {
       this.conflicted = true;
       this.loop.discard();
-      this.show({ status: { kind: "conflict", message: CONFLICT } });
+      this.show({
+        status: { kind: "conflict", message: this.fieldEditing ? FIELD_CONFLICT : CONFLICT },
+      });
     } else {
       this.show({ status: { kind: "error", message } });
     }

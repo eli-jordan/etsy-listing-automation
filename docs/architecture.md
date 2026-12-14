@@ -2334,6 +2334,10 @@ The editor's document history includes listing fields and the other image files 
 touches. A rename reads those files, rewrites them through `ops.renameField`, saves against each
 file's version, then patches `fields` through the listing route. These are sequential writes, not a
 multi-file transaction: a stale refusal holds the local document for Keep mine or Use theirs.
+Rename starts from freshly read fields so unrelated external field edits survive. Keep mine
+reloads file versions and finishes the pending document; already saved matching files are skipped.
+Use theirs reloads the actual persisted files, fields and listing issues, keeping any earlier writes
+visible even when they leave references missing. It does not roll those writes back.
 Removing a used field leaves its references to surface a missing-value issue. Context refreshes keep
 the previous answer visible until the next arrives, preserving selection and history across saves.
 

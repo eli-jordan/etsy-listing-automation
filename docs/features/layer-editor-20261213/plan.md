@@ -422,6 +422,12 @@ PATCH after the version-checked layer writes. A stale refusal keeps the local ed
 conflict flow; the saves are sequential as designed, not a new server transaction. Removing a used
 field deliberately leaves a missing reference. Every layer save refreshes listing issues, and a
 context refresh preserves the mounted editor and its history.
+Rename uses freshly loaded fields, including unrelated external additions and value edits.
+Partial-save recovery is covered through the store and HTTP transport: if an earlier image rewrite
+succeeds and a later one refuses with 412, fields remain unpatched and the pending rename stays in
+conflict. Keep mine reloads versions and completes every file and the fields; Use theirs loads the
+actual partial state and its blocking issues. The notice explains that earlier file saves may
+already be on disk. Use theirs reports **Loaded saved files**, not a completed rename or rollback.
 Layered thumbnail URLs also carry the listing revision, so changing only a referenced field or
 listing value refreshes the gallery and strip without rewriting a layer file. Bare-image URLs and
 the render stage's hash rules are unchanged.
