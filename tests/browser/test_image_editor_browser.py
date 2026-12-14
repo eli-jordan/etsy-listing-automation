@@ -586,6 +586,7 @@ def test_text_shortcut_opens_styles_then_places_text_at_the_clicked_point(
     dialog.get_by_role("heading", name="Text styles", exact=True).wait_for()
     page.mouse.click(*_screen(dialog, 100, 230))
     inline = dialog.get_by_role("textbox", name="Canvas text")
+    inline.wait_for(timeout=2000)
     inline.fill("Placed here")
     inline.press("Control+Enter")
     _eventually(

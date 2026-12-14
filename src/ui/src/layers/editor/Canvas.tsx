@@ -275,11 +275,12 @@ export function Canvas(props: CanvasProps) {
       edit: true,
     });
 
-  const place = () => {
+  const place = (event: MouseEvent) => {
     const p = pointer();
     if (p.x < 0 || p.y < 0 || p.x > props.size.width || p.y > props.size.height) return true;
     if (tool === "text") {
-      addText(p);
+      event.preventDefault();
+      addText({ x: p.x, y: p.y });
       return true;
     }
     if (tool !== "shape") return false;
@@ -293,7 +294,7 @@ export function Canvas(props: CanvasProps) {
       drag.current = { kind: "pan", sx: p.sx, sy: p.sy, view };
       return;
     }
-    if (place()) return;
+    if (place(e.evt)) return;
     const empty =
       e.target === stageRef.current || ["background", "frame"].includes(e.target.name());
     if (!empty || tool !== "select") return;

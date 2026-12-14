@@ -62,6 +62,13 @@ it("picks listing photos, proofs, common media and stickers from a fixed flyout"
   expect(trigger).toHaveFocus();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await user.click(trigger);
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(onChange).toHaveBeenCalledWith("listings/shirt/proof.png");
+  expect(trigger).toHaveFocus();
+  await user.click(trigger);
+  await user.keyboard("{Escape}");
+  expect(trigger).toHaveFocus();
+  await user.click(trigger);
   fireEvent.scroll(document.body);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
