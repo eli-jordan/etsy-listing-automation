@@ -1,0 +1,112 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { ApiError, client } from "../../../api/client";
+import { fakeApi, ok } from "../../../test/api";
+import { ImageSelect } from "./ImageSelect";
+import { Pictures } from "./pictures";
+
+afterEach(() => vi.restoreAllMocks());
+function open(onChange = vi.fn()) {
+  fakeApi()
+    .on("GET", "/api/common-media", () => [
+      {
+        name: "card.png",
+        ref: "common-media/card.png",
+        file: "common-media/card.png",
+        kind: "image",
+      },
+    ])
+    .on("GET", "/api/stickers", () => [
+      { src: "sticker:fluent/crown", label: "crown", url: "/api/stickers/fluent/crown.svg" },
+    ]);
+  const view = render(
+    <Pictures
+      value={{
+        context: {
+          listing: {
+            name: "shirt",
+            design: "designs/dog.png",
+            questions: [{ id: "photo", fills: "pet", type: "photo", label: "Pet photo" }],
+            samples: [
+              {
+                id: "s1",
+                label: "Pug",
+                answers: { photo: "listings/shirt/photo.png" },
+                proofs: { v1: "listings/shirt/proof.png" },
+              },
+            ],
+          },
+        },
+        assets: { "designs/dog.png": "/design.png" },
+      }}
+    >
+      <ImageSelect label="Picture" value="designs/dog.png" onChange={onChange} />
+    </Pictures>,
+  );
+  return { ...view, onChange };
+}
+
+it("picks listing photos, proofs, common media and stickers from a fixed flyout", async () => {
+  const user = userEvent.setup();
+  const { onChange } = open();
+  const trigger = screen.getByRole("button", { name: "Picture: Listing design" });
+  await user.click(trigger);
+  const popup = screen.getByRole("dialog", { name: "Choose picture" });
+  expect(popup).toHaveStyle({ position: "fixed" });
+  expect(within(popup).getByRole("button", { name: "Pug · Pet photo" })).toBeVisible();
+  expect(within(popup).getByRole("button", { name: "Pug · proof v1" })).toBeVisible();
+  await within(popup).findByRole("button", { name: "card.png" });
+  await user.click(await within(popup).findByRole("button", { name: "crown" }));
+  expect(onChange).toHaveBeenCalledWith("sticker:fluent/crown");
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(trigger);
+  fireEvent.scroll(document.body);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it.each([false, true])(
+  "names affected listings and components before upload collision choice (replace=%s)",
+  async (replace) => {
+    const user = userEvent.setup();
+    const { onChange } = open();
+    const refusal = new ApiError(409, "Taken", {
+      nameTaken: {
+        name: "pet.png",
+        suggestion: "pet-2.png",
+        usedBy: ["dog-shirt"],
+        components: ["Polaroid"],
+      },
+    });
+    const post = vi
+      .spyOn(client, "POST")
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValue(
+        ok({
+          name: "pet-2.png",
+          ref: "common-media/pet-2.png",
+          file: "common-media/pet-2.png",
+          kind: "image",
+        }),
+      );
+    await user.click(screen.getByRole("button", { name: "Picture: Listing design" }));
+    await user.upload(
+      screen.getByLabelText("Upload picture"),
+      new File(["png"], "pet.png", { type: "image/png" }),
+    );
+    expect(await screen.findByText(/dog-shirt/)).toBeVisible();
+    expect(screen.getByText(/Polaroid/)).toBeVisible();
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: replace ? "Replace pet.png" : "Use pet-2.png" }),
+    );
+    expect(onChange).toHaveBeenCalledWith("common-media/pet-2.png");
+    const request = post.mock.calls[1]?.[1] as unknown as {
+      body: FormData;
+      params: { query: { overwrite: boolean } };
+    };
+    expect((request.body.get("file") as File).name).toBe(replace ? "pet.png" : "pet-2.png");
+    expect(request.params.query.overwrite).toBe(replace);
+  },
+);

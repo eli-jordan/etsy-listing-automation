@@ -1,9 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import type { Component, Layer } from "../../core/types";
 import { LayerEditor } from "../store";
 import { Panel } from "./Panel";
+import { fakeApi } from "../../../test/api";
 
 const component: Component = {
   id: "badge",
@@ -54,6 +55,27 @@ it("shows listing fields read-only above the layers when nothing is selected", (
   expect(screen.getByText("Tagline")).toBeVisible();
   expect(screen.getByText("Dog people")).toBeVisible();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("adds a linked component from the tool library and can undo the copy", async () => {
+  const user = userEvent.setup();
+  const { editor } = open([]);
+  act(() => editor.setTool("component"));
+  expect(screen.getByRole("heading", { name: "Add component" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add Round badge" }));
+  expect(editor.snapshot().layers).toEqual([
+    expect.objectContaining({
+      type: "component",
+      component: "badge",
+      x: 1474.56,
+      y: 1474.56,
+      scale: 1,
+    }),
+  ]);
+  expect(screen.getByRole("textbox", { name: "Caption" })).toHaveValue("Made for");
+  act(() => editor.undo());
+  expect(editor.snapshot().layers).toEqual([]);
+  await act(() => editor.flush());
 });
 
 it("edits a component value and resets it to its default without changing the component", async () => {
@@ -143,12 +165,37 @@ it("hides conditional image controls and edits an existing reference as plain te
   expect(screen.getByRole("slider", { name: "Focus ↔" })).toBeVisible();
   await user.click(screen.getByRole("radio", { name: "Whole" }));
   expect(screen.queryByRole("slider", { name: "Focus ↔" })).not.toBeInTheDocument();
-  await user.clear(screen.getByRole("textbox", { name: "Picture" }));
-  await user.type(screen.getByRole("textbox", { name: "Picture" }), "common-media/pet.png");
+  fireEvent.change(screen.getByRole("textbox", { name: "Picture" }), {
+    target: { value: "common-media/pet.png" },
+  });
+  expect(screen.getByRole("button", { name: "Picture: pet.png" })).toBeVisible();
   expect(editor.snapshot().layers[0]).toMatchObject({
     fit: "contain",
     src: "common-media/pet.png",
   });
+  await act(() => editor.flush());
+});
+
+it.each([
+  ["text", "Add Handwritten", { type: "text", text: "Made with love", fontFamily: "Caveat" }],
+  ["image", "card.png", { type: "image", src: "common-media/card.png", width: 700, height: 700 }],
+  ["sticker", "crown", { type: "art", src: "sticker:fluent/crown", width: 360, height: 360 }],
+] as const)("adds from the %s library at the image centre", async (tool, label, expected) => {
+  fakeApi()
+    .on("GET", "/api/common-media", () => [
+      { name: "card.png", ref: "common-media/card.png", kind: "image" },
+    ])
+    .on("GET", "/api/stickers", () => [
+      { src: "sticker:fluent/crown", label: "crown", url: "/api/stickers/fluent/crown.svg" },
+    ]);
+  const user = userEvent.setup();
+  const { editor } = open([]);
+  act(() => editor.setTool(tool));
+  await user.click(await screen.findByRole("button", { name: label }));
+  expect(editor.snapshot().layers).toEqual([
+    expect.objectContaining({ ...expected, x: 1024, y: 1024 }),
+  ]);
+  expect(editor.snapshot().tool).toBe("select");
   await act(() => editor.flush());
 });
 

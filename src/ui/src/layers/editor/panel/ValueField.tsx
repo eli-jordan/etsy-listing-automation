@@ -2,6 +2,8 @@ import { Switch } from "../../../components/ui/Switch";
 import { isRef } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { ColourField, NumberField, TextArea } from "./controls";
+import { FontPicker } from "./FontPicker";
+import { ImageSelect } from "./ImageSelect";
 
 export interface ValueProps {
   label: string;
@@ -13,8 +15,8 @@ export function ValueField({ kind, ...props }: ValueProps & { kind: Kind }) {
   if (isRef(props.value) && kind !== "text") return <PlainField {...props} />;
   const controls = {
     text: MultilineField,
-    image: PlainField,
-    font: PlainField,
+    image: ImageSelect,
+    font: FontPicker,
     number: NumericField,
     colour: ColourValue,
     visible: VisibilityValue,

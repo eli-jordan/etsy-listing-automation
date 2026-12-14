@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { fontFileUrl, stickerUrl } from "../../api/layerAssets";
+import { fontFileUrl } from "../../api/layerAssets";
 import type { LoadImage } from "../core/build";
 import { sizedSvg } from "../core/describe";
+import { pictureUrl } from "./pictureUrl";
 
 function picture(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -20,10 +21,10 @@ async function svgPicture(url: string): Promise<HTMLImageElement> {
 
 /** Loads a picture value as the renderer would: a sticker from its route, an asset id from the
  * layer context's URLs, anything else (the scene) as the URL it is. Each loads once. */
-export function pictureLoader(assets: Readonly<Record<string, string>>): LoadImage {
+export function pictureLoader(assets: Readonly<Record<string, string>>, version = 0): LoadImage {
   const loaded = new Map<string, Promise<HTMLImageElement>>();
   return (src) => {
-    const url = stickerUrl(src) ?? assets[src] ?? src;
+    const url = pictureUrl(src, assets, version);
     const known = loaded.get(url);
     if (known) return known;
     const next = url.split("?")[0]?.toLowerCase().endsWith(".svg") ? svgPicture(url) : picture(url);

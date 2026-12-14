@@ -10,6 +10,9 @@ import { ElementPanel } from "./ElementPanel";
 import { Arrange, MultiPanel } from "./Arrange";
 import { readable } from "../layerList";
 import { isRef } from "../../core/refs";
+import { Library } from "./Library";
+import { Pictures } from "./pictures";
+import type { LoadImage } from "../../core/build";
 
 export interface PanelProps {
   editor: LayerEditor;
@@ -17,6 +20,9 @@ export interface PanelProps {
   context: Context;
   background: string;
   title: string;
+  size?: { width: number; height: number };
+  assets?: Record<string, string>;
+  load?: LoadImage;
 }
 
 export function Panel(props: PanelProps) {
@@ -42,6 +48,8 @@ export function Panel(props: PanelProps) {
       <LayersSection {...props} />
     </>
   );
+  if (selected.length === 0 && !["select", "shape"].includes(state.tool))
+    content = <Library {...props} tool={state.tool} />;
   if (only?.type === "component")
     content = (
       <CopyPanel
@@ -57,13 +65,15 @@ export function Panel(props: PanelProps) {
   if (selected.length > 1 || singletonGroup)
     content = <MultiPanel editor={editor} selected={selected} />;
   return (
-    <aside
-      aria-label="Layer settings"
-      className="absolute top-4 right-4 max-h-[calc(100%-32px)] w-[352px] overflow-y-auto rounded-lg bg-surface [box-shadow:var(--shadow-md)]"
-    >
-      {content}
-      {selected.length > 0 && <Arrange editor={editor} />}
-    </aside>
+    <Pictures value={{ context, assets: props.assets ?? {} }}>
+      <aside
+        aria-label="Layer settings"
+        className="absolute top-4 right-4 max-h-[calc(100%-32px)] w-[352px] overflow-y-auto rounded-lg bg-surface [box-shadow:var(--shadow-md)]"
+      >
+        {content}
+        {selected.length > 0 && <Arrange editor={editor} />}
+      </aside>
+    </Pictures>
   );
 }
 
