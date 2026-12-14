@@ -1,0 +1,191 @@
+{
+  "fonts": [
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "400",
+      "status": "loaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "500",
+      "status": "loaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "unloaded"
+    },
+    {
+      "family": "Inter",
+      "weight": "600",
+      "status": "loaded"
+    }
+  ],
+  "chrome": {
+    ".layer-editor-host": {
+      "font": "13px / 18.2px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(235, 233, 228) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "0px",
+      "width": "1320px",
+      "height": "796.625px",
+      "minHeight": "0px"
+    },
+    ".editor-panel": {
+      "font": "13px / 18.2px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "14px",
+      "width": "352px",
+      "height": "658.094px",
+      "minHeight": "0px"
+    },
+    ".editor-panel-head h2": {
+      "font": "600 14px / 19.6px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "0px",
+      "width": "41.2188px",
+      "height": "19.5938px",
+      "minHeight": "auto"
+    },
+    ".seg-opt--on": {
+      "font": "12.5px / 15px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "6px",
+      "width": "34.4688px",
+      "height": "26px",
+      "minHeight": "26px"
+    },
+    ".editor-number-input": {
+      "font": "",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgba(0, 0, 0, 0) none repeat scroll 0px 0px / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "8px",
+      "width": "33.7031px",
+      "height": "18.1875px",
+      "minHeight": "0px"
+    },
+    ".editor-picker": {
+      "font": "13px / 18.2px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "12px",
+      "width": "300px",
+      "height": "472px",
+      "minHeight": "0px"
+    },
+    ".editor-dock": {
+      "font": "13px / 18.2px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "14px",
+      "width": "281px",
+      "height": "52px",
+      "minHeight": "auto"
+    },
+    ".editor-filmstrip": {
+      "font": "13px / 18.2px Inter, \"Segoe UI Variable\", \"Segoe UI\", system-ui, sans-serif",
+      "color": "rgb(29, 28, 26)",
+      "background": "rgb(255, 255, 255) none repeat scroll 0% 0% / auto padding-box border-box",
+      "border": "0px none rgb(29, 28, 26)",
+      "radius": "12px",
+      "width": "76px",
+      "height": "280px",
+      "minHeight": "0px"
+    }
+  }
+}
