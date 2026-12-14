@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 import yaml
+from PIL import Image
+
+from etsy_listings.core.layers.fonts import using_font_client
 
 from tests.support.browser import eventually, listing_yaml, open_listing
 from tests.support.builders import FIXTURE_LISTING, edit_listing, write_sample
+from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
 
 pytestmark = pytest.mark.browser
 
@@ -32,6 +36,21 @@ BADGE = {
 COPY = {"id": "inst_1", "type": "component", "component": "round-badge", "x": 240, "y": 400}
 TEXT = {"id": "el_text", "type": "text", "text": "Hello", "x": 240, "y": 150, "width": 300,
         "fontSize": 48, "fill": "#1d1a16"}  # fmt: skip
+
+
+@pytest.fixture(autouse=True)
+def editor_fonts(no_font_downloads) -> Iterator[None]:
+    families = ["Montserrat", "Caveat", "Pacifico", "Anton", "Permanent Marker", "Playfair Display"]
+    fake = FakeGoogleFonts(
+        files={
+            (family, weight): PACIFICO.read_bytes() for family in families for weight in (400, 700)
+        },
+        metadata=[
+            metadata_family(family, index, ["400", "700"]) for index, family in enumerate(families)
+        ],
+    )
+    with fake.client() as client, using_font_client(client):
+        yield
 
 
 def _layer_file(root: Path) -> Path:
@@ -329,3 +348,251 @@ def test_layer_visibility_and_delete_menu_save_and_undo(
     _eventually(
         page, lambda: "visible" not in (_by_id(workspace_root, "el_text") or {}), "shown text"
     )
+
+
+def _new_copy(root: Path) -> dict[str, Any]:
+    return next(
+        (
+            layer
+            for layer in _saved(root)
+            if layer["type"] == "component" and layer["id"] != "inst_1"
+        ),
+        {},
+    )
+
+
+def test_add_component_edit_move_resize_hide_delete_undo_and_close(
+    page, workspace_root: Path, screenshots: Path
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    before = _tile_src(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Add component (L)").click(timeout=2000)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    page.screenshot(path=str(screenshots / "05-add-component.png"))
+    panel.get_by_role("button", name="Add Round badge").click()
+    panel.get_by_role("textbox", name="Top line").fill("Royal pet")
+    _eventually(
+        page,
+        lambda: _new_copy(workspace_root).get("values", {}).get("top") == "Royal pet",
+        "new copy",
+    )
+    added = _new_copy(workspace_root)
+    _drag(page, _screen(dialog, added["x"], added["y"]), _screen(dialog, 140, 320))
+    _eventually(
+        page, lambda: abs(_new_copy(workspace_root).get("x", 0) - 140) < 3, "move added copy"
+    )
+    moved = _new_copy(workspace_root)
+    half = 80 * added.get("scale", 1)
+    _drag(
+        page,
+        _screen(dialog, moved["x"] + half, moved["y"] + half),
+        _screen(dialog, moved["x"] + half + 25, moved["y"] + half + 25),
+    )
+    _eventually(
+        page,
+        lambda: _new_copy(workspace_root).get("scale", 1) > added.get("scale", 1) * 1.15,
+        "resize added copy",
+    )
+    panel.get_by_role("button", name="Deselect layer").click()
+    panel.get_by_role("button", name="Hide Round badge").first.click()
+    _eventually(page, lambda: _new_copy(workspace_root).get("visible") is False, "hide added copy")
+    panel.get_by_role("button", name="More for Round badge").first.click()
+    panel.get_by_role("menuitem", name="Delete", exact=True).click()
+    _eventually(page, lambda: not _new_copy(workspace_root), "delete added copy")
+    dialog.get_by_role("button", name="Undo (Ctrl Z)").click()
+    _eventually(page, lambda: _new_copy(workspace_root).get("visible") is False, "undo copy delete")
+    dialog.get_by_role("button", name="Close", exact=True).click()
+    dialog.wait_for(state="hidden")
+    _eventually(page, lambda: _tile_src(page) != before, "updated tile")
+    assert _new_copy(workspace_root)["values"]["top"] == "Royal pet"
+
+
+def test_add_text_font_picker_and_double_click_inline_edit(page, workspace_root: Path) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Text (T)").click()
+    inline = dialog.get_by_role("textbox", name="Canvas text")
+    inline.wait_for(timeout=2000)
+    inline.fill("New caption")
+    inline.press("Control+Enter")
+    _eventually(
+        page,
+        lambda: any(layer.get("text") == "New caption" for layer in _saved(workspace_root)),
+        "new text",
+    )
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="Font: Montserrat").click()
+    fonts = dialog.get_by_role("dialog", name="Choose font")
+    fonts.get_by_role("searchbox", name="Search fonts").fill("Caveat")
+    fonts.get_by_role("searchbox").press("ArrowDown")
+    fonts.get_by_role("button", name="Caveat", exact=True).press("Enter")
+    _eventually(
+        page,
+        lambda: any(layer.get("fontFamily") == "Caveat" for layer in _saved(workspace_root)),
+        "picked font",
+    )
+    page.mouse.dblclick(*_screen(dialog, 240, 150))
+    inline.wait_for(timeout=2000)
+    inline.fill("Edited in place")
+    inline.press("Escape")
+    assert dialog.is_visible()
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("text") == "Edited in place",
+        "inline text",
+    )
+
+
+def test_image_flyout_upload_names_collisions_and_affected_uses(
+    page, workspace_root: Path, screenshots: Path
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    common = workspace_root / "common-media"
+    common.mkdir(exist_ok=True)
+    Image.new("RGB", (32, 32), "red").save(common / "pet.png")
+    _write_layers(
+        workspace_root,
+        [
+            {
+                "id": "picture",
+                "type": "image",
+                "src": "common-media/pet.png",
+                "x": 240,
+                "y": 240,
+                "width": 120,
+                "height": 120,
+            }
+        ],
+    )
+    component = {
+        **BADGE,
+        "variables": {
+            "photo": {"label": "Photo", "kind": "image", "default": "common-media/pet.png"}
+        },
+    }
+    (workspace_root / "graphic-components" / "round-badge.yaml").write_bytes(
+        yaml.safe_dump(component).encode()
+    )
+    upload = workspace_root / "replacement.png"
+    Image.new("RGB", (48, 24), "blue").save(upload)
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="pet", exact=True).click()
+    panel.get_by_role("button", name="Picture: pet.png").click()
+    flyout = dialog.get_by_role("dialog", name="Choose picture")
+    flyout.get_by_role("button", name="Listing design").wait_for()
+    flyout.get_by_role("button", name="crown", exact=True).wait_for()
+    page.screenshot(path=str(screenshots / "06-image-flyout.png"))
+    flyout.get_by_label("Upload picture").set_input_files(
+        {"name": "pet.png", "mimeType": "image/png", "buffer": upload.read_bytes()}
+    )
+    collision = flyout.get_by_role("group", name="Picture name taken")
+    collision.get_by_text(f"Used by listings: {FIXTURE_LISTING}.").wait_for()
+    collision.get_by_text("Used by graphic components: round-badge.", exact=False).wait_for()
+    collision.get_by_role("button", name="Use pet-2.png").click()
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "picture") or {}).get("src") == "common-media/pet-2.png",
+        "uploaded picture",
+    )
+    assert Image.open(common / "pet.png").getpixel((0, 0)) == (255, 0, 0)
+    assert Image.open(common / "pet-2.png").size == (48, 24)
+    _replace_common_picture(page, panel, upload, common)
+
+
+def _replace_common_picture(page, panel, upload: Path, common: Path) -> None:
+    panel.get_by_role("button", name="Picture: pet-2.png").click()
+    flyout = page.get_by_role("dialog", name="Choose picture")
+    flyout.get_by_role("button", name="pet.png", exact=True).click()
+    current = panel.get_by_role("button", name="Picture: pet.png")
+    before = current.locator("img").get_attribute("src")
+    current.click()
+    flyout.get_by_label("Upload picture").set_input_files(
+        {"name": "pet.png", "mimeType": "image/png", "buffer": upload.read_bytes()}
+    )
+    flyout.get_by_role("button", name="Replace pet.png", exact=True).click()
+    flyout.wait_for(state="hidden")
+    assert Image.open(common / "pet.png").getpixel((0, 0)) == (0, 0, 255)
+    assert current.locator("img").get_attribute("src") != before
+
+
+def test_shape_click_drag_placement_and_strip_layer_counts(page, workspace_root: Path) -> None:
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    strip = dialog.get_by_role("navigation", name="Images")
+    assert strip.get_by_title("2 layers").inner_text() == "2"
+    dialog.get_by_role("button", name="Shape (R)").click()
+    dialog.get_by_role("menuitemradio", name="Ellipse").click()
+    page.mouse.click(*_screen(dialog, 100, 250))
+    _eventually(page, lambda: len(_saved(workspace_root)) == 3, "clicked shape")
+    shape = _saved(workspace_root)[-1]
+    assert shape["shape"] == "ellipse"
+    assert shape["width"] == shape["height"] == 500
+    strip.get_by_title("3 layers").wait_for(timeout=2000)
+    dialog.get_by_role("button", name="Undo (Ctrl Z)").click()
+    _eventually(page, lambda: len(_saved(workspace_root)) == 2, "undo shape")
+    dialog.get_by_role("button", name="Shape (R)").click()
+    dialog.get_by_role("menuitemradio", name="Star").click()
+    _drag(page, _screen(dialog, 80, 200), _screen(dialog, 180, 300))
+    _eventually(page, lambda: len(_saved(workspace_root)) == 3, "drawn shape")
+    shape = _saved(workspace_root)[-1]
+    assert shape["shape"] == "star"
+    assert abs(shape["x"] - 130) < 2
+    assert abs(shape["y"] - 250) < 2
+    assert abs(shape.get("width", 100) - 100) < 2
+    assert abs(shape.get("height", 100) - 100) < 2
+
+
+def test_drag_snaps_to_the_image_and_other_layer_centres(page, workspace_root: Path) -> None:
+    _write_layers(workspace_root, [{**COPY, "x": 120}, TEXT])
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    _drag(page, _screen(dialog, 240, 150), _screen(dialog, 235, 250))
+    _eventually(
+        page, lambda: (_by_id(workspace_root, "el_text") or {}).get("y", 0) > 240, "dragged text"
+    )
+    moved = _by_id(workspace_root, "el_text") or {}
+    assert abs(moved["x"] - 240) < 1
+    assert abs(moved["y"] - 250) < 2
+    _drag(page, _screen(dialog, moved["x"], moved["y"]), _screen(dialog, 116, 330))
+    _eventually(
+        page, lambda: (_by_id(workspace_root, "el_text") or {}).get("y", 0) > 320, "second drag"
+    )
+    assert abs((_by_id(workspace_root, "el_text") or {})["x"] - 120) < 1
+
+
+def test_a_horizontal_line_drag_keeps_the_drawn_width(page, workspace_root: Path) -> None:
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Shape (R)").click()
+    dialog.get_by_role("menuitemradio", name="Line", exact=True).click()
+    _drag(page, _screen(dialog, 100, 250), _screen(dialog, 300, 250))
+    _eventually(page, lambda: len(_saved(workspace_root)) == 3, "drawn line")
+    line = _saved(workspace_root)[-1]
+    assert abs(line["width"] - 200) < 2
+    assert line["height"] == 24
+
+
+def test_text_shortcut_opens_styles_then_places_text_at_the_clicked_point(
+    page, workspace_root: Path
+) -> None:
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    page.keyboard.press("t")
+    dialog.get_by_role("heading", name="Text styles", exact=True).wait_for()
+    page.mouse.click(*_screen(dialog, 100, 230))
+    inline = dialog.get_by_role("textbox", name="Canvas text")
+    inline.fill("Placed here")
+    inline.press("Control+Enter")
+    _eventually(
+        page,
+        lambda: any(layer.get("text") == "Placed here" for layer in _saved(workspace_root)),
+        "placed text",
+    )
+    placed = next(layer for layer in _saved(workspace_root) if layer.get("text") == "Placed here")
+    assert abs(placed["x"] - 100) < 2
+    assert abs(placed["y"] - 230) < 2

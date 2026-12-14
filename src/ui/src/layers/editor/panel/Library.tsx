@@ -8,6 +8,7 @@ import type { LoadImage } from "../../core/build";
 import { useState } from "react";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { ComponentPreview } from "./ComponentPreview";
+import { useFonts } from "../assets";
 
 const STYLES = [
   {
@@ -65,6 +66,11 @@ interface LibraryProps {
 
 export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
   const [error, setError] = useState("");
+  useFonts(
+    tool === "text" && props.load
+      ? STYLES.map((style) => ({ family: style.fontFamily, weight: style.fontWeight }))
+      : [],
+  );
   if (tool === "component") return <ComponentLibrary {...props} />;
   const { editor, size = DEFAULT_SIZE, load } = props;
   const at = { x: size.width / 2, y: size.height / 2 };
@@ -142,7 +148,9 @@ export function ComponentLibrary({
           >
             {load && <ComponentPreview component={component} load={load} />}
             <span className="block text-sm font-semibold">{component.name}</span>
-            <span className="text-xs text-ink-soft">{component.variables.length} variables</span>
+            <span className="text-xs text-ink-soft">
+              {component.variables.length} variable{component.variables.length === 1 ? "" : "s"}
+            </span>
           </button>
         ))}
       </div>

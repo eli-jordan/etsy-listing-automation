@@ -2310,6 +2310,23 @@ or two away from the deploy render. The goldens in `tests/core/golden/layers/` p
 Windows and ubuntu. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
 answers.
 
+## Image editor tools and assets
+
+The image editor's `LayerEditor` owns selection, active tool, inline text target and document
+history. Libraries create layers through the shared core's constructors; the canvas writes
+positions, transforms and completed text edits back through the same editor. Snapping uses
+screen-pixel tolerance against image edges and centres and other layer centres. Component
+library previews use the same description and `SpecNode` as the canvas.
+
+Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
+are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
+canvas share pending font loads and registration, with per-consumer redraws; failed loads
+retry on a later consumer. Image choices combine layer-context assets, common media and the
+bundled sticker catalogue. Uploads surface the server's collision suggestion and affected
+listings/components before replacement. Successful uploads advance a browser-only asset
+version so unchanged references reload their pixels in the picker, canvas, strip and tiles;
+the version never changes the layer document or its save precondition.
+
 ## Durable Marigold maps and CPU composition
 
 `preparation.numerics` ports crop planning, mask proposal, robust normals/depth

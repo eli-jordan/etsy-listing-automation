@@ -20,6 +20,11 @@ describe("the canvas keys (interactions.md, Canvas)", () => {
     ["G", { ctrlKey: true, shiftKey: true }, "ungroup"],
     ["Escape", {}, "deselect"],
     ["v", {}, "select-tool"],
+    ["t", {}, "text-tool"],
+    ["i", {}, "image-tool"],
+    ["s", {}, "sticker-tool"],
+    ["r", {}, "shape-tool"],
+    ["l", {}, "component-tool"],
   ])("%s %j is %s", (key, mods, command) => {
     expect(press(key, mods)).toBe(command);
   });
@@ -60,5 +65,10 @@ describe("the canvas keys (interactions.md, Canvas)", () => {
     expect(editor.snapshot().layers[0]?.groupId).toBeUndefined();
     run(editor, "deselect");
     expect(editor.snapshot().selection).toEqual([]);
+    editor.select(["a"]);
+    run(editor, "image-tool");
+    expect(editor.snapshot()).toMatchObject({ tool: "image", selection: [] });
+    run(editor, "select-tool");
+    expect(editor.snapshot().tool).toBe("select");
   });
 });

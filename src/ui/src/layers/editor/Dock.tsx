@@ -8,9 +8,19 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TextTIcon } from "@phosphor-icons/react/dist/csr/TextT";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import type { ReactNode } from "react";
-import type { EditorState, LayerEditor } from "./store";
+import { type ReactNode, useEffect, useRef } from "react";
+import type { EditorState, LayerEditor, Tool } from "./store";
+import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
+import { RectangleIcon } from "@phosphor-icons/react/dist/csr/Rectangle";
+import { LineSegmentIcon } from "@phosphor-icons/react/dist/csr/LineSegment";
+import { TriangleIcon } from "@phosphor-icons/react/dist/csr/Triangle";
+import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
+import { SHAPES } from "../core/model";
+import { Menu } from "../../components/ui/Menu";
+import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { useModal } from "../../hooks/useModal";
 
+const TOOL_IDS: Tool[] = ["select", "text", "image", "sticker", "shape", "component"];
 const TOOLS: { key: string; label: string; icon: ReactNode }[] = [
   { key: "V", label: "Select", icon: <CursorIcon weight="fill" aria-hidden="true" /> },
   { key: "T", label: "Text", icon: <TextTIcon aria-hidden="true" /> },
@@ -47,14 +57,21 @@ function Action({
   );
 }
 
-/** The bottom dock (the prototype's, in `App.jsx`): the tools, and above them undo, redo,
- * duplicate and delete. Select is the one tool until the add tools arrive with the side panel
- * (PR 5b). */
-export function Dock({ editor, state }: { editor: LayerEditor; state: EditorState }) {
+export function Dock({
+  editor,
+  state,
+  onText,
+}: {
+  editor: LayerEditor;
+  state: EditorState;
+  onText: () => void;
+}) {
   const none = state.selection.length === 0;
+  const root = useRef<HTMLDivElement>(null);
+  useMenuDismiss(state.shapeMenu, root, editor.closeShapes);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-4 flex flex-col items-center gap-2 [&>*]:pointer-events-auto">
-      <div className={BAR} role="toolbar" aria-label="Edit">
+      <div className={BAR + (state.shapeMenu ? " invisible" : "")} role="toolbar" aria-label="Edit">
         <Action label="Undo (Ctrl Z)" disabled={!state.canUndo} onClick={editor.undo}>
           <ArrowArcLeftIcon aria-hidden="true" />
         </Action>
@@ -68,24 +85,66 @@ export function Dock({ editor, state }: { editor: LayerEditor; state: EditorStat
           <TrashIcon aria-hidden="true" />
         </Action>
       </div>
-      <div className={BAR} role="toolbar" aria-label="Tools">
+      <div ref={root} className={`relative ${BAR}`} role="toolbar" aria-label="Tools">
+        {state.shapeMenu && <ShapeFlyout editor={editor} shape={state.shape} />}
         {TOOLS.map((tool, i) => (
           <button
             key={tool.key}
             type="button"
             className={[
               "grid size-10 place-items-center rounded-md text-lg",
-              i === 0 ? "bg-accent text-bg" : "text-ink-soft disabled:opacity-40",
+              TOOL_IDS[i] === state.tool
+                ? "bg-accent text-bg"
+                : "text-ink-soft hover:bg-neutral-100",
             ].join(" ")}
             aria-label={`${tool.label} (${tool.key})`}
-            aria-pressed={i === 0}
+            aria-pressed={TOOL_IDS[i] === state.tool}
+            aria-expanded={tool.key === "R" ? state.shapeMenu : undefined}
             title={`${tool.label} (${tool.key})`}
-            disabled={i !== 0}
+            onClick={() => {
+              if (tool.key === "T") return onText();
+              if (tool.key === "R" && state.shapeMenu) return editor.closeShapes();
+              editor.setTool(TOOL_IDS[i] ?? "select");
+            }}
           >
             {tool.icon}
           </button>
         ))}
       </div>
     </div>
+  );
+}
+
+const SHAPE_ICONS = [RectangleIcon, CircleIcon, LineSegmentIcon, TriangleIcon, StarIcon];
+
+function ShapeFlyout({ editor, shape }: { editor: LayerEditor; shape: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useModal(ref, editor.closeShapes);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
+  return (
+    <Menu
+      menuRef={ref}
+      className="absolute right-0 bottom-[calc(100%+8px)] left-0 flex justify-center gap-1 p-2"
+    >
+      {SHAPES.map((item, index) => {
+        const Icon = SHAPE_ICONS[index] ?? RectangleIcon;
+        return (
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={shape === item.value}
+            aria-label={item.label}
+            key={item.value}
+            title={item.label}
+            className="btn-icon aria-checked:bg-accent-100"
+            onClick={() => editor.setShape(item.value)}
+          >
+            <Icon aria-hidden="true" />
+          </button>
+        );
+      })}
+    </Menu>
   );
 }

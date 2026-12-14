@@ -22,6 +22,9 @@ export interface EditorState {
   layers: Layer[];
   selection: string[];
   tool: Tool;
+  shape: string;
+  shapeMenu: boolean;
+  editing: { id: string; child?: string } | null;
   status: SaveStatus;
   canUndo: boolean;
   canRedo: boolean;
@@ -65,6 +68,9 @@ export class LayerEditor {
       layers: file.layers,
       selection: [],
       tool: "select",
+      shape: "rect",
+      shapeMenu: false,
+      editing: null,
       status: SAVED,
       ...this.history(),
     };
@@ -82,12 +88,24 @@ export class LayerEditor {
 
   select = (ids: string[], { group: whole = false }: { group?: boolean } = {}) => {
     const selection = whole ? withGroups(ids, this.state.layers) : ids;
-    if (!same(selection, this.state.selection)) this.show({ selection });
+    if (!same(selection, this.state.selection) || this.state.editing)
+      this.show({ selection, editing: null });
   };
 
   setTool = (tool: Tool) => {
-    if (tool !== this.state.tool) this.show({ tool });
+    this.show({
+      tool,
+      shapeMenu: tool === "shape",
+      editing: null,
+      selection: tool === "select" ? this.state.selection : [],
+    });
   };
+
+  setShape = (shape: string) => this.show({ shape, shapeMenu: false });
+
+  closeShapes = () => this.show({ shapeMenu: false });
+
+  editText = (editing: EditorState["editing"]) => this.show({ editing });
 
   /** Sets attributes on layers by id, as one undoable edit; edits with the same `merge` key in a
    * row (typing in one field) are one step, as the prototype's store merges them (P5). */
@@ -124,12 +142,13 @@ export class LayerEditor {
     );
   };
 
-  add = (layers: Layer[]) => {
+  add = (layers: Layer[], { edit = false }: { edit?: boolean } = {}) => {
     this.commit(
       [...this.state.layers, ...layers],
       layers.map((l) => l.id),
     );
     this.setTool("select");
+    if (edit && layers[0]) this.editText({ id: layers[0].id });
   };
 
   detach = (id: string, component: Component, context: Context) => {

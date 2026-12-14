@@ -356,12 +356,39 @@ requirements above remain in scope across these slices.
 | Slice | Scope and acceptance |
 |---|---|
 | 5b — Image editor: side panel and layers | The 352 px panel follows the selection: read-only listing fields, component Values with Default/reset and confirmed Detach, element settings from `ATTRS`, group/ungroup, centre alignment and arrangement. Sections are remembered. The top-first layers list includes indented groups, labelled references, Linked copies, visibility bindings, the locked mockup and the titled Delete menu. Browser cases edit a seeded copy's value and text settings, hide/delete/undo a layer, close and observe changed YAML and tile pictures; the 5a move/resize and conflict cases continue to run. Compare screens 02–04 and 10. |
-| 5c — Image editor: adding tools and pickers | Dock libraries add text, image, sticker, shape and component copies; click defaults and dragged shape placement, in-place text editing, strip layer counts, the font picker and image flyout with listing assets, common-media upload/clash handling and stickers. The browser journey that **adds** a component before editing/moving/resizing it moves here, alongside add text/set font and image pick/upload acceptance. Compare screens 05–06 and complete the relevant 02–04 states with the pickers. |
+| 5c — Image editor: adding tools and pickers | Dock libraries add text, image, sticker, shape and component copies; click defaults and dragged shape placement, in-place text editing, snapping deferred from 5a, strip layer counts, the font picker and image flyout with listing assets, common-media upload/clash handling and stickers. The browser journey that **adds** a component before editing/moving/resizing it moves here, alongside add text/set font and image pick/upload acceptance. Compare screens 05–06 and complete the relevant 02–04 states with the pickers. |
 
 References remain plain text in 5b; the autocomplete, picker chips and editable listing fields
 remain PR 6. Component Edit links to its future route; PR 7 builds that editor. Asset and font
 settings in 5b accept typed values until 5c supplies the pickers. The split does not replace the
 shared gates or the final combined PR 5 acceptance journey.
+
+PR 5c details, 2026-12-14 (P5): the dock's Text button places centred text ready to type;
+the T key arms click placement and opens Text styles, as in the prototype. Shapes use their
+default size on a click and the dragged box otherwise; a horizontal line keeps a 24 px height.
+Single-layer drags snap within seven screen pixels to the image's edges and centres and the
+other layers' centres, with visible guides. Free text and a copy's single-variable text edit
+in place; grouped text is entered one member at a time.
+
+The component library draws thumbnails through the shared description and `SpecNode`.
+Copies start at 72% of each image axis and at most 32% of its shorter side, keeping the
+prototype's lower-right placement on non-square mockups. Font and image pickers use the
+app's modal focus and dismissal primitives. They stay fixed to the window, choose below or
+above the trigger, and dismiss when the panel scrolls. Font previews load visible families
+through the same shared font loader as the canvas. Its concurrent-consumer/retry fix was
+delivered separately to 5a before rebasing this slice.
+
+Uploads offer the server's suggested free name or an explicit replacement, naming the
+affected listings and graphic components. A successful upload bumps a browser-only asset
+revision so the canvas, picker, strip and gallery reload replaced pictures even when their
+stored reference stays the same; file versions used for saves are unchanged. Existing
+references remain plain text until PR 6. No HTTP shape changes were needed.
+
+Browser acceptance uses generated photography and a small synthetic component library;
+the screenshots preserve the 352 px panel, dock, strip, fixed flyouts and selection layout
+while using the app's light theme. The custom Sample bar remains covered by 5a's journey.
+All original PR 5 requirements above remain assigned across 5a–5c; reference chips and
+listing-field editing remain PR 6, and component-definition editing remains PR 7.
 
 ### PR 6 — References and listing fields in the editor
 

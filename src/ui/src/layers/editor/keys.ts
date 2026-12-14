@@ -1,4 +1,4 @@
-import type { LayerEditor } from "./store";
+import type { LayerEditor, Tool } from "./store";
 
 export type Command =
   | "delete"
@@ -10,7 +10,16 @@ export type Command =
   | "group"
   | "ungroup"
   | "deselect"
-  | "select-tool";
+  | `${Tool}-tool`;
+
+const TOOL_KEYS: Record<string, Tool> = {
+  v: "select",
+  t: "text",
+  i: "image",
+  s: "sticker",
+  r: "shape",
+  l: "component",
+};
 
 const WITH_MOD: Record<string, Command> = {
   c: "copy",
@@ -28,8 +37,7 @@ function typing(target: EventTarget | null): boolean {
   );
 }
 
-/** The canvas's keyboard (interactions.md, *Canvas*); nothing for a key typed into a field.
- * The add tools' single keys (T, I, S, R, L) arrive with their tools. */
+/** The canvas's keyboard, outside text fields. */
 export function commandFor(event: KeyboardEvent): Command | null {
   if (typing(event.target)) return null;
   const key = event.key.toLowerCase();
@@ -39,11 +47,13 @@ export function commandFor(event: KeyboardEvent): Command | null {
   if (event.altKey) return null;
   if (key === "delete" || key === "backspace") return "delete";
   if (key === "escape") return "deselect";
-  if (key === "v" && !event.shiftKey) return "select-tool";
+  const tool = !event.shiftKey && TOOL_KEYS[key];
+  if (tool) return `${tool}-tool`;
   return null;
 }
 
 export function run(editor: LayerEditor, command: Command): void {
+  if (command.endsWith("-tool")) return editor.setTool(command.slice(0, -5) as Tool);
   switch (command) {
     case "delete":
       return editor.remove();
@@ -63,7 +73,5 @@ export function run(editor: LayerEditor, command: Command): void {
       return editor.ungroup();
     case "deselect":
       return editor.select([]);
-    case "select-tool":
-      return undefined;
   }
 }

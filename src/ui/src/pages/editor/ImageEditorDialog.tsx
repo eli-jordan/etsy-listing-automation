@@ -20,11 +20,12 @@ import { pictureLoader } from "../../layers/editor/assets";
 import { commandFor, run } from "../../layers/editor/keys";
 import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
 import { Panel } from "../../layers/editor/panel/Panel";
+import { useAssetVersion } from "../../layers/editor/assetVersion";
 import type { Component } from "../../layers/core/types";
 import { mediaLabel, pictureFor } from "../../media";
 import { queryClient, useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
-import { layersKey } from "./entryLayers";
+import { layersKey, useEntryLayers } from "./entryLayers";
 import {
   type SampleChoice,
   choiceValue,
@@ -97,7 +98,8 @@ export function ImageEditorDialog(props: Props) {
     onClose();
   };
   const escape = () => {
-    if (state !== null && state.selection.length > 0) editor?.select([]);
+    if (state !== null && state.tool !== "select") editor?.setTool("select");
+    else if (state !== null && state.selection.length > 0) editor?.select([]);
     else close();
   };
 
@@ -169,6 +171,7 @@ function ImageStrip({
   current: string;
   onSwitch: (entry: string) => void;
 }) {
+  const layers = useEntryLayers(detail.name, detail.media);
   return (
     <nav
       className="absolute top-4 left-4 flex max-h-[calc(100%-96px)] w-[92px] flex-col gap-2 overflow-y-auto rounded-lg bg-surface p-2 [box-shadow:var(--shadow-md)]"
@@ -191,13 +194,36 @@ function ImageStrip({
           >
             <img
               className="size-full object-cover"
-              src={pictureFor(mockup, null, "tile", detail.name)}
+              src={pictureFor(
+                mockup,
+                {
+                  listing: detail.name,
+                  version: [
+                    detail.design_content_hash,
+                    layers[mockup.id]?.version,
+                    mockup.sample?.id,
+                    mockup.sample?.proof,
+                  ]
+                    .filter(Boolean)
+                    .join("."),
+                },
+                "tile",
+                detail.name,
+              )}
               alt=""
               draggable={false}
             />
             <span className="absolute top-[3px] left-[3px] grid size-[17px] place-items-center rounded-full bg-bg text-2xs font-semibold">
               {position}
             </span>
+            {(layers[mockup.id]?.count ?? 0) > 0 && (
+              <span
+                className="absolute top-[3px] right-[3px] grid size-[17px] place-items-center rounded-pill bg-accent text-2xs font-semibold text-bg"
+                title={`${layers[mockup.id]?.count} layers`}
+              >
+                {layers[mockup.id]?.count}
+              </span>
+            )}
           </button>
         );
       })}
@@ -300,7 +326,11 @@ function LoadedEditor({
     return new LayerEditor(file, transport);
   });
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
-  const load = useMemo(() => pictureLoader(context.assets), [context.assets]);
+  const assetVersion = useAssetVersion();
+  const load = useMemo(
+    () => pictureLoader(context.assets, assetVersion),
+    [context.assets, assetVersion],
+  );
   const size = useSceneSize(background, load);
 
   useEffect(() => {
@@ -324,6 +354,7 @@ function LoadedEditor({
   return (
     <>
       <Canvas
+        editor={editor}
         layers={state.layers}
         selection={state.selection}
         components={components}
@@ -336,7 +367,7 @@ function LoadedEditor({
         onSelect={editor.select}
         onChange={editor.change}
       >
-        <Dock editor={editor} state={state} />
+        {(addText) => <Dock editor={editor} state={state} onText={addText} />}
       </Canvas>
       <Panel
         editor={editor}
@@ -344,6 +375,9 @@ function LoadedEditor({
         context={context.context}
         background={background}
         title={title}
+        size={size}
+        assets={context.assets}
+        load={load}
       />
       {state.status.kind === "conflict" && (
         <ConflictNotice editor={editor} message={state.status.message} />

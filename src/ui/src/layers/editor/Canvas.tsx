@@ -10,16 +10,19 @@ import {
   useRef,
   useState,
 } from "react";
-import { Group, Layer as KonvaLayer, Rect, Stage, Transformer } from "react-konva";
+import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
-import { numberOf } from "../core/model";
+import { newShape, newText, numberOf } from "../core/model";
 import { withGroups } from "../core/ops";
 import { isRef } from "../core/refs";
-import { needs, resolveNodes } from "../core/resolve";
+import { needs, resolveNodes, tokenEdit } from "../core/resolve";
 import type { Component, Context, Element, Layer, Resolved } from "../core/types";
 import { useFonts } from "./assets";
 import { SpecNode } from "./SpecNode";
+import type { LayerEditor } from "./store";
+import { InlineText } from "./InlineText";
+import { useSnapping } from "./snapping";
 
 const BLUE = "#2f6fed";
 const MAX_ZOOM = 8;
@@ -162,6 +165,7 @@ function literalOnly(layer: Layer, changes: Partial<Layer>): Partial<Layer> {
 }
 
 export interface CanvasProps {
+  editor: LayerEditor;
   layers: Layer[];
   selection: string[];
   components: Component[];
@@ -175,18 +179,13 @@ export interface CanvasProps {
   onSelect: (ids: string[], options?: { group?: boolean }) => void;
   onChange: (changes: Changes) => void;
   /** Floating controls over the canvas: the dock and the edit buttons. */
-  children?: ReactNode;
+  children?: (addText: () => void) => ReactNode;
 }
 
-/**
- * The image editor's stage (P5, the prototype's `Canvas`): the scene and the resolved layers
- * drawn through the shared description, with selection (a click selects a whole group, a
- * double-click one member, a drag on empty canvas a marquee), handles that move, rotate and
- * resize, Space-drag and wheel pan, and zoom. Snapping and in-place text editing arrive with
- * the side panel (PR 5b).
- */
+/** The image editor's stage and its floating controls. */
 export function Canvas(props: CanvasProps) {
   const { layers, selection, components, context, background, load, onSelect, onChange } = props;
+  const { tool, editing } = props.editor.snapshot();
   const wrap = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const content = useRef<Konva.Group>(null);
@@ -194,6 +193,7 @@ export function Canvas(props: CanvasProps) {
   const nodes = useRef(new Map<string, Konva.Group | Konva.Shape>());
   const size = useSize(wrap);
   const { view, setView, fit, zoomBy } = useView(props.size, size, props.insets, props.frameKey);
+  const snapping = useSnapping(props.size, view.scale);
   const panning = useSpaceHeld();
   const [ready, setReady] = useState<string | null>(null);
 
@@ -222,7 +222,11 @@ export function Canvas(props: CanvasProps) {
   useEffect(() => {
     const t = transformer.current;
     if (!t) return;
-    t.nodes(selection.flatMap((id) => nodes.current.get(id) ?? []).filter((n) => n.getStage()));
+    t.nodes(
+      editing
+        ? []
+        : selection.flatMap((id) => nodes.current.get(id) ?? []).filter((n) => n.getStage()),
+    );
     t.getLayer()?.batchDraw();
   });
 
@@ -262,9 +266,26 @@ export function Canvas(props: CanvasProps) {
   const drag = useRef<
     | { kind: "pan"; sx: number; sy: number; view: View }
     | { kind: "marquee"; x: number; y: number; moved: boolean; additive: boolean }
+    | { kind: "shape"; x: number; y: number; moved: boolean }
     | null
   >(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
+  const addText = (at = { x: props.size.width / 2, y: props.size.height / 2 }) =>
+    props.editor.add([newText({ text: "Your text", fontSize: 110, fontWeight: 700 }, at)], {
+      edit: true,
+    });
+
+  const place = () => {
+    const p = pointer();
+    if (p.x < 0 || p.y < 0 || p.x > props.size.width || p.y > props.size.height) return true;
+    if (tool === "text") {
+      addText(p);
+      return true;
+    }
+    if (tool !== "shape") return false;
+    drag.current = { kind: "shape", x: p.x, y: p.y, moved: false };
+    return true;
+  };
 
   const onStageDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const p = pointer();
@@ -272,9 +293,10 @@ export function Canvas(props: CanvasProps) {
       drag.current = { kind: "pan", sx: p.sx, sy: p.sy, view };
       return;
     }
+    if (place()) return;
     const empty =
       e.target === stageRef.current || ["background", "frame"].includes(e.target.name());
-    if (!empty) return;
+    if (!empty || tool !== "select") return;
     drag.current = { kind: "marquee", x: p.x, y: p.y, moved: false, additive: e.evt.shiftKey };
     if (!e.evt.shiftKey) onSelect([]);
   };
@@ -297,6 +319,9 @@ export function Canvas(props: CanvasProps) {
   const onStageUp = () => {
     const d = drag.current;
     drag.current = null;
+    if (d?.kind === "shape") {
+      props.editor.add([shapeAt(props.editor.snapshot().shape, d, marquee)]);
+    }
     if (d?.kind === "marquee" && d.moved && marquee) {
       const hit = layers
         .filter((l) => {
@@ -329,7 +354,7 @@ export function Canvas(props: CanvasProps) {
     const id = String(spec.attrs.id);
     const layer = layers.find((l) => l.id === id);
     if (!layer) return { listening: false };
-    const selectable = !panning;
+    const selectable = !panning && tool === "select";
     return {
       draggable: selectable && !(isRef(layer.x) || isRef(layer.y)),
       listening: true,
@@ -345,16 +370,66 @@ export function Canvas(props: CanvasProps) {
           );
         else if (!selection.includes(id)) onSelect(ids);
       },
-      onDragEnd: writeBack,
+      onDragMove: (event: Konva.KonvaEventObject<MouseEvent>) => {
+        if (selection.length !== 1) return;
+        const node = event.target;
+        const others = layers
+          .flatMap((other) => (other.id === id ? [] : (nodes.current.get(other.id) ?? [])))
+          .map(box);
+        snapping.snap(node, box(node), others);
+      },
+      onDragEnd: () => {
+        snapping.clear();
+        writeBack();
+      },
       onTransform,
       onTransformEnd: writeBack,
-      // A double-click goes inside a group: just this member.
-      onDblClick: () => (layer as Element).groupId !== undefined && onSelect([id]),
+      onDblClick: (event: Konva.KonvaEventObject<MouseEvent>) => {
+        if (layer.groupId && (selection.length !== 1 || selection[0] !== id)) return onSelect([id]);
+        if (layer.type === "text") return props.editor.editText({ id });
+        if (layer.type !== "component") return;
+        let child: Konva.Node = event.target;
+        let parent = child.getParent();
+        while (parent && parent.id() !== id) {
+          child = parent;
+          parent = child.getParent();
+        }
+        const definition = components
+          .find((c) => c.id === layer.component)
+          ?.elements.find((c) => c.id === child.name());
+        if (
+          definition?.type === "text" &&
+          tokenEdit(String(definition.text), String(definition.text).replace(/\{var\.[^}]+\}/, ""))
+        )
+          props.editor.editText({ id, child: definition.id });
+      },
     };
   };
 
-  const cursor = panning ? "grab" : "default";
+  const cursor = panning
+    ? "grab"
+    : (({ text: "text", shape: "crosshair" } as Record<string, string>)[tool] ?? "default");
   const only = selection.flatMap((id) => layers.find((l) => l.id === id) ?? []);
+  const editLayer = layers.find((layer) => layer.id === editing?.id);
+  const editTop = resolvedById.get(editing?.id ?? "");
+  const editElement =
+    editTop?.type === "group"
+      ? editTop.children.find((child) => child.id === `${editing?.id}/${editing?.child}`)
+      : editTop;
+  const finishText = (value: string) => {
+    if (editLayer?.type === "component") {
+      const child = components
+        .find((c) => c.id === editLayer.component)
+        ?.elements.find((c) => c.id === editing?.child);
+      const change = tokenEdit(String(child?.text ?? ""), value);
+      if (!change) return "Keep the fixed words and change only the variable text.";
+      props.editor.setValue(editLayer.id, change.name, change.value);
+    } else if (editLayer) {
+      if (value.trim()) onChange({ [editLayer.id]: { text: value } });
+      else props.editor.removeLayers([editLayer.id]);
+    }
+    props.editor.editText(null);
+  };
 
   return (
     <div
@@ -398,7 +473,11 @@ export function Canvas(props: CanvasProps) {
               ) : (
                 <SpecNode
                   key={String(spec.attrs.id)}
-                  spec={spec}
+                  spec={
+                    editing && editing.id === spec.attrs.id
+                      ? hideEditing(spec, editing.child)
+                      : spec
+                  }
                   load={load}
                   handlers={handlersFor(spec)}
                   nodeRef={(n) => {
@@ -417,6 +496,19 @@ export function Canvas(props: CanvasProps) {
                 listening={false}
               />
             )}
+            {snapping.guides.map((guide) => (
+              <Line
+                key={guide.axis}
+                points={
+                  guide.axis === "x"
+                    ? [guide.at, 0, guide.at, props.size.height]
+                    : [0, guide.at, props.size.width, guide.at]
+                }
+                stroke="#e5484d"
+                strokeWidth={1 / view.scale}
+                listening={false}
+              />
+            ))}
           </Group>
           <Transformer
             ref={transformer}
@@ -441,10 +533,52 @@ export function Canvas(props: CanvasProps) {
           />
         </KonvaLayer>
       </Stage>
+      {editing && editElement && (
+        <InlineText
+          key={`${editing.id}/${editing.child ?? ""}`}
+          target={() => {
+            const node = nodes.current.get(editing.id);
+            return editing.child && node instanceof Konva.Group
+              ? node.findOne((n: Konva.Node) => n.name() === editing.child)
+              : node;
+          }}
+          element={editElement}
+          initial={String(
+            editing.child ? editElement.text : ((editLayer as Element | undefined)?.text ?? ""),
+          )}
+          onDone={finishText}
+        />
+      )}
       <ZoomControls scale={view.scale} onZoom={zoomBy} onFit={fit} />
-      {props.children}
+      {props.children?.(() => addText())}
     </div>
   );
+}
+
+function shapeAt(
+  shape: string,
+  start: { x: number; y: number; moved: boolean },
+  marquee: Box | null,
+) {
+  const drawn = start.moved && marquee && marquee.width > 4 ? marquee : null;
+  const at = drawn
+    ? { x: drawn.x + drawn.width / 2, y: drawn.y + drawn.height / 2 }
+    : { x: start.x, y: start.y };
+  const minHeight = shape === "line" ? 24 : 8;
+  const box = drawn
+    ? { width: Math.round(drawn.width), height: Math.round(Math.max(minHeight, drawn.height)) }
+    : undefined;
+  return newShape(shape, at, box);
+}
+
+function hideEditing(spec: Spec, child?: string): Spec {
+  if (!child) return { ...spec, attrs: { ...spec.attrs, opacity: 0 } };
+  return {
+    ...spec,
+    children: (spec.children ?? []).map((part) =>
+      part.attrs.name === child ? { ...part, attrs: { ...part.attrs, opacity: 0 } } : part,
+    ),
+  };
 }
 
 function ZoomControls({
