@@ -1,7 +1,9 @@
 import { Switch } from "../../../components/ui/Switch";
-import { isRef } from "../../core/refs";
+import { KIND_DEFAULTS } from "../../core/model";
 import type { Kind, Value } from "../../core/types";
-import { ColourField, NumberField, TextArea } from "./controls";
+import { ColourField, NumberField } from "./controls";
+import { RefInput, type ReferenceScope } from "./RefInput";
+import { ReferenceControl } from "./ReferenceValue";
 import { FontPicker } from "./FontPicker";
 import { ImageSelect } from "./ImageSelect";
 
@@ -11,10 +13,9 @@ export interface ValueProps {
   onChange: (value: Value) => void;
 }
 
-export function ValueField({ kind, ...props }: ValueProps & { kind: Kind }) {
-  if (isRef(props.value) && kind !== "text") return <PlainField {...props} />;
+export function ValueField({ kind, ...props }: ValueProps & ReferenceScope & { kind: Kind }) {
+  if (kind === "text") return <RefInput {...props} />;
   const controls = {
-    text: MultilineField,
     image: ImageSelect,
     font: FontPicker,
     number: NumericField,
@@ -22,22 +23,11 @@ export function ValueField({ kind, ...props }: ValueProps & { kind: Kind }) {
     visible: VisibilityValue,
   };
   const Control = controls[kind];
-  return <Control {...props} />;
-}
-
-export function PlainField({ label, value, onChange }: ValueProps) {
   return (
-    <input
-      className="input w-full"
-      aria-label={label}
-      value={String(value ?? "")}
-      onChange={(event) => onChange(event.target.value)}
-    />
+    <ReferenceControl {...props} kind={kind} fallback={KIND_DEFAULTS[kind]}>
+      <Control {...props} />
+    </ReferenceControl>
   );
-}
-
-function MultilineField({ label, value, onChange }: ValueProps) {
-  return <TextArea label={label} value={String(value ?? "")} onChange={onChange} />;
 }
 
 function NumericField({ label, value, onChange }: ValueProps) {

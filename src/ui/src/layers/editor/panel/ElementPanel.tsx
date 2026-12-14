@@ -5,7 +5,8 @@ import { resolveElement } from "../../core/resolve";
 import type { Context, Element, Value } from "../../core/types";
 import type { LayerEditor } from "../store";
 import { NumberField, PanelHead, Row, Section, Slider } from "./controls";
-import { PlainField, ValueField, type ValueProps } from "./ValueField";
+import { ValueField, type ValueProps } from "./ValueField";
+import { ReferenceControl } from "./ReferenceValue";
 
 export function ElementPanel({
   element,
@@ -65,7 +66,6 @@ export function ElementPanel({
 
 function AttributeField({ attr, ...props }: ValueProps & { attr: Attribute }) {
   const labelled = { ...props, label: attr.label };
-  if (isRef(props.value) && attr.control !== "template") return <PlainField {...labelled} />;
   const controls = {
     number: AttributeNumber,
     slider: AttributeSlider,
@@ -74,7 +74,9 @@ function AttributeField({ attr, ...props }: ValueProps & { attr: Attribute }) {
   };
   const Control = controls[attr.control as keyof typeof controls];
   return Control ? (
-    <Control {...labelled} attr={attr} />
+    <ReferenceControl {...labelled} kind={attr.kind} fallback={attr.default}>
+      <Control {...labelled} attr={attr} />
+    </ReferenceControl>
   ) : (
     <ValueField {...labelled} kind={attr.kind} />
   );

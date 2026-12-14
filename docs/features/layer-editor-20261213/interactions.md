@@ -137,7 +137,9 @@ close; closed sections are remembered in the browser. Panel headers have a title
   references).
 - **Problems:** a missing value shows an amber chip and an issue box in the panel; an error (cycle,
   unknown, out of scope) shows red. The tile badge, the listing's issues banner ("N to fix before
-  deploying", with a link to the image) and a disabled Deploy follow.
+  deploying", with a link to the image) and a blocked reviewed apply follow. The listing header's
+  **Deploy changes** opens the review so the seller can inspect the problems. The review offers no
+  apply when nothing can run; missing values and reference errors both prevent deployment.
 
 ## Canvas
 

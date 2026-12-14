@@ -7,6 +7,7 @@ import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TextTIcon } from "@phosphor-icons/react/dist/csr/TextT";
 import { BracketsCurlyIcon } from "@phosphor-icons/react/dist/csr/BracketsCurly";
 import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
+import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import {
   type MouseEvent,
@@ -22,6 +23,7 @@ import { useMenuDismiss } from "../../../hooks/useMenuDismiss";
 import { useModal } from "../../../hooks/useModal";
 import { isRef } from "../../core/refs";
 import type { Component, Context, Layer } from "../../core/types";
+import { issuesFor } from "../../core/resolve";
 import { layerName, layerRows } from "../layerList";
 import type { LayerEditor } from "../store";
 import { Section } from "./controls";
@@ -55,6 +57,7 @@ export function LayersSection({ editor, components, context, background }: Props
       group={group}
       editor={editor}
       selected={layers.every((layer) => state.selection.includes(layer.id))}
+      issues={issuesFor(layers, components, context)}
       onMenu={(event) => open(layers, label, event)}
     />
   );
@@ -102,6 +105,7 @@ function LayerRow({
   group,
   editor,
   selected,
+  issues,
   onMenu,
 }: {
   layers: Layer[];
@@ -109,6 +113,7 @@ function LayerRow({
   group: boolean;
   editor: LayerEditor;
   selected: boolean;
+  issues: import("../../core/types").Issue[];
   onMenu: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const first = layers[0];
@@ -140,6 +145,16 @@ function LayerRow({
       >
         <Icon aria-hidden="true" className="shrink-0 text-ink-soft" />
         <span className="truncate">{label}</span>
+        {issues.length > 0 && (
+          <span title={issues.map((issue) => issue.message).join(". ")}>
+            <WarningCircleIcon
+              aria-label={`Issues in ${label}`}
+              className={
+                issues.some((issue) => issue.level === "error") ? "text-danger" : "text-warning"
+              }
+            />
+          </span>
+        )}
         {first?.type === "component" && !group && <Chip>Linked</Chip>}
       </button>
       <span className={`inline-flex ${actions}`}>

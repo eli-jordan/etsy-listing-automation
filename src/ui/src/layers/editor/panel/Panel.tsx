@@ -8,11 +8,11 @@ import { PanelHead, Section } from "./controls";
 import { ValueField } from "./ValueField";
 import { ElementPanel } from "./ElementPanel";
 import { Arrange, MultiPanel } from "./Arrange";
-import { readable } from "../layerList";
 import { isRef } from "../../core/refs";
 import { Library } from "./Library";
 import { Pictures } from "./pictures";
 import type { LoadImage } from "../../core/build";
+import { FieldsSection } from "./FieldsSection";
 
 export interface PanelProps {
   editor: LayerEditor;
@@ -36,15 +36,7 @@ export function Panel(props: PanelProps) {
   let content = (
     <>
       <PanelHead title={props.title} />
-      <Section title="Listing fields">
-        {(context.fields ?? []).map((field) => (
-          <div key={field.name} className="rounded-md border border-divider p-3 text-sm">
-            <div className="font-semibold">{field.label}</div>
-            <div className="mt-1 text-ink-soft">{readable(field.value, context)}</div>
-          </div>
-        ))}
-        {!context.fields?.length && <p className="hint">No listing fields yet.</p>}
-      </Section>
+      <FieldsSection editor={editor} />
       <LayersSection {...props} />
     </>
   );
@@ -120,6 +112,8 @@ function CopyPanel({
                 label={variable.label}
                 kind={variable.kind}
                 value={value}
+                where="instance"
+                previewWhere={result.own ? "instance" : "default"}
                 onChange={(next) =>
                   editor.setValue(copy.id, variable.name, next, {
                     ...(["text", "number", "image", "font"].includes(variable.kind) || isRef(value)

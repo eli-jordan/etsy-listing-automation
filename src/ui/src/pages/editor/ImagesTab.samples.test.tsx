@@ -5,6 +5,7 @@ import type { Sample } from "../../api/samples";
 import { listingDetail, fakeListings } from "../../test/listings";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
+import { fakeApi } from "../../test/api";
 
 /** A custom listing's Listing Images: each mockup prints one of its samples' proofs. */
 
@@ -49,6 +50,42 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ImagesTab on a custom listing", () => {
+  it("refreshes a layered image after a listing field changes without a layer edit", async () => {
+    fakeApi().on("GET", "/api/listings/{name}/layers/{entry}", () => ({
+      layers: [{ id: "text", type: "text", text: "{listing.field.tagline}" }],
+      version: "unchanged",
+    }));
+    const entry = {
+      id: "first",
+      template: "flat-lay-01",
+      colour: "black",
+      layers: "./layers/first.yaml",
+    };
+    const first = custom({
+      media: [entry],
+      modified_at: AT,
+      fields: { tagline: { label: "Tagline", kind: "text", value: "Dogs" } },
+    });
+    const view = render(
+      <ImagesTab detail={first} onUpdate={vi.fn()} onEdit={vi.fn()} samples={SAMPLES} />,
+    );
+    const image = await screen.findByAltText("flat-lay-01 · black");
+    await waitFor(() => expect(image.getAttribute("src")).toContain("unchanged"));
+    const before = image.getAttribute("src");
+    view.rerender(
+      <ImagesTab
+        detail={{
+          ...first,
+          modified_at: LATER,
+          fields: { tagline: { label: "Tagline", kind: "text", value: "Cats" } },
+        }}
+        onUpdate={vi.fn()}
+        onEdit={vi.fn()}
+        samples={SAMPLES}
+      />,
+    );
+    expect(image.getAttribute("src")).not.toBe(before);
+  });
   it("previews the selected entry when two mockups share a colour", async () => {
     const onUpdate = vi.fn();
     const first = {

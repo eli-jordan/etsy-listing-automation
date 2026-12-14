@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -12,9 +13,10 @@ import yaml
 from PIL import Image
 
 from etsy_listings.core.layers.fonts import using_font_client
+from etsy_listings.core.layers.renderer import using_renderer
 
 from tests.support.browser import eventually, listing_yaml, open_listing
-from tests.support.builders import FIXTURE_LISTING, edit_listing, write_sample
+from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
 
 pytestmark = pytest.mark.browser
@@ -53,6 +55,11 @@ def editor_fonts(no_font_downloads) -> Iterator[None]:
         yield
 
 
+@pytest.fixture
+def app_options() -> dict[str, Any]:
+    return {"context_factory": offline_context}
+
+
 def _layer_file(root: Path) -> Path:
     return root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml"
 
@@ -60,6 +67,12 @@ def _layer_file(root: Path) -> Path:
 @pytest.fixture
 def screenshots(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return tmp_path_factory.mktemp("image-editor-screens")
+
+
+@pytest.fixture
+def real_layers(layer_renderer) -> Iterator[None]:
+    with using_renderer(layer_renderer):
+        yield
 
 
 def _write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
@@ -169,6 +182,162 @@ def test_the_tile_shows_its_layers_and_opens_the_editor(page, workspace_root: Pa
     dialog.wait_for(state="hidden")
     assert page.url.endswith(f"/listings/{FIXTURE_LISTING}")
     page.locator(".reel").wait_for(state="visible")
+
+
+@pytest.mark.layers_node
+def test_listing_fields_are_saved_and_renamed_on_every_image(
+    page, workspace_root: Path, screenshots: Path, real_layers
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    second = _second_field_use(workspace_root)
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="+ Add", exact=True).click()
+    panel.get_by_role("group", name="New field kind").get_by_role(
+        "button", name="Text", exact=True
+    ).click()
+    panel.get_by_role("textbox", name="Text 1 value").fill("Dog people")
+    _eventually(
+        page,
+        lambda: (
+            listing_yaml(workspace_root).get("fields", {}).get("field_1", {}).get("value")
+            == "Dog people"
+        ),
+        "the field value",
+    )
+    panel.get_by_role("button", name="Hello", exact=True).click()
+    panel.get_by_role("textbox", name="Content").fill("{listing.field.field_1}")
+    _eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("text") == "{listing.field.field_1}",
+        "the field reference",
+    )
+    panel.get_by_role("button", name="Deselect layer").click()
+    panel.get_by_role("textbox", name="Name of Text 1").fill("Gift line")
+    panel.get_by_role("textbox", name="Name of Text 1").press("Enter")
+    _eventually(
+        page,
+        lambda: "gift_line" in listing_yaml(workspace_root).get("fields", {}),
+        "the field rename",
+    )
+    assert (_by_id(workspace_root, "el_text") or {})["text"] == "{listing.field.gift_line}"
+    assert "{listing.field.field_1}" not in _layer_file(workspace_root).read_text("utf-8")
+    assert "{listing.field.gift_line}" in second.read_text("utf-8")
+    page.screenshot(path=str(screenshots / "02-listing-fields.png"))
+    panel.get_by_role("button", name="Gift line", exact=True).click()
+    panel.get_by_text("Shows", exact=False).filter(has_text="Dog people").wait_for()
+    page.screenshot(path=str(screenshots / "04-field-reference.png"))
+    panel.get_by_role("button", name="Deselect layer").click()
+    _change_field_value(page, dialog, panel, workspace_root)
+    panel.get_by_role("button", name="Remove Gift line").click()
+    _eventually(page, lambda: not listing_yaml(workspace_root).get("fields"), "the field removal")
+    panel.get_by_label("Issues in gift_line").wait_for()
+    panel.get_by_role("button", name="gift_line", exact=True).click()
+    panel.get_by_role("alert").filter(has_text="gift line has no value").wait_for()
+    page.screenshot(path=str(screenshots / "04-missing-reference.png"))
+    dialog.get_by_role("button", name="Close").click()
+    page.get_by_text("Image 3: gift line has no value", exact=False).wait_for()
+    page.get_by_role("button", name="Deploy changes →", exact=True).click()
+    review = page.get_by_role("dialog", name=FIXTURE_LISTING, exact=True)
+    review.get_by_text("gift line has no value", exact=False).first.wait_for()
+    review.get_by_role("button", name="Plan again", exact=True).wait_for()
+    assert review.get_by_role("button", name="Apply", exact=False).count() == 0
+    page.screenshot(path=str(screenshots / "04-blocked-review.png"))
+
+
+def _change_field_value(page, dialog, panel, root: Path) -> None:
+    strip = dialog.get_by_role("navigation", name="Images")
+    picture = strip.get_by_role("button", name=LABEL, exact=True).locator("img")
+    before = picture.get_attribute("src")
+    panel.get_by_role("textbox", name="Gift line value").fill("Cat people")
+    _eventually(
+        page,
+        lambda: listing_yaml(root)["fields"]["gift_line"]["value"] == "Cat people",
+        "field-only edit",
+    )
+    _eventually(page, lambda: picture.get_attribute("src") != before, "the field's new picture")
+
+
+def _second_field_use(root: Path) -> Path:
+    media = listing_yaml(root)["media"]
+    entry = media[0]
+    entry["layers"] = f"./layers/{entry['id']}.yaml"
+    edit_listing(root, media=media)
+    path = _layer_file(root).with_name(f"{entry['id']}.yaml")
+    layer = {**COPY, "values": {"top": "{listing.field.field_1}"}}
+    path.write_bytes(yaml.safe_dump({"layers": [layer]}).encode())
+    return path
+
+
+@pytest.mark.layers_node
+def test_a_text_reads_the_chosen_samples_answer(
+    page, workspace_root: Path, screenshots: Path, real_layers
+) -> None:
+    _name_sample(workspace_root)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="Hello", exact=True).click()
+    content = panel.get_by_role("textbox", name="Content")
+    before = dialog.locator(".layer-canvas canvas").first.screenshot()
+    content.fill("Hi ")
+    content.press("End")
+    content.press_sequentially("{Pet name")
+    page.get_by_role(
+        "option", name="Pet name listing.sample.answer.name Rocky", exact=True
+    ).wait_for()
+    page.screenshot(path=str(screenshots / "04-reference-autocomplete.png"))
+    content.press("Enter")
+    _eventually(
+        page,
+        lambda: (
+            (_by_id(workspace_root, "el_text") or {}).get("text")
+            == "Hi {listing.sample.answer.name}"
+        ),
+        "the sample binding",
+    )
+    panel.get_by_text("Shows", exact=False).filter(has_text="Hi Rocky").wait_for()
+    assert dialog.locator(".layer-canvas canvas").first.screenshot() != before
+    content.get_by_text("Pet name", exact=True).hover()
+    page.get_by_role("tooltip").filter(has_text="Rocky").wait_for()
+    page.screenshot(path=str(screenshots / "04-sample-reference.png"))
+    typography = page.evaluate("""() => ({
+        loadedInter: [...document.fonts]
+            .filter(face => face.family === 'Inter' && face.status === 'loaded')
+            .map(face => face.weight),
+        input: getComputedStyle(document.querySelector('[aria-label="Content"]')).fontFamily,
+        heading: getComputedStyle(document.querySelector('.editor-panel h2')).fontFamily
+    })""")
+    (screenshots / "04-typography.json").write_bytes(json.dumps(typography).encode())
+    assert "{" not in panel.locator("header").inner_text()
+    panel.get_by_role("button", name="Deselect layer").click()
+    assert "{" not in panel.get_by_role("list", name="Layers").inner_text()
+    panel.get_by_role("button", name="Hi Pet name", exact=True).click()
+    assert (content.text_content() or "").replace("\u200b", "").strip() == "Hi Pet name"
+    content.fill("{listing.unknown}")
+    panel.get_by_role("alert").filter(has_text="Unknown reference").wait_for()
+    page.screenshot(path=str(screenshots / "04-unknown-reference.png"))
+
+
+def _name_sample(root: Path) -> None:
+    folder = write_sample(root, "s1", label="Pug", proofs={"v1": (OLDER, (200, 40, 40))})
+    record = json.loads((folder / "sample.json").read_text("utf-8"))
+    record["answers"] = {"name": "Rocky"}
+    (folder / "sample.json").write_bytes(json.dumps(record).encode())
+    media = listing_yaml(root)["media"]
+    media[2]["sample"] = {"id": "s1", "proof": "v1"}
+    edit_listing(
+        root,
+        kind="custom",
+        media=media,
+        custom={
+            "brief": "A portrait of {name}.",
+            "questions": [{"id": "name", "type": "text", "label": "Pet name", "fills": "name"}],
+            "proofs": [{"model": "gpt-image-2"}],
+        },
+    )
 
 
 def test_the_preview_pane_opens_the_editor_and_the_strip_switches_image(

@@ -40,5 +40,5 @@ export function usePicker(height: number, width = 300) {
       left: Math.max(8, Math.min(rect.right - w, window.innerWidth - w - 8)),
     });
   };
-  return { root, anchor, position, close, toggle };
+  return { root, anchor, position, close, dismiss, toggle };
 }

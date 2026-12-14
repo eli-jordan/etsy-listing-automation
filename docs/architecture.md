@@ -2325,6 +2325,18 @@ positions, transforms and completed text edits back through the same editor. Sna
 screen-pixel tolerance against image edges and centres and other layer centres. Component
 library previews use the same description and `SpecNode` as the canvas.
 
+Reference inputs use the core's catalogue, parser, scope checks and evaluator. Text combines literal
+parts and labelled chips; typed controls replace a literal with one fitting reference. The same
+issues colour the chips, explain the affected controls and mark their layer rows. Listing validation
+continues to own gallery badges, listing issues and deployment refusal.
+
+The editor's document history includes listing fields and the other image files a field rename
+touches. A rename reads those files, rewrites them through `ops.renameField`, saves against each
+file's version, then patches `fields` through the listing route. These are sequential writes, not a
+multi-file transaction: a stale refusal holds the local document for Keep mine or Use theirs.
+Removing a used field leaves its references to surface a missing-value issue. Context refreshes keep
+the previous answer visible until the next arrives, preserving selection and history across saves.
+
 Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads

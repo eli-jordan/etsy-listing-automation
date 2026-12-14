@@ -26,6 +26,7 @@ import { mediaLabel, pictureFor } from "../../media";
 import { queryClient, useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey, useEntryLayers } from "./entryLayers";
+import { imageFields } from "./imageFields";
 import "../../layers/editor/chrome.css";
 import {
   type SampleChoice,
@@ -68,9 +69,9 @@ interface Props {
   samples: Sample[] | null | undefined;
   onUpdate: (patch: Record<string, unknown>) => void;
   onFlush: () => void;
-  /** The layer file was created or deleted, which changes the entry's `layers:` in
-   * `listing.yaml`: the listing is read again so the next save keeps it. */
+  /** Refresh issues and the entry's layers key before a later listing PATCH. */
   onLayersFileChanged: () => void;
+  onListingChanged?: (patch: Record<string, unknown>) => void;
   onSwitch: (entry: string) => void;
   onClose: () => void;
 }
@@ -141,6 +142,7 @@ export function ImageEditorDialog(props: Props) {
           detail={detail}
           entry={entry}
           onLayersFileChanged={props.onLayersFileChanged}
+          onListingChanged={(patch) => props.onListingChanged?.(patch)}
           onEditor={setEditor}
         />
         <ImageStrip
@@ -199,6 +201,7 @@ function ImageStrip({
                     layers[mockup.id]?.version,
                     mockup.sample?.id,
                     mockup.sample?.proof,
+                    mockup.layers ? detail.modified_at : null,
                   ]
                     .filter(Boolean)
                     .join("."),
@@ -227,6 +230,7 @@ function contextQuery(detail: ListingDetail, entry: string) {
   return {
     queryKey: ["layer-context", detail.name, entry, detail.modified_at ?? ""],
     queryFn: () => getLayerContext(detail.name, entry),
+    placeholderData: (previous: LayerContext | undefined) => previous,
   };
 }
 
@@ -235,11 +239,13 @@ function EditorArea({
   detail,
   entry,
   onLayersFileChanged,
+  onListingChanged,
   onEditor,
 }: {
   detail: ListingDetail;
   entry: Mockup;
   onLayersFileChanged: () => void;
+  onListingChanged: (patch: Record<string, unknown>) => void;
   onEditor: (editor: LayerEditor | null) => void;
 }) {
   const listing = detail.name;
@@ -277,6 +283,7 @@ function EditorArea({
       components={components.data}
       background={background}
       onLayersFileChanged={onLayersFileChanged}
+      onListingChanged={onListingChanged}
       onEditor={onEditor}
     />
   );
@@ -291,6 +298,7 @@ function LoadedEditor({
   components,
   background,
   onLayersFileChanged,
+  onListingChanged,
   onEditor,
 }: {
   listing: string;
@@ -301,22 +309,27 @@ function LoadedEditor({
   components: Component[];
   background: string;
   onLayersFileChanged: () => void;
+  onListingChanged: (patch: Record<string, unknown>) => void;
   onEditor: (editor: LayerEditor | null) => void;
 }) {
   const [editor] = useState(() => {
     const transport: LayerTransport = {
       save: async (layers, version) => {
         const saved = await saveLayers(listing, entry, layers, version);
-        const before = queryClient.getQueryData<LayerFile>(layersKey(listing, entry));
         queryClient.setQueryData(layersKey(listing, entry), saved);
-        if ((before?.layers.length ?? 0) === 0 || saved.layers.length === 0) onLayersFileChanged();
         return saved;
       },
       load: () => getLayers(listing, entry),
+      onSaved: onLayersFileChanged,
     };
-    return new LayerEditor(file, transport);
+    const fields = context.context.fields ?? [];
+    return new LayerEditor(file, transport, undefined, undefined, {
+      initial: fields,
+      transport: imageFields(listing, entry, fields, onListingChanged),
+    });
   });
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
+  const resolvedContext = { ...context.context, fields: state.fields };
   const assetVersion = useAssetVersion();
   const load = useMemo(
     () => pictureLoader(context.assets, assetVersion),
@@ -349,7 +362,7 @@ function LoadedEditor({
         layers={state.layers}
         selection={state.selection}
         components={components}
-        context={context.context}
+        context={resolvedContext}
         background={background}
         size={size}
         load={load}
@@ -363,7 +376,7 @@ function LoadedEditor({
       <Panel
         editor={editor}
         components={components}
-        context={context.context}
+        context={resolvedContext}
         background={background}
         title={title}
         size={size}

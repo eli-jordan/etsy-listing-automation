@@ -411,6 +411,27 @@ Exit when:
 - no raw `{…}` appears in the layers list or panel headers in any screenshot;
 - shared gates pass.
 
+PR 6 details, 2026-12-14: reference controls use the existing core catalogue, parser and evaluator,
+including variable-only scope for the component editor. New chrome extends the shared editor theme
+with the prototype's reference palette and Inter typography. Inputs retain strings on the wire;
+chips, hover values and inline issue states are their editor presentation.
+
+Listing fields join the open editor's undo history. Names commit on blur or Enter, so each rename
+reads and rewrites the listing's layer files once, using `ops.renameField`, then saves the fields
+PATCH after the version-checked layer writes. A stale refusal keeps the local edits in the existing
+conflict flow; the saves are sequential as designed, not a new server transaction. Removing a used
+field deliberately leaves a missing reference. Every layer save refreshes listing issues, and a
+context refresh preserves the mounted editor and its history.
+Layered thumbnail URLs also carry the listing revision, so changing only a referenced field or
+listing value refreshes the gallery and strip without rewriting a layer file. Bare-image URLs and
+the render stage's hash rules are unchanged.
+
+The listing header's **Deploy changes** remains a route to review. Refusal belongs to the actual
+reviewed apply boundary: the removed-field browser journey names the reference issue in the review,
+which offers Plan again and no Apply action when nothing is runnable. This preserves issue discovery
+without permitting the invalid layer render. The existing reference warning/error stage gates remain
+unchanged. Acceptance uses the real renderer with synthetic samples and images; no API shape changed.
+
 ### PR 7 — Graphic components page and component editor
 
 Spec: *Graphic components*. Interactions: *Opening the editors* (component editor), the component

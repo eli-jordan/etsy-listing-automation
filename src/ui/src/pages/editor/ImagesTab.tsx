@@ -437,7 +437,13 @@ function listingScene(
       if (typeof entry === "string" || entry.id === undefined) return [];
       const sample =
         perOrder !== undefined && entry.sample ? `${entry.sample.id}-${entry.sample.proof}` : "";
-      const own = [sample, layers[entry.id]?.version.slice(0, 12)].filter(Boolean).join(".");
+      const own = [
+        sample,
+        layers[entry.id]?.version.slice(0, 12),
+        entry.layers ? detail.modified_at : null,
+      ]
+        .filter(Boolean)
+        .join(".");
       return own ? [[entry.id, own]] : [];
     }),
   );

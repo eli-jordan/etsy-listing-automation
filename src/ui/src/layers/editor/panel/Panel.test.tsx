@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it } from "vitest";
 import type { Component, Layer } from "../../core/types";
@@ -35,26 +35,30 @@ function open(layers: Layer[], selection: string[] = [], definitions = [componen
 }
 beforeEach(() => localStorage.clear());
 
-it("shows listing fields read-only above the layers when nothing is selected", () => {
-  const { editor, rerender } = open([]);
+it("shows listing fields above the layers when nothing is selected", () => {
+  const { editor } = open([]);
   expect(screen.getByRole("button", { name: "Listing fields" })).toBeVisible();
   expect(screen.getByText("No listing fields yet.")).toBeVisible();
   expect(screen.getByRole("list", { name: "Layers" })).toBeVisible();
   expect(editor.snapshot().canUndo).toBe(false);
-  rerender(
-    <Panel
-      editor={editor}
-      components={[]}
-      context={{
-        fields: [{ name: "tagline", label: "Tagline", kind: "text", value: "Dog people" }],
-      }}
-      background="/mockup.png"
-      title="Dog shirt"
-    />,
-  );
-  expect(screen.getByText("Tagline")).toBeVisible();
-  expect(screen.getByText("Dog people")).toBeVisible();
-  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "+ Add" })).toBeVisible();
+});
+
+it("adds a typed field, changes its kind and undoes its value edit", async () => {
+  const user = userEvent.setup();
+  const { editor } = open([]);
+  await user.click(screen.getByRole("button", { name: "+ Add" }));
+  await user.click(screen.getByRole("button", { name: "Colour" }));
+  await user.selectOptions(screen.getByRole("combobox", { name: "Kind of Colour 1" }), "visible");
+  await user.click(screen.getByRole("switch", { name: "Colour 1 value" }));
+  expect(editor.snapshot().fields).toEqual([
+    { name: "field_1", label: "Colour 1", kind: "visible", value: false },
+  ]);
+  act(() => editor.undo());
+  expect(screen.getByRole("switch", { name: "Colour 1 value" })).toBeChecked();
+  act(() => editor.undo());
+  expect(screen.getByRole("combobox", { name: "Kind of Colour 1" })).toHaveValue("colour");
+  await act(() => editor.flush());
 });
 
 it("adds a linked component from the tool library and can undo the copy", async () => {
@@ -72,7 +76,7 @@ it("adds a linked component from the tool library and can undo the copy", async 
       scale: 1,
     }),
   ]);
-  expect(screen.getByRole("textbox", { name: "Caption" })).toHaveValue("Made for");
+  expect(screen.getByRole("textbox", { name: "Caption" })).toHaveTextContent("Made for");
   act(() => editor.undo());
   expect(editor.snapshot().layers).toEqual([]);
   await act(() => editor.flush());
@@ -91,7 +95,7 @@ it("edits a component value and resets it to its default without changing the co
   expect(editor.snapshot().layers[0]).toMatchObject({ values: { caption: "Royal pet" } });
   expect(component.variables[0]?.default).toBe("Made for");
   await user.click(screen.getByRole("button", { name: "Reset Caption to default" }));
-  expect(screen.getByRole("textbox", { name: "Caption" })).toHaveValue("Made for");
+  expect(screen.getByRole("textbox", { name: "Caption" })).toHaveTextContent("Made for");
   expect(editor.snapshot().layers[0]).toMatchObject({ values: {} });
   await act(() => editor.flush());
 });
@@ -156,7 +160,7 @@ it("groups a multiple selection, aligns its centres, reorders and deletes it", a
   await act(() => editor.flush());
 });
 
-it("hides conditional image controls and edits an existing reference as plain text", async () => {
+it("hides conditional image controls and removes an existing reference", async () => {
   const user = userEvent.setup();
   const { editor } = open(
     [{ id: "image", type: "image", src: "{listing.design}", fit: "cover" }],
@@ -165,13 +169,11 @@ it("hides conditional image controls and edits an existing reference as plain te
   expect(screen.getByRole("slider", { name: "Focus ↔" })).toBeVisible();
   await user.click(screen.getByRole("radio", { name: "Whole" }));
   expect(screen.queryByRole("slider", { name: "Focus ↔" })).not.toBeInTheDocument();
-  fireEvent.change(screen.getByRole("textbox", { name: "Picture" }), {
-    target: { value: "common-media/pet.png" },
-  });
-  expect(screen.getByRole("button", { name: "Picture: pet.png" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Stop using Design" }));
+  expect(screen.getByRole("button", { name: /^Picture:/ })).toBeVisible();
   expect(editor.snapshot().layers[0]).toMatchObject({
     fit: "contain",
-    src: "common-media/pet.png",
+    src: null,
   });
   await act(() => editor.flush());
 });

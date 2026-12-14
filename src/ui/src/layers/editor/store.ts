@@ -3,23 +3,43 @@ import type { LayerFile } from "../../api/layers";
 import type { SaveStatus } from "../../components/ui/SaveState";
 import { type Clock, WRITTEN, WriteLoop } from "../../hooks/writeLoop";
 import { Listeners } from "../../hooks/listeners";
-import { uid } from "../core/model";
-import { detach, group, paste, reorder, ungroup, withGroups } from "../core/ops";
-import type { Component, Context, Layer, Value } from "../core/types";
+import { KIND_DEFAULTS, KINDS, uid } from "../core/model";
+import {
+  detach,
+  group,
+  paste,
+  reKindField,
+  removeField,
+  renameField,
+  reorder,
+  ungroup,
+  withGroups,
+} from "../core/ops";
+import type { Component, Context, Field, Kind, Layer, Value } from "../core/types";
+
+interface EditorDocument {
+  /** Bottom first, as the file stores them. */
+  layers: Layer[];
+  fields: Field[];
+  files: Record<string, Layer[]>;
+}
+export interface FieldTransport {
+  load(): Promise<Pick<EditorDocument, "fields" | "files">>;
+  save(fields: Field[], files: Record<string, Layer[]>): Promise<void>;
+}
 
 /** Where an image's layer file is read from and saved to. */
 export interface LayerTransport {
   /** Refused with a `412` when the file changed since `version`. */
   save(layers: Layer[], version: string): Promise<LayerFile>;
   load(): Promise<LayerFile>;
+  onSaved?: () => void;
 }
 
 /** The dock's tools (interactions.md, *Canvas*): V, T, I, S, R, L. */
 export type Tool = "select" | "text" | "image" | "sticker" | "shape" | "component";
 
-export interface EditorState {
-  /** Bottom first, as the file stores them. */
-  layers: Layer[];
+export interface EditorState extends EditorDocument {
   selection: string[];
   tool: Tool;
   shape: string;
@@ -38,34 +58,33 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
-/**
- * One open image editor: its layers, the selection, undo and redo while it is open, and the
- * autosave (interactions.md, *Saving*). Saves go through the listing editor's write loop, one
- * at a time, each naming the version the last one answered. A stale save (`412`) overwrites
- * nothing: the editor keeps every edit and shows `conflict` until the seller keeps theirs or
- * takes the file's. Undo follows the prototype's store (P5): whole documents on two stacks.
- */
+/** One image's edits and history; version-checked saves keep local edits after a stale refusal. */
 export class LayerEditor {
   private state: EditorState;
-  private past: Layer[][] = [];
-  private future: Layer[][] = [];
+  private past: EditorDocument[] = [];
+  private future: EditorDocument[] = [];
   private clipboard: Layer[] = [];
   /** The field the last edit typed into: the next edit to it joins the same undo step. */
   private merging: string | null = null;
   private version: string;
   private conflicted = false;
   private readonly listeners = new Listeners();
-  private readonly loop: WriteLoop<Layer[]>;
+  private readonly loop: WriteLoop<EditorDocument>;
+  private savedLayers: Layer[];
 
   constructor(
     file: LayerFile,
     private readonly transport: LayerTransport,
     clock?: Clock,
     private readonly newId: (prefix?: string) => string = uid,
+    private readonly fieldEditing?: { initial: Field[]; transport: FieldTransport },
   ) {
     this.version = file.version;
+    this.savedLayers = file.layers;
     this.state = {
       layers: file.layers,
+      fields: fieldEditing?.initial ?? [],
+      files: {},
       selection: [],
       tool: "select",
       shape: "rect",
@@ -74,8 +93,8 @@ export class LayerEditor {
       status: SAVED,
       ...this.history(),
     };
-    this.loop = new WriteLoop<Layer[]>({
-      send: (layers) => this.send(layers),
+    this.loop = new WriteLoop<EditorDocument>({
+      send: (document) => this.send(document),
       merge: (_older, newer) => newer,
       failed: (error) => this.failed(error),
       ...(clock ? { clock } : {}),
@@ -102,6 +121,56 @@ export class LayerEditor {
   };
 
   setShape = (shape: string) => this.show({ shape, shapeMenu: false });
+
+  setFieldValue = (name: string, value: Value) => {
+    this.commit(this.state.layers, this.state.selection, `field.${name}`, {
+      fields: this.state.fields.map((field) => (field.name === name ? { ...field, value } : field)),
+    });
+  };
+
+  addField = (kind: Kind) => {
+    let index = 1;
+    while (this.state.fields.some((field) => field.name === `field_${index}`)) index++;
+    const field: Field = {
+      name: `field_${index}`,
+      label: `${KINDS[kind].label} ${index}`,
+      kind,
+      value: KIND_DEFAULTS[kind],
+    };
+    this.commit(this.state.layers, this.state.selection, undefined, {
+      fields: [...this.state.fields, field],
+    });
+  };
+
+  reKindField = (name: string, kind: Kind) => {
+    this.commit(this.state.layers, this.state.selection, undefined, {
+      fields: reKindField(this.state.fields, name, kind),
+    });
+  };
+
+  removeField = (name: string) => {
+    this.commit(this.state.layers, this.state.selection, undefined, {
+      fields: removeField(this.state.fields, name),
+    });
+  };
+
+  renameField = async (name: string, label: string) => {
+    if (!this.fieldEditing || !label.trim()) return;
+    const settled = await this.flush();
+    if (!settled.written) throw new Error(settled.message);
+    const fresh = await this.fieldEditing.transport.load();
+    this.show({ files: fresh.files });
+    const result = renameField(
+      this.state.fields,
+      { ...fresh.files, "": this.state.layers },
+      name,
+      label.trim(),
+    );
+    this.commit(result.files[""] ?? [], this.state.selection, undefined, {
+      fields: result.fields,
+      files: without(result.files, ""),
+    });
+  };
 
   closeShapes = () => this.show({ shapeMenu: false });
 
@@ -228,8 +297,10 @@ export class LayerEditor {
   keepMine = async () => {
     const fresh = await this.transport.load();
     this.version = fresh.version;
+    this.savedLayers = fresh.layers;
     this.conflicted = false;
-    this.loop.edit(this.state.layers);
+    if (this.fieldEditing) await this.fieldEditing.transport.load();
+    this.loop.edit(this.document());
     await this.loop.flush();
   };
 
@@ -239,11 +310,13 @@ export class LayerEditor {
     this.loop.discard();
     this.conflicted = false;
     this.version = fresh.version;
+    this.savedLayers = fresh.layers;
     this.past = [];
     this.future = [];
     const kept = new Set(fresh.layers.map((l) => l.id));
     this.show({
       layers: fresh.layers,
+      ...(this.fieldEditing ? await this.fieldEditing.transport.load() : {}),
       selection: this.state.selection.filter((id) => kept.has(id)),
       status: SAVED,
     });
@@ -254,39 +327,55 @@ export class LayerEditor {
     return this.state.layers.filter((l) => ids.has(l.id));
   }
 
-  private commit(layers: Layer[], selection = this.state.selection, merge?: string) {
-    if (same(layers, this.state.layers)) {
+  private document(): EditorDocument {
+    const { layers, fields, files } = this.state;
+    return { layers, fields, files };
+  }
+
+  private commit(
+    layers: Layer[],
+    selection = this.state.selection,
+    merge?: string,
+    patch: Partial<EditorDocument> = {},
+  ) {
+    const next = { ...this.document(), layers, ...patch };
+    if (same(next, this.document())) {
       this.select(selection);
       return;
     }
     const joins = merge !== undefined && merge === this.merging && this.past.length > 0;
     this.merging = merge ?? null;
-    if (!joins) this.past.push(this.state.layers);
+    if (!joins) this.past.push(this.document());
     this.future = [];
-    this.show({ layers, selection });
+    this.show({ ...next, selection });
     this.save();
   }
 
-  private travel(from: Layer[][], to: Layer[][]) {
+  private travel(from: EditorDocument[], to: EditorDocument[]) {
     this.merging = null;
-    const layers = from.pop();
-    if (layers === undefined) return;
-    to.push(this.state.layers);
-    const kept = new Set(layers.map((l) => l.id));
-    this.show({ layers, selection: this.state.selection.filter((id) => kept.has(id)) });
+    const document = from.pop();
+    if (document === undefined) return;
+    to.push(this.document());
+    const kept = new Set(document.layers.map((l) => l.id));
+    this.show({ ...document, selection: this.state.selection.filter((id) => kept.has(id)) });
     this.save();
   }
 
   private save() {
     if (this.conflicted) return;
     this.show({ status: PENDING });
-    this.loop.edit(this.state.layers);
+    this.loop.edit(this.document());
   }
 
-  private async send(layers: Layer[]) {
+  private async send({ layers, fields, files }: EditorDocument) {
     this.show({ status: { kind: "saving" } });
-    const saved = await this.transport.save(layers, this.version);
-    this.version = saved.version;
+    if (!same(layers, this.savedLayers)) {
+      const saved = await this.transport.save(layers, this.version);
+      this.version = saved.version;
+      this.savedLayers = layers;
+    }
+    await this.fieldEditing?.transport.save(fields, files);
+    this.transport.onSaved?.();
     this.show({ status: this.loop.held === null && !this.loop.armed ? SAVED : PENDING });
     return WRITTEN;
   }

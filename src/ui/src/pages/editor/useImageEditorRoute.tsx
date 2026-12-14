@@ -40,7 +40,9 @@ export function useImageEditorRoute({
   }, [open, showImages]);
 
   const reread = () => {
-    void getListing(listing).then((fresh) => adopt?.({ media: fresh.media }));
+    void getListing(listing).then((fresh) =>
+      adopt?.({ media: fresh.media, issues: fresh.issues, modified_at: fresh.modified_at }),
+    );
   };
   return {
     edit: editable
@@ -59,6 +61,7 @@ export function useImageEditorRoute({
         onUpdate={update}
         onFlush={flush}
         onLayersFileChanged={reread}
+        onListingChanged={(patch) => adopt?.(patch)}
         onSwitch={(entry) =>
           navigate(`${base}/images/${encodeURIComponent(entry)}`, { replace: true })
         }
