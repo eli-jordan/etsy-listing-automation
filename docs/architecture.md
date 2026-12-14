@@ -2312,6 +2312,13 @@ answers.
 
 ## Image editor tools and assets
 
+The shared editor chrome preserves the prototype's neutral canvas, white islands, Inter
+typography and blue active states (user amendment, 2026-12-14; layer-editor plan P5).
+Appearance is scoped to the editor root and its popovers, supporting both image and
+component editors without changing the app theme. The Organic shell and title/Sample bar
+retain their own typography and palette. Loading the chrome's Inter face does not change
+artwork font choices or renderer inputs.
+
 The image editor's `LayerEditor` owns selection, active tool, inline text target and document
 history. Libraries create layers through the shared core's constructors; the canvas writes
 positions, transforms and completed text edits back through the same editor. Snapping uses

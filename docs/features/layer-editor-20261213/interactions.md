@@ -53,7 +53,8 @@ Screenshots of every screen are in [screens/](screens/), taken at 1440 × 900:
   - `src/core/seeds.js`: the seed components (the migration writes them as YAML);
   - `src/app/actions.js`: the edit operations (detach, delete component, resize component, rename and
     remove variable or field, group, reorder…), as pure functions over the document.
-- **Copy the UI**, restyled with the app's tokens and primitives: `src/app/Panel.jsx` (panels,
+- **Copy the UI**, preserving its editor palette, typography, spacing and corner treatment while
+  integrating the app's behavioral/accessibility primitives: `src/app/Panel.jsx` (panels,
   sections, variable and field cards, layers list), `src/app/RefInput.jsx` (chip input and `{}`
   picker), `src/app/FontPicker.jsx`, `src/app/controls.jsx` (collapsible `Section`, `Menu`),
   `src/app/Canvas.jsx` and `src/app/SpecNode.jsx` (the Konva stage, handles, in-place text), the dock in
@@ -66,6 +67,15 @@ Screenshots of every screen are in [screens/](screens/), taken at 1440 × 900:
   - `src/core/migrate.js`: prototype-only document versions.
   - `server/fonts-cache.mjs`: the real font cache is the app's (technical-design.md, *Fonts*).
   - The fixture data, `public/mock/` and the made-up second sample "Tabby".
+
+User amendment, 2026-12-14: the editor chrome must match `src/app/editor.css` and screens
+02–06/10, superseding the earlier permission to restyle it to the app. Its canvas is neutral
+grey, floating islands are white, active states blue, and controls use a loaded Inter face
+at the prototype's sizes and weights. The prototype's `src/shell/shell.css` intentionally
+keeps the surrounding Organic shell and title/Sample bar warm; preserve that boundary.
+Scope shared editor tokens and appearance to the editor root and any portaled editor
+popovers, so unrelated app screens keep their theme. Artwork fonts, rendering and hashes
+are independent of the chrome font.
 
 ## Opening the editors
 

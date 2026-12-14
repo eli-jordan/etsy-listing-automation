@@ -18,7 +18,7 @@ comparison are in [`screens/`](screens/). The prototype never merges into `main`
 | P2 | Never touch the live workspace (`C:\Users\Admin\naturally-inked-studio-workspace`) or the sim workspaces. Tests use `tests/fixtures/workspace/` copied to `tmp_path`. Per-user installs (Node, the renderer packages) take a `home` parameter so no test writes to the real `~/.etsy-listings`. Run Python with `env -u ETSY_LISTINGS_ROOT`. |
 | P3 | Stock listings must not re-render or re-upload. Every PR that touches the render stage or Etsy media keeps a regression test proving an untouched stock listing's `input_hash`, scene keys and manifest refs are unchanged after migration. |
 | P4 | The closed gallery-overlays stack has reusable work: `feat/gallery-overlays-1-entry-ids` (entry ids, the migration script for ids and lockfile refs) and `feat/gallery-overlays-2-entry-images` (per-entry scenes, sample in the scene key). PR 1 may cherry-pick from them, but the result must match this plan and the technical design; their polaroid and strip work is not reused. Their design doc is on `feat/gallery-overlays-0-docs`, `docs/features/gallery-overlays-20261211/technical-design.md`. |
-| P5 | Code ported from the prototype becomes TypeScript under the app's lint, types and primitives (interactions.md, *What to copy*). Keep its behaviour; don't keep its file layout or styling where the app has its own. |
+| P5 | Code ported from the prototype becomes TypeScript under the app's lint, types, accessibility and behavioral primitives (interactions.md, *What to copy*). User amendment 2026-12-14: preserve the prototype editor chrome's palette, Inter typography, spacing and corner treatment. Keep the Organic shell and title/Sample bar; never port prototype shell code or persistence. This supersedes the earlier permission to restyle editor chrome to the app. |
 | P6 | Tests that need Node and the renderer are marked `layers_node`. CI installs the pinned Node and the renderer packages once per run (cache them). Locally they run when installed and skip otherwise. Everything else uses a fake worker that replays recorded answers. |
 | P7 | Missing values (warnings) and errors from references both block deploy (spec, *References*). |
 | P8 | The seller runs the migration script on the live workspace after the stack merges, then `etsy-listings setup`. No agent runs it on the live workspace. A follow-up PR deletes the script (ADR-0073). |
@@ -324,7 +324,7 @@ Exit when:
 - browser tests: open from a tile, add a component copy, change a value, move and resize it, hide
   and delete a layer, undo, close, and the tile's picture and the saved layer file both change;
 - a conflicting save shows the conflict state and loses nothing;
-- screenshots at 1440 × 900 match screens 02–06 and 10 in layout and content (restyled to the app);
+- screenshots at 1440 × 900 match screens 02–06 and 10 in layout, content and prototype editor chrome: neutral canvas, white islands, Inter controls and blue active states, with the Organic shell and title/Sample bar retained;
 - shared gates pass.
 
 PR 5a details and deviations, 2026-12-13 (the dialog, canvas and saving; the side panel and layers
@@ -384,9 +384,13 @@ revision so the canvas, picker, strip and gallery reload replaced pictures even 
 stored reference stays the same; file versions used for saves are unchanged. Existing
 references remain plain text until PR 6. No HTTP shape changes were needed.
 
-Browser acceptance uses generated photography and a small synthetic component library;
-the screenshots preserve the 352 px panel, dock, strip, fixed flyouts and selection layout
-while using the app's light theme. The custom Sample bar remains covered by 5a's journey.
+Browser acceptance uses generated photography and a small synthetic component library.
+The early 5c build captures used the app's warm theme throughout the editor; that styling
+deviation is superseded by the user's 2026-12-14 amendment to P5. Current acceptance preserves
+the prototype's editor palette, loaded Inter face, 352 px white panel, neutral canvas, blue
+active states, dock, strip, fixed flyouts and selection layout. Only the surrounding Organic
+shell and title/Sample bar retain their warm styling. The custom Sample bar remains covered
+by 5a's journey.
 All original PR 5 requirements above remain assigned across 5a–5c; reference chips and
 listing-field editing remain PR 6, and component-definition editing remains PR 7.
 
@@ -469,7 +473,7 @@ Exit when:
 | G2 | `uv run poe check` from the repository root, with `PYTEST_XDIST_AUTO_NUM_WORKERS=4`, after checking no other `poe check` or pytest is running. Python and frontend keep their branch-coverage floors. Don't lower gates or exclude new code. |
 | G3 | UI PRs run `npm run build` first (`poe check` doesn't build `src/ui/dist`), then the relevant `pytest -m browser` cases. |
 | G4 | After API shape changes, regenerate `docs/openapi.json` and the typed client in the same commit. Core stays free of server and CLI imports; Import Linter passes. |
-| G5 | UI PRs compare against the screens and interactions.md: keyboard, focus, saving and conflict states. Light theme only. |
+| G5 | UI PRs compare against the screens and interactions.md: keyboard, focus, saving and conflict states. The editor chrome matches the prototype's palette and loaded Inter typography; the Organic shell and title/Sample bar remain unchanged. |
 | G6 | No local e2e. After green CI, run `gh workflow run e2e --ref <branch>` for PRs that say so, one run at a time, and record the URL. Never use the live or sim workspaces (P2). |
 | G7 | Least code: extend existing seams (technical design, *Principle*); delete what the feature replaces in the same PR. Update affected docs (spec, architecture, `CONTEXT.md`, README) in the PR that owns the change, and record deviations here under the PR. |
 | G8 | Python writes CRLF on this machine: write files with `write_bytes` or LF-preserving tools and grep staged files for `\r` before committing. Commit with Git for Windows. |
