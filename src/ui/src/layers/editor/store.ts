@@ -159,9 +159,9 @@ export class LayerEditor {
     const settled = await this.flush();
     if (!settled.written) throw new Error(settled.message);
     const fresh = await this.fieldEditing.transport.load();
-    this.show({ files: fresh.files });
+    this.show(fresh);
     const result = renameField(
-      this.state.fields,
+      fresh.fields,
       { ...fresh.files, "": this.state.layers },
       name,
       label.trim(),

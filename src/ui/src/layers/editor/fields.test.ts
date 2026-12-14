@@ -44,16 +44,31 @@ it("renames a field across free elements, copy values and fields as one undoable
       },
     },
   );
+  savedFields = [
+    ...fields.map((field) =>
+      field.name === "tagline" ? { ...field, value: "Updated elsewhere" } : field,
+    ),
+    { name: "external", label: "External", kind: "text", value: "Keep me" },
+  ];
   await editor.renameField("tagline", "Gift line");
   await editor.flush();
   expect(layers[0]).toMatchObject({ text: "Hi {listing.field.gift_line}" });
   expect(files.second?.[0]).toMatchObject({ values: { caption: "{listing.field.gift_line}" } });
   expect(savedFields[1]?.value).toBe("{listing.field.gift_line}!");
+  expect(savedFields[0]?.value).toBe("Updated elsewhere");
+  expect(savedFields[2]).toEqual({
+    name: "external",
+    label: "External",
+    kind: "text",
+    value: "Keep me",
+  });
   editor.undo();
   await editor.flush();
   expect(layers[0]).toMatchObject({ text: "Hi {listing.field.tagline}" });
   expect(files.second?.[0]).toMatchObject({ values: { caption: "{listing.field.tagline}" } });
   expect(savedFields[0]?.label).toBe("Tagline");
+  expect(savedFields[0]?.value).toBe("Updated elsewhere");
+  expect(savedFields[2]?.value).toBe("Keep me");
 });
 
 it("keeps a field rename after a stale file refusal and can retry it over fresh versions", async () => {
