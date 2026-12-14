@@ -662,8 +662,12 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
   }
 
   /** The plan run `plan-1` of `take-a-hike`, reviewed as `p` and ready. */
-  function listingReview(p: PlanDTO = plan(), overrides: RunSummaryOverrides = {}): RunDetail {
-    return review([p], { scope: "listings", listings: [p.listing], ...overrides });
+  function listingReview(
+    p: PlanDTO = plan(),
+    overrides: RunSummaryOverrides = {},
+    facts = reviewed(1),
+  ): RunDetail {
+    return review([p], { scope: "listings", listings: [p.listing], ...overrides }, facts);
   }
 
   /** The listing apply `apply-1` of `reviewed`, with `deltas` merged over its plan. */
@@ -837,13 +841,23 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
   });
 
   const DELETED = "This listing was deleted on Etsy.\nCreate it again or unlink it.";
+  const BLOCKED_REVIEW = reviewed(0, {
+    work: { listings: 0, nothing_to_do: false },
+    work_publishing: { listings: 0, nothing_to_do: false },
+  });
 
   it.each([
     ["Create it again", "recreate", null],
     ["Unlink", "unlink", "editor page"],
   ] as const)("relinks a listing deleted on Etsy: %s", async (button, choice, lands) => {
     serve(
-      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      [
+        listingReview(
+          plan({ stage_plans: [stage("render", { blocked: DELETED })] }),
+          {},
+          BLOCKED_REVIEW,
+        ),
+      ],
       ["take-a-hike"],
     );
     const relink = fakeListings().relinkDeletedListing.mockResolvedValue(undefined);
@@ -851,7 +865,10 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
     streamStub();
 
     renderListing();
-    await userEvent.click(await within(drawer()).findByRole("button", { name: button }));
+    const action = await within(drawer()).findByRole("button", { name: button });
+    expect(screen.queryByText("Everything is up to date.")).not.toBeInTheDocument();
+    expect(within(drawer()).getAllByText(/This listing was deleted on Etsy/)[0]).toBeVisible();
+    await userEvent.click(action);
 
     expect(relink).toHaveBeenCalledWith("take-a-hike", choice);
     if (lands === null) {
@@ -863,7 +880,13 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
 
   it("says why a relink failed and stays", async () => {
     serve(
-      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      [
+        listingReview(
+          plan({ stage_plans: [stage("render", { blocked: DELETED })] }),
+          {},
+          BLOCKED_REVIEW,
+        ),
+      ],
       ["take-a-hike"],
     );
     fakeListings().relinkDeletedListing.mockResolvedValue(refusal(422, "Etsy is down"));

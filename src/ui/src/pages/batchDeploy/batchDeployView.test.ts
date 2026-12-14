@@ -68,6 +68,11 @@ describe("the footer's sentence", () => {
       "Preview images before applying (1 of 3)…",
     ],
     ["a review with nothing to do", { nothingToDo: true }, "No remote changes were found."],
+    [
+      "a blocked review with its previews ready",
+      { result: result({ blocked: 1 }) },
+      "Resolve the blocked listings, then plan again.",
+    ],
     ["a review that cannot apply yet", {}, "Apply unlocks once the reviewed previews are ready."],
   ])("for %s", (_label, facts, sentence) => {
     expect(batchFooterMessage({ ...REVIEW, ...facts })).toBe(sentence);
