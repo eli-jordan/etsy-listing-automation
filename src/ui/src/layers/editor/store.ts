@@ -55,7 +55,7 @@ const SAVED: SaveStatus = { kind: "saved" };
 const CONFLICT =
   "This image's layers changed somewhere else since the editor opened them. Your edits are kept here.";
 const FIELD_CONFLICT =
-  "The image or listing changed elsewhere. Your pending edits are kept here. Earlier file saves may already be on disk.";
+  "The image or listing changed somewhere else. Your pending edits are kept here. Earlier file saves may already be on disk.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
