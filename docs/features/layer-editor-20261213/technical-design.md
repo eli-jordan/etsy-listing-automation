@@ -313,7 +313,8 @@ issue. An image's structural problems are reported before its references are loo
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers` | above |
-| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (any problem of that image's under *Validation*, or a renderer failure) → 422 with no ETag, never the bare scene |
+| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (any problem of that image's under *Validation*, or a renderer failure) → 422 with no ETag, never the bare scene. Either size of a layered picture has an ETag, known without drawing it, and the drawn picture is kept in the scene cache |
+| `GET /api/listings/{name}` | answers `picture_versions`: per gallery mockup, a token for its bare scene and one for its layered picture, for the picture's address |
 | `PATCH /api/listings/{name}?media_version=` | a `media` change made against an older gallery → 412, nothing written; `GET` answers the gallery's `media_version` |
 | `GET /api/listing-templates/draft` | counts, for a template made from a listing, the listing's `layered_images`, which it leaves out |
 
@@ -353,6 +354,9 @@ guess.
   `listings/:name/images/:entryId` under the listing page (`routes.tsx`). The tile's **Edit**
   (`MediaReel.tsx`) and the preview pane's **Edit image** open it. The base picture is
   `scene-preview?entry=…` (no layers); layers draw on top client-side.
+- **Picture addresses:** `galleryPicture` (`media.ts`) makes every gallery picture's address from the
+  saved listing and the entry. Listing cards' slideshows and batch covers show layers too
+  (`components/LayeredImage.tsx`), and the plain mockup when they can't be drawn.
 - **Delete from the Images tab:** `SamplePicker.tsx`, `chooseSample`, `sampleSignatures`, `sceneKey`
   sample bookkeeping (`gallerySamples.ts`, `media.ts`) are replaced by the editor's top-bar Sample
   select writing the entry's `sample`. Tiles use `scene-preview?entry=…&layers=1`, and

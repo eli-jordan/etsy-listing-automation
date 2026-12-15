@@ -2323,6 +2323,28 @@ stage's hash for the layered image and the preview's ETag are both made from it.
 drawing recipe. Validation and deploy ask `problems()`, the render stage and `scene-preview?layers=1`
 ask `image()`, and only `DrawableLayers` can draw.
 
+`application/layer_previews.py` names a layered preview before drawing it: its identity is a digest
+of the scene's own identity and `drawn()`. Both sizes' ETags are made from that identity, so a
+browser holding the picture gets a 304 and Node isn't started. The full-size picture is kept under
+the identity in the scene cache (*Durable Marigold maps and CPU composition*), and the editor size is
+shrunk from it. Another screen, a reload or a restarted server therefore reads what was drawn the
+first time. `drawn()` is taken again after drawing: if a picture or font was replaced meanwhile, the
+drawing is refused, not kept.
+
+`GET /api/listings/{name}` answers `picture_versions`: for each gallery mockup, a token for its bare
+`scene` and one for its `layered` picture, null without layers (`application/picture_versions.py`).
+The scene's is made from the `file_version` stamps of the template, its current map, its photo and
+the files it prints, with the listing's own positions; the layered one adds `drawn()`. Nothing is
+decoded or drawn for them. A token may change when the pixels don't, as when a file is written again
+with the same bytes; the ETag then still answers 304.
+
+`galleryPicture` in `src/ui/src/media.ts` is the one address of a saved gallery entry's picture. It
+puts the entry's token in `v`. The tokens arrive with the saved gallery they describe, so a page
+can't ask for a picture before the save it shows has landed. The Images tab, the image editor's
+strip, the phone's Values sheet, listing cards' slideshows and batch covers show layers; cards and
+covers load lazily and fall back to the plain mockup when the layers can't be drawn. The image
+editor's background is bare, since the canvas draws the layers, and so are an order's pictures.
+
 `core/layers/pictures.py`'s `picture_file` is the one lookup from a layer's picture value to its file.
 `LayeredImages` hands the renderer its path and `GET /api/layer-picture` serves the same file to the
 editor, whose address is made from the value and the listing's name. The value comes from a URL, so
@@ -2426,8 +2448,10 @@ canvas share pending font loads and registration, with per-consumer redraws; fai
 retry on a later consumer. Image choices combine the layer context's pictures, common media and the
 bundled sticker catalogue. Uploads surface the server's collision suggestion and affected
 listings/components before replacement. Successful uploads advance a browser-only asset
-version so unchanged references reload their pixels in the picker, canvas, strip and tiles;
-the version never changes the layer document or its save precondition.
+version so unchanged references reload their pixels in the picker and canvas;
+the version never changes the layer document or its save precondition. The listing page also reads
+the listing again after an upload, or when a sample's proofs were made again, for the new
+`picture_versions`.
 
 ## Durable Marigold maps and CPU composition
 
@@ -2582,7 +2606,8 @@ Every full-size scene of either renderer, previewed or applied, is kept in
 `preparation.scene_cache.SceneCache` (`.cache/scenes/`), named by its pixel
 identity (`prepared_scene_identity`, or `photo_warp_scene_identity`: photo
 pixels plus each layer's render config and artwork pixels) and evicted least
-recently read first past 2 GiB. It is separate from the per-listing
+recently read first past 2 GiB. Layered previews share the folder and the
+budget, each under its own identity. It is separate from the per-listing
 `.cache/previews/`, which deploy review keeps and prunes. Every entry is
 written under an identity computed from the very arrays composed, so apply and
 previews share entries without trusting anything but that identity. A preview
