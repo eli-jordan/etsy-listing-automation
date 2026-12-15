@@ -22,7 +22,8 @@ export async function loadPicture(url: string): Promise<HTMLImageElement> {
 }
 
 /** Loads a picture value as the renderer would: a sticker from its route, an asset id from the
- * layer context's URLs, anything else (the scene) as the URL it is. Each loads once. */
+ * layer context's URLs, anything else (the scene) as the URL it is. Each loads once, unless it
+ * failed. */
 export function pictureLoader(assets: Readonly<Record<string, string>>, version = 0): LoadImage {
   const loaded = new Map<string, Promise<HTMLImageElement>>();
   return (src) => {
@@ -31,6 +32,7 @@ export function pictureLoader(assets: Readonly<Record<string, string>>, version 
     if (known) return known;
     const next = loadPicture(url);
     loaded.set(url, next);
+    next.catch(() => loaded.delete(url));
     return next;
   };
 }
@@ -40,22 +42,38 @@ export function usePictureLoader(assets: Readonly<Record<string, string>>): Load
   return useMemo(() => pictureLoader(assets, version), [assets, version]);
 }
 
-/** The last picture that loaded, whose `src` may still be the one before. */
-export function useLoaded(src: unknown, load: LoadImage) {
+/** The last picture that loaded, whose `src` may still be the one before, and whether `src`
+ * failed to. */
+export function usePicture(src: unknown, load: LoadImage) {
   const [loaded, setLoaded] = useState<{ src: string; drawable: Drawable } | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (typeof src !== "string") return;
     let live = true;
     load(src).then(
-      (drawable) => live && setLoaded({ src, drawable }),
-      () => undefined,
+      (drawable) => {
+        if (!live) return;
+        setLoaded({ src, drawable });
+        setFailed(null);
+      },
+      () => live && setFailed(src),
     );
     return () => {
       live = false;
     };
-  }, [src, load]);
-  return loaded;
+  }, [src, load, attempt]);
+  return {
+    loaded,
+    failed: failed !== null && failed === src,
+    retry: () => {
+      setFailed(null);
+      setAttempt(attempt + 1);
+    },
+  };
 }
+
+export const useLoaded = (src: unknown, load: LoadImage) => usePicture(src, load).loaded;
 
 const requested = new Map<string, Promise<void>>();
 

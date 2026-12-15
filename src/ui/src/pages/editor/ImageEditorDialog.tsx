@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { listingScenePreviewUrl } from "../../api/listings";
-import { useLoaded, usePictureLoader } from "../../layers/editor/assets";
+import { Alert } from "../../components/ui/Alert";
+import { usePicture, usePictureLoader } from "../../layers/editor/assets";
 import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
@@ -53,11 +54,7 @@ export function ImageEditorDialog(props: Props) {
     >
       <EditorArea key={entry.id} {...props} entry={entry} onEditor={setEditor} />
       <ImageStrip detail={detail} current={entry.id} onSwitch={props.onSwitch} />
-      {props.galleryConflict && (
-        <div className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto max-w-[640px]">
-          {props.galleryConflict}
-        </div>
-      )}
+      {props.galleryConflict && <OverCanvas>{props.galleryConflict}</OverCanvas>}
     </EditorDialog>
   );
 }
@@ -130,7 +127,7 @@ function LoadedEditor(image: EditedImage & LoadedLayers) {
   );
   const load = usePictureLoader(context.assets);
   // Layer coordinates are the full-size scene's pixels.
-  const scene = useLoaded(background, load)?.drawable;
+  const { loaded: scene, failed, retry } = usePicture(background, load);
 
   const editComponent = async (id: string, copy: string) => {
     const { written } = await editor.flush();
@@ -139,21 +136,42 @@ function LoadedEditor(image: EditedImage & LoadedLayers) {
     navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
   };
 
-  if (!scene) return null;
   return (
-    <EditorWorkspace
-      editor={editor}
-      components={components}
-      context={{ ...context.context, fields: state.fields }}
-      background={background}
-      title={detail.etsy.title || detail.name}
-      size={{ width: scene.width, height: scene.height }}
-      assets={context.assets}
-      load={load}
-      insets={INSETS}
-      frameKey={entry.id}
-      onEditComponent={(id, copy) => void editComponent(id, copy)}
-    />
+    <>
+      {scene && (
+        <EditorWorkspace
+          editor={editor}
+          components={components}
+          context={{ ...context.context, fields: state.fields }}
+          background={scene.src}
+          title={detail.etsy.title || detail.name}
+          size={{ width: scene.drawable.width, height: scene.drawable.height }}
+          assets={context.assets}
+          load={load}
+          insets={INSETS}
+          frameKey={entry.id}
+          onEditComponent={(id, copy) => void editComponent(id, copy)}
+        />
+      )}
+      {failed && (
+        <OverCanvas>
+          <Alert tone="danger">
+            Couldn’t load the mockup photo.
+            <button type="button" className="btn btn-secondary ml-auto shrink-0" onClick={retry}>
+              Try again
+            </button>
+          </Alert>
+        </OverCanvas>
+      )}
+    </>
+  );
+}
+
+function OverCanvas({ children }: { children: ReactNode }) {
+  return (
+    <div className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto max-w-[640px]">
+      {children}
+    </div>
   );
 }
 

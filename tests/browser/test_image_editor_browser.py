@@ -795,3 +795,61 @@ def test_looking_at_a_components_text_changes_nothing(page, workspace_root: Path
     dialog.get_by_role("button", name="Close", exact=True).click()
     dialog.wait_for(state="detached")
     assert layer_file(workspace_root).read_bytes() == before
+
+
+def _photo_shown(page) -> bool:
+    shown: bool = page.evaluate(
+        '() => Boolean(window.Konva.stages.at(-1).findOne(".background")?.image()?.naturalWidth)'
+    )
+    return shown
+
+
+def _is_photo(url: str) -> bool:
+    """Whether `url` is the picture the canvas draws its layers over."""
+    parsed = urlparse(url)
+    query = parse_qs(parsed.query)
+    return parsed.path.endswith("/scene-preview") and "scale" not in query and "layers" not in query
+
+
+def test_the_mockup_photo_stays_up_until_the_new_one_has_loaded(page, workspace_root: Path) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    page.wait_for_function('() => window.Konva.stages.at(-1).findOne(".background")?.image()')
+    base = _base(dialog)
+    asked: list[Any] = []
+
+    def hold(route: Any) -> None:
+        asked.append(route)
+
+    page.route(_is_photo, hold)
+
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="+ Add").click()
+    panel.get_by_role("button", name="Text", exact=True).click()
+
+    eventually(page, lambda: len(asked) > 0, "the new photo's request")
+    page.wait_for_timeout(200)
+    assert _photo_shown(page)
+    assert _base(dialog) == base
+    for route in asked:
+        route.fallback()
+    page.unroute_all()
+    eventually(page, lambda: _base(dialog) != base and _photo_shown(page), "the new photo")
+
+
+def test_a_mockup_photo_that_fails_says_so_and_loads_again_when_asked(page) -> None:
+    open_images(page)
+    page.route(_is_photo, lambda route: route.abort())
+    image_tile(page).hover()
+    image_tile(page).get_by_role("button", name=f"Edit {LABEL}").click()
+    dialog = page.get_by_role("dialog", name="Image editor")
+    failed = dialog.get_by_role("alert").filter(has_text="Couldn’t load the mockup photo.")
+    failed.wait_for()
+    failed.get_by_role("button", name="Try again").click()
+    failed.wait_for()
+
+    page.unroute_all()
+    failed.get_by_role("button", name="Try again").click()
+
+    _editor(page)
+    assert failed.count() == 0
