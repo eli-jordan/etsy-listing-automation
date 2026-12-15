@@ -17,16 +17,10 @@ const THUMB =
 const SUMMARY_BUTTON = "btn btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
 const TODO = "design-source__todo font-semibold text-accent-700";
 
-const HINTS: Record<ListingDetail["kind"], string> = {
-  stock: "Every order prints the file you choose here.",
-  custom:
-    "The buyer sends a photo on Etsy. Each order gets its own design, and you pick the proof.",
-};
-
 /**
  * Where a listing's design comes from, at the top of its design section: **One design file**
  * (the picker below) or **Designed per order** (each buyer's photo, set up on the Customisation
- * tab). Once the listing deployed as its kind the switch is disabled and says why.
+ * tab). Once the listing deployed as its kind the other option is disabled, its tooltip saying why.
  */
 export function DesignSource({
   kind,
@@ -78,7 +72,6 @@ export function DesignSource({
             "Designed per order",
           )}
         </div>
-        <span className={locked ? "hint text-text" : "hint"}>{lockReason ?? HINTS[kind]}</span>
       </div>
       {children}
     </section>

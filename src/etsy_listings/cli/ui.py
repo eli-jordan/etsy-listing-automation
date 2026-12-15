@@ -60,6 +60,10 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
         help="Address to listen on: 0.0.0.0 lets a phone on the network open it.",
     ),
     *,
+    static: Annotated[
+        bool,
+        typer.Option("--static", help="Serve the built UI without hot reload."),
+    ] = False,
     reset: Annotated[
         bool,
         typer.Option(
@@ -108,7 +112,11 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     typer.echo(f"Test app:            http://localhost:{port}/orders")
     try:
         serve_simulator(
-            Workspace.discover(root_override=prepared.root), port=port, host=host, push=push
+            Workspace.discover(root_override=prepared.root),
+            port=port,
+            host=host,
+            push=push,
+            static=static,
         )
     except UserFacingError as exc:
         typer.echo(str(exc), err=True)
