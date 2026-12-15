@@ -50,7 +50,20 @@ export interface Drawn extends Point {
 const MIN_WRAP = 40;
 export const wrapWidth = (width: number) => Math.max(MIN_WRAP, width);
 
+/** Turning leaves rounding errors in a layer's scale. */
+const differ = (a: number, b: number) => Math.abs(a - b) > 1e-6 * Math.abs(b);
+
+function resized(el: Resolved, drawn: Drawn): boolean {
+  if (el.type === "group") return differ(drawn.scaleX, el.scale);
+  return (
+    differ(drawn.scaleX, numberOf(el, "scaleX", 1)) ||
+    differ(drawn.scaleY, numberOf(el, "scaleY", 1)) ||
+    (el.type === "text" && !isCurved(el) && differ(drawn.width, numberOf(el, "width")))
+  );
+}
+
 function sizeOf(el: Resolved, drawn: Drawn): Partial<Layer> {
+  if (!resized(el, drawn)) return {};
   if (el.type === "group") return { scale: Math.round(drawn.scaleX * 1000) / 1000 };
   const wider = drawn.scaleX / numberOf(el, "scaleX", 1);
   const taller = drawn.scaleY / numberOf(el, "scaleY", 1);

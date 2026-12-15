@@ -89,8 +89,8 @@ const still = (el: Element): Drawn => ({
 
 describe("what a finished gesture changes", () => {
   it.each<[string, Element, Partial<Drawn>, Partial<Layer>]>([
-    ["a move", shape, { x: 130.5, y: 180 }, { x: 130.5, y: 180, width: 200, height: 100 }],
-    ["a turn", shape, { rotation: 45 }, { rotation: 45, width: 200, height: 100 }],
+    ["a move", shape, { x: 130.5, y: 180 }, { x: 130.5, y: 180 }],
+    ["a turn", shape, { rotation: 45 }, { rotation: 45 }],
     ["a resize by a corner", shape, { scaleX: 1.5, scaleY: 1.5 }, { width: 300, height: 150 }],
     ["a resize by a side", shape, { scaleX: 1.5 }, { width: 300, height: 100 }],
     ["a resize by the top", image, { scaleY: 0.5 }, { width: 700, height: 350 }],
@@ -108,7 +108,7 @@ describe("what a finished gesture changes", () => {
       { scaleX: 1, scaleY: 3 },
       { width: 400, height: 150 },
     ],
-    ["a text's move", text, { x: 130 }, { x: 130, width: 300, fontSize: 48 }],
+    ["a text's move", text, { x: 130 }, { x: 130 }],
     ["a text's resize", text, { scaleX: 1.5, scaleY: 1.5 }, { width: 450, fontSize: 72 }],
     ["a text's new wrap width", text, { width: 180 }, { width: 180, fontSize: 48 }],
     [
@@ -117,14 +117,17 @@ describe("what a finished gesture changes", () => {
       { scaleX: 0.01, scaleY: 0.01 },
       { width: 40, fontSize: 6 },
     ],
-    // Konva measures a curved text's path, not the layer's width.
-    ["a curved text's move", curved, { x: 130, width: 0 }, { x: 130, width: 300, fontSize: 48 }],
+    ["a thin layer's move", { ...shape, height: 4 }, { x: 130 }, { x: 130 }],
+    ["a small text's move", { ...text, width: 30, fontSize: 4 }, { x: 130 }, { x: 130 }],
     [
-      "a curved text's turn",
-      curved,
-      { rotation: 90, width: 116 },
-      { rotation: 90, width: 300, fontSize: 48 },
+      "a turn, with the rounding it leaves",
+      { ...shape, width: 466.67 },
+      { rotation: 45, scaleX: 0.9999999999, scaleY: 1.0000000001 },
+      { rotation: 45 },
     ],
+    // Konva measures a curved text's path, not the layer's width.
+    ["a curved text's move", curved, { x: 130, width: 0 }, { x: 130 }],
+    ["a curved text's turn", curved, { rotation: 90, width: 116 }, { rotation: 90 }],
     [
       "a curved text's resize",
       curved,
@@ -142,6 +145,11 @@ describe("what a finished gesture changes", () => {
   it("gives a copy one scale, never a size", () => {
     const drawn = { ...AT, rotation: 15, scaleX: 0.75049, scaleY: 0.75049, width: 0 };
     expect(changesOf(copy, group, drawn)).toEqual({ ...AT, rotation: 15, scale: 0.75 });
+  });
+
+  it("leaves a copy's scale alone when it only moved", () => {
+    const drawn = { x: 130, y: 200, rotation: 15, scaleX: 0.5, scaleY: 0.5, width: 0 };
+    expect(changesOf(copy, group, drawn)).toEqual({ x: 130, y: 200, rotation: 15 });
   });
 
   it.each<[string, Element, string[]]>([
