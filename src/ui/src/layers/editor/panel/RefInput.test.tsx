@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
-import { expect, it } from "vitest";
+import { useRef, useState } from "react";
+import { expect, it, vi } from "vitest";
+import { useModal } from "../../../hooks/useModal";
 import type { Context, Value } from "../../core/types";
 import { Pictures } from "./pictures";
 import { RefInput } from "./RefInput";
@@ -83,5 +84,51 @@ it("says a text shows nothing when its reference has no value", () => {
   render(<Input initial="{listing.field.gone}" />);
   expect(screen.getByText("nothing").parentElement).toHaveTextContent(
     "Shows nothing on this image",
+  );
+});
+
+function Dialog({ onEscape }: { onEscape: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useModal(box, onEscape);
+  return (
+    <div ref={box}>
+      <Input />
+    </div>
+  );
+}
+
+it.each(["typed", "added by its button"])(
+  "Escape closes the list and takes back a brace %s, not the dialog",
+  async (how) => {
+    const user = userEvent.setup();
+    const closeDialog = vi.fn();
+    render(<Dialog onEscape={closeDialog} />);
+    const input = screen.getByRole("textbox", { name: "Content" });
+    if (how === "typed") {
+      await user.click(input);
+      window.getSelection()?.collapse(input.firstChild, 3);
+      await user.keyboard("{{");
+    } else await user.click(screen.getByRole("button", { name: "Use a reference for Content" }));
+    await user.keyboard("ti");
+    expect(screen.getByRole("listbox")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByLabelText("Stored content").textContent).toBe("Hi ti");
+    expect(input).toHaveFocus();
+    expect(closeDialog).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(closeDialog).toHaveBeenCalledOnce();
+  },
+);
+
+it("still picks with Tab while the list is open in a dialog", async () => {
+  const user = userEvent.setup();
+  render(<Dialog onEscape={() => {}} />);
+  await user.click(screen.getByRole("button", { name: "Use a reference for Content" }));
+  await user.keyboard("pet{Tab}");
+  expect(screen.getByLabelText("Stored content").textContent).toBe(
+    "Hi {listing.sample.answer.name}",
   );
 });

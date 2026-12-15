@@ -229,8 +229,13 @@ def test_pickers_open_as_sheets_that_fit_a_narrow_phone(phone_page, workspace_ro
     pictures = page.get_by_role("dialog", name="Choose picture")
     pictures.locator(".editor-stickers button").first.wait_for()
     _fits(page, pictures)
-    # Back closes the picker alone.
+    # Back closes the picker alone, and so does Escape.
     page.go_back()
+    pictures.wait_for(state="hidden")
+    assert sheet.is_visible()
+    sheet.get_by_role("button", name="Icon: ").tap()
+    pictures.wait_for(state="visible")
+    page.keyboard.press("Escape")
     pictures.wait_for(state="hidden")
     assert sheet.is_visible()
 

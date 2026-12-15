@@ -6,6 +6,7 @@ import { envFor, evaluate, markOf, parse, refsIn } from "../../core/refs";
 import type { BoundVariable, Value, Where } from "../../core/types";
 import { Pictures } from "./pictures";
 import { usePicker } from "./usePicker";
+import { useModal } from "../../../hooks/useModal";
 import { ReferenceIssues, ReferenceTip } from "./ReferenceValue";
 import {
   caret,
@@ -96,6 +97,16 @@ export function RefInput({
     }
     setMenu(null);
   };
+  const giveUp = () => {
+    const brace = menu?.range;
+    inserted.current = null;
+    if (brace?.startContainer instanceof Text) {
+      brace.startContainer.deleteData(brace.startOffset, 1);
+      emit();
+    }
+    setMenu(null);
+  };
+  useModal(null, giveUp, menu !== null);
   const input = () => {
     const at = root.current && textAtCaret(root.current);
     const parts = at && parse(plainText(at.before));
@@ -152,9 +163,6 @@ export function RefInput({
             } else if (choice && ["Enter", "Tab"].includes(event.key)) {
               event.preventDefault();
               pick(choice.path);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              close();
             } else if (
               event.key === "Backspace" &&
               root.current &&
