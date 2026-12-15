@@ -172,7 +172,7 @@ def test_an_image_follows_its_component_and_keeps_its_look_when_it_is_deleted(
     card.get_by_text("1 variable · Used on 1 image").wait_for()
     card.get_by_role("link", name="Edit", exact=True).click()
     editor = _ready(page, "Component editor")
-    editor.get_by_role("button", name="Your text{var.greeting}").click()
+    editor.get_by_role("button", name="Your textGreeting", exact=True).click()
     content = editor.get_by_role("textbox", name="Content", exact=True)
     content.fill("Meet {var.greeting}")
     editor.get_by_role("button", name="Close", exact=True).click()

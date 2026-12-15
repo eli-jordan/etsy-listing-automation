@@ -455,6 +455,29 @@ Exit when:
 - screenshots match screens 07–09;
 - shared gates pass.
 
+PR 7 details, 2026-12-15: both editors share `EditorDialog`, the conflict notice, the keyboard and
+the named-value card; a listing field and a component variable are edited by the same control. The
+component editor is the image editor's store, canvas and panel with a component as the document and
+no photo behind it.
+
+Renaming, re-kinding or removing a variable changes the component first, then follows it through
+each image's copies one file at a time, from a fresh read, so an edit made on an image meanwhile is
+kept. Like a field rename this is a run of writes, not a transaction: between the two, a copy shows
+the variable's default. A failed image leaves the save unfinished and Retry completes it. A copy's
+own value for a removed or re-kinded variable is dropped, and undo restores it while the editor stays
+open. Use theirs on a conflict loads the component as it is on disk.
+
+Closing saves first. When that save fails or conflicts the first close is held so the reason can be
+read; a second close leaves without saving. **Edit component** on an image likewise stays put while
+the image has a conflict or a failed save.
+
+**Preview on** is one button over a listing select and that listing's mockup images. The choice is
+remembered in the browser and never written to the component. The library's thumbnails use it too.
+
+Deviations from screens 07–09: the canvas keeps the image editor's `#ebe9e4` rather than the
+prototype's cooler component grey (P5); the sidebar has no "New" tag; cards take the app's current
+corner radius. Delete, and everything else here, uses the PR 3a routes unchanged.
+
 ### PR 8 — Phone value edits
 
 Spec: *Where it lives* (phone). Interactions: *Phone*.

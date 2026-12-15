@@ -2341,6 +2341,16 @@ visible even when they leave references missing. It does not roll those writes b
 Removing a used field leaves its references to surface a missing-value issue. Context refreshes keep
 the previous answer visible until the next arrives, preserving selection and history across saves.
 
+The component editor is the same `LayerEditor` with a component as its document
+(`pages/components/`). A variable's identity can change under images that use it, so each save
+writes the component, then brings every image's copies along: `componentCopies` compares the
+variables last followed with those just saved and rewrites each using image from a fresh read through
+`ops.followVariables`, retrying a file that changed in between. The component is written first so a
+refused save touches no image. Copies' values are never in the component's undo history; undo
+follows the variables back the same way. Deleting sends every using image's detached layers with
+the delete, and the server refuses the whole request if any of them changed.
+The Preview on choice supplies only the context references resolve against.
+
 Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads
