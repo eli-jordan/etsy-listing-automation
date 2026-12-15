@@ -289,16 +289,18 @@ write whose entry omits the key keeps the stored value, matched by entry id. Aft
 2. Seed `graphic-components/` with the seed components that aren't there.
 3. `custom-metal-guitar-pet` only: replace each hand-made entry with a mockup entry and a layer file
    holding one Polaroid copy, placed to match the hand-made image (card bottom-right or top-right, about
-   70 px from the edges at 2048 px, tilted −6° / 5°, caption "your photo"):
+   70 px from the edges at 2048 px, turned as in the table, caption "your photo"). Degrees are Konva's, so positive is clockwise:
 
-   | Replaces | Template | Colour | Sample | Corner |
-   |---|---|---|---|---|
-   | `./gallery/tank-mustard-with-photo.png` | `cc1717-woman-with-oversize-fit` (check) | mustard | s2, v2 | bottom-right |
-   | `./gallery/taco-ivory-with-photo.png` | `cc1717-man-with-tattoos-standing` (check) | ivory | s5, v2 | top-right |
-   | `./gallery/salem-butter-with-photo.png` | `cc1717-hanging-on-fence` (check) | butter | s4, v2 | bottom-right |
+   | Replaces | Template | Colour | Sample | Corner | Tilt |
+   |---|---|---|---|---|---|
+   | `./gallery/tank-mustard-with-photo.png` | `cc1717-woman-with-oversize-fit` | mustard | s2, v2 | bottom-right | +6° |
+   | `./gallery/taco-ivory-with-photo.png` | `cc1717-man-with-tattoos-standing` | ivory | s5, v2 | top-right | −5° |
+   | `./gallery/salem-butter-with-photo.png` | `cc1717-hanging-on-fence` | butter | s4, v2 | bottom-right | +5° |
 
-   The templates are read off the pictures: confirm each by rendering the new entry and comparing it
-   with the hand-made file at normal size. The script's `REPLACEMENTS` table holds these values and each
+   Confirmed on 2026-12-15 by migrating a copy of the real listing, rendering each new entry and
+   comparing it with the hand-made file: the templates, colours, corners, sizes, margins and photos
+   match. The artwork differs, because the samples' v2 proofs were made again after the hand-made
+   pictures; the new images show the current proofs. The script's `REPLACEMENTS` table holds these values and each
    card's margins, tilt and scale. The new entries keep the old ones' gallery positions; the old files
    stay in `./gallery/`, unreferenced. Their Etsy images are replaced on the next deploy.
 

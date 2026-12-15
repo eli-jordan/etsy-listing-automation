@@ -186,7 +186,7 @@ the workspaces are migrated.
 
 1. **The stack merges.**
 2. **Deploy**, with the seller's OK: stop the service, back up, run the script on the live and sim
-   workspaces, run `etsy-listings setup` (installs the renderer), restart (*Guide for the seller*,
+   workspaces, install the layer renderer, restart (*Guide for the seller*,
    below). The script:
    1. gives every mockup entry an id, and renames each lockfile's Etsy image refs from
       `template:colour` to that id, so nothing is re-uploaded;
@@ -242,9 +242,16 @@ nothing on Etsy has changed.
    ```
 
    Every line starts with `[dry run]` and nothing is written. Each listing with mockups says
-   `adding gallery ids`, graphic components says `adding name-tag, polaroid, …`, and the last three
-   lines say images 1, 7 and 8 of `custom-metal-guitar-pet` become mockups with a Polaroid. A line
-   saying `left alone` gives the reason, and that image will stay as it is.
+   `adding gallery ids`, graphic components says `adding name-tag, polaroid, …`. The last three
+   lines are the hand-made pictures of `custom-metal-guitar-pet`, each with the image number it has in
+   the gallery today and the mockup it becomes:
+
+   - the mustard shirt, `tank-mustard-with-photo.png`;
+   - the ivory shirt, `taco-ivory-with-photo.png`;
+   - the butter shirt, `salem-butter-with-photo.png`.
+
+   Note the three image numbers for steps 7 and 8. A line saying `left alone` gives the reason, and that
+   image will stay as it is.
 
 5. **Run the migration.**
 
@@ -258,13 +265,13 @@ nothing on Etsy has changed.
 6. **Install the layer renderer.**
 
    ```powershell
-   uv run etsy-listings setup --root $workspace
+   uv run python scripts\install_layer_renderer.py $env:USERPROFILE
    ```
 
-   Wait for `layer renderer: Node … and the renderer packages are installed`, then press Ctrl+C at the
-   first question. The questions are for a new workspace, and answering them all would write
-   `shop.yaml` again. If it says `warning: the layer renderer could not be installed`, run it again;
-   images with layers can't be deployed without it.
+   It downloads for a minute or so, asks nothing, and ends by printing your user folder,
+   `C:\Users\Admin`. The renderer is then in `.etsy-listings\` there, where the app looks for it. If it
+   ends with `Could not install the layer renderer: …` instead, run it again; images with layers can't
+   be deployed without it. *Undo:* none needed, since the old version ignores it.
 
 7. **Start the app and review the three images.**
 
@@ -273,14 +280,16 @@ nothing on Etsy has changed.
    ```
 
    It prints `etsy-listings-server is back up on port 8000`. Open `custom-metal-guitar-pet`, **Images**,
-   and look at images 1, 7 and 8: each shows its shirt, with the pet's photo on a tilted card
-   captioned "your photo". **Edit** on a tile moves or changes the card. *Undo for one image:* in
+   and look at the mustard, ivory and butter images at the numbers from step 4: each shows its shirt, with
+   the pet's photo on a tilted card captioned "your photo". The drawings of Tank, Taco and Salem on the
+   shirts are not the ones in the old pictures. That is intended: their proofs were made again since,
+   and the new images show the current ones. **Edit** on a tile moves or changes the card. *Undo for one image:* in
    `listings\custom-metal-guitar-pet\listing.yaml`, replace that image's whole entry under `media:`
    with its old line, for example `- ./gallery/tank-mustard-with-photo.png`. The old pictures are
    still in `gallery\`.
 
 8. **Deploy `custom-metal-guitar-pet`.** Press **Deploy changes** and read the review. It shows three new
-   images in places 1, 7 and 8, and the three old ones removed. Apply it. Other listings show no image
+   images, at the numbers from step 4, and the three old ones removed. Apply it. Other listings show no image
    changes from the migration. To undo one image after deploying, use step 7's undo and deploy again.
 
 The simulator's workspace is a copy. Stop the simulator and run steps 4 and 5 with `$workspace` set to

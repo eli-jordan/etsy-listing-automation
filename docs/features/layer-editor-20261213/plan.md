@@ -23,7 +23,7 @@ comparison are in [`screens/`](screens/). The prototype never merges into `main`
 | P5 | Code ported from the prototype becomes TypeScript under the app's lint, types, accessibility and behavioral primitives (interactions.md, *What to copy*). User amendment 2026-12-14: preserve the prototype editor chrome's palette, Inter typography, spacing and corner treatment. Keep the Organic shell and title/Sample bar; never port prototype shell code or persistence. This supersedes the earlier permission to restyle editor chrome to the app. |
 | P6 | Tests that need Node and the renderer are marked `layers_node`. CI installs the pinned Node and the renderer packages once per run (cache them). Locally they run when installed and skip otherwise. Everything else uses a fake worker that replays recorded answers. |
 | P7 | Missing values (warnings) and errors from references both block deploy (spec, *References*). |
-| P8 | The seller runs the migration script on the live workspace after the stack merges, then `etsy-listings setup`. No agent runs it on the live workspace. A follow-up PR deletes the script (ADR-0073). |
+| P8 | The seller runs the migration script on the live workspace after the stack merges, then installs the layer renderer (spec, *Guide for the seller*). No agent runs it on the live workspace. A follow-up PR deletes the script (ADR-0073). |
 | P9 | The stack base is a branch from `main` holding only this feature's docs (`feat/layer-editor-0-docs`). |
 
 ## Delivery sequence
@@ -548,22 +548,30 @@ PR 9 details, 2026-12-15:
   proof, the sample's photo and the Polaroid first, writes the layer file, then the listing
   (validated), and removes the layer file if the listing can't be written. A run killed between the
   two leaves an unused layer file that the next run recognises and finishes with.
-- The overlays design that this feature replaced measured the third card's tilt at about −5°; the script
-  uses the technical design's −6°. The orchestrator's comparison settles it.
-- The guide builds the app before `setup`, because `setup` installs the built renderer and the service
-  builds only as it starts. It stops `setup` at its first question, since the renderer is installed
-  by then and the rest rewrites `shop.yaml`.
+- **Tilts** are clockwise degrees, as Konva turns: +6, −5 and +5, measured off the hand-made pictures. The
+  technical design first gave them counter-clockwise.
+- **The guide installs the renderer with `scripts/install_layer_renderer.py`, not `setup`,** whose
+  questions rewrite `shop.yaml`. Both call `LayerRuntime.install()`. Given the seller's user folder, it
+  writes the `.etsy-listings` folder that `LayerRuntime()` reads through `Path.home()`, and the service
+  runs as the seller (`install_server_service.ps1`). The app is built first, because the installer
+  copies the built renderer and the service builds only as it starts.
+
+Choices to review:
+
+- Should `etsy-listings setup` also add the seed components to a new workspace? Today only the migration
+  script does, and it is deleted after use, so a workspace created later starts with an empty library,
+  while the spec says the library ships with them.
 
 Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.
 
 Scope: steps 2 and 3 of `scripts/migrate_layer_editor.py`; a short guide section for the seller in the
 spec's *Migration and rollout* (commands, in order: stop the app, back up, run with `--dry-run`, run,
-`etsy-listings setup`, start, review the three images, deploy).
+installing the layer renderer, start, review the three images, deploy).
 
 Exit when:
 
 - the script is tested on a fixture shaped like `custom-metal-guitar-pet` (three `./gallery/*.png`
-  entries at positions 1, 7 and 8): it writes three mockup entries with Polaroid layer files in the
+  entries, found by file name, at positions 1, 5 and 6): it writes three mockup entries with Polaroid layer files in the
   same positions and leaves the PNGs on disk; a second run changes nothing;
 - the seeds are written only where missing;
 - the orchestrator (not a delegate) checks the three template names: copy the live workspace's
