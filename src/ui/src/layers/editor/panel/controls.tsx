@@ -147,18 +147,18 @@ export function NumberField({
 export function Slider({
   label,
   value,
-  min = 0,
-  max = 100,
-  step = 1,
+  min,
+  max,
+  step,
   unit,
   onChange,
 }: {
   label: string;
   value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  unit?: string;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
   onChange: (value: number) => void;
 }) {
   return (
@@ -173,12 +173,7 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <NumberField
-        label={`${label} value`}
-        value={value}
-        {...(unit ? { unit } : {})}
-        onChange={onChange}
-      />
+      <NumberField label={`${label} value`} value={value} unit={unit} onChange={onChange} />
     </span>
   );
 }

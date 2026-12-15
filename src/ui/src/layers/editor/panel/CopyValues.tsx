@@ -1,5 +1,6 @@
 import { use } from "react";
 import { Chip } from "../../../components/ui/Chip";
+import { TYPED } from "../../core/model";
 import { isRef, refsIn } from "../../core/refs";
 import { variableValue } from "../../core/resolve";
 import type { Component, Context, Copy } from "../../core/types";
@@ -43,7 +44,7 @@ export function CopyValues({
               previewWhere={result.own ? "instance" : "default"}
               onChange={(next) =>
                 editor.setValue(copy.id, variable.name, next, {
-                  ...(["text", "number", "image", "font"].includes(variable.kind) || isRef(value)
+                  ...(TYPED.includes(variable.kind) || isRef(value)
                     ? { merge: `${copy.id}.${variable.name}` }
                     : {}),
                 })

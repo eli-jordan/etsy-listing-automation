@@ -3,14 +3,14 @@ export interface Attribute {
   key: string;
   label: string;
   kind: Kind;
-  control: string;
   default: Value;
-  section?: string;
+  section: string;
   factor?: number;
   unit?: string;
   min?: number;
   max?: number;
   step?: number;
+  /** A number with a `max` gets a slider; a value with `options`, a choice between them. */
   options?: { value: string | number; label: string }[];
   when?: (el: Element) => boolean;
 }
@@ -44,225 +44,96 @@ export const SHAPES = [
   { value: "star", label: "Star" },
 ];
 
-const n = (key: string, label: string, extra: Partial<Attribute> = {}): Attribute => ({
-  key,
-  label,
-  kind: "number",
-  control: "slider",
-  default: 0,
-  ...extra,
-});
+const attr = (
+  section: string,
+  kind: Kind,
+  key: string,
+  label: string,
+  fallback: Value,
+  extra: Partial<Attribute> = {},
+): Attribute => ({ key, label, kind, section, default: fallback, ...extra });
+const PERCENT = { min: 0, max: 100, factor: 100, unit: "%" };
 const LAYOUT = (size: Attribute[]): Attribute[] => [
-  n("x", "X", { control: "number", section: "Layout", unit: "px" }),
-  n("y", "Y", { control: "number", section: "Layout", unit: "px" }),
+  attr("Layout", "number", "x", "X", 0, { unit: "px" }),
+  attr("Layout", "number", "y", "Y", 0, { unit: "px" }),
   ...size,
-  n("rotation", "Rotation", { section: "Layout", min: -180, max: 180, unit: "°" }),
-  n("scaleX", "Scale ↔", {
-    control: "number",
-    section: "Layout",
-    factor: 100,
-    unit: "%",
-    default: 1,
-  }),
-  n("scaleY", "Scale ↕", {
-    control: "number",
-    section: "Layout",
-    factor: 100,
-    unit: "%",
-    default: 1,
-  }),
+  attr("Layout", "number", "rotation", "Rotation", 0, { min: -180, max: 180, unit: "°" }),
+  attr("Layout", "number", "scaleX", "Scale ↔", 1, { factor: 100, unit: "%" }),
+  attr("Layout", "number", "scaleY", "Scale ↕", 1, { factor: 100, unit: "%" }),
 ];
 const BOX: Attribute[] = [
-  n("width", "Width", { control: "number", section: "Layout", unit: "px", default: 100 }),
-  n("height", "Height", { control: "number", section: "Layout", unit: "px", default: 100 }),
+  attr("Layout", "number", "width", "Width", 100, { unit: "px" }),
+  attr("Layout", "number", "height", "Height", 100, { unit: "px" }),
 ];
 const EFFECTS: Attribute[] = [
-  n("opacity", "Opacity", {
-    section: "Effects",
-    min: 0,
-    max: 100,
-    factor: 100,
-    unit: "%",
-    default: 1,
-  }),
-  n("shadow", "Shadow", { section: "Effects", min: 0, max: 100, factor: 100, unit: "%" }),
-  {
-    key: "visible",
-    label: "Visible",
-    kind: "visible",
-    control: "toggle",
-    section: "Effects",
-    default: true,
-  },
+  attr("Effects", "number", "opacity", "Opacity", 1, PERCENT),
+  attr("Effects", "number", "shadow", "Shadow", 0, PERCENT),
+  attr("Effects", "visible", "visible", "Visible", true),
 ];
-const isRect = (el: Element) => el.shape === "rect";
+const COVERS = { ...PERCENT, when: (el: Element) => (el.fit ?? "cover") === "cover" };
 
 export const ATTRS: Record<ElementType, Attribute[]> = {
   text: [
-    {
-      key: "text",
-      label: "Content",
-      kind: "text",
-      control: "template",
-      section: "Text",
-      default: "",
-    },
-    {
-      key: "fontFamily",
-      label: "Font",
-      kind: "font",
-      control: "font",
-      section: "Text",
-      default: "Montserrat",
-    },
-    {
-      key: "fontWeight",
-      label: "Weight",
-      kind: "number",
-      control: "segmented",
-      section: "Text",
-      default: 400,
+    attr("Text", "text", "text", "Content", ""),
+    attr("Text", "font", "fontFamily", "Font", "Montserrat"),
+    attr("Text", "number", "fontWeight", "Weight", 400, {
       options: [
         { value: 400, label: "Regular" },
         { value: 700, label: "Bold" },
       ],
-    },
-    n("fontSize", "Size", { control: "number", section: "Text", unit: "px", default: 100, min: 1 }),
-    {
-      key: "fill",
-      label: "Colour",
-      kind: "colour",
-      control: "colour",
-      section: "Text",
-      default: "#1f1d1a",
-    },
-    {
-      key: "align",
-      label: "Align",
-      kind: "text",
-      control: "segmented",
-      section: "Text",
-      default: "center",
+    }),
+    attr("Text", "number", "fontSize", "Size", 100, { unit: "px", min: 1 }),
+    attr("Text", "colour", "fill", "Colour", "#1f1d1a"),
+    attr("Text", "text", "align", "Align", "center", {
       options: [
         { value: "left", label: "Left" },
         { value: "center", label: "Centre" },
         { value: "right", label: "Right" },
       ],
-    },
-    n("arc", "Curve", { section: "Style", min: -300, max: 300, step: 5, unit: "°" }),
-    n("letterSpacing", "Spacing", { section: "Style", min: -10, max: 40, step: 0.5 }),
-    n("lineHeight", "Line height", {
-      section: "Style",
-      min: 0.7,
-      max: 2.2,
-      step: 0.05,
-      default: 1.15,
     }),
-    n("outline", "Outline", { section: "Style", min: 0, max: 100, factor: 100, unit: "%" }),
-    {
-      key: "outlineColour",
-      label: "Outline colour",
-      kind: "colour",
-      control: "colour",
-      section: "Style",
-      default: "#ffffff",
+    attr("Style", "number", "arc", "Curve", 0, { min: -300, max: 300, step: 5, unit: "°" }),
+    attr("Style", "number", "letterSpacing", "Spacing", 0, { min: -10, max: 40, step: 0.5 }),
+    attr("Style", "number", "lineHeight", "Line height", 1.15, { min: 0.7, max: 2.2, step: 0.05 }),
+    attr("Style", "number", "outline", "Outline", 0, PERCENT),
+    attr("Style", "colour", "outlineColour", "Outline colour", "#ffffff", {
       when: (el) => Number(el.outline ?? 0) > 0,
-    },
-    ...LAYOUT([
-      n("width", "Wrap width", { control: "number", section: "Layout", unit: "px", default: 900 }),
-    ]),
+    }),
+    ...LAYOUT([attr("Layout", "number", "width", "Wrap width", 900, { unit: "px" })]),
     ...EFFECTS,
   ],
   image: [
-    {
-      key: "src",
-      label: "Picture",
-      kind: "image",
-      control: "image",
-      section: "Picture",
-      default: null,
-    },
-    {
-      key: "fit",
-      label: "Fit",
-      kind: "text",
-      control: "segmented",
-      section: "Framing",
-      default: "cover",
+    attr("Picture", "image", "src", "Picture", null),
+    attr("Framing", "text", "fit", "Fit", "cover", {
       options: [
         { value: "cover", label: "Fill" },
         { value: "contain", label: "Whole" },
       ],
-    },
-    n("focusX", "Focus ↔", {
-      section: "Framing",
-      min: 0,
-      max: 100,
-      factor: 100,
-      unit: "%",
-      default: 0.5,
-      when: (el) => (el.fit ?? "cover") === "cover",
     }),
-    n("focusY", "Focus ↕", {
-      section: "Framing",
-      min: 0,
-      max: 100,
-      factor: 100,
-      unit: "%",
-      default: 0.5,
-      when: (el) => (el.fit ?? "cover") === "cover",
-    }),
-    n("cornerRadius", "Corners", { section: "Framing", min: 0, max: 400 }),
+    attr("Framing", "number", "focusX", "Focus ↔", 0.5, COVERS),
+    attr("Framing", "number", "focusY", "Focus ↕", 0.5, COVERS),
+    attr("Framing", "number", "cornerRadius", "Corners", 0, { min: 0, max: 400 }),
     ...LAYOUT(BOX),
     ...EFFECTS,
   ],
   shape: [
-    {
-      key: "shape",
-      label: "Kind",
-      kind: "text",
-      control: "shape",
-      section: "Shape",
-      default: "rect",
-      options: SHAPES,
-    },
-    {
-      key: "fill",
-      label: "Fill",
-      kind: "colour",
-      control: "colour",
-      section: "Shape",
-      default: "#f4c542",
-      when: (el) => el.shape !== "line",
-    },
-    {
-      key: "stroke",
-      label: "Stroke",
-      kind: "colour",
-      control: "colour",
-      section: "Shape",
-      default: "#ffffff",
-    },
-    n("strokeWidth", "Stroke width", { section: "Shape", min: 0, max: 60 }),
-    n("cornerRadius", "Corners", { section: "Shape", min: 0, max: 400, when: isRect }),
+    attr("Shape", "text", "shape", "Kind", "rect", { options: SHAPES }),
+    attr("Shape", "colour", "fill", "Fill", "#f4c542", { when: (el) => el.shape !== "line" }),
+    attr("Shape", "colour", "stroke", "Stroke", "#ffffff"),
+    attr("Shape", "number", "strokeWidth", "Stroke width", 0, { min: 0, max: 60 }),
+    attr("Shape", "number", "cornerRadius", "Corners", 0, {
+      min: 0,
+      max: 400,
+      when: (el) => el.shape === "rect",
+    }),
     ...LAYOUT(BOX),
     ...EFFECTS,
   ],
-  art: [
-    {
-      key: "src",
-      label: "Sticker",
-      kind: "image",
-      control: "sticker",
-      section: "Sticker",
-      default: null,
-    },
-    ...LAYOUT(BOX),
-    ...EFFECTS,
-  ],
+  art: [attr("Sticker", "image", "src", "Sticker", null), ...LAYOUT(BOX), ...EFFECTS],
 };
 
 export const attrsOf = (type: ElementType) => ATTRS[type];
+/** Kinds typed or searched for, so edits to one in a row are one undo step. */
+export const TYPED: Kind[] = ["text", "number", "image", "font"];
 export const numberOf = (el: Element, key: string, fallback = 0) =>
   typeof el[key] === "number" ? el[key] : fallback;
 type Point = { x: number; y: number };
