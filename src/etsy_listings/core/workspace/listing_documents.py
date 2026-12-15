@@ -107,13 +107,17 @@ class ListingDocuments:
         return not self._workspace.listing_dir(name).exists()
 
     def read(self, name: str) -> Document:
+        return self.read_source(name)[0]
+
+    def read_source(self, name: str) -> tuple[Document, bytes]:
+        """The document and the bytes it was parsed from."""
         path = self._workspace.listing_file(name)
         try:
-            text = read_bytes_retrying(path).decode("utf-8")
+            source = read_bytes_retrying(path)
         except FileNotFoundError:
             raise ListingMissingError(name) from None
-        raw = yaml.safe_load(text)
-        return raw if isinstance(raw, dict) else {}
+        raw = yaml.safe_load(source.decode("utf-8"))
+        return (raw if isinstance(raw, dict) else {}), source
 
     def edit(
         self,

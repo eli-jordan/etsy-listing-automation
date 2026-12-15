@@ -9,6 +9,7 @@ editor, the render stage hands them to the Node renderer as paths.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -56,30 +57,45 @@ class _Assets:
 
 
 @dataclass(frozen=True)
-class _Reading:
-    """One entry of one listing, being read."""
-
+class SavedListing:
     workspace: Workspace
-    listing: str
+    name: str
     raw: Document
+    """``listing.yaml`` as written, which ``{listing.raw.…}`` references read."""
     config: Listing
-    entry: TemplateMediaEntry
-    assets: _Assets
 
     def file(self, ref: str) -> Path | None:
         try:
             path = self.workspace.resolve_ref(
-                ref, listing_dir=self.workspace.listing_dir(self.listing)
+                ref, listing_dir=self.workspace.listing_dir(self.name)
             )
         except InvalidRefError:
             return None
         return path if path.is_file() else None
 
+    @cached_property
     def tones(self) -> dict[str, Tone]:
         try:
             return dict(self.workspace.load_garment_profile(self.config.garment_profile).colors)
         except (ConfigLoadError, OSError, ValueError):
             return {}
+
+
+@dataclass(frozen=True)
+class _Reading:
+    """One entry of one listing, being read."""
+
+    saved: SavedListing
+    entry: TemplateMediaEntry
+    assets: _Assets
+
+
+def find_entry(listing: str, config: Listing, entry_id: str) -> tuple[int, TemplateMediaEntry]:
+    """The entry and its gallery position, counted from 1."""
+    for position, entry in enumerate(config.media, start=1):
+        if isinstance(entry, TemplateMediaEntry) and entry.id == entry_id:
+            return position, entry
+    raise EntryMissingError(listing, entry_id)
 
 
 def layer_context(
@@ -88,17 +104,19 @@ def layer_context(
     documents = ListingDocuments(workspace)
     raw = documents.read(listing)
     config = documents.validated(raw)
-    entry = next(
-        (e for e in config.media if isinstance(e, TemplateMediaEntry) and e.id == entry_id), None
-    )
-    if entry is None:
-        raise EntryMissingError(listing, entry_id)
-    reading = _Reading(workspace, listing, raw, config, entry, _Assets(workspace))
+    _, entry = find_entry(listing, config, entry_id)
+    return entry_context(SavedListing(workspace, listing, raw, config), entry, colour_hex)
+
+
+def entry_context(
+    saved: SavedListing, entry: TemplateMediaEntry, colour_hex: ColourHex | None
+) -> LayerContext:
+    reading = _Reading(saved, entry, _Assets(saved.workspace))
     return LayerContext(
         context={
             "listing": _listing(reading),
             "image": _image(reading, colour_hex),
-            "fields": [{"name": name, **f.model_dump()} for name, f in config.fields.items()],
+            "fields": [{"name": name, **f.model_dump()} for name, f in saved.config.fields.items()],
         },
         assets=reading.assets.found,
         proofs=frozenset(reading.assets.proofs),
@@ -106,18 +124,18 @@ def layer_context(
 
 
 def _listing(reading: _Reading) -> dict[str, Any]:
-    config = reading.config
+    config = reading.saved.config
     found: dict[str, Any] = {
-        "name": reading.listing,
+        "name": reading.saved.name,
         "title": config.etsy.title,
         "lead": config.etsy.description.lead,
         "section": config.etsy.section,
         "designs": {
             key: reading.assets.add(path)
             for key, ref in config.design.items()
-            if ref is not None and (path := reading.file(ref)) is not None
+            if ref is not None and (path := reading.saved.file(ref)) is not None
         },
-        "raw": reading.raw,
+        "raw": reading.saved.raw,
     }
     design = _design(reading)
     if design is not None:
@@ -128,7 +146,8 @@ def _listing(reading: _Reading) -> dict[str, Any]:
             for q in config.custom.questions
         ]
         found["samples"] = [
-            _sample(reading, sample) for sample in list_samples(reading.workspace, reading.listing)
+            _sample(reading, sample)
+            for sample in list_samples(reading.saved.workspace, reading.saved.name)
         ]
     return found
 
@@ -137,20 +156,20 @@ def _design(reading: _Reading) -> str | None:
     """What this mockup prints: the Python artwork resolver's pick for its colour, or on a custom
     listing the proof its sample prints (PR 2a: a supplied design wins over the core's own)."""
     entry = reading.entry
-    if reading.config.kind == "custom":
+    if reading.saved.config.kind == "custom":
         if entry.sample is None:
             return None
-        proof = proof_file(reading.workspace, reading.listing, entry.sample)
+        proof = proof_file(reading.saved.workspace, reading.saved.name, entry.sample)
         return reading.assets.add_proof(proof) if proof.is_file() else None
-    resolution = resolve(reading.config.design, entry.colour, reading.tones())
+    resolution = resolve(reading.saved.config.design, entry.colour, reading.saved.tones)
     if not isinstance(resolution, Resolved):
         return None
-    path = reading.file(resolution.ref)
+    path = reading.saved.file(resolution.ref)
     return None if path is None else reading.assets.add(path)
 
 
 def _sample(reading: _Reading, sample: Sample) -> dict[str, Any]:
-    folder = reading.workspace.listing_samples_dir(reading.listing) / sample.id
+    folder = reading.saved.workspace.listing_samples_dir(reading.saved.name) / sample.id
 
     def answer(value: str) -> str:
         photo = folder / value
@@ -176,9 +195,9 @@ def _image(reading: _Reading, colour_hex: ColourHex | None) -> dict[str, Any]:
         hex_colour = None if colour_hex is None else colour_hex(entry.template, entry.colour)
         if hex_colour is not None:
             image["colourHex"] = hex_colour
-        tone = reading.tones().get(entry.colour)
+        tone = reading.saved.tones.get(entry.colour)
         if tone is not None:
             image["tone"] = tone
-    if reading.config.kind == "custom" and entry.sample is not None:
+    if reading.saved.config.kind == "custom" and entry.sample is not None:
         image["sample"] = {"id": entry.sample.id, "proof": entry.sample.proof}
     return image
