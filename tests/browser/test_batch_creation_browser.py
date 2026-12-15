@@ -43,6 +43,9 @@ from tests.support.clients import FakeClients
 
 pytestmark = pytest.mark.browser
 
+# A created batch's own page, not its staging review.
+CREATED_BATCH = re.compile(r"/batches/(?!staging/|new$)[^/]+$")
+
 
 @pytest.fixture
 def app_options(workspace_root: Path) -> dict[str, Any]:
@@ -88,9 +91,9 @@ def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_ro
     page.get_by_text("Briefs are drafted automatically.", exact=False).wait_for()
     create.click()
 
-    page.locator("table.bc-table tbody tr").first.wait_for()
+    page.wait_for_url(CREATED_BATCH)
     rows = page.locator("table.bc-table tbody tr")
-    assert rows.count() == 3
+    expect(rows).to_have_count(3)
     names = ["night-hike-club", "cedar-trail", "summit-coffee"]
     for listing, seed in zip(names, DESIGNS.values(), strict=True):
         written = yaml.safe_load(
@@ -125,7 +128,7 @@ def test_a_batch_of_one_is_reviewed_grows_by_two_and_the_sidebar_opens_it(
         [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(4)}]
     )
     page.get_by_role("button", name="Create 1 listing").click()
-    page.wait_for_url(re.compile(r"/batches/(?!staging/|new$)[^/]+$"))
+    page.wait_for_url(CREATED_BATCH)
     batch_url = page.url
     counts = page.locator(".bc-counts")
     expect(counts).to_contain_text("1 drafted")
@@ -272,7 +275,7 @@ def test_drop_a_zip_with_folders_a_duplicate_and_a_text_file(page, workspace_roo
     )
 
     page.get_by_role("button", name="Create 3 listings").click()
-    page.locator("table.bc-table tbody tr").first.wait_for()
+    page.wait_for_url(CREATED_BATCH)
     listing = workspace_root / "listings" / "fjord-mornings-final" / "listing.yaml"
     written = yaml.safe_load(listing.read_text(encoding="utf-8"))
     assert written["design"] == {"default": "designs/fjord-mornings.png"}
