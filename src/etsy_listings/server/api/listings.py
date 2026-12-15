@@ -22,7 +22,7 @@ from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
-from etsy_listings.core.application.layer_previews import entry_has_layers, shrunk, with_layers
+from etsy_listings.core.application.layer_previews import drawable_layers, shrunk, with_layers
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -52,7 +52,6 @@ from etsy_listings.core.application.refusals import (
 from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
-    ScenePicture,
     layer_artwork,
     remembered_scene,
     remembered_scene_was_wrong,
@@ -459,8 +458,12 @@ def scene_preview(
     :func:`check_scene_preview` whether that was the right one.
     """
     layers = _scene_layers(target, template, query.colour, query.entry)
-    if query.layers and entry_has_layers(target.workspace, target.name, query.entry):
-        picture = _with_layers(target, template, layers, query)
+    drawn = drawable_layers(target.workspace, target.name, query.entry) if query.layers else None
+    if drawn is not None:
+        full = saved_scene(target.workspace, template, layers, size="full", images=PREVIEW_IMAGES)
+        picture = with_layers(drawn, full)
+        if query.scale != "full":
+            picture = shrunk(picture, EDITOR_MAX_EDGE)
     elif query.scale == "full":
         picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
     else:
@@ -468,17 +471,6 @@ def scene_preview(
             target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
         )
     return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
-
-
-def _with_layers(
-    target: Target, template: str, layers: SceneLayers, query: ScenePreviewQuery
-) -> ScenePicture:
-    """The entry's layers over its full-size scene, where their coordinates are; an editor
-    picture is shrunk from that."""
-    assert query.entry is not None
-    full = saved_scene(target.workspace, template, layers, size="full", images=PREVIEW_IMAGES)
-    picture = with_layers(target.workspace, target.name, query.entry, full)
-    return picture if query.scale == "full" else shrunk(picture, EDITOR_MAX_EDGE)
 
 
 @router.get("/{name}/scene-preview/check", response_model=SceneCheckResponse)

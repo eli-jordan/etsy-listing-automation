@@ -2,8 +2,7 @@
 (technical design, *API*): the picture the Images tab's tiles show.
 
 Layers are placed in the scene's own pixels, so they are drawn over the full-size scene, as
-the render stage draws them, and a smaller picture is shrunk from that. An entry without
-layers, or with problems the listing's issues already name, shows its bare scene.
+the render stage draws them, and a smaller picture is shrunk from that.
 """
 
 from __future__ import annotations
@@ -15,27 +14,18 @@ from pathlib import Path
 from PIL import Image
 
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
-from etsy_listings.core.config.media import TemplateMediaEntry, layered_entries
+from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.layers.renderer import RenderJob, shared_renderer
 from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest
 from etsy_listings.core.workspace.workspace import Workspace
 
 
-def entry_has_layers(workspace: Workspace, listing: str, entry_id: str | None) -> bool:
-    if entry_id is None:
-        return False
-    media = workspace.load_listing(listing).media
-    return any(entry.id == entry_id for _, entry in layered_entries(media))
-
-
-def _prepared(workspace: Workspace, listing: str, entry_id: str) -> EntryLayers | None:
-    media = workspace.load_listing(listing).media
-    found: tuple[int, TemplateMediaEntry] | None = next(
-        ((p, e) for p, e in layered_entries(media) if e.id == entry_id), None
-    )
-    if found is None:
-        return None
-    prepared = EntryPreparer(workspace, listing)(*found)
+def drawable_layers(workspace: Workspace, listing: str, entry_id: str | None) -> EntryLayers | None:
+    """``None`` for an entry without layers, or with problems the listing's issues already name:
+    it shows its bare scene."""
+    entries = layered_entries(workspace.load_listing(listing).media)
+    found = next(((position, e) for position, e in entries if e.id == entry_id), None)
+    prepared = None if found is None else EntryPreparer(workspace, listing)(*found)
     return None if prepared is None or prepared.problems else prepared
 
 
@@ -47,14 +37,9 @@ def _png(picture: ScenePicture) -> bytes:
     return buffer.getvalue()
 
 
-def with_layers(
-    workspace: Workspace, listing: str, entry_id: str, picture: ScenePicture
-) -> ScenePicture:
+def with_layers(prepared: EntryLayers, picture: ScenePicture) -> ScenePicture:
     """``picture`` is the entry's full-size scene."""
     renderer = shared_renderer()
-    prepared = _prepared(workspace, listing, entry_id)
-    if prepared is None:
-        return picture
     with tempfile.TemporaryDirectory(prefix="layer-preview-") as folder:
         base, out = Path(folder) / "scene.png", Path(folder) / "layers.png"
         base.write_bytes(_png(picture))
