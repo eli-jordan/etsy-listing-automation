@@ -190,7 +190,8 @@ registered from the given files by family name before drawing; pictures load fro
 
 - `GET /api/fonts/catalogue` → the Google Fonts catalogue trimmed to `[{f, c, p, w}]`
   (family, category, popularity, weights), fetched from `https://fonts.google.com/metadata/fonts` and
-  cached in `.cache/fonts/catalogue.json` (refresh after a week).
+  cached in `.cache/fonts/catalogue.json` (refresh after a week). Families without a regular 400
+  weight are left out, since layers draw only 400 and 700.
 - `GET /api/fonts/file?family&weight` → the TTF, fetched once from the Google Fonts CSS API with an
   old User-Agent (which yields TTF URLs) into `.cache/fonts/<Family-Name>-<weight>.ttf`. Weights are
   400 and 700 (the core's `fontWeightOf`).

@@ -190,7 +190,7 @@ def _cached_catalogue(path: Path) -> list[CatalogueFont] | None:
         found = json.loads(read_bytes_retrying(path))
     except (FileNotFoundError, ValueError):
         return None
-    return found if isinstance(found, list) else None
+    return _drawable(found) if isinstance(found, list) else None
 
 
 def _trimmed(families: list[dict[str, object]]) -> list[CatalogueFont]:
@@ -205,7 +205,12 @@ def _trimmed(families: list[dict[str, object]]) -> list[CatalogueFont]:
         for m in families
         if not m.get("isNoto") or m["family"] in ("Noto Sans", "Noto Serif")
     ]
-    return sorted(kept, key=lambda font: font["p"])
+    return sorted(_drawable(kept), key=lambda font: font["p"])
+
+
+def _drawable(fonts: list[CatalogueFont]) -> list[CatalogueFont]:
+    """Those with a regular weight, which every text falls back to."""
+    return [font for font in fonts if REGULAR in font["w"]]
 
 
 def _weights(fonts: object) -> list[int]:

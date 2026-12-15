@@ -162,6 +162,19 @@ def test_the_catalogue_is_read_from_the_cache_for_a_week(workspace_root: Path) -
         assert len(fake.requests) == 2
 
 
+def test_a_font_without_a_regular_weight_is_left_out(workspace_root: Path) -> None:
+    """Layers draw weights 400 and 700, and Google sends neither for a light-only family."""
+    workspace = _workspace(workspace_root)
+    light, regular = metadata_family("Buda", 1, ["300"]), metadata_family("Lora", 2, ["400"])
+    fake = FakeGoogleFonts(metadata=[light, regular])
+    with fake.client() as client, using_font_client(client):
+        assert [f["f"] for f in font_catalogue(workspace)] == ["Lora"]
+
+    old = [{"f": "Buda", "c": "Display", "p": 1, "w": [300]}]
+    (workspace_root / ".cache" / "fonts" / "catalogue.json").write_bytes(json.dumps(old).encode())
+    assert font_catalogue(workspace) == []
+
+
 def test_an_old_catalogue_is_kept_when_google_cannot_be_reached(workspace_root: Path) -> None:
     workspace = _workspace(workspace_root)
     cached = workspace_root / ".cache" / "fonts" / "catalogue.json"
