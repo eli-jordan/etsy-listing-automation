@@ -291,6 +291,11 @@
   letter-spacing: 0;
 }
 
+.layer-editor-chrome .editor-share-hint {
+  color: var(--editor-muted);
+  font-size: 11.5px;
+}
+
 .editor-section-body {
   display: flex;
   flex-direction: column;
@@ -923,6 +928,14 @@
 .editor-kind-icon[data-kind="visible"] {
   background: #edf3e4;
   color: #4b6b2a;
+}
+
+.editor-kind-menu .menu__item .editor-kind-icon {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: none;
+  color: var(--editor-secondary);
 }
 
 .editor-ref-option .editor-kind-icon {

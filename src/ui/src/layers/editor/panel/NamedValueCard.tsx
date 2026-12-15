@@ -1,9 +1,11 @@
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
+import { flushSync } from "react-dom";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { IconButton } from "../../../components/ui/IconButton";
 import { MenuItem } from "../../../components/ui/Menu";
 import { errorMessage } from "../../../errors";
+import { useIsPhone } from "../../../phone/usePhone";
 import { KINDS } from "../../core/model";
 import type { Kind } from "../../core/types";
 import { Section } from "./controls";
@@ -13,7 +15,8 @@ import { usePicker } from "./usePicker";
 
 const kinds = Object.entries(KINDS) as [Kind, { label: string }][];
 
-/** A panel section of fields or variables; + Add opens `menu`, the kinds a new one can have. */
+/** A panel section of fields or variables; + Add opens `menu`, the kinds a new one can have, then
+ * selects the new one's name, except on a phone, whose keyboard would cover it. */
 export function KindSection({
   title,
   menu,
@@ -26,6 +29,18 @@ export function KindSection({
   children: ReactNode;
 }) {
   const { root, anchor, position, close, toggle } = usePicker(232, 210);
+  const phone = useIsPhone();
+  const add = (kind: Kind) => {
+    flushSync(() => onAdd(kind));
+    close();
+    if (phone) return;
+    const section = root.current?.closest("section");
+    const name = [...(section?.querySelectorAll<HTMLInputElement>(".editor-card-name") ?? [])].at(
+      -1,
+    );
+    name?.focus();
+    name?.select();
+  };
   return (
     <Section
       title={title}
@@ -46,13 +61,7 @@ export function KindSection({
               <div role="menu" aria-label={menu} className="editor-kind-menu">
                 <div className="editor-kind-menu-title">{menu}</div>
                 {kinds.map(([kind, info]) => (
-                  <MenuItem
-                    key={kind}
-                    onClick={() => {
-                      onAdd(kind);
-                      close();
-                    }}
-                  >
+                  <MenuItem key={kind} onClick={() => add(kind)}>
                     <KindIcon kind={kind} />
                     {info.label}
                   </MenuItem>

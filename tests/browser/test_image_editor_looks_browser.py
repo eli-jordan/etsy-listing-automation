@@ -8,13 +8,15 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from tests.support.browser import listing_yaml, origin
+from tests.support.browser import eventually, listing_yaml, origin
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_editor import LABEL, add_layers, image_tile, open_images
 
 pytestmark = [pytest.mark.browser, pytest.mark.usefixtures("editor_fonts")]
 
-BADGE = {"name": "Round badge", "size": [160, 160], "variables": {}, "elements": []}
+TOP = {"label": "Top line", "kind": "text", "default": "Made for"}
+BADGE = {"name": "Round badge", "size": [160, 160], "variables": {"top": TOP}, "elements": []}
+COPY = {"id": "badge", "type": "component", "component": "round-badge", "x": 80, "y": 80}
 PICTURE = {"id": "photo", "type": "image", "src": "common-media/tall.png", "x": 240, "y": 400,
            "width": 100, "height": 100}  # fmt: skip
 TEXT = {"id": "el_text", "type": "text", "text": "Hello", "x": 240, "y": 150, "width": 300,
@@ -34,7 +36,7 @@ def app_options() -> dict[str, Any]:
 
 @pytest.fixture
 def workspace_root(workspace_root: Path) -> Path:
-    add_layers(workspace_root, BADGE, [PICTURE, TEXT], fields=FIELDS, etsy=ETSY)
+    add_layers(workspace_root, BADGE, [PICTURE, TEXT, COPY], fields=FIELDS, etsy=ETSY)
     common = workspace_root / "common-media"
     common.mkdir()
     Image.new("RGB", (60, 200), "#2f8577").save(common / "tall.png")
@@ -72,6 +74,29 @@ def test_the_new_field_menu_floats_over_the_cards_and_escape_closes_it_alone(pag
     assert dialog.is_visible()
 
 
+def test_a_new_fields_selected_name_is_typed_over_after_it_saves(
+    page, workspace_root: Path
+) -> None:
+    dialog = _editor(page)
+    dialog.get_by_role("button", name="+ Add", exact=True).press("Enter")
+    page.get_by_role("menuitem", name="Text", exact=True).press("Enter")
+    eventually(page, lambda: len(listing_yaml(workspace_root)["fields"]) == 3, "the new field")
+    page.keyboard.type("Motto")
+    page.keyboard.press("Enter")
+
+    dialog.get_by_role("group", name="Motto").wait_for()
+
+
+def test_the_hint_about_sharing_a_value_fits_on_one_line(page) -> None:
+    dialog = _editor(page)
+    dialog.get_by_role("list", name="Layers").get_by_role(
+        "button", name="Round badge"
+    ).first.click()
+    hint = dialog.get_by_text("To share a value across images, point it at a listing field.")
+
+    assert _height(hint) < 20
+
+
 def test_on_a_phone_the_new_variable_menu_is_a_sheet_that_fits(phone_page) -> None:
     page = phone_page
     page.goto(f"{origin(page)}/graphic-components/round-badge")
@@ -91,6 +116,8 @@ def test_on_a_phone_the_new_variable_menu_is_a_sheet_that_fits(phone_page) -> No
     sheet.get_by_role("menuitem", name="Colour").tap()
     sheet.wait_for(state="hidden")
     editor.get_by_role("group", name="Colour 1").wait_for(state="attached")
+    # Typing the name would open the keyboard over the editor.
+    assert page.evaluate("document.activeElement.tagName") != "INPUT"
 
 
 def test_the_picture_picker_shows_whole_pictures(page) -> None:

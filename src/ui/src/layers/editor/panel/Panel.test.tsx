@@ -109,7 +109,19 @@ it("adds a field from the keyboard in a menu of kinds that Escape closes alone",
 
   await user.keyboard("{Enter}{ArrowUp}{Enter}");
   expect(editor.snapshot().fields).toEqual([expect.objectContaining({ kind: "visible" })]);
-  expect(add).toHaveFocus();
+  await act(() => editor.flush());
+});
+
+it("selects a new field's name, ready to type over", async () => {
+  const user = userEvent.setup();
+  const { editor } = open([]);
+  for (const kind of ["Text", "Colour"]) {
+    await user.click(screen.getByRole("button", { name: "+ Add" }));
+    await user.click(screen.getByRole("menuitem", { name: kind }));
+  }
+  const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Name of Colour/ });
+  expect(name).toHaveFocus();
+  expect([name.selectionStart, name.selectionEnd]).toEqual([0, name.value.length]);
   await act(() => editor.flush());
 });
 
