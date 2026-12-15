@@ -1,7 +1,7 @@
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { newArt, newComponent, newImage, newText, partScale, scaled } from "../../core/model";
 import type { Component, Element } from "../../core/types";
-import { plural } from "../plural";
+import { plural } from "../../../plural";
 import type { LayerEditor, Tool } from "../store";
 import { PanelHead } from "./controls";
 import { ImageChoices } from "./ImageSelect";

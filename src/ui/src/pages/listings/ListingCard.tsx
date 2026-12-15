@@ -16,6 +16,7 @@ import { etsyListingUrl, printifyProductUrl } from "../../components/openOn";
 import { StatusTag } from "../../components/StatusTag";
 import { galleryPicture, mediaKind, mediaLabel } from "../../media";
 import { ListCard, type SwipeAction } from "../../phone/ListCard";
+import { plural } from "../../plural";
 import { useData } from "../../shell/query";
 import type { ListingDetail, ListingSummary, MediaEntry } from "../../types";
 import { deleteLabel, GESTURE_LABELS, type Gesture } from "../listingLifecycle";
@@ -106,8 +107,6 @@ export function DesignPicture({
 }
 
 type Issue = ListingDetail["issues"][number];
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const ISSUE = "flex items-start gap-[6px] rounded-[8px] px-2 py-[6px] text-sm leading-[1.35]";
 const SEVERITY = {

@@ -5,7 +5,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { attrsOf } from "../../core/model";
 import { refsIn } from "../../core/refs";
 import type { Component, Variable } from "../../core/types";
-import { plural } from "../plural";
+import { plural } from "../../../plural";
 import type { LayerEditor } from "../store";
 import { NumberField, PanelHead, Section } from "./controls";
 import { KindSection, NamedValueCard } from "./NamedValueCard";

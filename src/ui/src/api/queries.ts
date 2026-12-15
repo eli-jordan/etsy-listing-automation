@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ListingDesignSummary } from "../types";
 import { $api, apiQuery, client, dataOf } from "./client";
+import { listGraphicComponents } from "./layers";
 import { listEtsySections } from "./listings";
 import { getOrder } from "./orders";
 
@@ -27,6 +28,11 @@ export const designLibraryQuery = queryOptions({
 export const listingsQuery = queryOptions({
   queryKey: ["listings"],
   queryFn: () => dataOf(client.GET("/api/listings")),
+});
+
+export const graphicComponentsQuery = queryOptions({
+  queryKey: ["graphic-components"],
+  queryFn: listGraphicComponents,
 });
 
 export const workspaceQuery = queryOptions({

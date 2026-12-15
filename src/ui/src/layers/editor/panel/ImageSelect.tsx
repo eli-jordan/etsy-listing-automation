@@ -1,7 +1,6 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useContext } from "react";
 import { client, dataOf } from "../../../api/client";
-import { listStickers } from "../../../api/layerAssets";
 import type { LayerContext } from "../../../api/layers";
 import { EmptyState, LoadingLine } from "../../../components/ui/EmptyState";
 import { ErrorText } from "../../../components/ui/ErrorText";
@@ -102,7 +101,11 @@ export function ImageChoices({
     queryFn: () => dataOf(client.GET("/api/common-media")),
     enabled: !stickersOnly,
   });
-  const stickers = useData({ queryKey: ["stickers"], queryFn: listStickers, staleTime: Infinity });
+  const stickers = useData({
+    queryKey: ["stickers"],
+    queryFn: () => dataOf(client.GET("/api/stickers")),
+    staleTime: Infinity,
+  });
   return (
     <div className="editor-picture-groups">
       {!stickersOnly && (

@@ -1,6 +1,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useEffect, useRef, useState } from "react";
-import { type FontFamily, fontCatalogue } from "../../../api/layerAssets";
+import { client, dataOf } from "../../../api/client";
+import type { FontFamily } from "../../../api/layerAssets";
 import { EmptyState, LoadingLine } from "../../../components/ui/EmptyState";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { useData } from "../../../shell/query";
@@ -72,7 +73,7 @@ function FontList({ value, onChange }: Omit<ValueProps, "label">) {
   const [limit, setLimit] = useState(60);
   const read = useData({
     queryKey: ["font-catalogue"],
-    queryFn: fontCatalogue,
+    queryFn: () => dataOf(client.GET("/api/fonts/catalogue")),
     staleTime: Infinity,
   });
   const all = read.data ?? [];

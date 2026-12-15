@@ -10,6 +10,7 @@ import {
   saveGraphicComponent,
   saveLayers,
 } from "../../api/layers";
+import { graphicComponentsQuery } from "../../api/queries";
 import { deleteComponent, followVariables, type Identities } from "../../layers/core/ops";
 import type { Layer, Value } from "../../layers/core/types";
 import { componentsChanged } from "../../layers/editor/assetVersion";
@@ -17,14 +18,12 @@ import type { ComponentEditing, LayerTransport } from "../../layers/editor/store
 import { queryClient } from "../../shell/query";
 import { layersKey } from "../editor/entryLayers";
 
-export const libraryKey = ["graphic-components-library"];
 const ATTEMPTS = 3;
 
 /** Every picture that may show the component loads again, and the library counts again. */
 function refresh() {
   componentsChanged();
-  void queryClient.invalidateQueries({ queryKey: libraryKey });
-  void queryClient.invalidateQueries({ queryKey: ["graphic-components"] });
+  void queryClient.invalidateQueries({ queryKey: graphicComponentsQuery.queryKey });
 }
 
 export function componentTransport(id: string): LayerTransport {

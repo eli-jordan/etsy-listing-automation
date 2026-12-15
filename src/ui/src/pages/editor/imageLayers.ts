@@ -1,12 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
+  type ComponentSummary,
   getLayerContext,
   getLayers,
   type LayerContext,
   type LayerFile,
-  listGraphicComponents,
   saveLayers,
 } from "../../api/layers";
+import { graphicComponentsQuery } from "../../api/queries";
 import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
 import { pictureFor } from "../../media";
@@ -40,6 +41,8 @@ function contextQuery(detail: ListingDetail, entry: string) {
 export const useLayerContext = (detail: ListingDetail, entry: string) =>
   useData(contextQuery(detail, entry));
 
+const componentsOf = (rows: ComponentSummary[]) => rows.map((row) => row.component);
+
 /** An image's layer file, its context and the graphic components, once all have loaded. The
  * image is read anew on opening: editing a cached file that changed since would only conflict. */
 export function useImageLayers(
@@ -55,8 +58,8 @@ export function useImageLayers(
   });
   const context = useData({ ...contextQuery(detail, entry), refetchOnMount: "always" });
   const components = useData({
-    queryKey: ["graphic-components"],
-    queryFn: async () => (await listGraphicComponents()).map((c) => c.component),
+    ...graphicComponentsQuery,
+    select: componentsOf,
   });
   const failed = [file, context, components].find((read) => read.error)?.error;
   if (failed) return { failure: `Couldn't open this image: ${failed.message}`, loaded: null };

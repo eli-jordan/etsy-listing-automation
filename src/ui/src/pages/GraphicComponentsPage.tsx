@@ -3,11 +3,8 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  type ComponentSummary,
-  createGraphicComponent,
-  listGraphicComponents,
-} from "../api/layers";
+import { type ComponentSummary, createGraphicComponent } from "../api/layers";
+import { graphicComponentsQuery } from "../api/queries";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState, LoadingLine } from "../components/ui/EmptyState";
 import { ErrorText } from "../components/ui/ErrorText";
@@ -18,11 +15,11 @@ import type { LoadImage } from "../layers/core/build";
 import { usePictureLoader } from "../layers/editor/assets";
 import { ComponentPreview } from "../layers/editor/panel/ComponentPreview";
 import { Pictures } from "../layers/editor/panel/pictures";
-import { plural } from "../layers/editor/plural";
+import { plural } from "../plural";
 import { loadFailure, useData } from "../shell/query";
 import { ICON, ROW } from "./batches/ui";
 import { ComponentEditorDialog } from "./components/ComponentEditorDialog";
-import { detachAndDelete, libraryKey } from "./components/componentFiles";
+import { detachAndDelete } from "./components/componentFiles";
 import { usePreviewImage } from "./components/usePreviewImage";
 
 const THUMBNAIL = { width: 268, height: 176 };
@@ -30,11 +27,7 @@ const editorPath = (id: string) => `/graphic-components/${encodeURIComponent(id)
 
 /** The shop's graphic components, and over them the editor of the one the address names. */
 export function GraphicComponentsPage() {
-  const library = useData({
-    queryKey: libraryKey,
-    queryFn: listGraphicComponents,
-    meta: { refresh: "page" },
-  });
+  const library = useData({ ...graphicComponentsQuery, meta: { refresh: "page" } });
   const { id } = useParams();
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<ComponentSummary | null>(null);
