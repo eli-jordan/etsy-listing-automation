@@ -130,9 +130,21 @@ function useSpaceHeld(): boolean {
   return held;
 }
 
+/** Whether one of the attributes follows a reference, which a handle can't change. */
+function follows(layer: Layer, keys: string[]): boolean {
+  const own = layer as unknown as Record<string, unknown>;
+  return keys.some((key) => isRef(own[key]));
+}
+
+/** Whether the selection can be turned: several layers turn around one centre, so they move. */
+const turns = (layers: Layer[]) =>
+  !layers.some((l) => follows(l, layers.length > 1 ? ["rotation", "x", "y"] : ["rotation"]));
+
 /** The transform handles a selection gets (the prototype's): corners only where a side handle
- * would distort (a copy, art, curved text), wrap-width sides on a straight text. */
+ * would distort (a copy, art, curved text), wrap-width sides on a straight text, and none when
+ * the size or the place it would change follows a reference. */
 function anchorsFor(layers: Layer[]): string[] {
+  if (layers.some((layer) => follows(layer, ["x", "y", "width", "height", "fontSize"]))) return [];
   const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
   const only = layers.length === 1 ? layers[0] : undefined;
   if (only?.type === "component" || only?.type === "art") return corners;
@@ -538,6 +550,7 @@ export function Canvas(props: CanvasProps) {
           <Transformer
             ref={transformer}
             enabledAnchors={anchorsFor(only)}
+            rotateEnabled={turns(only)}
             keepRatio
             rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
             rotationSnapTolerance={4}

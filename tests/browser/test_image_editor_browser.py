@@ -853,3 +853,35 @@ def test_a_mockup_photo_that_fails_says_so_and_loads_again_when_asked(page) -> N
 
     _editor(page)
     assert failed.count() == 0
+
+
+def _handles(page) -> set[str]:
+    """The names of the selection's handles on show."""
+    shown: list[str] = page.evaluate(
+        """() => window.Konva.stages.at(-1).findOne("Transformer").getChildren()
+            .filter(child => child.visible() && !child.hasName("back"))
+            .map(child => child.name().split(" ")[0])"""
+    )
+    return set(shown)
+
+
+def test_a_setting_that_follows_a_reference_has_no_handle(page, workspace_root: Path) -> None:
+    tilt = {"label": "Tilt", "kind": "number"}
+    tilted = {**TEXT, "rotation": "{listing.field.tilt}"}
+    sized = {"id": "el_box", "type": "shape", "shape": "rect", "x": 240, "y": 400,
+             "width": "{listing.field.tilt}", "height": 60, "fill": "#d93a3a"}  # fmt: skip
+    edit_listing(workspace_root, fields={"tilt": {**tilt, "value": 60}})
+    write_layers(workspace_root, [tilted, sized])
+    page.set_default_timeout(8000)
+    page.on("response", lambda r: r.status > 399 and print("RS", r.status, r.url, r.text()[:300]))
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    layers = dialog.get_by_role("list", name="Layers")
+
+    layers.get_by_role("button", name="Hello").first.click()
+    eventually(page, lambda: "top-left" in _handles(page), "the text's handles")
+    assert "rotater" not in _handles(page)
+    page.keyboard.press("Escape")
+
+    layers.get_by_role("button", name="Rectangle").first.click()
+    eventually(page, lambda: _handles(page) == {"rotater"}, "only the rectangle's rotate handle")
