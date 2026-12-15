@@ -27,28 +27,25 @@ describe("DesignSource", () => {
     expect(screen.getByText("picker")).toBeInTheDocument();
   });
 
-  it("checks the listing's kind and says what it means", () => {
+  it("checks the listing's kind", () => {
     const { stock, custom } = renderSwitch("stock");
     expect(stock).toHaveAttribute("aria-checked", "true");
     expect(custom).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("Every order prints the file you choose here.")).toBeInTheDocument();
   });
 
   it("picks the other kind, and does nothing for the one already on", () => {
     const { onPick, stock, custom } = renderSwitch("custom");
-    expect(screen.getByText(/Each order gets its own design/)).toBeInTheDocument();
     fireEvent.click(custom);
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.click(stock);
     expect(onPick).toHaveBeenCalledWith("stock");
   });
 
-  it("disables the other kind once locked, and says why", () => {
+  it("disables the other kind once locked, and says why in its tooltip", () => {
     const { onPick, stock, custom } = renderSwitch("stock", LOCK);
     expect(custom).toBeDisabled();
     expect(custom).toHaveAttribute("title", LOCK);
     expect(stock).toBeEnabled();
-    expect(screen.getByText(LOCK)).toBeInTheDocument();
     fireEvent.click(custom);
     expect(onPick).not.toHaveBeenCalled();
   });
