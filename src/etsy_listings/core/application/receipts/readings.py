@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 from typing import Final, Protocol
 
 from etsy_listings.core.application.orders.design_runs import owner_lock, t3_project_of
+from etsy_listings.core.application.orders.t3_project import ORDER_GROUP_INSTRUCTIONS
 from etsy_listings.core.application.receipts.receipt import Receipt, load, load_all
 from etsy_listings.core.application.receipts.vocabularies import VOCABULARIES, Answer, Vocabulary
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
@@ -100,7 +101,7 @@ class _Job:
     def _send(
         self, found: Receipt, vocabulary: Vocabulary, turn: ReplyTurn, messages: list[str]
     ) -> bool:
-        brief = vocabulary.brief(self.workspace, found, messages)
+        brief = ORDER_GROUP_INSTRUCTIONS + vocabulary.brief(self.workspace, found, messages)
         try:
             run = _deliver(self.workspace, self.threads, found, brief, self.now)
         except Exception as exc:

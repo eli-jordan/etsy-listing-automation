@@ -65,6 +65,7 @@ from tests.support.t3 import (
     DesignAgent,
     JobAnswer,
     Turn,
+    assert_order_group,
     key_design,
     t3_refused,
     turn_asking,
@@ -688,8 +689,9 @@ def test_each_turn_sends_its_brief_with_this_server_s_checkout(
     folder = workspace.order_dir(RECEIPT) / "runs" / record.id
     brief = (folder / "brief.txt").read_text(encoding="utf-8")
     first, sent = agent.briefs
-    assert first == brief + run_host_words(), "the brief, then this server's checkout"
+    assert first.partition("\n\n")[2] == brief + run_host_words()
     for thread_brief in (first, sent):
+        assert_order_group(thread_brief)
         assert f"REPO: `{own_checkout()}`" in thread_brief
         assert "`--server http://127.0.0.1:8123`" in thread_brief
     assert f"Run: {record.id}" in brief

@@ -214,6 +214,7 @@ def test_every_generate_goes_into_the_listing_s_one_thread(workspace: Workspace)
 
     assert agent.sent == [("start", THREAD), ("send", THREAD)]
     assert agent.titles == [f"Samples: {LISTING}"]
+    assert all("t3_thread_group" not in brief for brief in agent.briefs)
     thread = listing_thread(workspace, LISTING)
     assert thread is not None
     assert (thread.thread_id, thread.link) == (THREAD, LINK)
