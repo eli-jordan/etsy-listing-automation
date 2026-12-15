@@ -95,6 +95,14 @@ def _editor(page):
     return dialog
 
 
+def _switch(page, dialog, label: str) -> None:
+    """To another image on the strip. The address changes before the image does."""
+    frame = dialog.get_by_role("navigation", name="Images").get_by_role("button", name=label)
+    frame.click()
+    frame.and_(dialog.locator("[aria-current='page']")).wait_for()
+    _editor(page)
+
+
 def _screen(dialog, x: float, y: float) -> tuple[float, float]:
     """Where the scene's pixel (x, y) is on the page."""
     canvas = dialog.locator(".layer-canvas")
@@ -895,10 +903,7 @@ def test_undo_and_copied_layers_survive_switching_image(page, workspace_root: Pa
     dialog = _edit_from_tile(page)
     _drag(page, _screen(dialog, 240, 150), _screen(dialog, 300, 200))
     page.keyboard.press("Control+c")
-    strip = dialog.get_by_role("navigation", name="Images")
-    strip.get_by_role("button", name="flat-lay-01 · black").click()
-    page.wait_for_url("**/images/flat-lay-01-black")
-    _editor(page)
+    _switch(page, dialog, "flat-lay-01 · black")
     assert dialog.get_by_role("button", name="Undo").is_disabled()
     page.keyboard.press("Control+v")
     eventually(
@@ -907,9 +912,7 @@ def test_undo_and_copied_layers_survive_switching_image(page, workspace_root: Pa
         "the text pasted on the other image",
     )
 
-    strip.get_by_role("button", name=LABEL).click()
-    page.wait_for_url(f"**/images/{ENTRY}")
-    _editor(page)
+    _switch(page, dialog, LABEL)
     moved = _by_id(workspace_root, "el_text") or {}
     assert moved["x"] != TEXT["x"]
     page.keyboard.press("Control+z")
@@ -1041,9 +1044,7 @@ def test_closing_the_editor_returns_the_focus_to_that_images_edit_button(page) -
 
     dialog = _edit_from_tile(page)
     other = "flat-lay-01 · black"
-    dialog.get_by_role("navigation", name="Images").get_by_role("button", name=other).click()
-    page.wait_for_url("**/images/flat-lay-01-black")
-    _editor(page)
+    _switch(page, dialog, other)
     dialog.get_by_role("button", name="Close").click()
     dialog.wait_for(state="hidden")
     expect(image_tile(page, other).get_by_role("button", name=f"Edit {other}")).to_be_focused(
