@@ -44,7 +44,7 @@ describe("a layer's name in the list", () => {
     const bound = { id: "q", type: "image", src: "{listing.field.tagline}", ...at } as Layer;
     const star = { id: "r", type: "shape", shape: "star", ...at } as Layer;
     expect([art, picture, bound, star].map(name)).toEqual([
-      "Red heart",
+      "Red Heart",
       "size-guide",
       "Tagline",
       "Star",

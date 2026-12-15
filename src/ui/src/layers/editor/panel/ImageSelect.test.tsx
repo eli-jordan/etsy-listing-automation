@@ -57,7 +57,7 @@ it("picks listing photos, proofs, common media and stickers from a fixed flyout"
   expect(within(popup).getByRole("button", { name: "Pug · Pet photo" })).toBeVisible();
   expect(within(popup).getByRole("button", { name: "Pug · proof v1" })).toBeVisible();
   await within(popup).findByRole("button", { name: "card.png" });
-  await user.click(await within(popup).findByRole("button", { name: "crown" }));
+  await user.click(await within(popup).findByRole("button", { name: "Crown" }));
   expect(onChange).toHaveBeenCalledWith("sticker:fluent/crown");
   expect(trigger).toHaveFocus();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -117,3 +117,8 @@ it.each([false, true])(
     expect(request.params.query.overwrite).toBe(replace);
   },
 );
+
+it("names a chosen sticker as the picker and the layers list do", () => {
+  render(<ImageSelect label="Icon" value="sticker:fluent/paw_prints" onChange={vi.fn()} />);
+  expect(screen.getByRole("button", { name: "Icon: Paw Prints" })).toBeVisible();
+});

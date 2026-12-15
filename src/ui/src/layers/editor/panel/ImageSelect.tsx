@@ -11,6 +11,7 @@ import { Picker } from "./Picker";
 import { usePicker } from "./usePicker";
 import { Pictures } from "./pictures";
 import type { ValueProps } from "./ValueField";
+import { stickerName } from "../layerList";
 import { pictureUrl } from "../pictureUrl";
 import { useAssetVersion } from "../assetVersion";
 
@@ -43,8 +44,7 @@ function listingPictures({ context }: LayerContext): Picture[] {
 function pictureName(src: string, choices: Picture[]): string {
   return (
     choices.find((p) => p.src === src)?.label ??
-    src.split("/").pop()?.replaceAll("_", " ") ??
-    "Choose a picture"
+    (stickerName(src) || (src.split("/").pop() ?? "Choose a picture"))
   );
 }
 
@@ -129,7 +129,12 @@ export function ImageChoices({
       )}
       {stickers.isPending && <LoadingLine>Loading stickers…</LoadingLine>}
       {stickers.error && <ErrorText>{stickers.error.message}</ErrorText>}
-      <PictureGroup title="Stickers" choices={stickers.data ?? []} value={value} onPick={onPick} />
+      <PictureGroup
+        title="Stickers"
+        choices={(stickers.data ?? []).map(({ src }) => ({ src, label: stickerName(src) }))}
+        value={value}
+        onPick={onPick}
+      />
     </div>
   );
 }
