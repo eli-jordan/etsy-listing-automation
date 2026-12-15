@@ -29,7 +29,7 @@ _Avoid_: print placement, template calibration, per-colour position
 
 **Gallery entry**:
 One image or video in a listing's ordered `media`. Each mockup entry has a stable
-id and its own sample choice; two entries may show the same template and colour.
+id, its own sample choice and its own layers; two entries may show the same template and colour.
 A bare file entry keeps its path as its identity.
 _Avoid_: scene (several entries can share one rendered scene)
 

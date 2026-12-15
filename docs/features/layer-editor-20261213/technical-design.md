@@ -1,6 +1,7 @@
 # Layer editor technical design
 
-Status: agreed 2026-12-13. The [spec](spec.md) owns what the feature does and
+Status: agreed 2026-12-13 and built. Where a PR departed from it, [plan.md](plan.md) says so under
+that PR. The [spec](spec.md) owns what the feature does and
 [interactions.md](interactions.md) owns the UI. This document says how it's built and where. Paths are
 relative to `src/etsy_listings/` unless they start with `src/ui/`, `scripts/`, `tests/` or `docs/`.
 
@@ -42,7 +43,7 @@ Port the prototype's `src/core/` to TypeScript, keeping behaviour and tests:
   layer list or a component: detach, delete component (returns the rewritten layer lists),
   resize component around the centre, rename / remove / re-kind a variable or field (rewriting
   references), group / ungroup, reorder, paste with new ids.
-- `seeds.ts`: the seed components.
+- `seeds.ts`: the seed components, from `seeds.json`, which the migration script reads too.
 - `schema.ts` → a generated `layers-schema.json` (per element type: attribute keys, kinds and
   defaults; the kinds; the reference roots). It's the single source the Python validator reads.
 
@@ -297,8 +298,9 @@ write whose entry omits the key keeps the stored value, matched by entry id. Aft
    | `./gallery/salem-butter-with-photo.png` | `cc1717-hanging-on-fence` (check) | butter | s4, v2 | bottom-right |
 
    The templates are read off the pictures: confirm each by rendering the new entry and comparing it
-   with the hand-made file at normal size. The new entries keep the old ones' gallery positions; the
-   old files stay in `./gallery/`, unreferenced. Their Etsy images are replaced on the next deploy.
+   with the hand-made file at normal size. The script's `REPLACEMENTS` table holds these values and each
+   card's margins, tilt and scale. The new entries keep the old ones' gallery positions; the old files
+   stay in `./gallery/`, unreferenced. Their Etsy images are replaced on the next deploy.
 
 Tested against a fixture workspace (stock listing, custom listing, two entries on one template and
 colour, a swatch template, a listing shaped like `custom-metal-guitar-pet`).

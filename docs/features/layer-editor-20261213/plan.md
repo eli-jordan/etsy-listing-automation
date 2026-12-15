@@ -1,7 +1,9 @@
 # Layer editor implementation plan
 
 Written 2026-12-13 from the [specification](spec.md), the [interactions document](interactions.md) and
-the [technical design](technical-design.md). Status: not started. This plan owns the delivery order.
+the [technical design](technical-design.md). Status: PRs 0–9 are built as a stack
+and not merged. The migration of the live workspace (P8) and deleting the script follow the merge.
+This plan owns the delivery order.
 The spec owns what the feature does, the interactions document owns the UI, and the technical design
 owns where the code goes. Cite their sections rather than restating them.
 
@@ -528,6 +530,29 @@ and the sheet share their saves at this point in the stack:
 Listing fields still save with no version check, as every listing PATCH does.
 
 ### PR 9 — Migration: seed components and replace hand-made images
+
+PR 9 details, 2026-12-15:
+
+- **One source for the seeds:** the data moved from `seeds.ts` to `seeds.json` beside it. `seeds.ts`
+  types it and the script reads it, so there is no second copy to drift. It leaves out attributes equal
+  to their defaults, as component files do; the drawing descriptions before and after are identical.
+  The script parses each seed with the app's model and writes it with the app's component writer. Only
+  the script seeds a workspace: one created by `setup` later starts with an empty library.
+- **The placement table** is `REPLACEMENTS` at the top of the script. `side` and `end` are the pixels from
+  the tilted card's outermost points to the mockup's edges, on a mockup 2048 px wide. They and the
+  card scale with the mockup's width, since mockups differ in size and aren't all square.
+- **The copy holds no values** while the workspace's Polaroid has the seed's photo and caption
+  defaults; it then shows the sample's first photo and "your photo", and follows the component. A
+  Polaroid whose defaults the seller changed gets those two values on the copy.
+- **Each image is all or nothing.** The script checks the gallery entry, template, colour photo, sample,
+  proof, the sample's photo and the Polaroid first, writes the layer file, then the listing
+  (validated), and removes the layer file if the listing can't be written. A run killed between the
+  two leaves an unused layer file that the next run recognises and finishes with.
+- The overlays design that this feature replaced measured the third card's tilt at about −5°; the script
+  uses the technical design's −6°. The orchestrator's comparison settles it.
+- The guide builds the app before `setup`, because `setup` installs the built renderer and the service
+  builds only as it starts. It stops `setup` at its first question, since the renderer is installed
+  by then and the rest rewrites `shop.yaml`.
 
 Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.
 

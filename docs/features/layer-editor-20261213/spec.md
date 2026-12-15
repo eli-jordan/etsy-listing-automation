@@ -1,7 +1,8 @@
 # Layer editor spec
 
 Status: agreed with the seller on 2026-12-13, after a working prototype, several rounds of UI review in
-it, a storage grilling and a renderer spike. This document owns **what** the feature does. Related
+it, a storage grilling and a renderer spike. Built as a stack of PRs (plan.md); the live workspace is
+not migrated yet (*Migration and rollout*). This document owns **what** the feature does. Related
 documents:
 
 - [interactions.md](interactions.md) owns UI behaviour and says which prototype code to copy;
@@ -185,11 +186,119 @@ the workspaces are migrated.
 
 1. **The stack merges.**
 2. **Deploy**, with the seller's OK: stop the service, back up, run the script on the live and sim
-   workspaces, run `etsy-listings setup` (installs the renderer), restart. The script:
+   workspaces, run `etsy-listings setup` (installs the renderer), restart (*Guide for the seller*,
+   below). The script:
    1. gives every mockup entry an id, and renames each lockfile's Etsy image refs from
       `template:colour` to that id, so nothing is re-uploaded;
-   2. seeds `graphic-components/` with the seed components;
+   2. seeds `graphic-components/` with the seed components it lacks;
    3. in `custom-metal-guitar-pet`, replaces the three hand-made entries with mockup entries carrying
       a Polaroid copy (technical-design.md, *Migration script*), and leaves the old files in
       `./gallery/` unreferenced.
 3. **A follow-up PR deletes the script.**
+
+### Guide for the seller
+
+Run everything in one Windows PowerShell window, in the main checkout, after the stack has merged and
+before the script is deleted. Stop at any step whose output isn't what this guide says: until step 8
+nothing on Etsy has changed.
+
+1. **Note the version you are on, and stop the app.**
+
+   ```powershell
+   $workspace = "C:\Users\Admin\naturally-inked-studio-workspace"
+   cd C:\cygwin64\home\Admin\code\etsy-listing-automation
+   $before = git rev-parse HEAD; $before
+   sc.exe stop etsy-listings-server
+   (Get-Service etsy-listings-server).WaitForStatus('Stopped', '00:01:00')
+   ```
+
+   You see the version, then `STOP_PENDING`. The last line returns with no message once the app has
+   stopped. *Undo:* `sc.exe start etsy-listings-server`.
+
+2. **Back up.**
+
+   ```powershell
+   uv run etsy-listings backup run --root $workspace
+   ```
+
+   It ends with `Backed up … as snapshot <id>.` Write the id down; the undo below needs it. Don't go on
+   without that line.
+
+3. **Get the new version.**
+
+   ```powershell
+   git pull --ff-only
+   uv run --no-project python scripts\setup_worktree.py
+   uv run --no-project python scripts\frontend_gate.py build
+   ```
+
+   The second command installs the new packages, the third builds the app and the layer renderer. Both
+   end without an error. *Undo:* see *Going back* below.
+
+4. **See what the migration would do.**
+
+   ```powershell
+   uv run python scripts\migrate_layer_editor.py $workspace --dry-run
+   ```
+
+   Every line starts with `[dry run]` and nothing is written. Each listing with mockups says
+   `adding gallery ids`, graphic components says `adding name-tag, polaroid, …`, and the last three
+   lines say images 1, 7 and 8 of `custom-metal-guitar-pet` become mockups with a Polaroid. A line
+   saying `left alone` gives the reason, and that image will stay as it is.
+
+5. **Run the migration.**
+
+   ```powershell
+   uv run python scripts\migrate_layer_editor.py $workspace
+   ```
+
+   You see the same lines without `[dry run]`. Running it again is safe: every line then says the work
+   is already done.
+
+6. **Install the layer renderer.**
+
+   ```powershell
+   uv run etsy-listings setup --root $workspace
+   ```
+
+   Wait for `layer renderer: Node … and the renderer packages are installed`, then press Ctrl+C at the
+   first question. The questions are for a new workspace, and answering them all would write
+   `shop.yaml` again. If it says `warning: the layer renderer could not be installed`, run it again;
+   images with layers can't be deployed without it.
+
+7. **Start the app and review the three images.**
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\restart_server.ps1
+   ```
+
+   It prints `etsy-listings-server is back up on port 8000`. Open `custom-metal-guitar-pet`, **Images**,
+   and look at images 1, 7 and 8: each shows its shirt, with the pet's photo on a tilted card
+   captioned "your photo". **Edit** on a tile moves or changes the card. *Undo for one image:* in
+   `listings\custom-metal-guitar-pet\listing.yaml`, replace that image's whole entry under `media:`
+   with its old line, for example `- ./gallery/tank-mustard-with-photo.png`. The old pictures are
+   still in `gallery\`.
+
+8. **Deploy `custom-metal-guitar-pet`.** Press **Deploy changes** and read the review. It shows three new
+   images in places 1, 7 and 8, and the three old ones removed. Apply it. Other listings show no image
+   changes from the migration. To undo one image after deploying, use step 7's undo and deploy again.
+
+The simulator's workspace is a copy. Stop the simulator and run steps 4 and 5 with `$workspace` set to
+its folder, or start it once with `--reset` to copy the migrated workspace afresh.
+
+**Going back to the old version** undoes everything up to step 7, including anything edited in the app
+since the backup. In the same window, with the id from step 2 in place of `<id>`:
+
+```powershell
+sc.exe stop etsy-listings-server
+(Get-Service etsy-listings-server).WaitForStatus('Stopped', '00:01:00')
+uv run etsy-listings backup restore <id> "$workspace-restored" --root $workspace
+Rename-Item $workspace "$(Split-Path $workspace -Leaf)-migrated"
+Rename-Item "$workspace-restored" (Split-Path $workspace -Leaf)
+git switch --detach $before
+uv run --no-project python scripts\setup_worktree.py
+powershell -ExecutionPolicy Bypass -File scripts\restart_server.ps1
+```
+
+The migrated workspace stays beside it under `-migrated`. `git switch main` returns the checkout to the
+new version later.
