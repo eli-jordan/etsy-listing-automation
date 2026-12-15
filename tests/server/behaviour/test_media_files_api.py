@@ -135,6 +135,31 @@ class TestCommonMediaUpload:
         }
         assert (workspace_root / "common-media" / "paw.png").read_bytes() == _png("red")
 
+    @pytest.mark.parametrize(
+        ("name", "written"),
+        [
+            (
+                "Rocky and the whole family at the lake.png",
+                b"common-media/Rocky and the\n    whole family at the lake.png",
+            ),
+            ("caf\u00e9.png", b'"common-media/caf\\xe9.png"'),
+            ("paw.png", b"common-media/Paw.PNG"),
+        ],
+        ids=["folded", "escaped", "other-case"],
+    )
+    def test_a_listing_naming_the_file_another_way_is_still_using_it(
+        self, client: TestClient, shared: Path, workspace_root: Path, name: str, written: bytes
+    ) -> None:
+        (shared / name).write_bytes(_png("red"))
+        layers = workspace_root / "listings" / "take-a-hike" / "layers" / "fl.yaml"
+        layers.parent.mkdir()
+        layers.write_bytes(b"layers:\n- id: a\n  type: image\n  src: " + written + b"\n")
+
+        response = _upload(client, name, _png("green"))
+
+        assert response.status_code == 409
+        assert response.json()["used_by"] == ["take-a-hike"]
+
     def test_a_taken_name_is_a_409_with_a_free_name_and_the_listings_and_components_using_it(
         self, client: TestClient, shared: Path, listing: Path, workspace_root: Path
     ) -> None:

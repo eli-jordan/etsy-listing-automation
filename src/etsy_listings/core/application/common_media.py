@@ -5,10 +5,11 @@ replace would change."""
 
 from __future__ import annotations
 
-import re
+from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 
+import yaml
 from PIL import Image, UnidentifiedImageError
 
 from etsy_listings.core.config.media import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS
@@ -83,9 +84,8 @@ def _free_name(workspace: Workspace, name: str) -> str:
 
 
 def listings_using(workspace: Workspace, name: str) -> list[str]:
-    """Listings whose ``listing.yaml`` or ``layers/*.yaml`` name ``common-media/<name>``, read as
-    text so every place a ref can sit counts (media, design, a layer's src, a copy's value, a
-    field) without an index (the gallery-overlays design: count with the listing iteration)."""
+    """Listings whose ``listing.yaml`` or ``layers/*.yaml`` name ``common-media/<name>``,
+    wherever a ref can sit: media, design, a layer's src, a copy's value or a field."""
     found = []
     for listing in workspace.listing_names():
         folder = workspace.listing_dir(listing)
@@ -106,5 +106,21 @@ def components_using(workspace: Workspace, name: str) -> list[str]:
 
 
 def _names(name: str, files: list[Path]) -> bool:
-    ref = re.compile(rf"(?<![\w./-]){re.escape(f'{layout.COMMON_MEDIA_DIR}/{name}')}(?![\w./-])")
-    return any(path.is_file() and ref.search(path.read_text(encoding="utf-8")) for path in files)
+    """Ignoring case, as Windows and macOS do when they open the file."""
+    ref = f"{layout.COMMON_MEDIA_DIR}/{name}".casefold()
+    return any(ref == text.casefold() for path in files for text in _strings(_document(path)))
+
+
+def _document(path: Path) -> object:
+    try:
+        return yaml.safe_load(path.read_bytes())
+    except (FileNotFoundError, yaml.YAMLError):
+        return None
+
+
+def _strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for child in value.values() if isinstance(value, dict) else value:
+            yield from _strings(child)
