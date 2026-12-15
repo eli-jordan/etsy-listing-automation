@@ -208,8 +208,10 @@ registered from the given files by family name before drawing; pictures load fro
 
 ## Render stage
 
-`core/engine/stages/render.py`, extending the scene loops rather than adding parallel ones (as the
-gallery-overlays design's `OverlayWork` did):
+`core/engine/stages/render.py` runs one set of loops over `ImageWork`, which is `SceneWork` or
+`LayerWork`. Both answer the same questions (their hash, preview path, output, the scene they wait
+for and how to draw themselves), so state, rewrites, promotion, previews and pruning are each written
+once:
 
 - `LayerWork{key, entry_id, scene, layers, drawn, output}` for each mockup entry with layers, where
   `layers` is the entry's `DrawableLayers` (`core/layers/images.py`) and `drawn` what it draws. Key `layers/<entry id>`; output
@@ -219,9 +221,14 @@ gallery-overlays design's `OverlayWork` did):
 - Its hash is `canonical_hash({scene_hash, the core's resolved nodes, asset file hashes, font file
   hashes, renderer version, LAYERS_REVISION})`. The resolved nodes are all that is drawn: components
   and references filled in, hidden layers left out. Anything shown changes → stale; nothing else.
-- `snapshot` / `preview` / `apply` treat it like a scene: preview composes from the scene's preview,
-  apply from the written render or promotes the preview (ADR-0040). `RenderDesired.works` keeps scenes;
-  a new `layers` tuple holds these.
+- Preview draws the layers over the scene's preview, or its render when that is current; apply promotes
+  the preview or draws over the written render (ADR-0040). `RenderDesired.works` keeps scenes and
+  `layers` holds these, because the lockfile, the hash payload and the snapshot list them apart.
+  Layers are not a kind of scene: gallery images share a scene, and layers belong to one image.
+- `preview` draws a layered image as soon as its own scene's picture is ready. Scenes render
+  `PREVIEW_WORKERS` at a time and layers one at a time beside them, as the Node renderer does, so a slow
+  drawing holds back no scene. Layers that fail to draw still let every scene's preview finish before
+  the stage blocks.
 - `entry_image(desired, entry) -> Path`: the layer output when the entry has layers, else the scene
   render. `etsy_media._manifest_entry` uploads `entry_image(...)`.
 - A listing whose layers have a problem, a worker failure included, never reaches the stage

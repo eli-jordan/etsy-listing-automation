@@ -415,6 +415,13 @@ each previewed listing again once its previews exist; that later plan is the
 one reviewed, and it reports a re-rendered image as changed only when its
 bytes differ.
 
+The stage renders two kinds of image, a scene (`SceneWork`) and one gallery entry's layers over its
+scene (`LayerWork`), through one set of loops over `ImageWork`. Previews have one dependency: a
+layered image waits for its own scene's picture and for nothing else. At most `PREVIEW_WORKERS`
+scenes render at once, since each holds full-size arrays, and one layer drawing runs beside them.
+Every event is sent from the run's own thread, in the order the previews finish, which readers must
+not rely on.
+
 "Real renderer" is structural rather than a claim maintained by hand. Both
 paths ask `Workspace.scene_photo()` which photo a scene composites over and
 what its derived maps cache under, and both composite through
@@ -2304,7 +2311,7 @@ listing once: it reads `listing.yaml`, each layer file and each graphic componen
 `image(entry_id)` answers `NoLayers`, `BrokenLayers` with the messages that say why, or
 `DrawableLayers`. They are three types so that a broken image can't be taken for one without layers.
 `DrawableLayers.drawn()` is the only description of what the layers add to a scene: the render
-stage's `layers_hash` and the preview's ETag are both made from it. `draw(base, target)` is the only
+stage's hash for the layered image and the preview's ETag are both made from it. `draw(base, target)` is the only
 drawing recipe. Validation and deploy ask `problems()`, the render stage and `scene-preview?layers=1`
 ask `image()`, and only `DrawableLayers` can draw.
 
@@ -2520,7 +2527,7 @@ existing byte hashes and composition pipeline.
 Each planned scene carries its renderer as one tagged value: `PhotoWarpRender`
 holds the per-layer frozen `RenderConfig`s, and `PreparedRender` holds the
 leased preparation inputs, appearance, scene identity and map content. The
-recipe, scene hash, preview and apply each match on it once. Neither shape has
+recipe, scene hash and drawing each match on it once. Neither shape has
 optional fields that only matter for the other renderer, so a scene cannot
 half-describe both renderers. A prepared scene takes only placement geometry
 from the template, for its swatches, and never builds a Photo warp configuration.
