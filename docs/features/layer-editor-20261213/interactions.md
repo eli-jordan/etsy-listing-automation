@@ -134,8 +134,9 @@ close; closed sections are remembered in the browser. Panel headers have a title
   panel can't clip it, and it closes if the panel scrolls.
 - **Kinds** have a coloured icon each (Text, Number, Colour, Image, Font, Show / hide), shown
   wherever a value's kind is. **+ Add** beside Listing fields or Variables opens a floating "New field"
-  or "New variable" menu of them, which moves nothing in the panel. Arrows and Enter pick; Escape closes
-  only the menu. On a phone it is a sheet.
+  or "New variable" menu of them, with plain grey icons, which moves nothing in the panel. Arrows and
+  Enter pick, then the new one's name is selected, ready to type; Escape closes only the menu. On a
+  phone the menu is a sheet and the name isn't selected, as its keyboard would cover the editor.
 
 ## References in values
 
@@ -186,9 +187,9 @@ says why.
 
 Autosave, debounced, like the rest of the listing editor; the top bar shows Saving… then Saved, and a
 failed save shows the app's usual error with Retry. The bar stays one line high: the image's name is
-shortened first, so the error can be read in full. Leaving an editor (Close, Escape, another image in
-the strip, Back) saves first; when that fails or conflicts, the first try stays put with the reason and
-"Leave again to discard them", and a second one discards. Component edits
+shortened first, then the title, so the error can be read in full. Leaving an editor (Close, Escape,
+another image in the strip, Back) saves first; when that fails or conflicts, the first try stays put
+with the reason and "Leave again to discard them", and a second one discards. Component edits
 apply to the library as they're made (the component editor shows Saved too).
 
 Undo history lasts while the dialog is open, one per image: switching image and back keeps it, and
