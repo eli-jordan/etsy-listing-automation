@@ -211,8 +211,8 @@ registered from the given files by family name before drawing; pictures load fro
 `core/engine/stages/render.py`, extending the scene loops rather than adding parallel ones (as the
 gallery-overlays design's `OverlayWork` did):
 
-- `LayerWork{key, entry_id, scene, layer_file, components, context, assets, fonts, output}` for each
-  mockup entry with layers. Key `layers/<entry id>`; output
+- `LayerWork{key, entry_id, scene, layers, drawn, output}` for each mockup entry with layers, where
+  `layers` is the entry's `DrawableLayers` (`core/layers/images.py`) and `drawn` what it draws. Key `layers/<entry id>`; output
   `Workspace.layer_render_file(listing, entry_id)` → `.cache/layer-renders/<listing>/<entry id>.png`
   (outside `renders/<listing>/`, whose folders are template names), previews in
   `.cache/layer-previews/<listing>/<entry id>-<hash>.png`; both move and go with the listing.
@@ -234,11 +234,13 @@ gallery-overlays design's `OverlayWork` did):
 
 ## Validation
 
-`core/config/listing_validation.py`:
+`LayeredImages(workspace, listing, config).problems()` lists a listing's layer problems, image by
+image in gallery order, then the fields'. `core/config/listing_validation.py` makes each a block
+issue. An image's structural problems are reported before its references are looked at:
 
 - Structural (Python): layer file exists and parses; components exist; `layers:` path is
   `./layers/<entry id>.yaml`; no two entries share a file; field names unique.
-- Reference issues (core): `core/layers/issues.py` `checked_layers(workspace, listing, config)` asks the worker
+- Reference issues (core): `core/layers/images.py`'s `LayeredImages` asks the worker
   (`op: issues`) per entry with layers and caches the answer in `.cache/layers/issues/<hash>.json`,
   keyed by the same inputs as the render hash minus pixels. Each becomes a **block** issue on the
   `images` tab naming the gallery position and the layer as the layers list names it, e.g. "Image 5:
@@ -263,7 +265,7 @@ gallery-overlays design's `OverlayWork` did):
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |
-| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (a problem, or a renderer failure) → 422 with no ETag, never the bare scene |
+| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (any problem of that image's under *Validation*, or a renderer failure) → 422 with no ETag, never the bare scene |
 | `PATCH /api/listings/{name}?media_version=` | a `media` change made against an older gallery → 412, nothing written; `GET` answers the gallery's `media_version` |
 | `GET /api/listing-templates/draft` | counts, for a template made from a listing, the listing's `layered_images`, which it leaves out |
 

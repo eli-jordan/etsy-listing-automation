@@ -2299,6 +2299,15 @@ Node with the same shared core the browser uses (*The Node renderer*). Three pie
   of a ~900 ms render). A refused request leaves the worker up. A crash or a timeout stops it with a
   `LayerRenderError`, and the next call starts a new one.
 
+`core/layers/images.py` is the one way from a listing to its drawn layers. `LayeredImages` opens a
+listing once: it reads `listing.yaml`, each layer file and each graphic component at most once.
+`image(entry_id)` answers `NoLayers`, `BrokenLayers` with the messages that say why, or
+`DrawableLayers`. They are three types so that a broken image can't be taken for one without layers.
+`DrawableLayers.drawn()` is the only description of what the layers add to a scene: the render
+stage's `layers_hash` and the preview's ETag are both made from it. `draw(base, target)` is the only
+drawing recipe. Validation and deploy ask `problems()`, the render stage and `scene-preview?layers=1`
+ask `image()`, and only `DrawableLayers` can draw.
+
 Tests marked `layers_node` run the real renderer installed under
 `ETSY_LISTINGS_LAYER_RENDERER_HOME` (`scripts/install_layer_renderer.py <home>`, which CI runs on
 every python leg and the browser job, cached on Node's version and the lockfile). Locally they skip
