@@ -82,7 +82,7 @@ REPLACEMENTS: Final = (
         colour="mustard",
         sample=SampleChoice(id="s2", proof="v2"),
         corner="bottom-right",
-        tilt=-6,
+        tilt=6,
     ),
     Replacement(
         file="./gallery/taco-ivory-with-photo.png",
@@ -90,7 +90,7 @@ REPLACEMENTS: Final = (
         colour="ivory",
         sample=SampleChoice(id="s5", proof="v2"),
         corner="top-right",
-        tilt=5,
+        tilt=-5,
     ),
     Replacement(
         file="./gallery/salem-butter-with-photo.png",
@@ -98,7 +98,7 @@ REPLACEMENTS: Final = (
         colour="butter",
         sample=SampleChoice(id="s4", proof="v2"),
         corner="bottom-right",
-        tilt=-6,
+        tilt=5,
     ),
 )
 POLAROID: Final = "polaroid"

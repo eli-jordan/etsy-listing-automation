@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import shutil
 import sys
 from collections.abc import Callable
@@ -289,19 +290,19 @@ TACO_PNG = "./gallery/taco-ivory-with-photo.png"
 SALEM_PNG = "./gallery/salem-butter-with-photo.png"
 PNGS = [TANK_PNG, TACO_PNG, SALEM_PNG]
 PHOTO = {"id": "q-photo", "type": "photo", "label": "Pet photo", "fills": "subject"}
-PLAIN = [
-    {
-        "id": f"{FENCE}-{colour}",
-        "template": FENCE,
-        "colour": colour,
-        "sample": {"id": "s4", "proof": "v2"},
-    }
-    for colour in ("butter", "ivory", "mustard")
-]
-GALLERY = [TANK_PNG, *PLAIN, "common-media/size-guide.png", "common-media/info.png"]
-GALLERY += [TACO_PNG, SALEM_PNG]
+PLAIN = {
+    "id": f"{FENCE}-butter",
+    "template": FENCE,
+    "colour": "butter",
+    "sample": {"id": "s4", "proof": "v2"},
+}
+KEPT = ["common-media/film.mp4", "common-media/size-guide.png", PLAIN]
+GALLERY = [TANK_PNG, *KEPT, TACO_PNG, SALEM_PNG]
 TANK, TACO, SALEM = f"{OVERSIZE}-mustard", f"{TATTOOS}-ivory", f"{FENCE}-butter-2"
-MIGRATED = {1: TANK, 7: TACO, 8: SALEM}
+MIGRATED = {1: TANK, 5: TACO, 6: SALEM}
+
+
+SKY = (90, 160, 230)
 
 
 def _mockup_template(root: Path, name: str, colours: list[str], width: int) -> None:
@@ -324,18 +325,18 @@ def _mockup_template(root: Path, name: str, colours: list[str], width: int) -> N
 
 def _pet_photo(path: Path) -> None:
     """Sky over grass, so a picture upside down or cut wrong shows."""
-    photo = Image.new("RGB", (600, 800), (90, 160, 230))
+    photo = Image.new("RGB", (600, 800), SKY)
     photo.paste((60, 140, 60), (0, 500, 600, 800))
     photo.paste((120, 70, 30), (200, 200, 400, 600))
     photo.save(path)
 
 
 def guitar_pet(root: Path, *, width: int = 2048) -> Path:
-    """Adds a listing shaped like the seller's: hand-made pictures at positions 1, 7 and 8."""
+    """Adds a listing shaped like the seller's: hand-made pictures at positions 1, 5 and 6."""
     for template, colours in (
         (OVERSIZE, ["mustard"]),
         (TATTOOS, ["ivory"]),
-        (FENCE, ["butter", "ivory", "mustard"]),
+        (FENCE, ["butter"]),
     ):
         _mockup_template(root, template, colours, width)
     folder = copy_listing(
@@ -386,7 +387,7 @@ def test_the_hand_made_images_become_mockups_with_a_polaroid_in_the_same_places(
 
     media = _media(workspace_root)
     assert len(media) == len(GALLERY)
-    assert [media[0], media[6], media[7]] == [
+    assert [media[0], media[4], media[5]] == [
         {
             "id": TANK,
             "template": OVERSIZE,
@@ -409,13 +410,13 @@ def test_the_hand_made_images_become_mockups_with_a_polaroid_in_the_same_places(
             "layers": f"./layers/{SALEM}.yaml",
         },
     ]
-    assert media[1:6] == GALLERY[1:6]
+    assert media[1:4] == KEPT
     copy = {"id": "polaroid", "type": "component", "component": "polaroid"}
     # A 580 x 700 card turned 6 degrees covers 650 x 757 px, and turned 5 degrees 639 x 748.
     # The photos are 2048 x 2458.
-    assert _polaroid(workspace_root, TANK) == {**copy, "x": 1653, "y": 2010, "rotation": -6}
-    assert _polaroid(workspace_root, TACO) == {**copy, "x": 1659, "y": 444, "rotation": 5}
-    assert _polaroid(workspace_root, SALEM) == {**copy, "x": 1653, "y": 2010, "rotation": -6}
+    assert _polaroid(workspace_root, TANK) == {**copy, "x": 1653, "y": 2010, "rotation": 6}
+    assert _polaroid(workspace_root, TACO) == {**copy, "x": 1659, "y": 444, "rotation": -5}
+    assert _polaroid(workspace_root, SALEM) == {**copy, "x": 1659, "y": 2014, "rotation": 5}
     for ref in PNGS:
         assert (guitar / ref).read_bytes() == f"hand-made {ref}".encode()
 
@@ -515,6 +516,25 @@ def _drawn_over_the_scene(workspace: Workspace, entry_id: str) -> tuple[int, int
     return box
 
 
+def _drawn_tilt(workspace: Workspace, entry_id: str) -> float:
+    """The slope of the pet photo's top edge, in degrees; positive where the right side is lower,
+    which is a card turned clockwise."""
+    with Image.open(workspace.layer_render_file(GUITAR, entry_id)) as layered:
+        flat = Image.new("RGB", layered.size, SKY)
+        sky = ImageChops.difference(layered.convert("RGB"), flat).convert("L")
+    sky = sky.point(lambda level: 255 if level == 0 else 0)
+    box = sky.getbbox()
+    assert box is not None
+    left, _, right, _ = box
+    quarter = (right - left) // 4
+    tops = []
+    for x in (left + quarter, right - quarter):
+        column = sky.crop((x, 0, x + 1, sky.height)).getbbox()
+        assert column is not None
+        tops.append(column[1])
+    return math.degrees(math.atan2(tops[1] - tops[0], right - left - 2 * quarter))
+
+
 def _remove_taco(folder: Path) -> None:
     root = folder.parents[1]
     edit_listing(root, GUITAR, media=[e for e in GALLERY if e != TACO_PNG])
@@ -597,14 +617,15 @@ def test_the_migrated_images_are_drawn_by_the_real_renderer(
 
     render_layered(ctx, layer_renderer)
 
-    for entry_id, top in ((TANK, False), (TACO, True), (SALEM, False)):
+    for entry_id, top, tilt in ((TANK, False, 6), (TACO, True, -5), (SALEM, False, 5)):
         left, upper, right, lower = _drawn_over_the_scene(ctx.workspace, entry_id)
         # 70 px from the edges, less the card's soft shadow.
         assert 1325 - 30 <= left <= 1340
         assert 2048 - 72 <= right <= 2048 - 35
         near, far = (upper, lower) if top else (2458 - lower, 2458 - upper)
         assert 25 <= near <= 72
-        assert 815 <= far <= 870
+        assert 805 <= far <= 870
+        assert _drawn_tilt(ctx.workspace, entry_id) == pytest.approx(tilt, abs=0.3)
 
 
 @pytest.mark.parametrize(
@@ -659,8 +680,8 @@ def test_a_failed_write_leaves_that_image_as_it_was_and_a_later_run_finishes_it(
         migrate.main([str(workspace_root)])
 
     media = _media(workspace_root)
-    assert media[6] == TACO_PNG
-    assert media[7]["id"] == SALEM
+    assert media[4] == TACO_PNG
+    assert media[5]["id"] == SALEM
     assert not (guitar / "layers" / f"{TACO}.yaml").exists()
 
     migrate.main([str(workspace_root)])
