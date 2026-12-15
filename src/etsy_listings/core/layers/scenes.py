@@ -17,11 +17,15 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
-from etsy_listings.core.config.layers import ComponentCopy, LayerFile
+from etsy_listings.core.config.layers import LayerFile
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers import stickers
-from etsy_listings.core.layers.components import ComponentMissingError, read_component
+from etsy_listings.core.layers.components import (
+    ComponentMissingError,
+    read_component,
+    used_components,
+)
 from etsy_listings.core.layers.context import ColourHex, layer_context
 from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
@@ -85,7 +89,7 @@ def _sampled(workspace: Workspace, template: str, colour: str) -> str | None:
 
 
 def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]]:
-    used = sorted({layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)})
+    used = sorted(used_components(layers))
     return [read_component(workspace, c).value.model_dump(mode="json") for c in used]
 
 

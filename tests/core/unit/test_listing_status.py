@@ -208,20 +208,20 @@ class TestEditedSinceApply:
 
     def test_a_listing_written_after_the_lockfile_counts_as_edited(self, tmp_path: Path) -> None:
         listing, lock = self._pair(tmp_path, listing_offset=10)
-        assert edited_since_apply(listing, lock)
+        assert edited_since_apply([listing], lock)
 
     def test_a_listing_older_than_the_lockfile_does_not(self, tmp_path: Path) -> None:
         listing, lock = self._pair(tmp_path, listing_offset=-10)
-        assert not edited_since_apply(listing, lock)
+        assert not edited_since_apply([listing], lock)
 
     def test_no_lockfile_is_not_an_edit(self, tmp_path: Path) -> None:
         """ "Never applied" is a fact `listing_status` reads on its own; saying
         it twice would make a never-applied listing look edited."""
         listing = tmp_path / "listing.yaml"
         listing.write_text("garment_profile: tee\n", encoding="utf-8")
-        assert not edited_since_apply(listing, tmp_path / "state.lock.json")
+        assert not edited_since_apply([listing], tmp_path / "state.lock.json")
 
     def test_a_missing_listing_is_not_an_edit(self, tmp_path: Path) -> None:
         lock = tmp_path / "state.lock.json"
         lock.write_text("{}", encoding="utf-8")
-        assert not edited_since_apply(tmp_path / "listing.yaml", lock)
+        assert not edited_since_apply([tmp_path / "listing.yaml"], lock)

@@ -222,6 +222,10 @@ gallery-overlays design's `OverlayWork` did):
   (*Validation*). One that appears between that check and the stage blocks with "its layers just
   changed. Plan again."
 
+- **Status:** a deployed listing counts as changed when `listing.yaml`, one of its layer files or a
+  component one of them uses was written after its lockfile (`engine/status.py`). It compares file
+  times, and reads layer files only while some component is newer.
+
 ## Validation
 
 `core/config/listing_validation.py`:

@@ -93,7 +93,7 @@ class RewrittenFile:
     """The version of the file the client rewrote."""
 
 
-def _uses(layers: LayerFile) -> set[str]:
+def used_components(layers: LayerFile) -> set[str]:
     return {layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)}
 
 
@@ -108,7 +108,7 @@ def _all_uses(workspace: Workspace) -> dict[Usage, set[str]]:
         for entry in refs:
             layers = read_layer_file(workspace.layer_file(listing, entry))
             if isinstance(layers, LayerFile):
-                found[Usage(listing, entry)] = _uses(layers)
+                found[Usage(listing, entry)] = used_components(layers)
     return found
 
 
@@ -210,5 +210,5 @@ def _check_rewrites(
         path = workspace.layer_file(file.listing, file.entry)
         if read_versioned(path)[1] != file.version:
             raise StaleVersionError(path)
-        if component_id in _uses(file.layers):
+        if component_id in used_components(file.layers):
             raise StillUsedError(Usage(file.listing, file.entry))

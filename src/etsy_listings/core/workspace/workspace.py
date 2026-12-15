@@ -316,6 +316,9 @@ class Workspace:
         """Where entry ``entry_id``'s layers are, whether or not they exist yet."""
         return self.listing_dir(listing) / layout.LISTING_LAYERS_DIR / f"{_segment(entry_id)}.yaml"
 
+    def layer_files(self, listing: str) -> list[Path]:
+        return _listed(self.listing_dir(listing) / layout.LISTING_LAYERS_DIR, "*.yaml")
+
     graphic_components_dir = _at(layout.GRAPHIC_COMPONENTS_DIR)
 
     def graphic_component_file(self, component_id: str) -> Path:

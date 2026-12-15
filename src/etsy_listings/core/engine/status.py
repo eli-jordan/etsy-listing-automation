@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from etsy_listings.core.config.layers import LayerFile
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_listing import AppliedEtsyListing
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
+from etsy_listings.core.layers.components import used_components
+from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.workspace import Workspace
 
 ListingLifecycle = Literal["retired", "deleted", "renew"]
@@ -47,7 +51,7 @@ def workspace_listing_status(
     return listing_status(
         StatusInputs(
             applied=lock is not None and bool(lock.stages_completed),
-            edited=edited_since_apply(workspace.listing_file(name), workspace.lock_file(name)),
+            edited=_edited(workspace, name),
             live=live,
             lifecycle=lifecycle,
             etsy_state=etsy_state,
@@ -61,7 +65,24 @@ def has_undeployed_changes(workspace: Workspace, name: str) -> bool:
     lock = Lockfile.read(workspace.lock_file(name))
     if lock is None or not lock.stages_completed or lock.incomplete is not None:
         return True
-    return edited_since_apply(workspace.listing_file(name), workspace.lock_file(name))
+    return _edited(workspace, name)
+
+
+def _edited(workspace: Workspace, name: str) -> bool:
+    """Whether ``listing.yaml``, a layer file or a graphic component one uses is newer than
+    the last apply. Layer files are read only while some component is newer."""
+    lock_file = workspace.lock_file(name)
+    layer_files = workspace.layer_files(name)
+    if edited_since_apply([workspace.listing_file(name), *layer_files], lock_file):
+        return True
+    if not layer_files:
+        return False
+    components = map(workspace.graphic_component_file, workspace.graphic_component_ids())
+    changed = {path.stem for path in edited_since_apply(components, lock_file)}
+    return bool(changed) and any(
+        isinstance(layers := read_layer_file(path), LayerFile) and used_components(layers) & changed
+        for path in layer_files
+    )
 
 
 LIVE_ETSY_STATES = frozenset({"active", "inactive", "sold_out", "expired", "removed"})
@@ -79,10 +100,19 @@ def is_live_etsy_state(state: str | None) -> bool:
     return state is not None and state in LIVE_ETSY_STATES
 
 
-def edited_since_apply(listing_file: Path, lock_file: Path) -> bool:
-    if not lock_file.is_file() or not listing_file.is_file():
-        return False
-    return listing_file.stat().st_mtime > lock_file.stat().st_mtime
+def edited_since_apply(sources: Iterable[Path], lock_file: Path) -> list[Path]:
+    """Those of ``sources`` written after ``lock_file``; none while either is missing."""
+    applied = _mtime(lock_file)
+    if applied is None:
+        return []
+    return [path for path in sources if (_mtime(path) or 0) > applied]
+
+
+def _mtime(path: Path) -> float | None:
+    try:
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return None
 
 
 @dataclass(frozen=True)
