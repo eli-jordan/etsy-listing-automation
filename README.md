@@ -63,12 +63,23 @@ uv run etsy-listings plan <listing>|--all          # show what apply would chang
 uv run etsy-listings apply <listing>|--all         # make those changes; --publish also publishes
 uv run etsy-listings unlock <listing>              # clear a Printify product stuck publishing
 uv run etsy-listings ui                            # serve the web UI (--host, --port)
-uv run etsy-listings simulator                     # fake buyers on a copy of the workspace (--reset, --port)
+uv run etsy-listings simulator                     # fake buyers on a copy of the workspace (--reset, --port, --static)
 uv run etsy-listings backup init|run|check         # set up, run or check the restic backup
 uv run etsy-listings backup snapshots|status       # list snapshots; show the configuration
 uv run etsy-listings backup restore <snapshot> <folder>  # restore into a new folder
 uv run etsy-listings marigold setup|status|update  # install or check the template-preparation worker
 ```
+
+### Editing the simulator UI
+
+In a source checkout, run `npm ci` in `src/ui` with Node 24. Start
+`uv run etsy-listings simulator --root <your-workspace>` at the repository root.
+Open [Orders](http://localhost:8100/orders) or the [buyer inbox](http://localhost:8100/messages).
+Vite shows frontend saves on both pages. Use `--static` for the last built UI.
+The installed wheel and network bindings such as `--host 0.0.0.0` always use
+the built UI. Full reloads can reset forms. Python changes need a restart.
+
+Run `npm run test:simulator` in `src/ui` to check the development server's routing.
 
 ### Keeping the server running (Windows)
 
