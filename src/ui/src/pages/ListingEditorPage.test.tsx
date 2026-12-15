@@ -775,7 +775,7 @@ describe("ListingEditorPage", () => {
       await openListing({ kind_locked: true, kind_lock_reason: reason });
 
       expect(radio("Designed per order")).toBeDisabled();
-      expect(screen.getByText(reason)).toBeInTheDocument();
+      expect(radio("Designed per order")).toHaveAttribute("title", reason);
     });
   });
 

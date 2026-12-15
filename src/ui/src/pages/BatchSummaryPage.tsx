@@ -20,7 +20,6 @@ import { StatusTag } from "../components/StatusTag";
 import type { EtsySectionSummary, EtsySectionsResponse, ListingSummary } from "../types";
 
 import { etsySectionsQuery } from "../api/queries";
-import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
@@ -42,13 +41,6 @@ import { Chip } from "../components/ui/Chip";
 import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
 
 export const POLL_MS = 2000;
-
-function createdAt(iso: string): string {
-  const created = new Date(iso);
-  const today = created.toDateString() === new Date().toDateString();
-  const day = today ? "today" : `on ${dayMonth(created)}`;
-  return `${day} at ${clock(created)}`;
-}
 
 /** The Listings table's status for the row's listing; a row with no listing has none. */
 function StatusCell({ listing }: { listing: ListingSummary | undefined }) {
@@ -163,15 +155,6 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
   );
 }
 
-function paceText(concurrency: number, busy: boolean, stopped: boolean): string {
-  if (!busy) return stopped ? "Drafting stopped. Resume queues the rest." : "Drafting finished.";
-  const draftingPace =
-    concurrency === 1
-      ? "Drafting one listing at a time."
-      : `Drafting up to ${concurrency} listings at a time.`;
-  return `${draftingPace} Work carries on if you close this tab.`;
-}
-
 export function BatchSummaryPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -249,7 +232,6 @@ export function BatchSummaryPage() {
   }
 
   const needRetry = count("retry");
-  const pace = paceText(batch?.concurrency ?? 1, busy, count("stopped") > 0);
 
   function rename(label: string) {
     if (!batch || !label.trim() || label === batch.label) return;
@@ -384,12 +366,6 @@ export function BatchSummaryPage() {
               </button>
             )}
           </div>
-
-          <p className="text-sm text-ink-soft" style={{ margin: "0 0 var(--space-3)" }}>
-            Created {createdAt(batch.created_at)} from {batch.listing_template}. {pace} Briefs are
-            written for you; titles, tags and the description lead wait for you to accept them in
-            each listing.
-          </p>
 
           <table className="listings bc-table">
             <thead>

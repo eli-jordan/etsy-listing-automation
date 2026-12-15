@@ -225,7 +225,6 @@ describe("BatchSummaryPage", () => {
     expect(counts()).toContain("1 drafting");
     expect(counts()).toContain("2 queued");
     expect(counts()).toContain("2 need retry");
-    expect(screen.getByText(/Drafting one listing at a time/)).toBeInTheDocument();
 
     const done = within(rowFor("night-hike-club"));
     expect(screen.queryByText(/in line/)).toBeNull();
@@ -321,36 +320,6 @@ describe("BatchSummaryPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("No such batch.");
   });
 
-  it("says how drafting runs only while it is running", async () => {
-    batches.getBatch.mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
-    renderPage();
-
-    expect(await screen.findByText(/Drafting finished\./)).toBeInTheDocument();
-    expect(screen.queryByText(/listing at a time/)).toBeNull();
-    expect(screen.queryByText(/Work carries on if you close this tab/)).toBeNull();
-  });
-
-  it("says how many draft at once when the limit is above one", async () => {
-    batches.getBatch.mockResolvedValue(batch(MID_RUN, { concurrency: 3 }));
-    renderPage();
-
-    expect(
-      await screen.findByText(
-        /Drafting up to 3 listings at a time\. Work carries on if you close this tab\./,
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("says drafting stopped while Cancel batch has left work for Resume", async () => {
-    const stopped = IN_REVIEW.map((r) =>
-      r.name === "after-rain-trail-2" ? { ...r, ai: "stopped" as const } : r,
-    );
-    batches.getBatch.mockResolvedValue(batch(stopped, { status: "stopped" }));
-    renderPage();
-
-    expect(await screen.findByText(/Drafting stopped\. Resume queues the rest\./)).toBeVisible();
-  });
-
   it("shows a row a deploy cancelled, offers its own Retry and no Resume", async () => {
     const deployed = IN_REVIEW.map((r) =>
       r.name === "after-rain-trail-2" ? { ...r, ai: "cancelled_by_deploy" as const } : r,
@@ -366,7 +335,6 @@ describe("BatchSummaryPage", () => {
     expect(counts()).toContain("1 cancelled for deploy");
     expect(counts()).toContain("0 need retry");
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
-    expect(screen.getByText(/Drafting finished\./)).toBeVisible();
 
     fireEvent.click(cancelled.getByRole("button", { name: "Retry" }));
 
