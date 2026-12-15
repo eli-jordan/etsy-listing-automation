@@ -43,11 +43,15 @@ describe("a layer's name in the list", () => {
     const picture = { id: "p", type: "image", src: "common-media/size-guide.png", ...at } as Layer;
     const bound = { id: "q", type: "image", src: "{listing.field.tagline}", ...at } as Layer;
     const star = { id: "r", type: "shape", shape: "star", ...at } as Layer;
-    expect([art, picture, bound, star].map(name)).toEqual([
+    const plain = { id: "t", type: "shape", ...at } as Layer;
+    const unknown = { id: "u", type: "shape", shape: "{var.shape}", ...at } as Layer;
+    expect([art, picture, bound, star, plain, unknown].map(name)).toEqual([
       "Red Heart",
       "size-guide",
       "Tagline",
       "Star",
+      "Rectangle",
+      "Shape",
     ]);
   });
 });

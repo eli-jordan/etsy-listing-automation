@@ -40,7 +40,7 @@ export function layerName(
     return components.find((c) => c.id === layer.component)?.name ?? "Missing component";
   if (layer.type === "text") return readable(layer.text, ctx, vars).trim() || "Empty text";
   if (layer.type === "shape")
-    return SHAPES.find((shape) => shape.value === layer.shape)?.label ?? "Shape";
+    return SHAPES.find((shape) => shape.value === (layer.shape ?? "rect"))?.label ?? "Shape";
   return pictureName(layer.src, ctx, vars) || (layer.type === "art" ? "Sticker" : "Image");
 }
 
