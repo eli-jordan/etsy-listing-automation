@@ -1,7 +1,6 @@
 """Graphic components through the built SPA: made, used on an image, changed and deleted."""
 
 import re
-from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -11,41 +10,17 @@ import pytest
 import yaml
 from PIL import Image, ImageChops
 
-from etsy_listings.core.layers.fonts import using_font_client
-from etsy_listings.core.layers.renderer import using_renderer
-
 from tests.support.browser import eventually, open_listing, origin
 from tests.support.builders import FIXTURE_LISTING, offline_context
-from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
+from tests.support.layer_editor import LABEL, image_tile, saved_layers
 from tests.support.workspace_files import read_workspace_yaml
 
-pytestmark = pytest.mark.browser
-ENTRY, LABEL = "flat-lay-01-ivory", "flat-lay-01 · ivory"
+pytestmark = [pytest.mark.browser, pytest.mark.usefixtures("editor_fonts")]
 
 
 @pytest.fixture
 def app_options() -> dict[str, Any]:
     return {"context_factory": offline_context}
-
-
-@pytest.fixture(autouse=True)
-def component_fonts(no_font_downloads) -> Iterator[None]:
-    fake = FakeGoogleFonts(
-        files={
-            (family, weight): PACIFICO.read_bytes()
-            for family in ("Montserrat", "Caveat")
-            for weight in (400, 700)
-        },
-        metadata=[metadata_family("Montserrat", 1, ["400", "700"])],
-    )
-    with fake.client() as client, using_font_client(client):
-        yield
-
-
-@pytest.fixture
-def real_layers(layer_renderer) -> Iterator[None]:
-    with using_renderer(layer_renderer):
-        yield
 
 
 def _component_file(root: Path) -> Path | None:
@@ -62,19 +37,10 @@ def _variables(root: Path) -> dict[str, Any]:
     return variables
 
 
-def _saved_layers(root: Path) -> list[dict[str, Any]]:
-    file = root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml"
-    return read_workspace_yaml(file)["layers"] if file.exists() else []
-
-
-def _tile(page):
-    return page.locator(".rtile").filter(has=page.get_by_role("img", name=LABEL, exact=True))
-
-
 def _open_image(page):
     open_listing(page, tab="Listing Images")
-    _tile(page).hover()
-    _tile(page).get_by_role("button", name=f"Edit {LABEL}", exact=True).click()
+    image_tile(page).hover()
+    image_tile(page).get_by_role("button", name=f"Edit {LABEL}", exact=True).click()
     return _ready(page, "Image editor")
 
 
@@ -87,7 +53,7 @@ def _ready(page, name: str):
 def _rendered(page) -> Image.Image:
     """The image as the server renders it, which is what Etsy gets."""
     open_listing(page, tab="Listing Images")
-    src = _tile(page).get_by_role("img", name=LABEL, exact=True).get_attribute("src")
+    src = image_tile(page).get_by_role("img", name=LABEL, exact=True).get_attribute("src")
     response = page.request.get(f"{origin(page)}{src}")
     assert response.ok, response.text()
     return Image.open(BytesIO(response.body())).convert("RGB")
@@ -144,7 +110,7 @@ def test_an_image_follows_its_component_and_keeps_its_look_when_it_is_deleted(
     eventually(
         page,
         lambda: (
-            [layer.get("values") for layer in _saved_layers(workspace_root)]
+            [layer.get("values") for layer in saved_layers(workspace_root)]
             == [{"variable_1": "Hello Rocky"}]
         ),
         "the copy with its own value",
@@ -164,7 +130,7 @@ def test_an_image_follows_its_component_and_keeps_its_look_when_it_is_deleted(
     assert image.get_by_role("textbox", name="Greeting", exact=True).inner_text() == "Hello Rocky"
     assert list(_variables(workspace_root)) == ["greeting"]
     assert _component(workspace_root)["size"] == definition["size"]
-    assert [layer["values"] for layer in _saved_layers(workspace_root)] == [
+    assert [layer["values"] for layer in saved_layers(workspace_root)] == [
         {"greeting": "Hello Rocky"}
     ]
     before = _rendered(page)
@@ -190,7 +156,7 @@ def test_an_image_follows_its_component_and_keeps_its_look_when_it_is_deleted(
     page.get_by_text("No graphic components yet").wait_for()
 
     assert _component_file(workspace_root) is None
-    assert [(layer["type"], layer["text"]) for layer in _saved_layers(workspace_root)] == [
+    assert [(layer["type"], layer["text"]) for layer in saved_layers(workspace_root)] == [
         ("text", "Meet Hello Rocky")
     ]
     assert _difference(after, _rendered(page)) <= 2
