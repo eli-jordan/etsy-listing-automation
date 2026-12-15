@@ -36,7 +36,7 @@ export function ReferenceList({
         >
           <KindIcon kind={item.type} />
           <span>
-            {item.label}
+            <b>{item.label}</b>
             <code>{item.path}</code>
           </span>
           <small>{item.type === "image" ? "Image" : String(item.value ?? "No value")}</small>

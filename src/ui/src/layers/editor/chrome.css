@@ -932,13 +932,24 @@
   flex: 1;
 }
 
-.editor-ref-option code,
-.editor-ref-option small {
+.editor-ref-option :is(b, code, small) {
   overflow: hidden;
-  color: var(--editor-muted);
-  font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.editor-ref-option b {
+  font-weight: 500;
+}
+
+.editor-ref-option :is(code, small) {
+  color: var(--editor-muted);
+  font-size: 10.5px;
+}
+
+.editor-ref-option small {
+  flex: none;
+  max-width: 92px;
 }
 
 .editor-ref-tip {

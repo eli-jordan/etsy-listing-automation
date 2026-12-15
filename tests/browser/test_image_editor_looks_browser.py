@@ -88,3 +88,19 @@ def test_a_reference_chip_sits_on_its_text_without_growing_the_box(page) -> None
         }"""
     )
     assert off_centre <= 1
+
+
+def test_a_long_value_is_shortened_beside_its_references_label(page) -> None:
+    dialog = _editor(page)
+    dialog.get_by_role("button", name="Use a reference for Plain value").click()
+    option = page.get_by_role("option", name="Description lead")
+    option.wait_for()
+
+    label = option.get_by_text("Description lead", exact=True)
+    value = option.get_by_text(LEAD)
+
+    whole = label.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert whole
+    assert value.evaluate("el => el.scrollWidth > el.clientWidth")
+    edge = label.bounding_box()
+    assert edge["x"] + edge["width"] <= value.bounding_box()["x"]
