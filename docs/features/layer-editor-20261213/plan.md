@@ -555,6 +555,12 @@ PR 9 details, 2026-12-15:
   writes the `.etsy-listings` folder that `LayerRuntime()` reads through `Path.home()`, and the service
   runs as the seller (`install_server_service.ps1`). The app is built first, because the installer
   copies the built renderer and the service builds only as it starts.
+- **Live check, 2026-12-15,** by the orchestrator, with the script at `303d692b` on a temp copy of the live
+  listing and templates, since deleted. All three template names are right, and each image matches its
+  hand-made PNG in template, colour, corner and tilt. The pet drawings differ because the proofs were
+  regenerated on 2026-12-11, and the caption lettering is slightly different. A second run changed
+  nothing (checked at `56ca65ed`). The copy had no lockfile, so renaming Etsy image refs wasn't exercised
+  on real data; PR 1's fixture tests cover it.
 
 Choices to review:
 
