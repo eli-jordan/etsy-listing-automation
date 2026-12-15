@@ -8,6 +8,7 @@ import { useModal } from "../hooks/useModal";
  * caller's own commits them. The image editor fills it edge to edge (`flush`), with no
  * footer, and can take the whole window (`full`). */
 export function WideDialog({
+  crumb,
   title,
   label = title,
   meta,
@@ -20,6 +21,8 @@ export function WideDialog({
   onEscape = onClose,
   children,
 }: {
+  /** A quiet word before the title. */
+  crumb?: string;
   title: string;
   /** The dialog's accessible name, when the title is the thing's own name. */
   label?: string;
@@ -56,6 +59,9 @@ export function WideDialog({
         ref={dialog}
       >
         <div className="flex flex-none items-center gap-3 border-b border-b-divider px-4 py-3">
+          {crumb !== undefined && (
+            <span className="-mr-1 text-sm font-semibold text-ink-soft">{crumb}</span>
+          )}
           <h2 className="m-0 text-lg">{title}</h2>
           {meta !== undefined && <span className="text-sm text-ink-soft">{meta}</span>}
           {aside !== undefined && <div className="ml-auto flex items-center gap-3">{aside}</div>}

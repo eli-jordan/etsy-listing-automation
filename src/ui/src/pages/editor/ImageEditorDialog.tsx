@@ -1,5 +1,3 @@
-import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
-import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { modelInfo } from "../../api/customListings";
@@ -13,12 +11,12 @@ import {
 } from "../../api/layers";
 import { listingScenePreviewUrl } from "../../api/listings";
 import type { Sample } from "../../api/samples";
-import { WideDialog } from "../../components/WideDialog";
 import { SaveState } from "../../components/ui/SaveState";
 import { Canvas, type Insets } from "../../layers/editor/Canvas";
 import { Dock } from "../../layers/editor/Dock";
 import { pictureLoader } from "../../layers/editor/assets";
-import { commandFor, run } from "../../layers/editor/keys";
+import { ConflictNotice, EditorDialog } from "../../layers/editor/EditorDialog";
+import { useEditorKeys } from "../../layers/editor/useEditorKeys";
 import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
 import { Panel } from "../../layers/editor/panel/Panel";
 import { useAssetVersion } from "../../layers/editor/assetVersion";
@@ -28,8 +26,6 @@ import { queryClient, useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey, useEntryLayers } from "./entryLayers";
 import { imageFields } from "./imageFields";
-import { useFullScreen } from "../../layers/editor/useFullScreen";
-import "../../layers/editor/chrome.css";
 import {
   type SampleChoice,
   choiceValue,
@@ -68,7 +64,6 @@ export function ImageEditorDialog(props: Props) {
   const { detail, entryId, onClose } = props;
   const mockups = detail.media.filter(isMockup);
   const entry = mockups.find((m) => m.id === entryId);
-  const [full, toggleFull] = useFullScreen();
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const state = useEditorState(editor);
 
@@ -81,14 +76,9 @@ export function ImageEditorDialog(props: Props) {
     void editor?.flush();
     onClose();
   };
-  const escape = () => {
-    if (state !== null && state.tool !== "select") editor?.setTool("select");
-    else if (state !== null && state.selection.length > 0) editor?.select([]);
-    else close();
-  };
 
   return (
-    <WideDialog
+    <EditorDialog
       title={detail.etsy.title || detail.name}
       label="Image editor"
       meta={
@@ -97,44 +87,20 @@ export function ImageEditorDialog(props: Props) {
           {state !== null && <SaveState status={state.status} />}
         </span>
       }
-      aside={
-        <>
-          <PrintedSample {...props} entry={entry} />
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={full ? "Leave full screen" : "Full screen"}
-            aria-pressed={full}
-            onClick={toggleFull}
-          >
-            {full ? <ArrowsInIcon aria-hidden="true" /> : <ArrowsOutIcon aria-hidden="true" />}
-          </button>
-        </>
-      }
-      footer={null}
-      full={full}
-      className={full ? "" : "image-editor-dialog"}
-      flush
+      aside={<PrintedSample {...props} entry={entry} />}
+      editor={editor}
       onClose={close}
-      onEscape={escape}
     >
-      <div className="layer-editor-chrome layer-editor-host absolute inset-0">
-        <EditorArea
-          key={entry.id}
-          detail={detail}
-          entry={entry}
-          onLayersFileChanged={props.onLayersFileChanged}
-          onListingChanged={(patch) => props.onListingChanged?.(patch)}
-          onEditor={setEditor}
-        />
-        <ImageStrip
-          detail={detail}
-          mockups={mockups}
-          current={entry.id}
-          onSwitch={props.onSwitch}
-        />
-      </div>
-    </WideDialog>
+      <EditorArea
+        key={entry.id}
+        detail={detail}
+        entry={entry}
+        onLayersFileChanged={props.onLayersFileChanged}
+        onListingChanged={(patch) => props.onListingChanged?.(patch)}
+        onEditor={setEditor}
+      />
+      <ImageStrip detail={detail} mockups={mockups} current={entry.id} onSwitch={props.onSwitch} />
+    </EditorDialog>
   );
 }
 
@@ -316,7 +282,7 @@ function LoadedEditor({
       transport: imageFields(listing, entry, fields, onListingChanged),
     });
     const selected = params.get("selected");
-    if (selected) opened.select([selected]);
+    if (file.layers.some((layer) => layer.id === selected)) opened.select([String(selected)]);
     return opened;
   });
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
@@ -333,17 +299,14 @@ function LoadedEditor({
     return () => onEditor(null);
   }, [editor, onEditor]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const command = commandFor(event);
-      // Escape is the dialog's: it deselects first, then closes.
-      if (command === null || command === "deselect") return;
-      event.preventDefault();
-      run(editor, command);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editor]);
+  useEditorKeys(editor);
+
+  const editComponent = async (id: string, copy: string) => {
+    const { written } = await editor.flush();
+    if (!written || editor.snapshot().status.kind === "conflict") return;
+    const query = new URLSearchParams({ from: `${listing}/${entry}`, selected: copy });
+    navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
+  };
 
   if (size === null) return null;
   return (
@@ -373,13 +336,7 @@ function LoadedEditor({
         size={size}
         assets={context.assets}
         load={load}
-        onEditComponent={(id, copy) => {
-          void editor.flush().then((result) => {
-            if (!result.written) return;
-            const query = new URLSearchParams({ from: `${listing}/${entry}`, selected: copy });
-            navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
-          });
-        }}
+        onEditComponent={(id, copy) => void editComponent(id, copy)}
       />
       {state.status.kind === "conflict" && (
         <ConflictNotice editor={editor} message={state.status.message} />
@@ -405,31 +362,6 @@ function useSceneSize(
     };
   }, [background, load]);
   return size && { width: size.width, height: size.height };
-}
-
-function ConflictNotice({ editor, message }: { editor: LayerEditor; message: string }) {
-  return (
-    <div
-      className="absolute top-4 right-[384px] left-[108px] mx-auto flex w-fit max-w-[640px] items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)]"
-      role="alert"
-    >
-      <span>{message}</span>
-      <button
-        type="button"
-        className="btn btn-primary btn-sm shrink-0"
-        onClick={() => void editor.keepMine()}
-      >
-        Keep mine
-      </button>
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm shrink-0"
-        onClick={() => void editor.takeTheirs()}
-      >
-        Use theirs
-      </button>
-    </div>
-  );
 }
 
 /** The top bar's mockup settings: the shirt colour, and on a custom listing which sample's

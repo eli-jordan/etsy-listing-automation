@@ -39,5 +39,11 @@ function ColourValue({ label, value, onChange }: ValueProps) {
 }
 
 function VisibilityValue({ label, value, onChange }: ValueProps) {
-  return <Switch label={label} checked={value !== false} onChange={onChange} />;
+  const shown = value !== false;
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Switch label={label} checked={shown} onChange={onChange} />
+      <span aria-hidden="true">{shown ? "Shown" : "Hidden"}</span>
+    </span>
+  );
 }
