@@ -77,7 +77,9 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
             "pricing_plan": source.pricing_plan,
             "price_overrides": source.price_overrides,
             "media": [
-                entry.model_dump(exclude={"id"}) if isinstance(entry, TemplateMediaEntry) else entry
+                entry.model_dump(exclude={"id", "layers"})
+                if isinstance(entry, TemplateMediaEntry)
+                else entry
                 for entry in source.media
             ],
             "etsy": {

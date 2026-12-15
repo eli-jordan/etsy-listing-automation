@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -62,6 +63,18 @@ class TestCreate:
         assert response.status_code == 409
         assert NAME in response.json()["detail"]
         assert workspace.listing_template_file(NAME).read_bytes() == before
+
+    def test_a_listing_with_layers_saves_without_them(
+        self, client: TestClient, workspace: Workspace
+    ) -> None:
+        entry = {"id": "flat-lay-01-black", **BLACK, "layers": "./layers/flat-lay-01-black.yaml"}
+        edit_listing(workspace.root, colors=["black"], media=[entry])
+
+        response = _create(client)
+
+        assert response.status_code == 200, response.text
+        saved = yaml.safe_load(workspace.listing_template_file(NAME).read_bytes())
+        assert saved["media"] == [BLACK]
 
     def test_exactly_one_source_is_required(self, client: TestClient) -> None:
         both = client.post(
