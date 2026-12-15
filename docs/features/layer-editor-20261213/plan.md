@@ -47,6 +47,7 @@ Each PR is based on the preceding tip.
 | 8 | Phone value edits | standard | `feat/layer-editor-8-phone` |
 | 9 | Migration: seed components and replace hand-made images | standard | `feat/layer-editor-9-migration` |
 | 10 | Less code in the layer editor's frontend | standard | `feat/layer-editor-10-less-ui-code` |
+| 11 | Review: Python fixes and reductions | hard | `feat/layer-editor-11-backend-review` |
 
 Size: aim for under about 1,500 changed lines per PR, not counting generated OpenAPI and client files,
 `layers-schema.json`, lockfiles, the sticker SVGs and golden PNGs. A PR that cannot fit splits at a
@@ -604,6 +605,44 @@ out what it found and changes no behaviour:
   a base style now reaches the editor.
 - **Deviation: some tests went too.** Unit tests of the thin API wrappers, a browser run through steps that
   other tests each cover, and screenshots nothing asserted on.
+
+### PR 11 — Review: Python fixes and reductions
+
+The stack's review found these; the seller approved them on 2026-12-15. Each is its own commit.
+
+Fixes:
+
+- **An image with a layer problem blocks its listing's whole deploy,** not only the render. Other listings
+  in the batch deploy, and delete and retire still work. Retiring a listing with a broken image leaves
+  out the render and Etsy image stages, so its images on Etsy stay as they were.
+- **Editing layers, or a component an image uses, marks a deployed listing as changed.** Only files newer
+  than the lockfile are read further. Measured on 200 deployed listings, 50 of them with five layer files,
+  and 12 components: 86 ms before, 140 ms with nothing edited, 513 ms when an unused component is newer
+  than every lockfile.
+- **Layers draw a custom listing's designs and proofs with their background removed,** as the mockup
+  prints them, in the editor, plan, preview and deploy alike.
+- **Reordering a component's variables is saved.** Comments inside the `variables:` block are lost then;
+  the rest of the file keeps its own.
+- **A listing with layers can be saved as a template,** without its layers.
+- **Only the layer routes set or clear `layers:`.** Any other save keeps what the file has.
+- **The migration reports a listing it can't read and carries on.**
+- **"Who uses this file" compares whole names, ignoring case,** so it finds long, folded and differently
+  cased ones.
+- **A hidden layer's edit draws nothing again.** The hash covers what the core resolved, not the files.
+- **Fonts without a regular weight are left out of the catalogue,** also from one already cached.
+- **Each problem is said once, as "Image 2: …", with the layer's name from the layers list.** The core words
+  it; Python adds only the checks that need the disk. Hidden layers raise no problem.
+- **`setup` adds the Polaroid,** and only it (seller's decision), to a workspace with no
+  `graphic-components/` folder. The wheel carries the editor's `seeds.json`.
+
+Reductions: the renderer's own version, render issues and injected renderer are gone, with one cache of its
+raw answer; one garment-colour sampler; one load per layered preview; one check of an upload's name and
+picture; and one map in `RenderLive`.
+
+Deviation: `RenderLive` is keyed by output file instead of by work key. Work keys would have needed the
+template name `layers` reserved, since an image's layers have the key `layers/<entry id>`.
+
+Not here: gallery saves still carry no version check (PR 12).
 
 ## Shared gates
 
