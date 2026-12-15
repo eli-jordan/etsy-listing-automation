@@ -40,6 +40,7 @@ describe("the handles a selection gets", () => {
     ["a text curved up", [curved], CORNERS],
     ["a text curved down", [{ ...text, arc: -1 }], CORNERS],
     ["a text with too little curve to draw", [{ ...text, arc: 0.5 }], [...CORNERS, ...SIDES]],
+    ["a text whose curve follows a reference", [{ ...text, arc: BOUND }], CORNERS],
     ["a shape", [shape], ALL],
     ["a picture", [image], ALL],
     ["a sticker", [art], CORNERS],

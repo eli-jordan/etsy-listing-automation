@@ -24,7 +24,8 @@ function anchorsFor(layers: Layer[]): string[] {
   if (layers.some((layer) => follows(layer, "x", "y", "width", "height", "fontSize"))) return [];
   const only = layers.length === 1 ? layers[0] : undefined;
   if (only?.type === "component" || only?.type === "art") return CORNERS;
-  if (only?.type === "text") return isCurved(only) ? CORNERS : [...CORNERS, ...SIDES];
+  if (only?.type === "text")
+    return isCurved(only) || follows(only, "arc") ? CORNERS : [...CORNERS, ...SIDES];
   return [...CORNERS, "top-center", ...SIDES, "bottom-center"];
 }
 
