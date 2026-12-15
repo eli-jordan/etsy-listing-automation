@@ -13,6 +13,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
+    "test:simulator": "node --test --test-concurrency=1 scripts/simulator/*.test.mjs",
     "test:coverage": "vitest run --coverage --project node --project dom",
     "test:design": "vitest run --project design",
     "gen:api": "node scripts/gen-api.mjs",
