@@ -16,14 +16,24 @@ import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "reac
 import { IconButton } from "../../components/ui/IconButton";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
-import { newShape, newText, numberOf, partScale, scaled, within } from "../core/model";
+import { numberOf } from "../core/model";
 import { withGroups } from "../core/ops";
-import { isRef } from "../core/refs";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve";
-import type { Component, Context, Element, Layer, Resolved } from "../core/types";
+import type { Component, Context, Element } from "../core/types";
 import { useFonts, useLoaded } from "./assets";
 import { Dock } from "./Dock";
 import { onControl } from "./keys";
+import {
+  type Box,
+  canDrag,
+  type Changes,
+  changesOf,
+  handlesFor,
+  newLayersOn,
+  type Point,
+  type Size,
+  wrapWidth,
+} from "./gestures";
 import { SpecNode } from "./SpecNode";
 import type { LayerEditor } from "./store";
 import { InlineText } from "./InlineText";
@@ -48,9 +58,6 @@ interface View {
   x: number;
   y: number;
 }
-type Size = { width: number; height: number };
-type Changes = Record<string, Partial<Layer>>;
-export type Box = { x: number; y: number; width: number; height: number };
 
 function useSize(ref: RefObject<HTMLDivElement | null>): Size {
   const [size, setSize] = useState<Size>({ width: 800, height: 600 });
@@ -138,66 +145,6 @@ function useSpaceHeld(): boolean {
   return held;
 }
 
-/** Whether one of the attributes follows a reference, which a handle can't change. */
-function follows(layer: Layer, keys: string[]): boolean {
-  const own = layer as unknown as Record<string, unknown>;
-  return keys.some((key) => isRef(own[key]));
-}
-
-/** Whether the selection can be turned: several layers turn around one centre, so they move. */
-const turns = (layers: Layer[]) =>
-  !layers.some((l) => follows(l, layers.length > 1 ? ["rotation", "x", "y"] : ["rotation"]));
-
-/** The transform handles a selection gets (the prototype's): corners only where a side handle
- * would distort (a copy, art, curved text), wrap-width sides on a straight text, and none when
- * the size or the place it would change follows a reference. */
-function anchorsFor(layers: Layer[]): string[] {
-  if (layers.some((layer) => follows(layer, ["x", "y", "width", "height", "fontSize"]))) return [];
-  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"];
-  const only = layers.length === 1 ? layers[0] : undefined;
-  if (only?.type === "component" || only?.type === "art") return corners;
-  if (only?.type === "text") {
-    return Math.abs(numberOf(only, "arc", 0)) >= 1
-      ? corners
-      : [...corners, "middle-left", "middle-right"];
-  }
-  return [...corners, "top-center", "middle-left", "middle-right", "bottom-center"];
-}
-
-/** What a drag or a transform did to `node`, as attribute changes (the prototype's
- * `writeBack`): copies keep one scale, a text its font size and wrap width, anything else its
- * width and height. Sizes come from what's drawn. */
-function changesOf(node: Konva.Node, el: Resolved): Partial<Layer> {
-  const sx = node.scaleX();
-  const sy = node.scaleY();
-  const base = { x: node.x(), y: node.y(), rotation: node.rotation() };
-  if (el.type === "group") return { ...base, scale: Math.round(sx * 1000) / 1000 };
-  const ownX = numberOf(el, "scaleX", 1);
-  const ownY = numberOf(el, "scaleY", 1);
-  node.scaleX(ownX);
-  node.scaleY(ownY);
-  if (el.type === "text") {
-    // A curved text's node is a path, whose width isn't the layer's.
-    const drawn = node instanceof Konva.Text ? node.width() : numberOf(el, "width");
-    return {
-      ...base,
-      fontSize: Math.max(6, Math.round(numberOf(el, "fontSize") * (sy / ownY) * 10) / 10),
-      width: Math.max(40, Math.round(drawn * (sx / ownX))),
-    };
-  }
-  return {
-    ...base,
-    width: Math.max(8, Math.round(numberOf(el, "width") * Math.abs(sx / ownX))),
-    height: Math.max(8, Math.round(numberOf(el, "height") * Math.abs(sy / ownY))),
-  };
-}
-
-/** Leaves out an attribute bound to a reference: it follows its value, not the drag. */
-function literalOnly(layer: Layer, changes: Partial<Layer>): Partial<Layer> {
-  const own = layer as unknown as Record<string, unknown>;
-  return Object.fromEntries(Object.entries(changes).filter(([key]) => !isRef(own[key])));
-}
-
 export interface CanvasProps {
   editor: LayerEditor;
   components: Component[];
@@ -274,7 +221,12 @@ export function Canvas(props: CanvasProps) {
       const node = nodes.current.get(id);
       const el = resolvedById.get(id);
       const layer = layers.find((l) => l.id === id);
-      if (node && el && layer) changes[id] = literalOnly(layer, changesOf(node, el));
+      if (!node || !el || !layer) continue;
+      const [scaleX, scaleY, width] = [node.scaleX(), node.scaleY(), node.width()];
+      const drawn = { ...node.position(), rotation: node.rotation(), scaleX, scaleY, width };
+      changes[id] = changesOf(layer, el, drawn);
+      if (el.type !== "group")
+        node.scale({ x: numberOf(el, "scaleX", 1), y: numberOf(el, "scaleY", 1) });
     }
     editor.change(changes);
   };
@@ -285,7 +237,7 @@ export function Canvas(props: CanvasProps) {
     const anchor = transformer.current?.getActiveAnchor();
     if (!(node instanceof Konva.Text) || (anchor !== "middle-left" && anchor !== "middle-right"))
       return;
-    node.width(Math.max(40, node.width() * node.scaleX()));
+    node.width(wrapWidth(node.width() * node.scaleX()));
     node.scaleX(1);
     node.offsetX(node.width() / 2);
     node.offsetY(node.height() / 2);
@@ -302,22 +254,8 @@ export function Canvas(props: CanvasProps) {
     | null
   >(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
-  const addText = (at = within(visible)) =>
-    editor.add(
-      [
-        newText(
-          {
-            text: "Your text",
-            fontWeight: 700,
-            ...(draft ? { fontSize: 60, width: 400 } : { fontSize: 110 }),
-          },
-          at,
-        ),
-      ],
-      {
-        edit: true,
-      },
-    );
+  const create = newLayersOn({ size: frame, visible, component: draft !== undefined });
+  const addText = (at?: Point) => editor.add([create.plainText(at)], { edit: true });
 
   const place = (event: MouseEvent) => {
     const p = pointer();
@@ -366,7 +304,7 @@ export function Canvas(props: CanvasProps) {
     if (!d) return;
     drag.current = null;
     if (d.kind === "shape") {
-      editor.add([shapeAt(state.shape, d, marquee, draft ? partScale(frame) : 1)]);
+      editor.add([create.shape(state.shape, { x: d.x, y: d.y }, d.moved ? marquee : null)]);
     }
     if (d.kind === "marquee" && d.moved && marquee) {
       const hit = layers
@@ -398,7 +336,7 @@ export function Canvas(props: CanvasProps) {
     if (!layer) return { listening: false };
     const selectable = !panning && tool === "select";
     return {
-      draggable: selectable && !(isRef(layer.x) || isRef(layer.y)),
+      draggable: selectable && canDrag(layer),
       listening: true,
       onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => {
         if (!selectable) return;
@@ -452,7 +390,7 @@ export function Canvas(props: CanvasProps) {
   const cursor = panning
     ? "grab"
     : (({ text: "text", shape: "crosshair" } as Record<string, string>)[tool] ?? "default");
-  const only = selection.flatMap((id) => layers.find((l) => l.id === id) ?? []);
+  const handles = handlesFor(selection.flatMap((id) => layers.find((l) => l.id === id) ?? []));
   const editLayer = layers.find((layer) => layer.id === editing?.id);
   const editTop = resolvedById.get(editing?.id ?? "");
   const editElement =
@@ -565,8 +503,8 @@ export function Canvas(props: CanvasProps) {
           </Group>
           <Transformer
             ref={transformer}
-            enabledAnchors={anchorsFor(only)}
-            rotateEnabled={turns(only)}
+            enabledAnchors={handles.anchors}
+            rotateEnabled={handles.rotate}
             keepRatio
             rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
             rotationSnapTolerance={4}
@@ -644,24 +582,6 @@ function Chequers({ size, scale }: { size: Size; scale: number }) {
       />
     </>
   );
-}
-
-function shapeAt(
-  shape: string,
-  start: { x: number; y: number; moved: boolean },
-  marquee: Box | null,
-  scale: number,
-) {
-  const drawn = start.moved && marquee && marquee.width > 4 ? marquee : null;
-  const at = drawn
-    ? { x: drawn.x + drawn.width / 2, y: drawn.y + drawn.height / 2 }
-    : { x: start.x, y: start.y };
-  const minHeight = shape === "line" ? 24 : 8;
-  const box = drawn
-    ? { width: Math.round(drawn.width), height: Math.round(Math.max(minHeight, drawn.height)) }
-    : undefined;
-  const placed = newShape(shape, at, box);
-  return box ? placed : scaled(placed, scale);
 }
 
 function hideEditing(spec: Spec, child?: string): Spec {

@@ -137,11 +137,6 @@ export const TYPED: Kind[] = ["text", "number", "image", "font"];
 export const numberOf = (el: Element, key: string, fallback = 0) =>
   typeof el[key] === "number" ? el[key] : fallback;
 type Point = { x: number; y: number };
-/** The point this share of the way across and down a box. */
-export const within = (box: Point & { width: number; height: number }, share = 0.5): Point => ({
-  x: Math.round((box.x + box.width * share) * 100) / 100,
-  y: Math.round((box.y + box.height * share) * 100) / 100,
-});
 function element(type: ElementType, at: Point, values: Record<string, Value>): Element {
   return {
     ...Object.fromEntries(attrsOf(type).map((a) => [a.key, a.default])),
@@ -182,19 +177,6 @@ export function newShape(
     strokeWidth: line ? 14 : 0,
     cornerRadius: shape === "rect" ? 24 : 0,
   });
-}
-/** How much smaller a new part starts on a component's canvas than on a mockup image. */
-export const partScale = (size: { width: number; height: number }) =>
-  Math.min(1, Math.min(size.width, size.height) / 900);
-/** An element with its lengths multiplied: a new one, whose lengths are literals. */
-export function scaled(el: Element, scale: number): Element {
-  const lengths = ["width", "height", "fontSize", "letterSpacing"].filter(
-    (key) => typeof el[key] === "number",
-  );
-  return {
-    ...el,
-    ...Object.fromEntries(lengths.map((key) => [key, Math.round(numberOf(el, key) * scale)])),
-  };
 }
 export const newComponent = (component: Pick<Component, "id">, at: Point, scale = 1): Copy => ({
   id: uid("inst"),

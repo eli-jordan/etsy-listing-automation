@@ -651,18 +651,6 @@ def test_drag_snaps_to_the_image_and_other_layer_centres(page, workspace_root: P
     assert abs((_by_id(workspace_root, "el_text") or {})["x"] - 120) < 1
 
 
-def test_a_horizontal_line_drag_keeps_the_drawn_width(page, workspace_root: Path) -> None:
-    open_images(page)
-    dialog = _edit_from_tile(page)
-    dialog.get_by_role("button", name="Shape (R)").click()
-    dialog.get_by_role("menuitemradio", name="Line", exact=True).click()
-    _drag(page, _screen(dialog, 100, 250), _screen(dialog, 300, 250))
-    eventually(page, lambda: len(saved_layers(workspace_root)) == 3, "drawn line")
-    line = saved_layers(workspace_root)[-1]
-    assert abs(line["width"] - 200) < 2
-    assert line["height"] == 24
-
-
 def test_text_shortcut_opens_styles_then_places_text_at_the_clicked_point(
     page, workspace_root: Path
 ) -> None:
@@ -703,19 +691,6 @@ def test_a_curved_text_keeps_its_width_when_moved_and_turned(page, workspace_roo
     eventually(page, lambda: (_by_id(workspace_root, "el_text") or {}).get("rotation"), "the turn")
     turned = _by_id(workspace_root, "el_text") or {}
     assert (turned["width"], turned["fontSize"]) == (300, 48)
-
-
-def test_a_curved_text_resizes_its_width_with_its_letters(page, workspace_root: Path) -> None:
-    write_layers(workspace_root, [{**TEXT, "arc": 120}])
-    open_images(page)
-    dialog = _edit_from_tile(page)
-    dialog.get_by_role("button", name="Hello", exact=True).click()
-
-    corner = _handle(page, "bottom-right")
-    _drag(page, corner, (corner[0] + 60, corner[1] + 60))
-    eventually(page, lambda: (_by_id(workspace_root, "el_text") or {})["fontSize"] > 50, "the size")
-    sized = _by_id(workspace_root, "el_text") or {}
-    assert abs(sized["width"] / 300 - sized["fontSize"] / 48) < 0.02
 
 
 def _gallery(root: Path) -> list[str]:

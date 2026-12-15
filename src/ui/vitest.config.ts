@@ -24,6 +24,7 @@ import react from "@vitejs/plugin-react";
 //             a prototype is not production coverage.
 const NODE_TESTS = [
   "src/layers/core/**/*.test.ts",
+  "src/layers/editor/gestures.test.ts",
   "renderer/**/*.test.ts",
   "src/api/client.test.ts",
   "src/dates.test.ts",

@@ -1,5 +1,5 @@
 import { type RefObject, useState, useSyncExternalStore } from "react";
-import type { Box } from "../Canvas";
+import type { Box } from "../gestures";
 import { Chip } from "../../../components/ui/Chip";
 import type { Component, Context, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";

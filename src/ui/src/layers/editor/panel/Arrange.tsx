@@ -3,8 +3,8 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { IconButton } from "../../../components/ui/IconButton";
-import { isRef } from "../../core/refs";
 import type { Layer } from "../../core/types";
+import { aligned } from "../gestures";
 import type { LayerEditor } from "../store";
 import { PanelHead, Section } from "./controls";
 
@@ -31,11 +31,6 @@ export function Arrange({ editor }: { editor: LayerEditor }) {
 export function MultiPanel({ editor, selected }: { editor: LayerEditor; selected: Layer[] }) {
   const groupId = selected[0]?.groupId;
   const grouped = groupId !== undefined && selected.every((layer) => layer.groupId === groupId);
-  const align = (axis: "x" | "y") => {
-    const positions = selected.map((layer) => Number(layer[axis] ?? 0));
-    const centre = (Math.min(...positions) + Math.max(...positions)) / 2;
-    editor.change(Object.fromEntries(selected.map((layer) => [layer.id, { [axis]: centre }])));
-  };
   return (
     <>
       <PanelHead
@@ -54,17 +49,20 @@ export function MultiPanel({ editor, selected }: { editor: LayerEditor; selected
       </Section>
       <Section title="Align">
         <div className="flex flex-col gap-2">
-          {(["x", "y"] as const).map((axis) => (
-            <button
-              key={axis}
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={selected.some((layer) => isRef(layer[axis]))}
-              onClick={() => align(axis)}
-            >
-              Align {axis === "x" ? "horizontal" : "vertical"} centres
-            </button>
-          ))}
+          {(["x", "y"] as const).map((axis) => {
+            const changes = aligned(selected, axis);
+            return (
+              <button
+                key={axis}
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={!changes}
+                onClick={() => changes && editor.change(changes)}
+              >
+                Align {axis === "x" ? "horizontal" : "vertical"} centres
+              </button>
+            );
+          })}
         </div>
       </Section>
     </>

@@ -297,6 +297,10 @@ seller's name, but only when exactly one variable is gone, exactly one is new an
 type. Otherwise the images' values stay exactly as they are, because moving or dropping one would be a
 guess.
 
+- **Gestures:** `gestures.ts` holds the canvas's rules as plain values in, plain values out, without
+  Konva or React: the handles a selection gets, what a finished move, resize, turn or alignment
+  changes, that none of them overwrites a reference, and where and how big a new layer lands.
+  `Canvas`, `Arrange` and `Library` ask it; `Canvas` itself keeps only the Konva wiring.
 - **Image editor:** `pages/editor/ImageEditorDialog.tsx` on `WideDialog`, routed as
   `listings/:name/images/:entryId` under the listing page (`routes.tsx`). The tile's **Edit**
   (`MediaReel.tsx`) and the preview pane's **Edit image** open it. The base picture is

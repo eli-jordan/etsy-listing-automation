@@ -1,21 +1,12 @@
 import { EmptyState } from "../../../components/ui/EmptyState";
-import {
-  newArt,
-  newComponent,
-  newImage,
-  newText,
-  partScale,
-  scaled,
-  within,
-} from "../../core/model";
-import type { Component, Element } from "../../core/types";
+import type { Component } from "../../core/types";
 import { plural } from "../../../plural";
 import type { LayerEditor, Tool } from "../store";
 import { PanelHead } from "./controls";
 import { ImageChoices } from "./ImageSelect";
 import type { LoadImage } from "../../core/build";
 import { type RefObject, useState } from "react";
-import type { Box } from "../Canvas";
+import { type Box, newLayersOn } from "../gestures";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { ComponentPreview } from "./ComponentPreview";
 import { useFonts } from "../assets";
@@ -84,13 +75,13 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
   if (tool === "component") return <ComponentLibrary {...props} />;
   const { editor, size, load, visible } = props;
   const titles: Partial<Record<Tool, string>> = { text: "Text styles", sticker: "Stickers" };
-  const scale = editor.snapshot().component ? partScale(size) : 1;
-  const add = (element: Element) => editor.add([scaled(element, scale)]);
+  const component = editor.snapshot().component !== undefined;
+  const create = () => newLayersOn({ size, visible: visible.current, component });
   const addPicture = async (src: string) => {
     try {
-      if (tool === "sticker") return add(newArt(src, within(visible.current)));
+      if (tool === "sticker") return editor.add([create().sticker(src)]);
       const picture = await load(src);
-      add(newImage(src, within(visible.current), picture));
+      editor.add([create().image(src, picture)]);
     } catch {
       setError("Couldn't load that picture. Choose another or try again.");
     }
@@ -107,7 +98,7 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
               className="editor-text-style"
               aria-label={`Add ${name}`}
               style={{ fontFamily: `'${style.fontFamily}', sans-serif` }}
-              onClick={() => add(newText(style, within(visible.current)))}
+              onClick={() => editor.add([create().styledText(style)])}
             >
               <span className="block text-lg">{style.text}</span>
               <span className="text-xs text-ink-soft">{name}</span>
@@ -135,16 +126,7 @@ function ComponentLibrary({ editor, components, size, load, visible }: LibraryPr
             aria-label={`Add ${component.name}`}
             onClick={() =>
               editor.add([
-                newComponent(
-                  component,
-                  within(visible.current, 0.72),
-                  Math.round(
-                    Math.min(
-                      1,
-                      (Math.min(size.width, size.height) * 0.32) / Math.max(...component.size),
-                    ) * 100,
-                  ) / 100,
-                ),
+                newLayersOn({ size, visible: visible.current, component: false }).copy(component),
               ])
             }
           >

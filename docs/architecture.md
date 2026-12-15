@@ -2330,7 +2330,9 @@ artwork font choices or renderer inputs.
 
 The image editor's `LayerEditor` owns selection, active tool, inline text target and document
 history. Libraries create layers through the shared core's constructors; the canvas writes
-positions, transforms and completed text edits back through the same editor. Snapping uses
+positions, transforms and completed text edits back through the same editor. Which handles a
+selection gets, what a gesture changes and where a new layer lands are decided in
+`layers/editor/gestures.ts`, which has no Konva, so Vitest's `node` project covers them. Snapping uses
 screen-pixel tolerance against image edges and centres and other layer centres. Component
 library previews use the same description and `SpecNode` as the canvas.
 
