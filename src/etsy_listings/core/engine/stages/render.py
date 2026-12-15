@@ -236,14 +236,11 @@ class LayerWork:
     output: Path
 
     def recipe(self) -> dict[str, object]:
-        """What the image shows besides its scene. The core's resolved nodes stand for the
-        context: only values its references read enter, so editing an unused answer or field
-        changes nothing (technical design, *Render stage*: anything shown changes -> stale;
+        """What the image shows besides its scene. The core's resolved nodes are all it draws, so
+        they stand for the layers, the components and the context: a hidden layer or an unused
+        answer changes nothing (technical design, *Render stage*: anything shown changes -> stale;
         nothing else)."""
-        scene = self.layers.scene
         return {
-            "layers": scene.layers,
-            "components": scene.components,
             "resolved": self.layers.inspection.resolved,
             **self.file_hashes,
             "renderer": self.renderer,

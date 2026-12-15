@@ -215,9 +215,9 @@ gallery-overlays design's `OverlayWork` did):
   `Workspace.layer_render_file(listing, entry_id)` → `.cache/layer-renders/<listing>/<entry id>.png`
   (outside `renders/<listing>/`, whose folders are template names), previews in
   `.cache/layer-previews/<listing>/<entry id>-<hash>.png`; both move and go with the listing.
-- Its hash is `canonical_hash({scene_hash, layers (parsed), components used (parsed), context values,
-  asset file hashes, font file hashes, renderer version, LAYERS_REVISION})`. Anything shown changes →
-  stale; nothing else.
+- Its hash is `canonical_hash({scene_hash, the core's resolved nodes, asset file hashes, font file
+  hashes, renderer version, LAYERS_REVISION})`. The resolved nodes are all that is drawn: components
+  and references filled in, hidden layers left out. Anything shown changes → stale; nothing else.
 - `snapshot` / `preview` / `apply` treat it like a scene: preview composes from the scene's preview,
   apply from the written render or promotes the preview (ADR-0040). `RenderDesired.works` keeps scenes;
   a new `layers` tuple holds these.

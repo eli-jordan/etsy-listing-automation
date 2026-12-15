@@ -116,6 +116,22 @@ def test_only_an_edit_to_the_answer_it_shows_makes_it_stale(
     assert _layer_states(ctx, lock) == ["stale"]
 
 
+def test_an_edit_to_a_hidden_layer_leaves_the_image_as_it_is(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    layers = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    hidden = TEXT + "- {id: el_2, type: text, text: Draft, fontFamily: Pacifico, visible: false}\n"
+    layers.write_bytes(hidden.encode())
+    lock = a_lock()
+    lock = execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
+
+    layers.write_bytes(hidden.replace("Draft", "Another draft").encode())
+    assert _layer_states(ctx, lock) == ["cached"]
+
+    layers.write_bytes(hidden.replace("visible: false", "x: 300").encode())
+    assert _layer_states(ctx, lock) == ["stale"]
+
+
 def test_a_text_without_a_family_renders_in_montserrat_once_its_file_is_fetched(
     ctx: RunContext, workspace_root: Path
 ) -> None:
