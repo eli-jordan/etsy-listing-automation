@@ -7,13 +7,14 @@ import {
   describeRef,
   envFor,
   evaluate,
+  fieldsUsed,
   parse,
   refsIn,
   renameRefs,
   serialize,
   singleRef,
 } from "./refs";
-import type { Context } from "./types";
+import type { Context, Field, Layer } from "./types";
 
 const ctx: Context = {
   listing: {
@@ -135,4 +136,25 @@ test("kinds coerce display values and filter references by the receiving slot", 
 test("the context can supply the design already selected by the artwork resolver", () => {
   const context = { ...ctx, listing: { ...ctx.listing, name: "Rocky", design: "resolved.png" } };
   expect(evaluate("{listing.design}", "image", envFor(context)).value).toBe("resolved.png");
+});
+
+test("finds the fields an image uses, through copies and other fields, once each", () => {
+  const field = (name: string, value: string): Field => ({
+    name,
+    label: name,
+    kind: "text",
+    value,
+  });
+  const fields = [
+    field("a", "{listing.field.b}"),
+    field("b", "{listing.field.a}"),
+    field("c", "x"),
+    field("d", "x"),
+  ];
+  const layers: Layer[] = [
+    { id: "1", type: "component", component: "k", x: 0, y: 0, values: { v: "{listing.field.a}" } },
+    { id: "2", type: "text", text: "Hi {listing.field.d} {listing.field.gone}" },
+  ];
+
+  expect(fieldsUsed(layers, fields).map((f) => f.name)).toEqual(["a", "b", "d"]);
 });

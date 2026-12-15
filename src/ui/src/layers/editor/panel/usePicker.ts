@@ -1,6 +1,10 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { useMenuDismiss } from "../../../hooks/useMenuDismiss";
+import { useIsPhone } from "../../../phone/usePhone";
 
+/** Where a control's picker opens: beside it, until the page scrolls, resizes or is pressed
+ * elsewhere. On a phone the picker is a sheet (`Picker`) that closes itself: its keyboard would
+ * scroll and resize the page as it opens. */
 export function usePicker(height: number, width = 300) {
   const root = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -10,9 +14,11 @@ export function usePicker(height: number, width = 300) {
     dismiss();
     anchor.current?.focus();
   };
-  useMenuDismiss(position !== null, root, dismiss);
+  const phone = useIsPhone();
+  const floating = position !== null && !phone;
+  useMenuDismiss(floating, root, dismiss);
   useEffect(() => {
-    if (!position) return;
+    if (!floating) return;
     const scrolled = (event: Event) => {
       if (!(event.target instanceof Node) || !root.current?.contains(event.target)) dismiss();
     };
@@ -22,7 +28,7 @@ export function usePicker(height: number, width = 300) {
       window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", dismiss);
     };
-  }, [position, dismiss]);
+  }, [floating, dismiss]);
   const toggle = () => {
     if (position) return close();
     const rect = anchor.current?.getBoundingClientRect();

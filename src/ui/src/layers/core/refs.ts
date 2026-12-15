@@ -2,8 +2,10 @@ import type {
   BoundVariable,
   Context,
   Env,
+  Field,
   Issue,
   Kind,
+  Layer,
   Sample,
   Value,
   Variable,
@@ -36,6 +38,23 @@ export const escapeLit = (value: unknown) => String(value).replaceAll("{", "{{")
 export const serialize = (parts: Part[]) =>
   parts.map((p) => (p.ref ? `{${p.ref}}` : escapeLit(p.lit))).join("");
 export const refsIn = (value: unknown) => parse(value).flatMap((p) => (p.ref ? [p.ref] : []));
+/** The listing fields an image's layers read, directly or through another field. */
+export function fieldsUsed(layers: readonly Layer[], fields: readonly Field[]): Field[] {
+  const used = new Set<string>();
+  const follow = (value: unknown) => {
+    for (const path of refsIn(value)) {
+      const field = fields.find((f) => path === `listing.field.${f.name}`);
+      if (!field || used.has(field.name)) continue;
+      used.add(field.name);
+      follow(field.value);
+    }
+  };
+  for (const layer of layers) {
+    const values = layer.type === "component" ? Object.values(layer.values ?? {}) : [];
+    [...Object.values(layer), ...values].forEach(follow);
+  }
+  return fields.filter((f) => used.has(f.name));
+}
 export const singleRef = (value: unknown) =>
   typeof value === "string" ? (/^\{\s*([A-Za-z0-9_.-]+)\s*\}$/.exec(value)?.[1] ?? null) : null;
 export const isRef = (value: unknown) => singleRef(value) !== null;

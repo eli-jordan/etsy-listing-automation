@@ -246,7 +246,7 @@ export function TextArea({
     <textarea
       className="input editor-text-value"
       aria-label={label}
-      rows={1}
+      rows={value.split("\n").length}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

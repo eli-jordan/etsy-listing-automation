@@ -1,8 +1,10 @@
+import { use } from "react";
 import { Chip } from "../../../components/ui/Chip";
-import { isRef } from "../../core/refs";
+import { isRef, refsIn } from "../../core/refs";
 import { variableValue } from "../../core/resolve";
 import type { Component, Context, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";
+import { Pictures } from "./pictures";
 import { ValueField } from "./ValueField";
 
 /** One card per variable of a component copy: its value here, and the way back to the default. */
@@ -26,18 +28,12 @@ export function CopyValues({
           <div key={variable.name} className="editor-copy-value">
             <div className="flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold">{variable.label}</span>
-              {result.own ? (
-                <button
-                  type="button"
-                  className="btn-link text-xs"
-                  aria-label={`Reset ${variable.label} to default`}
-                  onClick={() => editor.setValue(copy.id, variable.name, undefined)}
-                >
-                  Default
-                </button>
-              ) : (
-                <Chip>Default</Chip>
-              )}
+              <DefaultState
+                label={variable.label}
+                own={result.own}
+                bound={refsIn(value).length > 0}
+                onReset={() => editor.setValue(copy.id, variable.name, undefined)}
+              />
             </div>
             <ValueField
               label={variable.label}
@@ -57,5 +53,33 @@ export function CopyValues({
         );
       })}
     </>
+  );
+}
+
+/** Whether a value is the default, or the way back to it. A reference isn't reset where none can
+ * be made again (the phone). */
+function DefaultState({
+  label,
+  own,
+  bound,
+  onReset,
+}: {
+  label: string;
+  own: boolean;
+  bound: boolean;
+  onReset: () => void;
+}) {
+  const { readOnlyReferences } = use(Pictures);
+  if (!own) return <Chip>Default</Chip>;
+  if (readOnlyReferences && bound) return null;
+  return (
+    <button
+      type="button"
+      className="btn-link text-xs"
+      aria-label={`Reset ${label} to default`}
+      onClick={onReset}
+    >
+      {readOnlyReferences ? "Reset" : "Default"}
+    </button>
   );
 }

@@ -1,5 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { useModal } from "../../../hooks/useModal";
+import { PhoneSheet } from "../../../phone/PhoneSheet";
+import { useIsPhone } from "../../../phone/usePhone";
 
 function navigate(event: KeyboardEvent<HTMLDivElement>) {
   event.stopPropagation();
@@ -15,17 +17,24 @@ function navigate(event: KeyboardEvent<HTMLDivElement>) {
   ]?.focus();
 }
 
-export function Picker({
-  label,
-  style,
-  onClose,
-  children,
-}: {
+interface PickerProps {
   label: string;
   style: CSSProperties;
   onClose: () => void;
   children: ReactNode;
-}) {
+}
+
+/** A value's choices: a popup fixed beside its control, or on a phone a sheet of its own. */
+export function Picker(props: PickerProps) {
+  if (!useIsPhone()) return <PickerPopup {...props} />;
+  return (
+    <PhoneSheet title={props.label} onClose={props.onClose} className="layer-values">
+      {props.children}
+    </PhoneSheet>
+  );
+}
+
+function PickerPopup({ label, style, onClose, children }: PickerProps) {
   const popup = useRef<HTMLDivElement>(null);
   useModal(popup, onClose);
   useEffect(() => {

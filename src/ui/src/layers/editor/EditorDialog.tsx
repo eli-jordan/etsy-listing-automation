@@ -71,20 +71,20 @@ export function EditorDialog({
 export function ConflictNotice({ editor, message }: { editor: LayerEditor; message: string }) {
   return (
     <div
-      className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto flex w-fit max-w-[640px] items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)]"
+      className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto flex w-fit max-w-[640px] items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)] phone:static phone:mx-0 phone:w-full phone:max-w-none phone:flex-wrap phone:px-3 phone:text-md"
       role="alert"
     >
       <span>{message}</span>
       <button
         type="button"
-        className="btn btn-primary btn-sm shrink-0"
+        className="btn btn-primary btn-sm shrink-0 phone:min-h-[44px] phone:flex-1"
         onClick={() => void editor.keepMine()}
       >
         Keep mine
       </button>
       <button
         type="button"
-        className="btn btn-secondary btn-sm shrink-0"
+        className="btn btn-secondary btn-sm shrink-0 phone:min-h-[44px] phone:flex-1"
         onClick={() => void editor.takeTheirs()}
       >
         Use theirs
