@@ -3,6 +3,11 @@ import { newComponent } from "./model";
 import { issuesFor, needs, resolveNodes } from "./resolve";
 import { SEED_COMPONENTS } from "./seeds";
 
+test("a new Ribbon banner reads as a label, not the listing's folder name", () => {
+  const ribbon = SEED_COMPONENTS.find((c) => c.id === "ribbon");
+  expect(ribbon?.variables.find((v) => v.name === "label")?.default).toBe("Made for you");
+});
+
 test("the six seed components resolve using only portable defaults and sticker ids", () => {
   expect(SEED_COMPONENTS.map((c) => c.id)).toEqual([
     "polaroid",

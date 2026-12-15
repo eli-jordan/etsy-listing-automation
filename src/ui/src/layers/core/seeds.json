@@ -246,7 +246,7 @@
     "name": "Ribbon banner",
     "size": [980, 260],
     "variables": [
-      { "name": "label", "label": "Label", "kind": "text", "default": "{listing.name}" },
+      { "name": "label", "label": "Label", "kind": "text", "default": "Made for you" },
       { "name": "ribbon_colour", "label": "Ribbon colour", "kind": "colour", "default": "#2f8577" },
       { "name": "tail_colour", "label": "Tail colour", "kind": "colour", "default": "#1f5a52" }
     ],
