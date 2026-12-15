@@ -157,8 +157,8 @@ function changesOf(node: Konva.Node, el: Resolved): Partial<Layer> {
   node.scaleX(ownX);
   node.scaleY(ownY);
   if (el.type === "text") {
-    const width = numberOf(el, "width");
-    const drawn = node.width() === width ? width : node.width();
+    // A curved text's node is a path, whose width isn't the layer's.
+    const drawn = node instanceof Konva.Text ? node.width() : numberOf(el, "width");
     return {
       ...base,
       fontSize: Math.max(6, Math.round(numberOf(el, "fontSize") * (sy / ownY) * 10) / 10),

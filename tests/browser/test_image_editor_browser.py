@@ -112,6 +112,25 @@ def _drag(page, start: tuple[float, float], end: tuple[float, float]) -> None:
     page.mouse.up()
 
 
+def _handle(page, name: str) -> tuple[float, float]:
+    """Where one of the selection's handles is on the page."""
+    at = page.evaluate(
+        """name => {
+          const stage = window.Konva.stages.at(-1);
+          const handle = stage.findOne("Transformer").findOne("." + name);
+          const box = stage.container().getBoundingClientRect();
+          const { x, y } = handle.getAbsolutePosition();
+          return [box.left + x, box.top + y];
+        }""",
+        name,
+    )
+    return at[0], at[1]
+
+
+def _rotate_handle(page) -> tuple[float, float]:
+    return _handle(page, "rotater")
+
+
 def test_the_tile_shows_its_layers_and_opens_the_editor(page, workspace_root: Path) -> None:
     open_images(page)
     tile = image_tile(page)
@@ -659,3 +678,34 @@ def test_text_shortcut_opens_styles_then_places_text_at_the_clicked_point(
     )
     assert abs(placed["x"] - 100) < 2
     assert abs(placed["y"] - 230) < 2
+
+
+def test_a_curved_text_keeps_its_width_when_moved_and_turned(page, workspace_root: Path) -> None:
+    write_layers(workspace_root, [{**TEXT, "arc": 120}])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+
+    # By its middle letter, which the curve lifts above the text's centre.
+    _drag(page, _screen(dialog, 240, 114), _screen(dialog, 300, 164))
+    eventually(page, lambda: (_by_id(workspace_root, "el_text") or {})["x"] > 280, "the move")
+    moved = _by_id(workspace_root, "el_text") or {}
+    assert (moved["width"], moved["fontSize"]) == (300, 48)
+
+    handle = _rotate_handle(page)
+    _drag(page, handle, (handle[0] + 120, handle[1] + 120))
+    eventually(page, lambda: (_by_id(workspace_root, "el_text") or {}).get("rotation"), "the turn")
+    turned = _by_id(workspace_root, "el_text") or {}
+    assert (turned["width"], turned["fontSize"]) == (300, 48)
+
+
+def test_a_curved_text_resizes_its_width_with_its_letters(page, workspace_root: Path) -> None:
+    write_layers(workspace_root, [{**TEXT, "arc": 120}])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Hello", exact=True).click()
+
+    corner = _handle(page, "bottom-right")
+    _drag(page, corner, (corner[0] + 60, corner[1] + 60))
+    eventually(page, lambda: (_by_id(workspace_root, "el_text") or {})["fontSize"] > 50, "the size")
+    sized = _by_id(workspace_root, "el_text") or {}
+    assert abs(sized["width"] / 300 - sized["fontSize"] / 48) < 0.02
