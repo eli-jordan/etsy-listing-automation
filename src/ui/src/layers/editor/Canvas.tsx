@@ -363,7 +363,6 @@ export function Canvas(props: CanvasProps) {
         writeBack();
       },
       onTransform,
-      onTransformEnd: writeBack,
       onDblClick: (event: Konva.KonvaEventObject<MouseEvent>) => {
         if (layer.groupId && (selection.length !== 1 || selection[0] !== id))
           return editor.select([id]);
@@ -503,6 +502,8 @@ export function Canvas(props: CanvasProps) {
           </Group>
           <Transformer
             ref={transformer}
+            // Konva also ends the transform on every node, after the first write reset their scales.
+            onTransformEnd={writeBack}
             enabledAnchors={handles.anchors}
             rotateEnabled={handles.rotate}
             keepRatio

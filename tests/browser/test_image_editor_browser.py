@@ -1058,3 +1058,32 @@ def test_layers_that_cannot_be_drawn_leave_the_plain_mockup_and_say_so(
     expect(page.get_by_text("failed to render")).to_have_count(0)
     assert "layers=1" in _tile_src(page)
     eventually(page, lambda: tile.get_by_role("img", name=LABEL).evaluate(drawn), "the layers")
+
+
+def _box(layer_id: str, x: float | str, y: float | str) -> dict[str, Any]:
+    return {"id": layer_id, "type": "shape", "shape": "rect", "x": x, "y": y,
+            "width": 120, "height": 60, "fill": "#d93a3a"}  # fmt: skip
+
+
+def _select_both(page, dialog, one: tuple[float, float], other: tuple[float, float]) -> None:
+    page.mouse.click(*_screen(dialog, *one))
+    page.keyboard.down("Shift")
+    page.mouse.click(*_screen(dialog, *other))
+    page.keyboard.up("Shift")
+
+
+def test_layers_resized_together_keep_their_new_sizes(page, workspace_root: Path) -> None:
+    write_layers(workspace_root, [_box("el_one", 240, 150), _box("el_two", 240, 400)])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    _select_both(page, dialog, (240, 150), (240, 400))
+
+    corner = _handle(page, "bottom-right")
+    _drag(page, corner, (corner[0] + 50, corner[1] + 155))
+    eventually(page, lambda: (_by_id(workspace_root, "el_two") or {})["y"] > 410, "the resize")
+    one, two = _by_id(workspace_root, "el_one") or {}, _by_id(workspace_root, "el_two") or {}
+    assert one["width"] == two["width"] > 140
+    assert one["height"] == two["height"] > 70
+
+    page.keyboard.press("Control+z")
+    eventually(page, lambda: (_by_id(workspace_root, "el_two") or {})["y"] == 400, "one undo")
