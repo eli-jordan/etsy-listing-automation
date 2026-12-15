@@ -1,0 +1,158 @@
+{
+ "review_hash": "sha256:2b3f184c045d1643d0605fe244b86c7683691fd65fa6e533f807b007444c988e",
+ "snapshot": {
+  "scenes": [
+   {
+    "scene": "flat-lay-01/ivory/s1-v1",
+    "template": "flat-lay-01",
+    "colour": "ivory",
+    "entries": [
+     "a"
+    ],
+    "state": "missing",
+    "preview": false,
+    "scene_hash": "3cd7e057ee44d7fe9192fe4e187a7f8579bacc3f8a06c73367bde21719e20690"
+   },
+   {
+    "scene": "flat-lay-01/ivory/s2-v1",
+    "template": "flat-lay-01",
+    "colour": "ivory",
+    "entries": [
+     "b"
+    ],
+    "state": "missing",
+    "preview": false,
+    "scene_hash": "79d9adee4fab858e531478bb6fa98dbf45b159f39161bcec2363049c72cf459a"
+   }
+  ],
+  "layers": [
+   {
+    "entry": "a",
+    "scene": "flat-lay-01/ivory/s1-v1",
+    "state": "missing",
+    "preview": false,
+    "layers_hash": "b4c37af7cd007c8ae7c60874d575ca269a5ce5c5c7e0b37ae947d97b3b25eb86"
+   }
+  ]
+ },
+ "actions": [
+  {
+   "description": "render flat-lay-01/ivory/s1-v1",
+   "inputs": [
+    "listings/take-a-hike/samples/s1/proofs/v1.png",
+    "mockup-templates/flat-lay-01/template.yaml",
+    "mockup-templates/flat-lay-01/ivory.png"
+   ],
+   "outputs": [
+    ".cache/renders/take-a-hike/flat-lay-01/ivory/s1-v1.png"
+   ]
+  },
+  {
+   "description": "render flat-lay-01/ivory/s2-v1",
+   "inputs": [
+    "listings/take-a-hike/samples/s2/proofs/v1.png",
+    "mockup-templates/flat-lay-01/template.yaml",
+    "mockup-templates/flat-lay-01/ivory.png"
+   ],
+   "outputs": [
+    ".cache/renders/take-a-hike/flat-lay-01/ivory/s2-v1.png"
+   ]
+  },
+  {
+   "description": "render layers/a",
+   "inputs": [
+    "listings/take-a-hike/samples/s1/proofs/v1.png",
+    "mockup-templates/flat-lay-01/template.yaml",
+    "mockup-templates/flat-lay-01/ivory.png",
+    "listings/take-a-hike/layers/a.yaml",
+    "common-media/paw.png",
+    ".cache/fonts/Caveat-400.ttf"
+   ],
+   "outputs": [
+    ".cache/layer-renders/take-a-hike/a.png"
+   ]
+  }
+ ],
+ "rewrites": [
+  ".cache/renders/take-a-hike/flat-lay-01/ivory/s1-v1.png",
+  ".cache/renders/take-a-hike/flat-lay-01/ivory/s2-v1.png",
+  ".cache/layer-renders/take-a-hike/a.png"
+ ],
+ "applied": {
+  "input_hash": "sha256:2b3f184c045d1643d0605fe244b86c7683691fd65fa6e533f807b007444c988e",
+  "scene_config": {
+   "flat-lay-01/ivory/s1-v1": {
+    "template": "flat-lay-01",
+    "kind": "colour-matrix",
+    "layers": [
+     {
+      "colour": "ivory",
+      "design_hash": "sha256:9dabb904cf78846f6019f67624069a54cbaa7f5873fb93ecec02af656baf2894",
+      "render_config": "{\"bounding_box\":[{\"x\":144.0,\"y\":126.72},{\"x\":345.59999999999997,\"y\":115.2},{\"x\":355.2,\"y\":391.68},{\"x\":134.4,\"y\":403.2}],\"displace\":{\"enabled\":false,\"strength\":0.0},\"shade\":{\"blend\":\"soft-light\",\"enabled\":true,\"opacity\":0.6}}"
+     }
+    ]
+   },
+   "flat-lay-01/ivory/s2-v1": {
+    "template": "flat-lay-01",
+    "kind": "colour-matrix",
+    "layers": [
+     {
+      "colour": "ivory",
+      "design_hash": "sha256:d6d866da514ef636f0e15d300958f3dce8c4d5ab663c7d804a93b883664bb219",
+      "render_config": "{\"bounding_box\":[{\"x\":144.0,\"y\":126.72},{\"x\":345.59999999999997,\"y\":115.2},{\"x\":355.2,\"y\":391.68},{\"x\":134.4,\"y\":403.2}],\"displace\":{\"enabled\":false,\"strength\":0.0},\"shade\":{\"blend\":\"soft-light\",\"enabled\":true,\"opacity\":0.6}}"
+     }
+    ]
+   }
+  },
+  "scenes": [
+   "flat-lay-01/ivory/s1-v1",
+   "flat-lay-01/ivory/s2-v1"
+  ],
+  "scene_hashes": {
+   "flat-lay-01/ivory/s1-v1": "sha256:3cd7e057ee44d7fe9192fe4e187a7f8579bacc3f8a06c73367bde21719e20690",
+   "flat-lay-01/ivory/s2-v1": "sha256:79d9adee4fab858e531478bb6fa98dbf45b159f39161bcec2363049c72cf459a"
+  },
+  "layers": [
+   "layers/a"
+  ],
+  "layer_hashes": {
+   "layers/a": "sha256:b4c37af7cd007c8ae7c60874d575ca269a5ce5c5c7e0b37ae947d97b3b25eb86"
+  }
+ },
+ "outputs": [
+  ".cache/renders/take-a-hike/flat-lay-01/ivory/s1-v1.png",
+  ".cache/renders/take-a-hike/flat-lay-01/ivory/s2-v1.png",
+  ".cache/layer-renders/take-a-hike/a.png"
+ ],
+ "events": [
+  [
+   "rendered flat-lay-01/ivory/s1-v1",
+   [
+    [
+     226,
+     218,
+     197
+    ]
+   ]
+  ],
+  [
+   "rendered flat-lay-01/ivory/s2-v1",
+   [
+    [
+     226,
+     218,
+     197
+    ]
+   ]
+  ],
+  [
+   "rendered layers/a",
+   []
+  ]
+ ],
+ "previews": [
+  ".cache/layer-previews/take-a-hike/a-b4c37af7cd007c8ae7c60874d575ca269a5ce5c5c7e0b37ae947d97b3b25eb86.png",
+  ".cache/previews/take-a-hike/flat-lay-01/ivory-3cd7e057ee44d7fe9192fe4e187a7f8579bacc3f8a06c73367bde21719e20690.png",
+  ".cache/previews/take-a-hike/flat-lay-01/ivory-79d9adee4fab858e531478bb6fa98dbf45b159f39161bcec2363049c72cf459a.png"
+ ]
+}

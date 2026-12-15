@@ -1,0 +1,83 @@
+{
+ "review_hash": "sha256:4201b54bb11fcfc8b76e7ad96944359e14ce0a8b83aa743c8f8882b620176c37",
+ "snapshot": {
+  "scenes": [
+   {
+    "scene": "shirt",
+    "template": "shirt",
+    "colour": null,
+    "entries": [
+     "shirt"
+    ],
+    "state": "missing",
+    "preview": false,
+    "scene_hash": "732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419"
+   }
+  ],
+  "layers": []
+ },
+ "actions": [
+  {
+   "description": "render shirt",
+   "inputs": [
+    "designs/take-a-hike.png",
+    "mockup-templates/shirt/template.yaml",
+    "mockup-templates/shirt/scene.png"
+   ],
+   "outputs": [
+    ".cache/renders/take-a-hike/shirt/scene.png"
+   ]
+  }
+ ],
+ "rewrites": [
+  ".cache/renders/take-a-hike/shirt/scene.png"
+ ],
+ "applied": {
+  "input_hash": "sha256:4201b54bb11fcfc8b76e7ad96944359e14ce0a8b83aa743c8f8882b620176c37",
+  "scene_config": {
+   "shirt": {
+    "template": "shirt",
+    "kind": "single",
+    "renderer": "marigold",
+    "map_content": "ec1b48c1891dbf04c1e52dccaab9a3b21316c072e05479e6afbe8c7a78c916e7",
+    "appearance": {
+     "lighting_source": "estimated",
+     "lighting_strength": 1.0,
+     "fabric_texture": 0.25,
+     "print_shine": 0.0
+    },
+    "layers": [
+     {
+      "placement_id": null,
+      "design_hash": "sha256:9dabb904cf78846f6019f67624069a54cbaa7f5873fb93ecec02af656baf2894",
+      "colour": null
+     }
+    ]
+   }
+  },
+  "scenes": [
+   "shirt"
+  ],
+  "scene_hashes": {
+   "shirt": "sha256:732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419"
+  }
+ },
+ "outputs": [
+  ".cache/renders/take-a-hike/shirt/scene.png"
+ ],
+ "events": [
+  [
+   "rendered shirt",
+   [
+    [
+     0,
+     0,
+     128
+    ]
+   ]
+  ]
+ ],
+ "previews": [
+  ".cache/previews/take-a-hike/shirt/scene-732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419.png"
+ ]
+}
