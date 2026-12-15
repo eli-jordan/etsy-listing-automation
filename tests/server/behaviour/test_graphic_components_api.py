@@ -233,3 +233,16 @@ class TestDelete:
 
         assert response.status_code == 422
         assert (components_dir / "round-badge.yaml").exists()
+
+    def test_an_unreadable_layer_file_that_may_use_it_is_a_422_naming_the_image(
+        self, client: TestClient, components_dir: Path
+    ) -> None:
+        _use(client, ENTRIES[0], copy_of("round-badge"))
+        path = components_dir.parent / "listings" / LISTING / "layers" / f"{ENTRIES[0]}.yaml"
+        path.write_bytes(b"layers: [{component: round-badge\n")
+
+        response = self._delete(client, [])
+
+        assert response.status_code == 422
+        assert f"{LISTING} image {ENTRIES[0]}" in response.json()["detail"]
+        assert (components_dir / "round-badge.yaml").exists()

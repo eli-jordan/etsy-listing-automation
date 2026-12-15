@@ -9,8 +9,9 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends
 
 from etsy_listings.core.config.layers import Layer, LayerFile
-from etsy_listings.core.layers import files
 from etsy_listings.core.layers.context import layer_context
+from etsy_listings.core.layers.files import GalleryImage, LayerFiles, LayerSave
+from etsy_listings.core.layers.versioned import Versioned
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.server.api.imagecache import PREVIEW_IMAGES
@@ -37,7 +38,7 @@ class LayerFileSave(ApiModel):
     """The version this edit was made from."""
 
 
-def _body(saved: files.Versioned[LayerFile]) -> LayerFileBody:
+def _body(saved: Versioned[LayerFile]) -> LayerFileBody:
     return LayerFileBody(layers=saved.value.layers, version=saved.version)
 
 
@@ -46,7 +47,7 @@ def _body(saved: files.Versioned[LayerFile]) -> LayerFileBody:
     responses=refusals(_MISSING | {422: "The layer file on disk can't be read"}),
 )
 def get_layers(listing: Annotated[Target, Depends(target)], entry: str) -> LayerFileBody:
-    return _body(files.read_layers(listing.workspace, listing.name, entry))
+    return _body(LayerFiles(listing.workspace).read(GalleryImage(listing.name, entry)))
 
 
 @router.put(
@@ -62,9 +63,10 @@ def get_layers(listing: Annotated[Target, Depends(target)], entry: str) -> Layer
 def put_layers(
     listing: Annotated[Target, Depends(target)], entry: str, body: LayerFileSave
 ) -> LayerFileBody:
-    saved = files.save_layers(
-        listing.workspace, listing.name, entry, LayerFile(layers=body.layers), version=body.version
+    edit = LayerSave(
+        GalleryImage(listing.name, entry), LayerFile(layers=body.layers), version=body.version
     )
+    [saved] = LayerFiles(listing.workspace).save([edit])
     return _body(saved)
 
 

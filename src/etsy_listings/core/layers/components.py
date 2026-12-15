@@ -6,13 +6,12 @@ Deleting a component in use takes the layer files the client rewrote with
 layer context, so the core does it). The server only checks and writes: every image using the
 component must be among them, at the version the client read, and none may still use it. Then
 it saves them all under the listings' locks, and only then deletes the component, so a refusal
-anywhere leaves every file as it was.
+anywhere leaves every file as it was, and a failure part way leaves the component its copies need.
 """
 
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -21,29 +20,26 @@ import yaml
 from pydantic import ValidationError
 
 from etsy_listings.core.config.layers import (
-    ComponentCopy,
     GraphicComponent,
-    LayerFile,
     component_document,
     new_component_id,
     parse_component,
-    raw_layer_refs,
 )
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.layers.files import (
-    StaleVersionError,
-    Versioned,
-    check_version,
-    read_layer_file,
-    read_versioned,
-    require_entry,
-    save_layers,
-    yaml_bytes,
+    ComponentUsers,
+    GalleryImage,
+    LayerFiles,
+    LayerSave,
+    components_in,
 )
-from etsy_listings.core.workspace.atomic import write_bytes_atomic
-from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
+from etsy_listings.core.layers.versioned import Versioned, unchanged_bytes
+from etsy_listings.core.workspace.atomic import retrying, write_bytes_atomic
+from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.locks import keyed_lock
+from etsy_listings.core.workspace.revisions import content_revision, read_revisioned
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.yaml_source import yaml_bytes
 
 NEW_SIZE = (800, 600)
 _NEW_NAME = re.compile(r"^New component (\d+)$")
@@ -60,20 +56,22 @@ class UnreadableComponentError(RefusedError):
 
 
 class UsagesChangedError(ConflictError):
-    def __init__(self, missing: Sequence[Usage]) -> None:
+    def __init__(self, missing: Sequence[GalleryImage]) -> None:
         names = ", ".join(f"{u.listing} image {u.entry}" for u in missing)
         super().__init__(f"the component is now also used by {names}; reload and try again")
 
 
 class StillUsedError(RefusedError):
-    def __init__(self, usage: Usage) -> None:
-        super().__init__(f"{usage.listing} image {usage.entry} still uses the component")
+    def __init__(self, image: GalleryImage) -> None:
+        super().__init__(f"{image.listing} image {image.entry} still uses the component")
 
 
-@dataclass(frozen=True, order=True)
-class Usage:
-    listing: str
-    entry: str
+class UnreadableUserError(RefusedError):
+    def __init__(self, image: GalleryImage, reason: str) -> None:
+        super().__init__(
+            f"{image.listing} image {image.entry} may use the component, "
+            f"but its layers can't be read: {reason}"
+        )
 
 
 @dataclass(frozen=True)
@@ -84,36 +82,8 @@ class ComponentSummary:
     """Images with a copy of it, each counted once."""
 
 
-@dataclass(frozen=True)
-class RewrittenFile:
-    listing: str
-    entry: str
-    layers: LayerFile
-    version: str
-    """The version of the file the client rewrote."""
-
-
-def used_components(layers: LayerFile) -> set[str]:
-    return {layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)}
-
-
-def _all_uses(workspace: Workspace) -> dict[Usage, set[str]]:
-    """Every layered image and the components it uses; an unreadable file uses none."""
-    found: dict[Usage, set[str]] = {}
-    for listing in workspace.listing_names():
-        try:
-            refs = raw_layer_refs(ListingDocuments(workspace).read(listing))
-        except (ListingMissingError, yaml.YAMLError):
-            continue
-        for entry in refs:
-            layers = read_layer_file(workspace.layer_file(listing, entry))
-            if isinstance(layers, LayerFile):
-                found[Usage(listing, entry)] = used_components(layers)
-    return found
-
-
-def usages(workspace: Workspace, component_id: str) -> list[Usage]:
-    return sorted(usage for usage, uses in _all_uses(workspace).items() if component_id in uses)
+def usages(workspace: Workspace, component_id: str) -> list[GalleryImage]:
+    return LayerFiles(workspace).using_component(component_id).images
 
 
 @contextmanager
@@ -130,7 +100,8 @@ def _parse(component_id: str, data: bytes) -> GraphicComponent:
 
 
 def read_component(workspace: Workspace, component_id: str) -> Versioned[GraphicComponent]:
-    data, version = read_versioned(workspace.graphic_component_file(component_id))
+    path = workspace.graphic_component_file(component_id)
+    data, version = read_revisioned(path, absent_ok=True)
     if not data:
         raise ComponentMissingError(component_id)
     return Versioned(_parse(component_id, data), version)
@@ -138,7 +109,7 @@ def read_component(workspace: Workspace, component_id: str) -> Versioned[Graphic
 
 def list_components(workspace: Workspace) -> list[ComponentSummary]:
     """Each readable component, by name; one that won't parse is left out of the library."""
-    counts = Counter(use for uses in _all_uses(workspace).values() for use in uses)
+    counts = LayerFiles(workspace).component_counts()
     summaries: list[ComponentSummary] = []
     for component_id in workspace.graphic_component_ids():
         try:
@@ -162,9 +133,8 @@ def _component_bytes(current: bytes, component: GraphicComponent) -> bytes:
 def _write(workspace: Workspace, component: GraphicComponent, current: bytes) -> str:
     path = workspace.graphic_component_file(component.id)
     data = _component_bytes(current, component)
-    path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes_atomic(path, data)
-    return read_versioned(path)[1]
+    return content_revision(data)
 
 
 def create_component(workspace: Workspace) -> Versioned[GraphicComponent]:
@@ -183,42 +153,38 @@ def save_component(
 ) -> Versioned[GraphicComponent]:
     with _component_lock(workspace, component.id):
         path = workspace.graphic_component_file(component.id)
-        current = check_version(path, version)
+        current = unchanged_bytes(path, version)
         if not current:
             raise ComponentMissingError(component.id)
         return Versioned(component, _write(workspace, component, current))
 
 
 def delete_component(
-    workspace: Workspace, component_id: str, rewritten: Sequence[RewrittenFile]
+    workspace: Workspace, component_id: str, rewritten: Sequence[LayerSave]
 ) -> None:
-    if not workspace.graphic_component_file(component_id).is_file():
+    path = workspace.graphic_component_file(component_id)
+    if not path.is_file():
         raise ComponentMissingError(component_id)
-    listings = {usage.listing for usage in usages(workspace, component_id)}
-    listings |= {file.listing for file in rewritten}
+    files = LayerFiles(workspace)
+    listings = {image.listing for image in files.using_component(component_id).images}
+    listings |= {save.image.listing for save in rewritten}
     with ExitStack() as stack:
         if listings:
             stack.enter_context(ListingDocuments(workspace).lock(*sorted(listings)))
         stack.enter_context(_component_lock(workspace, component_id))
-        _check_rewrites(workspace, component_id, rewritten)
-        for file in rewritten:
-            save_layers(workspace, file.listing, file.entry, file.layers, version=file.version)
-        workspace.graphic_component_file(component_id).unlink()
+        _refuse_losing_copies(files.using_component(component_id), component_id, rewritten)
+        files.save(rewritten)
+        retrying(path.unlink)
 
 
-def _check_rewrites(
-    workspace: Workspace, component_id: str, rewritten: Sequence[RewrittenFile]
+def _refuse_losing_copies(
+    users: ComponentUsers, component_id: str, rewritten: Sequence[LayerSave]
 ) -> None:
-    """Under the locks, before anything is written: a stale version or an image left out
-    refuses the whole delete."""
-    given = {Usage(file.listing, file.entry) for file in rewritten}
-    missing = [usage for usage in usages(workspace, component_id) if usage not in given]
+    if users.unreadable:
+        raise UnreadableUserError(*next(iter(users.unreadable.items())))
+    missing = sorted(set(users.images) - {save.image for save in rewritten})
     if missing:
         raise UsagesChangedError(missing)
-    for file in rewritten:
-        require_entry(workspace, file.listing, file.entry)
-        path = workspace.layer_file(file.listing, file.entry)
-        if read_versioned(path)[1] != file.version:
-            raise StaleVersionError(path)
-        if component_id in used_components(file.layers):
-            raise StillUsedError(Usage(file.listing, file.entry))
+    for save in rewritten:
+        if component_id in components_in(save.layers):
+            raise StillUsedError(save.image)

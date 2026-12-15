@@ -5,13 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from etsy_listings.core.config.layers import LayerFile
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_listing import AppliedEtsyListing
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
-from etsy_listings.core.layers.components import used_components
-from etsy_listings.core.layers.files import read_layer_file
+from etsy_listings.core.layers.files import LayerFiles
 from etsy_listings.core.workspace import Workspace
 
 ListingLifecycle = Literal["retired", "deleted", "renew"]
@@ -79,10 +77,7 @@ def _edited(workspace: Workspace, name: str) -> bool:
         return False
     components = map(workspace.graphic_component_file, workspace.graphic_component_ids())
     changed = {path.stem for path in edited_since_apply(components, lock_file)}
-    return bool(changed) and any(
-        isinstance(layers := read_layer_file(path), LayerFile) and used_components(layers) & changed
-        for path in layer_files
-    )
+    return bool(changed) and LayerFiles(workspace).may_use(name, changed)
 
 
 LIVE_ETSY_STATES = frozenset({"active", "inactive", "sold_out", "expired", "removed"})

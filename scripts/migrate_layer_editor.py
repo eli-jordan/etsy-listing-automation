@@ -36,7 +36,6 @@ from etsy_listings.core.engine.stages.etsy_media import (
 )
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers.components import read_component
-from etsy_listings.core.layers.files import yaml_bytes
 from etsy_listings.core.layers.seeds import POLAROID, seed_components, write_seed
 from etsy_listings.core.orders.samples import list_samples, proof_file
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -48,6 +47,7 @@ from etsy_listings.core.workspace.listing_documents import (
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.yaml_source import yaml_bytes
 
 LISTING: Final = "custom-metal-guitar-pet"
 

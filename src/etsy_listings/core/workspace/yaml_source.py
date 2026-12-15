@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import codecs
 import io
+import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
@@ -22,7 +23,15 @@ from ruamel.yaml.scalarstring import (
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.yaml_values import merge, plain, same
 
-__all__ = ["ITSELF", "UNSET", "UneditableYamlError", "edit_yaml", "edit_yaml_bytes"]
+__all__ = [
+    "ITSELF",
+    "UNSET",
+    "UneditableYamlError",
+    "edit_yaml",
+    "edit_yaml_bytes",
+    "names_value",
+    "yaml_bytes",
+]
 
 UNSET: Any = object()
 """``before`` not given: the edit is two-way, against what the source reads as."""
@@ -49,6 +58,37 @@ def edit_yaml_bytes(
     text = source[len(bom) :].decode("utf-8")
     edited = edit_yaml(text, after, before=before, sequence_keys=sequence_keys)
     return source if edited is text else bom + edited.encode("utf-8")
+
+
+def yaml_bytes(current: bytes, document: dict[str, Any]) -> bytes:
+    """ADR-0055: an existing file is edited in place, keeping its comments and layout."""
+    if current:
+        return edit_yaml_bytes(current, document)
+    return yaml.safe_dump(document, sort_keys=False, allow_unicode=True).encode("utf-8")
+
+
+def names_value(source: bytes, value: str) -> bool:
+    """Whether ``value`` is one of the document's strings, ignoring case, as Windows and macOS do
+    when they open a file. A document that isn't YAML names whatever its text contains, so a
+    damaged file is never taken for one that doesn't."""
+    try:
+        document = yaml.safe_load(source)
+    except yaml.YAMLError:
+        return _unfolded(value) in _unfolded(source.decode("utf-8", "replace"))
+    return any(value.casefold() == text.casefold() for text in _strings(document))
+
+
+def _unfolded(text: str) -> str:
+    """Without white space and backslashes, where YAML may break a long string over lines."""
+    return re.sub(r"[\s\\]+", "", text).casefold()
+
+
+def _strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict | list):
+        for child in value.values() if isinstance(value, dict) else value:
+            yield from _strings(child)
 
 
 def without_top_level_key(source: bytes, key: str) -> bytes:

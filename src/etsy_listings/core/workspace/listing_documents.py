@@ -21,7 +21,7 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import new_entry_id
 from etsy_listings.core.errors import ConflictError, MissingError, StaleError
 from etsy_listings.core.workspace import locks
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_yaml_atomic
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, retrying, write_yaml_atomic
 from etsy_listings.core.workspace.revisions import content_revision
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -65,6 +65,24 @@ def _with_layers(document: Document, refs: Mapping[str, str | None]) -> Document
     return {**document, "media": [settled(entry) for entry in media]}
 
 
+def _fields_node(source: bytes) -> yaml.MappingNode | None:
+    try:
+        root = yaml.compose(source)
+    except yaml.YAMLError:
+        return None
+    if not isinstance(root, yaml.MappingNode):
+        return None
+    value = next((value for key, value in root.value if key.value == "fields"), None)
+    return value if isinstance(value, yaml.MappingNode) else None
+
+
+def duplicate_field_names(source: bytes) -> tuple[str, ...]:
+    """Names ``listing.yaml``'s ``fields:`` writes twice, which loading would silently merge."""
+    node = _fields_node(source)
+    names = [] if node is None else [name.value for name, _ in node.value]
+    return tuple(dict.fromkeys(n for n in names if names.count(n) > 1))
+
+
 def gallery_version(listing: Listing) -> str:
     """The gallery's version, for a save that replaces it. ``layers:`` is left out: the layer
     routes own it, so no gallery save can be stale by it."""
@@ -72,6 +90,10 @@ def gallery_version(listing: Listing) -> str:
         mode="json", include={"media"}, exclude={"media": {"__all__": {"layers"}}}
     )
     return content_revision(json.dumps(media, sort_keys=True).encode())
+
+
+def _delete(path: Path) -> None:
+    retrying(lambda: path.unlink(missing_ok=True))
 
 
 class StaleGalleryError(StaleError):
@@ -175,7 +197,7 @@ class ListingDocuments:
         for ref in before - set(raw_layer_refs(document).values()):
             entry_id = layer_ref_entry(ref)
             if entry_id is not None:  # a hand-edited path elsewhere is never deleted
-                self._workspace.layer_file(name, entry_id).unlink(missing_ok=True)
+                _delete(self._workspace.layer_file(name, entry_id))
         return path
 
     def _stored_layers(self, name: str) -> dict[str, str]:

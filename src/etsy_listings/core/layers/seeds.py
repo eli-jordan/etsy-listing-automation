@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.config.layers import GraphicComponent, component_document
-from etsy_listings.core.layers.files import yaml_bytes
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
+from etsy_listings.core.workspace.yaml_source import yaml_bytes
 
 POLAROID: Final = "polaroid"
 

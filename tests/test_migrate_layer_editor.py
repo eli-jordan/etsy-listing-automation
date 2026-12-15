@@ -25,7 +25,7 @@ from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.stages.etsy_media import IMAGE_IDS_KEY, EtsyMediaStage
 from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.layers.components import list_components, read_component
-from etsy_listings.core.layers.files import read_layers
+from etsy_listings.core.layers.files import GalleryImage, LayerFiles
 from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
 from etsy_listings.core.workspace import listing_documents
@@ -404,7 +404,8 @@ def _media(root: Path) -> list[Any]:
 def _polaroid(root: Path, entry_id: str) -> dict[str, Any]:
     """The one layer the app reads for ``entry_id``."""
     workspace = Workspace.discover(root_override=root)
-    (layer,) = read_layers(workspace, GUITAR, entry_id).value.model_dump(mode="json")["layers"]
+    saved = LayerFiles(workspace).read(GalleryImage(GUITAR, entry_id))
+    (layer,) = saved.value.model_dump(mode="json")["layers"]
     found: dict[str, Any] = layer
     return found
 

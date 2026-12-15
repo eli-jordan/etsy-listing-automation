@@ -32,7 +32,7 @@ from etsy_listings.core.layers.context import (
     entry_context,
     find_entry,
 )
-from etsy_listings.core.layers.files import duplicate_field_names, read_layer_file
+from etsy_listings.core.layers.files import GalleryImage, LayerFiles, UnreadableLayersError
 from etsy_listings.core.layers.fonts import font_file
 from etsy_listings.core.layers.renderer import (
     FontFile,
@@ -42,7 +42,11 @@ from etsy_listings.core.layers.renderer import (
     shared_renderer,
 )
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
-from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
+from etsy_listings.core.workspace.listing_documents import (
+    Document,
+    ListingDocuments,
+    duplicate_field_names,
+)
 from etsy_listings.core.workspace.revisions import content_revision
 from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
@@ -255,9 +259,11 @@ class LayeredImages:
     def _drawable(self, position: int, entry: TemplateMediaEntry) -> DrawableLayers:
         self._check_path(position, entry)
         path = self._workspace.layer_file(self._listing, entry.id)
-        layers = read_layer_file(path)
-        if isinstance(layers, str):
-            raise _CannotDrawError([f"its layer file {entry.layers} can't be read: {layers}."])
+        try:
+            layers = LayerFiles(self._workspace).named(GalleryImage(self._listing, entry.id))
+        except UnreadableLayersError as exc:
+            problem = f"its layer file {entry.layers} can't be read: {exc.reason}."
+            raise _CannotDrawError([problem]) from exc
         components = self._components(layers)
         context = entry_context(self._saved, entry, self._colour_hex)
         scene = LayerScene(

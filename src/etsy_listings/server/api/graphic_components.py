@@ -7,7 +7,8 @@ from fastapi import APIRouter, Request, Response
 
 from etsy_listings.core.config.layers import GraphicComponent, Layer, LayerFile
 from etsy_listings.core.layers import components
-from etsy_listings.core.layers.files import Versioned
+from etsy_listings.core.layers.files import GalleryImage, LayerSave
+from etsy_listings.core.layers.versioned import Versioned
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -107,8 +108,8 @@ def put_graphic_component(
 @router.get("/{component_id}/usages")
 def graphic_component_usages(request: Request, component_id: str) -> list[ComponentUsage]:
     return [
-        ComponentUsage(listing=usage.listing, entry=usage.entry)
-        for usage in components.usages(_workspace(request), component_id)
+        ComponentUsage(listing=image.listing, entry=image.entry)
+        for image in components.usages(_workspace(request), component_id)
     ]
 
 
@@ -129,9 +130,8 @@ def delete_graphic_component(
 ) -> Response:
     """Saves the rewritten layer files, then deletes the component; all or nothing."""
     rewritten = [
-        components.RewrittenFile(
-            listing=file.listing,
-            entry=file.entry,
+        LayerSave(
+            GalleryImage(file.listing, file.entry),
             layers=LayerFile(layers=file.layers),
             version=file.version,
         )
