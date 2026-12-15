@@ -46,6 +46,7 @@ Each PR is based on the preceding tip.
 | 7 | Graphic components page and component editor | standard | `feat/layer-editor-7-components` |
 | 8 | Phone value edits | standard | `feat/layer-editor-8-phone` |
 | 9 | Migration: seed components and replace hand-made images | standard | `feat/layer-editor-9-migration` |
+| 10 | Less code in the layer editor's frontend | standard | `feat/layer-editor-10-less-ui-code` |
 
 Size: aim for under about 1,500 changed lines per PR, not counting generated OpenAPI and client files,
 `layers-schema.json`, lockfiles, the sticker SVGs and golden PNGs. A PR that cannot fit splits at a

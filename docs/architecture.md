@@ -2352,7 +2352,7 @@ the delete, and the server refuses the whole request if any of them changed.
 The Preview on choice supplies only the context references resolve against.
 
 A phone has no canvas. `useImageEditorRoute` opens `ImageValuesSheet` there instead: the same
-`LayerEditor` (`openImageLayers`) and value controls, for the copies' variables and the listing
+`LayerEditor` (`useImageEditor`) and value controls, for the copies' variables and the listing
 fields the image uses (`fieldsUsed`), plus a custom listing's Sample. The `Pictures` context's
 `readOnlyReferences` makes values that hold references read-only.
 
