@@ -116,7 +116,7 @@ def test_a_colour_switched_off_stays_off_then_a_rename_moves_the_listing(
     # caption is also the *settled* state, so it is already true before the
     # 800ms debounce has fired and reading the file on it would be a race.
     with page.expect_response(
-        lambda r: r.url.endswith("/api/listings/take-a-hike") and r.request.method == "PATCH"
+        lambda r: "/api/listings/take-a-hike?" in r.url and r.request.method == "PATCH"
     ):
         switch.click()
 
