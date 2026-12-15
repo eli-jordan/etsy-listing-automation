@@ -181,7 +181,7 @@ it("hides conditional image controls and removes an existing reference", async (
 it.each([
   ["text", "Add Handwritten", { type: "text", text: "Made with love", fontFamily: "Caveat" }],
   ["image", "card.png", { type: "image", src: "common-media/card.png", width: 700, height: 700 }],
-  ["sticker", "crown", { type: "art", src: "sticker:fluent/crown", width: 360, height: 360 }],
+  ["sticker", "Crown", { type: "art", src: "sticker:fluent/crown", width: 360, height: 360 }],
 ] as const)("adds from the %s library at the image centre", async (tool, label, expected) => {
   fakeApi()
     .on("GET", "/api/common-media", () => [

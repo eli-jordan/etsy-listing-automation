@@ -14,14 +14,18 @@ export function readable(value: Value, ctx: Context, vars: Variable[] = []): str
     .join("");
 }
 
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "Paw Prints" for `sticker:fluent/paw_prints`, "" for any other picture. */
+export function stickerName(src: string): string {
+  const id = /^sticker:[a-z0-9_]+\/([a-z0-9_]+)$/.exec(src)?.[1] ?? "";
+  return id.replaceAll("_", " ").replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+}
 
 export function pictureName(src: Value, ctx: Context, vars: Variable[] = []): string {
   if (typeof src !== "string" || src === "") return "";
   const path = singleRef(src);
   if (path) return refLabel(path, ctx, vars);
-  const sticker = /^sticker:[a-z0-9_]+\/([a-z0-9_]+)$/.exec(src);
-  if (sticker?.[1]) return capital(sticker[1].replaceAll("_", " "));
+  const sticker = stickerName(src);
+  if (sticker) return sticker;
   const file = src.split(/[?#]/)[0]?.split("/").at(-1) ?? src;
   return decodeURIComponent(file).replace(/\.[a-z0-9]+$/i, "");
 }
