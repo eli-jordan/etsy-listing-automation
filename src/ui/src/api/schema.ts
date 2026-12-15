@@ -7725,6 +7725,12 @@ export interface components {
       garment_profile: string;
       /** Issues */
       issues: components["schemas"]["Issue"][];
+      /**
+       * Layered Images
+       * @description A draft's: how many of the listing's images have layers, which a template leaves out.
+       * @default 0
+       */
+      layered_images: number;
       /** Media */
       media: (components["schemas"]["MockupChoice"] | string)[];
       /** Modified At */

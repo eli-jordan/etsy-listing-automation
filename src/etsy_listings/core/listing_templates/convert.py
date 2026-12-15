@@ -43,6 +43,8 @@ class AssetCopy:
 class ListingTemplateDraft:
     template: ListingTemplate
     assets: tuple[AssetCopy, ...]
+    layered_images: int = 0
+    """How many of the source's images have layers, which a template leaves out."""
 
     def source(self, ref: str) -> Path | None:
         return next((asset.source for asset in self.assets if asset.ref == ref), None)
@@ -113,7 +115,14 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
             else None,
         }
     )
-    return ListingTemplateDraft(template=rewritten, assets=assets)
+    return ListingTemplateDraft(
+        template=rewritten,
+        assets=assets,
+        layered_images=sum(
+            isinstance(entry, TemplateMediaEntry) and entry.layers is not None
+            for entry in source.media
+        ),
+    )
 
 
 def _resolve_listing_ref(workspace: Workspace, ref: str, listing_dir: Path) -> Path:

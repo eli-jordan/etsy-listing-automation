@@ -524,6 +524,8 @@ class ListingTemplateDetail(EditorTabFields, ListingTemplate):
     pricing_plan_name: str | None = None
     source: ListingTemplateSource | None = None
     assets: list[ListingTemplateAsset] = always_sent_list()
+    layered_images: int = 0
+    """A draft's: how many of the listing's images have layers, which a template leaves out."""
     description_composed: str = ""
     """The body alone: a template has no lead, and each listing's own is
     placed above it."""

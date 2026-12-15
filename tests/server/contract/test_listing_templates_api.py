@@ -70,6 +70,9 @@ class TestCreate:
         entry = {"id": "flat-lay-01-black", **BLACK, "layers": "./layers/flat-lay-01-black.yaml"}
         edit_listing(workspace.root, colors=["black"], media=[entry])
 
+        draft = client.get(f"/api/listing-templates/draft?from_listing={FIXTURE_LISTING}").json()
+        assert draft["layered_images"] == 1
+
         response = _create(client)
 
         assert response.status_code == 200, response.text

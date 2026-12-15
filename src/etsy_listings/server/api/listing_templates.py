@@ -54,6 +54,7 @@ def _detail(workspace: Workspace, view: ListingTemplateView) -> ListingTemplateD
             "description_composed": view.description_composed,
             "name": view.name,
             "modified_at": view.modified_at,
+            "layered_images": view.layered_images,
             **(
                 {
                     "source": ListingTemplateSource(
