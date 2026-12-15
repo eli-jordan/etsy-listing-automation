@@ -6,13 +6,13 @@ replace would change."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from io import BytesIO
 from pathlib import Path, PurePosixPath
 
 import yaml
-from PIL import Image, UnidentifiedImageError
 
+from etsy_listings.core.application.uploads import picture_format, plain_stem
 from etsy_listings.core.config.media import IMAGE_EXTENSIONS, VIDEO_EXTENSIONS
+from etsy_listings.core.config.slug import allocate
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -35,18 +35,19 @@ class CommonMediaTakenError(ConflictError):
 
 
 def save_common_media(
-    workspace: Workspace, filename: str, payload: bytes, *, overwrite: bool = False
+    workspace: Workspace, name: str, payload: bytes, *, overwrite: bool = False
 ) -> Path:
-    """Writes ``common-media/<filename>``. The same bytes again is no clash."""
-    name = _plain_name(filename)
-    suffix = PurePosixPath(name).suffix.lower()
-    if suffix in IMAGE_EXTENSIONS:
-        _check_picture(name, payload)
+    """Writes ``common-media/<name>``. The same bytes again is no clash."""
+    stem, suffix = plain_stem(name), PurePosixPath(name).suffix
+    if suffix.lower() in IMAGE_EXTENSIONS:
+        picture_format(payload)
+    elif suffix.lower() not in VIDEO_EXTENSIONS:
+        raise RefusedError(f"{name} is not a picture or a video")
     path = workspace.common_media_file(name)
     if path.is_file() and not overwrite and path.read_bytes() != payload:
         raise CommonMediaTakenError(
             name,
-            _free_name(workspace, name),
+            allocate(stem, _stems(path.parent, suffix)) + suffix,
             listings_using(workspace, name),
             components_using(workspace, name),
         )
@@ -55,32 +56,8 @@ def save_common_media(
     return path
 
 
-def _plain_name(filename: str) -> str:
-    if not filename or filename != PurePosixPath(filename).name or "\\" in filename:
-        raise RefusedError(f"{filename!r} is not a plain filename")
-    stem, suffix = PurePosixPath(filename).stem, PurePosixPath(filename).suffix.lower()
-    # `PurePosixPath(".png").stem` is ".png", with no suffix.
-    if not stem or stem.startswith("."):
-        raise RefusedError(f"{filename!r} has no name to save it under")
-    if suffix not in (*IMAGE_EXTENSIONS, *VIDEO_EXTENSIONS):
-        raise RefusedError(f"{filename} is not a picture or a video")
-    return filename
-
-
-def _check_picture(name: str, payload: bytes) -> None:
-    try:
-        with Image.open(BytesIO(payload)) as probe:
-            probe.verify()
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise RefusedError(f"{name} is not a readable picture") from exc
-
-
-def _free_name(workspace: Workspace, name: str) -> str:
-    stem, suffix = PurePosixPath(name).stem, PurePosixPath(name).suffix
-    n = 2
-    while workspace.common_media_file(f"{stem}-{n}{suffix}").exists():
-        n += 1
-    return f"{stem}-{n}{suffix}"
+def _stems(folder: Path, suffix: str) -> list[str]:
+    return [path.stem for path in folder.iterdir() if path.suffix.lower() == suffix.lower()]
 
 
 def listings_using(workspace: Workspace, name: str) -> list[str]:
