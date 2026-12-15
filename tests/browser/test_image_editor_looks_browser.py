@@ -87,6 +87,21 @@ def test_a_new_fields_selected_name_is_typed_over_after_it_saves(
     dialog.get_by_role("group", name="Motto").wait_for()
 
 
+def test_a_new_variables_selected_name_is_typed_over_after_it_saves(
+    page, workspace_root: Path
+) -> None:
+    page.goto(f"{origin(page)}/graphic-components/round-badge")
+    dialog = page.get_by_role("dialog", name="Component editor")
+    dialog.get_by_role("button", name="+ Add", exact=True).click()
+    page.get_by_role("menuitem", name="Text", exact=True).click()
+    saved = workspace_root / "graphic-components/round-badge.yaml"
+    eventually(page, lambda: "variable_1" in saved.read_text("utf-8"), "the new variable")
+    page.keyboard.type("Motto")
+    page.keyboard.press("Enter")
+
+    dialog.get_by_role("group", name="Motto").wait_for()
+
+
 def test_the_hint_about_sharing_a_value_fits_on_one_line(page) -> None:
     dialog = _editor(page)
     dialog.get_by_role("list", name="Layers").get_by_role(
@@ -177,6 +192,42 @@ def test_a_failed_save_keeps_the_title_bar_one_line_high(
     dialog = _editor(page, width)
     bar = dialog.get_by_role("heading", name="Custom dog shirt").first.locator("..")
     before = _height(bar)
+    error = _fail_a_save(page, dialog, bar)
+    assert _height(bar) == before
+    title = bar.get_by_role("heading", name="Custom dog shirt")
+    assert title.evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.go_back()
+    error.filter(has_text="Leave again to discard them.").wait_for()
+
+    assert _height(bar) == before
+    assert error.evaluate("el => el.scrollWidth <= el.clientWidth")
+    assert title.bounding_box()["width"] >= 60
+    assert _side_by_side(bar)
+
+
+@pytest.mark.parametrize("width", [1440, 1024])
+def test_a_gallery_conflict_shows_below_the_title_bar_of_a_failed_save(
+    page, workspace_root: Path, width: int
+) -> None:
+    _make_custom(workspace_root)
+    dialog = _editor(page, width)
+    bar = dialog.get_by_role("heading", name="Custom dog shirt").first.locator("..")
+    before = _height(bar)
+    media = listing_yaml(workspace_root)["media"]
+    edit_listing(workspace_root, media=[*media, {**media[0], "id": "added"}])
+    bar.get_by_role("combobox").select_option(index=0)
+    notice = dialog.get_by_role("alert").filter(has_text="images changed somewhere else")
+    notice.wait_for()
+    _fail_a_save(page, dialog, bar)
+
+    assert _height(bar) == before
+    assert _side_by_side(bar)
+    top = bar.bounding_box()["y"] + _height(bar)
+    assert notice.bounding_box()["y"] >= top
+    notice.get_by_role("button", name="Load saved images").click(trial=True)
+
+
+def _fail_a_save(page, dialog, bar) -> Any:
     page.route(
         "**/api/listings/*/layers/*",
         lambda route: (
@@ -189,16 +240,7 @@ def test_a_failed_save_keeps_the_title_bar_one_line_high(
     dialog.get_by_role("button", name="Delete selection").click()
     error = bar.get_by_role("alert")
     error.filter(has_text="The disk is full").wait_for()
-    assert _height(bar) == before
-    title = bar.get_by_role("heading", name="Custom dog shirt")
-    assert title.evaluate("el => el.scrollWidth <= el.clientWidth")
-    page.go_back()
-    error.filter(has_text="Leave again to discard them.").wait_for()
-
-    assert _height(bar) == before
-    assert error.evaluate("el => el.scrollWidth <= el.clientWidth")
-    assert title.bounding_box()["width"] >= 60
-    assert _side_by_side(bar)
+    return error
 
 
 def _make_custom(root: Path) -> None:
