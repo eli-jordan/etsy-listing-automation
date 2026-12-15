@@ -180,7 +180,7 @@ by `scene_hash` under `PREVIEWS_DIR/<listing>/<template>/`. Sibling to
 `RENDERS_DIR` rather than nested inside it -- a preview is not yet an applied
 render, and either must be wipeable without the other."""
 SCENES_DIR = "scenes"
-"""Composed Marigold scenes, one PNG per scene identity, shared by every
+"""Composed scenes, bare or with an image's layers, one PNG per identity, shared by every
 listing and template (``core/preparation/scene_cache.py``). Least recently
 read go first past a byte budget, so nothing here follows a listing."""
 LAYER_RENDERS_DIR = "layer-renders"

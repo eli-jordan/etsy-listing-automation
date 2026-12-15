@@ -12,7 +12,9 @@ from typing import Literal
 
 from fastapi.responses import Response
 
+from etsy_listings.core.application.layer_previews import LayeredScene
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
+from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE
 
 PreviewScale = Literal["editor", "full"]
 """How big a preview to render.
@@ -90,6 +92,24 @@ def _identity_headers(scene: RenderedScene) -> dict[str, str]:
     if scene.config_revision is not None:
         headers["X-Calibration-Revision"] = scene.config_revision
     return headers
+
+
+def layered_response(
+    layered: LayeredScene, scale: PreviewScale, *, if_none_match: str | None = None
+) -> Response:
+    """A layered picture at either size, drawn only when the browser doesn't hold it."""
+    headers = {
+        "ETag": f'"{layered.identity}/{scale}"',
+        "X-Render-Identity": layered.identity,
+        "Cache-Control": "no-cache",
+    }
+    if if_none_match == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    if scale == "full":
+        return Response(layered.png(), media_type="image/png", headers=headers)
+    response = _frame_response(SceneFrame(layered.shrunk(EDITOR_MAX_EDGE)))
+    response.headers.update(headers)
+    return response
 
 
 def scene_response(picture: ScenePicture, *, if_none_match: str | None = None) -> Response:

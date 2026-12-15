@@ -77,9 +77,13 @@ from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
 from etsy_listings.server.api.etsystate import etsy_states
-from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE, LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
+from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.scene_responses import ScenePreviewQuery, scene_response
+from etsy_listings.server.api.scene_responses import (
+    ScenePreviewQuery,
+    layered_response,
+    scene_response,
+)
 from etsy_listings.server.api.schemas import (
     ApiModel,
     CommonCopySummary,
@@ -475,21 +479,25 @@ def scene_preview(
     A full-size scene may be found under pixel digests remembered from before
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
+
+    With ``layers`` the entry's layers are drawn over the scene. Either size of such a picture
+    has an ETag, known without drawing it, and an unchanged one is drawn once.
     """
     workspace = target.workspace
+    if_none_match = request.headers.get("if-none-match")
     layers = _scene_layers(target, template, query.colour, query.entry)
     scene = partial(saved_scene, workspace, template, layers, images=PREVIEW_IMAGES)
     image: ImageLayers = NoLayers()
     if query.layers and query.entry is not None:
         image = LayeredImages(workspace, target.name).image(query.entry)
     if not isinstance(image, NoLayers):
-        max_edge = None if query.scale == "full" else EDITOR_MAX_EDGE
-        picture = layered_scene(image, partial(scene, size="full"), max_edge=max_edge)
-    elif query.scale == "full":
+        layered = layered_scene(workspace, image, partial(scene, size="full"))
+        return layered_response(layered, query.scale, if_none_match=if_none_match)
+    if query.scale == "full":
         picture = remembered_scene(workspace, template, layers, images=PREVIEW_IMAGES)
     else:
         picture = scene(size=query.scale)
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
+    return scene_response(picture, if_none_match=if_none_match)
 
 
 @router.get("/{name}/scene-preview/check", response_model=SceneCheckResponse)
