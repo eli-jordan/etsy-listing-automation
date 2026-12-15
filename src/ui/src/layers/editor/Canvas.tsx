@@ -4,6 +4,8 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import {
   type RefObject,
   useEffect,
+  useEffectEvent,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,7 +16,7 @@ import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "reac
 import { IconButton } from "../../components/ui/IconButton";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
-import { newShape, newText, numberOf, partScale, scaled } from "../core/model";
+import { newShape, newText, numberOf, partScale, scaled, within } from "../core/model";
 import { withGroups } from "../core/ops";
 import { isRef } from "../core/refs";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve";
@@ -48,7 +50,7 @@ interface View {
 }
 type Size = { width: number; height: number };
 type Changes = Record<string, Partial<Layer>>;
-type Box = { x: number; y: number; width: number; height: number };
+export type Box = { x: number; y: number; width: number; height: number };
 
 function useSize(ref: RefObject<HTMLDivElement | null>): Size {
   const [size, setSize] = useState<Size>({ width: 800, height: 600 });
@@ -108,7 +110,13 @@ function useView(
       y: at.y - ((at.y - view.y) / view.scale) * scale,
     });
   };
-  return { view, setView, fit, zoomBy };
+  const seen = (pos: number, len: number, start: number, avail: number): [number, number] => {
+    const from = Math.max(0, (start - pos) / view.scale);
+    return [from, Math.min(len, (start + avail - pos) / view.scale) - from];
+  };
+  const [x, width] = seen(view.x, frame.width, insets.left, availW);
+  const [y, height] = seen(view.y, frame.height, insets.top, availH);
+  return { view, setView, fit, zoomBy, visible: { x, y, width, height } };
 }
 
 function useSpaceHeld(): boolean {
@@ -200,6 +208,8 @@ export interface CanvasProps {
   load: LoadImage;
   insets: Insets;
   frameKey: string;
+  /** Kept at the part of the picture on screen, where the panel's new layers go. */
+  visible: RefObject<Box>;
 }
 
 /** The image editor's stage and its floating controls. A component being defined shows its
@@ -214,13 +224,14 @@ export function Canvas(props: CanvasProps) {
   const transformer = useRef<Konva.Transformer>(null);
   const nodes = useRef(new Map<string, Konva.Group | Konva.Shape>());
   const size = useSize(wrap);
-  const { view, setView, fit, zoomBy } = useView(
+  const { view, setView, fit, zoomBy, visible } = useView(
     frame,
     size,
     props.insets,
     props.frameKey,
     draft ? PART_FIT : PICTURE_FIT,
   );
+  useImperativeHandle(props.visible, () => visible);
   const snapping = useSnapping(frame, view.scale);
   const panning = useSpaceHeld();
   const scene = useLoaded(background, load);
@@ -291,7 +302,7 @@ export function Canvas(props: CanvasProps) {
     | null
   >(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
-  const addText = (at = { x: frame.width / 2, y: frame.height / 2 }) =>
+  const addText = (at = within(visible)) =>
     editor.add(
       [
         newText(
@@ -350,13 +361,14 @@ export function Canvas(props: CanvasProps) {
       height: Math.abs(p.y - d.y),
     });
   };
-  const onStageUp = () => {
+  const letGo = useEffectEvent(() => {
     const d = drag.current;
+    if (!d) return;
     drag.current = null;
-    if (d?.kind === "shape") {
+    if (d.kind === "shape") {
       editor.add([shapeAt(state.shape, d, marquee, draft ? partScale(frame) : 1)]);
     }
-    if (d?.kind === "marquee" && d.moved && marquee) {
+    if (d.kind === "marquee" && d.moved && marquee) {
       const hit = layers
         .filter((l) => {
           const node = nodes.current.get(l.id);
@@ -367,7 +379,12 @@ export function Canvas(props: CanvasProps) {
       editor.select(d.additive ? [...new Set([...selection, ...picked])] : picked);
     }
     setMarquee(null);
-  };
+  });
+  // On window: the stage hears no release over the panel or outside the browser.
+  useEffect(() => {
+    window.addEventListener("mouseup", letGo);
+    return () => window.removeEventListener("mouseup", letGo);
+  }, []);
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
     const p = stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 };
@@ -481,7 +498,6 @@ export function Canvas(props: CanvasProps) {
         height={size.height}
         onMouseDown={onStageDown}
         onMouseMove={onStageMove}
-        onMouseUp={onStageUp}
         onWheel={onWheel}
       >
         <KonvaLayer key={fonts}>

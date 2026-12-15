@@ -872,7 +872,7 @@ def test_a_setting_that_follows_a_reference_has_no_handle(page, workspace_root: 
              "width": "{listing.field.tilt}", "height": 60, "fill": "#d93a3a"}  # fmt: skip
     edit_listing(workspace_root, fields={"tilt": {**tilt, "value": 60}})
     write_layers(workspace_root, [tilted, sized])
-    page.set_default_timeout(8000)
+
     page.on("response", lambda r: r.status > 399 and print("RS", r.status, r.url, r.text()[:300]))
     open_images(page)
     dialog = _edit_from_tile(page)
@@ -971,3 +971,57 @@ def test_space_right_after_opening_pans_and_does_not_close(page) -> None:
     page.keyboard.press("Space")
     page.wait_for_timeout(300)
     assert dialog.is_visible()
+
+
+def test_new_layers_land_in_the_middle_of_what_is_on_screen(page, workspace_root: Path) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    # To the picture's top-left corner, at twice its fitted size or more.
+    for _ in range(4):
+        dialog.get_by_role("button", name="Zoom in").click()
+    page.mouse.move(*_screen(dialog, 240, 240))
+    page.mouse.wheel(-4000, -4000)
+    far_x, far_y = _screen(dialog, 480, 600)
+    assert far_x > 1500 or far_y > 1000
+
+    def added(how: str) -> tuple[float, float]:
+        before = {layer["id"] for layer in saved_layers(workspace_root)}
+        new = eventually(
+            page,
+            lambda: [x for x in saved_layers(workspace_root) if x["id"] not in before],
+            how,
+        )
+        page.keyboard.press("Escape")
+        return _screen(dialog, new[0]["x"], new[0]["y"])
+
+    panel = dialog.get_by_role("complementary", name="Layer settings").bounding_box()
+    spots = {}
+    dialog.get_by_role("button", name="Text (T)").click()
+    page.keyboard.press("Escape")
+    spots["the dock's text"] = added("the dock's text")
+    page.keyboard.press("t")
+    dialog.get_by_role("button", name="Add Bold heading").click()
+    spots["a text style"] = added("a text style")
+    page.keyboard.press("s")
+    dialog.locator(".editor-stickers button").first.click()
+    spots["a sticker"] = added("a sticker")
+    page.keyboard.press("l")
+    dialog.get_by_role("button", name="Add Round badge").click()
+    spots["a component"] = added("a component")
+
+    for how, (x, y) in spots.items():
+        assert 180 < x < panel["x"], f"{how} landed at {x}, {y}"
+        assert 90 < y < 780, f"{how} landed at {x}, {y}"
+
+
+def test_a_selection_box_ends_wherever_the_pointer_is_let_go(page) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings").bounding_box()
+    page.mouse.move(*_screen(dialog, 20, 20))
+    page.mouse.down()
+    page.mouse.move(*_screen(dialog, 470, 560), steps=5)
+    page.mouse.move(panel["x"] + 100, panel["y"] + 60, steps=3)
+    page.mouse.up()
+    delete = dialog.get_by_role("button", name="Delete (Delete)")
+    eventually(page, delete.is_enabled, "the boxed layers selected")

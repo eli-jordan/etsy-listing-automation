@@ -41,6 +41,7 @@ function open(
       background="/mockup.png"
       title="Dog shirt"
       size={{ width: 2048, height: 2048 }}
+      visible={{ current: { x: 0, y: 0, width: 2048, height: 2048 } }}
       assets={{}}
       load={async () => ({ width: 100, height: 100 })}
     />,

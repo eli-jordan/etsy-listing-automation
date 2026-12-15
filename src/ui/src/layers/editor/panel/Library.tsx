@@ -1,12 +1,21 @@
 import { EmptyState } from "../../../components/ui/EmptyState";
-import { newArt, newComponent, newImage, newText, partScale, scaled } from "../../core/model";
+import {
+  newArt,
+  newComponent,
+  newImage,
+  newText,
+  partScale,
+  scaled,
+  within,
+} from "../../core/model";
 import type { Component, Element } from "../../core/types";
 import { plural } from "../../../plural";
 import type { LayerEditor, Tool } from "../store";
 import { PanelHead } from "./controls";
 import { ImageChoices } from "./ImageSelect";
 import type { LoadImage } from "../../core/build";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
+import type { Box } from "../Canvas";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { ComponentPreview } from "./ComponentPreview";
 import { useFonts } from "../assets";
@@ -62,6 +71,7 @@ interface LibraryProps {
   components: Component[];
   size: { width: number; height: number };
   load: LoadImage;
+  visible: RefObject<Box>;
 }
 
 export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
@@ -72,14 +82,15 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
       : [],
   );
   if (tool === "component") return <ComponentLibrary {...props} />;
-  const { editor, size, load } = props;
-  const at = { x: size.width / 2, y: size.height / 2 };
+  const { editor, size, load, visible } = props;
   const titles: Partial<Record<Tool, string>> = { text: "Text styles", sticker: "Stickers" };
   const scale = editor.snapshot().component ? partScale(size) : 1;
   const add = (element: Element) => editor.add([scaled(element, scale)]);
   const addPicture = async (src: string) => {
     try {
-      add(tool === "sticker" ? newArt(src, at) : newImage(src, at, await load(src)));
+      if (tool === "sticker") return add(newArt(src, within(visible.current)));
+      const picture = await load(src);
+      add(newImage(src, within(visible.current), picture));
     } catch {
       setError("Couldn't load that picture. Choose another or try again.");
     }
@@ -96,7 +107,7 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
               className="editor-text-style"
               aria-label={`Add ${name}`}
               style={{ fontFamily: `'${style.fontFamily}', sans-serif` }}
-              onClick={() => add(newText(style, at))}
+              onClick={() => add(newText(style, within(visible.current)))}
             >
               <span className="block text-lg">{style.text}</span>
               <span className="text-xs text-ink-soft">{name}</span>
@@ -111,7 +122,7 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
   );
 }
 
-function ComponentLibrary({ editor, components, size, load }: LibraryProps) {
+function ComponentLibrary({ editor, components, size, load, visible }: LibraryProps) {
   return (
     <>
       <PanelHead title="Add component" onClose={() => editor.setTool("select")} />
@@ -126,7 +137,7 @@ function ComponentLibrary({ editor, components, size, load }: LibraryProps) {
               editor.add([
                 newComponent(
                   component,
-                  { x: size.width * 0.72, y: size.height * 0.72 },
+                  within(visible.current, 0.72),
                   Math.round(
                     Math.min(
                       1,

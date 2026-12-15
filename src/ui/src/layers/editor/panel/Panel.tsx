@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from "react";
+import { type RefObject, useState, useSyncExternalStore } from "react";
+import type { Box } from "../Canvas";
 import { Chip } from "../../../components/ui/Chip";
 import type { Component, Context, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";
@@ -22,6 +23,7 @@ export interface PanelProps {
   size: { width: number; height: number };
   assets: Record<string, string>;
   load: LoadImage;
+  visible: RefObject<Box>;
   onEditComponent?: (id: string, copy: string) => void;
 }
 

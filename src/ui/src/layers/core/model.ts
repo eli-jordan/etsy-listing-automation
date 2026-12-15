@@ -137,6 +137,11 @@ export const TYPED: Kind[] = ["text", "number", "image", "font"];
 export const numberOf = (el: Element, key: string, fallback = 0) =>
   typeof el[key] === "number" ? el[key] : fallback;
 type Point = { x: number; y: number };
+/** The point this share of the way across and down a box. */
+export const within = (box: Point & { width: number; height: number }, share = 0.5): Point => ({
+  x: Math.round((box.x + box.width * share) * 100) / 100,
+  y: Math.round((box.y + box.height * share) * 100) / 100,
+});
 function element(type: ElementType, at: Point, values: Record<string, Value>): Element {
   return {
     ...Object.fromEntries(attrsOf(type).map((a) => [a.key, a.default])),
