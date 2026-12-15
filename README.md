@@ -70,36 +70,16 @@ uv run etsy-listings backup restore <snapshot> <folder>  # restore into a new fo
 uv run etsy-listings marigold setup|status|update  # install or check the template-preparation worker
 ```
 
-### Editing the simulator UI from Chrome
+### Editing the simulator UI
 
 In a source checkout, run `npm ci` in `src/ui` with Node 24. Start
 `uv run etsy-listings simulator --root <your-workspace>` at the repository root.
 Open [Orders](http://localhost:8100/orders) or the [buyer inbox](http://localhost:8100/messages).
 Vite shows frontend saves on both pages. Use `--static` for the last built UI.
 The installed wheel and network bindings such as `--host 0.0.0.0` always use
-the built UI.
+the built UI. Full reloads can reset forms. Python changes need a restart.
 
-To request edits, open `chrome://extensions`, enable Developer mode, choose
-**Load unpacked** and select [src/browser-extension/annotations](src/browser-extension/annotations).
-This extension works alongside Studio assist. Reload any simulator tabs
-already open. Keep T3 Code running with the source repository registered as a project.
-
-Click **Annotate** or press **Alt+Shift+A**, pick an element and describe the
-change. **Ctrl+Enter** or **Send to T3** sends it. **Esc** dismisses the picker.
-The first send opens T3's authorization prompt. Choose access that allows
-thread creation and edits. The local helper keeps the grant in
-`~/.simulator-annotations/`. Revoke access in T3's Sharing & access settings.
-
-One T3 thread per simulator process edits the checkout serving that page.
-Review the diff before committing. Closing the overlay does not cancel an
-accepted edit. Open the thread to answer questions. The extension sends the
-comment, route path, element selector, viewport, pointer location and available
-React source frames. It omits screenshots, form values and page text.
-Full reloads can reset forms. Python and Chrome extension changes need a restart
-or extension reload.
-
-Run `npm run test:simulator` in `src/ui` to check routing and T3 against a fake
-server. The Chrome journey needs the Chromium installed by `uv run playwright install chromium`.
+Run `npm run test:simulator` in `src/ui` to check the development server's routing.
 
 ### Keeping the server running (Windows)
 

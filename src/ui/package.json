@@ -31,7 +31,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@marver-design/marver": "^0.28.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
@@ -48,7 +47,6 @@
     "jscpd": "4.3.0",
     "jsdom": "^25.0.1",
     "openapi-typescript": "^7.4.0",
-    "playwright-core": "1.62.0",
     "prettier": "^3.3.3",
     "tailwindcss": "4.3.5",
     "typescript": "^5.9.3",

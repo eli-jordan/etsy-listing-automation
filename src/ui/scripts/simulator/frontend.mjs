@@ -23,6 +23,8 @@ export async function frontend(port, apiPort, pages, plugins = []) {
   await checkSimulator(target);
   const proxy = { target, changeOrigin: false };
   const server = await createServer({
+    // Test servers use ephemeral ports and must not replace a running app's optimized modules.
+    cacheDir: port === 0 ? "node_modules/.vite-simulator-tests" : "node_modules/.vite-simulator",
     logLevel: "error",
     plugins: [
       {
@@ -40,15 +42,6 @@ export async function frontend(port, apiPort, pages, plugins = []) {
               req.url = "/simulator.html";
             next();
           });
-        },
-        transformIndexHtml() {
-          return [
-            {
-              tag: "meta",
-              attrs: { name: "simulator-annotations", content: "1" },
-              injectTo: "head",
-            },
-          ];
         },
       },
       ...plugins,

@@ -62,7 +62,7 @@ def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     *,
     static: Annotated[
         bool,
-        typer.Option("--static", help="Serve the built UI without hot reload or annotations."),
+        typer.Option("--static", help="Serve the built UI without hot reload."),
     ] = False,
     reset: Annotated[
         bool,
