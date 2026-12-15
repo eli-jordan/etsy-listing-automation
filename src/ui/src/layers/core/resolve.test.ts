@@ -65,6 +65,25 @@ test("detaching bakes copy transforms and escapes the displayed text", () => {
   expect(tokenEdit("Hi {var.caption}!", "Changed entirely")).toBeNull();
 });
 
+test("detaching keeps a part its copy hides, filled in like the rest", () => {
+  const optional: Component = {
+    ...component,
+    variables: [
+      ...component.variables,
+      { name: "show", label: "Show", kind: "visible", default: true },
+    ],
+    elements: [
+      newText({ text: "Hi {var.caption}!", visible: "{var.show}" }, { x: 50, y: 50 }),
+      newText({ text: "{var.caption}", visible: false }, { x: 50, y: 50 }),
+    ],
+  };
+  const copy = { ...newComponent(optional, { x: 0, y: 0 }), values: { show: false } };
+  expect(detachInstance(copy, optional, ctx)).toMatchObject([
+    { text: "Hi Rocky!", visible: false },
+    { text: "Rocky", visible: false },
+  ]);
+});
+
 test("hidden copies and bound hidden elements produce neither output nor asset needs", () => {
   const hidden = newComponent(component, { x: 0, y: 0 });
   hidden.visible = false;
