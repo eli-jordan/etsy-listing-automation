@@ -28,13 +28,12 @@ const backend: Backend = {
   registerFont,
   pixels: () => new Uint8Array(),
   write: async () => undefined,
-  versions: () => ({ konva: Konva.version }),
 };
 
 async function renderLayers(req: DrawRequest) {
-  const { stage, issues } = await draw(backend, req);
+  const stage = await draw(backend, req);
   try {
-    return { tree: treeOf(stage), issues, png: stage.toDataURL({ pixelRatio: 1 }) };
+    return { tree: treeOf(stage), png: stage.toDataURL({ pixelRatio: 1 }) };
   } finally {
     stage.destroy();
   }

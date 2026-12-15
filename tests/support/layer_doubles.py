@@ -23,7 +23,7 @@ INSPECTED: dict[str, Any] = {
 }
 """Sound layers needing no files; ``echo`` answers the request's layers and components as
 resolved, so an edited layer file or component resolves differently."""
-FILLED: dict[str, Any] = {"ok": True, "issues": [], "fill": [200, 40, 90, 255]}
+FILLED: dict[str, Any] = {"ok": True, "fill": [200, 40, 90, 255]}
 DEFAULT_ANSWERS: dict[str, list[dict[str, Any]]] = {"issues": [INSPECTED], "render": [FILLED]}
 
 

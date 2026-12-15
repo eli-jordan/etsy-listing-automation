@@ -744,9 +744,8 @@ def _resolve_layer_works(
     entries = layered_entries(listing_cfg.media)
     if not entries:
         return []
-    renderer = shared_renderer()
     scenes = {work.key: work for work in works}
-    prepare = EntryPreparer(workspace, listing, renderer)
+    prepare = EntryPreparer(workspace, listing)
     layer_works = []
     for position, entry in entries:
         prepared = prepare(position, entry)
@@ -759,7 +758,7 @@ def _resolve_layer_works(
                 scene=scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))],
                 layer_file=workspace.layer_file(listing, entry.id),
                 layers=prepared,
-                renderer=renderer.identity(),
+                renderer=shared_renderer().identity(),
                 file_hashes={
                     "assets": {src: hash_file(path) for src, path in prepared.assets.items()},
                     "fonts": {f"{f.family}|{f.weight}": hash_file(f.file) for f in prepared.fonts},

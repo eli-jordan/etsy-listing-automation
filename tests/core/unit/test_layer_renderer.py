@@ -51,15 +51,14 @@ def _requests(tmp_path: Path) -> list[str]:
     return (tmp_path / "answers.json.calls").read_text().split()
 
 
-def test_render_writes_a_png_from_the_raw_pixels_and_returns_the_issues(tmp_path: Path) -> None:
-    answers = {"render": [{"ok": True, "issues": [ISSUE], "fill": [10, 20, 30, 255]}]}
+def test_render_writes_a_png_from_the_raw_pixels(tmp_path: Path) -> None:
+    answers = {"render": [{"ok": True, "fill": [10, 20, 30, 255]}]}
     out = tmp_path / "out" / "entry.png"
     out.parent.mkdir()
 
     with _renderer(tmp_path, answers) as renderer:
-        result = renderer.render(_job(tmp_path), out)
+        renderer.render(_job(tmp_path), out)
 
-    assert result.issues == [ISSUE]
     with Image.open(out) as png:
         assert png.format == "PNG"
         assert png.mode == "RGBA"
@@ -71,17 +70,13 @@ def test_render_writes_a_png_from_the_raw_pixels_and_returns_the_issues(tmp_path
 def test_one_warm_process_answers_every_request(tmp_path: Path) -> None:
     answers = {
         "issues": [{"ok": True, "issues": [ISSUE]}],
-        "version": [fake_layer_worker.RECORDED_VERSION],
+        "render": [{"ok": True, "fill": [1, 2, 3, 4]}],
     }
     with _renderer(tmp_path, answers) as renderer:
-        assert renderer.issues(SCENE) == [ISSUE]
-        assert renderer.version() == {
-            "renderer": fake_layer_worker.RECORDED_VERSION["renderer"],
-            "konva": "10.14.0",
-            "canvas": "1.2.1",
-        }
+        assert renderer.inspect(SCENE).issues == [ISSUE]
         first = renderer.pid
-        assert renderer.issues(SCENE) == [ISSUE]
+        renderer.render(_job(tmp_path), tmp_path / "out.png")
+        assert renderer.inspect(SCENE).issues == [ISSUE]
         assert renderer.pid == first
 
 
@@ -94,7 +89,7 @@ def test_a_refused_request_is_its_error_and_the_worker_stays_up(tmp_path: Path) 
         with pytest.raises(LayerRenderError, match=r"No file was given for the picture x\.png"):
             renderer.render(_job(tmp_path), tmp_path / "out.png")
         first = renderer.pid
-        assert renderer.issues(SCENE) == []
+        assert renderer.inspect(SCENE).issues == []
         assert renderer.pid == first
 
 
@@ -102,7 +97,7 @@ def test_a_crashed_worker_is_a_clear_error_and_the_next_job_restarts_it(tmp_path
     answers = {
         "render": [
             {"crash": "Error: napi canvas exploded"},
-            {"ok": True, "issues": [], "fill": [1, 2, 3, 4]},
+            {"ok": True, "fill": [1, 2, 3, 4]},
         ]
     }
     with _renderer(tmp_path, answers) as renderer:
@@ -119,15 +114,15 @@ def test_a_worker_that_times_out_is_stopped_and_the_next_job_restarts_it(tmp_pat
     answers = {"issues": [{"hang": True}, {"ok": True, "issues": [ISSUE]}]}
     with _renderer(tmp_path, answers, timeout=1.0) as renderer:
         with pytest.raises(LayerRenderError, match="took longer than 1 s"):
-            renderer.issues(SCENE)
-        assert renderer.issues(SCENE) == [ISSUE]
+            renderer.inspect(SCENE)
+        assert renderer.inspect(SCENE).issues == [ISSUE]
     assert _requests(tmp_path) == ["issues", "issues"]
 
 
 def test_a_worker_that_cannot_start_names_the_command(tmp_path: Path) -> None:
     renderer = LayerRenderer(lambda: [str(tmp_path / "no-such-node"), "render.mjs"])
     with pytest.raises(LayerRenderError, match="could not start"):
-        renderer.version()
+        renderer.inspect(SCENE)
 
 
 def test_a_missing_runtime_refuses_with_the_setup_hint(tmp_path: Path) -> None:
@@ -139,7 +134,7 @@ def test_a_missing_runtime_refuses_with_the_setup_hint(tmp_path: Path) -> None:
         )
 
     with pytest.raises(LayerRenderError, match="etsy-listings setup"):
-        LayerRenderer(missing).issues(SCENE)
+        LayerRenderer(missing).inspect(SCENE)
 
 
 def test_the_request_carries_the_protocol_fields(tmp_path: Path) -> None:

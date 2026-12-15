@@ -34,6 +34,9 @@ Command = Callable[[], Sequence[str]]
 """The command line that starts a worker, asked for at each start."""
 
 
+Tree = list[dict[str, Any]]
+
+
 class LayerRenderError(UserFacingError):
     pass
 
@@ -66,13 +69,6 @@ class RenderJob:
     assets: Mapping[str, Path] = field(default_factory=dict)
     """Each picture value the layers use, mapped to its file."""
     fonts: Sequence[FontFile] = ()
-
-
-@dataclass(frozen=True)
-class RenderResult:
-    issues: list[dict[str, Any]]
-    tree: list[dict[str, Any]] | None = None
-    """The drawn Konva tree, when asked for (the parity test)."""
 
 
 @dataclass(frozen=True)
@@ -203,8 +199,9 @@ class LayerRenderer:
     def pid(self) -> int | None:
         return self._worker.process.pid if self._worker else None
 
-    def render(self, job: RenderJob, out: Path, *, tree: bool = False) -> RenderResult:
-        """Writes the PNG to ``out``; the answer's issues are the core's reference issues."""
+    def render(self, job: RenderJob, out: Path, *, tree: bool = False) -> Tree | None:
+        """Writes the PNG to ``out``, and answers the drawn Konva ``tree`` when asked for it (the
+        parity test)."""
         width, height = job.size
         raw = out.with_name(f".{out.name}.{uuid.uuid4().hex}.rgba")
         request = {
@@ -232,17 +229,10 @@ class LayerRenderer:
             Image.frombuffer("RGBA", job.size, pixels).save(out, format="PNG")
         finally:
             raw.unlink(missing_ok=True)
-        return RenderResult(issues=answer.get("issues", []), tree=answer.get("tree"))
-
-    def issues(self, scene: LayerScene) -> list[dict[str, Any]]:
-        return self.inspect(scene).issues
+        return answer.get("tree")
 
     def inspect(self, scene: LayerScene) -> Inspection:
         return Inspection.of(self._call({"op": "issues", **scene.request()}))
-
-    def version(self) -> dict[str, str]:
-        answer = self._call({"op": "version"})
-        return {key: str(value) for key, value in answer.items() if key != "ok"}
 
     def _call(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._lock:

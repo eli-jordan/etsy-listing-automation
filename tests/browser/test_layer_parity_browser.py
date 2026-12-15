@@ -122,11 +122,10 @@ def test_node_and_browser_draw_the_same_scene(
 
     chrome = page.evaluate("(request) => window.renderLayers(request)", request)
 
-    assert chrome["issues"] == node.issues
     # Exact: both interpreters built the same Konva tree from the same description.
-    assert chrome["tree"] == node.tree
+    assert chrome["tree"] == node
     editor = page.evaluate("(request) => window.renderLayersEditor(request)", request)
-    assert editor["tree"] == node.tree
+    assert editor["tree"] == node
     png = base64.b64decode(chrome["png"].split(",", 1)[1])
     browser = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=np.int16)
     with Image.open(tmp_path / "node.png") as rendered:

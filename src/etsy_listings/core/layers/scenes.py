@@ -30,7 +30,12 @@ from etsy_listings.core.layers.components import (
 from etsy_listings.core.layers.context import ColourHex, LayerContext, layer_context
 from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
-from etsy_listings.core.layers.renderer import FontFile, Inspection, LayerRenderer, LayerScene
+from etsy_listings.core.layers.renderer import (
+    FontFile,
+    Inspection,
+    LayerScene,
+    shared_renderer,
+)
 from etsy_listings.core.render.config import ColourMatrixTemplate
 from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.render.swatch import sample_swatch
@@ -94,8 +99,9 @@ def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]]
     return [read_component(workspace, c).value.model_dump(mode="json") for c in used]
 
 
-def inspect(workspace: Workspace, renderer: LayerRenderer, scene: LayerScene) -> Inspection:
+def inspect(workspace: Workspace, scene: LayerScene) -> Inspection:
     """The worker's ``issues`` answer for ``scene``, from the cache when it has it."""
+    renderer = shared_renderer()
     key = digest(
         {"scene": scene.request(), "renderer": renderer.identity(), "revision": LAYERS_REVISION}
     )
@@ -144,13 +150,11 @@ class EntryPreparer:
         self,
         workspace: Workspace,
         listing: str,
-        renderer: LayerRenderer,
         *,
         colour_hex: ColourHex | None = None,
     ) -> None:
         self._workspace = workspace
         self._listing = listing
-        self._renderer = renderer
         self._colour_hex = colour_hex or _scene_colour_hex(workspace)
 
     def __call__(self, position: int, entry: TemplateMediaEntry) -> EntryLayers | None:
@@ -169,7 +173,7 @@ class EntryPreparer:
         image = f"Image {position}"
         try:
             scene = replace(scene, components=_components(workspace, layers))
-            found = inspect(workspace, self._renderer, scene)
+            found = inspect(workspace, scene)
         except ComponentMissingError:
             return None
         except UserFacingError as exc:

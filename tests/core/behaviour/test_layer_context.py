@@ -12,7 +12,6 @@ from PIL import Image
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.layers.files import EntryMissingError
-from etsy_listings.core.layers.renderer import shared_renderer
 from etsy_listings.core.layers.scenes import EntryPreparer
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -139,7 +138,7 @@ def test_a_layer_draws_a_custom_design_with_its_background_removed(
     proof = f"listings/{LISTING}/samples/s1/proofs/v1.png"
     answer(fake_layers, "issues", {**INSPECTED, "needs": {"srcs": [proof], "fonts": []}})
 
-    prepared = EntryPreparer(workspace, LISTING, shared_renderer())(1, entry)
+    prepared = EntryPreparer(workspace, LISTING)(1, entry)
 
     assert prepared is not None
     with Image.open(prepared.assets[proof]) as drawn:

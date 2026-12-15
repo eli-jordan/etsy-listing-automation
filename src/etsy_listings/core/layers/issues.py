@@ -15,7 +15,6 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import LayerFacts, check_layers
 from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.layers.files import layer_facts
-from etsy_listings.core.layers.renderer import shared_renderer
 from etsy_listings.core.layers.scenes import EntryPreparer
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -26,7 +25,7 @@ def checked_layers(workspace: Workspace, listing: str, config: Listing) -> Layer
     entries = layered_entries(config.media)
     if not entries:
         return facts
-    prepare = EntryPreparer(workspace, listing, shared_renderer())
+    prepare = EntryPreparer(workspace, listing)
     prepared = [prepare(position, entry) for position, entry in entries]
     return replace(
         facts,

@@ -24,8 +24,7 @@ def test_layer_scene_golden(
 ) -> None:
     out = tmp_path / f"{name}.png"
 
-    result = layer_renderer.render(jobs(tmp_path / "pictures")[name], out)
+    layer_renderer.render(jobs(tmp_path / "pictures")[name], out)
 
-    assert result.issues == []
     with Image.open(out) as rendered:
         assert_matches_golden(rendered.convert("RGBA"), GOLDENS / f"{name}.png")

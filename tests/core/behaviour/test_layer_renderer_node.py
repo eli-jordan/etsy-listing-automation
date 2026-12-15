@@ -1,5 +1,5 @@
 """The real Node layer renderer over its protocol (technical design, *Tests* -> *Renderer*):
-versions, reference issues without drawing, and a render's pixels, through one warm worker."""
+reference issues without drawing, and a render's pixels, through one warm worker."""
 
 from __future__ import annotations
 
@@ -15,20 +15,13 @@ from tests.support.layer_scenes import BADGE, SIZE, jobs
 pytestmark = pytest.mark.layers_node
 
 
-def test_version_names_the_pinned_packages(layer_renderer: LayerRenderer) -> None:
-    version = layer_renderer.version()
-    assert version["konva"] == "10.14.0"
-    assert version["canvas"] == "1.2.1"
-    assert len(version["renderer"]) == 64
-
-
 def test_issues_evaluate_references_without_drawing(layer_renderer: LayerRenderer) -> None:
     text = {"id": "t", "type": "text", "text": "{listing.field.missing}", "x": 1, "y": 1}
     copy = {"id": "c", "type": "component", "component": "nope", "x": 1, "y": 1}
 
-    issues = layer_renderer.issues(LayerScene(layers=[text, copy], components=[BADGE], context={}))
+    found = layer_renderer.inspect(LayerScene([text, copy], components=[BADGE], context={}))
 
-    assert {(i["level"], i.get("node")) for i in issues} == {("warning", "t"), ("error", "c")}
+    assert {(i["level"], i.get("node")) for i in found.issues} == {("warning", "t"), ("error", "c")}
 
 
 def test_render_draws_the_base_and_the_layers_and_stays_warm(
@@ -57,7 +50,8 @@ def test_a_missing_picture_is_refused_and_the_worker_answers_the_next_job(
     with pytest.raises(LayerRenderError, match="No file was given for the picture"):
         layer_renderer.render(without, tmp_path / "x.png")
 
-    assert layer_renderer.render(job, tmp_path / "ok.png").issues == []
+    layer_renderer.render(job, tmp_path / "ok.png")
+    assert (tmp_path / "ok.png").is_file()
 
 
 def test_build_stage_turns_a_description_into_its_konva_tree(
@@ -79,7 +73,7 @@ def test_build_stage_turns_a_description_into_its_konva_tree(
 
     tree = layer_renderer.render(
         type(job)(job.size, job.base, scene, job.assets, job.fonts), tmp_path / "t.png", tree=True
-    ).tree
+    )
 
     assert tree is not None
     assert [(n["className"], n["attrs"].get("id")) for n in tree] == [

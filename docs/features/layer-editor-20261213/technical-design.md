@@ -178,9 +178,8 @@ hook copies it into the package beside the UI's `dist/` (see `pyproject.toml`'s 
 
 | Request | Answer |
 |---|---|
-| `{op: "render", size, base, layers, components, context, assets, fonts, out}` | `{ok, issues, out}`; writes raw RGBA (`size.w × size.h × 4`) to `out` |
-| `{op: "issues", layers, components, context}` | `{issues}` (no drawing) |
-| `{op: "version"}` | `{renderer, konva, canvas}` |
+| `{op: "render", size, base, layers, components, context, assets, fonts, out}` | `{ok, out}`; writes raw RGBA (`size.w × size.h × 4`) to `out` |
+| `{op: "issues", layers, components, context}` | `{ok, issues, needs, resolved}` (no drawing): the pictures and fonts needed, and the resolved nodes |
 
 `base` is the rendered mockup path, drawn as the bottom layer. Python encodes the PNG with Pillow
 (PNG encoding in napi-rs costs ~870 ms of a ~900 ms render; raw pixels cost 11 ms). Fonts are

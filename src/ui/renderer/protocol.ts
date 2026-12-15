@@ -3,7 +3,7 @@
 import type Konva from "konva";
 import { buildStage, type Drawable } from "../src/layers/core/build";
 import { issuesFor, needs, resolveNodes } from "../src/layers/core/resolve";
-import type { Component, Context, Issue, Layer } from "../src/layers/core/types";
+import type { Component, Context, Layer } from "../src/layers/core/types";
 
 export interface FontFile {
   family: string;
@@ -32,9 +32,7 @@ export interface RenderRequest extends DrawRequest {
   tree?: boolean;
 }
 export type Request =
-  | RenderRequest
-  | { op: "issues"; layers: Layer[]; components: Component[]; context: Context }
-  | { op: "version" };
+  RenderRequest | { op: "issues"; layers: Layer[]; components: Component[]; context: Context };
 
 export interface Backend {
   api: typeof Konva;
@@ -43,26 +41,22 @@ export interface Backend {
   registerFont(font: FontFile): Promise<void>;
   pixels(stage: Konva.Stage): Uint8Array | Uint8ClampedArray;
   write(out: string, bytes: Uint8Array | Uint8ClampedArray): Promise<void>;
-  versions(): Record<string, string>;
   /** The id of the element a browser stage mounts in; Node stages have none. */
   container?: string;
 }
 
 type Scene = Pick<DrawRequest, "layers" | "components" | "context">;
-const problems = (req: Scene): Issue[] => issuesFor(req.layers, req.components, req.context);
 
 /** The scene's issues, the pictures and fonts it needs and its resolved nodes: Python supplies
  * those files and hashes the values drawn, without evaluating references itself (technical
  * design, *Principle*). */
 function inspect(req: Scene) {
   const resolved = resolveNodes(req.layers, req.components, req.context);
-  return { issues: problems(req), needs: needs(resolved), resolved };
+  const issues = issuesFor(req.layers, req.components, req.context);
+  return { issues, needs: needs(resolved), resolved };
 }
 
-export async function draw(
-  backend: Backend,
-  req: DrawRequest,
-): Promise<{ stage: Konva.Stage; issues: Issue[] }> {
+export async function draw(backend: Backend, req: DrawRequest): Promise<Konva.Stage> {
   const nodes = resolveNodes(req.layers, req.components, req.context);
   const missing = needs(nodes).srcs.find((src) => req.assets[src] === undefined);
   if (missing !== undefined) throw new Error(`No file was given for the picture ${missing}`);
@@ -70,13 +64,12 @@ export async function draw(
   const base = req.base ?? undefined;
   const assets: Record<string, string> = { ...req.assets, ...(base ? { [base]: base } : {}) };
   const load = (src: string) => backend.loadImage(assets[src] ?? src);
-  const stage = await buildStage(
+  return buildStage(
     backend.api,
     { size: req.size, nodes, ...(base ? { background: base } : {}) },
     load,
     backend.container ? { container: backend.container } : {},
   );
-  return { stage, issues: problems(req) };
 }
 
 export interface TreeNode {
@@ -113,10 +106,10 @@ export function treeOf(stage: Konva.Stage): TreeNode[] {
 }
 
 async function render(backend: Backend, req: RenderRequest) {
-  const { stage, issues } = await draw(backend, req);
+  const stage = await draw(backend, req);
   try {
     await backend.write(req.out, backend.pixels(stage));
-    return { ok: true, issues, out: req.out, ...(req.tree ? { tree: treeOf(stage) } : {}) };
+    return { ok: true, out: req.out, ...(req.tree ? { tree: treeOf(stage) } : {}) };
   } finally {
     stage.destroy();
   }
@@ -128,7 +121,6 @@ export async function handle(line: string, backend: Backend): Promise<Record<str
     const req = JSON.parse(line) as Request;
     if (req.op === "render") return await render(backend, req);
     if (req.op === "issues") return { ok: true, ...inspect(req) };
-    if (req.op === "version") return { ok: true, ...backend.versions() };
     return { ok: false, error: `Unknown request ${JSON.stringify((req as { op?: unknown }).op)}` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };

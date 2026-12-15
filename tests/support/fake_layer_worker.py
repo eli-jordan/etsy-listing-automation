@@ -18,14 +18,6 @@ import sys
 import time
 from pathlib import Path
 
-RECORDED_VERSION = {
-    "ok": True,
-    "renderer": "570c6d7d516a17e601cecd4628b4fe93f558462a08b689bb8a7c9224330e0d12",
-    "konva": "10.14.0",
-    "canvas": "1.2.1",
-}
-"""The real renderer's answer to ``version``, recorded 2026-12-13."""
-
 
 def _answer(answers: Path, op: str) -> dict:
     calls = answers.with_name(answers.name + ".calls")

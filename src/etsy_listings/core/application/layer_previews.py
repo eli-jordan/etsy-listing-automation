@@ -16,7 +16,7 @@ from PIL import Image
 
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
 from etsy_listings.core.config.media import TemplateMediaEntry, layered_entries
-from etsy_listings.core.layers.renderer import LayerRenderer, RenderJob, shared_renderer
+from etsy_listings.core.layers.renderer import RenderJob, shared_renderer
 from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -28,16 +28,14 @@ def entry_has_layers(workspace: Workspace, listing: str, entry_id: str | None) -
     return any(entry.id == entry_id for _, entry in layered_entries(media))
 
 
-def _prepared(
-    workspace: Workspace, listing: str, entry_id: str, renderer: LayerRenderer
-) -> EntryLayers | None:
+def _prepared(workspace: Workspace, listing: str, entry_id: str) -> EntryLayers | None:
     media = workspace.load_listing(listing).media
     found: tuple[int, TemplateMediaEntry] | None = next(
         ((p, e) for p, e in layered_entries(media) if e.id == entry_id), None
     )
     if found is None:
         return None
-    prepared = EntryPreparer(workspace, listing, renderer)(*found)
+    prepared = EntryPreparer(workspace, listing)(*found)
     return None if prepared is None or prepared.problems else prepared
 
 
@@ -50,16 +48,11 @@ def _png(picture: ScenePicture) -> bytes:
 
 
 def with_layers(
-    workspace: Workspace,
-    listing: str,
-    entry_id: str,
-    picture: ScenePicture,
-    *,
-    renderer: LayerRenderer | None = None,
+    workspace: Workspace, listing: str, entry_id: str, picture: ScenePicture
 ) -> ScenePicture:
     """``picture`` is the entry's full-size scene."""
-    renderer = renderer or shared_renderer()
-    prepared = _prepared(workspace, listing, entry_id, renderer)
+    renderer = shared_renderer()
+    prepared = _prepared(workspace, listing, entry_id)
     if prepared is None:
         return picture
     with tempfile.TemporaryDirectory(prefix="layer-preview-") as folder:

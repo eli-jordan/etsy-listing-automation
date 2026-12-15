@@ -9,19 +9,9 @@ const backend = (overrides: Partial<Backend> = {}): Backend => ({
   registerFont: vi.fn(async () => undefined),
   pixels: () => new Uint8Array(4),
   write: vi.fn(async () => undefined),
-  versions: () => ({ renderer: "abc", konva: "10.14.0", canvas: "1.2.1" }),
   ...overrides,
 });
 const ask = (request: unknown, b = backend()) => handle(JSON.stringify(request), b);
-
-test("version answers the backend's versions", async () => {
-  expect(await ask({ op: "version" })).toEqual({
-    ok: true,
-    renderer: "abc",
-    konva: "10.14.0",
-    canvas: "1.2.1",
-  });
-});
 
 test("issues evaluates references without drawing", async () => {
   const text = { ...newText({ text: "{listing.field.tagline}" }, { x: 0, y: 0 }), id: "t" };
