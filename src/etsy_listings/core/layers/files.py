@@ -26,7 +26,7 @@ from etsy_listings.core.config.listing_validation import LayerFacts
 from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.errors import MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_bytes_atomic
-from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
+from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.revisions import ABSENT_REVISION, content_revision
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.core.workspace.yaml_source import edit_yaml_bytes
@@ -87,21 +87,15 @@ def parse_layers_bytes(path: Path, data: bytes) -> LayerFile:
         raise UnreadableLayersError(path, str(exc).splitlines()[0]) from exc
 
 
-def _entry(document: Document, listing: str, entry_id: str) -> dict[str, Any]:
-    for entry in document.get("media") or []:
-        if isinstance(entry, dict) and entry.get("id") == entry_id:
-            return entry
-    raise EntryMissingError(listing, entry_id)
-
-
 def require_entry(workspace: Workspace, listing: str, entry_id: str) -> None:
-    _entry(ListingDocuments(workspace).read(listing), listing, entry_id)
+    media = ListingDocuments(workspace).read(listing).get("media") or []
+    if not any(isinstance(entry, dict) and entry.get("id") == entry_id for entry in media):
+        raise EntryMissingError(listing, entry_id)
 
 
 def read_layers(workspace: Workspace, listing: str, entry_id: str) -> Versioned[LayerFile]:
-    documents = ListingDocuments(workspace)
-    with documents.lock(listing):
-        _entry(documents.read(listing), listing, entry_id)
+    with ListingDocuments(workspace).lock(listing):
+        require_entry(workspace, listing, entry_id)
         path = workspace.layer_file(listing, entry_id)
         data, version = read_versioned(path)
         return Versioned(parse_layers_bytes(path, data), version)
@@ -112,27 +106,18 @@ def save_layers(
 ) -> Versioned[LayerFile]:
     documents = ListingDocuments(workspace)
     with documents.lock(listing):
-        entry = _entry(documents.read(listing), listing, entry_id)
+        require_entry(workspace, listing, entry_id)
         path = workspace.layer_file(listing, entry_id)
         current = check_version(path, version)
         if not layers.layers:
             path.unlink(missing_ok=True)
-            if "layers" in entry:
-                documents.clear_layers(listing, entry_id)
+            documents.edit(listing, lambda raw: raw, layers={entry_id: None})
             return Versioned(LayerFile(), ABSENT_REVISION)
         data = yaml_bytes(current, layer_file_document(layers))
         path.parent.mkdir(parents=True, exist_ok=True)
         write_bytes_atomic(path, data)
-        if entry.get("layers") != layer_ref(entry_id):
-            documents.edit(listing, lambda raw: _set_layers(raw, entry_id, layer_ref(entry_id)))
+        documents.edit(listing, lambda raw: raw, layers={entry_id: layer_ref(entry_id)})
         return Versioned(parse_layers_bytes(path, data), content_revision(data))
-
-
-def _set_layers(document: Document, entry_id: str, ref: str) -> Document:
-    for entry in document.get("media") or []:
-        if isinstance(entry, dict) and entry.get("id") == entry_id:
-            entry["layers"] = ref
-    return document
 
 
 def _fields_node(source: bytes) -> yaml.MappingNode | None:

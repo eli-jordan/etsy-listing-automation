@@ -104,6 +104,21 @@ def test_a_listing_patch_with_media_read_before_the_first_save_keeps_the_layers(
     assert client.get(URL).json() == saved
 
 
+def test_a_listing_patch_with_media_read_before_the_layers_went_does_not_bring_them_back(
+    client: TestClient, listing_dir: Path
+) -> None:
+    saved = _save(client, [TEXT], "absent").json()
+    stale_media = client.get(f"/api/listings/{LISTING}").json()["media"]
+    assert stale_media[0]["layers"] == f"./layers/{ENTRY}.yaml"
+    _save(client, [], saved["version"])
+
+    response = client.patch(f"/api/listings/{LISTING}", json={"media": stale_media})
+
+    assert response.status_code == 200
+    assert "layers" not in _media(listing_dir)[0]
+    assert "layers" not in response.json()["media"][0]
+
+
 def test_a_listing_patch_that_removes_the_image_deletes_its_layer_file(
     client: TestClient, listing_dir: Path
 ) -> None:

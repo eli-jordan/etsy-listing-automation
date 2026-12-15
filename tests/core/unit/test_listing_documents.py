@@ -23,6 +23,7 @@ from etsy_listings.core.workspace.listing_documents import (
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
 from tests.support.builders import FIXTURE_LISTING as NAME
+from tests.support.builders import edit_listing
 from tests.support.refusals import refuse_reads
 from tests.support.source_files import crlf, identity
 
@@ -250,6 +251,7 @@ class TestLayerFileLifecycle:
     @pytest.fixture
     def layer_file(self, workspace: Workspace, documents: ListingDocuments) -> Path:
         documents.write(NAME, a_document(media=[LAYERED]))
+        documents.edit(NAME, lambda raw: raw, layers={LAYERED["id"]: LAYERED["layers"]})
         path = workspace.layer_file(NAME, "flat-lay-01-black")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"layers: []\n")
@@ -300,10 +302,22 @@ class TestLayerFileLifecycle:
         assert documents.read(NAME)["media"][0]["layers"] == LAYERED["layers"]
         assert layer_file.exists()
 
+    def test_a_write_cannot_set_or_change_layers_itself(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        other = {**LAYERED, "id": "other", "layers": "./x.yaml"}
+
+        documents.write(NAME, a_document(media=[{**LAYERED, "layers": "./y.yaml"}, other]))
+
+        assert [entry.get("layers") for entry in documents.read(NAME)["media"]] == [
+            LAYERED["layers"],
+            None,
+        ]
+
     def test_clearing_the_layers_drops_the_key_and_the_file(
         self, documents: ListingDocuments, layer_file: Path
     ) -> None:
-        documents.clear_layers(NAME, "flat-lay-01-black")
+        documents.edit(NAME, lambda raw: raw, layers={LAYERED["id"]: None})
 
         assert "layers" not in documents.read(NAME)["media"][0]
         assert not layer_file.exists()
@@ -321,10 +335,11 @@ class TestLayerFileLifecycle:
     ) -> None:
         """A hand-edited path is a validation issue, not something to delete."""
         outside = workspace.root / "designs" / "take-a-hike.png"
-        documents.write(NAME, a_document(media=[{**LAYERED, "layers": "designs/take-a-hike.png"}]))
+        edit_listing(workspace.root, NAME, media=[{**LAYERED, "layers": "designs/take-a-hike.png"}])
 
         documents.write(NAME, a_document(media=[]))
 
+        assert documents.read(NAME)["media"] == []
         assert outside.exists()
 
 

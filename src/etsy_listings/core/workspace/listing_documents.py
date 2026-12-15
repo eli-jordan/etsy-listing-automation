@@ -10,6 +10,7 @@ import copy
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import yaml
@@ -46,19 +47,20 @@ def with_entry_ids(document: Mapping[str, Any]) -> Document:
     return {**document, "media": [identified(entry) for entry in media]}
 
 
-def with_stored_layers(document: Document, stored: Mapping[str, Any]) -> Document:
-    """Spec, *Lifecycle*: only the layer-file routes set or clear an entry's ``layers:``, so an
-    entry written without the key keeps the stored value, matched by entry id."""
+def _with_layers(document: Document, refs: Mapping[str, str | None]) -> Document:
+    """Each entry's ``layers:`` as ``refs`` has it, whatever the entry itself says."""
     media = document.get("media")
-    if not stored or not isinstance(media, list):
+    if not isinstance(media, list):
         return document
 
-    def kept(entry: object) -> object:
-        if not isinstance(entry, dict) or "layers" in entry or entry.get("id") not in stored:
+    def settled(entry: object) -> object:
+        if not isinstance(entry, dict):
             return entry
-        return {**entry, "layers": stored[entry["id"]]}
+        ref = refs.get(entry.get("id", ""))
+        rest = {key: value for key, value in entry.items() if key != "layers"}
+        return rest if ref is None else {**rest, "layers": ref}
 
-    return {**document, "media": [kept(entry) for entry in media]}
+    return {**document, "media": [settled(entry) for entry in media]}
 
 
 class ListingMissingError(MissingError):
@@ -103,37 +105,23 @@ class ListingDocuments:
         change: Callable[[Document], Document | None],
         *,
         validate: bool = False,
+        layers: Mapping[str, str | None] = MappingProxyType({}),
     ) -> Document | None:
-        """``validate``: refuse a change that will not validate, with its ids filled in."""
+        """``validate``: refuse a change that will not validate, with its ids filled in.
+        ``layers``, by entry id, is the one way to set or (``None``) clear an entry's
+        ``layers:`` (spec, *Lifecycle*); what ``change`` does to the key is undone."""
         with self.lock(name):
             current = self.read(name)
             # A copy, so a callback that mutates in place still compares unequal.
             changed = change(copy.deepcopy(current))
             if changed is not None:
-                changed = with_stored_layers(with_entry_ids(changed), raw_layer_refs(current))
+                refs = {**raw_layer_refs(current), **layers}
+                changed = _with_layers(with_entry_ids(changed), refs)
                 if validate:
                     self.validated(changed)
                 if changed != current:
                     self._write(name, changed)
             return changed
-
-    def clear_layers(self, name: str, entry_id: str) -> None:
-        """The layer-file route's empty save: the one writer that drops an entry's ``layers:``
-        key, and so deletes its layer file."""
-
-        def cleared(entry: object) -> object:
-            if not isinstance(entry, dict) or entry.get("id") != entry_id or "layers" not in entry:
-                return entry
-            return {key: value for key, value in entry.items() if key != "layers"}
-
-        with self.lock(name):
-            current = self.read(name)
-            media = current.get("media")
-            if not isinstance(media, list):
-                return
-            changed = {**current, "media": [cleared(entry) for entry in media]}
-            if changed != current:
-                self._write(name, changed)
 
     def create(self, name: str, document: Mapping[str, Any]) -> Path:
         with self.lock(name):
@@ -145,7 +133,7 @@ class ListingDocuments:
         """Overwrites: only for a writer that already owns ``name``."""
         document = with_entry_ids(document)
         with self.lock(name):
-            document = with_stored_layers(document, self._stored_layers(name))
+            document = _with_layers(document, self._stored_layers(name))
             self.validated(document)
             return self._write(name, document)
 

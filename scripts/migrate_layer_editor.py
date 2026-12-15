@@ -261,7 +261,9 @@ def _write_both(workspace: Workspace, entry_id: str, layers: LayerFile, document
     path.parent.mkdir(exist_ok=True)
     write_bytes_atomic(path, data)
     try:
-        ListingDocuments(workspace).edit(LISTING, lambda _: document, validate=True)
+        ListingDocuments(workspace).edit(
+            LISTING, lambda _: document, validate=True, layers={entry_id: layer_ref(entry_id)}
+        )
     except BaseException:
         path.unlink()
         raise
@@ -290,7 +292,6 @@ def replace_image(workspace: Workspace, wanted: Replacement, *, dry_run: bool) -
             template=wanted.template,
             colour=wanted.colour,
             sample=wanted.sample,
-            layers=layer_ref(entry_id),
         )
         position = media.index(wanted.file)
         media[position] = {"id": entry_id, **entry.model_dump(mode="json")}
