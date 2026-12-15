@@ -118,6 +118,30 @@ and checked by a test that fails when it's stale). Values are a literal of the a
 string containing a reference; Python checks shape, kind and that references parse, and leaves
 evaluation to the core.
 
+## Layer files
+
+`core/layers/files.py`'s `LayerFiles(workspace)` is the only reader and writer of
+`listings/<name>/layers/*.yaml`. `read(image)` answers an image's layers with their version.
+`save([...])` writes one file or several: it checks every entry and version under the listings' locks
+before it writes anything, so a refusal leaves every file as it was. It also sets or clears the entry's
+`layers:`, so the file and the key change together. If the disk fails part way, each image has its old
+layers or its new ones, whole. Deleting a component saves the files first and the component goes last,
+so the copies that are left still have it.
+
+Which files count when the question spans listings:
+
+| Question | Files that count | One that can't be read |
+|---|---|---|
+| Which images use a component: the library's counts, its usages, deleting it | those a gallery entry names | is in no count or list, but refuses the delete (422) when its text names the component |
+| Who uses a picture, when an upload's name is taken | those a gallery entry names | uses the picture when its text names it, as do a damaged `listing.yaml` and component |
+| Has a listing changed since its deploy | every file in the folder | uses a component when its text names it |
+
+A file no entry names is an orphan: nothing draws it, so it never blocks the seller. While
+`listing.yaml` itself can't be read, no file can be told from an orphan, so all of its files may be
+named. A file named by the wrong entry is treated as unreadable, unless its own entry names it too. The
+deploy question includes orphans because leaving them out means parsing `listing.yaml`, which is too
+slow for a check run on every listing at once. At worst an orphan shows a change that isn't there.
+
 ## Entry ids and per-entry scenes
 
 Carried over from the closed gallery-overlays design (branch `feat/gallery-overlays-0-docs`,
@@ -237,7 +261,7 @@ once:
 
 - **Status:** a deployed listing counts as changed when `listing.yaml`, one of its layer files or a
   component one of them uses was written after its lockfile (`engine/status.py`). It compares file
-  times, and reads layer files only while some component is newer.
+  times, and reads layer files only while some component is newer (*Layer files*).
 
 ## Validation
 
@@ -268,7 +292,7 @@ issue. An image's structural problems are reported before its references are loo
 | `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 412, the app's `stale` refusal (the editor shows SaveState `conflict`) |
 | `GET /api/listings/{name}/layers/{entry}/context` | the layer context with URLs |
 | `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write (stale version → 412) |
-| `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version (stale → 412; an image using it left out → 409; a file still using it → 422), writes them all under the listings' locks, then deletes the component |
+| `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version (stale → 412; an image using it left out → 409; a file still using it, or an unreadable one that may → 422), writes them all under the listings' locks, then deletes the component |
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |

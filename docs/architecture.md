@@ -2306,6 +2306,14 @@ Node with the same shared core the browser uses (*The Node renderer*). Three pie
   of a ~900 ms render). A refused request leaves the worker up. A crash or a timeout stops it with a
   `LayerRenderError`, and the next call starts a new one.
 
+`core/layers/files.py`'s `LayerFiles` is the one reader and writer of layer files. A save takes the
+listings' locks, checks every version before writing, and keeps each entry's `layers:` in step with its
+file; deleting a graphic component is one such save of every file that uses it, then the component's
+deletion, with the component's lock taken after the listings'. It also answers which images use a
+component or a picture. A file no entry names never counts there, and one that can't be read counts as
+possibly using what its text names
+([*Layer files*](features/layer-editor-20261213/technical-design.md)).
+
 `core/layers/images.py` is the one way from a listing to its drawn layers. `LayeredImages` opens a
 listing once: it reads `listing.yaml`, each layer file and each graphic component at most once.
 `image(entry_id)` answers `NoLayers`, `BrokenLayers` with the messages that say why, or
