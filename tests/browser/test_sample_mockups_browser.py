@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from tests.support.browser import eventually, listing_yaml, open_listing
+from tests.support.browser import eventually, listing_yaml, open_listing, proof_ink
 from tests.support.builders import edit_listing, write_sample
 
 pytestmark = pytest.mark.browser
@@ -74,27 +74,8 @@ def _choose_sample(page, scene: str, choice: str) -> None:
     dialog.wait_for(state="hidden")
 
 
-_INKS = """img => {
-  if (!img.complete || img.naturalWidth === 0) return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const context = canvas.getContext("2d");
-  context.drawImage(img, 0, 0);
-  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  let red = 0, blue = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i] - data[i + 2] > 80) red++;
-    if (data[i + 2] - data[i] > 80) blue++;
-  }
-  return red > 0 && blue === 0 ? "red" : blue > 0 && red === 0 ? "blue" : "neither";
-}"""
-"""Which proof's ink the preview shows: Frenchie's are red and orange, Golden's blue."""
-
-
 def _preview_ink(page) -> str | None:
-    ink: str | None = page.locator(".preview-stage__open img").evaluate(_INKS)
-    return ink
+    return proof_ink(page.locator(".preview-stage__open img"))
 
 
 def _preview_entry(page) -> str:

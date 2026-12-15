@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from tests.support.browser import editor_tab, eventually, listing_yaml, origin
+from tests.support.browser import editor_tab, eventually, listing_yaml, origin, proof_ink
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_editor import (
     ENTRY,
@@ -172,23 +172,6 @@ def test_only_an_image_with_layers_has_values_on_a_stock_listing(phone_page) -> 
     assert page.get_by_role("button", name="Values for").count() == 1
 
 
-_RED = """img => {
-    if (!img.complete || img.naturalWidth === 0) return null;
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const context = canvas.getContext("2d");
-    context.drawImage(img, 0, 0);
-    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-    let red = 0, blue = 0;
-    for (let i = 0; i < data.length; i += 4) {
-        if (data[i] - data[i + 2] > 80) red++;
-        if (data[i + 2] - data[i] > 80) blue++;
-    }
-    return red > blue;
-}"""
-
-
 def test_a_custom_listings_images_choose_their_sample_layers_or_not(
     phone_page, workspace_root: Path
 ) -> None:
@@ -199,7 +182,7 @@ def test_a_custom_listings_images_choose_their_sample_layers_or_not(
     open_images(page, "Images")
     assert page.get_by_role("button", name="Values for").count() == page.locator(".rtile").count()
     picture = image_tile(page, BARE).get_by_role("img", name=BARE)
-    eventually(page, lambda: picture.evaluate(_RED) is True, "Frenchie's red proof")
+    eventually(page, lambda: proof_ink(picture) == "red", "Frenchie's red proof")
 
     sheet = _open_values(page, BARE)
     sheet.get_by_role("combobox", name="Sample").select_option("s2/v1")
@@ -210,7 +193,7 @@ def test_a_custom_listings_images_choose_their_sample_layers_or_not(
 
     eventually(page, lambda: samples()["flat-lay-01-black"] == "s2", "the chosen sample")
     assert samples()[ENTRY] == "s1"
-    eventually(page, lambda: picture.evaluate(_RED) is False, "Golden's blue proof")
+    eventually(page, lambda: proof_ink(picture) == "blue", "Golden's blue proof")
     sheet.get_by_role("button", name="Done").tap()
     sheet.wait_for(state="hidden")
     sheet = _open_values(page)
