@@ -59,6 +59,8 @@ def test_text_for_this_listing_saves_with_it_and_a_new_common_copy_file_saves_it
     page.get_by_role("button", name="New common-copy file from this text").click()
     made = custom_root / "common-copy" / "buyer_messages" / "proof-2.md"
     eventually(page, made.is_file, "the new common-copy file")
+    # The file is on disk before the page hears back; text typed until then edits the old source.
+    picker.filter(has_text="common-copy/buyer_messages/proof-2.md").wait_for()
     text.fill("Hi {buyer_first_name}, here is {name}'s proof.")
     text.blur()
 
