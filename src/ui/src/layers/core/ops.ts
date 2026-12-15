@@ -1,7 +1,7 @@
 import { attrsOf, KIND_DEFAULTS, SIZE, uid } from "./model";
 import { parse, refsIn, renameRefs, serialize, singleRef } from "./refs";
 import { detachInstance } from "./resolve";
-import type { Component, Context, Element, Field, Kind, Layer, Value } from "./types";
+import type { Component, Context, Copy, Element, Field, Kind, Layer, Value } from "./types";
 
 export function withGroups(ids: string[], layers: Layer[]): string[] {
   const groups = new Set(
@@ -144,12 +144,7 @@ function uniqueName(items: { name: string }[], label: string, except: string): s
   while (items.some((v) => v.name === next && v.name !== except)) next = `${slug}_${++index}`;
   return next;
 }
-export function renameVariable(
-  component: Component,
-  name: string,
-  label: string,
-  files: Files = {},
-) {
+export function renameVariable(component: Component, name: string, label: string): Component {
   const next = uniqueName(component.variables, label, name);
   const renamed = structuredClone(component);
   renamed.variables = renamed.variables.map((v) =>
@@ -158,22 +153,42 @@ export function renameVariable(
   renamed.elements = renamed.elements.map((el) =>
     mapElement(el, (value) => renameRefs(value, `var.${name}`, `var.${next}`)),
   );
-  return {
-    component: renamed,
-    files: mapFiles(files, (node) => {
-      if (
-        node.type !== "component" ||
-        node.component !== component.id ||
-        !Object.hasOwn(node.values ?? {}, name)
-      )
-        return node;
-      const values = {
-        ...Object.fromEntries(Object.entries(node.values ?? {}).filter(([key]) => key !== name)),
-        [next]: node.values?.[name],
-      };
-      return { ...node, values };
-    }),
-  };
+  return renamed;
+}
+/** Which variable each name is: its key outlives a rename, and a re-kind is a new identity. */
+export type Identities = Record<string, { key: string; kind: Kind }>;
+
+/** Carries the values copies hold through a component's variable edits. A value follows its
+ * variable's rename and is dropped when the variable is removed or changes kind; `kept`
+ * remembers what was dropped, so following the undo puts it back. */
+export function followVariables(
+  layers: Layer[],
+  component: string,
+  from: Identities,
+  to: Identities,
+  kept: Map<string, Value>,
+): Layer[] {
+  const identity = (copy: Copy, at: { key: string; kind: Kind }) =>
+    `${copy.id}/${at.key}/${at.kind}`;
+  return layers.map((layer) => {
+    if (layer.type !== "component" || layer.component !== component) return layer;
+    const values = layer.values ?? {};
+    for (const [name, at] of Object.entries(from)) {
+      if (Object.hasOwn(values, name)) kept.set(identity(layer, at), values[name]);
+      else kept.delete(identity(layer, at));
+    }
+    const unrelated = Object.entries(values).filter(
+      ([name]) => !Object.hasOwn(from, name) && !Object.hasOwn(to, name),
+    );
+    const followed = Object.entries(to).flatMap(([name, at]) =>
+      kept.has(identity(layer, at)) ? [[name, kept.get(identity(layer, at))] as const] : [],
+    );
+    const next = Object.fromEntries([...unrelated, ...followed]);
+    const unchanged =
+      Object.keys(next).length === Object.keys(values).length &&
+      Object.entries(next).every(([name, value]) => values[name] === value);
+    return unchanged ? layer : { ...layer, values: next };
+  });
 }
 export function reKindVariable(component: Component, name: string, kind: Kind): Component {
   const result = structuredClone(component);

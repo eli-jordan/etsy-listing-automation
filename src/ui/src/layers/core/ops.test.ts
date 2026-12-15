@@ -9,6 +9,8 @@ import {
   reKindField,
   deleteComponent,
   detach,
+  followVariables,
+  type Identities,
   group,
   paste,
   reorder,
@@ -16,7 +18,7 @@ import {
   ungroup,
   withGroups,
 } from "./ops";
-import type { Component } from "./types";
+import type { Component, Copy, Layer } from "./types";
 
 const component: Component = {
   id: "card",
@@ -41,14 +43,11 @@ test("grouping makes members contiguous without nesting; paste creates fresh gro
   expect(layers.map((n) => n.id)).toEqual(["a", "b", "c", "d"]);
 });
 
-test("renaming variables rewrites element references and carries linked copy overrides", () => {
-  const copy = { ...newComponent(component, { x: 0, y: 0 }), values: { caption: "Fluffy" } };
-  const renamed = renameVariable(component, "caption", "Pet caption", { image: [copy] });
-  expect(renamed.component).toMatchObject({
+test("renaming a variable rewrites the references to it", () => {
+  expect(renameVariable(component, "caption", "Pet caption")).toMatchObject({
     variables: [{ name: "pet_caption", label: "Pet caption" }],
     elements: [{ text: "{var.pet_caption}" }],
   });
-  expect(renamed.files.image?.[0]).toMatchObject({ values: { pet_caption: "Fluffy" } });
   expect(reKindVariable(component, "caption", "number").variables[0]).toMatchObject({
     kind: "number",
     default: 0,
@@ -137,4 +136,50 @@ test("reordering preserves selection order and stops at the stacking boundaries"
 test("pasting keeps bound coordinates as references and offsets literal coordinates", () => {
   const text = newText({ x: "{listing.raw.x}" }, { x: 0, y: 10 });
   expect(paste([text], () => "new")).toMatchObject([{ x: "{listing.raw.x}", y: 58 }]);
+});
+
+test("copy values follow a rename, drop on a re-kind or removal, and come back on undo", () => {
+  const copy = {
+    ...newComponent(component, { x: 0, y: 0 }),
+    id: "copy",
+    values: { caption: "Fluffy", size: 12 },
+  };
+  const other = { ...newComponent({ id: "other" }, { x: 0, y: 0 }), values: { caption: "Mine" } };
+  const caption = { key: "caption", kind: "text" } as const;
+  const size = { key: "size", kind: "number" } as const;
+  const before: Identities = { caption, size };
+  const kept = new Map();
+  const follow = (layers: Layer[], from: Identities, to: Identities) =>
+    followVariables(layers, "card", from, to, kept);
+  const values = (layers: Layer[]) => (layers[0] as Copy).values;
+
+  // Swapped names, so a one-by-one rename would overwrite.
+  const swapped: Identities = { size: caption, caption: size };
+  const renamed = follow([copy, other], before, swapped);
+  expect(values(renamed)).toEqual({ size: "Fluffy", caption: 12 });
+  expect(renamed[1]).toBe(other);
+
+  const changed: Identities = { caption: { key: "caption", kind: "colour" } };
+  const dropped = follow([copy], before, changed);
+  expect(values(dropped)).toEqual({});
+  expect(values(follow(dropped, changed, before))).toEqual({ caption: "Fluffy", size: 12 });
+
+  // A new variable reusing a removed one's name starts from its default.
+  const reused: Identities = { caption: { key: "var_2", kind: "text" } };
+  expect(values(follow([copy], {}, reused))).toEqual({ size: 12 });
+});
+
+test("an undo keeps an override the image changed after the variable edit", () => {
+  const at = (caption?: string) => [
+    {
+      ...newComponent(component, { x: 0, y: 0 }),
+      id: "copy",
+      values: caption ? { caption } : {},
+    },
+  ];
+  const text: Identities = { caption: { key: "caption", kind: "text" } };
+  const kept = new Map();
+  followVariables(at("First"), "card", text, {}, kept);
+  followVariables(at(), "card", text, {}, kept);
+  expect(followVariables(at(), "card", {}, text, kept)[0]).toMatchObject({ values: {} });
 });

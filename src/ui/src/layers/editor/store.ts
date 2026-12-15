@@ -18,8 +18,18 @@ import {
   removeVariable,
   reKindVariable,
   resizeComponent,
+  type Identities,
 } from "../core/ops";
-import type { Component, Context, Element, Field, Kind, Layer, Value } from "../core/types";
+import type {
+  Component,
+  Context,
+  Element,
+  Field,
+  Kind,
+  Layer,
+  Value,
+  Variable,
+} from "../core/types";
 
 export interface EditorDocument {
   /** Bottom first, as the file stores them. */
@@ -27,13 +37,21 @@ export interface EditorDocument {
   fields: Field[];
   files: Record<string, Layer[]>;
   component?: Component;
+  /** Which variable each name is, across renames and undo (`ops.followVariables`). */
+  variableKeys?: Record<string, string>;
 }
 interface EditorFile extends LayerFile {
   component?: Component;
 }
+/** Editing a graphic component's definition; its elements are the layers. */
 export interface ComponentEditing {
   initial: Component;
-  loadFiles(): Promise<Record<string, Layer[]>>;
+  copies: {
+    /** Carries the values every copy holds to these variables; safe to repeat after a failure. */
+    follow(variables: Identities): Promise<void>;
+    /** The copies already follow these variables. */
+    restart(variables: Identities): void;
+  };
 }
 export interface FieldTransport {
   load(): Promise<Pick<EditorDocument, "fields" | "files">>;
@@ -70,6 +88,19 @@ const FIELD_CONFLICT =
   "The image or listing changed somewhere else. Your pending edits are kept here. Earlier file saves may already be on disk.";
 const COMPONENT_CONFLICT = "This component changed somewhere else. Your edits are kept here.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const ownKeys = (component: Component): Record<string, string> =>
+  Object.fromEntries(component.variables.map((v) => [v.name, v.name]));
+const startOf = (component: Component) => ({ component, variableKeys: ownKeys(component) });
+export const identitiesOf = ({
+  component,
+  variableKeys = {},
+}: Partial<EditorDocument>): Identities =>
+  Object.fromEntries(
+    (component?.variables ?? []).map((v) => [
+      v.name,
+      { key: variableKeys[v.name] ?? v.name, kind: v.kind },
+    ]),
+  );
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
@@ -87,6 +118,7 @@ export class LayerEditor {
   private readonly loop: WriteLoop<EditorDocument>;
   private savedLayers: Layer[];
   private savedComponent: Component | undefined;
+  private savedVariables: Identities;
 
   constructor(
     file: LayerFile,
@@ -99,11 +131,14 @@ export class LayerEditor {
     this.version = file.version;
     this.savedLayers = file.layers;
     this.savedComponent = componentEditing?.initial;
+    this.savedVariables = componentEditing
+      ? identitiesOf({ component: componentEditing.initial })
+      : {};
     this.state = {
       layers: file.layers,
       fields: fieldEditing?.initial ?? [],
       files: {},
-      ...(componentEditing ? { component: componentEditing.initial } : {}),
+      ...(componentEditing ? startOf(componentEditing.initial) : {}),
       selection: [],
       tool: "select",
       shape: "rect",
@@ -142,87 +177,71 @@ export class LayerEditor {
 
   setShape = (shape: string) => this.show({ shape, shapeMenu: false });
 
-  changeComponent = (component: Component, merge?: string, files = this.state.files) => {
-    this.commit(component.elements, this.state.selection, merge, { component, files });
-  };
+  renameComponent = (name: string) => this.changeComponent((c) => ({ ...c, name }), "name");
 
-  renameComponent = (name: string) => {
-    if (this.state.component)
-      this.changeComponent({ ...this.state.component, name }, "component.name");
-  };
-
-  resizeComponent = (width: number, height: number) => {
-    if (this.state.component)
-      this.changeComponent(resizeComponent(this.state.component, width, height));
-  };
+  resizeComponent = (width: number, height: number) =>
+    this.changeComponent((c) => resizeComponent(c, width, height), "size");
 
   addVariable = (kind: Kind) => {
-    const component = this.state.component;
-    if (!component) return;
+    const taken = new Set(this.state.component?.variables.map((v) => v.name));
     let index = 1;
-    while (component.variables.some((v) => v.name === `variable_${index}`)) index++;
-    this.changeComponent({
-      ...component,
-      variables: [
-        ...component.variables,
-        {
-          name: `variable_${index}`,
-          label: `${KINDS[kind].label} ${index}`,
-          kind,
-          default: KIND_DEFAULTS[kind],
-        },
-      ],
+    while (taken.has(`variable_${index}`)) index++;
+    const name = `variable_${index}`;
+    const variable: Variable = {
+      name,
+      label: `${KINDS[kind].label} ${index}`,
+      kind,
+      default: KIND_DEFAULTS[kind],
+    };
+    this.changeComponent(
+      (c) => ({ ...c, variables: [...c.variables, variable] }),
+      undefined,
+      (keys) => ({ ...keys, [name]: this.newId("var") }),
+    );
+  };
+
+  setVariableDefault = (name: string, value: Value) =>
+    this.changeComponent(
+      (c) => ({
+        ...c,
+        variables: c.variables.map((v) => (v.name === name ? { ...v, default: value } : v)),
+      }),
+      `variable.${name}`,
+    );
+
+  renameVariable = (name: string, label: string) => {
+    const at = this.state.component?.variables.findIndex((v) => v.name === name) ?? -1;
+    if (at < 0 || !label.trim()) return;
+    this.changeComponent(
+      (c) => renameVariable(c, name, label.trim()),
+      undefined,
+      (keys, { variables }) => ({
+        ...without(keys, name),
+        [variables[at]?.name ?? name]: keys[name] ?? name,
+      }),
+    );
+  };
+
+  reKindVariable = (name: string, kind: Kind) =>
+    this.changeComponent((c) => reKindVariable(c, name, kind));
+
+  removeVariable = (name: string) =>
+    this.changeComponent(
+      (c) => removeVariable(c, name),
+      undefined,
+      (keys) => without(keys, name),
+    );
+
+  moveVariable = (name: string, step: 1 | -1) =>
+    this.changeComponent((c) => {
+      const from = c.variables.findIndex((v) => v.name === name);
+      const moved = c.variables[from];
+      const to = from + step;
+      if (!moved || to < 0 || to >= c.variables.length) return c;
+      const variables = c.variables.filter((v) => v !== moved);
+      variables.splice(to, 0, moved);
+      return { ...c, variables };
     });
-  };
-
-  setVariableDefault = (name: string, value: Value) => {
-    const component = this.state.component;
-    if (component)
-      this.changeComponent(
-        {
-          ...component,
-          variables: component.variables.map((v) =>
-            v.name === name ? { ...v, default: value } : v,
-          ),
-        },
-        `variable.${name}`,
-      );
-  };
-
-  renameVariable = async (name: string, label: string) => {
-    if (!this.componentEditing || !label.trim()) return;
-    const settled = await this.flush();
-    if (!settled.written) throw new Error(settled.message);
-    const files = await this.componentEditing.loadFiles();
-    this.show({ files });
-    const component = this.state.component;
-    if (!component) return;
-    const result = renameVariable(component, name, label.trim(), files);
-    this.changeComponent(result.component, undefined, result.files);
-  };
-
-  reKindVariable = (name: string, kind: Kind) => {
-    if (this.state.component)
-      this.changeComponent(reKindVariable(this.state.component, name, kind));
-  };
-
-  removeVariable = (name: string) => {
-    if (this.state.component) this.changeComponent(removeVariable(this.state.component, name));
-  };
-
-  moveVariable = (name: string, direction: number) => {
-    const component = this.state.component;
-    if (!component) return;
-    const variables = [...component.variables];
-    const index = variables.findIndex((v) => v.name === name);
-    const other = index + direction;
-    if (index < 0 || other < 0 || other >= variables.length) return;
-    const current = variables[index];
-    const neighbour = variables[other];
-    if (!current || !neighbour) return;
-    [variables[index], variables[other]] = [neighbour, current];
-    this.changeComponent({ ...component, variables });
-  };
 
   setFieldValue = (name: string, value: Value) => {
     this.commit(this.state.layers, this.state.selection, `field.${name}`, {
@@ -409,18 +428,21 @@ export class LayerEditor {
 
   /** After a conflict: the file as it is now, with a new history. */
   takeTheirs = async () => {
+    await this.componentEditing?.copies.follow(this.savedVariables);
     const fresh = await this.transport.load();
     this.loop.discard();
     this.conflicted = false;
     this.version = fresh.version;
     this.savedLayers = fresh.layers;
     this.savedComponent = fresh.component;
+    this.savedVariables = identitiesOf(fresh);
+    this.componentEditing?.copies.restart(this.savedVariables);
     this.past = [];
     this.future = [];
     const kept = new Set(fresh.layers.map((l) => l.id));
     this.show({
       layers: fresh.layers,
-      ...(fresh.component ? { component: fresh.component } : {}),
+      ...(fresh.component ? startOf(fresh.component) : {}),
       ...(this.fieldEditing ? await this.fieldEditing.transport.load() : {}),
       selection: this.state.selection.filter((id) => kept.has(id)),
       status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
@@ -433,8 +455,28 @@ export class LayerEditor {
   }
 
   private document(): EditorDocument {
-    const { layers, fields, files, component } = this.state;
-    return { layers, fields, files, ...(component ? { component } : {}) };
+    const { layers, fields, files, component, variableKeys } = this.state;
+    return {
+      layers,
+      fields,
+      files,
+      ...(component && variableKeys ? { component, variableKeys } : {}),
+    };
+  }
+
+  private changeComponent(
+    change: (component: Component) => Component,
+    merge?: string,
+    rekey: (keys: Record<string, string>, changed: Component) => Record<string, string> = (keys) =>
+      keys,
+  ) {
+    const { component, variableKeys = {}, selection } = this.state;
+    if (!component) return;
+    const changed = change(component);
+    this.commit(changed.elements, selection, merge && `component.${merge}`, {
+      component: changed,
+      variableKeys: rekey(variableKeys, changed),
+    });
   }
 
   private commit(
@@ -478,17 +520,18 @@ export class LayerEditor {
 
   private async send(document: EditorDocument) {
     const { layers, fields, files, component } = document;
+    const variables = identitiesOf(document);
     this.show({ status: { kind: "saving" } });
-    if (
-      !same(layers, this.savedLayers) ||
-      !same(component, this.savedComponent) ||
-      (component && Object.keys(files).length > 0)
-    ) {
+    // An earlier save may have stored the component and then failed on a copy.
+    await this.componentEditing?.copies.follow(this.savedVariables);
+    if (!same(layers, this.savedLayers) || !same(component, this.savedComponent)) {
       const saved = await this.transport.save(layers, this.version, document);
       this.version = saved.version;
       this.savedLayers = layers;
       this.savedComponent = component;
+      this.savedVariables = variables;
     }
+    await this.componentEditing?.copies.follow(variables);
     await this.fieldEditing?.transport.save(fields, files);
     this.transport.onSaved?.();
     this.show({ status: this.loop.held === null && !this.loop.armed ? SAVED : PENDING });

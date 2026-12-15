@@ -19,7 +19,7 @@ export interface PanelProps {
   editor: LayerEditor;
   components: Component[];
   context: Context;
-  background: string;
+  background?: string;
   title: string;
   size?: { width: number; height: number };
   assets?: Record<string, string>;

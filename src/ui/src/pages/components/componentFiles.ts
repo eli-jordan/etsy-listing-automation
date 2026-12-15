@@ -1,93 +1,133 @@
+import { ApiError } from "../../api/client";
 import {
+  type ComponentUsage,
   deleteGraphicComponent,
   getGraphicComponent,
   getLayerContext,
   getLayers,
   graphicComponentUsages,
+  type LayerFile,
+  type RewrittenLayerFile,
   saveGraphicComponent,
   saveLayers,
-  type RewrittenLayerFile,
 } from "../../api/layers";
-import { deleteComponent } from "../../layers/core/ops";
-import type { Component, Context, Layer } from "../../layers/core/types";
-import type { LayerTransport } from "../../layers/editor/store";
+import { deleteComponent, followVariables, type Identities } from "../../layers/core/ops";
+import type { Component, Context, Layer, Value } from "../../layers/core/types";
+import { componentsChanged } from "../../layers/editor/assetVersion";
+import type { ComponentEditing, LayerTransport } from "../../layers/editor/store";
 import { queryClient } from "../../shell/query";
 import { layersKey } from "../editor/entryLayers";
-import { assetsChanged } from "../../layers/editor/assetVersion";
 
-export const componentLibraryKey = ["graphic-components-library"];
+export const libraryKey = ["graphic-components-library"];
+const ATTEMPTS = 3;
 
-export function refreshComponents() {
-  assetsChanged();
-  void queryClient.invalidateQueries({ queryKey: componentLibraryKey });
+/** Every picture that may show the component loads again, and the library counts again. */
+function refresh() {
+  componentsChanged();
+  void queryClient.invalidateQueries({ queryKey: libraryKey });
   void queryClient.invalidateQueries({ queryKey: ["graphic-components"] });
-  void queryClient.invalidateQueries({ queryKey: ["layers"] });
 }
 
-export function componentFiles(id: string) {
-  const versions = new Map<string, RewrittenLayerFile>();
-  const loadFiles = async (): Promise<Record<string, Layer[]>> => {
-    const usages = await graphicComponentUsages(id);
-    const files = await Promise.all(
-      usages.map(async ({ listing, entry }) => {
-        const file = { ...(await getLayers(listing, entry)), listing, entry };
-        const key = `${listing}/${entry}`;
-        versions.set(key, file);
-        return [key, file.layers] as const;
-      }),
-    );
-    return Object.fromEntries(files);
-  };
-  const transport: LayerTransport = {
+export function componentTransport(id: string): LayerTransport {
+  return {
     load: async () => {
-      const fresh = await getGraphicComponent(id);
-      await loadFiles();
-      return { layers: fresh.component.elements, ...fresh };
+      const { component, version } = await getGraphicComponent(id);
+      return { layers: component.elements, component, version };
     },
     save: async (layers, version, document) => {
-      if (!document?.component) throw new Error("Missing component definition");
-      for (const [key, rewritten] of Object.entries(document.files)) {
-        const file = versions.get(key);
-        if (!file)
-          throw new Error("An image using this component could not be read. Reopen the editor.");
-        if (JSON.stringify(file.layers) === JSON.stringify(rewritten)) continue;
-        const saved = await saveLayers(file.listing, file.entry, rewritten, file.version);
-        versions.set(key, { ...file, ...saved });
-        queryClient.setQueryData(layersKey(file.listing, file.entry), saved);
-      }
+      if (!document?.component) throw new Error("There is no component to save.");
       const saved = await saveGraphicComponent(document.component, version);
-      queryClient.setQueryData(["graphic-component", id], saved);
-      refreshComponents();
+      refresh();
       return { layers, version: saved.version };
     },
   };
-  return { loadFiles, transport };
 }
 
-export async function detachAndDelete(component: Component) {
-  component = (await getGraphicComponent(component.id)).component;
-  const usages = await graphicComponentUsages(component.id);
-  const files: RewrittenLayerFile[] = [];
-  const contexts: Record<string, Context> = {};
-  for (const { listing, entry } of usages) {
-    const [file, data] = await Promise.all([
-      getLayers(listing, entry),
-      getLayerContext(listing, entry),
-    ]);
-    files.push({ ...file, listing, entry });
-    contexts[`${listing}/${entry}`] = data.context;
+/** Rewrites one image's layers from a fresh read, so an edit made on the image meanwhile is
+ * kept: the rewrite runs again over it instead of replacing it. */
+async function rewriteLayers(
+  { listing, entry }: ComponentUsage,
+  rewrite: (layers: Layer[]) => Layer[],
+  attempt = 1,
+): Promise<void> {
+  const file = await getLayers(listing, entry);
+  const layers = rewrite(file.layers);
+  if (JSON.stringify(layers) === JSON.stringify(file.layers)) return;
+  let saved: LayerFile;
+  try {
+    saved = await saveLayers(listing, entry, layers, file.version);
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 412) throw error;
+    if (attempt === ATTEMPTS)
+      throw new Error(`${listing} keeps changing, so its copy couldn't follow. Retry the save.`, {
+        cause: error,
+      });
+    return rewriteLayers({ listing, entry }, rewrite, attempt + 1);
   }
-  const rewritten = deleteComponent(
-    Object.fromEntries(files.map((file) => [`${file.listing}/${file.entry}`, file.layers])),
-    component,
-    contexts,
+  queryClient.setQueryData(layersKey(listing, entry), saved);
+}
+
+/** The component's copies on images, kept to its variables one image at a time. */
+export function componentCopies(id: string, start: Identities): ComponentEditing["copies"] {
+  let done = start;
+  // Images already past `done`, when an earlier pass stopped partway.
+  const ahead = new Map<string, Identities>();
+  const kept = new Map<string, Map<string, Value>>();
+  return {
+    restart: (variables) => {
+      done = variables;
+    },
+    follow: async (variables) => {
+      if (ahead.size === 0 && JSON.stringify(done) === JSON.stringify(variables)) return;
+      for (const usage of await graphicComponentUsages(id)) {
+        const image = `${usage.listing}/${usage.entry}`;
+        const from = ahead.get(image) ?? done;
+        const dropped = kept.get(image) ?? new Map<string, Value>();
+        kept.set(image, dropped);
+        await rewriteLayers(usage, (layers) =>
+          followVariables(layers, id, from, variables, dropped),
+        );
+        ahead.set(image, variables);
+      }
+      done = variables;
+      ahead.clear();
+    },
+  };
+}
+
+/** Detaches every copy into the parts it shows now, then deletes the component: one request,
+ * which the server refuses whole if any image changed since. */
+export async function detachAndDelete(id: string): Promise<void> {
+  const [{ component }, usages] = await Promise.all([
+    getGraphicComponent(id),
+    graphicComponentUsages(id),
+  ]);
+  const images = await Promise.all(
+    usages.map(async ({ listing, entry }) => {
+      const [file, { context }] = await Promise.all([
+        getLayers(listing, entry),
+        getLayerContext(listing, entry),
+      ]);
+      return { file: { ...file, listing, entry }, context };
+    }),
   );
   await deleteGraphicComponent(
-    component.id,
-    files.map((file) => ({
-      ...file,
-      layers: rewritten[`${file.listing}/${file.entry}`] ?? file.layers,
-    })),
+    id,
+    images.map(({ file, context }) => detached(file, component, context)),
   );
-  refreshComponents();
+  // The delete answers no new versions, so an image opened next must read its file again.
+  for (const { listing, entry } of usages)
+    queryClient.removeQueries({ queryKey: layersKey(listing, entry) });
+  refresh();
+}
+
+function detached(
+  file: RewrittenLayerFile,
+  component: Component,
+  context: Context,
+): RewrittenLayerFile {
+  const { image = file.layers } = deleteComponent({ image: file.layers }, component, {
+    image: context,
+  });
+  return { ...file, layers: image };
 }

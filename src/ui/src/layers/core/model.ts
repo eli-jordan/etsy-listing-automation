@@ -308,6 +308,19 @@ export function newShape(
     cornerRadius: shape === "rect" ? 24 : 0,
   });
 }
+/** How much smaller a new part starts on a component's canvas than on a mockup image. */
+export const partScale = (size: { width: number; height: number }) =>
+  Math.min(1, Math.min(size.width, size.height) / 900);
+/** An element with its lengths multiplied: a new one, whose lengths are literals. */
+export function scaled(el: Element, scale: number): Element {
+  const lengths = ["width", "height", "fontSize", "letterSpacing"].filter(
+    (key) => typeof el[key] === "number",
+  );
+  return {
+    ...el,
+    ...Object.fromEntries(lengths.map((key) => [key, Math.round(numberOf(el, key) * scale)])),
+  };
+}
 export const newComponent = (component: Pick<Component, "id">, at: Point, scale = 1): Copy => ({
   id: uid("inst"),
   type: "component",

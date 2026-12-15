@@ -13,7 +13,7 @@ import {
 import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
-import { newShape, newText, numberOf } from "../core/model";
+import { newShape, newText, numberOf, partScale, scaled } from "../core/model";
 import { withGroups } from "../core/ops";
 import { isRef } from "../core/refs";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve";
@@ -26,6 +26,10 @@ import { useSnapping } from "./snapping";
 
 const BLUE = "#2f6fed";
 const MAX_ZOOM = 8;
+/** How much of the space between the panels a fitted picture or component takes, and the zoom
+ * it stops at. */
+const PICTURE_FIT = { share: 1, limit: 1 };
+const PART_FIT = { share: 0.8, limit: 1.6 };
 const FIT = { scale: 0, x: 0, y: 0 };
 
 export interface Insets {
@@ -60,10 +64,19 @@ function useSize(ref: RefObject<HTMLDivElement | null>): Size {
 /** The view, bounded as the prototype bounds it: the picture fitted between the floating
  * panels, zoom from fit to 800 %, and panning stops at the picture's edges (spec, *What the
  * image editor can do*). */
-function useView(frame: Size, size: Size, insets: Insets, frameKey: string) {
+function useView(
+  frame: Size,
+  size: Size,
+  insets: Insets,
+  frameKey: string,
+  { share, limit }: { share: number; limit: number },
+) {
   const availW = Math.max(200, size.width - insets.left - insets.right);
   const availH = Math.max(200, size.height - insets.top - insets.bottom);
-  const fitScale = Math.max(0.02, Math.min(availW / frame.width, availH / frame.height, 1));
+  const fitScale = Math.max(
+    0.02,
+    Math.min((availW * share) / frame.width, (availH * share) / frame.height, limit),
+  );
   const clamp = (v: View): View => {
     const scale = Math.max(fitScale, Math.min(MAX_ZOOM, v.scale));
     const axis = (pos: number, len: number, start: number, avail: number) =>
@@ -169,10 +182,11 @@ export interface CanvasProps {
   layers: Layer[];
   selection: string[];
   components: Component[];
+  /** The component being defined: `layers` are its parts, on a chequered canvas. */
   draft?: Component;
   context: Context;
   /** The mockup's scene, drawn under the layers (technical design, *Editor UI*). */
-  background: string;
+  background?: string;
   size: Size;
   load: LoadImage;
   insets: Insets;
@@ -193,7 +207,13 @@ export function Canvas(props: CanvasProps) {
   const transformer = useRef<Konva.Transformer>(null);
   const nodes = useRef(new Map<string, Konva.Group | Konva.Shape>());
   const size = useSize(wrap);
-  const { view, setView, fit, zoomBy } = useView(props.size, size, props.insets, props.frameKey);
+  const { view, setView, fit, zoomBy } = useView(
+    props.size,
+    size,
+    props.insets,
+    props.frameKey,
+    props.draft ? PART_FIT : PICTURE_FIT,
+  );
   const snapping = useSnapping(props.size, view.scale);
   const panning = useSpaceHeld();
   const [ready, setReady] = useState<string | null>(null);
@@ -205,11 +225,16 @@ export function Canvas(props: CanvasProps) {
   const fonts = useFonts(needs(resolved).fonts);
   const resolvedById = useMemo(() => new Map(resolved.map((r) => [r.id, r])), [resolved]);
   const specs = useMemo(
-    () => describeScene({ background, size: props.size, nodes: resolved }, { placeholders: true }),
+    () =>
+      describeScene(
+        { ...(background ? { background } : {}), size: props.size, nodes: resolved },
+        { placeholders: true },
+      ),
     [background, props.size, resolved],
   );
 
   useEffect(() => {
+    if (!background) return;
     let live = true;
     load(background).then(
       () => live && setReady(background),
@@ -272,9 +297,21 @@ export function Canvas(props: CanvasProps) {
   >(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
   const addText = (at = { x: props.size.width / 2, y: props.size.height / 2 }) =>
-    props.editor.add([newText({ text: "Your text", fontSize: 110, fontWeight: 700 }, at)], {
-      edit: true,
-    });
+    props.editor.add(
+      [
+        newText(
+          {
+            text: "Your text",
+            fontWeight: 700,
+            ...(props.draft ? { fontSize: 60, width: 400 } : { fontSize: 110 }),
+          },
+          at,
+        ),
+      ],
+      {
+        edit: true,
+      },
+    );
 
   const place = (event: MouseEvent) => {
     const p = pointer();
@@ -322,7 +359,9 @@ export function Canvas(props: CanvasProps) {
     const d = drag.current;
     drag.current = null;
     if (d?.kind === "shape") {
-      props.editor.add([shapeAt(props.editor.snapshot().shape, d, marquee)]);
+      props.editor.add([
+        shapeAt(props.editor.snapshot().shape, d, marquee, props.draft ? partScale(props.size) : 1),
+      ]);
     }
     if (d?.kind === "marquee" && d.moved && marquee) {
       const hit = layers
@@ -442,7 +481,7 @@ export function Canvas(props: CanvasProps) {
       data-x={view.x}
       data-y={view.y}
       data-base={background}
-      data-ready={ready === background && view.scale > 0}
+      data-ready={(!background || ready === background) && view.scale > 0}
     >
       <Stage
         ref={stageRef}
@@ -455,16 +494,20 @@ export function Canvas(props: CanvasProps) {
       >
         <KonvaLayer key={fonts}>
           <Group ref={content} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
-            <Rect
-              name="frame"
-              width={props.size.width}
-              height={props.size.height}
-              fill="#ffffff"
-              shadowColor="#1b1a17"
-              shadowOpacity={0.14}
-              shadowBlur={40}
-              shadowOffset={{ x: 0, y: 12 }}
-            />
+            {props.draft ? (
+              <Chequers size={props.size} scale={view.scale} />
+            ) : (
+              <Rect
+                name="frame"
+                width={props.size.width}
+                height={props.size.height}
+                fill="#ffffff"
+                shadowColor="#1b1a17"
+                shadowOpacity={0.14}
+                shadowBlur={40}
+                shadowOffset={{ x: 0, y: 12 }}
+              />
+            )}
             {specs.map((spec) =>
               spec.attrs.locked ? (
                 <SpecNode
@@ -557,10 +600,50 @@ export function Canvas(props: CanvasProps) {
   );
 }
 
+const CHEQUER = 16;
+
+function chequers(): HTMLCanvasElement {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 2 * CHEQUER;
+  const paint = tile.getContext("2d");
+  if (paint) {
+    paint.fillStyle = "#ffffff";
+    paint.fillRect(0, 0, tile.width, tile.height);
+    paint.fillStyle = "#eeece8";
+    paint.fillRect(0, 0, CHEQUER, CHEQUER);
+    paint.fillRect(CHEQUER, CHEQUER, CHEQUER, CHEQUER);
+  }
+  return tile;
+}
+
+/** A component's transparent canvas; the squares and the dashed edge keep their screen size. */
+function Chequers({ size, scale }: { size: Size; scale: number }) {
+  const [tile] = useState(chequers);
+  return (
+    <>
+      <Rect
+        name="frame"
+        {...size}
+        // Konva takes any canvas image source; its type names only the image element.
+        fillPatternImage={tile as unknown as HTMLImageElement}
+        fillPatternScale={{ x: 1 / scale, y: 1 / scale }}
+      />
+      <Rect
+        {...size}
+        stroke="#9aa6bf"
+        strokeWidth={1 / scale}
+        dash={[6 / scale, 5 / scale]}
+        listening={false}
+      />
+    </>
+  );
+}
+
 function shapeAt(
   shape: string,
   start: { x: number; y: number; moved: boolean },
   marquee: Box | null,
+  scale: number,
 ) {
   const drawn = start.moved && marquee && marquee.width > 4 ? marquee : null;
   const at = drawn
@@ -570,7 +653,8 @@ function shapeAt(
   const box = drawn
     ? { width: Math.round(drawn.width), height: Math.round(Math.max(minHeight, drawn.height)) }
     : undefined;
-  return newShape(shape, at, box);
+  const placed = newShape(shape, at, box);
+  return box ? placed : scaled(placed, scale);
 }
 
 function hideEditing(spec: Spec, child?: string): Spec {

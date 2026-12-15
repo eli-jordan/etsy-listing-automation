@@ -1,156 +1,94 @@
-import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
-import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getGraphicComponent, type LayerContext, type VersionedComponent } from "../../api/layers";
+import { getGraphicComponent, type VersionedComponent } from "../../api/layers";
 import { WideDialog } from "../../components/WideDialog";
-import { SaveState } from "../../components/ui/SaveState";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { Canvas } from "../../layers/editor/Canvas";
+import { SaveState } from "../../components/ui/SaveState";
+import { Canvas, type Insets } from "../../layers/editor/Canvas";
 import { Dock } from "../../layers/editor/Dock";
+import { ConflictNotice, EditorDialog } from "../../layers/editor/EditorDialog";
 import { pictureLoader } from "../../layers/editor/assets";
 import { useAssetVersion } from "../../layers/editor/assetVersion";
-import { commandFor, run } from "../../layers/editor/keys";
 import { Panel } from "../../layers/editor/panel/Panel";
-import { LayerEditor } from "../../layers/editor/store";
-import { useFullScreen } from "../../layers/editor/useFullScreen";
-import { useData } from "../../shell/query";
-import { componentFiles } from "./componentFiles";
-import { useComponentPreview } from "./ComponentPreviewContext";
+import { identitiesOf, LayerEditor } from "../../layers/editor/store";
+import { useEditorKeys } from "../../layers/editor/useEditorKeys";
+import { loadFailure, useEditorDoc } from "../../shell/query";
+import { PreviewOn } from "./PreviewOn";
+import { componentCopies, componentTransport } from "./componentFiles";
+import { usePreviewImage } from "./usePreviewImage";
 
-export function ComponentEditorDialog({ id }: { id: string }) {
-  const file = useData({
-    queryKey: ["graphic-component", id],
-    queryFn: () => getGraphicComponent(id),
-  });
-  if (file.error) return <ErrorText>{file.error.message}</ErrorText>;
-  if (!file.data) return null;
-  return <LoadedComponent file={file.data} />;
-}
+const INSETS: Insets = { left: 40, right: 384, top: 96, bottom: 136 };
 
-function LoadedComponent({ file }: { file: VersionedComponent }) {
-  const [editor] = useState(() => {
-    const { transport, loadFiles } = componentFiles(file.component.id);
-    return new LayerEditor(
-      { layers: file.component.elements, version: file.version },
-      transport,
-      undefined,
-      undefined,
-      undefined,
-      { initial: file.component, loadFiles },
-    );
-  });
-  const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
-  const component = state.component ?? file.component;
-  const [full, toggleFull] = useFullScreen();
+/** Where the editor was opened from: the image in `?from=listing/entry`, with the copy in
+ * `?selected=` still selected, else the library. */
+function useWayBack() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const from = params.get("from") ?? "";
-  const preview = useComponentPreview(from);
-  const close = async () => {
-    const saved = await editor.flush();
-    if (!saved.written || editor.snapshot().status.kind === "conflict") return;
-    const [listing, entry] = from.split("/");
-    const selected = params.get("selected");
-    const query = selected ? `?selected=${encodeURIComponent(selected)}` : "";
-    const back =
-      listing && entry
-        ? `/listings/${encodeURIComponent(listing)}/images/${encodeURIComponent(entry)}${query}`
-        : "/graphic-components";
-    navigate(back);
-  };
-  const escape = () => {
-    if (state.tool !== "select") editor.setTool("select");
-    else if (state.selection.length) editor.select([]);
-    else void close();
-  };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const command = commandFor(event);
-      if (!command || command === "deselect") return;
-      event.preventDefault();
-      run(editor, command);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editor]);
-  return (
-    <WideDialog
-      title={`Graphic components / ${component.name}`}
-      label="Component editor"
-      meta={<SaveState status={state.status} onRetry={() => void editor.flush()} />}
-      aside={
-        <>
-          {preview.picker}
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={full ? "Leave full screen" : "Full screen"}
-            aria-pressed={full}
-            onClick={toggleFull}
-          >
-            {full ? <ArrowsInIcon aria-hidden="true" /> : <ArrowsOutIcon aria-hidden="true" />}
-          </button>
-        </>
-      }
-      footer={null}
-      full={full}
-      className={full ? "" : "image-editor-dialog"}
-      flush
-      onClose={() => void close()}
-      onEscape={escape}
-    >
-      <div className="layer-editor-chrome layer-editor-host absolute inset-0">
-        <ComponentArea editor={editor} data={preview.data} />
-        {state.status.kind === "conflict" && (
-          <div
-            role="alert"
-            className="absolute top-4 left-4 flex max-w-[650px] items-center gap-2 rounded-md bg-surface p-3 [box-shadow:var(--shadow-md)]"
-          >
-            <span>{state.status.message}</span>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => void editor.keepMine()}
-            >
-              Keep mine
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => void editor.takeTheirs()}
-            >
-              Use theirs
-            </button>
-          </div>
-        )}
-      </div>
-    </WideDialog>
-  );
+  const [listing, entry] = from.split("/").map(encodeURIComponent);
+  const selected = params.get("selected");
+  const query = selected ? `?selected=${encodeURIComponent(selected)}` : "";
+  const to = listing && entry ? `/listings/${listing}/images/${entry}${query}` : undefined;
+  return { from, back: () => navigate(to ?? "/graphic-components", { replace: to !== undefined }) };
 }
 
-function ComponentArea({ editor, data }: { editor: LayerEditor; data: LayerContext }) {
+export function ComponentEditorDialog({ id }: { id: string }) {
+  const file = useEditorDoc(["graphic-component", id], () => getGraphicComponent(id));
+  const { back } = useWayBack();
+  const failure = loadFailure(file);
+  if (failure)
+    return (
+      <WideDialog title="Graphic component" footer={null} onClose={back}>
+        <ErrorText>{failure}</ErrorText>
+      </WideDialog>
+    );
+  return file.data ? <LoadedComponent file={file.data} /> : null;
+}
+
+/**
+ * The component editor (interactions.md, *Opening the editors*): the image editor's canvas and
+ * panel over one component's parts. Edits save to the library as they are made.
+ */
+function LoadedComponent({ file }: { file: VersionedComponent }) {
+  const [editor] = useState(() => openEditor(file));
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
-  const component = state.component;
-  const version = useAssetVersion();
-  const load = useMemo(() => pictureLoader(data.assets, version), [data.assets, version]);
-  if (!component) return null;
+  const { from, back } = useWayBack();
+  const preview = usePreviewImage(from);
+  const { context, assets } = preview.data;
+  const assetVersion = useAssetVersion();
+  const load = useMemo(() => pictureLoader(assets, assetVersion), [assets, assetVersion]);
+  useEditorKeys(editor);
+
+  // Unsaved edits hold the first close, so the reason is read; a second one gives them up.
+  const warned = useRef(false);
+  const close = async () => {
+    const { written } = await editor.flush();
+    const unsaved = !written || editor.snapshot().status.kind === "conflict";
+    if (unsaved && !warned.current) warned.current = true;
+    else back();
+  };
+  const component = state.component ?? file.component;
   const size = { width: component.size[0], height: component.size[1] };
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}"><defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="white"/><path d="M0 0h16v16H0zM16 16h16v16H16z" fill="#efeeea"/></pattern></defs><rect width="100%" height="100%" fill="url(#grid)"/></svg>`;
-  const background = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   return (
-    <>
+    <EditorDialog
+      title={component.name}
+      crumb="Graphic components /"
+      label="Component editor"
+      meta={<SaveState status={state.status} onRetry={() => void editor.flush()} />}
+      aside={<PreviewOn preview={preview} />}
+      editor={editor}
+      onClose={() => void close()}
+    >
       <Canvas
         editor={editor}
         layers={state.layers}
         selection={state.selection}
         components={[]}
         draft={component}
-        context={data.context}
-        background={background}
+        context={context}
         size={size}
         load={load}
-        insets={{ left: 64, right: 384, top: 64, bottom: 136 }}
+        insets={INSETS}
         frameKey={component.id}
         onSelect={editor.select}
         onChange={editor.change}
@@ -160,13 +98,29 @@ function ComponentArea({ editor, data }: { editor: LayerEditor; data: LayerConte
       <Panel
         editor={editor}
         components={[]}
-        context={data.context}
-        background={background}
+        context={context}
         title={component.name}
         size={size}
-        assets={data.assets}
+        assets={assets}
         load={load}
       />
-    </>
+      {state.status.kind === "conflict" && (
+        <ConflictNotice editor={editor} message={state.status.message} />
+      )}
+    </EditorDialog>
+  );
+}
+
+function openEditor({ component, version }: VersionedComponent): LayerEditor {
+  return new LayerEditor(
+    { layers: component.elements, version },
+    componentTransport(component.id),
+    undefined,
+    undefined,
+    undefined,
+    {
+      initial: component,
+      copies: componentCopies(component.id, identitiesOf({ component })),
+    },
   );
 }

@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import { getLayers, type LayerFile } from "../../api/layers";
 import type { Issue, MediaEntry } from "../../types";
 import { queryClient } from "../../shell/query";
-import { useAssetVersion } from "../../layers/editor/assetVersion";
+import { useRenderVersion } from "../../layers/editor/assetVersion";
 
 /** Where an image's layer file is cached: the Images tab's tiles read it for their badge and
  * picture URL, and the image editor writes each save it answers back here. */
@@ -18,7 +18,7 @@ export function useEntryLayers(
   listing: string,
   media: readonly MediaEntry[],
 ): Record<string, EntryLayers> {
-  const assetVersion = useAssetVersion();
+  const renderVersion = useRenderVersion();
   const layered = media.flatMap((entry) =>
     typeof entry !== "string" && entry.id !== undefined && typeof entry.layers === "string"
       ? [entry.id]
@@ -43,7 +43,7 @@ export function useEntryLayers(
               entry,
               {
                 count: file.layers.length,
-                version: assetVersion ? `${assetVersion}.${file.version}` : file.version,
+                version: renderVersion ? `${renderVersion}.${file.version}` : file.version,
               },
             ],
           ]

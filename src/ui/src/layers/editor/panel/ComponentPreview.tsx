@@ -9,7 +9,20 @@ import { SpecNode } from "../SpecNode";
 import { useFonts } from "../assets";
 import { Pictures } from "./pictures";
 
-export function ComponentPreview({ component, load }: { component: Component; load: LoadImage }) {
+const LIBRARY = { width: 132, height: 132 };
+
+/** A component with its defaults, fitted in `box`, as the canvas and the renderer draw it. */
+export function ComponentPreview({
+  component,
+  load,
+  box = LIBRARY,
+  margin = 6,
+}: {
+  component: Component;
+  load: LoadImage;
+  box?: { width: number; height: number };
+  margin?: number;
+}) {
   const { context } = useContext(Pictures);
   const scene = useMemo(
     () => ({
@@ -23,14 +36,17 @@ export function ComponentPreview({ component, load }: { component: Component; lo
     [component, context],
   );
   const fonts = useFonts(needs(scene.nodes).fonts);
-  const scale = 120 / Math.max(...component.size);
+  const scale = Math.min(
+    (box.width - 2 * margin) / scene.size.width,
+    (box.height - 2 * margin) / scene.size.height,
+  );
   return (
     <span className="editor-component-preview" aria-hidden="true">
-      <Stage width={132} height={132} listening={false}>
+      <Stage {...box} listening={false}>
         <Layer key={fonts}>
           <Group
-            x={(132 - scene.size.width * scale) / 2}
-            y={(132 - scene.size.height * scale) / 2}
+            x={(box.width - scene.size.width * scale) / 2}
+            y={(box.height - scene.size.height * scale) / 2}
             scaleX={scale}
             scaleY={scale}
           >

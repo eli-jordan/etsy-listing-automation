@@ -1,14 +1,16 @@
-import { useState } from "react";
-import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { ErrorText } from "../../../components/ui/ErrorText";
-import { KINDS } from "../../core/model";
-import type { Component, Kind, Variable } from "../../core/types";
+import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
+import { useState } from "react";
+import { attrsOf } from "../../core/model";
+import { refsIn } from "../../core/refs";
+import type { Component, Variable } from "../../core/types";
+import { plural } from "../plural";
 import type { LayerEditor } from "../store";
 import { NumberField, PanelHead, Section } from "./controls";
+import { KindChoices, NamedValueCard } from "./NamedValueCard";
 import { ValueField } from "./ValueField";
 
+/** A graphic component's own settings: its name, canvas size and variables. */
 export function ComponentSection({
   editor,
   component,
@@ -17,6 +19,8 @@ export function ComponentSection({
   component: Component;
 }) {
   const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const { name, size, variables } = component;
   return (
     <>
       <PanelHead title="Component" />
@@ -24,25 +28,29 @@ export function ComponentSection({
         <input
           className="input w-full"
           aria-label="Component name"
-          value={component.name}
-          onChange={(event) => editor.renameComponent(event.target.value)}
+          value={draft ?? name}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            if (event.target.value.trim()) editor.renameComponent(event.target.value);
+          }}
+          onBlur={() => setDraft(null)}
         />
       </Section>
       <Section title="Size">
-        <div className="flex items-center gap-2">
+        <div className="editor-size">
           <span>W</span>
           <NumberField
             label="Canvas width"
-            value={component.size[0]}
+            value={size[0]}
             unit="px"
-            onChange={(width) => editor.resizeComponent(width, component.size[1])}
+            onChange={(width) => editor.resizeComponent(width, size[1])}
           />
           <span>H</span>
           <NumberField
             label="Canvas height"
-            value={component.size[1]}
+            value={size[1]}
             unit="px"
-            onChange={(height) => editor.resizeComponent(component.size[0], height)}
+            onChange={(height) => editor.resizeComponent(size[0], height)}
           />
         </div>
       </Section>
@@ -60,34 +68,27 @@ export function ComponentSection({
         }
       >
         {adding && (
-          <div role="group" aria-label="New variable kind" className="flex flex-wrap gap-1">
-            {Object.entries(KINDS).map(([kind, info]) => (
-              <button
-                key={kind}
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  editor.addVariable(kind as Kind);
-                  setAdding(false);
-                }}
-              >
-                {info.label}
-              </button>
-            ))}
-          </div>
+          <KindChoices
+            label="New variable kind"
+            onPick={(kind) => {
+              editor.addVariable(kind);
+              setAdding(false);
+            }}
+          />
         )}
         <p className="hint">
-          {component.variables.length
+          {variables.length
             ? "Each image starts from these defaults. Defaults can use data every listing has."
-            : "Variables are what changes per image: a caption, a photo, a colour. Add one, then bind a part’s setting with its reference button."}
+            : "Variables are what changes per image: a caption, a photo, a colour. Add one, then bind any setting of a part to it with the { } button."}
         </p>
-        {component.variables.map((variable, index) => (
+        {variables.map((variable, index) => (
           <VariableCard
-            key={`${variable.name}:${variable.label}`}
+            key={variable.name}
             variable={variable}
             editor={editor}
-            index={index}
-            count={component.variables.length}
+            uses={usesOf(component, variable.name)}
+            first={index === 0}
+            last={index === variables.length - 1}
           />
         ))}
       </Section>
@@ -95,97 +96,71 @@ export function ComponentSection({
   );
 }
 
+function usesOf({ elements }: Component, name: string): number {
+  return elements.filter((element) =>
+    attrsOf(element.type).some((attr) => refsIn(element[attr.key]).includes(`var.${name}`)),
+  ).length;
+}
+
 function VariableCard({
-  variable,
+  variable: { name, label, kind, default: value },
   editor,
-  index,
-  count,
+  uses,
+  first,
+  last,
 }: {
   variable: Variable;
   editor: LayerEditor;
-  index: number;
-  count: number;
+  uses: number;
+  first: boolean;
+  last: boolean;
 }) {
-  const [label, setLabel] = useState(variable.label);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const rename = () => {
-    if (busy || label === variable.label) return;
-    if (!label.trim()) return setLabel(variable.label);
-    setBusy(true);
-    void editor
-      .renameVariable(variable.name, label)
-      .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : String(reason)),
-      )
-      .finally(() => setBusy(false));
-  };
   return (
-    <div className="editor-field-card" role="group" aria-label={variable.label}>
-      <div className="flex items-center gap-1">
-        <select
-          className="editor-field-kind"
-          aria-label={`Kind of ${variable.label}`}
-          value={variable.kind}
-          disabled={busy}
-          onChange={(event) => editor.reKindVariable(variable.name, event.target.value as Kind)}
-        >
-          {Object.entries(KINDS).map(([kind, info]) => (
-            <option key={kind} value={kind}>
-              {info.label}
-            </option>
-          ))}
-        </select>
-        <input
-          className="input min-w-0 flex-1"
-          aria-label={`Name of ${variable.label}`}
-          value={label}
-          disabled={busy}
-          onChange={(event) => setLabel(event.target.value)}
-          onBlur={rename}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-        />
-        <button
-          className="btn-icon"
-          type="button"
-          aria-label={`Move ${variable.label} up`}
-          disabled={busy || index === 0}
-          onClick={() => editor.moveVariable(variable.name, -1)}
-        >
-          <ArrowUpIcon aria-hidden="true" />
-        </button>
-        <button
-          className="btn-icon"
-          type="button"
-          aria-label={`Move ${variable.label} down`}
-          disabled={busy || index === count - 1}
-          onClick={() => editor.moveVariable(variable.name, 1)}
-        >
-          <ArrowDownIcon aria-hidden="true" />
-        </button>
-        <button
-          className="btn-icon"
-          type="button"
-          aria-label={`Remove ${variable.label}`}
-          disabled={busy}
-          onClick={() => editor.removeVariable(variable.name)}
-        >
-          <TrashIcon aria-hidden="true" />
-        </button>
-      </div>
-      <code className="block text-2xs text-ink-faint">var.{variable.name}</code>
-      <div className="mt-2">
+    <NamedValueCard
+      label={label}
+      kind={kind}
+      path={`var.${name}`}
+      onRename={(next) => editor.renameVariable(name, next)}
+      onKind={(next) => editor.reKindVariable(name, next)}
+      onRemove={() => editor.removeVariable(name)}
+      actions={(busy) => (
+        <>
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label={`Move ${label} up`}
+            disabled={busy || first}
+            onClick={() => editor.moveVariable(name, -1)}
+          >
+            <ArrowUpIcon aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label={`Move ${label} down`}
+            disabled={busy || last}
+            onClick={() => editor.moveVariable(name, 1)}
+          >
+            <ArrowDownIcon aria-hidden="true" />
+          </button>
+        </>
+      )}
+    >
+      <div className="editor-card-default">
+        <span>Default</span>
         <ValueField
-          label={`${variable.label} default`}
-          kind={variable.kind}
-          value={variable.default}
+          label={`${label} default`}
+          kind={kind}
+          value={value}
           where="default"
-          onChange={(value) => editor.setVariableDefault(variable.name, value)}
+          onChange={(next) => editor.setVariableDefault(name, next)}
         />
       </div>
-      {error && <ErrorText>{error}</ErrorText>}
-    </div>
+      <small>
+        {uses === 0
+          ? "Not used yet: select a part and bind a setting with { }"
+          : `Used by ${plural(uses, "part")}`}
+      </small>
+    </NamedValueCard>
   );
 }

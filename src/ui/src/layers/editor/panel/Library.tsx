@@ -1,6 +1,6 @@
 import { EmptyState } from "../../../components/ui/EmptyState";
-import { newArt, newComponent, newImage, newText, SIZE } from "../../core/model";
-import type { Component } from "../../core/types";
+import { newArt, newComponent, newImage, newText, partScale, scaled, SIZE } from "../../core/model";
+import type { Component, Element } from "../../core/types";
 import type { LayerEditor, Tool } from "../store";
 import { PanelHead } from "./controls";
 import { ImageChoices } from "./ImageSelect";
@@ -81,9 +81,11 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
     select: "Image",
     shape: "Image",
   }[tool];
+  const scale = editor.snapshot().component ? partScale(size) : 1;
+  const add = (element: Element) => editor.add([scaled(element, scale)]);
   const addPicture = async (src: string) => {
     try {
-      editor.add([tool === "sticker" ? newArt(src, at) : newImage(src, at, await load?.(src))]);
+      add(tool === "sticker" ? newArt(src, at) : newImage(src, at, await load?.(src)));
     } catch {
       setError("Couldn't load that picture. Choose another or try again.");
     }
@@ -100,7 +102,7 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
               className="editor-text-style"
               aria-label={`Add ${name}`}
               style={{ fontFamily: `'${style.fontFamily}', sans-serif` }}
-              onClick={() => editor.add([newText(style, at)])}
+              onClick={() => add(newText(style, at))}
             >
               <span className="block text-lg">{style.text}</span>
               <span className="text-xs text-ink-soft">{name}</span>

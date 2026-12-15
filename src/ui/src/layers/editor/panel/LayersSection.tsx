@@ -32,7 +32,7 @@ interface Props {
   editor: LayerEditor;
   components: Component[];
   context: Context;
-  background: string;
+  background?: string;
 }
 type OpenMenu = { ids: string[]; label: string; x: number; y: number; trigger: HTMLElement };
 
