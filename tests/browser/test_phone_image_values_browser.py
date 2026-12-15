@@ -18,6 +18,7 @@ from tests.support.browser import editor_tab, eventually, listing_yaml, open_lis
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
 from tests.support.mobile import assert_mobile_page_fits, swipe
+from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
@@ -97,7 +98,7 @@ def _write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
 
 
 def _values(root: Path) -> dict[str, Any]:
-    layers = yaml.safe_load(_layer_file(root).read_text("utf-8"))["layers"]
+    layers = read_workspace_yaml(_layer_file(root))["layers"]
     values: dict[str, Any] = next(x for x in layers if x["id"] == "inst_1").get("values", {})
     return values
 

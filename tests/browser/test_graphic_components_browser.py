@@ -17,6 +17,7 @@ from etsy_listings.core.layers.renderer import using_renderer
 from tests.support.browser import eventually, open_listing, origin
 from tests.support.builders import FIXTURE_LISTING, offline_context
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
+from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 ENTRY, LABEL = "flat-lay-01-ivory", "flat-lay-01 · ivory"
@@ -53,7 +54,7 @@ def _component_file(root: Path) -> Path | None:
 
 def _component(root: Path) -> dict[str, Any]:
     file = _component_file(root)
-    return yaml.safe_load(file.read_text("utf-8")) if file else {}
+    return read_workspace_yaml(file) if file else {}
 
 
 def _variables(root: Path) -> dict[str, Any]:
@@ -63,7 +64,7 @@ def _variables(root: Path) -> dict[str, Any]:
 
 def _saved_layers(root: Path) -> list[dict[str, Any]]:
     file = root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml"
-    return yaml.safe_load(file.read_text("utf-8"))["layers"] if file.exists() else []
+    return read_workspace_yaml(file)["layers"] if file.exists() else []
 
 
 def _tile(page):

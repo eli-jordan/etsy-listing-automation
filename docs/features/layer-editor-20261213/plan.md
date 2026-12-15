@@ -561,6 +561,11 @@ PR 9 details, 2026-12-15:
   regenerated on 2026-12-11, and the caption lettering is slightly different. A second run changed
   nothing (checked at `56ca65ed`). The copy had no lockfile, so renaming Etsy image refs wasn't exercised
   on real data; PR 1's fixture tests cover it.
+- **Deviation: a fix to tests from PRs 5a, 7 and 8,** made here so their branches stay as reviewed. Their
+  browser tests read layer and component files with a plain read while the app was saving them, which
+  Windows sometimes refuses with a `PermissionError`; one full run failed on it. They now read through
+  the existing `tests/support/workspace_files.py`, which waits the replace out. CI's browser job runs
+  on ubuntu, where this doesn't happen.
 
 Choices to review:
 

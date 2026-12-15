@@ -18,6 +18,7 @@ from etsy_listings.core.layers.renderer import using_renderer
 from tests.support.browser import eventually, listing_yaml, open_listing
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
+from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
@@ -84,7 +85,7 @@ def _write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
 def _saved(root: Path) -> list[dict[str, Any]]:
     if not _layer_file(root).is_file():
         return []
-    layers: list[dict[str, Any]] = yaml.safe_load(_layer_file(root).read_text("utf-8"))["layers"]
+    layers: list[dict[str, Any]] = read_workspace_yaml(_layer_file(root))["layers"]
     return layers
 
 
@@ -222,8 +223,8 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
         "the field rename",
     )
     assert (_by_id(workspace_root, "el_text") or {})["text"] == "{listing.field.gift_line}"
-    assert "{listing.field.field_1}" not in _layer_file(workspace_root).read_text("utf-8")
-    assert "{listing.field.gift_line}" in second.read_text("utf-8")
+    assert "{listing.field.field_1}" not in str(_saved(workspace_root))
+    assert "{listing.field.gift_line}" in str(read_workspace_yaml(second))
     dialog.get_by_text("Saved", exact=True).wait_for()
     dialog.locator(".layer-canvas[data-ready='true']").wait_for()
     page.screenshot(path=str(screenshots / "02-listing-fields.png"))
