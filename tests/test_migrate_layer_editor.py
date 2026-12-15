@@ -201,6 +201,35 @@ def test_a_dry_run_or_second_run_changes_nothing(
     assert [(path.read_bytes(), path.stat().st_mtime_ns) for path in files] == before
 
 
+@pytest.mark.parametrize(
+    ("file", "data"),
+    [
+        ("listing.yaml", b"media: [\n"),
+        ("listing.yaml", b"brief: \xff\n"),
+        ("state.lock.json", b'{"remote": 1}'),
+    ],
+    ids=["broken-yaml", "not-utf-8", "broken-lockfile"],
+)
+def test_a_listing_that_cannot_be_read_is_left_alone_and_the_rest_migrate(
+    migrate: ModuleType,
+    workspace_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    file: str,
+    data: bytes,
+) -> None:
+    _without_ids(workspace_root)
+    broken = copy_listing(workspace_root, "broken") / file
+    broken.write_bytes(data)
+
+    migrate.main([str(workspace_root)])
+
+    report = capsys.readouterr().out
+    assert "broken: left alone: " in report
+    assert f"{LISTING}: adding gallery ids" in report
+    assert "graphic components: adding " in report
+    assert broken.read_bytes() == data
+
+
 def test_a_second_run_leaves_refs_alone_when_an_id_spells_another_old_ref(
     migrate: ModuleType, workspace_root: Path
 ) -> None:

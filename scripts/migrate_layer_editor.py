@@ -10,8 +10,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -144,7 +145,7 @@ def migrate_listing(workspace: Workspace, name: str, *, dry_run: bool) -> str:
         identified = with_entry_ids(current)
         if identified == current:
             # A second run: the refs may already be ids, which an old ref can spell.
-            return f"{name}: gallery ids are already there"
+            return "gallery ids are already there"
         path = workspace.lock_file(name)
         lock = Lockfile.read(path)
         renamed = None if lock is None else _renamed(lock, _ids_by_old_ref(identified))
@@ -153,7 +154,7 @@ def migrate_listing(workspace: Workspace, name: str, *, dry_run: bool) -> str:
                 renamed.write(path)
             documents.edit(name, lambda _: identified)
     refs = "renaming image refs" if renamed is not lock else "no image refs to rename"
-    return f"{name}: adding gallery ids, {refs}"
+    return f"adding gallery ids, {refs}"
 
 
 def _seeds() -> dict[str, GraphicComponent]:
@@ -300,18 +301,23 @@ def replace_image(workspace: Workspace, wanted: Replacement, *, dry_run: bool) -
     return f"image {position + 1} becomes the mockup {entry_id} with a Polaroid"
 
 
+def _reported(step: Callable[[], str]) -> str:
+    """What ``step`` did, or why it left its listing or image alone."""
+    try:
+        return step()
+    except ValidationError as exc:
+        problems = "; ".join(error["msg"] for error in exc.errors())
+        return f"left alone: {exc.title} is not valid: {problems}"
+    except (UserFacingError, yaml.YAMLError, OSError, UnicodeDecodeError) as exc:
+        return f"left alone: {' '.join(str(exc).split())}"
+
+
 def replace_images(workspace: Workspace, *, dry_run: bool) -> Iterator[str]:
     if not ListingDocuments(workspace).exists(LISTING):
         yield f"{LISTING}: no such listing, so there are no images to replace"
         return
     for wanted in REPLACEMENTS:
-        try:
-            done = replace_image(workspace, wanted, dry_run=dry_run)
-        except ValidationError as exc:
-            problems = "; ".join(error["msg"] for error in exc.errors())
-            done = f"left alone: listing.yaml would not be valid: {problems}"
-        except (UserFacingError, yaml.YAMLError, OSError) as exc:
-            done = f"left alone: {exc}"
+        done = _reported(partial(replace_image, workspace, wanted, dry_run=dry_run))
         yield f"{LISTING}: {wanted.file}: {done}"
 
 
@@ -328,7 +334,8 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     for name in workspace.listing_names():
         if ListingDocuments(workspace).exists(name):
-            report(migrate_listing(workspace, name, dry_run=dry_run))
+            done = _reported(partial(migrate_listing, workspace, name, dry_run=dry_run))
+            report(f"{name}: {done}")
     report(seed_components(workspace, dry_run=dry_run))
     for line in replace_images(workspace, dry_run=dry_run):
         report(line)
