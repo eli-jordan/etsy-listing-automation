@@ -49,7 +49,7 @@ export function EditorDialog({
       meta={
         <>
           {meta && (
-            <span className="min-w-10 shrink-[4] truncate" title={meta}>
+            <span className="min-w-0 shrink-[99] truncate" title={meta}>
               {meta}
             </span>
           )}

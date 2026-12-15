@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from tests.support.browser import eventually, listing_yaml, origin
-from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
+from tests.support.builders import edit_listing, offline_context, write_sample
 from tests.support.layer_editor import LABEL, add_layers, image_tile, open_images
 
 pytestmark = [pytest.mark.browser, pytest.mark.usefixtures("editor_fonts")]
@@ -190,13 +190,14 @@ def test_a_failed_save_keeps_the_title_bar_one_line_high(
     error = bar.get_by_role("alert")
     error.filter(has_text="The disk is full").wait_for()
     assert _height(bar) == before
+    title = bar.get_by_role("heading", name="Custom dog shirt")
+    assert title.evaluate("el => el.scrollWidth <= el.clientWidth")
     page.go_back()
     error.filter(has_text="Leave again to discard them.").wait_for()
 
     assert _height(bar) == before
     assert error.evaluate("el => el.scrollWidth <= el.clientWidth")
-    name = bar.get_by_title(f"{FIXTURE_LISTING} · flat-lay-01 · ivory")
-    assert name.bounding_box()["width"] >= 40
+    assert title.bounding_box()["width"] >= 60
     assert _side_by_side(bar)
 
 
