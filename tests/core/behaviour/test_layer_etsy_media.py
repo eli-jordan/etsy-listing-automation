@@ -91,3 +91,32 @@ def test_a_layer_edit_replaces_only_that_image_under_the_same_ref(
     _deploy(ctx, lock)
 
     assert len(_etsy(ctx).uploads) == uploads + 1
+
+
+def _media_runs(ctx: RunContext, lock: Lockfile) -> bool:
+    planned = build_plan(ctx, LISTING, lock, STAGES)
+    return next(sp for sp in planned.plan.stage_plans if sp.stage == "etsy_media").will_run
+
+
+def test_a_second_deploy_with_nothing_changed_uploads_nothing(ctx: RunContext) -> None:
+    lock = _deploy(ctx)
+    uploads = len(_etsy(ctx).uploads)
+
+    assert not _media_runs(ctx, lock)
+    _deploy(ctx, lock)
+
+    assert len(_etsy(ctx).uploads) == uploads
+
+
+def test_a_layered_image_missing_from_the_cache_is_drawn_again_and_not_uploaded(
+    ctx: RunContext,
+) -> None:
+    lock = _deploy(ctx)
+    uploads = len(_etsy(ctx).uploads)
+    layered = ctx.workspace.layer_render_file(LISTING, ENTRY)
+    layered.unlink()
+
+    _deploy(ctx, lock)
+
+    assert layered.is_file()
+    assert len(_etsy(ctx).uploads) == uploads

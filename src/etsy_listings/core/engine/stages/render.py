@@ -268,12 +268,15 @@ class RenderDesired:
     works: tuple[SceneWork, ...]  # first-seen media order, deduped
     template_hash: dict[str, str]  # template name -> _template_hash of its template.yaml
     base_hash: dict[str, str]  # scene key -> sha256 of that scene's photo
-    preview_exists: dict[str, bool] = field(default_factory=dict)
-    """Scene key -> whether a preview at its current :func:`scene_hash`
-    exists, checked once by ``desired()``."""
+    previewed: frozenset[Path] = frozenset()
+    """The outputs with a preview at their current hash, checked once by ``desired()``."""
     layers: tuple[LayerWork, ...] = ()
     """Entries with layers, in media order. Empty for a listing without layers, whose
     hashes and lockfile are then exactly what they were before layers existed (P3)."""
+
+    @property
+    def images(self) -> tuple[SceneWork | LayerWork, ...]:
+        return (*self.works, *self.layers)
 
     @property
     def scenes(self) -> tuple[str, ...]:
@@ -335,6 +338,14 @@ def preview_path(workspace: Workspace, desired: RenderDesired, work: SceneWork) 
     return workspace.preview_file(
         desired.listing, work.template, work.colour, _hash_token(scene_hash(desired, work))
     )
+
+
+def _previews(workspace: Workspace, desired: RenderDesired) -> list[tuple[Path, Path]]:
+    """Each output and its preview, the scenes first, as the snapshot lists them."""
+    scenes = [(work.output, preview_path(workspace, desired, work)) for work in desired.works]
+    return scenes + [
+        (work.output, layer_preview_path(workspace, desired, work)) for work in desired.layers
+    ]
 
 
 RenderSceneState = Literal["cached", "stale", "missing"]
@@ -407,18 +418,15 @@ class RenderApplied(BaseModel):
 
 @dataclass(frozen=True)
 class RenderLive:
-    outputs_present: dict[str, bool]  # scene key -> its render file exists
-    scene_hashes: dict[str, str] = field(default_factory=dict)
-    """``applied.scene_hashes``, carried because ``snapshot`` is not handed
-    ``applied``."""
-    layers_present: dict[str, bool] = field(default_factory=dict)
-    layer_hashes: dict[str, str] = field(default_factory=dict)
+    rendered: dict[Path, str | None]
+    """Each output of the last apply that is still on disk, and its hash then. By file, not by
+    key: a template named ``layers`` shares its keys with entries' layers."""
 
 
-def _state(exists: bool, previous: str | None, current: str) -> RenderSceneState:  # noqa: FBT001 -- a pure verdict over three facts
-    if not exists:
+def _state(live: RenderLive | None, output: Path, current: str) -> RenderSceneState:
+    if live is None or output not in live.rendered:
         return "missing"
-    return "cached" if previous == current else "stale"
+    return "cached" if live.rendered[output] == current else "stale"
 
 
 def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -> str:
@@ -1016,14 +1024,10 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             layers=tuple(layer_works),
         )
         # ADR-0040: checked here because `snapshot()` has no workspace to ask.
-        preview_exists = {
-            work.key: preview_path(workspace, desired, work).is_file() for work in desired.works
-        }
-        preview_exists |= {
-            work.key: layer_preview_path(workspace, desired, work).is_file()
-            for work in desired.layers
-        }
-        return replace(desired, preview_exists=preview_exists)
+        previews = _previews(workspace, desired)
+        return replace(
+            desired, previewed=frozenset(out for out, preview in previews if preview.is_file())
+        )
 
     @override
     def read_live(
@@ -1034,18 +1038,16 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         del lock
         if applied is None:
             return None
-        return RenderLive(
-            outputs_present={
-                scene: _render_path(ctx.workspace, listing, scene).is_file()
-                for scene in applied.scenes
-            },
-            scene_hashes=dict(applied.scene_hashes),
-            layers_present={
-                key: ctx.workspace.layer_render_file(listing, key.partition("/")[2]).is_file()
-                for key in applied.layers
-            },
-            layer_hashes=dict(applied.layer_hashes),
-        )
+        recorded = {
+            _render_path(ctx.workspace, listing, scene): applied.scene_hashes.get(scene)
+            for scene in applied.scenes
+        } | {
+            ctx.workspace.layer_render_file(listing, key.partition("/")[2]): (
+                applied.layer_hashes.get(key)
+            )
+            for key in applied.layers
+        }
+        return RenderLive({out: digest for out, digest in recorded.items() if out.is_file()})
 
     @override
     def plan(
@@ -1053,22 +1055,19 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
     ) -> Verdict:
         changed = self._changed(desired, applied)
         if changed is not None:
-            return self._will_run(desired, changed, missing=())
+            return Verdict.work(changed, actions=self._actions(desired, missing=()))
         assert applied is not None
 
-        missing = tuple(
-            scene
-            for scene in desired.scenes
-            if live is not None and not live.outputs_present.get(scene, False)
-        ) + tuple(
-            key
-            for key in desired.layer_keys
-            if live is not None and not live.layers_present.get(key, False)
-        )
+        missing = [
+            work.output
+            for work in desired.images
+            if live is not None and work.output not in live.rendered
+        ]
         if missing:
             noun = "file" if len(missing) == 1 else "files"
-            return self._will_run(
-                desired, f"{len(missing)} rendered {noun} missing from the cache", missing=missing
+            return Verdict.work(
+                f"{len(missing)} rendered {noun} missing from the cache",
+                actions=self._actions(desired, missing),
             )
         return Verdict.no_work()
 
@@ -1083,41 +1082,32 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             return "images with layers changed"
         return None
 
-    def _will_run(
-        self, desired: RenderDesired, reason: str, *, missing: tuple[str, ...]
-    ) -> Verdict:
-        return Verdict.work(reason, actions=self._actions(desired, missing))
-
-    def _actions(self, desired: RenderDesired, missing: tuple[str, ...]) -> tuple[Action, ...]:
-        missing_set = set(missing)
+    def _actions(self, desired: RenderDesired, missing: Sequence[Path]) -> tuple[Action, ...]:
         relative = desired.relative
-        works: tuple[SceneWork | LayerWork, ...] = (*desired.works, *desired.layers)
         return tuple(
             Action(
                 description=f"render {work.key}",
                 inputs=work.inputs(relative),
                 outputs=(relative(work.output),),
-                missing_outputs=(relative(work.output),) if work.key in missing_set else (),
+                missing_outputs=(relative(work.output),) if work.output in missing else (),
             )
-            for work in works
+            for work in desired.images
         )
 
     @override
     def snapshot(self, desired: RenderDesired, live: RenderLive | None) -> RenderSnapshot:
         scenes = []
         for work in desired.works:
-            exists = live.outputs_present.get(work.key, False) if live is not None else False
-            previous = live.scene_hashes.get(work.key) if live is not None else None
-            state = _state(exists, previous, scene_hash(desired, work))
+            current = scene_hash(desired, work)
             scenes.append(
                 RenderSceneSnapshot(
                     scene=work.key,
                     template=work.template,
                     colour=work.colour,
                     entries=work.entries,
-                    state=state,
-                    preview=desired.preview_exists.get(work.key, False),
-                    scene_hash=_hash_token(scene_hash(desired, work)),
+                    state=_state(live, work.output, current),
+                    preview=work.output in desired.previewed,
+                    scene_hash=_hash_token(current),
                 )
             )
         return RenderSnapshot(scenes=tuple(scenes), layers=self._layer_snapshots(desired, live))
@@ -1128,15 +1118,13 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
     ) -> tuple[RenderLayerSnapshot, ...]:
         found = []
         for work in desired.layers:
-            exists = live.layers_present.get(work.key, False) if live is not None else False
-            previous = live.layer_hashes.get(work.key) if live is not None else None
             current = layers_hash(desired, work)
             found.append(
                 RenderLayerSnapshot(
                     entry=work.entry_id,
                     scene=work.scene.key,
-                    state=_state(exists, previous, current),
-                    preview=desired.preview_exists.get(work.key, False),
+                    state=_state(live, work.output, current),
+                    preview=work.output in desired.previewed,
                     layers_hash=_hash_token(current),
                 )
             )
@@ -1150,18 +1138,14 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         already on disk. The preview is the exact file apply copies
         (ADR-0040)."""
         snapshot = self.snapshot(desired, live)
-        changing = {scene.scene for scene in snapshot.scenes if scene.state != "cached"}
-        changing |= {layer.entry for layer in snapshot.layers if layer.state != "cached"}
-        previews = [
-            (work.output, preview_path(ctx.workspace, desired, work))
-            for work in desired.works
-            if work.key in changing
-        ] + [
-            (layer.output, layer_preview_path(ctx.workspace, desired, layer))
-            for layer in desired.layers
-            if layer.entry_id in changing
-        ]
-        return {output: preview if preview.is_file() else None for output, preview in previews}
+        states = [s.state for s in snapshot.scenes] + [s.state for s in snapshot.layers]
+        return {
+            output: preview if preview.is_file() else None
+            for state, (output, preview) in zip(
+                states, _previews(ctx.workspace, desired), strict=True
+            )
+            if state != "cached"
+        }
 
     def preview(
         self,

@@ -4,6 +4,7 @@ is the fake (P6): it fills the canvas and answers the layers it was sent as reso
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,48 @@ def test_a_deleted_layer_render_is_missing_and_re_rendered(
 
     assert render.will_run
     assert [(s.entry, s.state) for s in _snapshot(ctx, lock).layers] == [(ENTRY, "missing")]
+
+
+def test_a_new_photo_marks_the_scene_and_the_layers_over_it_stale(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    lock = _deploy(ctx)
+    photo = ctx.workspace.scene_photo("flat-lay-01", "ivory").path
+    Image.new("RGB", Image.open(photo).size, (1, 2, 3)).save(photo)
+
+    snapshot = _snapshot(ctx, lock)
+
+    assert {s.scene: s.state for s in snapshot.scenes} == {
+        "flat-lay-01/black": "cached",
+        "flat-lay-01/ivory": "stale",
+    }
+    assert [(s.entry, s.state) for s in snapshot.layers] == [(ENTRY, "stale")]
+
+
+def test_a_template_named_layers_keeps_its_scene_apart_from_an_entrys_layers(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    """Both have the key ``layers/black``, and each is judged by its own file."""
+    templates = workspace_root / "mockup-templates"
+    shutil.copytree(templates / "flat-lay-01", templates / "layers")
+    layered = {**GALLERY[1], "id": "black", "layers": "./layers/black.yaml"}
+    edit_listing(
+        workspace_root,
+        media=[{"id": "scene", "template": "layers", "colour": "black"}, layered],
+    )
+    _write(workspace_root, f"listings/{LISTING}/layers/black.yaml", LAYERS.encode())
+    lock = _deploy(ctx)
+    ctx.workspace.layer_render_file(LISTING, "black").unlink()
+
+    (render,) = build_plan(ctx, LISTING, lock, STAGES).plan.stage_plans
+
+    assert isinstance(render.snapshot, RenderSnapshot)
+    states = {s.scene: s.state for s in render.snapshot.scenes}
+    assert states == {"layers/black": "cached", "flat-lay-01/ivory": "cached"}
+    assert [s.state for s in render.snapshot.layers] == ["missing"]
+    assert [out for action in render.actions for out in action.missing_outputs] == [
+        f".cache/layer-renders/{LISTING}/black.png"
+    ]
 
 
 def test_a_worker_failure_at_render_blocks_with_its_message(
