@@ -20,6 +20,7 @@ export function templateAsListing(template: ListingTemplateDetail): ListingDetai
     price_overrides: template.price_overrides,
     media: template.media,
     media_version: "",
+    picture_versions: {},
     design: {},
     printify_placement: {},
     fields: {},

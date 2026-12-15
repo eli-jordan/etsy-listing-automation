@@ -294,6 +294,16 @@ class EditorTabFields(ApiModel):
     description_composed: str = ""
 
 
+class PictureVersions(ApiModel):
+    """Tokens for a gallery mockup's picture addresses; each changes with anything its picture
+    shows, and with nothing else."""
+
+    scene: str
+    """The bare mockup's."""
+    layered: str | None = None
+    """The mockup's with its layers; ``None`` for an image without layers."""
+
+
 class ListingDetail(EditorTabFields, Listing):
     """The full `Listing`, plus what the editor needs and nothing a listing
     itself would ever store: computed status, computed issues, and (only
@@ -332,6 +342,8 @@ class ListingDetail(EditorTabFields, Listing):
     """Why, in the seller's words, when ``kind_locked``."""
     media_version: str = ""
     """The gallery's version, which a PATCH of ``media`` names."""
+    picture_versions: dict[str, PictureVersions] = always_sent_dict()
+    """Each *saved* gallery mockup's, by entry id: what ``scene-preview``'s ``v`` carries."""
 
 
 class GarmentProfileSummary(ApiModel):

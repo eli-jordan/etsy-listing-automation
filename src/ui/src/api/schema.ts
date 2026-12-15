@@ -2190,6 +2190,9 @@ export interface paths {
      *     A full-size scene may be found under pixel digests remembered from before
      *     a restart, which saves seconds of decoding; the editor then asks
      *     :func:`check_scene_preview` whether that was the right one.
+     *
+     *     With ``layers`` the entry's layers are drawn over the scene. Either size of such a picture
+     *     has an ETag, known without drawing it, and an unchanged one is drawn once.
      */
     get: operations["scene_preview_api_listings__name__scene_preview_get"];
     put?: never;
@@ -7399,6 +7402,14 @@ export interface components {
       /** Name */
       name: string;
       /**
+       * Picture Versions
+       * @description Each *saved* gallery mockup's, by entry id: what ``scene-preview``'s ``v`` carries.
+       * @default {}
+       */
+      picture_versions: {
+        [key: string]: components["schemas"]["PictureVersions"];
+      };
+      /**
        * Price Overrides
        * @default {}
        */
@@ -8968,6 +8979,23 @@ export interface components {
        * @description The version the order page shows and the next proof uses.
        */
       version: string;
+    };
+    /**
+     * PictureVersions
+     * @description Tokens for a gallery mockup's picture addresses; each changes with anything its picture
+     *     shows, and with nothing else.
+     */
+    PictureVersions: {
+      /**
+       * Layered
+       * @description The mockup's with its layers; ``None`` for an image without layers.
+       */
+      layered?: string | null;
+      /**
+       * Scene
+       * @description The bare mockup's.
+       */
+      scene: string;
     };
     /** PixelSize */
     PixelSize: {

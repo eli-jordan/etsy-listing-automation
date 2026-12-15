@@ -216,6 +216,9 @@ def _project(workspace: Workspace, view: ListingView) -> ListingDetail:
             "kind_locked": view.kind_lock is not None,
             "kind_lock_reason": view.kind_lock,
             "media_version": gallery_version(view.listing),
+            "picture_versions": {
+                entry: dataclasses.asdict(versions) for entry, versions in view.pictures.items()
+            },
         },
         context={"currency": workspace.defaults.etsy.currency},
     )
