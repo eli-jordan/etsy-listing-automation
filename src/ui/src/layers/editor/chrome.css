@@ -644,10 +644,6 @@
   outline-offset: 1px;
 }
 
-.editor-picture img {
-  object-fit: cover;
-}
-
 .editor-picture:hover {
   outline-color: var(--editor-line-strong);
 }
@@ -662,7 +658,6 @@
 
 .editor-stickers img {
   padding: 4px;
-  object-fit: contain;
 }
 
 .layer-editor-chrome .editor-font-current {
