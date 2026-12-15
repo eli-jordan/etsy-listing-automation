@@ -180,6 +180,9 @@ by `scene_hash` under `PREVIEWS_DIR/<listing>/<template>/`. Sibling to
 `RENDERS_DIR` rather than nested inside it -- a preview is not yet an applied
 render, and either must be wipeable without the other."""
 SCENES_DIR = "scenes"
+"""Composed Marigold scenes, one PNG per scene identity, shared by every
+listing and template (``core/preparation/scene_cache.py``). Least recently
+read go first past a byte budget, so nothing here follows a listing."""
 LAYER_RENDERS_DIR = "layer-renders"
 """An image's layers drawn over its scene, ``LAYER_RENDERS_DIR/<listing>/<entry id>.png``. Its own
 folder rather than one inside ``RENDERS_DIR/<listing>``, whose folders are template names."""
@@ -191,9 +194,6 @@ LAYER_ISSUES_DIR = "layers/issues"
 re-asking costs a Node start, so an unchanged listing validates without one."""
 FONTS_DIR = "fonts"
 """Font files the layers use, ``<Family-Name>-<weight>.ttf`` (``core/layers/fonts.py``)."""
-"""Composed Marigold scenes, one PNG per scene identity, shared by every
-listing and template (``core/preparation/scene_cache.py``). Least recently
-read go first past a byte budget, so nothing here follows a listing."""
 MOCKUP_CUTOUTS_DIR = "mockup-cutouts"
 """Key-colour cutouts of the proofs mockups print, one PNG per file version; safe to wipe."""
 PIXEL_DIGESTS_DIR = "pixel-digests"
