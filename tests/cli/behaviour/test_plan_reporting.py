@@ -30,7 +30,7 @@ from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
 
-from tests.support.builders import copy_listing, set_copy, set_shop_id
+from tests.support.builders import copy_listing, edit_listing, set_copy, set_shop_id
 
 runner = CliRunner()
 SHOP_ID = 28819281
@@ -92,6 +92,17 @@ def test_a_gate_refusal_does_not_halt_a_batch(workspace_root: Path) -> None:
 
     assert "take-a-hike" in result.output
     assert "second-listing" in result.output, "the batch carried on past the refusal"
+
+
+def test_a_broken_image_blocks_the_listing_in_plan_and_apply(workspace_root: Path) -> None:
+    entry = {"id": "ivory", "template": "flat-lay-01", "colour": "ivory"}
+    edit_listing(workspace_root, media=[{**entry, "layers": "./layers/ivory.yaml"}])
+
+    for run in (_plan, _apply):
+        output = run(workspace_root, "take-a-hike").output
+        assert "Image 1: its layer file ./layers/ivory.yaml can't be read" in output
+        assert "+ render" not in output
+    assert not (workspace_root / ".cache" / "renders").exists()
 
 
 # ------------------------------------------------------------ what apply says

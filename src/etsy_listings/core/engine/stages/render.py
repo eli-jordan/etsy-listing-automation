@@ -33,7 +33,6 @@ from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult, St
 from etsy_listings.core.engine.stages.gates import (
     check_artwork,
     check_garment_profile_chosen,
-    check_layers,
     check_prepared_maps,
     check_render_photo,
     check_render_template,
@@ -42,7 +41,6 @@ from etsy_listings.core.engine.stages.gates import (
     resolved_design,
 )
 from etsy_listings.core.errors import UserFacingError
-from etsy_listings.core.layers.files import layer_facts
 from etsy_listings.core.layers.renderer import RenderJob, shared_renderer
 from etsy_listings.core.layers.scenes import (
     LAYERS_REVISION,
@@ -743,24 +741,20 @@ def _resolve_scenes(
 def _resolve_layer_works(
     workspace: Workspace, listing: str, listing_cfg: Listing, works: Sequence[SceneWork]
 ) -> list[LayerWork] | Blocked:
-    """Starts nothing for a listing without layers; a cached inspection starts nothing either."""
+    """Starts nothing for a listing without layers; a cached inspection starts nothing either.
+    ``lifecycle.walk`` has already refused a listing whose layers have a problem, so one here
+    came from an edit made since."""
     entries = layered_entries(listing_cfg.media)
     if not entries:
         return []
     renderer = shared_renderer()
-    try:
-        identity = renderer.identity()
-    except UserFacingError as exc:
-        return Blocked(str(exc))
     scenes = {work.key: work for work in works}
     prepare = EntryPreparer(workspace, listing, renderer)
     layer_works = []
     for position, entry in entries:
         prepared = prepare(position, entry)
-        if prepared is None:
-            return Blocked(f"Image {position}: its layers can't be read")
-        if prepared.problems:
-            return Blocked(" ".join(prepared.problems))
+        if prepared is None or prepared.problems:
+            return Blocked(f"Image {position}: its layers just changed. Plan again.")
         layer_works.append(
             LayerWork(
                 key=_layer_key(entry.id),
@@ -768,7 +762,7 @@ def _resolve_layer_works(
                 scene=scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))],
                 layer_file=workspace.layer_file(listing, entry.id),
                 layers=prepared,
-                renderer=identity,
+                renderer=renderer.identity(),
                 file_hashes={
                     "assets": {src: hash_file(path) for src, path in prepared.assets.items()},
                     "fonts": {f"{f.family}|{f.weight}": hash_file(f.file) for f in prepared.fonts},
@@ -1007,7 +1001,7 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
                 for name, config in templates.configs.items()
             },
             sample_facts(workspace, listing) if listing_cfg.kind == "custom" else NO_SAMPLES,
-        ) or check_layers(listing_cfg, layer_facts(workspace, listing, listing_cfg))
+        )
         if blocked is not None:
             return blocked
 

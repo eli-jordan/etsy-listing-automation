@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -21,7 +21,7 @@ from etsy_listings.core.config.layers import ComponentCopy, LayerFile
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers import stickers
-from etsy_listings.core.layers.components import read_component
+from etsy_listings.core.layers.components import ComponentMissingError, read_component
 from etsy_listings.core.layers.context import ColourHex, layer_context
 from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
@@ -84,14 +84,9 @@ def _sampled(workspace: Workspace, template: str, colour: str) -> str | None:
     return f"#{red:02x}{green:02x}{blue:02x}"
 
 
-def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]] | None:
+def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]]:
     used = sorted({layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)})
-    if any(not workspace.graphic_component_file(c).is_file() for c in used):
-        return None
-    try:
-        return [read_component(workspace, c).value.model_dump(mode="json") for c in used]
-    except UserFacingError:
-        return None
+    return [read_component(workspace, c).value.model_dump(mode="json") for c in used]
 
 
 def inspect(workspace: Workspace, renderer: LayerRenderer, scene: LayerScene) -> Inspection:
@@ -152,22 +147,24 @@ class EntryPreparer:
         self._colour_hex = colour_hex or _scene_colour_hex(workspace)
 
     def __call__(self, position: int, entry: TemplateMediaEntry) -> EntryLayers | None:
-        """``None`` when the layer file or a component it uses can't be read: the structural
-        checks (``check_layers``) report those."""
+        """``None`` when the layer file can't be read or a component it uses is gone: the
+        structural checks (``check_layers``) report those."""
         workspace = self._workspace
         layers = read_layer_file(workspace.layer_file(self._listing, entry.id))
-        components = None if isinstance(layers, str) else _components(workspace, layers)
-        if isinstance(layers, str) or components is None:
+        if isinstance(layers, str):
             return None
         context = layer_context(workspace, self._listing, entry.id, colour_hex=self._colour_hex)
         scene = LayerScene(
             layers=[layer.model_dump(mode="json") for layer in layers.layers],
-            components=components,
+            components=[],
             context=context.context,
         )
         image = f"Image {position}"
         try:
+            scene = replace(scene, components=_components(workspace, layers))
             found = inspect(workspace, self._renderer, scene)
+        except ComponentMissingError:
+            return None
         except UserFacingError as exc:
             failed = (f"{image}: {exc}",)
             return EntryLayers(entry, position, scene, Inspection([]), problems=failed)

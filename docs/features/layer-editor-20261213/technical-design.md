@@ -218,8 +218,9 @@ gallery-overlays design's `OverlayWork` did):
   a new `layers` tuple holds these.
 - `entry_image(desired, entry) -> Path`: the layer output when the entry has layers, else the scene
   render. `etsy_media._manifest_entry` uploads `entry_image(...)`.
-- A worker failure blocks the work with the worker's message; issues of level error or warning
-  block (validation, below).
+- A listing whose layers have a problem, a worker failure included, never reaches the stage
+  (*Validation*). One that appears between that check and the stage blocks with "its layers just
+  changed. Plan again."
 
 ## Validation
 
@@ -228,11 +229,15 @@ gallery-overlays design's `OverlayWork` did):
 - Structural (Python): layer file exists and parses; components exist; `layers:` path is
   `./layers/<entry id>.yaml`; no two entries share a file; field names unique; `{var.*}` only inside
   components.
-- Reference issues (core): `core/layers/issues.py` `layer_issues(workspace, listing)` asks the worker
+- Reference issues (core): `core/layers/issues.py` `checked_layers(workspace, listing, config)` asks the worker
   (`op: issues`) per entry with layers and caches the answer in `.cache/layers/issues/<hash>.json`,
   keyed by the same inputs as the render hash minus pixels. Each becomes a **block** issue on the
   `images` tab naming the gallery position, e.g. "Image 5: Pet name has no value on this listing."
   Listings with no layers never start Node.
+- **Deploy:** `engine/lifecycle.py` asks the same question before any stage runs, and any problem
+  blocks every stage of that listing with the messages above, in the app and the CLI. Other listings
+  in the batch still deploy. Deleting a listing doesn't look at its layers. Retiring one with a broken
+  image leaves out the render and media stages, so it leaves sale with the gallery Etsy already has.
 
 ## API
 

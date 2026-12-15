@@ -14,7 +14,6 @@ from etsy_listings.core.config.listing import EtsyListingConfig, Listing
 from etsy_listings.core.config.listing_validation import (
     NO_SAMPLES,
     Issue,
-    LayerFacts,
     SampleFacts,
     TemplateInfo,
 )
@@ -66,10 +65,6 @@ def check_artwork(
     samples: Mapping[str, SampleFacts] = NO_SAMPLES,
 ) -> Blocked | None:
     return _refuse(rules.check_artwork(listing, profile, templates, samples))
-
-
-def check_layers(listing: Listing, facts: LayerFacts) -> Blocked | None:
-    return _refuse(rules.check_layers(listing, facts))
 
 
 def resolved_design(

@@ -9,16 +9,20 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import AnyStage
 from etsy_listings.core.engine.stages import pipeline_for
 from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
+from etsy_listings.core.engine.stages.etsy_media import EtsyMediaStage
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.engine.stages.gates import check_lifecycle_verb, check_listing_yaml_present
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY, PrintifyProductStage
+from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.engine.stages.retract import RetractStage
 from etsy_listings.core.engine.status import is_live_etsy_state
+from etsy_listings.core.layers.issues import layer_problems
 from etsy_listings.core.listing_artifacts import remove_listing
 from etsy_listings.core.workspace.listing_documents import (
     Document,
@@ -125,10 +129,24 @@ def walk(
     if config.lifecycle == "deleted":
         retract = RetractStage(delete_on_etsy=config.kind == "custom")
         return LifecycleWalk(stages=[retract], published=proven)
+    problems = layer_problems(ctx.workspace, listing, config)
+    return _deploying(config, pipeline, problems, published=proven)
+
+
+def _deploying(
+    config: Listing, pipeline: list[AnyStage], layer_problems: list[str], *, published: bool
+) -> LifecycleWalk:
+    """An image that can't be made stops every stage, except while retiring: the listing
+    leaves sale with the gallery Etsy already has."""
+    if layer_problems and config.lifecycle == "retired":
+        gallery = {RenderStage.name, EtsyMediaStage.name}
+        pipeline = [stage for stage in pipeline if stage.name not in gallery]
+        layer_problems = []
     return LifecycleWalk(
         stages=pipeline,
-        published=proven,
-        activatable=not proven and config.lifecycle is None,
+        published=published,
+        blocked=" ".join(layer_problems) or None,
+        activatable=not published and config.lifecycle is None,
     )
 
 
