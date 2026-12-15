@@ -69,7 +69,6 @@ export function ElementPanel({
 }
 
 function AttributeField({ attr, ...props }: ValueProps & ReferenceScope & { attr: Attribute }) {
-  const labelled = { ...props, label: attr.label };
   const controls = {
     number: AttributeNumber,
     slider: AttributeSlider,
@@ -78,11 +77,11 @@ function AttributeField({ attr, ...props }: ValueProps & ReferenceScope & { attr
   };
   const Control = controls[attr.control as keyof typeof controls];
   return Control ? (
-    <ReferenceControl {...labelled} kind={attr.kind} fallback={attr.default}>
-      <Control {...labelled} attr={attr} />
+    <ReferenceControl {...props} kind={attr.kind} fallback={attr.default}>
+      <Control {...props} attr={attr} />
     </ReferenceControl>
   ) : (
-    <ValueField {...labelled} kind={attr.kind} />
+    <ValueField {...props} kind={attr.kind} />
   );
 }
 

@@ -331,7 +331,6 @@ export function evaluate(expr: Value, kind: Kind, env: Env): { value: Value; iss
   const issues: Issue[] = [];
   return { value: evaluateInto(expr, kind, env, issues), issues };
 }
-export const issuesOf = (expr: Value, kind: Kind, env: Env) => evaluate(expr, kind, env).issues;
 function rawPaths(value: unknown, prefix = "listing.raw", depth = 0): string[] {
   if (depth > 5 || value === null || value === undefined) return [];
   if (typeof value !== "object") return String(value).length < 400 ? [prefix] : [];

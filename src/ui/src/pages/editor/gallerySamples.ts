@@ -14,10 +14,6 @@ export function defaultSample(samples: readonly Sample[] | null): SampleChoice |
   return shown === null ? null : { id: shown.sample.id, proof: shown.proof.id };
 }
 
-export function sameChoice(a: SampleChoice | null | undefined, b: SampleChoice | null | undefined) {
-  return (a ?? null) === null ? (b ?? null) === null : a?.id === b?.id && a?.proof === b?.proof;
-}
-
 /** The value a picker option carries, and back. */
 export const choiceValue = (choice: SampleChoice) => `${choice.id}/${choice.proof}`;
 

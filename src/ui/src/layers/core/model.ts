@@ -11,7 +11,7 @@ export interface Attribute {
   min?: number;
   max?: number;
   step?: number;
-  options?: { value: string | number; label: string; icon?: string }[];
+  options?: { value: string | number; label: string }[];
   when?: (el: Element) => boolean;
 }
 export const SIZE = 2048;
@@ -144,9 +144,9 @@ export const ATTRS: Record<ElementType, Attribute[]> = {
       section: "Text",
       default: "center",
       options: [
-        { value: "left", icon: "alignLeft", label: "Left" },
-        { value: "center", icon: "alignCenter", label: "Centre" },
-        { value: "right", icon: "alignRight", label: "Right" },
+        { value: "left", label: "Left" },
+        { value: "center", label: "Centre" },
+        { value: "right", label: "Right" },
       ],
     },
     n("arc", "Curve", { section: "Style", min: -300, max: 300, step: 5, unit: "°" }),
@@ -263,7 +263,6 @@ export const ATTRS: Record<ElementType, Attribute[]> = {
 };
 
 export const attrsOf = (type: ElementType) => ATTRS[type];
-export const attrOf = (type: ElementType, key: string) => attrsOf(type).find((a) => a.key === key);
 export const numberOf = (el: Element, key: string, fallback = 0) =>
   typeof el[key] === "number" ? el[key] : fallback;
 type Point = { x: number; y: number };

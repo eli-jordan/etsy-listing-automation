@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { attrOf, attrsOf, newArt, newComponent, newImage, newShape, newText } from "./model";
+import { attrsOf, newArt, newComponent, newImage, newShape, newText } from "./model";
 
 test("new layers use centred coordinates and the schema exposes every editable attribute", () => {
   expect(newText({}, { x: 10, y: 20 })).toMatchObject({
@@ -23,6 +23,5 @@ test("new layers use centred coordinates and the schema exposes every editable a
     component: "card",
     values: {},
   });
-  expect(attrOf("text", "opacity")).toMatchObject({ kind: "number", default: 1, factor: 100 });
   expect(attrsOf("shape").map((a) => a.key)).toContain("shape");
 });
