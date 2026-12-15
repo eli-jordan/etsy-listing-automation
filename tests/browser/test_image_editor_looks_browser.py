@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from tests.support.builders import offline_context
+from tests.support.browser import listing_yaml
+from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_editor import LABEL, add_layers, image_tile, open_images
 
 pytestmark = [pytest.mark.browser, pytest.mark.usefixtures("editor_fonts")]
@@ -104,3 +105,65 @@ def test_a_long_value_is_shortened_beside_its_references_label(page) -> None:
     assert value.evaluate("el => el.scrollWidth > el.clientWidth")
     edge = label.bounding_box()
     assert edge["x"] + edge["width"] <= value.bounding_box()["x"]
+
+
+@pytest.mark.parametrize("width", [1440, 1024])
+def test_a_failed_save_keeps_the_title_bar_one_line_high(
+    page, workspace_root: Path, width: int
+) -> None:
+    _make_custom(workspace_root)
+    dialog = _editor(page, width)
+    bar = dialog.get_by_role("heading", name="Custom dog shirt").first.locator("..")
+    before = _height(bar)
+    page.route(
+        "**/api/listings/*/layers/*",
+        lambda route: (
+            route.fulfill(status=500, json={"detail": "The disk is full"})
+            if route.request.method == "PUT"
+            else route.fallback()
+        ),
+    )
+    dialog.get_by_role("button", name="Hello", exact=True).click()
+    dialog.get_by_role("button", name="Delete selection").click()
+    error = bar.get_by_role("alert")
+    error.filter(has_text="The disk is full").wait_for()
+    assert _height(bar) == before
+    page.go_back()
+    error.filter(has_text="Leave again to discard them.").wait_for()
+
+    assert _height(bar) == before
+    assert error.evaluate("el => el.scrollWidth <= el.clientWidth")
+    name = bar.get_by_title(f"{FIXTURE_LISTING} · flat-lay-01 · ivory")
+    assert name.bounding_box()["width"] >= 40
+    assert _side_by_side(bar)
+
+
+def _make_custom(root: Path) -> None:
+    """Custom listings have the fullest title bar: it holds the sample too."""
+    write_sample(
+        root, "s1", label="Frenchie", proofs={"v1": ("2026-12-01T10:00:00Z", (200, 40, 40))}
+    )
+    media = listing_yaml(root)["media"]
+    for entry in media:
+        entry["sample"] = {"id": "s1", "proof": "v1"}
+    questions = [{"id": "name", "type": "text", "label": "Pet name", "fills": "name"}]
+    custom = {
+        "brief": "A badge of {name}.",
+        "questions": questions,
+        "proofs": [{"model": "gpt-image-2"}],
+    }
+    edit_listing(root, kind="custom", custom=custom, media=media)
+
+
+def _side_by_side(bar) -> bool:
+    """Nothing in the bar lies over its neighbour or runs out of it."""
+    fits: bool = bar.evaluate(
+        """bar => {
+            const parts = [...bar.querySelectorAll("h2, [role=alert], button, select, [title]")]
+                .map(part => part.getBoundingClientRect())
+                .sort((a, b) => a.left - b.left);
+            const edge = bar.getBoundingClientRect().right;
+            return parts.every((part, i) => part.right <= (parts[i + 1]?.left ?? edge) + 0.5);
+        }"""
+    )
+    return fits

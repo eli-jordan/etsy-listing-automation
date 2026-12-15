@@ -65,9 +65,11 @@ export function WideDialog({
           {crumb !== undefined && (
             <span className="-mr-1 text-sm font-semibold text-ink-soft">{crumb}</span>
           )}
-          <h2 className="m-0 text-lg">{title}</h2>
-          {meta !== undefined && <span className="text-sm text-ink-soft">{meta}</span>}
-          {aside !== undefined && <div className="ml-auto flex items-center gap-3">{aside}</div>}
+          <h2 className="m-0 max-w-[45%] min-w-0 truncate text-lg">{title}</h2>
+          {meta !== undefined && <span className="contents text-sm text-ink-soft">{meta}</span>}
+          {aside !== undefined && (
+            <div className="ml-auto flex flex-none items-center gap-3">{aside}</div>
+          )}
           <button
             type="button"
             className={aside === undefined ? "btn-icon ml-auto" : "btn-icon"}

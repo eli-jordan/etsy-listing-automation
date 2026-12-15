@@ -47,10 +47,16 @@ export function EditorDialog({
       title={title}
       label={label}
       meta={
-        <span className="inline-flex items-center gap-3 [&>.btn]:flex-none [&>.btn]:whitespace-nowrap">
-          {meta}
-          <EditorSaves editor={editor} />
-        </span>
+        <>
+          {meta && (
+            <span className="min-w-10 shrink-[4] truncate" title={meta}>
+              {meta}
+            </span>
+          )}
+          <span className="inline-flex flex-none items-center gap-3 [&>.btn]:min-h-0 [&>.btn]:py-1 [&>[role=alert]]:max-w-80 [&>[role=alert]]:min-w-0 [&>[role=alert]]:flex-auto [&>[role=alert]]:-my-1 [&>[role=alert]]:leading-[15px]">
+            <EditorSaves editor={editor} />
+          </span>
+        </>
       }
       aside={
         <>
