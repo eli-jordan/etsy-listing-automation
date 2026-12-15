@@ -70,3 +70,21 @@ def test_the_picture_picker_shows_whole_pictures(page) -> None:
     )
 
     assert fits == ["contain"]
+
+
+def test_a_reference_chip_sits_on_its_text_without_growing_the_box(page) -> None:
+    dialog = _editor(page)
+    plain = dialog.get_by_role("textbox", name="Plain value")
+    chipped = dialog.get_by_role("textbox", name="Chipped value")
+    chip = chipped.locator("[data-ref]")
+
+    assert _height(chipped) == _height(plain)
+    off_centre = chip.evaluate(
+        """chip => {
+            const text = document.createRange();
+            text.selectNodeContents(chip.previousSibling);
+            const [a, b] = [text.getBoundingClientRect(), chip.getBoundingClientRect()];
+            return Math.abs(a.top + a.height / 2 - b.top - b.height / 2);
+        }"""
+    )
+    assert off_centre <= 1

@@ -821,7 +821,7 @@
   box-shadow: 0 0 0 3px var(--editor-blue-soft);
 }
 
-.editor-ref-input [contenteditable] {
+.editor-ref-input > [contenteditable] {
   flex: 1;
   min-width: 0;
   min-height: 32px;
@@ -848,8 +848,14 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 20px;
-  vertical-align: 1px;
+  white-space: nowrap;
+  vertical-align: top;
   user-select: none;
+}
+
+.editor-ref-token > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .editor-kind-icon {
