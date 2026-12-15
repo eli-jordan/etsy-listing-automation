@@ -27,7 +27,7 @@ from etsy_listings.core.layers.components import (
     read_component,
     used_components,
 )
-from etsy_listings.core.layers.context import ColourHex, LayerContext, layer_context
+from etsy_listings.core.layers.context import LayerContext, layer_context
 from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
 from etsy_listings.core.layers.renderer import (
@@ -36,11 +36,8 @@ from etsy_listings.core.layers.renderer import (
     LayerScene,
     shared_renderer,
 )
-from etsy_listings.core.render.config import ColourMatrixTemplate
-from etsy_listings.core.render.io import load_template_base
-from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
-from etsy_listings.core.workspace.template_state import TemplateLoaded, template_state
+from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 
 LAYERS_REVISION: Final = 1
@@ -68,30 +65,6 @@ class EntryLayers:
     fonts: tuple[FontFile, ...] = ()
     problems: tuple[str, ...] = ()
     """``Image N: …`` messages; any one blocks deploy (P7)."""
-
-
-def _scene_colour_hex(workspace: Workspace) -> ColourHex:
-    """The garment's shade on a colour-matrix template's photo, sampled where it prints, as
-    the layer context route gives the editor."""
-    found: dict[tuple[str, str], str | None] = {}
-
-    def colour_hex(template: str, colour: str) -> str | None:
-        if (template, colour) not in found:
-            found[template, colour] = _sampled(workspace, template, colour)
-        return found[template, colour]
-
-    return colour_hex
-
-
-def _sampled(workspace: Workspace, template: str, colour: str) -> str | None:
-    state = template_state(workspace, template)
-    if not isinstance(state, TemplateLoaded) or not isinstance(state.config, ColourMatrixTemplate):
-        return None
-    photo = workspace.scene_photo(template, colour).path
-    if not photo.is_file():
-        return None
-    red, green, blue = sample_swatch(load_template_base(photo), state.config.bounding_box)
-    return f"#{red:02x}{green:02x}{blue:02x}"
 
 
 def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]]:
@@ -169,16 +142,10 @@ def _in_layers(names: list[str]) -> str:
 class EntryPreparer:
     """Prepares one listing's layered entries; validation and the render stage share it."""
 
-    def __init__(
-        self,
-        workspace: Workspace,
-        listing: str,
-        *,
-        colour_hex: ColourHex | None = None,
-    ) -> None:
+    def __init__(self, workspace: Workspace, listing: str) -> None:
         self._workspace = workspace
         self._listing = listing
-        self._colour_hex = colour_hex or _scene_colour_hex(workspace)
+        self._colour_hex = swatches(workspace)
 
     def __call__(self, position: int, entry: TemplateMediaEntry) -> EntryLayers | None:
         """``None`` when the layer file can't be read or a component it uses is gone: the

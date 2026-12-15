@@ -20,7 +20,6 @@ from etsy_listings.core.application.mockup_templates import (
     read_config,
     require_template,
     save_calibration,
-    template_swatch,
 )
 from etsy_listings.core.application.scene_previews import (
     SceneDraft,
@@ -38,6 +37,7 @@ from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
     TemplateConfigUnreadableError,
 )
+from etsy_listings.core.workspace.template_swatch import template_swatch
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.designs import resolve_design

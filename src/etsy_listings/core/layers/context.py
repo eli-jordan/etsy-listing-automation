@@ -8,7 +8,6 @@ editor, the render stage hands them to the Node renderer as paths.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,10 +19,8 @@ from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.files import EntryMissingError
 from etsy_listings.core.orders.samples import Sample, list_samples, proof_file
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
+from etsy_listings.core.workspace.template_swatch import ColourHex
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
-
-ColourHex = Callable[[str, str], str | None]
-"""``(template, colour)`` → the garment's shade on that template's photo, or ``None``."""
 
 
 @dataclass(frozen=True)

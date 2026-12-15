@@ -8,12 +8,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 
-from etsy_listings.core.application.mockup_templates import template_swatch
 from etsy_listings.core.config.layers import Layer, LayerFile
-from etsy_listings.core.errors import MissingError
 from etsy_listings.core.layers import files
 from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.server.api.imagecache import PREVIEW_IMAGES
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.refusal_status import refusals
@@ -100,15 +99,7 @@ def asset_url(asset: str, *, proof: bool = False) -> str | None:
 def get_layer_context(listing: Annotated[Target, Depends(target)], entry: str) -> LayerContextBody:
     """The data the image's references read, as the editor feeds it to the core."""
     workspace = listing.workspace
-
-    def colour_hex(template: str, colour: str) -> str | None:
-        try:
-            return template_swatch(
-                workspace, template, colour, photo=lambda path: PREVIEW_IMAGES.base(path).image
-            )
-        except MissingError:
-            return None
-
+    colour_hex = swatches(workspace, lambda path: PREVIEW_IMAGES.base(path).image)
     found = layer_context(workspace, listing.name, entry, colour_hex=colour_hex)
     urls = {asset: asset_url(asset, proof=asset in found.proofs) for asset in found.assets}
     return LayerContextBody(
