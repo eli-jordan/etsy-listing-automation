@@ -48,6 +48,9 @@ Each PR is based on the preceding tip.
 | 9 | Migration: seed components and replace hand-made images | standard | `feat/layer-editor-9-migration` |
 | 10 | Less code in the layer editor's frontend | standard | `feat/layer-editor-10-less-ui-code` |
 | 11 | Review: Python fixes and reductions | hard | `feat/layer-editor-11-backend-review` |
+| 12 | Review: editor behaviour fixes | standard | `feat/layer-editor-12-editor-fixes` |
+| 13 | Approved looks and wording | standard | `feat/layer-editor-13-editor-looks` |
+| 14–20 | Architecture review: one module per rule | hard | `feat/layer-editor-14-…` to `-20-…`, listed below |
 
 Size: aim for under about 1,500 changed lines per PR, not counting generated OpenAPI and client files,
 `layers-schema.json`, lockfiles, the sticker SVGs and golden PNGs. A PR that cannot fit splits at a
@@ -698,6 +701,38 @@ commit.
 
 After a pick the new field's or variable's name is selected, as in the prototype. Not on a phone, like the
 app's other boxes there: its keyboard would cover the editor.
+
+### PR 14 to 20 — Architecture review
+
+An architecture review of the finished stack found rules kept in several places, and three bugs that
+came from it. The seller approved all seven changes on 2026-12-15. They sit on top of PR 13, so the
+reviewed branches stay as they were. Hashes, the lockfile and what layers draw don't change.
+
+| PR | Branch `feat/layer-editor-…` | One place for | Bug it fixes |
+|---|---|---|---|
+| 14 | `14-layered-image` | whether an image's layers can be drawn, and drawing them (`LayeredImages`) | The preview showed the bare mockup for layers it couldn't read |
+| 15 | `15-saved-document` | saving what the editor edits (`SavedDocument`) | **Keep mine** lost copies' values after a rename in another window |
+| 16 | `16-canvas-gestures` | what handles, drags and placing a layer do (`gestures.ts`) | Resizing several layers together didn't stick, and three smaller ones |
+| 17 | `17-render-loops` | the render stage's loops, over scenes and layers alike | — |
+| 18 | `18-layer-file-store` | reading, saving and searching layer files (`LayerFiles`) | Deleting a component ignored images whose layers couldn't be read |
+| 19 | `19-picture-lookup` | which file a picture value means (`picture_file`) | The editor lost a picture that Etsy still got |
+| 20 | `20-gallery-picture` | a gallery picture's address (`galleryPicture`) | Batch covers and a card's slideshow left the layers out |
+
+Decisions:
+
+- **Keep mine after a change elsewhere (PR 15).** A variable's identity doesn't survive a reload, so
+  one variable gone and one new of the same type counts as a rename, and the images' values follow.
+  Anything less clear leaves the images' values alone. A real delete plus an unrelated add of the same
+  type is therefore taken for a rename.
+- **Scenes and layers stay two kinds (PR 17).** Gallery images share scenes, and layers belong to one
+  image, so only the loops are shared. A layered image's preview waits for its own scene and no other.
+- **An unreadable file that may use a component refuses its deletion (PR 18).** A file no image names
+  never does.
+- **The browser asks for a picture by its value (PR 19),** so no address list has to keep up with the
+  listing. Layers draw only png, jpg, webp, gif, avif, bmp and svg files outside hidden folders.
+- **Batch covers and a card's slideshow show layers (PR 20),** as buyers see them, and fall back to the
+  plain mockup. The card's face stays the design, and order pictures stay bare. An unchanged layered
+  picture is drawn once and kept in the scene cache.
 
 ## Shared gates
 
