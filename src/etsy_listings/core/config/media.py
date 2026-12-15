@@ -83,6 +83,15 @@ MediaEntry = TemplateMediaEntry | str
 no prefix for the workspace, ``./`` for the listing's own directory)."""
 
 
+def layered_entries(media: Iterable[MediaEntry]) -> list[tuple[int, TemplateMediaEntry]]:
+    """``(gallery position, entry)`` for each mockup entry with layers, counted from 1."""
+    return [
+        (position, entry)
+        for position, entry in enumerate(media, start=1)
+        if isinstance(entry, TemplateMediaEntry) and entry.layers is not None
+    ]
+
+
 def new_entry_id(taken: Iterable[str], template: str, colour: str | None) -> str:
     base = slugify(template if colour is None else f"{template}-{colour}")
     return allocate(base, taken)

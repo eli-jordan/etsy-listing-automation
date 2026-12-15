@@ -25,16 +25,16 @@ from etsy_listings.core.config.layers import (
     GraphicComponent,
     LayerFile,
     component_document,
-    layer_ref_entry,
     new_component_id,
     parse_component,
+    raw_layer_refs,
 )
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.layers.files import (
     StaleVersionError,
     Versioned,
     check_version,
-    parse_layers_bytes,
+    read_layer_file,
     read_versioned,
     require_entry,
     save_layers,
@@ -97,31 +97,18 @@ def _uses(layers: LayerFile) -> set[str]:
     return {layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)}
 
 
-def _layered_entries(workspace: Workspace, listing: str) -> list[str]:
-    try:
-        media = ListingDocuments(workspace).read(listing).get("media") or []
-    except (ListingMissingError, yaml.YAMLError):
-        return []
-    return [
-        entry_id
-        for entry in media
-        if isinstance(entry, dict)
-        and isinstance(entry.get("layers"), str)
-        and (entry_id := layer_ref_entry(entry["layers"])) is not None
-    ]
-
-
 def _all_uses(workspace: Workspace) -> dict[Usage, set[str]]:
     """Every layered image and the components it uses; an unreadable file uses none."""
     found: dict[Usage, set[str]] = {}
     for listing in workspace.listing_names():
-        for entry in _layered_entries(workspace, listing):
-            path = workspace.layer_file(listing, entry)
-            data, _ = read_versioned(path)
-            try:
-                found[Usage(listing, entry)] = _uses(parse_layers_bytes(path, data))
-            except RefusedError:
-                continue
+        try:
+            refs = raw_layer_refs(ListingDocuments(workspace).read(listing))
+        except (ListingMissingError, yaml.YAMLError):
+            continue
+        for entry in refs:
+            layers = read_layer_file(workspace.layer_file(listing, entry))
+            if isinstance(layers, LayerFile):
+                found[Usage(listing, entry)] = _uses(layers)
     return found
 
 

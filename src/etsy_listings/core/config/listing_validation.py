@@ -35,6 +35,7 @@ from etsy_listings.core.config.media import (
     ProbeFailure,
     TemplateMediaEntry,
     VideoFacts,
+    layered_entries,
 )
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
@@ -589,9 +590,8 @@ def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
     appear), then the reference problems the core found. Every one blocks deploy (P7)."""
     owners: dict[str, int] = {}
     problems: list[str] = []
-    for position, entry in enumerate(listing.media, start=1):
-        if not isinstance(entry, TemplateMediaEntry) or entry.layers is None:
-            continue
+    for position, entry in layered_entries(listing.media):
+        assert entry.layers is not None
         owner = owners.setdefault(entry.layers, position)
         shared_with = None if owner == position else owner
         problems += [

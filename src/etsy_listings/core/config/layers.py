@@ -46,15 +46,14 @@ def layer_ref_entry(ref: str) -> str | None:
     return match[1] if match else None
 
 
-def media_layer_refs(media: object) -> list[str]:
-    """The ``layers:`` of a raw ``media:`` list's mockup entries, in gallery order."""
-    if not isinstance(media, list):
-        return []
-    return [
-        entry["layers"]
-        for entry in media
-        if isinstance(entry, Mapping) and isinstance(entry.get("layers"), str)
-    ]
+def raw_layer_refs(document: Mapping[str, Any]) -> dict[str, str]:
+    """Entry id -> ``layers:``, from a ``listing.yaml`` as written, in gallery order."""
+    media = document.get("media")
+    return {
+        entry["id"]: entry["layers"]
+        for entry in (media if isinstance(media, list) else [])
+        if isinstance(entry, Mapping) and "id" in entry and isinstance(entry.get("layers"), str)
+    }
 
 
 _REFERENCE = re.compile(r"\{\{|\{\s*([A-Za-z0-9_.-]+)\s*\}")

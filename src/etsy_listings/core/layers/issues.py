@@ -10,8 +10,9 @@ layers asks nothing, so it never starts Node.
 from __future__ import annotations
 
 from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.layers.renderer import LayerRenderer, shared_renderer
-from etsy_listings.core.layers.scenes import EntryPreparer, layered_entries
+from etsy_listings.core.layers.scenes import EntryPreparer
 from etsy_listings.core.workspace.workspace import Workspace
 
 

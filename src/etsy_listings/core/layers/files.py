@@ -19,12 +19,11 @@ from etsy_listings.core.config.layers import (
     LayerFile,
     layer_file_document,
     layer_ref,
-    layer_ref_entry,
     parse_layer_file,
 )
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import LayerFacts
-from etsy_listings.core.config.media import TemplateMediaEntry
+from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.errors import MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_bytes_atomic
 from etsy_listings.core.workspace.listing_documents import Document, ListingDocuments
@@ -49,6 +48,7 @@ class StaleVersionError(StaleError):
 class UnreadableLayersError(RefusedError):
     def __init__(self, path: Path, reason: str) -> None:
         super().__init__(f"{path.name} can't be read: {reason}")
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -153,30 +153,27 @@ def duplicate_field_names(source: bytes) -> tuple[str, ...]:
     return tuple(dict.fromkeys(n for n in names if names.count(n) > 1))
 
 
-def _layer_file_fact(path: Path) -> LayerFile | str:
+def read_layer_file(path: Path) -> LayerFile | str:
+    """``path``'s layers, or why they can't be read."""
     data, version = read_versioned(path)
     if version == ABSENT_REVISION:
         return "it is missing"
     try:
         return parse_layers_bytes(path, data)
     except UnreadableLayersError as exc:
-        return str(exc).partition(": ")[2]
+        return exc.reason
 
 
 def layer_facts(workspace: Workspace, listing: str, config: Listing) -> LayerFacts:
     """What ``check_layers`` needs from disk. A listing with no layers and no fields reads
     nothing more, so validating it costs what it did before layers existed."""
-    refs = [
-        entry.layers
-        for entry in config.media
-        if isinstance(entry, TemplateMediaEntry) and entry.layers is not None
-    ]
-    if not refs and not config.fields:
+    entries = layered_entries(config.media)
+    if not entries and not config.fields:
         return LayerFacts()
     found = {
-        ref: _layer_file_fact(workspace.layer_file(listing, entry_id))
-        for ref in dict.fromkeys(refs)
-        if (entry_id := layer_ref_entry(ref)) is not None
+        layer_ref(entry.id): read_layer_file(workspace.layer_file(listing, entry.id))
+        for _, entry in entries
+        if entry.layers == layer_ref(entry.id)
     }
     try:
         duplicates = duplicate_field_names(read_bytes_retrying(workspace.listing_file(listing)))

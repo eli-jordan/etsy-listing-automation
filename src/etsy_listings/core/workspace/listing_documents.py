@@ -14,7 +14,7 @@ from typing import Any
 
 import yaml
 
-from etsy_listings.core.config.layers import layer_ref_entry, media_layer_refs
+from etsy_listings.core.config.layers import layer_ref_entry, raw_layer_refs
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import new_entry_id
 from etsy_listings.core.errors import ConflictError, MissingError
@@ -44,16 +44,6 @@ def with_entry_ids(document: Mapping[str, Any]) -> Document:
         return {"id": taken[-1], **entry}
 
     return {**document, "media": [identified(entry) for entry in media]}
-
-
-def _stored_layers(document: Mapping[str, Any]) -> dict[str, Any]:
-    media = document.get("media")
-    entries = media if isinstance(media, list) else []
-    return {
-        entry["id"]: entry["layers"]
-        for entry in entries
-        if isinstance(entry, dict) and "id" in entry and "layers" in entry
-    }
 
 
 def with_stored_layers(document: Document, stored: Mapping[str, Any]) -> Document:
@@ -120,7 +110,7 @@ class ListingDocuments:
             # A copy, so a callback that mutates in place still compares unequal.
             changed = change(copy.deepcopy(current))
             if changed is not None:
-                changed = with_stored_layers(with_entry_ids(changed), _stored_layers(current))
+                changed = with_stored_layers(with_entry_ids(changed), raw_layer_refs(current))
                 if validate:
                     self.validated(changed)
                 if changed != current:
@@ -168,20 +158,20 @@ class ListingDocuments:
         """Spec, *Lifecycle*: a layer file the document no longer names is deleted once the
         document is written, so removing an image from the gallery removes its layers."""
         path = self._workspace.listing_file(name)
-        before = {ref for ref in self._stored_layers(name).values() if isinstance(ref, str)}
+        before = set(self._stored_layers(name).values())
         write_yaml_atomic(
             path,
             document,
             new=lambda: yaml.safe_dump(dict(document), sort_keys=False, allow_unicode=True),
         )
-        for ref in before - set(media_layer_refs(document.get("media"))):
+        for ref in before - set(raw_layer_refs(document).values()):
             entry_id = layer_ref_entry(ref)
             if entry_id is not None:  # a hand-edited path elsewhere is never deleted
                 self._workspace.layer_file(name, entry_id).unlink(missing_ok=True)
         return path
 
-    def _stored_layers(self, name: str) -> dict[str, Any]:
+    def _stored_layers(self, name: str) -> dict[str, str]:
         try:
-            return _stored_layers(self.read(name))
+            return raw_layer_refs(self.read(name))
         except (ListingMissingError, yaml.YAMLError):
             return {}

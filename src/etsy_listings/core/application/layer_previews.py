@@ -15,9 +15,9 @@ from pathlib import Path
 from PIL import Image
 
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
-from etsy_listings.core.config.media import TemplateMediaEntry
+from etsy_listings.core.config.media import TemplateMediaEntry, layered_entries
 from etsy_listings.core.layers.renderer import LayerRenderer, RenderJob, shared_renderer
-from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest, layered_entries
+from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest
 from etsy_listings.core.workspace.workspace import Workspace
 
 

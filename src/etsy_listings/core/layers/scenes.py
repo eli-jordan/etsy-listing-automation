@@ -17,20 +17,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from etsy_listings.core.config.layers import ComponentCopy, LayerFile, layer_ref_entry
+from etsy_listings.core.config.layers import ComponentCopy, LayerFile
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.components import read_component
 from etsy_listings.core.layers.context import ColourHex, layer_context
-from etsy_listings.core.layers.files import parse_layers_bytes, read_versioned
+from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
 from etsy_listings.core.layers.renderer import FontFile, Inspection, LayerRenderer, LayerScene
 from etsy_listings.core.render.config import ColourMatrixTemplate
 from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
-from etsy_listings.core.workspace.revisions import ABSENT_REVISION
 from etsy_listings.core.workspace.template_state import TemplateLoaded, template_state
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 
@@ -83,30 +82,6 @@ def _sampled(workspace: Workspace, template: str, colour: str) -> str | None:
         return None
     red, green, blue = sample_swatch(load_template_base(photo), state.config.bounding_box)
     return f"#{red:02x}{green:02x}{blue:02x}"
-
-
-def layered_entries(media: object) -> list[tuple[int, TemplateMediaEntry]]:
-    """``(gallery position, entry)`` for each mockup entry with layers."""
-    entries = media if isinstance(media, list | tuple) else []
-    return [
-        (position, entry)
-        for position, entry in enumerate(entries, start=1)
-        if isinstance(entry, TemplateMediaEntry) and entry.layers is not None
-    ]
-
-
-def _layer_file(workspace: Workspace, listing: str, entry: TemplateMediaEntry) -> LayerFile | None:
-    entry_id = layer_ref_entry(entry.layers or "")
-    if entry_id is None:
-        return None
-    path = workspace.layer_file(listing, entry_id)
-    data, version = read_versioned(path)
-    if version == ABSENT_REVISION:
-        return None
-    try:
-        return parse_layers_bytes(path, data)
-    except UserFacingError:
-        return None
 
 
 def _components(workspace: Workspace, layers: LayerFile) -> list[dict[str, Any]] | None:
@@ -180,9 +155,9 @@ class EntryPreparer:
         """``None`` when the layer file or a component it uses can't be read: the structural
         checks (``check_layers``) report those."""
         workspace = self._workspace
-        layers = _layer_file(workspace, self._listing, entry)
-        components = None if layers is None else _components(workspace, layers)
-        if layers is None or components is None:
+        layers = read_layer_file(workspace.layer_file(self._listing, entry.id))
+        components = None if isinstance(layers, str) else _components(workspace, layers)
+        if isinstance(layers, str) or components is None:
             return None
         context = layer_context(workspace, self._listing, entry.id, colour_hex=self._colour_hex)
         scene = LayerScene(
