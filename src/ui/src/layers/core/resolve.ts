@@ -42,8 +42,17 @@ export function resolveElement(
   issues: Issue[] = [],
   where: { node?: string; child?: string } = {},
 ): Element {
-  if (evaluate(el.visible ?? true, "visible", env).value === false)
-    return { ...el, visible: false };
+  return evaluate(el.visible ?? true, "visible", env).value === false
+    ? { ...el, visible: false }
+    : fillElement(el, env, issues, where);
+}
+/** Fills in every value, hidden or not: a detached part must stand without its component. */
+function fillElement(
+  el: Element,
+  env: Env,
+  issues: Issue[] = [],
+  where: { node?: string; child?: string } = {},
+): Element {
   const out = { ...el };
   for (const attr of attrsOf(el.type)) {
     const raw = el[attr.key];
@@ -150,7 +159,7 @@ export function detachInstance(
   const scale = node.scale ?? 1;
   const radians = ((node.rotation ?? 0) * Math.PI) / 180;
   return component.elements.map((child) => {
-    const filled = resolveElement(child, env);
+    const filled = fillElement(child, env);
     const x = (numberOf(filled, "x") - component.size[0] / 2) * scale;
     const y = (numberOf(filled, "y") - component.size[1] / 2) * scale;
     return {
