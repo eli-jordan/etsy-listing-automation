@@ -82,6 +82,8 @@ export interface EditorState extends EditorDocument {
   canRedo: boolean;
 }
 
+/** How soon an edit must follow another of the same setting to be undone with it. */
+const JOIN_MS = 1000;
 const PENDING: SaveStatus = { kind: "pending", message: "Unsaved changes" };
 const SAVED: SaveStatus = { kind: "saved" };
 const CONFLICT =
@@ -133,8 +135,8 @@ export class LayerEditor {
   private past: EditorDocument[] = [];
   private future: EditorDocument[] = [];
   private clipboard: Layer[] = [];
-  /** The field the last edit typed into: the next edit to it joins the same undo step. */
-  private merging: string | null = null;
+  /** The field the last edit typed into: an edit to it soon after joins the same undo step. */
+  private merging: { key: string; at: number } | null = null;
   private version: string;
   private conflicted = false;
   private renaming: Promise<void> | null = null;
@@ -312,8 +314,8 @@ export class LayerEditor {
 
   editText = (editing: EditorState["editing"]) => this.show({ editing });
 
-  /** Sets attributes on layers by id, as one undoable edit; edits with the same `merge` key in a
-   * row (typing in one field) are one step, as the prototype's store merges them (P5). */
+  /** Sets attributes on layers by id, as one undoable edit; edits with the same `merge` key
+   * straight after one another (typing in one field) are one step. */
   change = (changes: Record<string, Partial<Layer>>, { merge }: { merge?: string } = {}) =>
     this.changeEach(
       (layer) => (changes[layer.id] ? ({ ...layer, ...changes[layer.id] } as Layer) : layer),
@@ -543,9 +545,11 @@ export class LayerEditor {
       this.select(selection);
       return;
     }
-    const joins = merge !== undefined && merge === this.merging && this.past.length > 0;
-    this.merging = merge ?? null;
-    if (!joins) this.past.push(this.document());
+    const now = Date.now();
+    const last = this.merging;
+    const soon = last !== null && last.key === merge && now - last.at < JOIN_MS;
+    this.merging = merge === undefined ? null : { key: merge, at: now };
+    if (!soon || this.past.length === 0) this.past.push(this.document());
     this.future = [];
     this.show({ ...next, selection, told: false });
     this.save();

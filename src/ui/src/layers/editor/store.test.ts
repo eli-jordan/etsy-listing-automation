@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
 import type { LayerFile } from "../../api/layers";
 import { AUTOSAVE_DEBOUNCE_MS } from "../../hooks/writeLoop";
@@ -203,6 +203,23 @@ describe("the side panel's and the add tools' edits", () => {
 
     editor.undo();
     expect(state().layers[1]).toMatchObject({ text: "t1" });
+  });
+
+  it("undoes two changes to one setting apart when a second passed between them", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(0);
+    const { editor, state } = harness();
+
+    editor.change({ t1: { x: 1 } }, { merge: "t1.x" });
+    now.mockReturnValue(900);
+    editor.change({ t1: { x: 10 } }, { merge: "t1.x" });
+    now.mockReturnValue(1900);
+    editor.change({ t1: { x: 20 } }, { merge: "t1.x" });
+
+    editor.undo();
+    expect(state().layers[1]).toMatchObject({ x: 10 });
+    editor.undo();
+    expect(state().layers[1]).toMatchObject({ x: 100 });
+    now.mockRestore();
   });
 
   it("detaches a copy into its parts, grouped, and selects them", () => {
