@@ -934,3 +934,40 @@ def test_one_blank_line_in_a_text_box_is_saved_as_one(page, workspace_root: Path
         lambda: (_by_id(workspace_root, "el_text") or {}).get("text") == "a\n\nb\n\n\nc",
         "the text with two more",
     )
+
+
+def test_space_presses_the_focused_control_and_pans_from_elsewhere(
+    page, workspace_root: Path
+) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    canvas = dialog.locator(".layer-canvas")
+    for _ in range(4):
+        dialog.get_by_role("button", name="Zoom in").click()
+    select = dialog.get_by_role("button", name="Select (V)")
+    select.focus()
+    page.keyboard.press("t")
+    page.keyboard.press("Space")
+    eventually(
+        page,
+        lambda: select.get_attribute("aria-pressed") == "true",
+        "the focused tool pressed",
+    )
+
+    page.mouse.click(*_screen(dialog, 240, 300))
+    start = canvas.get_attribute("data-x")
+    page.keyboard.down("Space")
+    page.mouse.move(700, 450)
+    page.mouse.down()
+    page.mouse.move(640, 450, steps=3)
+    page.mouse.up()
+    page.keyboard.up("Space")
+    assert canvas.get_attribute("data-x") != start
+
+
+def test_space_right_after_opening_pans_and_does_not_close(page) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    page.keyboard.press("Space")
+    page.wait_for_timeout(300)
+    assert dialog.is_visible()

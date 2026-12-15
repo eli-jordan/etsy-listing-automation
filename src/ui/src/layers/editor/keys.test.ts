@@ -61,6 +61,18 @@ it("has a key for each tool", () => {
   expect(tools).toEqual(["text", "image", "sticker", "shape", "component", "select"]);
 });
 
+it.each(["range", "checkbox", "color"])("undoes from a %s input, which takes no typing", (type) => {
+  const { editor, press } = open();
+  editor.change({ a: { x: 50 } });
+  const control = document.body.appendChild(document.createElement("input"));
+  control.type = type;
+
+  expect(press("z", ctrl, control)).toBe(true);
+
+  expect(editor.snapshot().layers[0]?.x).toBe(1);
+  control.remove();
+});
+
 it("leaves other keys, and a key typed into a field, alone", () => {
   const { editor, press, count } = open();
   editor.select(["a"]);

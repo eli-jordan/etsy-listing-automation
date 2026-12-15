@@ -21,7 +21,7 @@ import { needs, resolveNodes, tokenEdit } from "../core/resolve";
 import type { Component, Context, Element, Layer, Resolved } from "../core/types";
 import { useFonts, useLoaded } from "./assets";
 import { Dock } from "./Dock";
-import { typing } from "./keys";
+import { onControl } from "./keys";
 import { SpecNode } from "./SpecNode";
 import type { LayerEditor } from "./store";
 import { InlineText } from "./InlineText";
@@ -115,7 +115,7 @@ function useSpaceHeld(): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || typing(document.activeElement)) return;
+      if (e.code !== "Space" || onControl(document.activeElement)) return;
       setHeld(true);
       e.preventDefault();
     };

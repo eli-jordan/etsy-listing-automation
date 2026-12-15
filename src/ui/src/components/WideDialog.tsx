@@ -44,7 +44,9 @@ export function WideDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useModal(dialog, onEscape);
-  useEffect(() => close.current?.focus(), []);
+  // Over a canvas Space pans, which on Close would close it.
+  const first = flush ? dialog : close;
+  useEffect(() => first.current?.focus(), [first]);
   const size = full
     ? "h-full w-full rounded-none"
     : "h-[calc(100%-48px)] w-[calc(100%-48px)] max-w-[1320px] rounded-lg";
@@ -52,10 +54,11 @@ export function WideDialog({
     <div className="fixed inset-0 z-20 grid place-items-center">
       <div className="modal-backdrop" onClick={onClose} />
       <div
-        className={`relative z-1 flex ${size} animate-[wide-dialog-in_160ms_ease-out] flex-col overflow-hidden bg-bg [box-shadow:var(--shadow-lg)] motion-reduce:animate-none ${className}`}
+        className={`relative z-1 flex outline-none ${size} animate-[wide-dialog-in_160ms_ease-out] flex-col overflow-hidden bg-bg [box-shadow:var(--shadow-lg)] motion-reduce:animate-none ${className}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        tabIndex={-1}
         ref={dialog}
       >
         <div className="flex flex-none items-center gap-3 border-b border-b-divider px-4 py-3">

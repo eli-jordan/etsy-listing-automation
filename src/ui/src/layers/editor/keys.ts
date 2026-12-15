@@ -21,10 +21,21 @@ const WITH_MOD: Record<string, Action> = {
 };
 const WITH_MOD_SHIFT: Record<string, Action> = { z: "redo", g: "ungroup" };
 
-export function typing(target: EventTarget | null): boolean {
+const UNTYPED = "[type=range], [type=checkbox], [type=color]";
+
+function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+    (target.isContentEditable ||
+      (target.matches("input, textarea, select") && !target.matches(UNTYPED)))
+  );
+}
+
+/** Whether a key pressed on `target` works that control itself. */
+export function onControl(target: EventTarget | null): boolean {
+  return (
+    typing(target) ||
+    (target instanceof HTMLElement && target.matches("button, input, a[href], summary"))
   );
 }
 
