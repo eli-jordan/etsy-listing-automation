@@ -44,8 +44,10 @@ function readNode(node: Node): string {
   if (!(node instanceof HTMLElement)) return "";
   if (node.dataset.ref) return refOf(node.dataset.ref);
   if (node.tagName === "BR") return "\n";
-  const prefix = ["DIV", "P"].includes(node.tagName) ? "\n" : "";
-  return prefix + readValue(node);
+  if (!["DIV", "P"].includes(node.tagName)) return readValue(node);
+  // Chrome holds an empty line open with a <br>, which isn't a line of its own.
+  const held = node.lastChild?.nodeName === "BR";
+  return `\n${readValue(node).slice(0, held ? -1 : undefined)}`;
 }
 
 export function caret(node: Node, offset: number) {

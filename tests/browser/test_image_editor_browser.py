@@ -913,3 +913,24 @@ def test_undo_and_copied_layers_survive_switching_image(page, workspace_root: Pa
 
     eventually(page, lambda: _by_id(workspace_root, "el_text") == TEXT, "the move undone")
     assert len(saved_layers(workspace_root, "flat-lay-01-black")) == 1
+
+
+def test_one_blank_line_in_a_text_box_is_saved_as_one(page, workspace_root: Path) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("list", name="Layers").get_by_role("button", name="Hello").first.click()
+    content = dialog.get_by_role("textbox", name="Content")
+    content.click()
+    page.keyboard.press("Control+a")
+    page.keyboard.type("a\n\nb")
+    eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("text") == "a\n\nb",
+        "the text with one blank line",
+    )
+    page.keyboard.type("\n\n\nc")
+    eventually(
+        page,
+        lambda: (_by_id(workspace_root, "el_text") or {}).get("text") == "a\n\nb\n\n\nc",
+        "the text with two more",
+    )
