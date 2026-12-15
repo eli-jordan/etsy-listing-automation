@@ -105,6 +105,39 @@ class TestLibrary:
         assert on_disk["name"] == "Big badge"
         assert on_disk["variables"] == BADGE["variables"]
 
+    def test_a_new_order_of_variables_is_saved(
+        self, client: TestClient, components_dir: Path
+    ) -> None:
+        path = components_dir / "round-badge.yaml"
+        path.write_bytes(
+            b"name: Badge # ours\nsize: [520, 520]\nvariables:\n"
+            b"  top: {label: Top, kind: text, default: A} # first\n"
+            b"  icon: {label: Icon, kind: text, default: B}\n"
+            b"elements: [] # none yet\n"
+        )
+        read = client.get("/api/graphic-components/round-badge").json()
+        top, icon = read["component"]["variables"]
+
+        def save(variables: list[dict[str, Any]], version: str) -> str:
+            response = client.put(
+                "/api/graphic-components/round-badge",
+                json={"component": {**read["component"], "variables": variables}}
+                | {"version": version},
+            )
+            assert response.status_code == 200, response.text
+            return str(response.json()["version"])
+
+        version = save([{**top, "default": "C"}, icon], read["version"])
+        assert b"default: C} # first\n" in path.read_bytes()
+
+        save([icon, {**top, "name": "new"}, top], version)
+
+        found = client.get("/api/graphic-components/round-badge").json()["component"]
+        assert [v["name"] for v in found["variables"]] == ["icon", "new", "top"]
+        text = path.read_text("utf-8")
+        assert text.startswith("name: Badge # ours\nsize: [520, 520]\nvariables:\n")
+        assert text.endswith("elements: [] # none yet\n")
+
     def test_an_unknown_component_is_a_404(self, client: TestClient, components_dir: Path) -> None:
         assert client.get("/api/graphic-components/nope").status_code == 404
 

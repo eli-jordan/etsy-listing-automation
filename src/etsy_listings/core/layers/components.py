@@ -149,9 +149,19 @@ def list_components(workspace: Workspace) -> list[ComponentSummary]:
     return sorted(summaries, key=lambda summary: summary.component.name.casefold())
 
 
+def _component_bytes(current: bytes, component: GraphicComponent) -> bytes:
+    document = component_document(component)
+    data = yaml_bytes(current, document)
+    if list(yaml.safe_load(data).get("variables") or {}) == [v.name for v in component.variables]:
+        return data
+    # An in-place edit never moves a key, so reordered variables are taken out and written anew.
+    unordered = {key: value for key, value in document.items() if key != "variables"}
+    return yaml_bytes(yaml_bytes(data, unordered), document)
+
+
 def _write(workspace: Workspace, component: GraphicComponent, current: bytes) -> str:
     path = workspace.graphic_component_file(component.id)
-    data = yaml_bytes(current, component_document(component))
+    data = _component_bytes(current, component)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes_atomic(path, data)
     return read_versioned(path)[1]
