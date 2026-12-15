@@ -7,6 +7,7 @@ import { fieldsUsed } from "../../layers/core/refs";
 import type { Component, Copy, Field } from "../../layers/core/types";
 import { ConflictNotice, EditorSaves } from "../../layers/editor/EditorDialog";
 import { CopyValues } from "../../layers/editor/panel/CopyValues";
+import { KindIcon } from "../../layers/editor/panel/KindIcon";
 import { Pictures } from "../../layers/editor/panel/pictures";
 import { ValueField } from "../../layers/editor/panel/ValueField";
 import type { LayerEditor } from "../../layers/editor/store";
@@ -185,7 +186,8 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 function FieldValue({ field, editor }: { field: Field; editor: LayerEditor }) {
   return (
     <div className="editor-copy-value">
-      <div className="flex items-center">
+      <div className="flex items-center gap-[7px]">
+        <KindIcon kind={field.kind} />
         <span>{field.label}</span>
       </div>
       <ValueField

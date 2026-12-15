@@ -26,7 +26,7 @@
     font-size: var(--text-md);
   }
 
-  .layer-values .editor-copy-value > div:first-child > span:first-child {
+  .layer-values .editor-copy-value > div:first-child > span:first-of-type {
     font-weight: 600;
   }
 
@@ -146,10 +146,6 @@
     background: var(--editor-blue-soft);
     color: var(--color-accent-800);
     font-size: var(--text-md);
-  }
-
-  .layer-values .editor-kind-icon {
-    background: transparent;
   }
 
   /* A picker keeps its height as its list narrows, so its search box stays above the keyboard. */

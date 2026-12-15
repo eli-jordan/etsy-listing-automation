@@ -36,6 +36,26 @@ it("offers fitting references, binds one and returns to the literal control", as
   expect(screen.getByRole("radio", { name: "#ffffff" })).toBeVisible();
 });
 
+const dot = (root: Element) => root.querySelector(".editor-ref-dot");
+
+it.each<[Kind, Value]>([
+  ["colour", "{listing.field.accent}"],
+  ["text", "Ink {listing.field.accent}"],
+])("shows a linked colour's real colour on its chip in a %s value", (kind, initial) => {
+  const { container } = render(<Field kind={kind} initial={initial} />);
+  expect(dot(container)).toHaveStyle({ background: "#2f6fed" });
+  expect(container.querySelector(".editor-kind-icon")).not.toBeInTheDocument();
+});
+
+it("keeps the colour icon on a linked colour with no value, and the kind's on other references", () => {
+  const view = render(<Field initial="{listing.image.colour_hex}" />);
+  expect(dot(view.container)).not.toBeInTheDocument();
+  expect(view.container.querySelector('[data-kind="colour"]')).toBeInTheDocument();
+  view.unmount();
+  const { container } = render(<Field kind="text" initial="{listing.field.font}" />);
+  expect(container.querySelector('[data-ref] [data-kind="font"]')).toBeInTheDocument();
+});
+
 it("accepts Font and Text references for a font setting", async () => {
   const user = userEvent.setup();
   render(<Field kind="font" initial="Montserrat" />);

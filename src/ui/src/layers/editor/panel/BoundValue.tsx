@@ -4,7 +4,7 @@ import { envFor, evaluate, parse } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { refLabel } from "../layerList";
 import { pictureUrl } from "../pictureUrl";
-import { KindIcon } from "./KindIcon";
+import { RefIcon } from "./KindIcon";
 import { Pictures } from "./pictures";
 import { ReferenceIssues } from "./ReferenceValue";
 import type { ReferenceScope } from "./RefInput";
@@ -20,14 +20,15 @@ export function BoundValue({
   vars = [],
 }: ReferenceScope & { label: string; value: Value; kind: Kind }) {
   const { context, assets } = use(Pictures);
-  const shown = evaluate(value, kind, envFor(context, { where: previewWhere, vars }));
+  const env = envFor(context, { where: previewWhere, vars });
+  const shown = evaluate(value, kind, env);
   return (
     <div role="group" aria-label={label} className="editor-bound">
       <span className="editor-bound-value">
         {parse(value).map((part, index) =>
           part.ref ? (
             <Chip key={index}>
-              <KindIcon kind={kind} />
+              <RefIcon path={part.ref} env={env} slot={kind} />
               {refLabel(part.ref, context, vars)}
             </Chip>
           ) : (

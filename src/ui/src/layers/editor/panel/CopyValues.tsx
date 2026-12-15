@@ -1,3 +1,4 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { use } from "react";
 import { Chip } from "../../../components/ui/Chip";
 import { TYPED } from "../../core/model";
@@ -5,6 +6,7 @@ import { isRef, refsIn } from "../../core/refs";
 import { variableValue } from "../../core/resolve";
 import type { Component, Context, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";
+import { KindIcon } from "./KindIcon";
 import { Pictures } from "./pictures";
 import { ValueField } from "./ValueField";
 
@@ -27,8 +29,9 @@ export function CopyValues({
         const value = result.own ? copy.values?.[variable.name] : variable.default;
         return (
           <div key={variable.name} className="editor-copy-value">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">{variable.label}</span>
+            <div className="flex items-center gap-[7px]">
+              <KindIcon kind={variable.kind} />
+              <span className="min-w-0 flex-1 truncate">{variable.label}</span>
               <DefaultState
                 label={variable.label}
                 own={result.own}
@@ -76,10 +79,11 @@ function DefaultState({
   return (
     <button
       type="button"
-      className="btn-link text-xs"
+      className="btn-link inline-flex items-center gap-[3px]"
       aria-label={`Reset ${label} to default`}
       onClick={onReset}
     >
+      <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
       {readOnlyReferences ? "Reset" : "Default"}
     </button>
   );

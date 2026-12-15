@@ -14,7 +14,7 @@ import { ReferenceList } from "./ReferenceList";
 import { referenceChoices, stepChoice } from "./referenceChoices";
 import type { ReferenceScope } from "./RefInput";
 import type { ValueProps } from "./ValueField";
-import { KindIcon } from "./KindIcon";
+import { RefIcon } from "./KindIcon";
 import { refLabel } from "../layerList";
 
 export function ReferenceIssues({ issues }: { issues: Issue[] }) {
@@ -84,7 +84,6 @@ export function ReferenceControl({
   const [tip, setTip] = useState<DOMRect | null>(null);
   const list = useId();
   const path = singleRef(value);
-  const meta = path ? describeRef(path, context, vars) : null;
   const issues = evaluate(value, kind, env).issues;
   const items = referenceChoices(envFor(context, { where, vars }), kind, query);
   const pick = (next: string) => {
@@ -109,7 +108,7 @@ export function ReferenceControl({
                 }}
                 removeLabel={`Stop using ${refLabel(path, context, vars)}`}
               >
-                <KindIcon kind={meta?.type ?? kind} />
+                <RefIcon path={path} env={env} slot={kind} />
                 {refLabel(path, context, vars)}
               </Chip>
               {tip && <ReferenceTip path={path} env={env} rect={tip} />}

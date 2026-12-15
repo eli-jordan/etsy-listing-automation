@@ -101,7 +101,7 @@ export function NamedValueCard({
   return (
     <div className="editor-field-card" role="group" aria-label={label}>
       <div className="flex items-center gap-1.5">
-        <span className="editor-card-kind" data-kind={kind} title={KINDS[kind].label}>
+        <span className="editor-card-kind" title={KINDS[kind].label}>
           <KindIcon kind={kind} />
           <select
             aria-label={`Kind of ${label}`}

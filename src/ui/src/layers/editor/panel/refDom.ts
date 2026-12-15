@@ -1,6 +1,6 @@
-import { describeRef, escapeLit, parse, refOf } from "../../core/refs";
+import { escapeLit, parse, refOf } from "../../core/refs";
 import type { Env, Value } from "../../core/types";
-import { KIND_ICONS } from "./kindIcons";
+import { KIND_ICONS, refLook } from "./kindIcons";
 import { refLabel } from "../layerList";
 
 const SPACER = "\u200b";
@@ -11,18 +11,30 @@ export function chip(path: string, env: Env): HTMLSpanElement {
   node.className = "editor-ref-token";
   node.contentEditable = "false";
   node.dataset.ref = path;
-  const meta = describeRef(path, env.ctx, env.vars);
+  const label = document.createElement("span");
+  label.textContent = refLabel(path, env.ctx, env.vars);
+  node.append(refIcon(path, env), label);
+  return node;
+}
+
+/** `RefIcon` as plain nodes: the text box's content is outside React. */
+function refIcon(path: string, env: Env): Element {
+  const { kind, colour } = refLook(path, env, "text");
+  if (colour !== undefined) {
+    const dot = document.createElement("span");
+    dot.className = "editor-ref-dot";
+    dot.style.background = colour;
+    return dot;
+  }
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("viewBox", "0 0 24 24");
   icon.setAttribute("aria-hidden", "true");
   icon.classList.add("editor-kind-icon");
+  icon.dataset.kind = kind;
   const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  line.setAttribute("d", KIND_ICONS[meta?.type ?? "text"]);
+  line.setAttribute("d", KIND_ICONS[kind]);
   icon.append(line);
-  const label = document.createElement("span");
-  label.textContent = refLabel(path, env.ctx, env.vars);
-  node.append(icon, label);
-  return node;
+  return icon;
 }
 
 export function renderValue(root: HTMLElement, value: Value, env: Env) {

@@ -223,7 +223,7 @@ it("edits typed component values and undoes each toggle separately", async () =>
     variables: [
       { name: "size", label: "Size", kind: "number", default: 10 },
       { name: "colour", label: "Colour", kind: "colour", default: "#ffffff" },
-      { name: "show", label: "Shown", kind: "visible", default: true },
+      { name: "show", label: "Show icon", kind: "visible", default: true },
     ],
   };
   const { editor } = open(
@@ -231,11 +231,18 @@ it("edits typed component values and undoes each toggle separately", async () =>
     ["copy"],
     [definition],
   );
+  const kinds = ["Size", "Colour", "Show icon"].map((name) =>
+    screen.getByText(name).parentElement?.querySelector("[data-kind]")?.getAttribute("data-kind"),
+  );
+  expect(kinds).toEqual(["number", "colour", "visible"]);
+  expect(
+    screen.getByText("To share a value across images, point it at a listing field."),
+  ).toBeVisible();
   await user.clear(screen.getByRole("textbox", { name: "Size" }));
   await user.type(screen.getByRole("textbox", { name: "Size" }), "20");
   await user.click(screen.getByRole("radio", { name: "#7a4fd6" }));
-  await user.click(screen.getByRole("switch", { name: "Shown" }));
-  await user.click(screen.getByRole("switch", { name: "Shown" }));
+  await user.click(screen.getByRole("switch", { name: "Show icon" }));
+  await user.click(screen.getByRole("switch", { name: "Show icon" }));
   act(() => editor.undo());
   expect(editor.snapshot().layers[0]).toMatchObject({
     values: { size: 20, colour: "#7a4fd6", show: false },

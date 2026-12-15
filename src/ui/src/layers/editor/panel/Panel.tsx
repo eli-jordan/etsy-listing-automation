@@ -100,6 +100,9 @@ function CopyPanel({
       />
       <Section title="Values">
         <CopyValues editor={editor} copy={copy} component={component} context={context} />
+        {component.variables.length > 0 && (
+          <p className="hint">To share a value across images, point it at a listing field.</p>
+        )}
       </Section>
       <Section title="Component">
         <a

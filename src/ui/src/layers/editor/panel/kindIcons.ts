@@ -1,4 +1,5 @@
-import type { Kind } from "../../core/types";
+import { describeRef, evaluate, refOf } from "../../core/refs";
+import type { Env, Kind } from "../../core/types";
 
 export const KIND_ICONS: Record<Kind, string> = {
   text: "M5 7V5h14v2M12 5v14m-3 0h6",
@@ -10,3 +11,11 @@ export const KIND_ICONS: Record<Kind, string> = {
   visible:
     "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
 };
+
+/** A reference's kind, and the colour it gives on this image when it is one. */
+export function refLook(path: string, env: Env, slot: Kind): { kind: Kind; colour?: string } {
+  const kind = describeRef(path, env.ctx, env.vars)?.type ?? slot;
+  const { value } = evaluate(refOf(path), "colour", env);
+  const shown = kind === "colour" || slot === "colour";
+  return shown && typeof value === "string" ? { kind, colour: value } : { kind };
+}
