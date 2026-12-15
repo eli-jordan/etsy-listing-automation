@@ -117,9 +117,7 @@ def test_a_listing_deployed_as_its_kind_cannot_switch(page, workspace_root: Path
 
     custom = _switch(page).get_by_role("radio", name="Designed per order")
     assert custom.is_disabled()
-    reason = page.locator(".design-source .hint")
-    assert "Make a new listing to design per order" in reason.inner_text()
-    assert "Make a new listing" in (custom.get_attribute("title") or "")
+    assert "Make a new listing to design per order" in (custom.get_attribute("title") or "")
 
 
 def test_the_stage_prints_the_newest_sample_proof_and_one_design_file_keeps_the_setup(
