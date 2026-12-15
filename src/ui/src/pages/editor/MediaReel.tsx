@@ -14,6 +14,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { type Artwork, type MediaOwner, mediaKind, mediaLabel, pictureFor } from "../../media";
 import type { MediaFileSummary, MediaEntry } from "../../types";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
+import { editButtonId } from "./entryLayers";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -430,6 +431,7 @@ function ReelTile({
           <button
             type="button"
             className="absolute top-[28px] left-1/2 inline-flex -translate-x-1/2 items-center gap-[3px] rounded-sm bg-bg px-[7px] py-[3px] text-2xs font-semibold text-text opacity-0 [box-shadow:var(--shadow-sm)] group-hover/tile:opacity-100 focus-visible:opacity-100"
+            id={entryOf(entry, editButtonId)}
             aria-label={`Edit ${label}`}
             onClick={(event) => {
               event.stopPropagation();

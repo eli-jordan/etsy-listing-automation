@@ -1025,3 +1025,24 @@ def test_a_selection_box_ends_wherever_the_pointer_is_let_go(page) -> None:
     page.mouse.up()
     delete = dialog.get_by_role("button", name="Delete (Delete)")
     eventually(page, delete.is_enabled, "the boxed layers selected")
+
+
+def test_closing_the_editor_returns_the_focus_to_that_images_edit_button(page) -> None:
+    from playwright.sync_api import expect
+
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
+    expect(image_tile(page).get_by_role("button", name=f"Edit {LABEL}")).to_be_focused(timeout=3000)
+
+    dialog = _edit_from_tile(page)
+    other = "flat-lay-01 · black"
+    dialog.get_by_role("navigation", name="Images").get_by_role("button", name=other).click()
+    page.wait_for_url("**/images/flat-lay-01-black")
+    _editor(page)
+    dialog.get_by_role("button", name="Close").click()
+    dialog.wait_for(state="hidden")
+    expect(image_tile(page, other).get_by_role("button", name=f"Edit {other}")).to_be_focused(
+        timeout=3000
+    )

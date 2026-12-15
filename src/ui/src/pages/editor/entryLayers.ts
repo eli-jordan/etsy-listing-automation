@@ -8,6 +8,9 @@ import { useRenderVersion } from "../../layers/editor/assetVersion";
  * picture URL, and the image editor writes each save it answers back here. */
 export const layersKey = (listing: string, entry: string) => ["layers", listing, entry] as const;
 
+/** A tile's Edit button, which has the focus again once its image's editor closes. */
+export const editButtonId = (entry: string) => `edit-${entry}`;
+
 export interface EntryLayers {
   count: number;
   version: string;

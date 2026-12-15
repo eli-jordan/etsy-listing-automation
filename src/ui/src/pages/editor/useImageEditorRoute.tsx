@@ -1,9 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import type { Sample } from "../../api/samples";
 import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
+import { editButtonId } from "./entryLayers";
 import { ImageEditorDialog } from "./ImageEditorDialog";
 import { ImageValuesSheet } from "./ImageValuesSheet";
 
@@ -53,6 +54,14 @@ export function useImageEditorRoute({
   useEffect(() => {
     if (open) showImages();
   }, [open, showImages]);
+
+  const edited = useRef<string>(undefined);
+  useEffect(() => {
+    const closed = open ? undefined : edited.current;
+    edited.current = open ? entryId : undefined;
+    if (closed !== undefined)
+      document.getElementById(editButtonId(closed))?.focus({ preventScroll: true });
+  }, [open, entryId]);
 
   const image = {
     detail,
