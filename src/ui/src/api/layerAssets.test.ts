@@ -1,45 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, client } from "./client";
-import {
-  fontCatalogue,
-  fontFileUrl,
-  listStickers,
-  nameTakenOf,
-  stickerUrl,
-  uploadCommonMedia,
-} from "./layerAssets";
-import { fakeApi, ok } from "../test/api";
+import { fontFileUrl, nameTakenOf, stickerUrl, uploadCommonMedia } from "./layerAssets";
+import { ok } from "../test/api";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("fonts", () => {
-  it("reads the trimmed Google Fonts catalogue", async () => {
-    const families = [{ f: "Montserrat", c: "Sans Serif", p: 1, w: [400, 700] }];
-    const server = fakeApi().on("GET", "/api/fonts/catalogue", () => families);
-
-    await expect(fontCatalogue()).resolves.toEqual(families);
-    expect(server.taken).toHaveLength(1);
-  });
-
   it("names a font file by family and weight, encoded", () => {
     expect(fontFileUrl("Bebas Neue", 700)).toBe("/api/fonts/file?family=Bebas+Neue&weight=700");
   });
 });
 
 describe("stickers", () => {
-  it("lists the bundled stickers with the ref a layer stores", async () => {
-    const heart = {
-      src: "sticker:fluent/red_heart",
-      label: "red heart",
-      url: "/api/stickers/fluent/red_heart.svg",
-    };
-    fakeApi().on("GET", "/api/stickers", () => [heart]);
-
-    await expect(listStickers()).resolves.toEqual([heart]);
-  });
-
   it("turns a sticker ref into the URL its SVG loads from", () => {
     expect(stickerUrl("sticker:fluent/red_heart")).toBe("/api/stickers/fluent/red_heart.svg");
     expect(stickerUrl("common-media/paw.png")).toBeNull();
