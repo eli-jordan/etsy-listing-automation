@@ -320,6 +320,15 @@ jobs:
       - name: install chromium
         run: uv run playwright install --with-deps chromium
 
+      - name: install simulator development tools
+        if: steps.spa.outputs.cache-hit == 'true'
+        working-directory: src/ui
+        run: npm ci
+
+      - name: simulator hot reload
+        working-directory: src/ui
+        run: npm run test:simulator
+
       # Backup's set-up journey runs the pinned restic (workspace-backup
       # plan, P3), installed as the python legs install it.
       - name: restore the pinned restic
