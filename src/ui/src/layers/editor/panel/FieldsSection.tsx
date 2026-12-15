@@ -8,9 +8,10 @@ export function FieldsSection({ editor }: { editor: LayerEditor }) {
   return (
     <KindSection title="Listing fields" label="New field kind" onAdd={editor.addField}>
       {!fields.length && <p className="hint">No listing fields yet.</p>}
-      {fields.map((field) => (
+      {fields.map((field, index) => (
         <NamedValueCard
-          key={field.name}
+          // A rename changes the name, and a new key would drop the box being typed in.
+          key={index}
           label={field.label}
           kind={field.kind}
           path={`listing.field.${field.name}`}

@@ -1,10 +1,11 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Component, Layer } from "../../core/types";
-import { LayerEditor } from "../store";
+import type { Component, Field, Layer } from "../../core/types";
+import { type EditorOptions, LayerEditor } from "../store";
 import { Panel } from "./Panel";
 import { fakeApi } from "../../../test/api";
+import { deferred } from "../../../test/helpers";
 
 // jsdom has no canvas and no fonts.
 vi.mock("./ComponentPreview", () => ({ ComponentPreview: () => null }));
@@ -17,13 +18,19 @@ const component: Component = {
   variables: [{ name: "caption", label: "Caption", kind: "text", default: "Made for" }],
   elements: [{ id: "text", type: "text", text: "{var.caption}", x: 50, y: 50 }],
 };
-function open(layers: Layer[], selection: string[] = [], definitions = [component]) {
+function open(
+  layers: Layer[],
+  selection: string[] = [],
+  definitions = [component],
+  options: EditorOptions = {},
+) {
   const editor = new LayerEditor(
     { layers, version: "1" },
     {
       save: async (saved) => ({ layers: saved, version: "2" }),
       load: async () => ({ layers, version: "1" }),
     },
+    options,
   );
   editor.select(selection);
   const view = render(
@@ -232,5 +239,41 @@ it("edits typed component values and undoes each toggle separately", async () =>
   expect(editor.snapshot().layers[0]).toMatchObject({
     values: { size: 20, colour: "#7a4fd6", show: false },
   });
+  await act(() => editor.flush());
+});
+
+it("keeps the typing in a field's value going while its new name is being saved", async () => {
+  const user = userEvent.setup();
+  const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
+  const fields: Field[] = [{ name: "tagline", label: "Tagline", kind: "number", value: 1 }];
+  const { editor } = open([], [], [], {
+    fields: { initial: fields, transport: { load: () => read.promise, save: async () => {} } },
+  });
+  const name = screen.getByRole("textbox", { name: "Name of Tagline" });
+  await user.clear(name);
+  await user.type(name, "Gift line");
+  await user.click(screen.getByRole("textbox", { name: "Tagline value" }));
+  await user.keyboard("4");
+  await act(async () => read.resolve({ fields, files: {} }));
+  expect(await screen.findByRole("group", { name: "Gift line" })).toBeVisible();
+  await user.keyboard("2");
+
+  expect(editor.snapshot().fields).toEqual([
+    { name: "gift_line", label: "Gift line", kind: "number", value: 42 },
+  ]);
+  await act(() => editor.flush());
+});
+
+it("keeps the box the seller moved to when a variable takes its new name", async () => {
+  const user = userEvent.setup();
+  const { editor } = open([], [], [], {
+    component: { initial: component, copies: { follow: async () => {}, restart: () => {} } },
+  });
+  const name = screen.getByRole("textbox", { name: "Name of Caption" });
+  await user.clear(name);
+  await user.type(name, "Top line");
+  await user.click(screen.getByRole("textbox", { name: "Caption default" }));
+
+  expect(screen.getByRole("textbox", { name: "Top line default" })).toHaveFocus();
   await act(() => editor.flush());
 });

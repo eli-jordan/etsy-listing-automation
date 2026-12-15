@@ -59,7 +59,7 @@ export interface LayerTransport {
   onSaved?: () => void;
 }
 
-interface EditorOptions {
+export interface EditorOptions {
   clock?: Clock;
   newId?: (prefix?: string) => string;
   fields?: { initial: Field[]; transport: FieldTransport };
@@ -103,6 +103,21 @@ export const identitiesOf = ({
       { key: variableKeys[v.name] ?? v.name, kind: v.kind },
     ]),
   );
+/** `fresh` with the edits that turned `base` into `mine`. */
+function withFieldEdits(fresh: Field[], base: Field[], mine: Field[]): Field[] {
+  const before = new Map(base.map((field) => [field.name, field]));
+  const edited = new Map(
+    mine.filter((field) => !same(field, before.get(field.name))).map((f) => [f.name, f]),
+  );
+  const kept = new Set(mine.map((field) => field.name));
+  const known = new Set(fresh.map((field) => field.name));
+  return [
+    ...fresh
+      .filter(({ name }) => kept.has(name) || !before.has(name))
+      .map((field) => edited.get(field.name) ?? field),
+    ...mine.filter(({ name }) => edited.has(name) && !known.has(name)),
+  ];
+}
 /** The first free `<prefix>_<n>`, with the label a new value of this kind starts with. */
 const unnamed = (prefix: string, kind: Kind, taken: { name: string }[] = []) => {
   let index = 1;
@@ -127,6 +142,7 @@ export class LayerEditor {
   private readonly listeners = new Listeners();
   private readonly loop: WriteLoop<EditorDocument>;
   private savedLayers: Layer[];
+  private savedFields: Field[];
   private savedComponent: Component | undefined;
   private savedVariables: Identities;
   private readonly newId: (prefix?: string) => string;
@@ -143,6 +159,7 @@ export class LayerEditor {
     this.componentEditing = component;
     this.version = file.version;
     this.savedLayers = file.layers;
+    this.savedFields = fields?.initial ?? [];
     this.savedComponent = component?.initial;
     this.savedVariables = component ? identitiesOf({ component: component.initial }) : {};
     this.state = {
@@ -275,7 +292,9 @@ export class LayerEditor {
     if (!this.fieldEditing || !label.trim()) return;
     const settled = await this.flush();
     if (!settled.written) throw new Error(settled.message);
-    const fresh = await this.fieldEditing.transport.load();
+    const base = this.savedFields;
+    const read = await this.fieldEditing.transport.load();
+    const fresh = { ...read, fields: withFieldEdits(read.fields, base, this.state.fields) };
     this.show(fresh);
     const result = renameField(
       fresh.fields,
@@ -447,7 +466,8 @@ export class LayerEditor {
 
   private async adopt(fresh: EditorFile) {
     await this.componentEditing?.copies.follow(this.savedVariables);
-    const listing = this.fieldEditing ? await this.fieldEditing.transport.load() : {};
+    const listing = await this.fieldEditing?.transport.load();
+    this.savedFields = listing?.fields ?? [];
     this.loop.discard();
     this.conflicted = false;
     this.version = fresh.version;
@@ -563,6 +583,7 @@ export class LayerEditor {
     }
     await this.componentEditing?.copies.follow(variables);
     await this.fieldEditing?.transport.save(fields, files);
+    this.savedFields = fields;
     this.transport.onSaved?.();
     const settled = this.loop.held === null && !this.loop.armed;
     this.show({ status: settled ? SAVED : PENDING, told: false });

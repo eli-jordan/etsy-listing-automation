@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { Field, Layer } from "../core/types";
 import { LayerEditor } from "./store";
 import { deferred } from "../../test/helpers";
+import { turns } from "../../test/manualClock";
 
 it("renames a field across free elements, copy values and fields as one undoable edit", async () => {
   const fields: Field[] = [
@@ -96,4 +97,52 @@ it("waits for a rename still reading the other images before it may leave", asyn
 
   expect(await left).toBe(true);
   expect(saved.at(-1)?.[0]?.name).toBe("gift_line");
+});
+
+it("keeps what is typed, added and removed while a rename is under way", async () => {
+  const named = (name: string, value = name): Field => ({ name, label: name, kind: "text", value });
+  const fields = [named("tagline"), named("echo"), named("unused"), named("elsewhere")];
+  const wrote = deferred<null>();
+  const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
+  const saved: Field[][] = [];
+  const editor = new LayerEditor(
+    { layers: [], version: "1" },
+    {
+      load: async () => ({ layers: [], version: "1" }),
+      save: async (layers) => ({ layers, version: "2" }),
+    },
+    {
+      fields: {
+        initial: fields,
+        transport: {
+          load: () => read.promise,
+          save: async (next) => {
+            saved.push(next);
+            if (saved.length === 1) await wrote.promise;
+          },
+        },
+      },
+    },
+  );
+  editor.setFieldValue("tagline", "Before");
+  const renamed = editor.renameField("tagline", "Gift line");
+  editor.setFieldValue("tagline", "While saving");
+  wrote.resolve(null);
+  await turns();
+  editor.setFieldValue("echo", "While reading");
+  editor.removeField("unused");
+  editor.addField("number");
+  read.resolve({
+    fields: [named("tagline", "Before"), ...fields.slice(1, 3), named("elsewhere", "Changed")],
+    files: {},
+  });
+  await renamed;
+  await editor.flush();
+
+  expect(saved.at(-1)?.map(({ name, value }) => [name, value])).toEqual([
+    ["gift_line", "While saving"],
+    ["echo", "While reading"],
+    ["elsewhere", "Changed"],
+    ["field_1", 0],
+  ]);
 });

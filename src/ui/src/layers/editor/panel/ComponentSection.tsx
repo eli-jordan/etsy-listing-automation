@@ -21,6 +21,8 @@ export function ComponentSection({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const { name, size, variables } = component;
+  // A rename changes the name, and a new key would drop the box being typed in.
+  const { variableKeys = {} } = editor.snapshot();
   return (
     <>
       <PanelHead title="Component" />
@@ -62,7 +64,7 @@ export function ComponentSection({
         </p>
         {variables.map((variable, index) => (
           <VariableCard
-            key={variable.name}
+            key={variableKeys[variable.name] ?? variable.name}
             variable={variable}
             editor={editor}
             uses={usesOf(component, variable.name)}
