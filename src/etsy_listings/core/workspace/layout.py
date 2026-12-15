@@ -190,7 +190,7 @@ LAYER_PREVIEWS_DIR = "layer-previews"
 """Like ``PREVIEWS_DIR``, content-addressed:
 ``LAYER_PREVIEWS_DIR/<listing>/<entry id>-<hash>.png``."""
 LAYER_ISSUES_DIR = "layers/issues"
-"""The layer renderer's answer to ``issues`` per scene, ``<hash>.json`` (``core/layers/issues.py``):
+"""The layer renderer's answer to ``issues`` per scene, ``<hash>.json`` (``core/layers/images.py``):
 re-asking costs a Node start, so an unchanged listing validates without one."""
 FONTS_DIR = "fonts"
 """Font files the layers use, ``<Family-Name>-<weight>.ttf`` (``core/layers/fonts.py``)."""

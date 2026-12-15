@@ -21,9 +21,6 @@ from etsy_listings.core.config.layers import (
     layer_ref,
     parse_layer_file,
 )
-from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.config.listing_validation import LayerFacts
-from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.errors import MissingError, RefusedError, StaleError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_bytes_atomic
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
@@ -147,25 +144,3 @@ def read_layer_file(path: Path) -> LayerFile | str:
         return parse_layers_bytes(path, data)
     except UnreadableLayersError as exc:
         return exc.reason
-
-
-def layer_facts(workspace: Workspace, listing: str, config: Listing) -> LayerFacts:
-    """What ``check_layers`` needs from disk. A listing with no layers and no fields reads
-    nothing more, so validating it costs what it did before layers existed."""
-    entries = layered_entries(config.media)
-    if not entries and not config.fields:
-        return LayerFacts()
-    found = {
-        layer_ref(entry.id): read_layer_file(workspace.layer_file(listing, entry.id))
-        for _, entry in entries
-        if entry.layers == layer_ref(entry.id)
-    }
-    try:
-        duplicates = duplicate_field_names(read_bytes_retrying(workspace.listing_file(listing)))
-    except FileNotFoundError:
-        duplicates = ()
-    return LayerFacts(
-        files=found,
-        components=frozenset(workspace.graphic_component_ids()),
-        duplicate_fields=duplicates,
-    )

@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -22,7 +23,7 @@ from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
-from etsy_listings.core.application.layer_previews import drawable_layers, shrunk, with_layers
+from etsy_listings.core.application.layer_previews import layered_scene
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -67,6 +68,7 @@ from etsy_listings.core.config.listing_validation import Issue as ValidationIssu
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.status import deploy_change
+from etsy_listings.core.layers.images import ImageLayers, LayeredImages, NoLayers
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -474,19 +476,19 @@ def scene_preview(
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
     """
+    workspace = target.workspace
     layers = _scene_layers(target, template, query.colour, query.entry)
-    drawn = drawable_layers(target.workspace, target.name, query.entry) if query.layers else None
-    if drawn is not None:
-        full = saved_scene(target.workspace, template, layers, size="full", images=PREVIEW_IMAGES)
-        picture = with_layers(drawn, full)
-        if query.scale != "full":
-            picture = shrunk(picture, EDITOR_MAX_EDGE)
+    scene = partial(saved_scene, workspace, template, layers, images=PREVIEW_IMAGES)
+    image: ImageLayers = NoLayers()
+    if query.layers and query.entry is not None:
+        image = LayeredImages(workspace, target.name).image(query.entry)
+    if not isinstance(image, NoLayers):
+        max_edge = None if query.scale == "full" else EDITOR_MAX_EDGE
+        picture = layered_scene(image, partial(scene, size="full"), max_edge=max_edge)
     elif query.scale == "full":
-        picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
+        picture = remembered_scene(workspace, template, layers, images=PREVIEW_IMAGES)
     else:
-        picture = saved_scene(
-            target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
-        )
+        picture = scene(size=query.scale)
     return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
 
 

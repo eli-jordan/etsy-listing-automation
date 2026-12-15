@@ -7,17 +7,13 @@ import json
 from pathlib import Path
 
 import pytest
-from PIL import Image
 
-from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.layers.files import EntryMissingError
-from etsy_listings.core.layers.scenes import EntryPreparer
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, write_sample
-from tests.support.layer_doubles import INSPECTED, answer
 
 DESIGN = "designs/take-a-hike.png"
 FIELDS = {"tagline": {"label": "Tagline", "kind": "text", "value": "Long live {listing.name}"}}
@@ -110,41 +106,6 @@ def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_assets(
     assert found.assets[f"{samples}/photo.jpg"] == folder / "photo.jpg"
     assert found.assets[f"{samples}/proofs/v1.png"] == folder / "proofs" / "v1.png"
     assert "colourHex" not in found.context["image"]
-
-
-def test_a_layer_draws_a_custom_design_with_its_background_removed(
-    workspace_root: Path, fake_layers: Path
-) -> None:
-    write_sample(workspace_root, "s1", proofs={"v1": ("2026-12-01", (9, 9, 9))})
-    entry = TemplateMediaEntry.model_validate(
-        {
-            "id": "fl-ivory",
-            "template": "flat-lay-01",
-            "colour": "ivory",
-            "sample": {"id": "s1", "proof": "v1"},
-            "layers": "./layers/fl-ivory.yaml",
-        }
-    )
-    edit_listing(
-        workspace_root,
-        kind="custom",
-        custom={"brief": "A {subject}.", "questions": [PHOTO]},
-        media=[entry.model_dump(mode="json")],
-    )
-    workspace = _workspace(workspace_root)
-    layers = workspace.layer_file(LISTING, entry.id)
-    layers.parent.mkdir()
-    layers.write_bytes(b"layers:\n- {id: el_1, type: image, src: '{listing.design}'}\n")
-    proof = f"listings/{LISTING}/samples/s1/proofs/v1.png"
-    answer(fake_layers, "issues", {**INSPECTED, "needs": {"srcs": [proof], "fonts": []}})
-
-    prepared = EntryPreparer(workspace, LISTING)(1, entry)
-
-    assert prepared is not None
-    with Image.open(prepared.assets[proof]) as drawn:
-        assert drawn.size == (64, 64)
-        assert drawn.getpixel((0, 0)) == (0, 0, 0, 0)
-        assert drawn.getpixel((32, 32)) == (9, 9, 9, 255)
 
 
 def test_an_unknown_entry_is_refused(workspace_root: Path) -> None:

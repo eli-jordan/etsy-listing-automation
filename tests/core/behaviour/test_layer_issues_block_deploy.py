@@ -1,6 +1,6 @@
 """One image whose layers have a problem blocks its listing's whole deploy (spec, *References*;
 P7), never the rest of the batch, and never deleting or retiring the listing. The wording of
-each problem is ``test_layer_validation.py``'s and ``test_layer_reference_issues.py``'s."""
+each problem is ``test_layered_images.py``'s and ``test_layer_reference_issues.py``'s."""
 
 from __future__ import annotations
 

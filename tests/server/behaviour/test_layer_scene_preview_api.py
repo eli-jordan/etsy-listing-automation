@@ -3,6 +3,7 @@ its scene (technical design, *API*). The worker is the fake, filling the canvas 
 
 from __future__ import annotations
 
+from collections import Counter
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -92,6 +93,42 @@ def test_layers_that_cannot_be_drawn_are_refused_and_not_passed_off_as_drawn(
     assert _picture(client, **scene).size
 
 
+BROKEN = {
+    "an unreadable layer file": (
+        b"layers: [",
+        f"Image 2: its layer file ./layers/{ENTRY}.yaml can't be read: ",
+    ),
+    "a missing layer file": (
+        None,
+        f"Image 2: its layer file ./layers/{ENTRY}.yaml can't be read: it is missing.",
+    ),
+    "a graphic component that is gone": (
+        b"layers:\n- {id: inst_1, type: component, component: badge, x: 1, y: 1}\n",
+        "Image 2: uses the graphic component badge, which doesn't exist.",
+    ),
+}
+
+
+@pytest.mark.parametrize("cause", list(BROKEN))
+def test_broken_layers_are_refused_with_why_and_not_answered_as_an_image_without_layers(
+    client: TestClient, workspace_root: Path, cause: str
+) -> None:
+    data, why = BROKEN[cause]
+    path = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    if data is None:
+        path.unlink()
+    else:
+        path.write_bytes(data)
+    scene = {"template": "flat-lay-01", "colour": "ivory", "entry": ENTRY}
+
+    refused = _ask(client, **scene, layers="1")
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"].startswith(why)
+    assert "etag" not in refused.headers
+    assert _ask(client, **scene).status_code == 200
+
+
 def test_layers_are_drawn_again_once_the_renderer_works(
     client: TestClient, fake_layers: Path
 ) -> None:
@@ -102,3 +139,60 @@ def test_layers_are_drawn_again_once_the_renderer_works(
     answer(fake_layers, "render", FILLED)
 
     assert _picture(client, **scene).getpixel((3, 3)) == FILL
+
+
+def test_a_layered_picture_keeps_its_etag_until_what_it_draws_changes(
+    client: TestClient, workspace_root: Path
+) -> None:
+    scene = {"template": "flat-lay-01", "colour": "ivory", "entry": ENTRY}
+    bare = _ask(client, **scene).headers["etag"]
+    before = _ask(client, **scene, layers="1").headers["etag"]
+
+    assert bare != before
+    assert _ask(client, **scene, layers="1").headers["etag"] == before
+
+    path = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    path.write_bytes(b"layers:\n- {id: el_1, type: text, text: Bye}\n")
+    assert _ask(client, **scene, layers="1").headers["etag"] not in (bare, before)
+
+
+@pytest.fixture
+def reads(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
+    """How often each file is read, by name."""
+    found: Counter[str] = Counter()
+    open_file = Path.open
+
+    def counted(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if "r" in mode:
+            found[path.name] += 1
+        return open_file(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", counted)
+    return found
+
+
+def test_one_request_reads_each_layer_file_and_component_once_and_the_listing_twice(
+    client: TestClient, workspace_root: Path, reads: Counter[str]
+) -> None:
+    """Twice: the listing itself, then as written, for the layers' context and every image."""
+    entries = [{**entry, "layers": f"./layers/{entry['id']}.yaml"} for entry in GALLERY]
+    field = {"label": "Tagline", "kind": "text", "value": "Hi"}
+    edit_listing(workspace_root, media=entries, fields={"tagline": field})
+    badge = workspace_root / "graphic-components" / "badge.yaml"
+    badge.parent.mkdir(exist_ok=True)
+    badge.write_bytes(b"name: Badge\nsize: [400, 400]\nelements: []\n")
+    files = [f"{entry['id']}.yaml" for entry in entries]
+    for file in files:
+        path = workspace_root / "listings" / LISTING / "layers" / file
+        path.write_bytes(b"layers:\n- {id: i, type: component, component: badge, x: 1, y: 1}\n")
+    expected = {**dict.fromkeys([*files, "badge.yaml"], 1), "listing.yaml": 2}
+
+    for url in (f"/api/listings/{LISTING}", "/api/listings"):
+        reads.clear()
+        assert client.get(url).status_code == 200
+        assert {name: reads[name] for name in expected} == expected, url
+
+    reads.clear()
+    scene = {"template": "flat-lay-01", "colour": "ivory", "entry": ENTRY, "layers": "1"}
+    assert _ask(client, **scene).status_code == 200
+    assert {name: reads[name] for name in expected} == {**expected, files[0]: 0}

@@ -1,24 +1,19 @@
 """A gallery entry's scene with its layers drawn over it, for ``scene-preview?layers=1``
-(technical design, *API*): the picture the Images tab's tiles show.
-
-Layers are placed in the scene's own pixels, so they are drawn over the full-size scene, as
-the render stage draws them, and a smaller picture is shrunk from that.
-"""
+(technical design, *API*): the picture the Images tab's tiles show."""
 
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
 
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
-from etsy_listings.core.config.media import layered_entries
 from etsy_listings.core.errors import RefusedError
-from etsy_listings.core.layers.renderer import LayerRenderError, RenderJob, shared_renderer
-from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.layers.images import BrokenLayers, DrawableLayers, digest
+from etsy_listings.core.layers.renderer import LayerRenderError
 
 
 class LayersNotDrawnError(RefusedError):
@@ -26,14 +21,18 @@ class LayersNotDrawnError(RefusedError):
     place: the page shows it itself, and says so."""
 
 
-def drawable_layers(workspace: Workspace, listing: str, entry_id: str | None) -> EntryLayers | None:
-    """``None`` for an entry without layers, which is its bare scene."""
-    entries = layered_entries(workspace.load_listing(listing).media)
-    found = next(((position, e) for position, e in entries if e.id == entry_id), None)
-    prepared = None if found is None else EntryPreparer(workspace, listing)(*found)
-    if prepared is not None and prepared.problems:
-        raise LayersNotDrawnError(" ".join(prepared.problems))
-    return prepared
+def layered_scene(
+    image: BrokenLayers | DrawableLayers,
+    full_scene: Callable[[], ScenePicture],
+    *,
+    max_edge: int | None,
+) -> ScenePicture:
+    """``image``'s layers over its full-size scene, shrunk to ``max_edge`` when given. An image
+    that can't be drawn is refused before its scene is made."""
+    if isinstance(image, BrokenLayers):
+        raise LayersNotDrawnError(" ".join(image.problems))
+    picture = _drawn_over(full_scene(), image)
+    return picture if max_edge is None else _shrunk(picture, max_edge)
 
 
 def _png(picture: ScenePicture) -> bytes:
@@ -44,37 +43,22 @@ def _png(picture: ScenePicture) -> bytes:
     return buffer.getvalue()
 
 
-def with_layers(prepared: EntryLayers, picture: ScenePicture) -> ScenePicture:
-    """``picture`` is the entry's full-size scene."""
-    renderer = shared_renderer()
+def _drawn_over(picture: ScenePicture, image: DrawableLayers) -> ScenePicture:
     with tempfile.TemporaryDirectory(prefix="layer-preview-") as folder:
         base, out = Path(folder) / "scene.png", Path(folder) / "layers.png"
         base.write_bytes(_png(picture))
-        with Image.open(base) as scene:
-            size = scene.size
-        job = RenderJob(size, base, prepared.scene, prepared.assets, prepared.fonts)
         try:
-            renderer.render(job, out)
+            image.draw(base, out)
         except LayerRenderError as exc:
             raise LayersNotDrawnError(str(exc)) from exc
         if isinstance(picture, SceneFrame):
             with Image.open(out) as drawn:
                 return SceneFrame(drawn.copy(), interactive=picture.interactive)
-        identity = digest(
-            {
-                "scene": picture.render_identity,
-                "layers": prepared.scene.request(),
-                "renderer": renderer.identity(),
-                "files": sorted(
-                    (str(p), p.stat().st_mtime_ns)
-                    for p in [*prepared.assets.values(), *(f.file for f in prepared.fonts)]
-                ),
-            }
-        )
+        identity = digest({"scene": picture.render_identity, **image.drawn()})
         return RenderedScene(png=out.read_bytes(), render_identity=identity)
 
 
-def shrunk(picture: ScenePicture, max_edge: int) -> SceneFrame:
+def _shrunk(picture: ScenePicture, max_edge: int) -> SceneFrame:
     """The editor-scale picture of a full-size one."""
     if isinstance(picture, SceneFrame):
         image = picture.image.copy()

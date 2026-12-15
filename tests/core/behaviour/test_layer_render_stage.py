@@ -17,6 +17,7 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.preview import needs_preview
 from etsy_listings.core.engine.run import preview_listing
+from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages.render import RenderSnapshot, RenderStage
 from etsy_listings.core.layers.fonts import using_font_client
 
@@ -196,6 +197,19 @@ def test_a_template_named_layers_keeps_its_scene_apart_from_an_entrys_layers(
     assert [out for action in render.actions for out in action.missing_outputs] == [
         f".cache/layer-renders/{LISTING}/black.png"
     ]
+
+
+@pytest.mark.parametrize(
+    "gone", [f"listings/{LISTING}/layers/{ENTRY}.yaml", "graphic-components/badge.yaml"]
+)
+def test_layers_broken_since_the_listing_was_checked_ask_for_a_new_plan(
+    gone: str, ctx: RunContext, workspace_root: Path
+) -> None:
+    (workspace_root / gone).unlink()
+
+    blocked = RenderStage().desired(ctx, LISTING, None)
+
+    assert blocked == Blocked("Image 2: its layers just changed. Plan again.")
 
 
 def test_a_worker_failure_at_render_blocks_with_its_message(

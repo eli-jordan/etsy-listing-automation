@@ -22,7 +22,7 @@ from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY, Pr
 from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.engine.stages.retract import RetractStage
 from etsy_listings.core.engine.status import is_live_etsy_state
-from etsy_listings.core.layers.issues import layer_problems
+from etsy_listings.core.layers.images import LayeredImages
 from etsy_listings.core.listing_artifacts import remove_listing
 from etsy_listings.core.workspace.listing_documents import (
     Document,
@@ -129,7 +129,7 @@ def walk(
     if config.lifecycle == "deleted":
         retract = RetractStage(delete_on_etsy=config.kind == "custom")
         return LifecycleWalk(stages=[retract], published=proven)
-    problems = layer_problems(ctx.workspace, listing, config)
+    problems = LayeredImages(ctx.workspace, listing, config).problems()
     return _deploying(config, pipeline, problems, published=proven)
 
 

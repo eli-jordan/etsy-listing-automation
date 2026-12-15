@@ -302,11 +302,15 @@ def test_back_right_after_closing_waits_for_a_save_that_fails(
     assert _values(workspace_root) == {}
 
 
+@pytest.mark.parametrize("cause", ["the renderer fails", "the layer file is gone"])
 def test_layers_that_cannot_be_drawn_are_named_on_the_tile_and_its_large_view(
-    phone_page, fake_layers: Path
+    phone_page, workspace_root: Path, fake_layers: Path, cause: str
 ) -> None:
     page = phone_page
-    answer(fake_layers, "render", {"ok": False, "error": "no canvas"})
+    if cause == "the renderer fails":
+        answer(fake_layers, "render", {"ok": False, "error": "no canvas"})
+    else:
+        (workspace_root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml").unlink()
     open_images(page, "Images")
     image_tile(page).get_by_text("Layers failed to render").wait_for()
     eventually(page, lambda: _picture(page), "the plain mockup")

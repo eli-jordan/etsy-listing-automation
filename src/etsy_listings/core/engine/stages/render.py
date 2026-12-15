@@ -10,7 +10,6 @@ from functools import partial
 from pathlib import Path
 from typing import Literal, override
 
-from PIL import Image
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.garment_profile import GarmentProfile
@@ -40,14 +39,8 @@ from etsy_listings.core.engine.stages.gates import (
     check_template_positions,
     resolved_design,
 )
-from etsy_listings.core.errors import UserFacingError
-from etsy_listings.core.layers.renderer import RenderJob, shared_renderer
-from etsy_listings.core.layers.scenes import (
-    LAYERS_REVISION,
-    EntryLayers,
-    EntryPreparer,
-)
-from etsy_listings.core.layers.stickers import PREFIX
+from etsy_listings.core.layers.images import DrawableLayers, LayeredImages
+from etsy_listings.core.layers.renderer import LayerRenderError
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
@@ -226,34 +219,14 @@ class LayerWork:
     entry_id: str
     scene: SceneWork
     """The scene it draws over."""
-    layer_file: Path
-    layers: EntryLayers
-    renderer: str
-    """The renderer's identity: a new bundle or new packages re-render every layered image."""
-    file_hashes: dict[str, dict[str, str]]
-    """``assets`` (picture value -> file hash) and ``fonts`` (``family|weight`` -> file
-    hash): new bytes under the same name re-render."""
+    layers: DrawableLayers
+    drawn: dict[str, object]
+    """``layers.drawn()`` as the stage resolved it; every hash comes from this one."""
     output: Path
 
-    def recipe(self) -> dict[str, object]:
-        """What the image shows besides its scene. The core's resolved nodes are all it draws, so
-        they stand for the layers, the components and the context: a hidden layer or an unused
-        answer changes nothing (technical design, *Render stage*: anything shown changes -> stale;
-        nothing else)."""
-        return {
-            "resolved": self.layers.inspection.resolved,
-            **self.file_hashes,
-            "renderer": self.renderer,
-            "revision": LAYERS_REVISION,
-        }
-
     def inputs(self, relative: Callable[[Path], str]) -> tuple[str, ...]:
-        # A bundled sticker ships with the app, outside the workspace: it isn't a workspace
-        # input, and its bytes are already in the recipe's file hashes.
-        pictures = (p for src, p in self.layers.assets.items() if not src.startswith(PREFIX))
-        files = [self.layer_file, *pictures]
-        files += [font.file for font in self.layers.fonts]
-        return (*self.scene.inputs(relative), *dict.fromkeys(map(relative, files)))
+        files = dict.fromkeys(map(relative, self.layers.files()))
+        return (*self.scene.inputs(relative), *files)
 
 
 def _layer_key(entry_id: str) -> str:
@@ -319,7 +292,7 @@ def scene_hash(desired: RenderDesired, work: SceneWork) -> str:
 
 
 def layers_hash(desired: RenderDesired, work: LayerWork) -> str:
-    return canonical_hash({"scene_hash": scene_hash(desired, work.scene), **work.recipe()})
+    return canonical_hash({"scene_hash": scene_hash(desired, work.scene), **work.drawn})
 
 
 def _hash_token(digest: str) -> str:
@@ -746,31 +719,22 @@ def _resolve_scenes(
 def _resolve_layer_works(
     workspace: Workspace, listing: str, listing_cfg: Listing, works: Sequence[SceneWork]
 ) -> list[LayerWork] | Blocked:
-    """Starts nothing for a listing without layers; a cached inspection starts nothing either.
-    ``lifecycle.walk`` has already refused a listing whose layers have a problem, so one here
+    """``lifecycle.walk`` has already refused a listing whose layers have a problem, so one here
     came from an edit made since."""
-    entries = layered_entries(listing_cfg.media)
-    if not entries:
-        return []
     scenes = {work.key: work for work in works}
-    prepare = EntryPreparer(workspace, listing)
+    images = LayeredImages(workspace, listing, listing_cfg)
     layer_works = []
-    for position, entry in entries:
-        prepared = prepare(position, entry)
-        if prepared is None or prepared.problems:
+    for position, entry in layered_entries(listing_cfg.media):
+        layers = images.image(entry.id)
+        if not isinstance(layers, DrawableLayers):
             return Blocked(f"Image {position}: its layers just changed. Plan again.")
         layer_works.append(
             LayerWork(
                 key=_layer_key(entry.id),
                 entry_id=entry.id,
                 scene=scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))],
-                layer_file=workspace.layer_file(listing, entry.id),
-                layers=prepared,
-                renderer=shared_renderer().identity(),
-                file_hashes={
-                    "assets": {src: hash_file(path) for src, path in prepared.assets.items()},
-                    "fonts": {f"{f.family}|{f.weight}": hash_file(f.file) for f in prepared.fonts},
-                },
+                layers=layers,
+                drawn=layers.drawn(),
                 output=workspace.layer_render_file(listing, entry.id),
             )
         )
@@ -795,25 +759,10 @@ def _resolve_works(
 
 
 def _draw_layers(work: LayerWork, base: Path, target: Path) -> None:
-    """``work``'s layers over ``base``, written whole or not at all."""
-    with Image.open(base) as picture:
-        size = picture.size
-    job = RenderJob(
-        size=size,
-        base=base,
-        scene=work.layers.scene,
-        assets=work.layers.assets,
-        fonts=work.layers.fonts,
-    )
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.drawing.png")
     try:
-        shared_renderer().render(job, temporary)
-        temporary.replace(target)
-    except UserFacingError as exc:
+        work.layers.draw(base, target)
+    except LayerRenderError as exc:
         raise StageBlockedError(f"Image {work.layers.position}: {exc}") from exc
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def _previews_needed(
