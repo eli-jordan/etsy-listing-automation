@@ -9,7 +9,7 @@ import uvicorn
 
 from etsy_listings.core.ai.host import CliHost
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.ai.process import CliProcessError
+from etsy_listings.core.ai.process import CliProcessError, ProcessResult
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.server.api.simulator import PAGE_PATHS
 
@@ -30,14 +30,20 @@ def serve_development(config: uvicorn.Config, ui: Path, port: int, host: CliHost
     stop = threading.Event()
     with config.bind_socket() as backend, ThreadPoolExecutor(max_workers=1) as pool:
         argv = [*node, "scripts/simulator/start.mjs", str(port), str(backend.getsockname()[1])]
-        frontend = pool.submit(
-            host.run_managed,
-            argv,
-            cwd=ui,
-            input_text=json.dumps(PAGE_PATHS),
-            deadline=Deadline(float("inf")),
-            cancel_event=stop,
-        )
+
+        def run_frontend() -> ProcessResult | None:
+            while not server.started:
+                if stop.wait(0.05):
+                    return None
+            return host.run_managed(
+                argv,
+                cwd=ui,
+                input_text=json.dumps(PAGE_PATHS),
+                deadline=Deadline(float("inf")),
+                cancel_event=stop,
+            )
+
+        frontend = pool.submit(run_frontend)
 
         def stop_api(_: object) -> None:
             server.should_exit = True
@@ -51,5 +57,5 @@ def serve_development(config: uvicorn.Config, ui: Path, port: int, host: CliHost
             result = frontend.result()
         except CliProcessError as exc:
             raise UserFacingError(f"Could not start Vite: {exc}") from exc
-        if not result.cancelled:
+        if result is not None and not result.cancelled:
             raise UserFacingError(f"Simulator frontend stopped: {result.stderr.strip()}")
