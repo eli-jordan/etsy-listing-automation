@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Sample } from "../../api/samples";
-import { SampleSelect } from "./ImageEditorDialog";
+import { SampleSelect } from "./SampleSelect";
 
 const AT = "2026-12-01T10:00:00Z";
 const sample = (id: string, label: string, proofs: number): Sample =>
@@ -18,7 +18,7 @@ const sample = (id: string, label: string, proofs: number): Sample =>
   }) as Sample;
 const SAMPLES = [sample("s1", "Frenchie", 2), sample("s2", "Golden", 1)];
 
-describe("the image editor's Sample select", () => {
+describe("the Sample select", () => {
   it("offers every proof of every sample and picks one", () => {
     const onChoose = vi.fn();
     render(

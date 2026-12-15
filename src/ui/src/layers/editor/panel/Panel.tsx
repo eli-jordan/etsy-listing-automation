@@ -1,14 +1,12 @@
 import { useState, useSyncExternalStore } from "react";
 import { Chip } from "../../../components/ui/Chip";
 import type { Component, Context, Copy } from "../../core/types";
-import { variableValue } from "../../core/resolve";
 import type { LayerEditor } from "../store";
 import { LayersSection } from "./LayersSection";
 import { PanelHead, Section } from "./controls";
-import { ValueField } from "./ValueField";
+import { CopyValues } from "./CopyValues";
 import { ElementPanel } from "./ElementPanel";
 import { Arrange, MultiPanel } from "./Arrange";
-import { isRef } from "../../core/refs";
 import { Library } from "./Library";
 import { Pictures } from "./pictures";
 import type { LoadImage } from "../../core/build";
@@ -101,43 +99,7 @@ function CopyPanel({
         onClose={() => editor.select([])}
       />
       <Section title="Values">
-        {component.variables.map((variable) => {
-          const result = variableValue(component, copy.values ?? {}, variable.name, context);
-          const value = result.own ? copy.values?.[variable.name] : variable.default;
-          return (
-            <div key={variable.name} className="editor-copy-value">
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="font-semibold">{variable.label}</span>
-                {result.own ? (
-                  <button
-                    type="button"
-                    className="btn-link text-xs"
-                    aria-label={`Reset ${variable.label} to default`}
-                    onClick={() => editor.setValue(copy.id, variable.name, undefined)}
-                  >
-                    Default
-                  </button>
-                ) : (
-                  <Chip>Default</Chip>
-                )}
-              </div>
-              <ValueField
-                label={variable.label}
-                kind={variable.kind}
-                value={value}
-                where="instance"
-                previewWhere={result.own ? "instance" : "default"}
-                onChange={(next) =>
-                  editor.setValue(copy.id, variable.name, next, {
-                    ...(["text", "number", "image", "font"].includes(variable.kind) || isRef(value)
-                      ? { merge: `${copy.id}.${variable.name}` }
-                      : {}),
-                  })
-                }
-              />
-            </div>
-          );
-        })}
+        <CopyValues editor={editor} copy={copy} component={component} context={context} />
       </Section>
       <Section title="Component">
         <a

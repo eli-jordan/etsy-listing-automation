@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { modelInfo } from "../../api/customListings";
-import {
-  getLayerContext,
-  getLayers,
-  type LayerContext,
-  type LayerFile,
-  listGraphicComponents,
-  saveLayers,
-} from "../../api/layers";
 import { listingScenePreviewUrl } from "../../api/listings";
 import type { Sample } from "../../api/samples";
 import { SaveState } from "../../components/ui/SaveState";
@@ -17,26 +8,22 @@ import { Dock } from "../../layers/editor/Dock";
 import { pictureLoader } from "../../layers/editor/assets";
 import { ConflictNotice, EditorDialog } from "../../layers/editor/EditorDialog";
 import { useEditorKeys } from "../../layers/editor/useEditorKeys";
-import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
+import type { LayerEditor } from "../../layers/editor/store";
 import { Panel } from "../../layers/editor/panel/Panel";
 import { useAssetVersion } from "../../layers/editor/assetVersion";
-import type { Component } from "../../layers/core/types";
-import { mediaLabel, pictureFor } from "../../media";
-import { queryClient, useData } from "../../shell/query";
-import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
-import { layersKey, useEntryLayers } from "./entryLayers";
-import { imageFields } from "./imageFields";
+import { mediaLabel } from "../../media";
+import type { ListingDetail } from "../../types";
+import { useEntryLayers } from "./entryLayers";
 import {
-  type SampleChoice,
-  choiceValue,
-  missingChoice,
-  parseChoice,
-  proofLabel,
-} from "./gallerySamples";
-
-type Mockup = TemplateMediaEntry & { id: string };
-const isMockup = (entry: MediaEntry): entry is Mockup =>
-  typeof entry !== "string" && entry.id !== undefined;
+  isMockup,
+  layeredPicture,
+  type LoadedLayers,
+  type Mockup,
+  openImageLayers,
+  useImageLayers,
+  useLayerContext,
+} from "./imageLayers";
+import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 
 const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
 
@@ -140,23 +127,7 @@ function ImageStrip({
           >
             <img
               className="size-full object-cover"
-              src={pictureFor(
-                mockup,
-                {
-                  listing: detail.name,
-                  version: [
-                    detail.design_content_hash,
-                    layers[mockup.id]?.version,
-                    mockup.sample?.id,
-                    mockup.sample?.proof,
-                    mockup.layers ? detail.modified_at : null,
-                  ]
-                    .filter(Boolean)
-                    .join("."),
-                },
-                "tile",
-                detail.name,
-              )}
+              src={layeredPicture(detail, mockup, layers[mockup.id]?.version)}
               alt=""
               draggable={false}
             />
@@ -171,15 +142,6 @@ function ImageStrip({
       })}
     </nav>
   );
-}
-
-/** An image's layer context, read again whenever the listing saves (its sample, fields). */
-function contextQuery(detail: ListingDetail, entry: string) {
-  return {
-    queryKey: ["layer-context", detail.name, entry, detail.modified_at ?? ""],
-    queryFn: () => getLayerContext(detail.name, entry),
-    placeholderData: (previous: LayerContext | undefined) => previous,
-  };
 }
 
 /** The canvas for one image, once its layer file, context and the components have loaded. */
@@ -199,20 +161,9 @@ function EditorArea({
   const listing = detail.name;
   // The scene and the context follow what the saved listing prints (its sample).
   const saved = detail.modified_at ?? "";
-  const file = useData({
-    queryKey: layersKey(listing, entry.id),
-    queryFn: () => getLayers(listing, entry.id),
-    staleTime: Infinity,
-  });
-  const context = useData(contextQuery(detail, entry.id));
-  const components = useData({
-    queryKey: ["graphic-components"],
-    queryFn: async () => (await listGraphicComponents()).map((c) => c.component),
-  });
-  const failed = [file, context, components].find((read) => read.error)?.error;
-  if (failed)
-    return <p className="app__status p-6">{`Couldn't open this image: ${failed.message}`}</p>;
-  if (!file.data || !context.data || !components.data) return null;
+  const { failure, loaded } = useImageLayers(detail, entry.id);
+  if (failure) return <p className="app__status p-6">{failure}</p>;
+  if (!loaded) return null;
   const background = listingScenePreviewUrl(
     listing,
     entry.template,
@@ -226,9 +177,7 @@ function EditorArea({
       listing={listing}
       title={detail.etsy.title || detail.name}
       entry={entry.id}
-      file={file.data}
-      context={context.data}
-      components={components.data}
+      {...loaded}
       background={background}
       onLayersFileChanged={onLayersFileChanged}
       onListingChanged={onListingChanged}
@@ -248,13 +197,10 @@ function LoadedEditor({
   onLayersFileChanged,
   onListingChanged,
   onEditor,
-}: {
+}: LoadedLayers & {
   listing: string;
   title: string;
   entry: string;
-  file: LayerFile;
-  context: LayerContext;
-  components: Component[];
   background: string;
   onLayersFileChanged: () => void;
   onListingChanged: (patch: Record<string, unknown>) => void;
@@ -263,23 +209,13 @@ function LoadedEditor({
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [editor] = useState(() => {
-    const transport: LayerTransport = {
-      save: async (layers, version) => {
-        const saved = await saveLayers(listing, entry, layers, version);
-        queryClient.setQueryData(layersKey(listing, entry), saved);
-        return saved;
-      },
-      load: async () => {
-        const fresh = await getLayers(listing, entry);
-        queryClient.setQueryData(layersKey(listing, entry), fresh);
-        return fresh;
-      },
-      onSaved: onLayersFileChanged,
-    };
-    const fields = context.context.fields ?? [];
-    const opened = new LayerEditor(file, transport, undefined, undefined, {
-      initial: fields,
-      transport: imageFields(listing, entry, fields, onListingChanged),
+    const opened = openImageLayers({
+      listing,
+      entry,
+      file,
+      context,
+      onLayersFileChanged,
+      onListingChanged,
     });
     const selected = params.get("selected");
     if (file.layers.some((layer) => layer.id === selected)) opened.select([String(selected)]);
@@ -366,29 +302,14 @@ function useSceneSize(
 
 /** The top bar's mockup settings: the shirt colour, and on a custom listing which sample's
  * proof the mockup prints (spec, *What the image editor can do*). */
-function PrintedSample({ detail, entry, samples, onUpdate, onFlush }: Props & { entry: Mockup }) {
-  const context = useData(contextQuery(detail, entry.id));
+function PrintedSample(props: EntrySampleProps) {
+  const { detail, entry } = props;
+  const context = useLayerContext(detail, entry.id);
   const hex = context.data?.context.image?.colourHex;
   return (
     <span className="inline-flex items-center gap-2 text-sm text-ink-soft">
       <ColourDot colour={entry.colour ?? null} hex={hex} />
-      {detail.kind === "custom" ? (
-        <label className="inline-flex items-center gap-2">
-          Sample
-          <SampleSelect
-            choice={entry.sample ?? null}
-            samples={samples ?? []}
-            onChoose={(choice) => {
-              onUpdate({
-                media: detail.media.map((m) => (m === entry ? { ...entry, sample: choice } : m)),
-              });
-              onFlush();
-            }}
-          />
-        </label>
-      ) : (
-        "Prints the listing design"
-      )}
+      {detail.kind === "custom" ? <EntrySample {...props} /> : "Prints the listing design"}
     </span>
   );
 }
@@ -402,54 +323,4 @@ function ColourDot({ colour, hex }: { colour: string | null; hex: string | undef
       title={colour}
     />
   );
-}
-
-/** Every proof of every sample, grouped by sample. A choice that names no proof any more stays
- * shown, disabled, saying why. */
-export function SampleSelect({
-  choice,
-  samples,
-  onChoose,
-}: {
-  choice: SampleChoice | null;
-  samples: readonly Sample[];
-  onChoose: (choice: SampleChoice) => void;
-}) {
-  const made = samples.filter((sample) => sample.proofs.length > 0);
-  const missing = choice === null ? null : missingChoice(choice, samples);
-  const value = choice === null ? "" : choiceValue(choice);
-  const placeholder = choice === null ? emptyText(made.length) : missing;
-  return (
-    <select
-      className={[
-        "sample-picker max-w-[240px]",
-        placeholder !== null ? "border-danger text-danger" : "",
-      ].join(" ")}
-      value={value}
-      disabled={made.length === 0}
-      onChange={(event) => {
-        const picked = parseChoice(event.target.value);
-        if (picked !== null) onChoose(picked);
-      }}
-    >
-      {placeholder !== null && (
-        <option value={value} disabled>
-          {placeholder}
-        </option>
-      )}
-      {made.map((sample) => (
-        <optgroup key={sample.id} label={sample.label}>
-          {sample.proofs.map((proof, index) => (
-            <option key={proof.id} value={choiceValue({ id: sample.id, proof: proof.id })}>
-              {`${sample.label} · ${proofLabel(index, modelInfo(proof.model).label)}`}
-            </option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
-  );
-}
-
-function emptyText(made: number): string {
-  return made === 0 ? "No sample proofs yet" : "Choose a sample";
 }
