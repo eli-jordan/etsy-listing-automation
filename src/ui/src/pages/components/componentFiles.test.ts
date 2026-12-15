@@ -62,10 +62,12 @@ function workspace(layers: Layer[] = [copy({ caption: "World" })]) {
   const editor = new LayerEditor(
     { layers: BADGE.elements, version: "1" },
     componentTransport("badge"),
-    undefined,
-    undefined,
-    undefined,
-    { initial: BADGE, copies: componentCopies("badge", identitiesOf({ component: BADGE })) },
+    {
+      component: {
+        initial: BADGE,
+        copies: componentCopies("badge", identitiesOf({ component: BADGE })),
+      },
+    },
   );
   const values = () => {
     const [layer] = disk.layers;

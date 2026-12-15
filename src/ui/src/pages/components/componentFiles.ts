@@ -7,12 +7,11 @@ import {
   getLayers,
   graphicComponentUsages,
   type LayerFile,
-  type RewrittenLayerFile,
   saveGraphicComponent,
   saveLayers,
 } from "../../api/layers";
 import { deleteComponent, followVariables, type Identities } from "../../layers/core/ops";
-import type { Component, Context, Layer, Value } from "../../layers/core/types";
+import type { Layer, Value } from "../../layers/core/types";
 import { componentsChanged } from "../../layers/editor/assetVersion";
 import type { ComponentEditing, LayerTransport } from "../../layers/editor/store";
 import { queryClient } from "../../shell/query";
@@ -113,21 +112,13 @@ export async function detachAndDelete(id: string): Promise<void> {
   );
   await deleteGraphicComponent(
     id,
-    images.map(({ file, context }) => detached(file, component, context)),
+    images.map(({ file, context }) => ({
+      ...file,
+      layers: deleteComponent(file.layers, component, context),
+    })),
   );
   // The delete answers no new versions, so an image opened next must read its file again.
   for (const { listing, entry } of usages)
     queryClient.removeQueries({ queryKey: layersKey(listing, entry) });
   refresh();
-}
-
-function detached(
-  file: RewrittenLayerFile,
-  component: Component,
-  context: Context,
-): RewrittenLayerFile {
-  const { image = file.layers } = deleteComponent({ image: file.layers }, component, {
-    image: context,
-  });
-  return { ...file, layers: image };
 }

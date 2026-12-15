@@ -82,12 +82,11 @@ function openEditor({ component, version }: VersionedComponent): LayerEditor {
   return new LayerEditor(
     { layers: component.elements, version },
     componentTransport(component.id),
-    undefined,
-    undefined,
-    undefined,
     {
-      initial: component,
-      copies: componentCopies(component.id, identitiesOf({ component })),
+      component: {
+        initial: component,
+        copies: componentCopies(component.id, identitiesOf({ component })),
+      },
     },
   );
 }

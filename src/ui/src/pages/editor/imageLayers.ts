@@ -128,9 +128,8 @@ function openImageLayers({
     onSaved: onLayersFileChanged,
   };
   const fields = context.context.fields ?? [];
-  return new LayerEditor(file, transport, undefined, undefined, {
-    initial: fields,
-    transport: imageFields(listing, entry, fields, onListingChanged),
+  return new LayerEditor(file, transport, {
+    fields: { initial: fields, transport: imageFields(listing, entry, fields, onListingChanged) },
   });
 }
 

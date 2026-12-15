@@ -32,15 +32,15 @@ it("renames a field across free elements, copy values and fields as one undoable
         return { layers, version: "2" };
       },
     },
-    undefined,
-    undefined,
     {
-      initial: fields,
-      transport: {
-        load: async () => ({ fields: savedFields, files }),
-        save: async (next, rewritten) => {
-          savedFields = next;
-          files = rewritten;
+      fields: {
+        initial: fields,
+        transport: {
+          load: async () => ({ fields: savedFields, files }),
+          save: async (next, rewritten) => {
+            savedFields = next;
+            files = rewritten;
+          },
         },
       },
     },
@@ -86,15 +86,15 @@ it("keeps a field rename after a stale file refusal and can retry it over fresh 
         return { layers, version: "2" };
       },
     },
-    undefined,
-    undefined,
     {
-      initial: fields,
-      transport: {
-        load: async () => ({ fields: savedFields, files: {} }),
-        save: async (next) => {
-          if (stale) throw new ApiError(412, "Another image changed");
-          savedFields = next;
+      fields: {
+        initial: fields,
+        transport: {
+          load: async () => ({ fields: savedFields, files: {} }),
+          save: async (next) => {
+            if (stale) throw new ApiError(412, "Another image changed");
+            savedFields = next;
+          },
         },
       },
     },
@@ -121,11 +121,11 @@ it("waits for a rename still reading the other images before it may leave", asyn
       load: async () => ({ layers: [], version: "1" }),
       save: async (layers) => ({ layers, version: "2" }),
     },
-    undefined,
-    undefined,
     {
-      initial: fields,
-      transport: { load: () => read.promise, save: async (next) => void saved.push(next) },
+      fields: {
+        initial: fields,
+        transport: { load: () => read.promise, save: async (next) => void saved.push(next) },
+      },
     },
   );
   const renamed = editor.renameField("tagline", "Gift line");

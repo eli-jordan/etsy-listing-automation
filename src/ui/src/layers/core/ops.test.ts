@@ -101,19 +101,19 @@ test("field renames follow every image, component value and nested field; remova
 
 test("detaching and deleting a component preserve each image's displayed values and grouping", () => {
   const copy = { ...newComponent(component, { x: 200, y: 200 }), id: "copy" };
-  const files = { first: [copy], second: [copy] };
-  const contexts = {
-    first: { listing: { name: "Rocky" } },
-    second: { listing: { name: "Fluffy" } },
-  };
-  const detached = detach(files.first, "copy", component, contexts.first, () => "fresh");
+  const context = { listing: { name: "Rocky" } };
+  const detached = detach([copy], "copy", component, context, () => "fresh");
   expect(detached).toMatchObject([
     { type: "text", text: "Rocky", x: 200, y: 200, groupId: "fresh" },
   ]);
-  const rewritten = deleteComponent(files, component, contexts);
-  expect(rewritten.first?.[0]).toMatchObject({ type: "text", text: "Rocky" });
-  expect(rewritten.second?.[0]).toMatchObject({ type: "text", text: "Fluffy" });
-  expect(files.first).toEqual([copy]);
+  const other = { ...newShape("rect", { x: 1, y: 1 }), id: "other" };
+  const layers = [copy, other, { ...copy, id: "copy2" }];
+  expect(deleteComponent(layers, component, context)).toMatchObject([
+    { type: "text", text: "Rocky" },
+    { id: "other" },
+    { type: "text", text: "Rocky" },
+  ]);
+  expect(layers[0]).toEqual(copy);
 });
 
 test("resizing a component shifts its parts around the centre and clamps the canvas", () => {

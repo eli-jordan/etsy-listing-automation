@@ -3,6 +3,7 @@ import type { LayerFile } from "../../api/layers";
 import type { SaveStatus } from "../../components/ui/SaveState";
 import { type Clock, WRITTEN, WriteLoop } from "../../hooks/writeLoop";
 import { Listeners } from "../../hooks/listeners";
+import { errorMessage } from "../../errors";
 import { KIND_DEFAULTS, KINDS, uid } from "../core/model";
 import {
   detach,
@@ -20,16 +21,7 @@ import {
   resizeComponent,
   type Identities,
 } from "../core/ops";
-import type {
-  Component,
-  Context,
-  Element,
-  Field,
-  Kind,
-  Layer,
-  Value,
-  Variable,
-} from "../core/types";
+import type { Component, Context, Element, Field, Kind, Layer, Value } from "../core/types";
 
 export interface EditorDocument {
   /** Bottom first, as the file stores them. */
@@ -64,6 +56,13 @@ export interface LayerTransport {
   save(layers: Layer[], version: string, document?: EditorDocument): Promise<LayerFile>;
   load(): Promise<EditorFile>;
   onSaved?: () => void;
+}
+
+interface EditorOptions {
+  clock?: Clock;
+  newId?: (prefix?: string) => string;
+  fields?: { initial: Field[]; transport: FieldTransport };
+  component?: ComponentEditing;
 }
 
 /** The dock's tools (interactions.md, *Canvas*): V, T, I, S, R, L. */
@@ -103,6 +102,12 @@ export const identitiesOf = ({
       { key: variableKeys[v.name] ?? v.name, kind: v.kind },
     ]),
   );
+/** The first free `<prefix>_<n>`, with the label a new value of this kind starts with. */
+const unnamed = (prefix: string, kind: Kind, taken: { name: string }[] = []) => {
+  let index = 1;
+  while (taken.some(({ name }) => name === `${prefix}_${index}`)) index++;
+  return { name: `${prefix}_${index}`, label: `${KINDS[kind].label} ${index}`, kind };
+};
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
@@ -123,26 +128,27 @@ export class LayerEditor {
   private savedLayers: Layer[];
   private savedComponent: Component | undefined;
   private savedVariables: Identities;
+  private readonly newId: (prefix?: string) => string;
+  private readonly fieldEditing: EditorOptions["fields"];
+  private readonly componentEditing: EditorOptions["component"];
 
   constructor(
     file: LayerFile,
     private readonly transport: LayerTransport,
-    clock?: Clock,
-    private readonly newId: (prefix?: string) => string = uid,
-    private readonly fieldEditing?: { initial: Field[]; transport: FieldTransport },
-    private readonly componentEditing?: ComponentEditing,
+    { clock, newId = uid, fields, component }: EditorOptions = {},
   ) {
+    this.newId = newId;
+    this.fieldEditing = fields;
+    this.componentEditing = component;
     this.version = file.version;
     this.savedLayers = file.layers;
-    this.savedComponent = componentEditing?.initial;
-    this.savedVariables = componentEditing
-      ? identitiesOf({ component: componentEditing.initial })
-      : {};
+    this.savedComponent = component?.initial;
+    this.savedVariables = component ? identitiesOf({ component: component.initial }) : {};
     this.state = {
       layers: file.layers,
-      fields: fieldEditing?.initial ?? [],
+      fields: fields?.initial ?? [],
       files: {},
-      ...(componentEditing ? startOf(componentEditing.initial) : {}),
+      ...(component ? startOf(component.initial) : {}),
       selection: [],
       tool: "select",
       shape: "rect",
@@ -188,20 +194,11 @@ export class LayerEditor {
     this.changeComponent((c) => resizeComponent(c, width, height), "size");
 
   addVariable = (kind: Kind) => {
-    const taken = new Set(this.state.component?.variables.map((v) => v.name));
-    let index = 1;
-    while (taken.has(`variable_${index}`)) index++;
-    const name = `variable_${index}`;
-    const variable: Variable = {
-      name,
-      label: `${KINDS[kind].label} ${index}`,
-      kind,
-      default: KIND_DEFAULTS[kind],
-    };
+    const added = unnamed("variable", kind, this.state.component?.variables);
     this.changeComponent(
-      (c) => ({ ...c, variables: [...c.variables, variable] }),
+      (c) => ({ ...c, variables: [...c.variables, { ...added, default: KIND_DEFAULTS[kind] }] }),
       undefined,
-      (keys) => ({ ...keys, [name]: this.newId("var") }),
+      (keys) => ({ ...keys, [added.name]: this.newId("var") }),
     );
   };
 
@@ -248,37 +245,22 @@ export class LayerEditor {
       return { ...c, variables };
     });
 
-  setFieldValue = (name: string, value: Value) => {
-    this.commit(this.state.layers, this.state.selection, `field.${name}`, {
-      fields: this.state.fields.map((field) => (field.name === name ? { ...field, value } : field)),
-    });
-  };
+  setFieldValue = (name: string, value: Value) =>
+    this.changeFields(
+      (fields) => fields.map((field) => (field.name === name ? { ...field, value } : field)),
+      `field.${name}`,
+    );
 
-  addField = (kind: Kind) => {
-    let index = 1;
-    while (this.state.fields.some((field) => field.name === `field_${index}`)) index++;
-    const field: Field = {
-      name: `field_${index}`,
-      label: `${KINDS[kind].label} ${index}`,
-      kind,
-      value: KIND_DEFAULTS[kind],
-    };
-    this.commit(this.state.layers, this.state.selection, undefined, {
-      fields: [...this.state.fields, field],
-    });
-  };
+  addField = (kind: Kind) =>
+    this.changeFields((fields) => [
+      ...fields,
+      { ...unnamed("field", kind, fields), value: KIND_DEFAULTS[kind] },
+    ]);
 
-  reKindField = (name: string, kind: Kind) => {
-    this.commit(this.state.layers, this.state.selection, undefined, {
-      fields: reKindField(this.state.fields, name, kind),
-    });
-  };
+  reKindField = (name: string, kind: Kind) =>
+    this.changeFields((fields) => reKindField(fields, name, kind));
 
-  removeField = (name: string) => {
-    this.commit(this.state.layers, this.state.selection, undefined, {
-      fields: removeField(this.state.fields, name),
-    });
-  };
+  removeField = (name: string) => this.changeFields((fields) => removeField(fields, name));
 
   renameField = (name: string, label: string): Promise<void> => {
     const renaming = this.renameEverywhere(name, label).finally(() => {
@@ -312,38 +294,25 @@ export class LayerEditor {
 
   /** Sets attributes on layers by id, as one undoable edit; edits with the same `merge` key in a
    * row (typing in one field) are one step, as the prototype's store merges them (P5). */
-  change = (changes: Record<string, Partial<Layer>>, { merge }: { merge?: string } = {}) => {
-    this.commit(
-      this.state.layers.map((layer) =>
-        changes[layer.id] ? ({ ...layer, ...changes[layer.id] } as Layer) : layer,
-      ),
-      this.state.selection,
+  change = (changes: Record<string, Partial<Layer>>, { merge }: { merge?: string } = {}) =>
+    this.changeEach(
+      (layer) => (changes[layer.id] ? ({ ...layer, ...changes[layer.id] } as Layer) : layer),
       merge,
     );
-  };
 
-  setVisible = (ids: string[], visible: boolean) => {
-    const picked = new Set(ids);
-    this.commit(
-      this.state.layers.map((layer) => {
-        if (!picked.has(layer.id)) return layer;
-        const rest = without(layer, "visible");
-        return (visible ? rest : { ...rest, visible: false }) as Layer;
-      }),
-    );
-  };
+  setVisible = (ids: string[], visible: boolean) =>
+    this.changeEach((layer) => {
+      if (!ids.includes(layer.id)) return layer;
+      const rest = without(layer, "visible");
+      return (visible ? rest : { ...rest, visible: false }) as Layer;
+    });
 
-  setValue = (id: string, name: string, value: Value, { merge }: { merge?: string } = {}) => {
-    this.commit(
-      this.state.layers.map((layer) => {
-        if (layer.id !== id || layer.type !== "component") return layer;
-        const values = without(layer.values ?? {}, name);
-        return { ...layer, values: value === undefined ? values : { ...values, [name]: value } };
-      }),
-      this.state.selection,
-      merge,
-    );
-  };
+  setValue = (id: string, name: string, value: Value, { merge }: { merge?: string } = {}) =>
+    this.changeEach((layer) => {
+      if (layer.id !== id || layer.type !== "component") return layer;
+      const values = without(layer.values ?? {}, name);
+      return { ...layer, values: value === undefined ? values : { ...values, [name]: value } };
+    }, merge);
 
   add = (layers: Layer[], { edit = false }: { edit?: boolean } = {}) => {
     this.commit(
@@ -375,14 +344,7 @@ export class LayerEditor {
     );
   };
 
-  remove = () => {
-    const gone = new Set(this.state.selection);
-    if (gone.size === 0) return;
-    this.commit(
-      this.state.layers.filter((l) => !gone.has(l.id)),
-      [],
-    );
-  };
+  remove = () => this.removeLayers(this.state.selection);
 
   copy = () => {
     this.clipboard = this.selected();
@@ -477,8 +439,7 @@ export class LayerEditor {
     try {
       await settle(await this.transport.load());
     } catch (error) {
-      const why = error instanceof Error ? error.message : String(error);
-      const message = `${this.conflictMessage()}\nCouldn't load the saved version: ${why}`;
+      const message = `${this.conflictMessage()}\nCouldn't load the saved version: ${errorMessage(error)}`;
       this.show({ status: { kind: "conflict", message } });
     }
   }
@@ -519,6 +480,15 @@ export class LayerEditor {
       files,
       ...(component && variableKeys ? { component, variableKeys } : {}),
     };
+  }
+
+  private changeEach(change: (layer: Layer) => Layer, merge?: string) {
+    this.commit(this.state.layers.map(change), this.state.selection, merge);
+  }
+
+  private changeFields(change: (fields: Field[]) => Field[], merge?: string) {
+    const { layers, selection, fields } = this.state;
+    this.commit(layers, selection, merge, { fields: change(fields) });
   }
 
   private changeComponent(
@@ -598,7 +568,7 @@ export class LayerEditor {
   }
 
   private failed(error: unknown): string {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     if (error instanceof ApiError && error.status === 412) {
       this.conflicted = true;
       this.loop.discard();

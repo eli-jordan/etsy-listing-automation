@@ -62,9 +62,7 @@ function interruptedRename() {
       load: () => getLayers("shirt", "current"),
       save: (layers, version) => saveLayers("shirt", "current", layers, version),
     },
-    undefined,
-    undefined,
-    { initial: fields, transport: imageFields("shirt", "current", fields, adopt) },
+    { fields: { initial: fields, transport: imageFields("shirt", "current", fields, adopt) } },
   );
   return { editor, server, adopt, issue };
 }

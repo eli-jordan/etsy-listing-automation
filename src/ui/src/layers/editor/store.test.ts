@@ -25,14 +25,19 @@ function harness(layers: Layer[] = [badge, text("t1")]) {
     load: () => Promise.resolve(structuredClone(disk.file)),
   };
   let ids = 0;
-  const editor = new LayerEditor(
-    { layers, version: "v1" },
-    transport,
+  const editor = new LayerEditor({ layers, version: "v1" }, transport, {
     clock,
-    (prefix) => `${prefix}_new${++ids}`,
-  );
+    newId: (prefix) => `${prefix}_new${++ids}`,
+  });
   const state = () => editor.snapshot();
   const ids_ = () => state().layers.map((l) => l.id);
+  const send = async (answer: (save: (typeof saves)[number]) => void) => {
+    clock.advance(AUTOSAVE_DEBOUNCE_MS);
+    await turns();
+    const save = saves.at(-1);
+    if (save) answer(save);
+    await turns();
+  };
   return {
     editor,
     clock,
@@ -42,13 +47,10 @@ function harness(layers: Layer[] = [badge, text("t1")]) {
     state,
     ids: ids_,
     /** Lets the debounce run out and answers the save it sends as written. */
-    async settle() {
-      clock.advance(AUTOSAVE_DEBOUNCE_MS);
-      await turns();
-      const save = saves.at(-1);
-      save?.answer.resolve({ layers: save.layers, version: `v${saves.length + 1}` });
-      await turns();
-    },
+    settle: () =>
+      send(({ layers, answer }) => answer.resolve({ layers, version: `v${saves.length + 1}` })),
+    /** The same, but the save is refused. */
+    refuse: (error: Error) => send(({ answer }) => answer.reject(error)),
   };
 }
 
@@ -267,13 +269,10 @@ describe("saving", () => {
   });
 
   it("shows a stale save as a conflict and keeps every edit", async () => {
-    const { editor, saves, clock, state } = harness();
+    const { editor, saves, clock, state, refuse } = harness();
 
     editor.change({ t1: { x: 300 } });
-    clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await turns();
-    saves[0]?.answer.reject(new ApiError(412, "The layer file changed since it was read."));
-    await turns();
+    await refuse(new ApiError(412, "The layer file changed since it was read."));
 
     expect(state().status.kind).toBe("conflict");
     expect(state().layers[1]).toMatchObject({ x: 300 });
@@ -285,12 +284,9 @@ describe("saving", () => {
   });
 
   it("keeps mine after a conflict: saves my layers over the file's new version", async () => {
-    const { editor, saves, clock, state, disk } = harness();
+    const { editor, saves, state, disk, refuse } = harness();
     editor.change({ t1: { x: 300 } });
-    clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await turns();
-    saves[0]?.answer.reject(new ApiError(412, "changed"));
-    await turns();
+    await refuse(new ApiError(412, "changed"));
     disk.file = { layers: [text("other")], version: "v9" };
 
     const kept = editor.keepMine();
@@ -304,12 +300,9 @@ describe("saving", () => {
   });
 
   it("takes theirs after a conflict: reads the file again and starts a new history", async () => {
-    const { editor, saves, clock, state, disk, ids } = harness();
+    const { editor, saves, clock, state, disk, ids, refuse } = harness();
     editor.change({ t1: { x: 300 } });
-    clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await turns();
-    saves[0]?.answer.reject(new ApiError(412, "changed"));
-    await turns();
+    await refuse(new ApiError(412, "changed"));
     disk.file = { layers: [text("other")], version: "v9" };
 
     await editor.takeTheirs();
@@ -326,12 +319,9 @@ describe("saving", () => {
   it.each(["keepMine", "takeTheirs"] as const)(
     "%s keeps the conflict and the edits when the reload fails, says why, and can be tried again",
     async (choice) => {
-      const { editor, saves, clock, state, disk, transport } = harness();
+      const { editor, saves, state, disk, transport, refuse } = harness();
       editor.change({ t1: { x: 300 } });
-      clock.advance(AUTOSAVE_DEBOUNCE_MS);
-      await turns();
-      saves[0]?.answer.reject(new ApiError(412, "changed"));
-      await turns();
+      await refuse(new ApiError(412, "changed"));
       const load = transport.load;
       transport.load = () => Promise.reject(new Error("offline"));
 
@@ -355,13 +345,10 @@ describe("saving", () => {
   );
 
   it("shows any other failure as an error and tries again with the next edit", async () => {
-    const { editor, saves, clock, state } = harness();
+    const { editor, saves, clock, state, refuse } = harness();
 
     editor.change({ t1: { x: 300 } });
-    clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await turns();
-    saves[0]?.answer.reject(new Error("offline"));
-    await turns();
+    await refuse(new Error("offline"));
     expect(state().status).toEqual({ kind: "error", message: "offline" });
 
     editor.change({ t1: { x: 310 } });

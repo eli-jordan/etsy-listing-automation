@@ -84,25 +84,11 @@ export function detach(
       : [node],
   );
 }
-export function deleteComponent(
-  files: Record<string, Layer[]>,
-  component: Component,
-  contexts: Record<string, Context>,
-  newId = uid,
-): Record<string, Layer[]> {
-  return Object.fromEntries(
-    Object.entries(files).map(([key, layers]) => {
-      let rewritten = structuredClone(layers);
-      for (const node of layers) {
-        if (node.type !== "component" || node.component !== component.id) continue;
-        const ctx = contexts[key];
-        if (!ctx) throw new Error(`Missing layer context for ${key}`);
-        rewritten = detach(rewritten, node.id, component, ctx, newId);
-      }
-      return [key, rewritten];
-    }),
-  );
-}
+/** The layers with every copy of the component detached. */
+export const deleteComponent = (layers: Layer[], component: Component, ctx: Context): Layer[] =>
+  layers
+    .filter((node) => node.type === "component" && node.component === component.id)
+    .reduce((rest, copy) => detach(rest, copy.id, component, ctx), layers);
 export function resizeComponent(component: Component, width: number, height: number): Component {
   const w = Math.max(50, Math.min(SIZE, Math.round(width)));
   const h = Math.max(50, Math.min(SIZE, Math.round(height)));
