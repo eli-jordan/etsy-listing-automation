@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import uvicorn
 from fastapi import FastAPI
 from typer.testing import CliRunner
 
@@ -37,7 +38,16 @@ def test_copies_the_workspace_and_serves_a_simulator_on_it(
 
     result = runner.invoke(
         app,
-        ["simulator", "--root", str(workspace_root), "--workspace", str(copy), "--port", "8123"],
+        [
+            "simulator",
+            "--static",
+            "--root",
+            str(workspace_root),
+            "--workspace",
+            str(copy),
+            "--port",
+            "8123",
+        ],
     )
 
     assert result.exit_code == 0, result.output
@@ -60,12 +70,32 @@ def test_never_takes_the_live_apps_port(served: dict[str, Any], workspace_root: 
     assert "app" not in served
 
 
+def test_local_checkout_uses_hot_reload_but_network_binding_does_not(
+    served: dict[str, Any], workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    launches: list[tuple[str | None, int, int]] = []
+
+    def dev(config: uvicorn.Config, _ui: Path, port: int, _host: object) -> None:
+        launches.append((config.host, config.port, port))
+
+    monkeypatch.setattr("etsy_listings.server.hosting.serve_development", dev)
+    command = ["simulator", "--root", str(workspace_root), "--workspace", str(tmp_path / "sim")]
+    local = runner.invoke(app, command)
+    assert local.exit_code == 0, local.output
+    assert launches == [("127.0.0.1", 0, 8100)]
+    assert not served
+    lan = runner.invoke(app, [*command, "--host", "0.0.0.0"])
+    assert lan.exit_code == 0, lan.output
+    assert served["host"] == "0.0.0.0"
+    assert len(launches) == 1
+
+
 def test_refuses_a_simulator_workspace_as_the_live_one(
     served: dict[str, Any], workspace_root: Path, tmp_path: Path
 ) -> None:
     copy = tmp_path / "sim"
     first = runner.invoke(
-        app, ["simulator", "--root", str(workspace_root), "--workspace", str(copy)]
+        app, ["simulator", "--static", "--root", str(workspace_root), "--workspace", str(copy)]
     )
     assert first.exit_code == 0, first.output
     served.clear()
@@ -97,7 +127,14 @@ def test_sends_no_push_unless_started_with_push(
 ) -> None:
     """A copy of the live workspace carries its devices, so only --push may reach the phone
     (plan, P5)."""
-    command = ["simulator", "--root", str(workspace_root), "--workspace", str(tmp_path / "sim")]
+    command = [
+        "simulator",
+        "--static",
+        "--root",
+        str(workspace_root),
+        "--workspace",
+        str(tmp_path / "sim"),
+    ]
 
     quiet = runner.invoke(app, command)
     assert quiet.exit_code == 0, quiet.output
