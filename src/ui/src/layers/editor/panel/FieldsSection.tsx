@@ -6,7 +6,7 @@ import { ValueField } from "./ValueField";
 export function FieldsSection({ editor }: { editor: LayerEditor }) {
   const { fields } = useSyncExternalStore(editor.subscribe, editor.snapshot);
   return (
-    <KindSection title="Listing fields" label="New field kind" onAdd={editor.addField}>
+    <KindSection title="Listing fields" menu="New field" onAdd={editor.addField}>
       {!fields.length && <p className="hint">No listing fields yet.</p>}
       {fields.map((field, index) => (
         <NamedValueCard

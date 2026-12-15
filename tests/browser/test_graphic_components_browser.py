@@ -71,9 +71,7 @@ def _new_component(page, root: Path):
     dialog = _ready(page, "Component editor")
     dialog.get_by_label("Component name", exact=True).fill("Pet greeting")
     dialog.get_by_role("button", name="+ Add", exact=True).click()
-    dialog.get_by_role("group", name="New variable kind").get_by_role(
-        "button", name="Text", exact=True
-    ).click()
+    dialog.get_by_role("menuitem", name="Text", exact=True).click()
     dialog.get_by_role("textbox", name="Text 1 default", exact=True).fill("Hello pets")
     dialog.get_by_role("button", name="Text (T)", exact=True).click()
     dialog.get_by_role("textbox", name="Canvas text").press("Control+Enter")

@@ -167,9 +167,7 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     dialog = _edit_from_tile(page)
     panel = dialog.get_by_role("complementary", name="Layer settings")
     panel.get_by_role("button", name="+ Add", exact=True).click()
-    panel.get_by_role("group", name="New field kind").get_by_role(
-        "button", name="Text", exact=True
-    ).click()
+    panel.get_by_role("menuitem", name="Text", exact=True).click()
     panel.get_by_role("textbox", name="Text 1 value").fill("Dog people")
     eventually(
         page,
@@ -836,7 +834,7 @@ def test_the_mockup_photo_stays_up_until_the_new_one_has_loaded(page, workspace_
 
     panel = dialog.get_by_role("complementary", name="Layer settings")
     panel.get_by_role("button", name="+ Add").click()
-    panel.get_by_role("button", name="Text", exact=True).click()
+    panel.get_by_role("menuitem", name="Text", exact=True).click()
 
     eventually(page, lambda: len(asked) > 0, "the new photo's request")
     page.wait_for_timeout(200)

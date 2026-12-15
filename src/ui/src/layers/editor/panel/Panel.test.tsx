@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Component, Field, Layer } from "../../core/types";
@@ -63,7 +63,8 @@ it("adds a typed field, changes its kind and undoes its value edit", async () =>
   const user = userEvent.setup();
   const { editor } = open([]);
   await user.click(screen.getByRole("button", { name: "+ Add" }));
-  await user.click(screen.getByRole("button", { name: "Colour" }));
+  await user.click(screen.getByRole("menuitem", { name: "Colour" }));
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   await user.selectOptions(screen.getByRole("combobox", { name: "Kind of Colour 1" }), "visible");
   await user.click(screen.getByRole("switch", { name: "Colour 1 value" }));
   expect(editor.snapshot().fields).toEqual([
@@ -73,6 +74,42 @@ it("adds a typed field, changes its kind and undoes its value edit", async () =>
   expect(screen.getByRole("switch", { name: "Colour 1 value" })).toBeChecked();
   act(() => editor.undo());
   expect(screen.getByRole("combobox", { name: "Kind of Colour 1" })).toHaveValue("colour");
+  await act(() => editor.flush());
+});
+
+it("adds a field from the keyboard in a menu of kinds that Escape closes alone", async () => {
+  const user = userEvent.setup();
+  const { editor } = open([]);
+  const add = screen.getByRole("button", { name: "+ Add" });
+  add.focus();
+  await user.keyboard("{Enter}");
+  const menu = within(screen.getByRole("menu", { name: "New field" }));
+  const items = menu.getAllByRole("menuitem");
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Text",
+    "Number",
+    "Colour",
+    "Image",
+    "Font",
+    "Show / hide",
+  ]);
+  expect(items.map((item) => item.querySelector("svg")?.dataset.kind)).toEqual([
+    "text",
+    "number",
+    "colour",
+    "image",
+    "font",
+    "visible",
+  ]);
+  expect(items[0]).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  expect(add).toHaveFocus();
+  expect(editor.snapshot().fields).toEqual([]);
+
+  await user.keyboard("{Enter}{ArrowUp}{Enter}");
+  expect(editor.snapshot().fields).toEqual([expect.objectContaining({ kind: "visible" })]);
+  expect(add).toHaveFocus();
   await act(() => editor.flush());
 });
 

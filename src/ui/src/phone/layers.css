@@ -176,6 +176,15 @@
     color: var(--color-accent-700);
   }
 
+  .layer-values .editor-kind-menu-title {
+    display: none;
+  }
+
+  .layer-values .editor-kind-menu .menu__item {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
   .layer-values .editor-picture-groups {
     gap: var(--space-4);
   }

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from tests.support.browser import listing_yaml
+from tests.support.browser import listing_yaml, origin
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.layer_editor import LABEL, add_layers, image_tile, open_images
 
@@ -56,6 +56,41 @@ def _editor(page, width: int = 1440) -> Any:
 def _height(target) -> float:
     height: float = target.bounding_box()["height"]
     return height
+
+
+def test_the_new_field_menu_floats_over_the_cards_and_escape_closes_it_alone(page) -> None:
+    dialog = _editor(page)
+    card = dialog.get_by_role("group", name="Plain")
+    before = card.bounding_box()
+    dialog.get_by_role("button", name="+ Add", exact=True).click()
+    menu = page.get_by_role("menu", name="New field")
+    menu.wait_for()
+
+    assert card.bounding_box() == before
+    page.keyboard.press("Escape")
+    menu.wait_for(state="hidden")
+    assert dialog.is_visible()
+
+
+def test_on_a_phone_the_new_variable_menu_is_a_sheet_that_fits(phone_page) -> None:
+    page = phone_page
+    page.goto(f"{origin(page)}/graphic-components/round-badge")
+    editor = page.get_by_role("dialog", name="Component editor")
+    editor.get_by_role("button", name="+ Add", exact=True).tap()
+    sheet = page.get_by_role("dialog", name="New variable")
+    sheet.locator(".phone-sheet__box").evaluate(
+        "el => Promise.all(el.getAnimations().map(a => a.finished))"
+    )
+
+    boxes = [item.bounding_box() for item in sheet.get_by_role("menuitem").all()]
+    assert len(boxes) == 6
+    assert all(box["height"] >= 44 for box in boxes)
+    assert boxes[0]["x"] >= 0
+    assert boxes[0]["x"] + boxes[0]["width"] <= page.viewport_size["width"]
+    assert boxes[-1]["y"] + boxes[-1]["height"] <= page.viewport_size["height"]
+    sheet.get_by_role("menuitem", name="Colour").tap()
+    sheet.wait_for(state="hidden")
+    editor.get_by_role("group", name="Colour 1").wait_for(state="attached")
 
 
 def test_the_picture_picker_shows_whole_pictures(page) -> None:

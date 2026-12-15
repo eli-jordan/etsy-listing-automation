@@ -2,58 +2,67 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { IconButton } from "../../../components/ui/IconButton";
+import { MenuItem } from "../../../components/ui/Menu";
 import { errorMessage } from "../../../errors";
 import { KINDS } from "../../core/model";
 import type { Kind } from "../../core/types";
 import { Section } from "./controls";
 import { KindIcon } from "./KindIcon";
+import { Picker } from "./Picker";
+import { usePicker } from "./usePicker";
 
 const kinds = Object.entries(KINDS) as [Kind, { label: string }][];
 
-/** A panel section of fields or variables; + Add asks for the kind of a new one. */
+/** A panel section of fields or variables; + Add opens `menu`, the kinds a new one can have. */
 export function KindSection({
   title,
-  label,
+  menu,
   onAdd,
   children,
 }: {
   title: string;
-  label: string;
+  menu: string;
   onAdd: (kind: Kind) => void;
   children: ReactNode;
 }) {
-  const [adding, setAdding] = useState(false);
+  const { root, anchor, position, close, toggle } = usePicker(232, 210);
   return (
     <Section
       title={title}
       aside={
-        <button
-          type="button"
-          className="btn-link"
-          aria-expanded={adding}
-          onClick={() => setAdding(!adding)}
-        >
-          + Add
-        </button>
+        <span ref={root}>
+          <button
+            ref={anchor}
+            type="button"
+            className="btn-link editor-section-add"
+            aria-haspopup="menu"
+            aria-expanded={position !== null}
+            onClick={toggle}
+          >
+            + Add
+          </button>
+          {position && (
+            <Picker label={menu} style={position} onClose={close}>
+              <div role="menu" aria-label={menu} className="editor-kind-menu">
+                <div className="editor-kind-menu-title">{menu}</div>
+                {kinds.map(([kind, info]) => (
+                  <MenuItem
+                    key={kind}
+                    onClick={() => {
+                      onAdd(kind);
+                      close();
+                    }}
+                  >
+                    <KindIcon kind={kind} />
+                    {info.label}
+                  </MenuItem>
+                ))}
+              </div>
+            </Picker>
+          )}
+        </span>
       }
     >
-      {adding && (
-        <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
-          {kinds.map(([kind, info]) => (
-            <button
-              key={kind}
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => {
-                onAdd(kind);
-                setAdding(false);
-              }}
-            >
-              {info.label}
-            </button>
-          ))}
-        </div>
-      )}
       {children}
     </Section>
   );

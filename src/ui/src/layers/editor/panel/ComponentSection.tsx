@@ -56,7 +56,7 @@ export function ComponentSection({
           />
         </div>
       </Section>
-      <KindSection title="Variables" label="New variable kind" onAdd={editor.addVariable}>
+      <KindSection title="Variables" menu="New variable" onAdd={editor.addVariable}>
         <p className="hint">
           {variables.length
             ? "Each image starts from these defaults. Defaults can use data every listing has."
