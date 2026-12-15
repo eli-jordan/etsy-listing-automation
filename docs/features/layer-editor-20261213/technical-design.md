@@ -263,7 +263,9 @@ gallery-overlays design's `OverlayWork` did):
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |
-| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1` |
+| `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (a problem, or a renderer failure) → 422 with no ETag, never the bare scene |
+| `PATCH /api/listings/{name}?media_version=` | a `media` change made against an older gallery → 412, nothing written; `GET` answers the gallery's `media_version` |
+| `GET /api/listing-templates/draft` | counts, for a template made from a listing, the listing's `layered_images`, which it leaves out |
 
 Listing fields travel in the existing `PATCH /api/listings/{name}` (`fields:`), through
 `ListingDocuments`. Renaming a field rewrites references in the listing's layer files: the client
@@ -287,7 +289,8 @@ write whose entry omits the key keeps the stored value, matched by entry id. Aft
   `scene-preview?entry=…` (no layers); layers draw on top client-side.
 - **Delete from the Images tab:** `SamplePicker.tsx`, `chooseSample`, `sampleSignatures`, `sceneKey`
   sample bookkeeping (`gallerySamples.ts`, `media.ts`) are replaced by the editor's top-bar Sample
-  select writing the entry's `sample`. Tiles use `scene-preview?entry=…&layers=1`.
+  select writing the entry's `sample`. Tiles use `scene-preview?entry=…&layers=1`, and
+  `hooks/useLayersShown.ts` falls back to the same address without `layers=1` when that is refused.
 - **Graphic components:** `pages/GraphicComponentsPage.tsx` (pattern: `ListingTemplatesPage.tsx`),
   a sidebar `NavLink` in `shell/AppShell.tsx` after Mockup Templates, routes `graphic-components` and
   `graphic-components/:id` (the component editor dialog, `?from=<listing>/<entry>`).

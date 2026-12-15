@@ -88,7 +88,14 @@ are independent of the chrome font.
   select (custom listings only; stock listings show "Prints the listing design"), full screen and
   close. Full screen is remembered in the browser. Close returns to the Images tab. The left strip
   lists the gallery's mockup images; picking one switches the editor to it and replaces the URL
-  (no new history entry).
+  (no new history entry). Opening puts the focus on the dialog itself, and closing puts it back on the
+  image's **Edit** button.
+- **A mockup photo that fails to load** says "Couldn’t load the mockup photo." over the canvas, with
+  **Try again**. While a new photo loads (another sample, another colour), and if it fails, the last one
+  stays up.
+- **Layers that can't be drawn** leave the plain mockup in their place everywhere the gallery shows the
+  image. The tile says "Layers failed to render"; the large preview, on desktop and phone, says "The
+  layers failed to render. This is the plain mockup." A change to the image tries again.
 - **Graphic components page** (`07`): a card grid like Listing Templates. Each card: a thumbnail drawn
   by the shared renderer, the name, "N variables · Used on N images", **Edit**, and a trash button.
   The head has **New component**.
@@ -130,7 +137,7 @@ close; closed sections are remembered in the browser. Panel headers have a title
 ## References in values
 
 - Typing `{` opens the autocomplete: friendly label, then the muted path, filtered as you type; arrows
-  and Enter pick. A picked reference is a chip; Backspace deletes it whole; hovering shows its value on
+  and Enter pick. Escape closes the list and takes back the `{`, leaving the editor open. A picked reference is a chip; Backspace deletes it whole; hovering shows its value on
   this image. A text field shows "Shows … on this image" below it.
 - The `{}` button on a non-text setting swaps the control for a reference chip; the chip's × goes back
   to a literal. It offers only references of a fitting kind (a colour setting offers colour
@@ -148,8 +155,14 @@ close; closed sections are remembered in the browser. Panel headers have a title
   L add component. Undo, redo, duplicate and delete float above the dock. Zoom controls at bottom left.
 - Click places a text or shape at a default size; drag places a shape in the dragged box.
 - Click selects (a whole group); double-click selects one member, and again edits a text in place.
-  Marquee selects. Handles move, rotate and resize. Space-drag pans.
-- Keyboard: Delete, Ctrl C / V / D, Ctrl Z / Shift Z, Ctrl G / Shift G, Escape deselects.
+  Marquee selects, wherever the pointer is let go. Handles move, rotate and resize; resizing a curved
+  text scales its letters and its width together. Space-drag pans.
+- A layer whose rotation is a reference has no rotate handle, and one whose position or size is a
+  reference has no resize handles: the panel changes those.
+- A layer added from a library lands in the middle of what is on screen.
+- Keyboard: Delete, Ctrl C / V / D, Ctrl Z / Shift Z, Ctrl G / Shift G, Escape deselects. They work
+  after a slider, switch or colour well too; only a box being typed in keeps its own. Space presses a
+  focused control and pans from anywhere else.
 
 ## Phone
 
@@ -168,5 +181,16 @@ says why.
 Autosave, debounced, like the rest of the listing editor; the top bar shows Saving… then Saved, and a
 failed save shows the app's usual error with Retry. Leaving an editor (Close, Escape, another image in
 the strip, Back) saves first; when that fails or conflicts, the first try stays put with the reason and
-"Leave again to discard them", and a second one discards. Undo history lasts while the dialog is open. Component edits
+"Leave again to discard them", and a second one discards. Component edits
 apply to the library as they're made (the component editor shows Saved too).
+
+Undo history lasts while the dialog is open, one per image: switching image and back keeps it, and
+copied layers paste on any image. A history is dropped when that image's layers changed elsewhere or
+its last edits weren't saved, and a field rename can't be undone once the image has been switched.
+Changes to one setting join into one undo step only while they follow within a second of each other.
+Closing a text box or a setting without a change saves nothing.
+
+When the listing's gallery changed elsewhere (another window, or a file edit), a change to it isn't
+saved over that: the page and the editor say "This listing’s images changed somewhere else, so your
+change to them wasn’t saved. Load the saved images, then make it again. Everything else you type is
+still saved." with **Load saved images**.

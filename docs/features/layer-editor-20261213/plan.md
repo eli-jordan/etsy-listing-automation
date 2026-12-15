@@ -644,6 +644,37 @@ template name `layers` reserved, since an image's layers have the key `layers/<e
 
 Not here: gallery saves still carry no version check (PR 12).
 
+### PR 12 — Review: editor behaviour fixes
+
+Bugs the stack's review found in the editor, approved by the seller on 2026-12-15. Each has a test that
+fails without it.
+
+- **A gallery changed elsewhere is never overwritten.** Saves carry the gallery's version. On a
+  conflict the page and the editor say "This listing’s images changed somewhere else, so your change to
+  them wasn’t saved. Load the saved images, then make it again. Everything else you type is still
+  saved.", with **Load saved images**. Only the change to the gallery has to be made again.
+- **Layers that can't be drawn show the plain mockup and say so** on the tile and the large preview, on
+  the phone too (seller's decision). The preview route refuses instead of answering the bare scene.
+- **The mockup photo:** the old one stays up until the new one has loaded; a failed one says so and
+  offers **Try again**.
+- **Undo:** each image keeps its history, and copied layers survive, when switching image; changes join
+  only within a second; looking at a component's text saves nothing.
+- **Typing in a field's value survives renaming the field.**
+- **Saving a listing as a template says how many images' layers are left out,** before it is saved.
+- **Canvas:** a curved text keeps its width when moved or turned; values that are references have no
+  handles; library layers land in the middle of what is on screen; a selection box ends wherever the
+  pointer is let go; one blank line in a text box is saved as one.
+- **Keyboard and focus:** Escape in the reference list closes only the list; Space presses a focused
+  control; shortcuts work after a slider; closing the editor returns to the image's Edit button.
+
+Decisions: a referenced position or size hides the resize handles, as the rotation does its own,
+because resizing showed a change that was never saved. The editor dialogs open with the focus on
+the dialog, not on Close, which Space would press.
+
+Deviation: the deploy review's comparison shows no picture, only its name, for layers that can't be
+drawn, since a plain mockup there could be taken for what deploys. The template notice is on the
+unsaved template's page, where the seller names it, not in the listing's menu.
+
 ## Shared gates
 
 | Gate | Exit condition |

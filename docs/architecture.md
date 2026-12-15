@@ -2362,6 +2362,19 @@ discards them. `useLeaving` puts every address change out of an editor through i
 blocker, so it covers Close, the strip, Back and links alike, and asks before the page unloads. The
 phone's sheet, whose closing changes no address, also calls `leave` itself and reopens when held.
 
+Each image opens its own `LayerEditor`; the dialog keeps every image's history and the clipboard
+between them (`KeptEdits`). A kept history is used again only if the image's layer file still has the
+version it was left at. Steps up to the last field rename are dropped, since a rename also rewrote
+the other images' files.
+
+A gallery change carries the `media_version` it was made against, and the server refuses a stale one
+(412) without writing any of it. `ListingAutosave` then holds the gallery back, keeps saving
+everything else, and offers the saved images.
+
+A preview whose layers can't be drawn is refused (422), never answered with the bare scene under the
+layered picture's address or ETag. The page then shows the plain scene from its own address and says
+the layers failed.
+
 Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads
