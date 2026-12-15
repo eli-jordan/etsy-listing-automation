@@ -40,7 +40,8 @@ uv run etsy-listings setup --root ~/etsy-listings
 Auth writes credentials into the workspace's `.env` and rotating Etsy tokens
 into `.auth/etsy-tokens.json`. It writes secret exclusions before storing the
 first credential. Setup creates the directories, resolves shop ids, writes
-`shop.yaml` and seeds the prompt files. Re-running setup keeps existing prompt
+`shop.yaml`, seeds the prompt files and adds the Polaroid graphic component to a new
+workspace. Re-running setup keeps existing prompt
 customisation and pre-fills configuration from the workspace.
 
 You can manage one credential independently:

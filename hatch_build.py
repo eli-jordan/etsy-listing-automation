@@ -6,7 +6,8 @@ package asset directory configured as ``assets-dir``; installing that wheel
 needs no Node and no checkout. It also carries the layer renderer's bundle
 (``dist-renderer/render.mjs``) and the renderer's own package.json and lockfile
 at ``renderer-dir``, which ``etsy-listings setup`` installs with a pinned Node
-(``core/layers/runtime.py``). Editable installs map nothing: the server
+(``core/layers/runtime.py``), and the editor's seed components at ``seeds-file``,
+which ``core/layers/seeds.py`` reads. Editable installs map nothing: the server
 falls back to the checkout's ``src/ui/dist``, reusing existing assets or
 building them when npm is available, and otherwise allow Python-only
 development with an actionable warning.
@@ -54,6 +55,8 @@ class FrontendBuildHook(BuildHookInterface):  # type: ignore[type-arg]
         if not (dist_dir / "index.html").is_file():
             raise RuntimeError(f"the frontend build produced no {dist_dir / 'index.html'}")
         build_data["force_include"][str(dist_dir)] = self.config["assets-dir"]
+        seeds = frontend_dir / "src" / "layers" / "core" / "seeds.json"
+        build_data["force_include"][str(seeds)] = self.config["seeds-file"]
         self._include_renderer(frontend_dir, build_data["force_include"])
 
     def _include_renderer(self, frontend_dir: Path, include: dict[str, str]) -> None:

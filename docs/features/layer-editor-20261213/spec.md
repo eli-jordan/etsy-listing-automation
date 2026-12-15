@@ -97,7 +97,9 @@ Everything below is in the prototype and is in scope for v1.
 - **New component** creates an empty 800 × 600 "New component N" and opens it.
 - **Delete** (on the library card) asks first. Copies on images are detached into grouped plain
   elements, so no image changes.
-- The library ships with these seed components, matching the prototype's `src/core/seeds.js`:
+- `etsy-listings setup` gives a workspace with no `graphic-components/` folder the Polaroid, so one the
+  seller deleted doesn't come back. The migration script gives today's workspaces all six seed
+  components, which match the prototype's `src/core/seeds.js`:
   Polaroid (photo, caption "your photo", card colour; photo defaults to the sample's first photo),
   Polaroid · design (the listing's design on a card), Round badge (top and bottom text, colours,
   font, icon, icon tilt, show icon), Name tag, Ribbon banner, Speech bubble.

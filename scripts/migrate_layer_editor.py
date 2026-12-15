@@ -8,12 +8,10 @@
 from __future__ import annotations
 
 import argparse
-import json
 import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
-from pathlib import Path
 from typing import Any, Final, Literal
 
 import yaml
@@ -24,7 +22,6 @@ from etsy_listings.core.config.layers import (
     ComponentCopy,
     GraphicComponent,
     LayerFile,
-    component_document,
     layer_file_document,
     layer_ref,
 )
@@ -40,6 +37,7 @@ from etsy_listings.core.engine.stages.etsy_media import (
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers.components import read_component
 from etsy_listings.core.layers.files import yaml_bytes
+from etsy_listings.core.layers.seeds import POLAROID, seed_components, write_seed
 from etsy_listings.core.orders.samples import list_samples, proof_file
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.listing_documents import (
@@ -50,8 +48,6 @@ from etsy_listings.core.workspace.listing_documents import (
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.core.workspace.workspace import Workspace
-
-SEEDS: Final = Path(__file__).parents[1] / "src/ui/src/layers/core/seeds.json"
 
 LISTING: Final = "custom-metal-guitar-pet"
 
@@ -102,7 +98,6 @@ REPLACEMENTS: Final = (
         tilt=5,
     ),
 )
-POLAROID: Final = "polaroid"
 POLAROID_VALUES: Final = {"photo": "{listing.sample.first_image}", "caption": "your photo"}
 
 
@@ -157,21 +152,15 @@ def migrate_listing(workspace: Workspace, name: str, *, dry_run: bool) -> str:
     return f"adding gallery ids, {refs}"
 
 
-def _seeds() -> dict[str, GraphicComponent]:
-    documents = json.loads(SEEDS.read_bytes())
-    return {seed["id"]: GraphicComponent.model_validate(seed) for seed in documents}
-
-
-def seed_components(workspace: Workspace, *, dry_run: bool) -> str:
+def add_seeds(workspace: Workspace, *, dry_run: bool) -> str:
     added = []
-    for component_id, seed in _seeds().items():
+    for component_id, seed in seed_components().items():
         path = workspace.graphic_component_file(component_id)
         if path.exists():
             continue
         added.append(component_id)
         if not dry_run:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes_atomic(path, yaml_bytes(b"", component_document(seed)))
+            write_seed(path, seed)
     if not added:
         return "graphic components: every seed is already there"
     return f"graphic components: adding {', '.join(sorted(added))}"
@@ -189,7 +178,7 @@ def _expect(condition: object, otherwise: str) -> None:
 def _polaroid_component(workspace: Workspace) -> GraphicComponent:
     """The workspace's own, or the seed a dry run has not written."""
     if not workspace.graphic_component_file(POLAROID).exists():
-        return _seeds()[POLAROID]
+        return seed_components()[POLAROID]
     component = read_component(workspace, POLAROID).value
     names = {variable.name for variable in component.variables}
     _expect(
@@ -336,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         if ListingDocuments(workspace).exists(name):
             done = _reported(partial(migrate_listing, workspace, name, dry_run=dry_run))
             report(f"{name}: {done}")
-    report(seed_components(workspace, dry_run=dry_run))
+    report(add_seeds(workspace, dry_run=dry_run))
     for line in replace_images(workspace, dry_run=dry_run):
         report(line)
 

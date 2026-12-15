@@ -16,6 +16,7 @@ from etsy_listings.core.ai.prompt import (
     sync_prompt,
 )
 from etsy_listings.core.config.secrets import PRINTIFY_TOKEN_VAR
+from etsy_listings.core.layers.seeds import POLAROID, seed_components, write_seed
 from etsy_listings.core.workspace import layout, scaffold
 from etsy_listings.core.workspace.atomic import write_yaml_atomic
 
@@ -48,6 +49,17 @@ def create_directories(root: Path) -> tuple[str, ...]:
     for name in created:
         (root / name).mkdir(parents=True, exist_ok=True)
     return created
+
+
+def add_starter_component(root: Path) -> Path | None:
+    """The Polaroid, while the workspace has no components folder: one the seller deleted
+    doesn't come back."""
+    folder = root / layout.GRAPHIC_COMPONENTS_DIR
+    if folder.exists():
+        return None
+    path = folder / f"{POLAROID}.yaml"
+    write_seed(path, seed_components()[POLAROID])
+    return path
 
 
 POD_DEFAULTS: dict[str, Any] = {

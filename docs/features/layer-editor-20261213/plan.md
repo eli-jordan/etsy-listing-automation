@@ -537,8 +537,8 @@ PR 9 details, 2026-12-15:
 - **One source for the seeds:** the data moved from `seeds.ts` to `seeds.json` beside it. `seeds.ts`
   types it and the script reads it, so there is no second copy to drift. It leaves out attributes equal
   to their defaults, as component files do; the drawing descriptions before and after are identical.
-  The script parses each seed with the app's model and writes it with the app's component writer. Only
-  the script seeds a workspace: one created by `setup` later starts with an empty library.
+  The script parses each seed with the app's model and writes it with the app's component writer. PR
+  11 has `setup` add the Polaroid to a new workspace.
 - **The placement table** is `REPLACEMENTS` at the top of the script. `side` and `end` are the pixels from
   the tilted card's outermost points to the mockup's edges, on a mockup 2048 px wide. They and the
   card scale with the mockup's width, since mockups differ in size and aren't all square.
@@ -568,11 +568,8 @@ PR 9 details, 2026-12-15:
   the existing `tests/support/workspace_files.py`, which waits the replace out. CI's browser job runs
   on ubuntu, where this doesn't happen.
 
-Choices to review:
-
-- Should `etsy-listings setup` also add the seed components to a new workspace? Today only the migration
-  script does, and it is deleted after use, so a workspace created later starts with an empty library,
-  while the spec says the library ships with them.
+Seller's decision, 2026-12-15: `etsy-listings setup` adds only the Polaroid for now (PR 11). Today's
+workspaces get all six from the script.
 
 Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.
 

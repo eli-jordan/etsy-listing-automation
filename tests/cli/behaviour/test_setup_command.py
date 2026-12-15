@@ -28,6 +28,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.config.secrets import PRINTIFY_TOKEN_VAR
+from etsy_listings.core.layers.components import list_components
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -118,6 +119,25 @@ def test_a_fresh_directory_becomes_a_workspace(tmp_path: Path, scripted) -> None
     ignored = (tmp_path / ".gitignore").read_text(encoding="utf-8")
     assert layout.ENV_FILE in ignored
     assert layout.AUTH_DIR in ignored
+
+
+def test_a_new_workspace_starts_with_the_polaroid_component(tmp_path: Path, scripted) -> None:
+    scripted(HAPPY_PATH)
+
+    _setup(tmp_path)
+
+    components = list_components(Workspace.discover(root_override=tmp_path))
+    assert [summary.component.name for summary in components] == ["Polaroid"]
+
+
+def test_a_deleted_polaroid_does_not_come_back(tmp_path: Path, scripted) -> None:
+    scripted(HAPPY_PATH)
+    _setup(tmp_path)
+    (tmp_path / "graphic-components" / "polaroid.yaml").unlink()
+
+    _setup(tmp_path)
+
+    assert list_components(Workspace.discover(root_override=tmp_path)) == []
 
 
 def test_the_token_is_verified_before_it_is_stored(tmp_path: Path, scripted) -> None:

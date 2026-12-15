@@ -68,6 +68,9 @@ def _project(tmp_path: Path, *, build_script: str = BUILD_SCRIPT) -> Path:
     (ui / "build.cjs").write_text(build_script)
     (ui / "source.txt").write_text("current frontend")
     (ui / "src" / "main.tsx").write_text("export {};\n")
+    core = Path("src", "layers", "core")
+    (ui / core).mkdir(parents=True)
+    shutil.copyfile(ROOT / "src" / "ui" / core / "seeds.json", ui / core / "seeds.json")
     (ui / "renderer").mkdir()
     (ui / "renderer" / "package.json").write_text('{"name":"renderer","dependencies":{}}')
     (ui / "renderer" / "package-lock.json").write_text('{"lockfileVersion":3}')
@@ -213,6 +216,9 @@ SERVE_SCRIPT = textwrap.dedent(
     assert sources.script.is_relative_to(install), sources.script
     assert "current frontend" in sources.script.read_text()
     assert sources.lockfile.is_file() and sources.package.is_file()
+    from etsy_listings.core.application.workspace_setup import add_starter_component
+
+    assert add_starter_component(workspace.parent / "new") is not None
     print("served")
     """
 )

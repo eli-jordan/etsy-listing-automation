@@ -257,6 +257,9 @@ def run_setup(
         typer.echo(f"  copied the default buyer message to {copied}")
     for copied in write_missing_defaults(FOLLOW_UP_MESSAGES, root):
         typer.echo(f"  copied the default follow-up message to {copied}")
+    starter = workspace_setup.add_starter_component(root)
+    if starter is not None:
+        typer.echo(f"  added the Polaroid graphic component as {starter.relative_to(root)}")
     _install_layer_renderer(layer_runtime)
 
     token, shops = _verified_token(root, factory)

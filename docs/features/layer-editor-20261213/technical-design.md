@@ -43,7 +43,8 @@ Port the prototype's `src/core/` to TypeScript, keeping behaviour and tests:
   layer list or a component: detach, delete component (returns one image's rewritten layers),
   resize component around the centre, rename / remove / re-kind a variable or field (rewriting
   references), group / ungroup, reorder, paste with new ids.
-- `seeds.ts`: the seed components, from `seeds.json`, which the migration script reads too.
+- `seeds.ts`: the seed components, from `seeds.json`. `core/layers/seeds.py` reads the same file for `setup` and the
+  migration script; the wheel carries it.
 - `schema.ts` → a generated `layers-schema.json` (per element type: attribute keys, kinds and
   defaults; the kinds; the reference roots). It's the single source the Python validator reads.
 
