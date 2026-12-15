@@ -46,7 +46,7 @@ export function EditorDialog({
       title={title}
       label={label}
       meta={
-        <span className="inline-flex items-center gap-3">
+        <span className="inline-flex items-center gap-3 [&>.btn]:flex-none [&>.btn]:whitespace-nowrap">
           {meta}
           <EditorSaves editor={editor} />
         </span>
