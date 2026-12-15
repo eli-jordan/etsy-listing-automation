@@ -18,6 +18,7 @@ from etsy_listings.core.application.mockup_templates import template_photo
 from etsy_listings.core.application.style_references import reference_file, style_reference_file
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -57,6 +58,7 @@ class FileScope(StrEnum):
     * ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a
       calibration design's id): owner ``shop``.
     * ``listings``, ``listing-templates``: a media file under that folder.
+    * ``sample-designs``: a proof under a listing's folder, with its background removed.
     * ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.
     * ``staging``, ``batches``: a session's or batch's row id, its uploaded design.
     * ``templates``: a mockup template's photo of a colour, or with no path the photo
@@ -70,6 +72,7 @@ class FileScope(StrEnum):
     TEST_DESIGNS = "test-designs"
     LISTINGS = "listings"
     LISTING_TEMPLATES = "listing-templates"
+    SAMPLE_DESIGNS = "sample-designs"
     ORDERS = "orders"
     STAGING = "staging"
     BATCHES = "batches"
@@ -97,6 +100,11 @@ def _order_image(workspace: Workspace, receipt: str, path: str) -> Path:
     if not receipt.isdigit():
         raise MissingError(f"no order {receipt!r}")
     return workspace.order_image(int(receipt), path)
+
+
+def _sample_design(workspace: Workspace, listing: str, path: str) -> Path:
+    proof = workspace.listing_media_file(listing, path)
+    return proof_design(proof, workspace.mockup_cutouts_dir())
 
 
 def _template_photo(workspace: Workspace, template: str, colour: str) -> Path:
@@ -131,6 +139,7 @@ _SCOPES: Mapping[FileScope, Resolver] = {
     FileScope.TEST_DESIGNS: _shop(resolve_design),
     FileScope.LISTINGS: _owned(Workspace.listing_media_file),
     FileScope.LISTING_TEMPLATES: _owned(Workspace.listing_template_media_file),
+    FileScope.SAMPLE_DESIGNS: _owned(_sample_design),
     FileScope.ORDERS: _owned(_order_image),
     FileScope.STAGING: _staged,
     FileScope.BATCHES: _batch_row,

@@ -20,13 +20,14 @@ from typing import Any, Final
 from etsy_listings.core.config.layers import LayerFile
 from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.components import (
     ComponentMissingError,
     read_component,
     used_components,
 )
-from etsy_listings.core.layers.context import ColourHex, layer_context
+from etsy_listings.core.layers.context import ColourHex, LayerContext, layer_context
 from etsy_listings.core.layers.files import read_layer_file
 from etsy_listings.core.layers.fonts import font_file
 from etsy_listings.core.layers.renderer import FontFile, Inspection, LayerRenderer, LayerScene
@@ -108,9 +109,11 @@ def inspect(workspace: Workspace, renderer: LayerRenderer, scene: LayerScene) ->
     return found
 
 
-def _picture(workspace: Workspace, listing: str, src: str, assets: Mapping[str, Path]) -> Path:
-    if src in assets:
-        return assets[src]
+def _picture(workspace: Workspace, listing: str, src: str, context: LayerContext) -> Path:
+    if src in context.proofs:
+        return proof_design(context.assets[src], workspace.mockup_cutouts_dir())
+    if src in context.assets:
+        return context.assets[src]
     if src.startswith(stickers.PREFIX):
         sticker = stickers.sticker_src_file(src)
         if sticker is None:
@@ -172,18 +175,18 @@ class EntryPreparer:
         except UserFacingError as exc:
             failed = (f"{image}: {exc}",)
             return EntryLayers(entry, position, scene, Inspection([]), problems=failed)
-        files = self._files(found, context.assets)
+        files = self._files(found, context)
         problems = [f"{image}: {issue['message']}." for issue in found.issues]
         problems += [f"{image}: {problem}." for problem in files.problems]
         return EntryLayers(
             entry, position, scene, found, files.assets, tuple(files.fonts), tuple(problems)
         )
 
-    def _files(self, found: Inspection, assets: Mapping[str, Path]) -> _Files:
+    def _files(self, found: Inspection, context: LayerContext) -> _Files:
         files = _Files()
         for src in found.srcs:
             try:
-                files.assets[src] = _picture(self._workspace, self._listing, src, assets)
+                files.assets[src] = _picture(self._workspace, self._listing, src, context)
             except UserFacingError as exc:
                 files.problems.append(str(exc))
         for family, weight in found.fonts:

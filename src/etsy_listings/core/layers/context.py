@@ -32,6 +32,9 @@ class LayerContext:
     """The core's ``Context``: ``listing``, ``image`` and ``fields``."""
     assets: dict[str, Path] = field(default_factory=dict)
     """Asset id → file, for every picture ``context`` names."""
+    proofs: frozenset[str] = frozenset()
+    """The assets that are a sample's proof: designs on a key colour, which layers draw with
+    that background removed (:func:`~etsy_listings.core.imaging.cutout.proof_design`)."""
 
 
 def colour_name(colour: str) -> str:
@@ -42,10 +45,16 @@ class _Assets:
     def __init__(self, workspace: Workspace) -> None:
         self._root = workspace.root
         self.found: dict[str, Path] = {}
+        self.proofs: set[str] = set()
 
     def add(self, path: Path) -> str:
         asset = path.relative_to(self._root).as_posix()
         self.found[asset] = path
+        return asset
+
+    def add_proof(self, path: Path) -> str:
+        asset = self.add(path)
+        self.proofs.add(asset)
         return asset
 
 
@@ -95,6 +104,7 @@ def layer_context(
             "fields": [{"name": name, **f.model_dump()} for name, f in config.fields.items()],
         },
         assets=reading.assets.found,
+        proofs=frozenset(reading.assets.proofs),
     )
 
 
@@ -134,7 +144,7 @@ def _design(reading: _Reading) -> str | None:
         if entry.sample is None:
             return None
         proof = proof_file(reading.workspace, reading.listing, entry.sample)
-        return reading.assets.add(proof) if proof.is_file() else None
+        return reading.assets.add_proof(proof) if proof.is_file() else None
     resolution = resolve(reading.config.design, entry.colour, reading.tones())
     if not isinstance(resolution, Resolved):
         return None
@@ -154,7 +164,7 @@ def _sample(reading: _Reading, sample: Sample) -> dict[str, Any]:
         "label": sample.label,
         "answers": {question: answer(value) for question, value in sample.answers.items()},
         "proofs": {
-            proof.id: reading.assets.add(folder / "proofs" / f"{proof.id}.png")
+            proof.id: reading.assets.add_proof(folder / "proofs" / f"{proof.id}.png")
             for proof in sample.proofs
         },
     }

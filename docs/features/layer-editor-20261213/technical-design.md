@@ -147,6 +147,11 @@ hex; the entry's sample (label, proof, answers with photo answers as files, firs
 sample by id; the listing fields. Pictures are **asset ids** with a path (for Node) and a URL (for the
 browser).
 
+A sample's proof sits on a flat key colour. Wherever a layer shows one, as the image's design or as a
+named sample's proof, it is drawn with that colour removed, at the proof's own size
+(`core/imaging/cutout.py`'s `proof_design`). The render stage hashes and draws that file, and
+`/api/files/sample-designs/{listing}/{path}` serves the same one to the editor.
+
 - `GET /api/listings/{name}/layers/{entry}/context` returns it with URLs; the editor feeds it to the
   core exactly where the prototype's `ctxFor` was.
 - The render stage passes it to the Node renderer with paths.

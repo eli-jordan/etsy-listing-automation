@@ -3,12 +3,16 @@
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from PIL import Image
+
+from tests.support.builders import edit_listing, write_sample
 
 LISTING = "take-a-hike"
 ENTRY = "flat-lay-01-black"
@@ -154,3 +158,26 @@ def test_the_context_names_each_picture_by_asset_id_with_a_url(client: TestClien
     assert found["context"]["image"]["colourName"] == "Black"
     assert found["assets"] == {"designs/take-a-hike.png": "/api/files/designs/shop/take-a-hike"}
     assert client.get(found["assets"]["designs/take-a-hike.png"]).status_code == 200
+
+
+def test_the_context_shows_a_samples_proof_with_its_background_removed(
+    client: TestClient, workspace_root: Path
+) -> None:
+    write_sample(workspace_root, "s1", proofs={"v1": ("2026-12-01", (9, 9, 9))})
+    question = {"id": "photo", "type": "photo", "label": "Your photo", "fills": "subject"}
+    entry = {"id": ENTRY, "template": "flat-lay-01", "colour": "black"}
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        custom={"brief": "A {subject}.", "questions": [question]},
+        media=[{**entry, "sample": {"id": "s1", "proof": "v1"}}],
+    )
+
+    found = client.get(f"{URL}/context").json()
+
+    proof = found["context"]["listing"]["design"]
+    assert found["context"]["listing"]["samples"][0]["proofs"] == {"v1": proof}
+    picture = client.get(found["assets"][proof])
+    with Image.open(BytesIO(picture.content)) as shown:
+        assert shown.convert("RGBA").getpixel((0, 0)) == (0, 0, 0, 0)
+        assert shown.getpixel((32, 32)) == (9, 9, 9, 255)

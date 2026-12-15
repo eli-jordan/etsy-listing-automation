@@ -81,12 +81,13 @@ def _file_url(scope: str, owner: str, path: str) -> str:
     return f"/api/files/{scope}/{quote(owner, safe='')}/{quote(path, safe='')}"
 
 
-def asset_url(asset: str) -> str | None:
-    """Where ``/api/files`` serves an asset id (a workspace-relative path), or ``None``."""
+def asset_url(asset: str, *, proof: bool = False) -> str | None:
+    """Where ``/api/files`` serves an asset id (a workspace-relative path), or ``None``. A
+    ``proof`` is served with its background removed, as the renders draw it."""
     root, _, rest = asset.partition("/")
     if root == layout.LISTINGS_DIR and "/" in rest:
         listing, _, path = rest.partition("/")
-        return _file_url("listings", listing, path)
+        return _file_url("sample-designs" if proof else "listings", listing, path)
     if root == layout.COMMON_MEDIA_DIR and rest:
         return _file_url("common-media", "shop", rest)
     design = PurePosixPath(rest)
@@ -109,7 +110,7 @@ def get_layer_context(listing: Annotated[Target, Depends(target)], entry: str) -
             return None
 
     found = layer_context(workspace, listing.name, entry, colour_hex=colour_hex)
-    urls = {asset: asset_url(asset) for asset in found.assets}
+    urls = {asset: asset_url(asset, proof=asset in found.proofs) for asset in found.assets}
     return LayerContextBody(
         context=found.context,
         assets={asset: url for asset, url in urls.items() if url is not None},

@@ -6720,6 +6720,7 @@ export interface components {
      *     * ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a
      *       calibration design's id): owner ``shop``.
      *     * ``listings``, ``listing-templates``: a media file under that folder.
+     *     * ``sample-designs``: a proof under a listing's folder, with its background removed.
      *     * ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.
      *     * ``staging``, ``batches``: a session's or batch's row id, its uploaded design.
      *     * ``templates``: a mockup template's photo of a colour, or with no path the photo
@@ -6734,6 +6735,7 @@ export interface components {
       | "test-designs"
       | "listings"
       | "listing-templates"
+      | "sample-designs"
       | "orders"
       | "staging"
       | "batches"
