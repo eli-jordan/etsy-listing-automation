@@ -1,0 +1,200 @@
+/* — Phone: an image's Values sheet and its pickers —
+   The image editor's value controls (layers/editor/chrome.css) in the app's own look rather
+   than the editor's, each at a finger's size. `.layer-values` is on the sheets. */
+
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .layer-values {
+    --editor-line: var(--color-divider);
+    --editor-line-strong: var(--color-divider);
+    --editor-hover: var(--color-neutral-200);
+    --editor-muted: var(--ink-soft);
+    --editor-secondary: var(--ink-muted);
+    --editor-blue: var(--color-accent);
+    --editor-blue-soft: var(--color-accent-100);
+    --editor-green: var(--color-accent-2-700);
+    --editor-control: 46px;
+    gap: var(--space-3);
+  }
+
+  .layer-values .editor-copy-value {
+    gap: var(--space-1);
+    margin: 0;
+  }
+
+  .layer-values .editor-copy-value > div:first-child {
+    min-height: 32px;
+    font-size: var(--text-md);
+  }
+
+  .layer-values .editor-copy-value > div:first-child > span:first-child {
+    font-weight: 600;
+  }
+
+  .layer-values .editor-copy-value .chip {
+    min-height: 26px;
+    padding-inline: 10px;
+    background: var(--editor-hover);
+    font-size: var(--text-sm);
+  }
+
+  .layer-values .editor-copy-value .btn-link {
+    min-height: 44px;
+    margin-block: -6px;
+    padding-inline: var(--space-2);
+    font-size: var(--text-md);
+  }
+
+  .layer-values
+    :is(
+      .editor-text-value,
+      .editor-number,
+      .editor-image-select,
+      .editor-font-current,
+      .editor-font-search,
+      .sample-picker
+    ) {
+    width: 100%;
+    max-width: none;
+    min-height: var(--editor-control);
+    padding: 10px 14px;
+    border: 1px solid var(--editor-line);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .layer-values .editor-text-value {
+    height: auto;
+    resize: none;
+    field-sizing: content;
+  }
+
+  .layer-values .editor-number {
+    width: 120px;
+    height: auto;
+    padding-block: 0;
+  }
+
+  .layer-values .editor-number .editor-number-input {
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+  }
+
+  .layer-values .editor-image-select {
+    height: auto;
+    font-family: var(--font-body);
+    padding: 6px 14px 6px 6px;
+  }
+
+  .layer-values .editor-image-thumb {
+    width: 44px;
+    height: 44px;
+  }
+
+  .layer-values .editor-colours {
+    gap: var(--space-1);
+  }
+
+  /* The dot is 34px; its clear border makes the rest of a finger's 44px. */
+  .layer-values .editor-swatch {
+    width: 44px;
+    height: 44px;
+    border: 5px solid transparent;
+    background-clip: padding-box !important;
+    box-shadow: none;
+  }
+
+  .layer-values .editor-swatch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 22%, transparent);
+  }
+
+  .layer-values .editor-swatch[aria-checked="true"]::after {
+    inset: -4px;
+    box-shadow: 0 0 0 2px var(--editor-blue);
+  }
+
+  .layer-values .switch {
+    min-height: 44px;
+  }
+
+  .layer-values .editor-bound {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border: 1px dashed var(--editor-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .layer-values .editor-bound-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .layer-values .editor-bound .chip {
+    max-width: 100%;
+    background: var(--editor-blue-soft);
+    color: var(--color-accent-800);
+    font-size: var(--text-md);
+  }
+
+  .layer-values .editor-kind-icon {
+    background: transparent;
+  }
+
+  /* A picker keeps its height as its list narrows, so its search box stays above the keyboard. */
+  .layer-values .editor-font-list {
+    flex: none;
+    height: calc(100dvh - 210px);
+    margin-inline: calc(-1 * var(--space-2));
+    overscroll-behavior: contain;
+  }
+
+  .layer-values .editor-font-row {
+    min-height: 48px;
+    border-bottom: 1px solid var(--editor-line);
+    border-radius: 0;
+    color: var(--color-text);
+  }
+
+  .layer-values .editor-font-row > span:first-child {
+    font-size: 19px;
+  }
+
+  .layer-values .editor-font-row > span:last-child,
+  .layer-values .editor-picture-heading {
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+  }
+
+  .layer-values .editor-font-row[aria-pressed="true"] {
+    color: var(--color-accent-700);
+  }
+
+  .layer-values .editor-picture-groups {
+    gap: var(--space-4);
+  }
+
+  .layer-values .editor-upload {
+    width: 100%;
+    min-height: var(--editor-control);
+  }
+
+  .layer-values .editor-stickers {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  }
+}

@@ -2,6 +2,7 @@ import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -44,6 +45,8 @@ interface Props {
   withIssues?: ReadonlySet<number>;
   /** A mockup tile's Edit, on hover: opens the image editor on its entry id. */
   onEdit?: (entry: string) => void;
+  /** Opens a phone's Values sheet on an image that has values to change. */
+  valuesOf?: (entry: MediaEntry) => (() => void) | undefined;
 }
 
 export function MediaReel({
@@ -64,6 +67,7 @@ export function MediaReel({
   layerCounts,
   withIssues,
   onEdit,
+  valuesOf,
 }: Props) {
   const phone = useIsPhone();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -148,6 +152,7 @@ export function MediaReel({
               onRemove={() => onRemove(index)}
               layerCount={entryOf(entry, (id) => layerCounts?.[id]) ?? 0}
               hasIssues={withIssues?.has(index + 1) ?? false}
+              onValues={valuesOf?.(entry)}
               onEdit={phone ? undefined : entryOf(entry, (id) => onEdit && (() => onEdit(id)))}
             />
           );
@@ -324,6 +329,7 @@ interface TileProps {
   layerCount: number;
   hasIssues: boolean;
   onEdit: (() => void) | undefined;
+  onValues: (() => void) | undefined;
 }
 
 function ReelTile({
@@ -342,6 +348,7 @@ function ReelTile({
   layerCount,
   hasIssues,
   onEdit,
+  onValues,
 }: TileProps) {
   const { ref: clipRef, play, rest } = useHoverPlay();
   const isVideo = mediaKind(entry) === "video";
@@ -441,6 +448,17 @@ function ReelTile({
       <span className="block mt-[4px] text-2xs leading-[1.25] text-center text-ink-soft">
         {label}
       </span>
+      {onValues !== undefined && (
+        <button
+          type="button"
+          className="btn btn-secondary mt-1 min-h-[44px] w-full px-2 text-md"
+          aria-label={`Values for ${label}`}
+          onClick={onValues}
+        >
+          <SlidersHorizontalIcon size={18} aria-hidden="true" />
+          Values
+        </button>
+      )}
     </div>
   );
 }

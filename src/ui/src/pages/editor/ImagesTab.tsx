@@ -57,7 +57,8 @@ interface Props {
   onFlush?: () => void;
   /** A custom listing's samples, whose proofs its mockups print; `null` until they load. */
   samples?: Sample[] | null;
-  /** Opens the image editor on a gallery mockup, by entry id; only a saved listing's. */
+  /** Opens the image editor (a phone's Values sheet) on a gallery mockup, by entry id; only a
+   * saved listing's. */
   onEdit?: (entry: string) => void;
 }
 
@@ -282,6 +283,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
             onView: setLightboxIndex,
             onDeselect: letGo,
             onAdjust: adjustHandler(adjustable, startAdjusting),
+            valuesOf: valuesButton(detail.kind, onEdit),
           })}
         />
 
@@ -357,11 +359,23 @@ function phoneReel(
     onView: (index: number) => void;
     onDeselect: () => void;
     onAdjust: (() => void) | undefined;
+    valuesOf: (entry: MediaEntry) => (() => void) | undefined;
   },
 ) {
   if (!phone) return {};
   const { onAdjust, ...rest } = handlers;
   return onAdjust === undefined ? rest : { ...rest, onAdjust };
+}
+
+/** What a phone's image offers to change: the values in its layers, and on a custom listing its
+ * sample, whether it has layers or not. */
+function valuesButton(kind: ListingDetail["kind"], onEdit: ((entry: string) => void) | undefined) {
+  return (entry: MediaEntry) => {
+    if (onEdit === undefined || typeof entry === "string") return undefined;
+    const { id, layers } = entry;
+    if (id === undefined || (kind !== "custom" && !layers)) return undefined;
+    return () => onEdit(id);
+  };
 }
 
 function adjustHandler(
@@ -515,7 +529,8 @@ function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
 }
 
 /** Beside the preview of a gallery mockup: opens it in the image editor, where its sample
- * is chosen too (interactions.md, *Opening the editors*). A plain file has none. */
+ * is chosen too (interactions.md, *Opening the editors*). A plain file has none, nor has a
+ * phone, where the tile's Values button stands for it. */
 function EditImage({
   media,
   index,
@@ -525,8 +540,10 @@ function EditImage({
   index: number | null;
   onEdit: ((entry: string) => void) | undefined;
 }) {
+  const phone = useIsPhone();
   const entry = index === null ? undefined : media[index];
-  if (onEdit === undefined || typeof entry !== "object" || entry.id === undefined) return null;
+  if (phone || onEdit === undefined || typeof entry !== "object" || entry.id === undefined)
+    return null;
   const id = entry.id;
   return (
     <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(id)}>

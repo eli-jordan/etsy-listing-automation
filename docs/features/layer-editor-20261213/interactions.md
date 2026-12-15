@@ -158,7 +158,10 @@ There is no separate phone editor: the listing editor re-stacks for phone (`List
 shows as rendered, with its layers. An image with layers gets a **Values** button that opens a
 `PhoneSheet` listing the listing fields that image uses and each component copy's variables, with the same typed
 controls (text, number, colour swatches, image picker, font list, toggle) but no `{}` binding: a value
-that is a reference shows its chip read-only with "Change on desktop". Saving re-renders the preview.
+that contains a reference shows its chips read-only with "Change on desktop". Saving re-renders the
+preview. On a custom listing every image has the button, and the sheet starts with **Sample**. The font
+and image pickers open as sheets of their own. Closing saves; if that fails, the sheet comes back and
+says why.
 
 ## Saving
 

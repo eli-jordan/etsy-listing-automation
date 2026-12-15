@@ -13,6 +13,7 @@ import { getListing, getListingDraft } from "../api/listings";
 import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
+import type { ListingSave } from "../hooks/listingAutosave";
 import { useAutosave } from "../hooks/useAutosave";
 import { usePager } from "../phone/usePager";
 import { useIsPhone } from "../phone/usePhone";
@@ -181,6 +182,7 @@ function ListingEditorPageContent({
       update={update}
       flush={flush}
       adopt={adopt}
+      save={save}
       onDesignChange={changeDesign}
       aiSeo={aiSeo}
       head={
@@ -348,6 +350,8 @@ type ShellProps = {
       aiSeo: AiSeoMode;
       /** The autosave's: shows a fresh read without sending it (the image editor's). */
       adopt?: (patch: Record<string, unknown>) => void;
+      /** Where the autosave stands, for the phone's Values sheet, which covers the head. */
+      save?: ListingSave;
     }
   | {
       kind: "listing-template";
@@ -404,8 +408,9 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
 }
 
 /** A saved listing's autosave adopts fresh reads; a listing template has no image editor. */
-function adoptOf(props: ShellProps) {
-  return props.kind === "listing-template" ? undefined : props.adopt;
+function autosaveOf(props: ShellProps) {
+  if (props.kind === "listing-template") return { adopt: undefined, save: undefined };
+  return { adopt: props.adopt, save: props.save };
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -477,7 +482,7 @@ export function ListingEditorShell(props: ShellProps) {
     update,
     flush,
     samples: perOrder.samples,
-    adopt: adoptOf(props),
+    ...autosaveOf(props),
     showImages,
   });
 

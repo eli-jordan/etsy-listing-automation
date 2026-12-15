@@ -495,6 +495,23 @@ Exit when:
 - on a custom listing, the sheet's Sample select changes the image's sample and its picture;
 - shared gates pass.
 
+PR 8 details, 2026-12-15: `ImageValuesSheet` is the image editor without its canvas. It opens the
+same `LayerEditor` through `openImageLayers` and shows the panel's own value controls, restyled by
+`phone/layers.css`. "The listing fields the image uses" includes fields reached through other
+fields (`fieldsUsed`). Copies are listed top first, numbered when one component appears twice.
+
+- Any value holding a reference, including text that mixes words with one, is read-only on the
+  phone, and has no Reset: the phone can neither remake the reference nor undo. Its chips show labels
+  and it says what the image shows. A `{` typed on a phone stays a literal brace.
+- The sheet opens without changing the address, so Back and the tab behave as with any other phone
+  sheet. An image editor link opened on a phone shows the sheet.
+- It reads the layer file afresh each time it opens, since the desktop may have changed it.
+- The font and picture pickers are sheets on a phone, and the on-screen keyboard's scroll and resize
+  don't dismiss them.
+- Closing hides the sheet and saves in the background. A failed or conflicting save brings it back
+  with the reason; closing again gives the edits up.
+- The shirt-position view's **Edit image** is desktop only.
+
 ### PR 9 — Migration: seed components and replace hand-made images
 
 Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.
