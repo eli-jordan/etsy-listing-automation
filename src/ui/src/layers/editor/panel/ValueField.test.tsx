@@ -16,7 +16,7 @@ const context: Context = {
 function Field({ kind = "colour", initial = "#ffffff" }: { kind?: Kind; initial?: Value }) {
   const [value, setValue] = useState<Value>(initial);
   return (
-    <Pictures value={{ context, assets: { "designs/dog.png": "/dog.png" } }}>
+    <Pictures value={{ context }}>
       <ValueField label="Value" kind={kind} value={value} onChange={setValue} />
       <output aria-label="Stored value">{String(value)}</output>
     </Pictures>
@@ -78,7 +78,7 @@ it("shows the resolved image in a chip's hover preview", async () => {
   const tip = screen.getByRole("tooltip");
   expect(within(tip).getByRole("img", { name: "Design on this image" })).toHaveAttribute(
     "src",
-    "/dog.png",
+    "/api/layer-picture?src=designs%2Fdog.png&listing=dog-shirt",
   );
   await user.unhover(chip);
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
@@ -106,7 +106,7 @@ it("offers only declared variables in a component and reports cycles in listing 
     },
   ];
   const view = render(
-    <Pictures value={{ context, assets: {} }}>
+    <Pictures value={{ context }}>
       <ValueField
         label="Font"
         kind="font"
@@ -127,7 +127,6 @@ it("offers only declared variables in a component and reports cycles in listing 
         context: {
           fields: [{ name: "cycle", label: "Cycle", kind: "text", value: "{listing.field.cycle}" }],
         },
-        assets: {},
       }}
     >
       <ValueField
@@ -145,7 +144,7 @@ it("offers only declared variables in a component and reports cycles in listing 
 it("reports an invalid component default while allowing listing references for a copy override", async () => {
   const user = userEvent.setup();
   render(
-    <Pictures value={{ context, assets: {} }}>
+    <Pictures value={{ context }}>
       <ValueField
         label="Caption"
         kind="text"

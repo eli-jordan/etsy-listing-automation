@@ -6710,14 +6710,13 @@
         "type": "object"
       },
       "FileScope": {
-        "description": "Where a file lives, and so what ``owner`` and ``path`` name.\n\n* ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a\n  calibration design's id): owner ``shop``.\n* ``listings``, ``listing-templates``: a media file under that folder.\n* ``sample-designs``: a proof under a listing's folder, with its background removed.\n* ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.\n* ``staging``, ``batches``: a session's or batch's row id, its uploaded design.\n* ``templates``: a mockup template's photo of a colour, or with no path the photo\n  that stands for the whole template.\n* ``style-references``: the image a ref names for a listing, or with no path the one\n  its ``custom.style_reference`` names.",
+        "description": "Where a file lives, and so what ``owner`` and ``path`` name.\n\n* ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a\n  calibration design's id): owner ``shop``.\n* ``listings``, ``listing-templates``: a media file under that folder.\n* ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.\n* ``staging``, ``batches``: a session's or batch's row id, its uploaded design.\n* ``templates``: a mockup template's photo of a colour, or with no path the photo\n  that stands for the whole template.\n* ``style-references``: the image a ref names for a listing, or with no path the one\n  its ``custom.style_reference`` names.",
         "enum": [
           "common-media",
           "designs",
           "test-designs",
           "listings",
           "listing-templates",
-          "sample-designs",
           "orders",
           "staging",
           "batches",
@@ -7820,24 +7819,15 @@
       },
       "LayerContextBody": {
         "properties": {
-          "assets": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Asset id \u2192 the URL the editor loads it from.",
-            "title": "Assets",
-            "type": "object"
-          },
           "context": {
             "additionalProperties": true,
-            "description": "The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are asset ids.",
+            "description": "The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are the values\n``GET /api/layer-picture`` takes.",
             "title": "Context",
             "type": "object"
           }
         },
         "required": [
-          "context",
-          "assets"
+          "context"
         ],
         "title": "LayerContextBody",
         "type": "object"
@@ -17041,17 +17031,11 @@
             "description": "What a layer stores, e.g. ``sticker:fluent/red_heart``.",
             "title": "Src",
             "type": "string"
-          },
-          "url": {
-            "description": "Where the editor loads its SVG.",
-            "title": "Url",
-            "type": "string"
           }
         },
         "required": [
           "src",
-          "label",
-          "url"
+          "label"
         ],
         "title": "StickerBody",
         "type": "object"
@@ -22646,6 +22630,84 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/layer-picture": {
+      "get": {
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out.",
+        "operationId": "get_layer_picture_api_layer_picture_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "title": "Src",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "The picture file"
+          },
+          "304": {
+            "description": "The browser's copy is current"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a listing's name"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No picture layers can draw"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Layer Picture",
+        "tags": [
+          "layer-assets"
+        ]
       }
     },
     "/api/listing-designs": {
@@ -28512,63 +28574,6 @@
           }
         },
         "summary": "List Stickers",
-        "tags": [
-          "layer-assets"
-        ]
-      }
-    },
-    "/api/stickers/{collection}/{name}.svg": {
-      "get": {
-        "operationId": "get_sticker_api_stickers__collection___name__svg_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "collection",
-            "required": true,
-            "schema": {
-              "title": "Collection",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "image/svg+xml": {}
-            },
-            "description": "The sticker's SVG"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such sticker"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Sticker",
         "tags": [
           "layer-assets"
         ]

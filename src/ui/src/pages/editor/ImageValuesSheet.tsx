@@ -137,7 +137,7 @@ function Values(image: EditedImage & LoadedLayers) {
   );
 
   return (
-    <Pictures value={{ context: shown, assets: context.assets, readOnlyReferences: true }}>
+    <Pictures value={{ context: shown, readOnlyReferences: true }}>
       {used.length > 0 && (
         <Group title="Listing fields" hint="Shared by every image that uses them.">
           {used.map((field) => (

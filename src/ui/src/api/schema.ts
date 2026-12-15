@@ -1503,6 +1503,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/layer-picture": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Layer Picture
+     * @description The file a layer's picture value (``src``) names, as the renderer draws it on an image of
+     *     ``listing``: a sample's proof has its background removed. A graphic component shown without a
+     *     listing leaves ``listing`` out.
+     */
+    get: operations["get_layer_picture_api_layer_picture_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listing-designs": {
     parameters: {
       query?: never;
@@ -3269,23 +3291,6 @@ export interface paths {
      * @description Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid.
      */
     get: operations["list_stickers_api_stickers_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/stickers/{collection}/{name}.svg": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get Sticker */
-    get: operations["get_sticker_api_stickers__collection___name__svg_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -6722,7 +6727,6 @@ export interface components {
      *     * ``common-media``, ``designs`` (a listing design's name) and ``test-designs`` (a
      *       calibration design's id): owner ``shop``.
      *     * ``listings``, ``listing-templates``: a media file under that folder.
-     *     * ``sample-designs``: a proof under a listing's folder, with its background removed.
      *     * ``orders``: a picture under a receipt's ``photo/``, ``versions/`` or ``print/``.
      *     * ``staging``, ``batches``: a session's or batch's row id, its uploaded design.
      *     * ``templates``: a mockup template's photo of a colour, or with no path the photo
@@ -6737,7 +6741,6 @@ export interface components {
       | "test-designs"
       | "listings"
       | "listing-templates"
-      | "sample-designs"
       | "orders"
       | "staging"
       | "batches"
@@ -7156,15 +7159,9 @@ export interface components {
     /** LayerContextBody */
     LayerContextBody: {
       /**
-       * Assets
-       * @description Asset id → the URL the editor loads it from.
-       */
-      assets: {
-        [key: string]: string;
-      };
-      /**
        * Context
-       * @description The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are asset ids.
+       * @description The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are the values
+       *     ``GET /api/layer-picture`` takes.
        */
       context: {
         [key: string]: unknown;
@@ -11157,11 +11154,6 @@ export interface components {
        * @description What a layer stores, e.g. ``sticker:fluent/red_heart``.
        */
       src: string;
-      /**
-       * Url
-       * @description Where the editor loads its SVG.
-       */
-      url: string;
     };
     /** Stroke */
     Stroke: {
@@ -14882,6 +14874,63 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  get_layer_picture_api_layer_picture_get: {
+    parameters: {
+      query: {
+        src: string;
+        listing?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The picture file */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/*": unknown;
+        };
+      };
+      /** @description The browser's copy is current */
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a listing's name */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No picture layers can draw */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -18840,47 +18889,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StickerBody"][];
-        };
-      };
-    };
-  };
-  get_sticker_api_stickers__collection___name__svg_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        collection: string;
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The sticker's SVG */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "image/svg+xml": unknown;
-        };
-      };
-      /** @description No such sticker */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

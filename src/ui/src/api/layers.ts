@@ -13,10 +13,9 @@ export interface LayerFile {
   layers: Layer[];
   version: string;
 }
-/** The core's `Context` for one image; pictures are asset ids, `assets` their URLs. */
+/** The core's `Context` for one image; its pictures are values `layerPictureUrl` takes. */
 export interface LayerContext {
   context: Context;
-  assets: Record<string, string>;
 }
 export interface VersionedComponent {
   component: Component;

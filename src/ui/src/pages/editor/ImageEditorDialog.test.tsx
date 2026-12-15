@@ -88,7 +88,7 @@ async function openEditor() {
       disk.version += 1;
       return answer(params.entry ?? "");
     })
-    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {}, assets: {} }));
+    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {} }));
   const page = <Page initial={detail} />;
   const { router } = renderAt(PAGE, {
     "/listings/:name": page,

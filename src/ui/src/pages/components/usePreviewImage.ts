@@ -7,7 +7,7 @@ import { useData } from "../../shell/query";
 import { store, stored } from "../../stored";
 
 const REMEMBERED = "component-editor-preview";
-const NOTHING: LayerContext = { context: {}, assets: {} };
+const NOTHING: LayerContext = { context: {} };
 
 export interface PreviewImage {
   listings: string[];

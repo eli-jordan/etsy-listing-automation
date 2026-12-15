@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { fontFileUrl } from "../../api/layerAssets";
+import { fontFileUrl, layerPictureUrl } from "../../api/layerAssets";
 import type { Drawable, LoadImage } from "../core/build";
 import { sizedSvg } from "../core/describe";
 import { useAssetVersion } from "./assetVersion";
-import { pictureUrl } from "./pictureUrl";
 
 function picture(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -16,30 +15,38 @@ function picture(url: string): Promise<HTMLImageElement> {
 
 /** An SVG is drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
 export async function loadPicture(url: string): Promise<HTMLImageElement> {
-  if (!url.split("?")[0]?.toLowerCase().endsWith(".svg")) return picture(url);
-  const svg = sizedSvg(await (await fetch(url)).text());
-  return picture(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`Could not load ${url}`);
+  const type = answer.headers.get("Content-Type") ?? "";
+  const address = URL.createObjectURL(
+    type.startsWith("image/svg+xml")
+      ? new Blob([sizedSvg(await answer.text())], { type })
+      : await answer.blob(),
+  );
+  try {
+    return await picture(address);
+  } finally {
+    URL.revokeObjectURL(address);
+  }
 }
 
-/** Loads a picture value as the renderer would: a sticker from its route, an asset id from the
- * layer context's URLs, anything else (the scene) as the URL it is. Each loads once, unless it
- * failed. */
-export function pictureLoader(assets: Readonly<Record<string, string>>, version = 0): LoadImage {
+/** Loads the picture values of an image of `listing`, and the scene by its address (no picture
+ * value starts with a `/`). Each loads once, unless it failed. */
+export function pictureLoader(listing?: string, version = 0): LoadImage {
   const loaded = new Map<string, Promise<HTMLImageElement>>();
   return (src) => {
-    const url = pictureUrl(src, assets, version);
-    const known = loaded.get(url);
+    const known = loaded.get(src);
     if (known) return known;
-    const next = loadPicture(url);
-    loaded.set(url, next);
-    next.catch(() => loaded.delete(url));
+    const next = loadPicture(src.startsWith("/") ? src : layerPictureUrl(src, listing, version));
+    loaded.set(src, next);
+    next.catch(() => loaded.delete(src));
     return next;
   };
 }
 
-export function usePictureLoader(assets: Readonly<Record<string, string>>): LoadImage {
+export function usePictureLoader(listing?: string): LoadImage {
   const version = useAssetVersion();
-  return useMemo(() => pictureLoader(assets, version), [assets, version]);
+  return useMemo(() => pictureLoader(listing, version), [listing, version]);
 }
 
 /** The last picture that loaded, whose `src` may still be the one before, and whether `src`

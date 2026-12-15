@@ -1,6 +1,6 @@
 """The sticker sets bundled with the app (technical design, *Stickers*): Fluent Emoji (MIT, its
 licence beside the files) in ``stickers/fluent/``. A layer names one ``sticker:<set>/<name>``;
-the renderer draws the file here and the editor loads it from ``GET /api/stickers/...``."""
+both the renderer and the editor draw the file here."""
 
 from __future__ import annotations
 
@@ -42,18 +42,11 @@ def stickers() -> list[Sticker]:
     ]
 
 
-def sticker_file(collection: str, name: str) -> Path | None:
-    """The bundled SVG, or ``None`` when no such sticker ships."""
-    if not (_NAME.match(collection) and _NAME.match(name)):
+def sticker_src_file(src: str) -> Path | None:
+    """The bundled SVG a layer's ``sticker:<set>/<name>`` draws, or ``None`` for another kind of
+    src or a sticker that doesn't ship."""
+    collection, _, name = src.removeprefix(PREFIX).partition("/")
+    if not (src.startswith(PREFIX) and _NAME.match(collection) and _NAME.match(name)):
         return None
     path = _root() / collection / f"{name}.svg"
     return path if path.is_file() else None
-
-
-def sticker_src_file(src: str) -> Path | None:
-    """The file a layer's ``sticker:<set>/<name>`` draws, or ``None`` for another kind of src
-    or a sticker that doesn't ship."""
-    collection, slash, name = src.removeprefix(PREFIX).partition("/")
-    if not src.startswith(PREFIX) or not slash:
-        return None
-    return sticker_file(collection, name)

@@ -1,5 +1,5 @@
 """``layers/context.py``: the data an image's references read, in the core's ``Context`` shape,
-with every picture an asset id that names its file (technical design, *Layer context*)."""
+with every picture a value that names its file (technical design, *Layer context*)."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def test_a_stock_image_reads_the_listing_its_colour_and_its_design(workspace_roo
         colour_hex=lambda template, colour: f"#{template[:2]}{colour[:4]}",
     )
 
-    listing = found.context["listing"]
+    listing = found["listing"]
     assert (listing["name"], listing["title"], listing["lead"], listing["section"]) == (
         LISTING,
         "Take a hike tee",
@@ -53,17 +53,16 @@ def test_a_stock_image_reads_the_listing_its_colour_and_its_design(workspace_roo
     assert listing["design"] == DESIGN
     assert listing["designs"] == {"default": DESIGN}
     assert listing["raw"]["brief"].startswith("Retro 70s")
-    assert found.context["image"] == {
+    assert found["image"] == {
         "colour": "blue-jean",
         "colourName": "Blue Jean",
         "colourHex": "#flblue",
         "tone": "dark",
     }
-    assert found.context["fields"] == [{"name": "tagline", **FIELDS["tagline"]}]
-    assert found.assets == {DESIGN: workspace_root / DESIGN}
+    assert found["fields"] == [{"name": "tagline", **FIELDS["tagline"]}]
 
 
-def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_assets(
+def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_pictures(
     workspace_root: Path,
 ) -> None:
     folder = write_sample(
@@ -90,12 +89,12 @@ def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_assets(
     found = layer_context(_workspace(workspace_root), LISTING, "fl-ivory")
 
     samples = f"listings/{LISTING}/samples/s1"
-    assert found.context["image"]["sample"] == {"id": "s1", "proof": "v1"}
-    assert found.context["listing"]["questions"] == [
+    assert found["image"]["sample"] == {"id": "s1", "proof": "v1"}
+    assert found["listing"]["questions"] == [
         {"id": "photo", "fills": "subject", "label": "Your pet's photo", "type": "photo"},
         {"id": "name", "fills": "name", "label": "Pet name", "type": "text"},
     ]
-    assert found.context["listing"]["samples"] == [
+    assert found["listing"]["samples"] == [
         {
             "id": "s1",
             "label": "Rocky",
@@ -103,9 +102,7 @@ def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_assets(
             "proofs": {"v1": f"{samples}/proofs/v1.png"},
         }
     ]
-    assert found.assets[f"{samples}/photo.jpg"] == folder / "photo.jpg"
-    assert found.assets[f"{samples}/proofs/v1.png"] == folder / "proofs" / "v1.png"
-    assert "colourHex" not in found.context["image"]
+    assert "colourHex" not in found["image"]
 
 
 def test_an_unknown_entry_is_refused(workspace_root: Path) -> None:

@@ -127,7 +127,7 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
     "full",
     entry.id,
   );
-  const load = usePictureLoader(context.assets);
+  const load = usePictureLoader(detail.name);
   // Layer coordinates are the full-size scene's pixels.
   const { loaded: scene, failed, retry } = usePicture(background, load);
 
@@ -148,7 +148,6 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
           background={scene.src}
           title={detail.etsy.title || detail.name}
           size={{ width: scene.drawable.width, height: scene.drawable.height }}
-          assets={context.assets}
           load={load}
           insets={INSETS}
           frameKey={entry.id}

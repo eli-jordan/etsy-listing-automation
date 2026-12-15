@@ -71,7 +71,7 @@ it("keeps a component whose delete is refused, and deletes it on a second try", 
       { listing: "dog", entry: "one" },
     ])
     .on("GET", "/api/listings/{name}/layers/{entry}", () => ({ layers: [copy], version: "1" }))
-    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {}, assets: {} }))
+    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {} }))
     .on("POST", "/api/graphic-components/{component_id}/delete", () => {
       if (refuse) return refusal(412, "dog/one changed since it was read");
       present = false;

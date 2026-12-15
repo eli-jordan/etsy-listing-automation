@@ -34,7 +34,7 @@ export function GraphicComponentsPage() {
   const [creating, setCreating] = useState(false);
   const [failed, setFailed] = useState("");
   const preview = usePreviewImage();
-  const load = usePictureLoader(preview.data.assets);
+  const load = usePictureLoader(preview.data.context.listing?.name);
   const error = failed || loadFailure(library);
   const rows = library.data ?? [];
 

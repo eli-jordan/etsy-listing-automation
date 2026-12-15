@@ -50,8 +50,8 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
   const { from, back } = useWayBack();
   const preview = usePreviewImage(from);
-  const { context, assets } = preview.data;
-  const load = usePictureLoader(assets);
+  const { context } = preview.data;
+  const load = usePictureLoader(context.listing?.name);
 
   const component = state.component ?? file.component;
   return (
@@ -69,7 +69,6 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
         context={context}
         title={component.name}
         size={{ width: component.size[0], height: component.size[1] }}
-        assets={assets}
         load={load}
         insets={INSETS}
         frameKey={component.id}

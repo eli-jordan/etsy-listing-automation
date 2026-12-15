@@ -37,7 +37,6 @@ function open(
       title="Dog shirt"
       size={{ width: 2048, height: 2048 }}
       visible={{ current: { x: 0, y: 0, width: 2048, height: 2048 } }}
-      assets={{}}
       load={async () => ({ width: 100, height: 100 })}
     />,
   );
@@ -246,9 +245,7 @@ it.each([
     .on("GET", "/api/common-media", () => [
       { name: "card.png", ref: "common-media/card.png", kind: "image" },
     ])
-    .on("GET", "/api/stickers", () => [
-      { src: "sticker:fluent/crown", label: "crown", url: "/api/stickers/fluent/crown.svg" },
-    ]);
+    .on("GET", "/api/stickers", () => [{ src: "sticker:fluent/crown", label: "crown" }]);
   const user = userEvent.setup();
   const { editor } = open([]);
   act(() => editor.setTool(tool));

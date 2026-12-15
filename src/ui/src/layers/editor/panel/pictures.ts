@@ -1,5 +1,7 @@
-import { createContext } from "react";
+import { createContext, use } from "react";
+import { layerPictureUrl } from "../../../api/layerAssets";
 import type { LayerContext } from "../../../api/layers";
+import { useAssetVersion } from "../assetVersion";
 
 interface PictureData extends LayerContext {
   /** A component's own editor: only pictures every listing has. */
@@ -8,7 +10,11 @@ interface PictureData extends LayerContext {
   readOnlyReferences?: boolean;
 }
 
-export const Pictures = createContext<PictureData>({
-  context: {},
-  assets: {},
-});
+export const Pictures = createContext<PictureData>({ context: {} });
+
+/** The address of any picture value on the image these `Pictures` are of. */
+export function usePictureUrl(): (src: string) => string {
+  const { listing } = use(Pictures).context;
+  const version = useAssetVersion();
+  return (src) => layerPictureUrl(src, listing?.name, version);
+}

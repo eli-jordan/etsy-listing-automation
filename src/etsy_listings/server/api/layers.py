@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
 from typing import Annotated, Any
-from urllib.parse import quote
 
 from fastapi import APIRouter, Depends
 
@@ -12,7 +10,6 @@ from etsy_listings.core.config.layers import Layer, LayerFile
 from etsy_listings.core.layers.context import layer_context
 from etsy_listings.core.layers.files import GalleryImage, LayerFiles, LayerSave
 from etsy_listings.core.layers.versioned import Versioned
-from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.server.api.imagecache import PREVIEW_IMAGES
 from etsy_listings.server.api.listings import Target, target
@@ -72,29 +69,8 @@ def put_layers(
 
 class LayerContextBody(ApiModel):
     context: dict[str, Any]
-    """The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are asset ids."""
-    assets: dict[str, str]
-    """Asset id → the URL the editor loads it from."""
-
-
-def _file_url(scope: str, owner: str, path: str) -> str:
-    """``/api/files/{scope}/{owner}/{path}``, its path one encoded segment (``api/files.ts``)."""
-    return f"/api/files/{scope}/{quote(owner, safe='')}/{quote(path, safe='')}"
-
-
-def asset_url(asset: str, *, proof: bool = False) -> str | None:
-    """Where ``/api/files`` serves an asset id (a workspace-relative path), or ``None``. A
-    ``proof`` is served with its background removed, as the renders draw it."""
-    root, _, rest = asset.partition("/")
-    if root == layout.LISTINGS_DIR and "/" in rest:
-        listing, _, path = rest.partition("/")
-        return _file_url("sample-designs" if proof else "listings", listing, path)
-    if root == layout.COMMON_MEDIA_DIR and rest:
-        return _file_url("common-media", "shop", rest)
-    design = PurePosixPath(rest)
-    if root == layout.DESIGNS_DIR and "/" not in rest and design.suffix == ".png":
-        return _file_url("designs", "shop", design.stem)
-    return None
+    """The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are the values
+    ``GET /api/layer-picture`` takes."""
 
 
 @router.get("/{entry}/context", responses=refusals(_MISSING))
@@ -102,9 +78,6 @@ def get_layer_context(listing: Annotated[Target, Depends(target)], entry: str) -
     """The data the image's references read, as the editor feeds it to the core."""
     workspace = listing.workspace
     colour_hex = swatches(workspace, lambda path: PREVIEW_IMAGES.base(path).image)
-    found = layer_context(workspace, listing.name, entry, colour_hex=colour_hex)
-    urls = {asset: asset_url(asset, proof=asset in found.proofs) for asset in found.assets}
     return LayerContextBody(
-        context=found.context,
-        assets={asset: url for asset, url in urls.items() if url is not None},
+        context=layer_context(workspace, listing.name, entry, colour_hex=colour_hex)
     )

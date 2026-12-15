@@ -57,7 +57,6 @@ function workspace(layers: Layer[] = [copy({ caption: "World" })]) {
     })
     .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({
       context: {},
-      assets: {},
     }));
   const editor = new LayerEditor(new ComponentDocument({ component: BADGE, version: "1" }));
   const values = () => {

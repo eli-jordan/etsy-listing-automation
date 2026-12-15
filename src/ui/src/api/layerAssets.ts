@@ -1,5 +1,5 @@
 import { ApiError, type NameTaken, client, dataOf, formBody } from "./client";
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 import type { MediaFileSummary } from "../types";
 
 /** One Google Fonts family: family, category, popularity rank (1 is the most used), weights. */
@@ -12,10 +12,15 @@ export function fontFileUrl(family: string, weight: 400 | 700): string {
   return `/api/fonts/file?${new URLSearchParams({ family, weight: String(weight) }).toString()}`;
 }
 
-/** `sticker:<set>/<name>` → its SVG's URL, or `null` for any other picture value. */
-export function stickerUrl(src: string): string | null {
-  const found = /^sticker:([a-z0-9_]+)\/([a-z0-9_]+)$/.exec(src);
-  return found ? `/api/stickers/${found[1]}/${found[2]}.svg` : null;
+type PictureQuery = paths["/api/layer-picture"]["get"]["parameters"]["query"];
+
+/** The picture a layer's value names on an image of `listing`: the server finds the file, the
+ * one the renderer draws. `version` changes the address, so a replaced file loads again. */
+export function layerPictureUrl(src: string, listing?: string, version = 0): string {
+  const named: PictureQuery = listing ? { src, listing } : { src };
+  const query = new URLSearchParams(named as Record<string, string>);
+  if (version) query.set("v", String(version));
+  return `/api/layer-picture?${query.toString()}`;
 }
 
 /** Adds `file` to the shared `common-media/`. A name holding another file is refused with a

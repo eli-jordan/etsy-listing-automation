@@ -42,7 +42,7 @@ function openEditor(at = "/graphic-components/badge") {
         { id: "two", template: "fence", colour: "moss" },
       ],
     }))
-    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {}, assets: {} }));
+    .on("GET", "/api/listings/{name}/layers/{entry}/context", () => ({ context: {} }));
   renderAt(at, {
     "/graphic-components": <p>Library</p>,
     "/graphic-components/:id": <ComponentEditorDialog id="badge" />,

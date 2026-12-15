@@ -85,30 +85,10 @@ class TestFonts:
         assert response.status_code == 422
 
 
-class TestStickers:
-    def test_the_list_names_each_bundled_sticker_with_its_ref_and_url(
-        self, client: TestClient
-    ) -> None:
-        response = client.get("/api/stickers")
+def test_the_sticker_list_names_each_bundled_sticker_with_its_ref(client: TestClient) -> None:
+    response = client.get("/api/stickers")
 
-        assert response.status_code == 200
-        stickers = response.json()
-        assert len(stickers) == 34
-        assert {
-            "src": "sticker:fluent/red_heart",
-            "label": "red heart",
-            "url": "/api/stickers/fluent/red_heart.svg",
-        } in stickers
-
-    def test_a_sticker_is_served_as_svg(self, client: TestClient) -> None:
-        response = client.get("/api/stickers/fluent/red_heart.svg")
-
-        assert response.status_code == 200
-        assert response.headers["content-type"].startswith("image/svg+xml")
-        assert response.content.lstrip().startswith(b"<svg")
-
-    @pytest.mark.parametrize(
-        "path", ["fluent/nope.svg", "nope/red_heart.svg", "fluent/LICENSE.svg", "fluent/..%2F.svg"]
-    )
-    def test_an_unknown_sticker_is_a_404(self, client: TestClient, path: str) -> None:
-        assert client.get(f"/api/stickers/{path}").status_code == 404
+    assert response.status_code == 200
+    stickers = response.json()
+    assert len(stickers) == 34
+    assert {"src": "sticker:fluent/red_heart", "label": "red heart"} in stickers

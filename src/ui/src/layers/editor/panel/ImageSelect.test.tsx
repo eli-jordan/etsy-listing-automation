@@ -17,9 +17,7 @@ function open(onChange = vi.fn()) {
         kind: "image",
       },
     ])
-    .on("GET", "/api/stickers", () => [
-      { src: "sticker:fluent/crown", label: "crown", url: "/api/stickers/fluent/crown.svg" },
-    ]);
+    .on("GET", "/api/stickers", () => [{ src: "sticker:fluent/crown", label: "crown" }]);
   const view = render(
     <Pictures
       value={{
@@ -38,7 +36,6 @@ function open(onChange = vi.fn()) {
             ],
           },
         },
-        assets: { "designs/dog.png": "/design.png" },
       }}
     >
       <ImageSelect label="Picture" value="designs/dog.png" onChange={onChange} />
@@ -121,4 +118,17 @@ it.each([false, true])(
 it("names a chosen sticker as the picker and the layers list do", () => {
   render(<ImageSelect label="Icon" value="sticker:fluent/paw_prints" onChange={vi.fn()} />);
   expect(screen.getByRole("button", { name: "Icon: Paw Prints" })).toBeVisible();
+});
+
+it("shows a design the listing has stopped printing, from the server's own lookup", () => {
+  const context = { listing: { name: "shirt", design: "designs/other.png" } };
+  const { container } = render(
+    <Pictures value={{ context }}>
+      <ImageSelect label="Picture" value="designs/dog.png" onChange={vi.fn()} />
+    </Pictures>,
+  );
+  expect(container.querySelector("img")).toHaveAttribute(
+    "src",
+    "/api/layer-picture?src=designs%2Fdog.png&listing=shirt",
+  );
 });

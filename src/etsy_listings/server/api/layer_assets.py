@@ -1,13 +1,13 @@
-"""The fonts and stickers the image editor draws with (technical design, *Fonts*, *Stickers*,
-*API*). The browser loads the very files the Node renderer draws, so an image can't look
-different in the editor and on Etsy."""
+"""The fonts, pictures and stickers the image editor draws with (technical design, *Fonts*,
+*Layer context*, *Stickers*). The browser loads the very files the Node renderer draws, so an
+image can't look different in the editor and on Etsy."""
 
 from __future__ import annotations
 
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.fonts import (
@@ -18,6 +18,7 @@ from etsy_listings.core.layers.fonts import (
     font_catalogue,
     font_file,
 )
+from etsy_listings.core.layers.pictures import MEDIA_TYPES, picture_file
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import ApiModel
@@ -76,29 +77,34 @@ class StickerBody(ApiModel):
     src: str
     """What a layer stores, e.g. ``sticker:fluent/red_heart``."""
     label: str
-    url: str
-    """Where the editor loads its SVG."""
 
 
 @router.get("/api/stickers")
 def list_stickers() -> list[StickerBody]:
     """Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid."""
-    return [
-        StickerBody(src=s.src, label=s.label, url=f"/api/stickers/{s.collection}/{s.name}.svg")
-        for s in stickers.stickers()
-    ]
+    return [StickerBody(src=s.src, label=s.label) for s in stickers.stickers()]
 
 
 @router.get(
-    "/api/stickers/{collection}/{name}.svg",
+    "/api/layer-picture",
     response_class=FileResponse,
     responses={
-        200: {"content": {"image/svg+xml": {}}, "description": "The sticker's SVG"},
-        **refusals({404: "No such sticker"}),
+        200: {"content": {"image/*": {}}, "description": "The picture file"},
+        304: {"description": "The browser's copy is current"},
+        **refusals({400: "Not a listing's name", 404: "No picture layers can draw"}),
     },
 )
-def get_sticker(collection: str, name: str) -> FileResponse:
-    path = stickers.sticker_file(collection, name)
-    if path is None:
-        raise HTTPException(status_code=404, detail=f"no sticker {collection}/{name}")
-    return FileResponse(path, media_type="image/svg+xml")
+def get_layer_picture(
+    request: Request, src: Annotated[str, Query()], listing: Annotated[str | None, Query()] = None
+) -> Response:
+    """The file a layer's picture value (``src``) names, as the renderer draws it on an image of
+    ``listing``: a sample's proof has its background removed. A graphic component shown without a
+    listing leaves ``listing`` out."""
+    path = picture_file(app_state.workspace(request), src, listing)
+    headers = {"Cache-Control": "no-cache"}
+    media_type = MEDIA_TYPES[path.suffix.lower()]
+    picture = FileResponse(path, media_type=media_type, headers=headers, stat_result=path.stat())
+    etag = picture.headers["etag"]
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={**headers, "ETag": etag})
+    return picture

@@ -590,6 +590,30 @@ def test_image_flyout_upload_names_collisions_and_affected_uses(page, workspace_
     _replace_common_picture(page, panel, upload, common)
 
 
+_SHOWS_MAGENTA = """canvases => canvases.some(canvas => {
+  const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < data.length; i += 4)
+    if (data[i] > 240 && data[i + 1] < 15 && data[i + 2] > 240 && data[i + 3] > 240) return true;
+  return false;
+})"""
+
+
+def test_a_design_the_listing_stopped_printing_still_shows_on_the_canvas(
+    page, workspace_root: Path
+) -> None:
+    Image.new("RGBA", (64, 64), "magenta").save(workspace_root / "designs" / "take-a-hike.png")
+    Image.new("RGBA", (64, 64), "blue").save(workspace_root / "designs" / "other.png")
+    edit_listing(workspace_root, design={"default": "designs/other.png"})
+    old = {"id": "old", "type": "image", "src": "designs/take-a-hike.png", "x": 240, "y": 240,
+           "width": 160, "height": 160}  # fmt: skip
+    write_layers(workspace_root, [old])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+
+    canvas = dialog.locator(".layer-canvas canvas")
+    eventually(page, lambda: canvas.evaluate_all(_SHOWS_MAGENTA), "the old design on the canvas")
+
+
 def _replace_common_picture(page, panel, upload: Path, common: Path) -> None:
     panel.get_by_role("button", name="Picture: pet-2.png").click()
     flyout = page.get_by_role("dialog", name="Choose picture")

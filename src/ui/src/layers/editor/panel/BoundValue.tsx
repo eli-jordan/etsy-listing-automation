@@ -3,9 +3,8 @@ import { Chip } from "../../../components/ui/Chip";
 import { envFor, evaluate, parse } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { refLabel } from "../layerList";
-import { pictureUrl } from "../pictureUrl";
 import { RefIcon } from "./KindIcon";
-import { Pictures } from "./pictures";
+import { Pictures, usePictureUrl } from "./pictures";
 import { ReferenceIssues } from "./ReferenceValue";
 import type { ReferenceScope } from "./RefInput";
 
@@ -19,7 +18,8 @@ export function BoundValue({
   previewWhere = where,
   vars = [],
 }: ReferenceScope & { label: string; value: Value; kind: Kind }) {
-  const { context, assets } = use(Pictures);
+  const { context } = use(Pictures);
+  const pictureUrl = usePictureUrl();
   const env = envFor(context, { where: previewWhere, vars });
   const shown = evaluate(value, kind, env);
   return (
@@ -39,7 +39,7 @@ export function BoundValue({
       {kind === "image" && shown.value ? (
         <img
           className="editor-image-thumb"
-          src={pictureUrl(String(shown.value), assets)}
+          src={pictureUrl(String(shown.value))}
           alt={`${label} on this image`}
         />
       ) : (

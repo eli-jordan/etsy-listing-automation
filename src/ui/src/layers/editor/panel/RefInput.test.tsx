@@ -19,7 +19,7 @@ const context: Context = {
 function Input({ initial = "Hi " }: { initial?: string }) {
   const [value, setValue] = useState<Value>(initial);
   return (
-    <Pictures value={{ context, assets: {} }}>
+    <Pictures value={{ context }}>
       <RefInput label="Content" value={value} onChange={setValue} />
       <output aria-label="Stored content">{value}</output>
     </Pictures>

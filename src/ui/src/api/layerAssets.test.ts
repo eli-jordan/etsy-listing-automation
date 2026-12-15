@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, client } from "./client";
-import { fontFileUrl, nameTakenOf, stickerUrl, uploadCommonMedia } from "./layerAssets";
+import { fontFileUrl, layerPictureUrl, nameTakenOf, uploadCommonMedia } from "./layerAssets";
 import { ok } from "../test/api";
 
 afterEach(() => {
@@ -13,11 +13,16 @@ describe("fonts", () => {
   });
 });
 
-describe("stickers", () => {
-  it("turns a sticker ref into the URL its SVG loads from", () => {
-    expect(stickerUrl("sticker:fluent/red_heart")).toBe("/api/stickers/fluent/red_heart.svg");
-    expect(stickerUrl("common-media/paw.png")).toBeNull();
-    expect(stickerUrl("sticker:fluent")).toBeNull();
+describe("pictures", () => {
+  it.each([
+    [layerPictureUrl("sticker:fluent/paw"), "src=sticker%3Afluent%2Fpaw"],
+    [layerPictureUrl("./a&b +1.png", "shirt"), "src=.%2Fa%26b+%2B1.png&listing=shirt"],
+    [
+      layerPictureUrl("common-media/a.png", "shirt", 2),
+      "src=common-media%2Fa.png&listing=shirt&v=2",
+    ],
+  ])("asks the server for the value itself: %s", (url, query) => {
+    expect(url).toBe(`/api/layer-picture?${query}`);
   });
 });
 

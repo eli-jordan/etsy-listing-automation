@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { useFonts } from "./assets";
+import { fakeApi, refusal } from "../../test/api";
+import { pictureLoader, useFonts } from "./assets";
 
 interface Loading {
   resolve: (face: FontFace) => void;
@@ -75,4 +76,67 @@ it("falls back after failure and retries only on a later consumer", async () => 
   await act(async () => loads[1]?.resolve({} as FontFace));
   await waitFor(() => expect(retry.result.current).toBeGreaterThan(0));
   expect(add).toHaveBeenCalledTimes(1);
+});
+
+/** A browser's `Image` and object URLs, which jsdom lacks: each picture shows the blob it got. */
+function fakePictures(): Blob[] {
+  const shown: Blob[] = [];
+  vi.stubGlobal(
+    "Image",
+    class {
+      onload = () => undefined;
+      set src(_: string) {
+        queueMicrotask(() => this.onload());
+      }
+    },
+  );
+  vi.stubGlobal(
+    "URL",
+    Object.assign(class extends URL {}, {
+      createObjectURL: (blob: Blob) => `blob:${shown.push(blob)}`,
+      revokeObjectURL: () => undefined,
+    }),
+  );
+  return shown;
+}
+
+const svg = () =>
+  new Response('<svg width="32" height="32"></svg>', {
+    headers: { "Content-Type": "image/svg+xml" },
+  });
+
+it("sizes whatever picture the server says is an SVG", async () => {
+  const shown = fakePictures();
+  fakeApi().on("GET", "/api/layer-picture", svg);
+
+  await pictureLoader("shirt")("sticker:fluent/paw");
+
+  const reader = new FileReader();
+  reader.readAsText(shown[0] as Blob);
+  await waitFor(() => expect(reader.result).not.toBeNull());
+  expect(reader.result).toBe('<svg width="1024" height="1024"></svg>');
+});
+
+it("loads a value once, by the value alone, and the scene by its own address", async () => {
+  fakePictures();
+  const api = fakeApi().otherwise(() => new Response("png"));
+  const load = pictureLoader("shirt", 3);
+
+  await Promise.all([load("designs/old.png"), load("designs/old.png"), load("/api/scene?x=1")]);
+
+  expect(api.taken.map(({ path, query }) => `${path}?${query.toString()}`)).toEqual([
+    "/api/layer-picture?src=designs%2Fold.png&listing=shirt&v=3",
+    "/api/scene?x=1",
+  ]);
+});
+
+it("fails for a picture the server can't find, and asks again next time", async () => {
+  fakePictures();
+  let gone = true;
+  fakeApi().on("GET", "/api/layer-picture", () => (gone ? refusal(404, "gone") : svg()));
+  const load = pictureLoader();
+
+  await expect(load("common-media/a.png")).rejects.toThrow("Could not load");
+  gone = false;
+  await expect(load("common-media/a.png")).resolves.toBeDefined();
 });

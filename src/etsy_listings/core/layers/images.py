@@ -23,17 +23,12 @@ from etsy_listings.core.config.layers import ComponentCopy, LayerFile, layer_ref
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import TemplateMediaEntry, layered_entries
 from etsy_listings.core.errors import UserFacingError
-from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.components import ComponentMissingError, read_component
-from etsy_listings.core.layers.context import (
-    LayerContext,
-    SavedListing,
-    entry_context,
-    find_entry,
-)
+from etsy_listings.core.layers.context import SavedListing, entry_context, find_entry
 from etsy_listings.core.layers.files import GalleryImage, LayerFiles, UnreadableLayersError
 from etsy_listings.core.layers.fonts import font_file
+from etsy_listings.core.layers.pictures import picture_file
 from etsy_listings.core.layers.renderer import (
     FontFile,
     Inspection,
@@ -49,7 +44,7 @@ from etsy_listings.core.workspace.listing_documents import (
 )
 from etsy_listings.core.workspace.revisions import content_revision
 from etsy_listings.core.workspace.template_swatch import swatches
-from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
+from etsy_listings.core.workspace.workspace import Workspace
 
 LAYERS_REVISION: Final = 1
 """Part of every layer hash and inspection key: bump it when what Python sends the renderer
@@ -142,25 +137,6 @@ def _inspect(workspace: Workspace, scene: LayerScene) -> Inspection:
     answer = renderer.inspect(scene)
     write_json_atomic(path, answer)
     return Inspection.of(answer)
-
-
-def _picture(workspace: Workspace, listing: str, src: str, context: LayerContext) -> Path:
-    if src in context.proofs:
-        return proof_design(context.assets[src], workspace.mockup_cutouts_dir())
-    if src in context.assets:
-        return context.assets[src]
-    if src.startswith(stickers.PREFIX):
-        sticker = stickers.sticker_src_file(src)
-        if sticker is None:
-            raise UserFacingError(f"the sticker {src} isn't bundled with the app")
-        return sticker
-    try:
-        path = workspace.resolve_ref(src, listing_dir=workspace.listing_dir(listing))
-    except InvalidRefError:
-        path = None
-    if path is None or not path.is_file():
-        raise UserFacingError(f"the picture {src} isn't in the workspace")
-    return path
 
 
 @dataclass
@@ -265,17 +241,16 @@ class LayeredImages:
             problem = f"its layer file {entry.layers} can't be read: {exc.reason}."
             raise _CannotDrawError([problem]) from exc
         components = self._components(layers)
-        context = entry_context(self._saved, entry, self._colour_hex)
         scene = LayerScene(
             layers=[layer.model_dump(mode="json") for layer in layers.layers],
             components=components,
-            context=context.context,
+            context=entry_context(self._saved, entry, self._colour_hex),
         )
         try:
             found = _inspect(self._workspace, scene)
         except UserFacingError as exc:
             raise _CannotDrawError([str(exc)]) from exc
-        files = self._files(found, context)
+        files = self._files(found)
         problems = list(_sentences(found, files.problems))
         if problems:
             raise _CannotDrawError(problems)
@@ -310,11 +285,11 @@ class LayeredImages:
             raise _CannotDrawError(problems)
         return [found[component] for component in sorted(found)]
 
-    def _files(self, found: Inspection, context: LayerContext) -> _Files:
+    def _files(self, found: Inspection) -> _Files:
         files = _Files()
         for src in found.srcs:
             try:
-                files.assets[src] = _picture(self._workspace, self._listing, src, context)
+                files.assets[src] = picture_file(self._workspace, src, self._listing)
             except UserFacingError as exc:
                 files.problems[str(exc)] = found.drawing("src", src)
         for family, weight in found.fonts:
