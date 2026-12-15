@@ -90,6 +90,18 @@ test("listing references read answers, designs, named samples and nested fields"
   );
 });
 
+test.each([
+  ["{listing.name}", "component", "Listing name can't be used inside a graphic component"],
+  ["{listing.field.a}", "default", "{listing.field.a} can't be used in a variable's default"],
+  ["{var.caption}", "free", "{var.caption} works only inside a graphic component"],
+  ["{var.caption}", "field", "{var.caption} works only inside a graphic component"],
+  ["{shop.name}", "free", "Unknown reference {shop.name}"],
+] as const)("%s in a %s value says where it can be used", (value, where, message) => {
+  expect(evaluate(value, "text", envFor(ctx, { where })).issues).toMatchObject([
+    { level: "error", message },
+  ]);
+});
+
 test("scopes, missing values and cycles produce actionable issues", () => {
   const env = envFor(ctx);
   expect(evaluate("{var.missing}", "text", env).issues[0]?.code).toBe("scope");

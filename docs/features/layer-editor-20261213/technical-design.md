@@ -179,7 +179,7 @@ hook copies it into the package beside the UI's `dist/` (see `pyproject.toml`'s 
 | Request | Answer |
 |---|---|
 | `{op: "render", size, base, layers, components, context, assets, fonts, out}` | `{ok, out}`; writes raw RGBA (`size.w × size.h × 4`) to `out` |
-| `{op: "issues", layers, components, context}` | `{ok, issues, needs, resolved}` (no drawing): the pictures and fonts needed, and the resolved nodes |
+| `{op: "issues", layers, components, context}` | `{ok, issues, names, needs, resolved}` (no drawing): each layer's issues, the layers' names, the pictures and fonts needed, and the resolved nodes |
 
 `base` is the rendered mockup path, drawn as the bottom layer. Python encodes the PNG with Pillow
 (PNG encoding in napi-rs costs ~870 ms of a ~900 ms render; raw pixels cost 11 ms). Fonts are
@@ -236,12 +236,14 @@ gallery-overlays design's `OverlayWork` did):
 `core/config/listing_validation.py`:
 
 - Structural (Python): layer file exists and parses; components exist; `layers:` path is
-  `./layers/<entry id>.yaml`; no two entries share a file; field names unique; `{var.*}` only inside
-  components.
+  `./layers/<entry id>.yaml`; no two entries share a file; field names unique.
 - Reference issues (core): `core/layers/issues.py` `checked_layers(workspace, listing, config)` asks the worker
   (`op: issues`) per entry with layers and caches the answer in `.cache/layers/issues/<hash>.json`,
   keyed by the same inputs as the render hash minus pixels. Each becomes a **block** issue on the
-  `images` tab naming the gallery position, e.g. "Image 5: Pet name has no value on this listing."
+  `images` tab naming the gallery position and the layer as the layers list names it, e.g. "Image 5:
+  Pet name has no value on this listing (layer “Hi Pet name”)." A problem several layers share is one
+  issue naming them all. A reference used where it can't be, such as `{var.*}` outside a component, is
+  the core's to find. Hidden layers aren't drawn, so they raise nothing.
   Listings with no layers never start Node.
 - **Deploy:** `engine/lifecycle.py` asks the same question before any stage runs, and any problem
   blocks every stage of that listing with the messages above, in the app and the CLI. Other listings

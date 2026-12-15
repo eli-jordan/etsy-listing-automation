@@ -24,9 +24,7 @@ from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.layers import (
     ComponentCopy,
     LayerFile,
-    LayerValue,
     layer_ref,
-    references,
 )
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -532,29 +530,15 @@ class LayerFacts:
     (``core/layers/issues.py``)."""
 
 
-_VAR_ONLY_IN_COMPONENTS = "which works only inside a graphic component"
-
-
-def _variables(values: Iterable[LayerValue]) -> list[str]:
-    return [ref for value in values for ref in references(value) if ref.split(".")[0] == "var"]
-
-
 def _layer_file_problems(layers: LayerFile, components: frozenset[str]) -> list[str]:
-    problems: list[str] = []
-    for layer in layers.layers:
-        if isinstance(layer, ComponentCopy):
-            values: Iterable[LayerValue] = layer.values.values()
-            if layer.component not in components:
-                problems.append(
-                    f"uses the graphic component {layer.component}, which doesn't exist."
-                )
-        else:
-            values = (layer.model_extra or {}).values()
-        problems += [
-            f"layer {layer.id} uses {{{ref}}}, {_VAR_ONLY_IN_COMPONENTS}."
-            for ref in dict.fromkeys(_variables(values))
-        ]
-    return problems
+    used = dict.fromkeys(
+        layer.component for layer in layers.layers if isinstance(layer, ComponentCopy)
+    )
+    return [
+        f"uses the graphic component {component}, which doesn't exist."
+        for component in used
+        if component not in components
+    ]
 
 
 def _entry_layer_problems(
@@ -572,22 +556,9 @@ def _entry_layer_problems(
     return _layer_file_problems(found, facts.components)
 
 
-def _field_issues(listing: Listing, facts: LayerFacts) -> list[str]:
-    problems = [
-        f"Listing field {name} is written twice in listing.yaml; give each field its own name."
-        for name in facts.duplicate_fields
-    ]
-    problems += [
-        f"Listing field {name} uses {{{ref}}}, {_VAR_ONLY_IN_COMPONENTS}."
-        for name, listing_field in listing.fields.items()
-        for ref in _variables([listing_field.value])
-    ]
-    return problems
-
-
 def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
-    """The structural layer checks (files, paths, components and where ``{var.*}`` may
-    appear), then the reference problems the core found. Every one blocks deploy (P7)."""
+    """The structural layer checks (files, paths, components and field names), then the
+    reference problems the core found. Every one blocks deploy (P7)."""
     owners: dict[str, int] = {}
     problems: list[str] = []
     for position, entry in layered_entries(listing.media):
@@ -598,7 +569,10 @@ def check_layers(listing: Listing, facts: LayerFacts) -> list[Issue]:
             f"Image {position}: {problem}"
             for problem in _entry_layer_problems(entry, shared_with, facts)
         ]
-    problems += _field_issues(listing, facts)
+    problems += [
+        f"Listing field {name} is written twice in listing.yaml; give each field its own name."
+        for name in facts.duplicate_fields
+    ]
     problems += facts.references
     return [Issue("block", "images", _GALLERY_WHERE, problem) for problem in problems]
 

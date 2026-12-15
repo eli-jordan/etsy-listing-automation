@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
@@ -140,7 +140,30 @@ class _Files:
 
     assets: dict[str, Path] = field(default_factory=dict)
     fonts: list[FontFile] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)
+    problems: dict[str, list[str]] = field(default_factory=dict)
+    """Why a file is missing -> the ids of the layers drawing it."""
+
+
+_LONGEST_NAME = 40
+
+
+def _sentences(image: str, found: Inspection, missing: dict[str, list[str]]) -> Iterator[str]:
+    """One sentence per problem, however many layers have it, errors before missing values."""
+    problems: dict[str, list[str]] = {}
+    for issue in sorted(found.issues, key=lambda issue: str(issue["level"])):
+        problems.setdefault(issue["message"], []).append(issue.get("node", ""))
+    for message, layers in (problems | missing).items():
+        names = [found.names[layer] for layer in dict.fromkeys(layers) if layer in found.names]
+        yield f"{image}: {message}{_in_layers(names)}."
+
+
+def _in_layers(names: list[str]) -> str:
+    """`` (layer “Caption”)``, with a long text's name cut short."""
+    flat = dict.fromkeys(" ".join(name.split()) for name in names)
+    quoted = [f"“{n if len(n) <= _LONGEST_NAME else n[:_LONGEST_NAME] + '…'}”" for n in flat]
+    if len(quoted) > 1:
+        return f" (layers {', '.join(quoted[:-1])} and {quoted[-1]})"
+    return f" (layer {quoted[0]})" if quoted else ""
 
 
 class EntryPreparer:
@@ -180,10 +203,9 @@ class EntryPreparer:
             failed = (f"{image}: {exc}",)
             return EntryLayers(entry, position, scene, Inspection([]), problems=failed)
         files = self._files(found, context)
-        problems = [f"{image}: {issue['message']}." for issue in found.issues]
-        problems += [f"{image}: {problem}." for problem in files.problems]
+        problems = tuple(_sentences(image, found, files.problems))
         return EntryLayers(
-            entry, position, scene, found, files.assets, tuple(files.fonts), tuple(problems)
+            entry, position, scene, found, files.assets, tuple(files.fonts), problems
         )
 
     def _files(self, found: Inspection, context: LayerContext) -> _Files:
@@ -192,12 +214,12 @@ class EntryPreparer:
             try:
                 files.assets[src] = _picture(self._workspace, self._listing, src, context)
             except UserFacingError as exc:
-                files.problems.append(str(exc))
+                files.problems[str(exc)] = found.drawing("src", src)
         for family, weight in found.fonts:
             try:
                 path = font_file(self._workspace, family, weight)
             except UserFacingError as exc:
-                files.problems.append(str(exc))
+                files.problems[str(exc)] = found.drawing("fontFamily", family)
             else:
                 files.fonts.append(FontFile(family, weight, path))
         return files

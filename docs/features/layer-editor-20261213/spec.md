@@ -129,6 +129,7 @@ prototype's (README, *References*):
 - **Problems:** a missing value (e.g. no sample on a stock listing) is a **warning**; a cycle, an
   out-of-scope or unknown reference is an **error**. Both show on the panel, the layer, the gallery
   tile and the listing's issues banner, and **both block deploying** that listing until fixed.
+  The banner names the image and the layer, once per problem.
 
 ## Storage
 

@@ -76,6 +76,9 @@ class Inspection:
     """The worker's ``issues`` answer: what a scene needs drawn and the values it draws."""
 
     issues: list[dict[str, Any]]
+    """Each layer's own; a ``node`` is the layer's id."""
+    names: Mapping[str, str] = field(default_factory=dict)
+    """Layer id -> its name in the layers list."""
     srcs: tuple[str, ...] = ()
     """Every picture value the resolved layers draw."""
     fonts: tuple[tuple[str, int], ...] = ()
@@ -89,10 +92,19 @@ class Inspection:
         needs = answer.get("needs") or {}
         return cls(
             issues=list(answer.get("issues", [])),
+            names=dict(answer.get("names", {})),
             srcs=tuple(needs.get("srcs", [])),
             fonts=tuple((f["family"], int(f["weight"])) for f in needs.get("fonts", [])),
             resolved=list(answer.get("resolved", [])),
         )
+
+    def drawing(self, attribute: str, value: str) -> list[str]:
+        """The ids of the layers drawn with ``value``, in a component copy's parts too."""
+        return [
+            node["id"]
+            for node in self.resolved
+            if any(part.get(attribute) == value for part in node.get("children", [node]))
+        ]
 
 
 def _installed_command() -> Sequence[str]:

@@ -267,18 +267,19 @@ function named(
   }
   return evaluateInto(expr, kind, { ...env, stack: [...env.stack, id] }, issues);
 }
+function scopeMessage(path: string, label: string, where: Where): string {
+  if (where === "component") return `${label} can't be used inside a graphic component`;
+  if (where === "default") return `${label} can't be used in a variable's default`;
+  return path.startsWith("var.")
+    ? `${refOf(path)} works only inside a graphic component`
+    : `Unknown reference ${refOf(path)}`;
+}
 function lookup(path: string, env: Env, issues: Issue[]): Value {
   const meta = describeRef(path, env.ctx, env.vars);
   const label = meta?.label ?? path;
   if (!allowed(path, env.where)) {
-    problem(
-      issues,
-      "error",
-      "scope",
-      path,
-      label,
-      `${label} can't be used in a ${env.where} expression`,
-    );
+    const message = scopeMessage(path, meta?.label ?? refOf(path), env.where);
+    problem(issues, "error", "scope", path, label, message);
     return undefined;
   }
   if (!meta) return unknownRef(path, issues);

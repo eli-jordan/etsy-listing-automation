@@ -2,8 +2,9 @@
 // (parity.ts) so both draw a request the same way (technical design, *The Node renderer*).
 import type Konva from "konva";
 import { buildStage, type Drawable } from "../src/layers/core/build";
-import { issuesFor, needs, resolveNodes } from "../src/layers/core/resolve";
-import type { Component, Context, Layer } from "../src/layers/core/types";
+import { needs, resolveNodes } from "../src/layers/core/resolve";
+import type { Component, Context, Issue, Layer } from "../src/layers/core/types";
+import { layerName } from "../src/layers/editor/layerList";
 
 export interface FontFile {
   family: string;
@@ -47,13 +48,14 @@ export interface Backend {
 
 type Scene = Pick<DrawRequest, "layers" | "components" | "context">;
 
-/** The scene's issues, the pictures and fonts it needs and its resolved nodes: Python supplies
- * those files and hashes the values drawn, without evaluating references itself (technical
- * design, *Principle*). */
-function inspect(req: Scene) {
-  const resolved = resolveNodes(req.layers, req.components, req.context);
-  const issues = issuesFor(req.layers, req.components, req.context);
-  return { issues, needs: needs(resolved), resolved };
+/** Each layer's issues, every layer's name as the layers list shows it, the pictures and fonts the
+ * scene needs and its resolved nodes: Python words the problems, supplies those files and hashes
+ * the values drawn, without evaluating references itself (technical design, *Principle*). */
+function inspect({ layers, components, context }: Scene) {
+  const issues: Issue[] = [];
+  const resolved = resolveNodes(layers, components, context, { issues });
+  const names = Object.fromEntries(layers.map((l) => [l.id, layerName(l, components, context)]));
+  return { issues, names, needs: needs(resolved), resolved };
 }
 
 export async function draw(backend: Backend, req: DrawRequest): Promise<Konva.Stage> {

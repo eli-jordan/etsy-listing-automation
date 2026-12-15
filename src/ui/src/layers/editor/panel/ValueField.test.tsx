@@ -67,7 +67,7 @@ it("shows the resolved image in a chip's hover preview", async () => {
 it.each([
   ["{listing.field.gone}", "gone has no value on this listing"],
   ["{listing.unknown}", "Unknown reference {listing.unknown}"],
-  ["{var.private}", "private can't be used in a free expression"],
+  ["{var.private}", "{var.private} works only inside a graphic component"],
 ])("explains a problematic reference %s beside its value", (initial, issue) => {
   render(<Field kind="text" initial={initial} />);
   expect(screen.getByRole("alert")).toHaveTextContent(issue);
@@ -137,7 +137,7 @@ it("reports an invalid component default while allowing listing references for a
     </Pictures>,
   );
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "Accent can't be used in a default expression",
+    "Accent can't be used in a variable's default",
   );
   await user.click(screen.getByRole("button", { name: "Use a reference for Caption" }));
   expect(screen.getByRole("option", { name: /Accent listing.field.accent/ })).toBeVisible();

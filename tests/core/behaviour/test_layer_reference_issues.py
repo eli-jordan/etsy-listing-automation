@@ -25,6 +25,7 @@ GALLERY = [
 ]
 MISSING = {
     "level": "warning",
+    "node": "el_1",
     "code": "missing",
     "path": "listing.sample.answer.name",
     "label": "Pet name",
@@ -32,19 +33,27 @@ MISSING = {
 }
 UNKNOWN = {
     "level": "error",
+    "node": "el_1",
     "code": "unknown",
     "path": "listing.nope",
     "label": "listing.nope",
     "message": "Unknown reference {listing.nope}",
 }
+NAMES = {"el_1": "Hi Pet name", "el_2": "Caption", "inst_1": "Round badge"}
+SHOWING = [{"id": "el_2", "src": "common-media/gone.png"}]
+SHOWING += [{"id": "inst_1", "children": [{"id": "inst_1/icon", "src": "common-media/gone.png"}]}]
 CASES = {
     "a missing value (warning)": (
         {**INSPECTED, "issues": [MISSING]},
-        "Image 2: Pet name has no value on this listing.",
+        "Image 2: Pet name has no value on this listing (layer “Hi Pet name”).",
+    ),
+    "one problem in two layers": (
+        {**INSPECTED, "issues": [MISSING, {**MISSING, "node": "inst_1"}, MISSING]},
+        "Image 2: Pet name has no value on this listing (layers “Hi Pet name” and “Round badge”).",
     ),
     "an unknown reference (error)": (
         {**INSPECTED, "issues": [UNKNOWN]},
-        "Image 2: Unknown reference {listing.nope}.",
+        "Image 2: Unknown reference {listing.nope} (layer “Hi Pet name”).",
     ),
     "a font not in the cache that can't be downloaded": (
         {**INSPECTED, "needs": {"srcs": [], "fonts": [{"family": "Caveat", "weight": 400}]}},
@@ -52,8 +61,14 @@ CASES = {
         " reached",
     ),
     "a picture not in the workspace": (
-        {**INSPECTED, "needs": {"srcs": ["common-media/gone.png"], "fonts": []}},
-        "Image 2: the picture common-media/gone.png isn't in the workspace.",
+        {
+            "ok": True,
+            "issues": [],
+            "needs": {"srcs": ["common-media/gone.png"], "fonts": []},
+            "resolved": SHOWING,
+        },
+        "Image 2: the picture common-media/gone.png isn't in the workspace "
+        "(layers “Caption” and “Round badge”).",
     ),
     "a sticker the app doesn't bundle": (
         {**INSPECTED, "needs": {"srcs": ["sticker:fluent/nope"], "fonts": []}},
@@ -91,12 +106,11 @@ def test_each_reference_problem_blocks_deploy_with_the_specs_message(
     case: str, workspace_root: Path, fake_layers: Path
 ) -> None:
     reply, message = CASES[case]
-    answer(fake_layers, "issues", reply)
+    answer(fake_layers, "issues", {**reply, "names": NAMES})
     _layered(workspace_root)
 
-    assert any(found.startswith(message) for found in _blocking(workspace_root)), _blocking(
-        workspace_root
-    )
+    (found,) = _blocking(workspace_root)
+    assert found.startswith(message), found
     assert _render_blocked(workspace_root).startswith(message)
 
 

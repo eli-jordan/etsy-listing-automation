@@ -22,6 +22,25 @@ test("issues evaluates references without drawing", async () => {
   ]);
 });
 
+test("issues answers every layer's problems with the names the layers list shows", async () => {
+  const text = (id: string, value: string) => ({
+    ...newText({ text: value }, { x: 0, y: 0 }),
+    id,
+  });
+  const copy = { id: "c", type: "component", component: "badge", x: 1, y: 1 };
+  const badge = {
+    id: "badge",
+    name: "Round badge",
+    size: [10, 10],
+    variables: [],
+    elements: [text("e", "{listing.field.gone}")],
+  };
+  const layers = [text("a", "Hi {listing.field.gone}"), text("b", "{listing.field.gone}"), copy];
+  const answer = await ask({ op: "issues", layers, components: [badge], context: {} });
+  expect(answer.names).toEqual({ a: "Hi gone", b: "gone", c: "Round badge" });
+  expect(answer.issues).toMatchObject([{ node: "a" }, { node: "b" }, { node: "c", child: "e" }]);
+});
+
 test("issues also answers the pictures and fonts the scene needs and its resolved values", async () => {
   const text = {
     ...newText({ text: "Hi {listing.name}", fontFamily: "Pacifico" }, { x: 0, y: 0 }),

@@ -6,8 +6,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 from etsy_listings.core.config.layers import parse_layer_file
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import Issue, LayerFacts, check_layers
@@ -77,34 +75,11 @@ def test_two_images_may_not_share_a_layer_file() -> None:
     ]
 
 
-def test_a_copy_of_a_component_that_does_not_exist_names_it() -> None:
-    issues = check_layers(_listing(_entry()), _facts({**COPY, "component": "ribbon"}))
+def test_a_component_that_does_not_exist_is_named_once() -> None:
+    copy = {**COPY, "component": "ribbon"}
+    issues = check_layers(_listing(_entry()), _facts(copy, {**copy, "id": "inst_2"}))
 
     assert _messages(issues) == ["Image 2: uses the graphic component ribbon, which doesn't exist."]
-
-
-@pytest.mark.parametrize(
-    "layer",
-    [
-        {"id": "el_1", "type": "text", "text": "Hi {var.caption}"},
-        {**COPY, "values": {"caption": "{var.caption}"}},
-    ],
-)
-def test_a_variable_outside_a_component_is_refused(layer: dict[str, Any]) -> None:
-    issues = check_layers(_listing(_entry()), _facts(layer))
-
-    assert _messages(issues) == [
-        f"Image 2: layer {layer['id']} uses {{var.caption}}, which works only inside a "
-        "graphic component."
-    ]
-
-
-def test_a_listing_field_may_not_use_a_variable() -> None:
-    listing = _listing(fields={"tag": {"label": "Tag", "kind": "text", "value": "{var.x}"}})
-
-    assert _messages(check_layers(listing, LayerFacts())) == [
-        "Listing field tag uses {var.x}, which works only inside a graphic component."
-    ]
 
 
 def test_a_field_name_written_twice_is_refused() -> None:
