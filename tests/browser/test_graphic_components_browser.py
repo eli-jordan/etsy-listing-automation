@@ -125,6 +125,7 @@ def _new_component(page, root: Path):
     return dialog
 
 
+@pytest.mark.layers_node
 def test_an_image_follows_its_component_and_keeps_its_look_when_it_is_deleted(
     page, calibrator_server: str, workspace_root: Path, real_layers
 ) -> None:
