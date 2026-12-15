@@ -2323,6 +2323,12 @@ stage's hash for the layered image and the preview's ETag are both made from it.
 drawing recipe. Validation and deploy ask `problems()`, the render stage and `scene-preview?layers=1`
 ask `image()`, and only `DrawableLayers` can draw.
 
+`core/layers/pictures.py`'s `picture_file` is the one lookup from a layer's picture value to its file.
+`LayeredImages` hands the renderer its path and `GET /api/layer-picture` serves the same file to the
+editor, whose address is made from the value and the listing's name. The value comes from a URL, so
+the lookup is a path-safety boundary: it answers only a bundled sticker, or a picture file whose
+resolved path is inside the workspace and in no hidden folder.
+
 Tests marked `layers_node` run the real renderer installed under
 `ETSY_LISTINGS_LAYER_RENDERER_HOME` (`scripts/install_layer_renderer.py <home>`, which CI runs on
 every python leg and the browser job, cached on Node's version and the lockfile). Locally they skip
@@ -2417,7 +2423,7 @@ the layers failed.
 Font and image pickers and the + Add menus use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads
-retry on a later consumer. Image choices combine layer-context assets, common media and the
+retry on a later consumer. Image choices combine the layer context's pictures, common media and the
 bundled sticker catalogue. Uploads surface the server's collision suggestion and affected
 listings/components before replacement. Successful uploads advance a browser-only asset
 version so unchanged references reload their pixels in the picker, canvas, strip and tiles;

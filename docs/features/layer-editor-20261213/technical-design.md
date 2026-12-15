@@ -109,7 +109,8 @@ fields:               # ordered
 
 **Picture values:** a workspace ref (`common-media/x.png`; uploads always go there),
 `sticker:fluent/<name>`, or a reference such as
-`{listing.sample.answer.subject}`. Resolution of file refs uses `Workspace.resolve_ref` (ADR-0046).
+`{listing.sample.answer.subject}`. `core/layers/pictures.py`'s `picture_file` finds the file a value
+names (*Layer context*); file refs go through `Workspace.resolve_ref` (ADR-0046).
 
 **Python models** (`core/config/layers.py`): `GraphicComponent`, `LayerFile`, `Layer`
 (discriminated on `type`: `text | image | art | shape | component`), `ListingField`. Element attribute
@@ -165,21 +166,35 @@ Carried over from the closed gallery-overlays design (branch `feat/gallery-overl
 
 ## Layer context
 
-`core/layers/context.py` → `layer_context(workspace, listing, entry) -> LayerContext`, the one builder
+`core/layers/context.py` → `layer_context(workspace, listing, entry)`, the one builder
 of the data references read. It holds: the listing's name, title, lead, section and raw document; the
 designs (default, on-light, on-dark, by colour) for the entry's colour; the image's colour name and
 hex; the entry's sample (label, proof, answers with photo answers as files, first photo) and every
-sample by id; the listing fields. Pictures are **asset ids** with a path (for Node) and a URL (for the
-browser).
+sample by id; the listing fields. Its pictures are picture values: workspace-relative paths, as a
+layer stores them.
+
+**From a value to its file.** `core/layers/pictures.py`'s `picture_file(workspace, src, listing)` is
+the only lookup: a bundled sticker, else a picture file inside the workspace. `LayeredImages` gives
+Node its path, and `GET /api/layer-picture?src=&listing=` serves the same file to the editor, which
+makes the address from the value and the listing's name alone (`layerPictureUrl`). So a layer may keep
+a picture the context doesn't name, such as a design the listing has stopped printing, or one picked
+after the context was read. Which image of the listing it is on makes no difference to the file. A
+component shown without a listing leaves `listing` out: `./` files and proofs need one.
+
+`picture_file` refuses a value that leaves the workspace (an absolute path, a drive, `..`, a link
+leading out), one in a hidden file or folder (`.env`, `.state/`) and a file that isn't a picture. The
+route answers those 404 and a deploy blocks on them, with one message. The route's answers are revalidated by
+ETag, and the editor adds the browser's asset version to each address, so a replaced file shows its
+new picture and an unchanged one isn't sent again. The editor sizes an SVG by the answer's content
+type.
 
 A sample's proof sits on a flat key colour. Wherever a layer shows one, as the image's design or as a
 named sample's proof, it is drawn with that colour removed, at the proof's own size
-(`core/imaging/cutout.py`'s `proof_design`). The render stage hashes and draws that file, and
-`/api/files/sample-designs/{listing}/{path}` serves the same one to the editor.
+(`core/imaging/cutout.py`'s `proof_design`), and that file is what `picture_file` answers.
 
-- `GET /api/listings/{name}/layers/{entry}/context` returns it with URLs; the editor feeds it to the
+- `GET /api/listings/{name}/layers/{entry}/context` returns the context; the editor feeds it to the
   core exactly where the prototype's `ctxFor` was.
-- The render stage passes it to the Node renderer with paths.
+- The render stage passes the same context to the Node renderer, with each picture's path in `assets`.
 
 ## The Node renderer
 
@@ -227,8 +242,9 @@ registered from the given files by family name before drawing; pictures load fro
 ## Stickers
 
 `core/layers/stickers/fluent/*.svg` + `LICENSE.txt` (Fluent Emoji, MIT, the prototype's
-`public/stickers/fluent/` set), package data. `sticker:fluent/<name>` resolves there;
-`GET /api/stickers/fluent/<name>.svg` serves them; the README's third-party section credits them.
+`public/stickers/fluent/` set), package data. `sticker:fluent/<name>` resolves there, through
+`picture_file` like any picture value; `GET /api/stickers` lists them; the README's third-party section
+credits them.
 
 ## Render stage
 
@@ -290,12 +306,13 @@ issue. An image's structural problems are reported before its references are loo
 |---|---|
 | `GET /api/listings/{name}/layers/{entry}` | the layer file (empty list if none), with a version |
 | `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 412, the app's `stale` refusal (the editor shows SaveState `conflict`) |
-| `GET /api/listings/{name}/layers/{entry}/context` | the layer context with URLs |
+| `GET /api/listings/{name}/layers/{entry}/context` | the layer context |
+| `GET /api/layer-picture?src=&listing=` | the picture file a value names, as the renderer draws it |
 | `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write (stale version → 412) |
 | `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version (stale → 412; an image using it left out → 409; a file still using it, or an unreadable one that may → 422), writes them all under the listings' locks, then deletes the component |
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
-| `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers/…` | above |
+| `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers` | above |
 | `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (any problem of that image's under *Validation*, or a renderer failure) → 422 with no ETag, never the bare scene |
 | `PATCH /api/listings/{name}?media_version=` | a `media` change made against an older gallery → 412, nothing written; `GET` answers the gallery's `media_version` |
 | `GET /api/listing-templates/draft` | counts, for a template made from a listing, the listing's `layered_images`, which it leaves out |
