@@ -755,6 +755,8 @@ def test_an_image_removed_while_the_listing_is_read_again_stays_removed(
 def test_a_gallery_changed_elsewhere_is_kept_and_the_page_says_so(
     page, workspace_root: Path
 ) -> None:
+    from playwright.sync_api import expect
+
     open_images(page)
     media = listing_yaml(workspace_root)["media"]
     edit_listing(workspace_root, media=[*media, {**media[0], "id": "added"}])
@@ -762,7 +764,7 @@ def test_a_gallery_changed_elsewhere_is_kept_and_the_page_says_so(
     _remove_tile(page, LABEL)
 
     notice = page.get_by_role("alert").filter(has_text="images changed somewhere else")
-    notice.wait_for()
+    expect(notice).to_be_in_viewport(ratio=1)
     assert "added" in _gallery(workspace_root)
     assert layer_file(workspace_root).is_file()
     assert image_tile(page).count() == 0

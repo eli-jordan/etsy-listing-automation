@@ -193,4 +193,4 @@ Closing a text box or a setting without a change saves nothing.
 When the listing's gallery changed elsewhere (another window, or a file edit), a change to it isn't
 saved over that: the page and the editor say "This listing’s images changed somewhere else, so your
 change to them wasn’t saved. Load the saved images, then make it again. Everything else you type is
-still saved." with **Load saved images**.
+still saved." with **Load saved images**. On the page the notice stays in view while it scrolls.

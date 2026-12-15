@@ -29,7 +29,8 @@ def edit_listing(
     before: Document = {}
 
     def merge(raw: Document) -> Document:
-        if "media" in patch and media_from not in (None, _gallery_version(workspace, name)):
+        edited = "media" in patch and media_from is not None
+        if edited and media_from != gallery_version(workspace.load_listing(name)):
             raise StaleGalleryError(name)
         before.update(raw)
         return _merge(raw, patch)
@@ -41,10 +42,6 @@ def edit_listing(
     assert merged is not None
     _restore_rows_if_undeleted(batches, name, before, merged)
     return None
-
-
-def _gallery_version(workspace: Workspace, name: str) -> str:
-    return gallery_version(workspace.load_listing(name))
 
 
 def _restore_rows_if_undeleted(

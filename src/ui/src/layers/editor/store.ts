@@ -59,8 +59,8 @@ export interface LayerTransport {
   onSaved?: () => void;
 }
 
-export /** An image's undo history, for the editor that next opens the image. */
-interface KeptHistory {
+/** An image's undo history, for the editor that next opens the image. */
+export interface KeptHistory {
   version: string;
   document: EditorDocument;
   past: EditorDocument[];
