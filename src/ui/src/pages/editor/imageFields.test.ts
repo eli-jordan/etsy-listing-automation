@@ -55,16 +55,17 @@ function interruptedRename() {
       listing = { ...listing, ...(body as object), issues: [] };
       return listing;
     });
-  const adopt = vi.fn();
+  const onSaved = vi.fn();
   const editor = new LayerEditor(
     { layers: [layer], version: "v1" },
     {
       load: () => getLayers("shirt", "current"),
       save: (layers, version) => saveLayers("shirt", "current", layers, version),
+      onSaved,
     },
-    { fields: { initial: fields, transport: imageFields("shirt", "current", fields, adopt) } },
+    { fields: { initial: fields, transport: imageFields("shirt", "current", fields) } },
   );
-  return { editor, server, adopt, issue };
+  return { editor, server, onSaved };
 }
 
 it("keeps a partially saved rename conflicted until fresh versions finish every image and the fields", async () => {
@@ -96,12 +97,12 @@ it("keeps a partially saved rename conflicted until fresh versions finish every 
 });
 
 it("Use theirs reloads actual partially persisted references, fields and their blocking issues", async () => {
-  const { editor, server, adopt, issue } = interruptedRename();
+  const { editor, server, onSaved } = interruptedRename();
   await editor.renameField("tagline", "Gift line");
   expect((await editor.flush()).written).toBe(false);
-  adopt.mockClear();
+  onSaved.mockClear();
   await editor.takeTheirs();
-  expect(adopt).toHaveBeenCalledWith(expect.objectContaining({ issues: [issue] }));
+  expect(onSaved).toHaveBeenCalledOnce();
   expect(editor.snapshot()).toMatchObject({
     layers: [{ text: "{listing.field.gift_line}" }],
     files: {
@@ -117,7 +118,6 @@ it("Use theirs reloads actual partially persisted references, fields and their b
 });
 
 it("saves rewritten image files at their read versions before patching fields", async () => {
-  const adopt = vi.fn();
   const server = fakeApi()
     .on("GET", "/api/listings/{name}", () => detail)
     .on("GET", "/api/listings/{name}/layers/{entry}", () => ({ layers: [layer], version: "v1" }))
@@ -126,7 +126,7 @@ it("saves rewritten image files at their read versions before patching fields", 
       version: "v2",
     }))
     .on("PATCH", "/api/listings/{name}", ({ body }) => ({ ...detail, ...(body as object) }));
-  const transport = imageFields("shirt", "current", fields, adopt);
+  const transport = imageFields("shirt", "current", fields);
   const read = await transport.load();
   expect(Object.keys(read.files)).toEqual(["second"]);
   await transport.save([{ ...field, name: "gift", label: "Gift" }], {
@@ -139,9 +139,6 @@ it("saves rewritten image files at their read versions before patching fields", 
     },
     { method: "PATCH", body: { fields: { gift: { label: "Gift", kind: "text", value: "Hi" } } } },
   ]);
-  expect(adopt).toHaveBeenCalledWith(
-    expect.objectContaining({ fields: { gift: { label: "Gift", kind: "text", value: "Hi" } } }),
-  );
 });
 
 it("keeps fields unrenamed when a referenced image changed elsewhere", async () => {
@@ -149,7 +146,7 @@ it("keeps fields unrenamed when a referenced image changed elsewhere", async () 
     .on("GET", "/api/listings/{name}", () => detail)
     .on("GET", "/api/listings/{name}/layers/{entry}", () => ({ layers: [layer], version: "v1" }))
     .on("PUT", "/api/listings/{name}/layers/{entry}", () => refusal(412, "Changed elsewhere"));
-  const transport = imageFields("shirt", "current", fields, vi.fn());
+  const transport = imageFields("shirt", "current", fields);
   await transport.load();
   await expect(transport.save([], { second: [{ ...layer, text: "Changed" }] })).rejects.toEqual(
     new ApiError(412, "Changed elsewhere"),

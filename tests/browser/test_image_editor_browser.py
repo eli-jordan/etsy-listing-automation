@@ -709,3 +709,73 @@ def test_a_curved_text_resizes_its_width_with_its_letters(page, workspace_root: 
     eventually(page, lambda: (_by_id(workspace_root, "el_text") or {})["fontSize"] > 50, "the size")
     sized = _by_id(workspace_root, "el_text") or {}
     assert abs(sized["width"] / 300 - sized["fontSize"] / 48) < 0.02
+
+
+def _gallery(root: Path) -> list[str]:
+    return [entry["id"] for entry in listing_yaml(root)["media"]]
+
+
+def _remove_tile(page, label: str) -> None:
+    tile = image_tile(page, label)
+    tile.hover()
+    tile.get_by_role("button", name=f"Remove {label}").click()
+
+
+def test_an_image_removed_while_the_listing_is_read_again_stays_removed(
+    page, workspace_root: Path
+) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    reading: list[Any] = []
+    page.route(
+        f"**/api/listings/{FIXTURE_LISTING}",
+        lambda route: (
+            reading.append((route, route.fetch()))
+            if route.request.method == "GET" and not reading
+            else route.fallback()
+        ),
+    )
+    _drag(page, _screen(dialog, 240, 150), _screen(dialog, 300, 200))
+    eventually(page, lambda: len(reading) == 1, "the read after the save")
+    dialog.get_by_role("button", name="Close").click()
+    dialog.wait_for(state="hidden")
+
+    _remove_tile(page, "flat-lay-01 · black")
+    route, old = reading[0]
+    route.fulfill(response=old)
+
+    eventually(page, lambda: "flat-lay-01-black" not in _gallery(workspace_root), "the removal")
+    assert image_tile(page, "flat-lay-01 · black").count() == 0
+    _remove_tile(page, "flat-lay-01 · moss")
+    eventually(page, lambda: "flat-lay-01-moss" not in _gallery(workspace_root), "the second")
+    assert "flat-lay-01-black" not in _gallery(workspace_root)
+
+
+def test_a_gallery_changed_elsewhere_is_kept_and_the_page_says_so(
+    page, workspace_root: Path
+) -> None:
+    open_images(page)
+    media = listing_yaml(workspace_root)["media"]
+    edit_listing(workspace_root, media=[*media, {**media[0], "id": "added"}])
+
+    _remove_tile(page, LABEL)
+
+    notice = page.get_by_role("alert").filter(has_text="images changed somewhere else")
+    notice.wait_for()
+    assert "added" in _gallery(workspace_root)
+    assert layer_file(workspace_root).is_file()
+    assert image_tile(page).count() == 0
+    page.get_by_role("tab", name="Details").click()
+    page.get_by_role("textbox", name="Title").fill("Typed meanwhile")
+    eventually(
+        page,
+        lambda: listing_yaml(workspace_root)["etsy"]["title"] == "Typed meanwhile",
+        "the title",
+    )
+    notice.get_by_role("button", name="Load saved images").click()
+    notice.wait_for(state="hidden")
+    page.get_by_role("tab", name="Listing Images").click()
+    image_tile(page).wait_for()
+    _remove_tile(page, LABEL)
+    eventually(page, lambda: ENTRY not in _gallery(workspace_root), "the removal again")
+    assert "added" in _gallery(workspace_root)

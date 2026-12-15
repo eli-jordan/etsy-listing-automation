@@ -6,23 +6,9 @@ import { queryClient } from "../../shell/query";
 import type { ListingDetail } from "../../types";
 import { layersKey } from "./entryLayers";
 
-export function imageFields(
-  listing: string,
-  current: string,
-  initial: Field[],
-  adopt: (patch: Record<string, unknown>) => void,
-): FieldTransport {
+export function imageFields(listing: string, current: string, initial: Field[]): FieldTransport {
   const versions: Record<string, LayerFile> = {};
   let stored = initial;
-  const accept = (detail: ListingDetail) => {
-    stored = fieldsOf(detail);
-    adopt({
-      fields: detail.fields,
-      media: detail.media,
-      issues: detail.issues,
-      modified_at: detail.modified_at,
-    });
-  };
   return {
     load: async () => {
       const detail = await getListing(listing);
@@ -39,7 +25,7 @@ export function imageFields(
           return [entry, file.layers] as const;
         }),
       );
-      accept(detail);
+      stored = fieldsOf(detail);
       return { files: Object.fromEntries(files), fields: stored };
     },
     save: async (fields, files) => {
@@ -56,7 +42,7 @@ export function imageFields(
       });
       const refusal = Object.values(fresh.field_errors)[0];
       if (refusal) throw new Error(refusal);
-      accept(fresh);
+      stored = fieldsOf(fresh);
     },
   };
 }

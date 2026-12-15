@@ -8329,6 +8329,12 @@
             "title": "Media",
             "type": "array"
           },
+          "media_version": {
+            "default": "",
+            "description": "The gallery's version, which a PATCH of ``media`` names.",
+            "title": "Media Version",
+            "type": "string"
+          },
           "modified_at": {
             "anyOf": [
               {
@@ -23409,7 +23415,7 @@
         ]
       },
       "patch": {
-        "description": "Merge the editor's slice into ``listing.yaml``. A merged document\nthat will not validate writes nothing and answers 200 with\n``field_errors`` beside the listing as it still is. Saved positions\nqueue any Marigold coverage inference they need after the response, since\nfinding the installed worker can take seconds (ADR-0058).",
+        "description": "Merge the editor's slice into ``listing.yaml``. A merged document\nthat will not validate writes nothing and answers 200 with\n``field_errors`` beside the listing as it still is. Saved positions\nqueue any Marigold coverage inference they need after the response, since\nfinding the installed worker can take seconds (ADR-0058).\n\n``media_version`` is the version of the gallery that ``media`` was edited from.",
         "operationId": "patch_listing_api_listings__name__patch",
         "parameters": [
           {
@@ -23419,6 +23425,22 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media Version"
             }
           }
         ],
@@ -23444,6 +23466,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The gallery changed since `media_version`; nothing was written"
           },
           "422": {
             "content": {

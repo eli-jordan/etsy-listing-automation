@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { listingScenePreviewUrl } from "../../api/listings";
 import { useLoaded, usePictureLoader } from "../../layers/editor/assets";
@@ -25,6 +25,7 @@ const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
 
 interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor"> {
   entryId: string;
+  galleryConflict?: ReactNode;
   onSwitch: (entry: string) => void;
   onClose: () => void;
 }
@@ -52,6 +53,11 @@ export function ImageEditorDialog(props: Props) {
     >
       <EditorArea key={entry.id} {...props} entry={entry} onEditor={setEditor} />
       <ImageStrip detail={detail} current={entry.id} onSwitch={props.onSwitch} />
+      {props.galleryConflict && (
+        <div className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto max-w-[640px]">
+          {props.galleryConflict}
+        </div>
+      )}
     </EditorDialog>
   );
 }

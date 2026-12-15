@@ -55,6 +55,7 @@ export interface LayerTransport {
   /** Refused with a `412` when the file changed since `version`. */
   save(layers: Layer[], version: string, document?: EditorDocument): Promise<LayerFile>;
   load(): Promise<EditorFile>;
+  /** The editor now shows what is on disk, by a save or by reading it. */
   onSaved?: () => void;
 }
 
@@ -465,6 +466,7 @@ export class LayerEditor {
       status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
       told: false,
     });
+    this.transport.onSaved?.();
   }
 
   private selected(): Layer[] {

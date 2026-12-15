@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import { deferred } from "../test/helpers";
 import { listingDetail as detail } from "../test/listings";
 import { ManualClock, turns } from "../test/manualClock";
@@ -29,6 +30,7 @@ function editing(
     describe: vi.fn(over.describe ?? (async () => initial)),
     create: vi.fn(over.create ?? (async (next: string) => written(detail({ name: next })))),
     save: vi.fn(over.save ?? (async () => written(detail()))),
+    read: vi.fn(over.read ?? (async () => initial)),
     rename: vi.fn(over.rename ?? (async (_from: string, to: string) => detail({ name: to }))),
   };
   const autosave = new ListingAutosave(
@@ -407,6 +409,153 @@ describe("adopting what the server wrote", () => {
     await turns();
 
     expect(view().detail.brief).toBe("Mine.");
+  });
+});
+
+describe("reading the listing again", () => {
+  const OLD = ["one.png", "two.png"];
+
+  it("shows what the read found", async () => {
+    const { autosave, view } = editing("take-a-hike", detail({ media: OLD }), {
+      read: async () => detail({ media: ["three.png"], media_version: "v2" }),
+    });
+
+    await autosave.refresh();
+
+    expect(view().detail).toMatchObject({ media: ["three.png"], media_version: "v2" });
+  });
+
+  it("keeps a gallery edit made after the read began, shown and saved", async () => {
+    const answer = deferred<ListingDetail>();
+    const { autosave, view, transport, settle } = editing(
+      "take-a-hike",
+      detail({ media: OLD, media_version: "v1" }),
+      { read: () => answer.promise },
+    );
+
+    const read = autosave.refresh();
+    await turns();
+    autosave.update({ media: ["two.png"] });
+    answer.resolve(detail({ media: OLD, media_version: "v1" }));
+    await read;
+
+    expect(view().detail.media).toEqual(["two.png"]);
+    await settle();
+    expect(transport.save.mock.calls[0]?.[1]).toEqual({ media: ["two.png"] });
+  });
+
+  it("reads only once the edits before it are saved", async () => {
+    const saving = deferred<SaveOutcome>();
+    const { autosave, transport } = editing("take-a-hike", detail({ media: OLD }), {
+      save: () => saving.promise,
+    });
+
+    autosave.update({ media: ["two.png"] });
+    const read = autosave.refresh();
+    await turns();
+    expect(transport.read).not.toHaveBeenCalled();
+
+    saving.resolve(written(detail({ media: ["two.png"] })));
+    await read;
+    expect(transport.read).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the page as it is when the read fails", async () => {
+    const { autosave, view } = editing("take-a-hike", detail({ media: OLD }), {
+      read: async () => {
+        throw new Error("offline");
+      },
+    });
+
+    await autosave.refresh();
+
+    expect(view()).toMatchObject({ detail: { media: OLD }, save: { kind: "saved" } });
+  });
+});
+
+describe("a gallery that changed elsewhere", () => {
+  const OLD = detail({ media: ["one.png", "two.png"], media_version: "v1" });
+  const THEIRS = detail({ media: ["one.png", "two.png", "added.png"], media_version: "v2" });
+
+  /** A server whose gallery is `THEIRS`; it refuses a gallery made from any other version. */
+  function conflicting() {
+    const stored = { brief: "" };
+    return editing("take-a-hike", OLD, {
+      read: async () => ({ ...THEIRS, ...stored }),
+      save: async (_name, patch, _candidate, version) => {
+        if ("media" in patch && version !== "v2") throw new ApiError(412, "stale");
+        Object.assign(stored, patch);
+        return written({ ...THEIRS, ...stored });
+      },
+    });
+  }
+
+  it("names the version its gallery edit was made from", async () => {
+    const { autosave, transport, settle } = editing("take-a-hike", OLD);
+    autosave.update({ media: ["two.png"] });
+    await settle();
+    expect(transport.save.mock.calls[0]?.[3]).toBe("v1");
+  });
+
+  it("keeps the edit on the page, saves the words typed with it and says why", async () => {
+    const { autosave, view, transport, settle } = conflicting();
+
+    autosave.update({ media: ["two.png", "one.png"], brief: "Typed" });
+    await settle();
+
+    expect(view().galleryConflict).toMatch(/changed somewhere else/);
+    expect(view().detail).toMatchObject({ media: ["two.png", "one.png"], brief: "Typed" });
+    expect(transport.save.mock.lastCall?.[1]).toEqual({ brief: "Typed" });
+    expect(await autosave.flush()).toMatchObject({ written: false });
+  });
+
+  it("goes on saving words, and never the gallery, until the saved one is loaded", async () => {
+    const { autosave, view, transport, settle } = conflicting();
+    autosave.update({ media: ["two.png"] });
+    await settle();
+    autosave.update({ media: ["one.png"] });
+    autosave.update({ brief: "Later" });
+    await settle();
+    expect(transport.save.mock.lastCall?.[1]).toEqual({ brief: "Later" });
+    expect(view().detail.media).toEqual(["one.png"]);
+
+    await autosave.loadGallery();
+
+    expect(view()).toMatchObject({
+      galleryConflict: null,
+      detail: { media: THEIRS.media, brief: "Later" },
+    });
+    autosave.update({ media: ["added.png"] });
+    await settle();
+    expect(transport.save.mock.lastCall?.slice(1, 4)).toMatchObject([
+      { media: ["added.png"] },
+      {},
+      "v2",
+    ]);
+    expect(view().galleryConflict).toBeNull();
+  });
+
+  it("keeps the conflict when the saved gallery can't be read", async () => {
+    const { autosave, view, transport, settle } = conflicting();
+    autosave.update({ media: ["two.png"] });
+    await settle();
+    transport.read.mockRejectedValueOnce(new Error("offline"));
+
+    await autosave.loadGallery();
+
+    expect(view().galleryConflict).toMatch(/offline/);
+    expect(view().detail.media).toEqual(["two.png"]);
+  });
+
+  it("refuses a gallery edit made while words were saving over a changed gallery", async () => {
+    const { autosave, view, settle } = conflicting();
+    autosave.update({ brief: "Typed" });
+    const saving = settle();
+    autosave.update({ media: ["two.png"] });
+    await saving;
+    await settle();
+
+    expect(view().galleryConflict).not.toBeNull();
   });
 });
 

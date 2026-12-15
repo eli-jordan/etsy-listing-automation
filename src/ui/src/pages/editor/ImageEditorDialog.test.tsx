@@ -42,14 +42,14 @@ const PAGE = "/listings/take-a-hike";
 const AT = `${PAGE}/images/one`;
 
 function Page({ initial }: { initial: ListingDetail }) {
-  const { detail, update, adopt, flush, save } = useAutosave(initial.name, initial);
+  const autosave = useAutosave(initial.name, initial);
+  const { detail, update, flush } = autosave;
   const { dialog } = useImageEditorRoute({
     detail,
     update,
     flush,
     samples: undefined,
-    adopt,
-    save,
+    autosave,
     showImages: () => undefined,
   });
   return <>{dialog || <p>The listing</p>}</>;

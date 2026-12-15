@@ -58,14 +58,14 @@ const SAMPLES = ["s1", "s2"].map((id) => ({
 const LABEL = "flat-lay-01 · black";
 
 function Gallery({ initial }: { initial: ListingDetail }) {
-  const { detail, update, adopt, flush, save } = useAutosave(initial.name, initial);
+  const autosave = useAutosave(initial.name, initial);
+  const { detail, update, flush } = autosave;
   const editor = useImageEditorRoute({
     detail,
     update,
     flush,
     samples: SAMPLES,
-    adopt,
-    save,
+    autosave,
     showImages: () => undefined,
   });
   return (

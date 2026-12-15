@@ -1751,6 +1751,8 @@ export interface paths {
      *     ``field_errors`` beside the listing as it still is. Saved positions
      *     queue any Marigold coverage inference they need after the response, since
      *     finding the installed worker can take seconds (ADR-0058).
+     *
+     *     ``media_version`` is the version of the gallery that ``media`` was edited from.
      */
     patch: operations["patch_listing_api_listings__name__patch"];
     trace?: never;
@@ -7385,6 +7387,12 @@ export interface components {
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
       media: (components["schemas"]["TemplateMediaEntry"] | string)[];
+      /**
+       * Media Version
+       * @description The gallery's version, which a PATCH of ``media`` names.
+       * @default
+       */
+      media_version: string;
       /**
        * Modified At
        * @description UTC modification time of ``listing.yaml``; ``None`` for an unsaved
@@ -15446,7 +15454,9 @@ export interface operations {
   };
   patch_listing_api_listings__name__patch: {
     parameters: {
-      query?: never;
+      query?: {
+        media_version?: string | null;
+      };
       header?: never;
       path: {
         name: string;
@@ -15468,6 +15478,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description The gallery changed since `media_version`; nothing was written */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
       /** @description Validation Error */

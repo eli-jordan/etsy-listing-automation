@@ -87,9 +87,8 @@ export function useMockup(detail: ListingDetail, entryId: string, onClose: () =>
 export interface EditedImage {
   detail: ListingDetail;
   entry: Mockup;
-  /** Refresh issues and the entry's layers key before a later listing PATCH. */
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
+  /** The image's layers or the listing's fields changed on disk: read the listing again. */
+  onSaved: () => void;
   onEditor: (editor: LayerEditor | null) => void;
 }
 
@@ -114,8 +113,7 @@ function openImageLayers({
   entry: { id: entry },
   file,
   context,
-  onLayersFileChanged,
-  onListingChanged,
+  onSaved,
 }: EditedImage & LoadedLayers): LayerEditor {
   const transport: LayerTransport = {
     save: async (layers, version) => {
@@ -128,11 +126,11 @@ function openImageLayers({
       queryClient.setQueryData(layersKey(listing, entry), fresh);
       return fresh;
     },
-    onSaved: onLayersFileChanged,
+    onSaved,
   };
   const fields = context.context.fields ?? [];
   return new LayerEditor(file, transport, {
-    fields: { initial: fields, transport: imageFields(listing, entry, fields, onListingChanged) },
+    fields: { initial: fields, transport: imageFields(listing, entry, fields) },
   });
 }
 

@@ -29,6 +29,7 @@ interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor
   entryId: string;
   /** Where the listing's own saves stand: the Sample select's. */
   save: ListingSave | undefined;
+  galleryConflict?: ReactNode;
   onClose: () => void;
 }
 
@@ -72,7 +73,9 @@ function useClosing(editor: LayerEditor | null, onClose: () => void) {
 function SheetBody({
   editor,
   ...props
-}: Pick<Props, "save"> & EntrySampleProps & EditedImage & { editor: LayerEditor | null }) {
+}: Pick<Props, "save" | "galleryConflict"> &
+  EntrySampleProps &
+  EditedImage & { editor: LayerEditor | null }) {
   const { detail, entry } = props;
   const { failure, loaded } = useImageLayers(detail, entry.id);
   const layers = useEntryLayers(detail.name, [entry]);
@@ -88,6 +91,7 @@ function SheetBody({
           <Standing editor={editor} listing={detail.name} save={props.save} />
         </div>
         <ConflictNotice editor={editor} />
+        {props.galleryConflict}
       </div>
       {detail.kind === "custom" && (
         <div className={PANEL}>

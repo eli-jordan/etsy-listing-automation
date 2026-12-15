@@ -134,6 +134,56 @@ def test_a_listing_patch_that_removes_the_image_deletes_its_layer_file(
     assert not (listing_dir / "layers" / f"{ENTRY}.yaml").exists()
 
 
+CUSTOM = {
+    "kind": "custom",
+    "design": {},
+    "custom": {
+        "questions": [{"id": "name", "type": "text", "label": "Pet name", "fills": "name"}],
+        "proofs": [{"model": "gpt-image-2"}],
+    },
+}
+
+
+@pytest.mark.parametrize("kind", [{}, CUSTOM], ids=["stock", "custom"])
+def test_a_gallery_from_an_older_read_is_refused_and_deletes_nothing(
+    client: TestClient, workspace_root: Path, listing_dir: Path, kind: dict[str, Any]
+) -> None:
+    edit_listing(workspace_root, **kind)
+    url = f"/api/listings/{LISTING}"
+    old = client.get(url).json()
+    added = [{**old["media"][0], "id": "added"}, *old["media"]]
+    version = {"media_version": old["media_version"]}
+    assert client.patch(url, json={"media": added}, params=version).status_code == 200
+    layers = client.put(f"{url}/layers/added", json={"layers": [TEXT], "version": "absent"})
+    assert layers.status_code == 200
+
+    stale = client.patch(url, json={"media": old["media"][::-1], "brief": "Mine"}, params=version)
+
+    assert stale.status_code == 412
+    now = client.get(url).json()
+    assert [entry["id"] for entry in now["media"]] == [entry["id"] for entry in added]
+    assert now["brief"] != "Mine"
+    assert (listing_dir / "layers" / "added.yaml").is_file()
+    # Anything but the gallery still saves from that page.
+    assert client.patch(url, json={"brief": "Mine"}).json()["brief"] == "Mine"
+
+
+def test_layers_saved_since_the_page_read_the_gallery_do_not_refuse_its_save(
+    client: TestClient,
+) -> None:
+    url = f"/api/listings/{LISTING}"
+    old = client.get(url).json()
+    _save(client, [TEXT], "absent")
+
+    reordered = client.patch(
+        url,
+        json={"media": old["media"][::-1]},
+        params={"media_version": old["media_version"]},
+    )
+
+    assert reordered.status_code == 200
+
+
 def test_a_layer_the_schema_refuses_is_a_422(client: TestClient) -> None:
     response = _save(client, [{**TEXT, "fontSize": "big"}], "absent")
 

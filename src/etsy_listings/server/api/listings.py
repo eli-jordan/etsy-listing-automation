@@ -70,7 +70,7 @@ from etsy_listings.core.engine.status import deploy_change
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
-from etsy_listings.core.workspace.listing_documents import ListingDocuments
+from etsy_listings.core.workspace.listing_documents import ListingDocuments, gallery_version
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
@@ -209,6 +209,7 @@ def _project(workspace: Workspace, view: ListingView) -> ListingDetail:
             "design_content_hash": view.design_content_hash,
             "kind_locked": view.kind_lock is not None,
             "kind_lock_reason": view.kind_lock,
+            "media_version": gallery_version(view.listing),
         },
         context={"currency": workspace.defaults.etsy.currency},
     )
@@ -253,20 +254,33 @@ def get_listing(target: Annotated[Target, Depends(target)], request: Request) ->
     return _detail(request, target.name)
 
 
-@router.patch("/{name}", response_model=ListingDetail)
+@router.patch(
+    "/{name}",
+    response_model=ListingDetail,
+    responses=refusals({412: "The gallery changed since `media_version`; nothing was written"}),
+)
 def patch_listing(
     target: Annotated[Target, Depends(target)],
     body: dict[str, Any],
     request: Request,
     background: BackgroundTasks,
+    media_version: Annotated[str | None, Query()] = None,
 ) -> ListingDetail:
     """Merge the editor's slice into ``listing.yaml``. A merged document
     that will not validate writes nothing and answers 200 with
     ``field_errors`` beside the listing as it still is. Saved positions
     queue any Marigold coverage inference they need after the response, since
-    finding the installed worker can take seconds (ADR-0058)."""
+    finding the installed worker can take seconds (ADR-0058).
+
+    ``media_version`` is the version of the gallery that ``media`` was edited from."""
     workspace, name = target.workspace, target.name
-    refused = edit_listing(workspace, name, body, batches=app_state.services(request).batch_store)
+    refused = edit_listing(
+        workspace,
+        name,
+        body,
+        batches=app_state.services(request).batch_store,
+        media_from=media_version,
+    )
     if refused is None:
         _warm_scenes(request, name)
         if "template_positions" in body:

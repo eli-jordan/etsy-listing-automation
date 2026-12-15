@@ -7,6 +7,7 @@ beside the UI server.
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -18,9 +19,10 @@ import yaml
 from etsy_listings.core.config.layers import layer_ref_entry, raw_layer_refs
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import new_entry_id
-from etsy_listings.core.errors import ConflictError, MissingError
+from etsy_listings.core.errors import ConflictError, MissingError, StaleError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_yaml_atomic
+from etsy_listings.core.workspace.revisions import content_revision
 from etsy_listings.core.workspace.workspace import Workspace
 
 Document = dict[str, Any]
@@ -61,6 +63,20 @@ def _with_layers(document: Document, refs: Mapping[str, str | None]) -> Document
         return rest if ref is None else {**rest, "layers": ref}
 
     return {**document, "media": [settled(entry) for entry in media]}
+
+
+def gallery_version(listing: Listing) -> str:
+    """The gallery's version, for a save that replaces it. ``layers:`` is left out: the layer
+    routes own it, so no gallery save can be stale by it."""
+    media = listing.model_dump(
+        mode="json", include={"media"}, exclude={"media": {"__all__": {"layers"}}}
+    )
+    return content_revision(json.dumps(media, sort_keys=True).encode())
+
+
+class StaleGalleryError(StaleError):
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the gallery of {name} changed since it was loaded; reload it first")
 
 
 class ListingMissingError(MissingError):

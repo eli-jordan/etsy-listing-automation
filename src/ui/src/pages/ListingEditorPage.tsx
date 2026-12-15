@@ -13,8 +13,7 @@ import { getListing, getListingDraft } from "../api/listings";
 import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
-import type { ListingSave } from "../hooks/listingAutosave";
-import { useAutosave } from "../hooks/useAutosave";
+import { type UseAutosave, useAutosave } from "../hooks/useAutosave";
 import { usePager } from "../phone/usePager";
 import { useIsPhone } from "../phone/usePhone";
 import type { Settled } from "../hooks/writeLoop";
@@ -41,6 +40,7 @@ import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
+import { GalleryConflict } from "./editor/GalleryConflict";
 import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
@@ -145,9 +145,8 @@ function ListingEditorPageContent({
   onBack: () => void;
   onNamed: (name: string, fresh: ListingDetail) => void;
 }) {
-  const { detail, update, adopt, flush, commitName, save } = useAutosave(name, initial, {
-    onNamed,
-  });
+  const autosave = useAutosave(name, initial, { onNamed });
+  const { detail, update, adopt, flush, commitName, save } = autosave;
   const navigate = useNavigate();
   const fromBatch = useSearchParams()[0].get("batch");
   const [member, setMember] = useListingBatch(detail.name);
@@ -181,8 +180,7 @@ function ListingEditorPageContent({
       detail={detail}
       update={update}
       flush={flush}
-      adopt={adopt}
-      save={save}
+      autosave={autosave}
       onDesignChange={changeDesign}
       aiSeo={aiSeo}
       head={
@@ -348,10 +346,8 @@ type ShellProps = {
       kind?: "listing";
       onDesignChange: (next: DesignMap) => void;
       aiSeo: AiSeoMode;
-      /** The autosave's: shows a fresh read without sending it (the image editor's). */
-      adopt?: (patch: Record<string, unknown>) => void;
-      /** Where the autosave stands, for the phone's Values sheet, which covers the head. */
-      save?: ListingSave;
+      /** Where the listing's saves stand, and how to read it again, for the image editor. */
+      autosave?: UseAutosave;
     }
   | {
       kind: "listing-template";
@@ -407,10 +403,15 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
   }, [custom, tab, recheck]);
 }
 
-/** A saved listing's autosave adopts fresh reads; a listing template has no image editor. */
+/** A listing template has no image editor, and its gallery no version. */
 function autosaveOf(props: ShellProps) {
-  if (props.kind === "listing-template") return { adopt: undefined, save: undefined };
-  return { adopt: props.adopt, save: props.save };
+  return props.kind === "listing-template" ? undefined : props.autosave;
+}
+
+function galleryConflictOf(autosave: UseAutosave | undefined): ReactNode {
+  if (!autosave?.galleryConflict) return null;
+  const { galleryConflict, loadGallery } = autosave;
+  return <GalleryConflict message={galleryConflict} onLoad={() => void loadGallery()} />;
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -476,13 +477,16 @@ export function ListingEditorShell(props: ShellProps) {
     commit,
     openCustomisation: () => pickTab("customisation"),
   });
+  const autosave = autosaveOf(props);
+  const galleryConflict = galleryConflictOf(autosave);
   const showImages = useCallback(() => setTab("images"), [setTab]);
   const imageEditor = useImageEditorRoute({
     detail,
     update,
     flush,
     samples: perOrder.samples,
-    ...autosaveOf(props),
+    autosave,
+    galleryConflict,
     showImages,
   });
 
@@ -504,6 +508,7 @@ export function ListingEditorShell(props: ShellProps) {
           document.body,
         )}
       {head}
+      {galleryConflict}
 
       <ShellIssues
         template={template}

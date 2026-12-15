@@ -330,6 +330,8 @@ class ListingDetail(EditorTabFields, Listing):
     change it (ADR-0064); always false for the unsaved draft."""
     kind_lock_reason: str | None = None
     """Why, in the seller's words, when ``kind_locked``."""
+    media_version: str = ""
+    """The gallery's version, which a PATCH of ``media`` names."""
 
 
 class GarmentProfileSummary(ApiModel):

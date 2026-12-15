@@ -1,8 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
-import { getListing } from "../../api/listings";
 import type { Sample } from "../../api/samples";
-import type { ListingSave } from "../../hooks/listingAutosave";
+import type { UseAutosave } from "../../hooks/useAutosave";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
 import { ImageEditorDialog } from "./ImageEditorDialog";
@@ -13,7 +12,7 @@ export const IMAGE_EDITOR_ROUTE = "/listings/:name/images/:entryId";
 /**
  * The image editor's route (technical design, *Editor UI*): `listings/:name/images/:entryId`
  * opens it over the listing's Images tab; closing goes back to the listing. Only a saved
- * listing has it (`adopt` is the listing autosave's), never a listing template.
+ * listing has it (`autosave`), never a listing template.
  *
  * A phone has no canvas: the same `onEdit` opens the image's Values sheet, which leaves the
  * address alone, since the sheet keeps a history entry of its own for Back.
@@ -23,16 +22,17 @@ export function useImageEditorRoute({
   update,
   flush,
   samples,
-  adopt,
-  save,
+  autosave,
+  galleryConflict,
   showImages,
 }: {
   detail: ListingDetail;
   update: (patch: Record<string, unknown>) => void;
   flush: () => void;
   samples: Sample[] | null | undefined;
-  adopt: ((patch: Record<string, unknown>) => void) | undefined;
-  save: ListingSave | undefined;
+  autosave: Pick<UseAutosave, "save" | "refresh"> | undefined;
+  /** Shown over the editor too, whose Sample changes the gallery. */
+  galleryConflict?: ReactNode;
   showImages: () => void;
 }): { edit: { onEdit?: (entry: string) => void }; dialog: ReactNode } {
   const navigate = useNavigate();
@@ -42,7 +42,7 @@ export function useImageEditorRoute({
   const entryId = phone ? (valuesOf ?? routed) : routed;
   const listing = detail.name;
   const base = `/listings/${encodeURIComponent(listing)}`;
-  const editable = adopt !== undefined && listing !== "";
+  const editable = autosave !== undefined && listing !== "";
   const open = editable && entryId !== undefined;
   const close = useCallback(() => navigate(base), [navigate, base]);
   const closeValues = useCallback(() => {
@@ -54,18 +54,13 @@ export function useImageEditorRoute({
     if (open) showImages();
   }, [open, showImages]);
 
-  const reread = () => {
-    void getListing(listing).then((fresh) =>
-      adopt?.({ media: fresh.media, issues: fresh.issues, modified_at: fresh.modified_at }),
-    );
-  };
   const image = {
     detail,
     samples,
     onUpdate: update,
     onFlush: flush,
-    onLayersFileChanged: reread,
-    onListingChanged: (patch: Record<string, unknown>) => adopt?.(patch),
+    galleryConflict,
+    onSaved: () => void autosave?.refresh(),
   };
   return {
     edit: editable
@@ -84,7 +79,7 @@ export function useImageEditorRoute({
           key={entryId}
           {...image}
           entryId={entryId}
-          save={save}
+          save={autosave.save}
           onClose={closeValues}
         />
       ) : (

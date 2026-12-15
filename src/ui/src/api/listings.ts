@@ -21,8 +21,17 @@ export function getListing(name: string): Promise<ListingDetail> {
   return detail(client.GET("/api/listings/{name}", listingPath(name)));
 }
 
-export function patchListing(name: string, body: Record<string, unknown>): Promise<ListingDetail> {
-  return detail(client.PATCH("/api/listings/{name}", { ...listingPath(name), body }));
+/** `gallery`: the `media_version` that `body`'s `media` was edited from; a `412` when it is old. */
+export function patchListing(
+  name: string,
+  body: Record<string, unknown>,
+  gallery?: string,
+): Promise<ListingDetail> {
+  const params = {
+    path: { name },
+    ...(gallery && "media" in body ? { query: { media_version: gallery } } : {}),
+  };
+  return detail(client.PATCH("/api/listings/{name}", { params, body }));
 }
 
 /** `custom`: a draft with `kind: custom` and the default proofs (`?kind=custom`). */

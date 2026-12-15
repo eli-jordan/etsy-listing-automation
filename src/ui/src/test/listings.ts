@@ -52,6 +52,7 @@ export function listingDetail(over: Partial<ListingDetail> = {}): ListingDetail 
     pricing_plan: null,
     etsy: listingEtsy(),
     media: [],
+    media_version: "v1",
     name: "take-a-hike",
     modified_at: "2026-09-17T10:00:00Z",
     status: "draft",
