@@ -121,7 +121,8 @@ def graphic_component_usages(request: Request, component_id: str) -> list[Compon
         | {
             409: "Another image uses the component now; nothing was written",
             412: "A layer file changed since the client read it; nothing was written",
-            422: "A rewritten file still uses the component, or a layer the schema refuses",
+            422: "A rewritten file still uses the component, an image that may use it can't be "
+            "read, or the schema refuses a layer; nothing was written",
         }
     ),
 )

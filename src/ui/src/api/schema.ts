@@ -14822,7 +14822,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description A rewritten file still uses the component, or a layer the schema refuses */
+      /** @description A rewritten file still uses the component, an image that may use it can't be read, or the schema refuses a layer; nothing was written */
       422: {
         headers: {
           [name: string]: unknown;
