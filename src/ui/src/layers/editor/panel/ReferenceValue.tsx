@@ -2,15 +2,16 @@ import { type ReactNode, use, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { Alert } from "../../../components/ui/Alert";
 import { Chip } from "../../../components/ui/Chip";
+import { IconButton } from "../../../components/ui/IconButton";
 import { Tip } from "../../../components/ui/Tip";
-import { describeRef, envFor, evaluate, refOf, singleRef } from "../../core/refs";
+import { describeRef, envFor, evaluate, markOf, refOf, singleRef } from "../../core/refs";
 import type { Env, Issue, Kind } from "../../core/types";
 import { pictureUrl } from "../pictureUrl";
 import { Pictures } from "./pictures";
 import { Picker } from "./Picker";
 import { usePicker } from "./usePicker";
 import { ReferenceList } from "./ReferenceList";
-import { referenceChoices } from "./referenceChoices";
+import { referenceChoices, stepChoice } from "./referenceChoices";
 import type { ReferenceScope } from "./RefInput";
 import type { ValueProps } from "./ValueField";
 import { KindIcon } from "./KindIcon";
@@ -85,8 +86,6 @@ export function ReferenceControl({
   const path = singleRef(value);
   const meta = path ? describeRef(path, context, vars) : null;
   const issues = evaluate(value, kind, env).issues;
-  const warning = issues.length ? "missing" : "ok";
-  const state = issues.some((issue) => issue.level === "error") ? "error" : warning;
   const items = referenceChoices(envFor(context, { where, vars }), kind, query);
   const pick = (next: string) => {
     onChange(refOf(next));
@@ -99,7 +98,7 @@ export function ReferenceControl({
           {path ? (
             <span
               className="editor-ref-solo"
-              data-state={state}
+              data-state={markOf(issues)}
               onMouseEnter={(event) => setTip(event.currentTarget.getBoundingClientRect())}
               onMouseLeave={() => setTip(null)}
             >
@@ -119,11 +118,9 @@ export function ReferenceControl({
             children
           )}
         </span>
-        <button
+        <IconButton
           ref={anchor}
-          type="button"
-          className="btn-icon"
-          aria-label={`Use a reference for ${label}`}
+          label={`Use a reference for ${label}`}
           aria-expanded={position !== null}
           aria-haspopup="dialog"
           onClick={() => {
@@ -133,7 +130,7 @@ export function ReferenceControl({
           }}
         >
           {"{}"}
-        </button>
+        </IconButton>
         {position && (
           <Picker label="Choose reference" style={position} onClose={close}>
             <input
@@ -150,12 +147,7 @@ export function ReferenceControl({
                 if (event.key.startsWith("Arrow")) {
                   event.stopPropagation();
                   event.preventDefault();
-                  setActive(
-                    Math.max(
-                      0,
-                      Math.min(items.length - 1, active + (event.key === "ArrowDown" ? 1 : -1)),
-                    ),
-                  );
+                  setActive(stepChoice(event.key, active, items.length));
                 } else if (event.key === "Enter" && item) {
                   event.preventDefault();
                   pick(item.path);

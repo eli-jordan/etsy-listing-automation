@@ -11,6 +11,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva";
+import { IconButton } from "../../components/ui/IconButton";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
 import { newShape, newText, numberOf, partScale, scaled } from "../core/model";
@@ -650,14 +651,9 @@ function ZoomControls({
 }) {
   return (
     <div className="editor-zoom">
-      <button
-        type="button"
-        className="btn-icon"
-        aria-label="Zoom out"
-        onClick={() => onZoom(1 / 1.25)}
-      >
+      <IconButton label="Zoom out" onClick={() => onZoom(1 / 1.25)}>
         <MinusIcon aria-hidden="true" />
-      </button>
+      </IconButton>
       <button
         type="button"
         className="min-w-[52px] rounded-sm px-1 text-sm tabular-nums text-ink-soft hover:bg-neutral-100"
@@ -666,9 +662,9 @@ function ZoomControls({
       >
         {Math.round(scale * 100)}%
       </button>
-      <button type="button" className="btn-icon" aria-label="Zoom in" onClick={() => onZoom(1.25)}>
+      <IconButton label="Zoom in" onClick={() => onZoom(1.25)}>
         <PlusIcon aria-hidden="true" />
-      </button>
+      </IconButton>
     </div>
   );
 }

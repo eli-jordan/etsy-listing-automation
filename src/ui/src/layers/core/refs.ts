@@ -331,6 +331,11 @@ export function evaluate(expr: Value, kind: Kind, env: Env): { value: Value; iss
   const issues: Issue[] = [];
   return { value: evaluateInto(expr, kind, env, issues), issues };
 }
+/** How a reference's chip is marked. */
+export function markOf(issues: Issue[]): "ok" | "missing" | "error" {
+  if (issues.some((issue) => issue.level === "error")) return "error";
+  return issues.length ? "missing" : "ok";
+}
 function rawPaths(value: unknown, prefix = "listing.raw", depth = 0): string[] {
   if (depth > 5 || value === null || value === undefined) return [];
   if (typeof value !== "object") return String(value).length < 400 ? [prefix] : [];

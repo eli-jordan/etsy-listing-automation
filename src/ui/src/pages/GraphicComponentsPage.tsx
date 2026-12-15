@@ -11,6 +11,7 @@ import {
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState, LoadingLine } from "../components/ui/EmptyState";
 import { ErrorText } from "../components/ui/ErrorText";
+import { IconButton } from "../components/ui/IconButton";
 import { PageHead } from "../components/ui/PageHead";
 import { errorMessage } from "../errors";
 import type { LoadImage } from "../layers/core/build";
@@ -145,15 +146,9 @@ function ComponentCard({
         <Link className="btn btn-secondary" to={open}>
           Edit
         </Link>
-        <button
-          type="button"
-          className="btn-icon"
-          title="Delete"
-          aria-label={`Delete ${component.name}`}
-          onClick={onDelete}
-        >
+        <IconButton title="Delete" label={`Delete ${component.name}`} onClick={onDelete}>
           <TrashIcon size={17} aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
     </article>
   );

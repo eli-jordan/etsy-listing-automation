@@ -16,44 +16,24 @@ import { LineSegmentIcon } from "@phosphor-icons/react/dist/csr/LineSegment";
 import { TriangleIcon } from "@phosphor-icons/react/dist/csr/Triangle";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { SHAPES } from "../core/model";
+import { IconButton } from "../../components/ui/IconButton";
 import { Menu } from "../../components/ui/Menu";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
 import { useModal } from "../../hooks/useModal";
 
-const TOOL_IDS: Tool[] = ["select", "text", "image", "sticker", "shape", "component"];
-const TOOLS: { key: string; label: string; icon: ReactNode }[] = [
-  { key: "V", label: "Select", icon: <CursorIcon weight="fill" aria-hidden="true" /> },
-  { key: "T", label: "Text", icon: <TextTIcon aria-hidden="true" /> },
-  { key: "I", label: "Image", icon: <ImageIcon aria-hidden="true" /> },
-  { key: "S", label: "Sticker", icon: <SmileyIcon aria-hidden="true" /> },
-  { key: "R", label: "Shape", icon: <ShapesIcon aria-hidden="true" /> },
-  { key: "L", label: "Add component", icon: <StackIcon aria-hidden="true" /> },
+const TOOLS: { id: Tool; key: string; label: string; icon: ReactNode }[] = [
+  {
+    id: "select",
+    key: "V",
+    label: "Select",
+    icon: <CursorIcon weight="fill" aria-hidden="true" />,
+  },
+  { id: "text", key: "T", label: "Text", icon: <TextTIcon aria-hidden="true" /> },
+  { id: "image", key: "I", label: "Image", icon: <ImageIcon aria-hidden="true" /> },
+  { id: "sticker", key: "S", label: "Sticker", icon: <SmileyIcon aria-hidden="true" /> },
+  { id: "shape", key: "R", label: "Shape", icon: <ShapesIcon aria-hidden="true" /> },
+  { id: "component", key: "L", label: "Add component", icon: <StackIcon aria-hidden="true" /> },
 ];
-
-function Action({
-  label,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      className="btn-icon"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
 
 export function Dock({
   editor,
@@ -65,6 +45,12 @@ export function Dock({
   onText: () => void;
 }) {
   const none = state.selection.length === 0;
+  const actions = [
+    ["Undo (Ctrl Z)", editor.undo, !state.canUndo, ArrowArcLeftIcon],
+    ["Redo (Ctrl Shift Z)", editor.redo, !state.canRedo, ArrowArcRightIcon],
+    ["Duplicate (Ctrl D)", editor.duplicate, none, CopyIcon],
+    ["Delete (Delete)", editor.remove, none, TrashIcon],
+  ] as const;
   const root = useRef<HTMLDivElement>(null);
   useMenuDismiss(state.shapeMenu, root, editor.closeShapes);
   return (
@@ -74,35 +60,28 @@ export function Dock({
         role="toolbar"
         aria-label="Edit"
       >
-        <Action label="Undo (Ctrl Z)" disabled={!state.canUndo} onClick={editor.undo}>
-          <ArrowArcLeftIcon aria-hidden="true" />
-        </Action>
-        <Action label="Redo (Ctrl Shift Z)" disabled={!state.canRedo} onClick={editor.redo}>
-          <ArrowArcRightIcon aria-hidden="true" />
-        </Action>
-        <Action label="Duplicate (Ctrl D)" disabled={none} onClick={editor.duplicate}>
-          <CopyIcon aria-hidden="true" />
-        </Action>
-        <Action label="Delete (Delete)" disabled={none} onClick={editor.remove}>
-          <TrashIcon aria-hidden="true" />
-        </Action>
+        {actions.map(([label, onClick, disabled, Icon]) => (
+          <IconButton key={label} label={label} title={label} disabled={disabled} onClick={onClick}>
+            <Icon aria-hidden="true" />
+          </IconButton>
+        ))}
       </div>
       <div ref={root} className="editor-dock" role="toolbar" aria-label="Tools">
         {state.shapeMenu && <ShapeFlyout editor={editor} shape={state.shape} />}
-        {TOOLS.map((tool, i) => (
+        {TOOLS.map((tool) => (
           <button
-            key={tool.key}
+            key={tool.id}
             type="button"
             className="editor-tool"
             aria-label={`${tool.label} (${tool.key})`}
-            aria-pressed={TOOL_IDS[i] === state.tool}
-            aria-expanded={tool.key === "R" ? state.shapeMenu : undefined}
+            aria-pressed={tool.id === state.tool}
+            aria-expanded={tool.id === "shape" ? state.shapeMenu : undefined}
             title={`${tool.label} (${tool.key})`}
-            disabled={state.component !== undefined && tool.key === "L"}
+            disabled={state.component !== undefined && tool.id === "component"}
             onClick={() => {
-              if (tool.key === "T") return onText();
-              if (tool.key === "R" && state.shapeMenu) return editor.closeShapes();
-              editor.setTool(TOOL_IDS[i] ?? "select");
+              if (tool.id === "text") return onText();
+              if (tool.id === "shape" && state.shapeMenu) return editor.closeShapes();
+              editor.setTool(tool.id);
             }}
           >
             {tool.icon}
@@ -126,18 +105,17 @@ function ShapeFlyout({ editor, shape }: { editor: LayerEditor; shape: string }) 
       {SHAPES.map((item, index) => {
         const Icon = SHAPE_ICONS[index] ?? RectangleIcon;
         return (
-          <button
-            type="button"
+          <IconButton
             role="menuitemradio"
             aria-checked={shape === item.value}
-            aria-label={item.label}
+            label={item.label}
             key={item.value}
             title={item.label}
-            className="btn-icon aria-checked:bg-accent-100"
+            className="aria-checked:bg-accent-100"
             onClick={() => editor.setShape(item.value)}
           >
             <Icon aria-hidden="true" />
-          </button>
+          </IconButton>
         );
       })}
     </Menu>

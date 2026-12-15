@@ -1,28 +1,61 @@
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { ErrorText } from "../../../components/ui/ErrorText";
+import { IconButton } from "../../../components/ui/IconButton";
 import { errorMessage } from "../../../errors";
 import { KINDS } from "../../core/model";
 import type { Kind } from "../../core/types";
+import { Section } from "./controls";
 import { KindIcon } from "./KindIcon";
 
 const kinds = Object.entries(KINDS) as [Kind, { label: string }][];
 
-/** The kind picked for a new variable or field. */
-export function KindChoices({ label, onPick }: { label: string; onPick: (kind: Kind) => void }) {
+/** A panel section of fields or variables; + Add asks for the kind of a new one. */
+export function KindSection({
+  title,
+  label,
+  onAdd,
+  children,
+}: {
+  title: string;
+  label: string;
+  onAdd: (kind: Kind) => void;
+  children: ReactNode;
+}) {
+  const [adding, setAdding] = useState(false);
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
-      {kinds.map(([kind, info]) => (
+    <Section
+      title={title}
+      aside={
         <button
-          key={kind}
           type="button"
-          className="btn btn-ghost btn-sm"
-          onClick={() => onPick(kind)}
+          className="btn-link"
+          aria-expanded={adding}
+          onClick={() => setAdding(!adding)}
         >
-          {info.label}
+          + Add
         </button>
-      ))}
-    </div>
+      }
+    >
+      {adding && (
+        <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
+          {kinds.map(([kind, info]) => (
+            <button
+              key={kind}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                onAdd(kind);
+                setAdding(false);
+              }}
+            >
+              {info.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {children}
+    </Section>
   );
 }
 
@@ -99,15 +132,9 @@ export function NamedValueCard({
         </span>
         <span className="editor-card-actions">
           {actions?.(busy)}
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={`Remove ${label}`}
-            disabled={busy}
-            onClick={onRemove}
-          >
+          <IconButton label={`Remove ${label}`} disabled={busy} onClick={onRemove}>
             <TrashIcon aria-hidden="true" />
-          </button>
+          </IconButton>
         </span>
       </div>
       {children}

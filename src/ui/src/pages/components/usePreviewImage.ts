@@ -4,17 +4,10 @@ import { getListing } from "../../api/listings";
 import { listingsQuery } from "../../api/queries";
 import { mediaLabel } from "../../media";
 import { useData } from "../../shell/query";
+import { store, stored } from "../../stored";
 
 const REMEMBERED = "component-editor-preview";
 const NOTHING: LayerContext = { context: {}, assets: {} };
-
-function remembered(): string {
-  try {
-    return localStorage.getItem(REMEMBERED) ?? "";
-  } catch {
-    return "";
-  }
-}
 
 export interface PreviewImage {
   listings: string[];
@@ -32,7 +25,7 @@ export interface PreviewImage {
  * (`listing/entry`), else the last one chosen, else the first there is. It is never saved with
  * the component. */
 export function usePreviewImage(from = ""): PreviewImage {
-  const [picked, setPicked] = useState(() => from || remembered());
+  const [picked, setPicked] = useState(() => from || stored(REMEMBERED));
   const listings = useData(listingsQuery);
   const names = listings.data?.map((row) => row.name) ?? [];
   const [wanted = "", wantedEntry] = picked.split("/");
@@ -62,11 +55,7 @@ export function usePreviewImage(from = ""): PreviewImage {
     look: (name) => setPicked(name),
     choose: (id) => {
       setPicked(`${listing}/${id}`);
-      try {
-        localStorage.setItem(REMEMBERED, `${listing}/${id}`);
-      } catch {
-        // A browser without storage forgets it.
-      }
+      store(REMEMBERED, `${listing}/${id}`);
     },
   };
 }

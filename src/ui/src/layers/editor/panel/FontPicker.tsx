@@ -1,6 +1,6 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useEffect, useRef, useState } from "react";
-import { fontCatalogue } from "../../../api/layerAssets";
+import { type FontFamily, fontCatalogue } from "../../../api/layerAssets";
 import { EmptyState, LoadingLine } from "../../../components/ui/EmptyState";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { useData } from "../../../shell/query";
@@ -81,6 +81,9 @@ function FontList({ value, onChange }: Omit<ValueProps, "label">) {
   const filtered = query
     ? all.filter((f) => f.f.toLowerCase().includes(query.toLowerCase().trim()))
     : matches;
+  const row = ({ f, c }: FontFamily) => (
+    <FontRow key={f} family={f} category={c} selected={f === value} onPick={onChange} />
+  );
   return (
     <>
       <input
@@ -106,27 +109,11 @@ function FontList({ value, onChange }: Omit<ValueProps, "label">) {
         {!query && featured.length > 0 && (
           <>
             <p className="eyebrow py-2">Featured</p>
-            {featured.map((f) => (
-              <FontRow
-                key={f.f}
-                family={f.f}
-                category={f.c}
-                selected={f.f === value}
-                onPick={onChange}
-              />
-            ))}
+            {featured.map(row)}
             <p className="eyebrow py-2">All fonts</p>
           </>
         )}
-        {filtered.slice(0, limit).map((f) => (
-          <FontRow
-            key={f.f}
-            family={f.f}
-            category={f.c}
-            selected={f.f === value}
-            onPick={onChange}
-          />
-        ))}
+        {filtered.slice(0, limit).map(row)}
         {read.data && query && filtered.length === 0 && (
           <EmptyState>No font called “{query}”.</EmptyState>
         )}

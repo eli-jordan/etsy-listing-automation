@@ -1,24 +1,15 @@
 import { useState } from "react";
+import { store, stored } from "../../stored";
 
 const FULL_SCREEN = "image-editor-full-screen";
 
 export function useFullScreen(): [boolean, () => void] {
-  const [full, setFull] = useState(() => {
-    try {
-      return localStorage.getItem(FULL_SCREEN) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [full, setFull] = useState(() => stored(FULL_SCREEN) === "1");
   return [
     full,
     () => {
       setFull(!full);
-      try {
-        localStorage.setItem(FULL_SCREEN, full ? "0" : "1");
-      } catch {
-        // A browser without storage forgets it.
-      }
+      store(FULL_SCREEN, full ? "0" : "1");
     },
   ];
 }

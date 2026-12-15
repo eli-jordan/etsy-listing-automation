@@ -1,6 +1,7 @@
 import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
 import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import type { ReactNode } from "react";
+import { IconButton } from "../../components/ui/IconButton";
 import { SaveState } from "../../components/ui/SaveState";
 import { WideDialog } from "../../components/WideDialog";
 import type { LayerEditor } from "./store";
@@ -54,15 +55,13 @@ export function EditorDialog({
       aside={
         <>
           {aside}
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={full ? "Leave full screen" : "Full screen"}
+          <IconButton
+            label={full ? "Leave full screen" : "Full screen"}
             aria-pressed={full}
             onClick={toggleFull}
           >
             {full ? <ArrowsInIcon aria-hidden="true" /> : <ArrowsOutIcon aria-hidden="true" />}
-          </button>
+          </IconButton>
         </>
       }
       footer={null}

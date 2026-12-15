@@ -1,35 +1,12 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type { LayerEditor } from "../store";
-import { Section } from "./controls";
-import { KindChoices, NamedValueCard } from "./NamedValueCard";
+import { KindSection, NamedValueCard } from "./NamedValueCard";
 import { ValueField } from "./ValueField";
 
 export function FieldsSection({ editor }: { editor: LayerEditor }) {
   const { fields } = useSyncExternalStore(editor.subscribe, editor.snapshot);
-  const [adding, setAdding] = useState(false);
   return (
-    <Section
-      title="Listing fields"
-      aside={
-        <button
-          type="button"
-          className="btn-link"
-          onClick={() => setAdding(!adding)}
-          aria-expanded={adding}
-        >
-          + Add
-        </button>
-      }
-    >
-      {adding && (
-        <KindChoices
-          label="New field kind"
-          onPick={(kind) => {
-            editor.addField(kind);
-            setAdding(false);
-          }}
-        />
-      )}
+    <KindSection title="Listing fields" label="New field kind" onAdd={editor.addField}>
       {!fields.length && <p className="hint">No listing fields yet.</p>}
       {fields.map((field) => (
         <NamedValueCard
@@ -50,6 +27,6 @@ export function FieldsSection({ editor }: { editor: LayerEditor }) {
           />
         </NamedValueCard>
       ))}
-    </Section>
+    </KindSection>
   );
 }

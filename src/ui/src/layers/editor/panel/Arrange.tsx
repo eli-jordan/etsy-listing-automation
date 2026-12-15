@@ -2,6 +2,7 @@ import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import { IconButton } from "../../../components/ui/IconButton";
 import { isRef } from "../../core/refs";
 import type { Layer } from "../../core/types";
 import type { LayerEditor } from "../store";
@@ -18,16 +19,9 @@ export function Arrange({ editor }: { editor: LayerEditor }) {
     <Section title="Arrange">
       <div className="flex items-center justify-between gap-2">
         {actions.map(([label, action, Icon]) => (
-          <button
-            key={label}
-            type="button"
-            className="btn-icon"
-            aria-label={label}
-            title={label}
-            onClick={action}
-          >
+          <IconButton key={label} label={label} title={label} onClick={action}>
             <Icon aria-hidden="true" />
-          </button>
+          </IconButton>
         ))}
       </div>
     </Section>
@@ -60,22 +54,17 @@ export function MultiPanel({ editor, selected }: { editor: LayerEditor; selected
       </Section>
       <Section title="Align">
         <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={selected.some((layer) => isRef(layer.x))}
-            onClick={() => align("x")}
-          >
-            Align horizontal centres
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={selected.some((layer) => isRef(layer.y))}
-            onClick={() => align("y")}
-          >
-            Align vertical centres
-          </button>
+          {(["x", "y"] as const).map((axis) => (
+            <button
+              key={axis}
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={selected.some((layer) => isRef(layer[axis]))}
+              onClick={() => align(axis)}
+            >
+              Align {axis === "x" ? "horizontal" : "vertical"} centres
+            </button>
+          ))}
         </div>
       </Section>
     </>

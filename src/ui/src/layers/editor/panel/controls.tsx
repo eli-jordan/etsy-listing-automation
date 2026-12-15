@@ -1,13 +1,16 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { IconButton } from "../../../components/ui/IconButton";
 import { type ReactNode, useId, useState } from "react";
+import { store, stored } from "../../../stored";
+import type { ValueProps } from "./ValueField";
 
 const CLOSED = "image-editor-sections";
 
 function remembered(): Record<string, boolean> {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(CLOSED) ?? "{}");
+    const parsed: unknown = JSON.parse(stored(CLOSED));
     if (parsed === null || typeof parsed !== "object") return {};
     return Object.fromEntries(
       Object.entries(parsed).filter(([, value]) => typeof value === "boolean"),
@@ -32,11 +35,7 @@ export function Section({
   const body = useId();
   const toggle = () => {
     setOpen(!open);
-    try {
-      localStorage.setItem(CLOSED, JSON.stringify({ ...remembered(), [title]: !open }));
-    } catch {
-      // A browser without storage forgets it.
-    }
+    store(CLOSED, JSON.stringify({ ...remembered(), [title]: !open }));
   };
   return (
     <section className="editor-section">
@@ -76,14 +75,9 @@ export function PanelHead({
       <h2 className="truncate">{title}</h2>
       {chip}
       {onClose && (
-        <button
-          type="button"
-          className="btn-icon editor-panel-close"
-          aria-label="Deselect layer"
-          onClick={onClose}
-        >
+        <IconButton className="editor-panel-close" label="Deselect layer" onClick={onClose}>
           <XIcon aria-hidden="true" />
-        </button>
+        </IconButton>
       )}
     </header>
   );
@@ -191,16 +185,8 @@ const SWATCHES = [
   "#8a5a3c",
 ];
 
-export function ColourField({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const current = value.toLowerCase();
+export function ColourField({ label, value, onChange }: ValueProps) {
+  const current = String(value ?? "").toLowerCase();
   return (
     <div className="editor-colours" role="radiogroup" aria-label={label}>
       {SWATCHES.map((colour) => (
@@ -220,30 +206,10 @@ export function ColourField({
           type="color"
           className="absolute inset-0 cursor-pointer opacity-0"
           aria-label={`${label}: custom colour`}
-          value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"}
+          value={/^#[0-9a-f]{6}$/.test(current) ? current : "#000000"}
           onChange={(e) => onChange(e.target.value)}
         />
       </label>
     </div>
-  );
-}
-
-export function TextArea({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <textarea
-      className="input editor-text-value"
-      aria-label={label}
-      rows={value.split("\n").length}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
   );
 }

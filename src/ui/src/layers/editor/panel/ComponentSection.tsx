@@ -1,13 +1,14 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { useState } from "react";
+import { IconButton } from "../../../components/ui/IconButton";
 import { attrsOf } from "../../core/model";
 import { refsIn } from "../../core/refs";
 import type { Component, Variable } from "../../core/types";
 import { plural } from "../plural";
 import type { LayerEditor } from "../store";
 import { NumberField, PanelHead, Section } from "./controls";
-import { KindChoices, NamedValueCard } from "./NamedValueCard";
+import { KindSection, NamedValueCard } from "./NamedValueCard";
 import { ValueField } from "./ValueField";
 
 /** A graphic component's own settings: its name, canvas size and variables. */
@@ -18,7 +19,6 @@ export function ComponentSection({
   editor: LayerEditor;
   component: Component;
 }) {
-  const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const { name, size, variables } = component;
   return (
@@ -54,28 +54,7 @@ export function ComponentSection({
           />
         </div>
       </Section>
-      <Section
-        title="Variables"
-        aside={
-          <button
-            type="button"
-            className="btn-link"
-            aria-expanded={adding}
-            onClick={() => setAdding(!adding)}
-          >
-            + Add
-          </button>
-        }
-      >
-        {adding && (
-          <KindChoices
-            label="New variable kind"
-            onPick={(kind) => {
-              editor.addVariable(kind);
-              setAdding(false);
-            }}
-          />
-        )}
+      <KindSection title="Variables" label="New variable kind" onAdd={editor.addVariable}>
         <p className="hint">
           {variables.length
             ? "Each image starts from these defaults. Defaults can use data every listing has."
@@ -91,7 +70,7 @@ export function ComponentSection({
             last={index === variables.length - 1}
           />
         ))}
-      </Section>
+      </KindSection>
     </>
   );
 }
@@ -125,24 +104,20 @@ function VariableCard({
       onRemove={() => editor.removeVariable(name)}
       actions={(busy) => (
         <>
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={`Move ${label} up`}
+          <IconButton
+            label={`Move ${label} up`}
             disabled={busy || first}
             onClick={() => editor.moveVariable(name, -1)}
           >
             <ArrowUpIcon aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={`Move ${label} down`}
+          </IconButton>
+          <IconButton
+            label={`Move ${label} down`}
             disabled={busy || last}
             onClick={() => editor.moveVariable(name, 1)}
           >
             <ArrowDownIcon aria-hidden="true" />
-          </button>
+          </IconButton>
         </>
       )}
     >

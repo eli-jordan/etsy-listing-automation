@@ -1,7 +1,8 @@
 import { ReferenceList } from "./ReferenceList";
-import { referenceChoices } from "./referenceChoices";
+import { referenceChoices, stepChoice } from "./referenceChoices";
 import { use, useId, useLayoutEffect, useRef, useState } from "react";
-import { envFor, evaluate, parse, refsIn } from "../../core/refs";
+import { IconButton } from "../../../components/ui/IconButton";
+import { envFor, evaluate, markOf, parse, refsIn } from "../../core/refs";
 import type { BoundVariable, Value, Where } from "../../core/types";
 import { Pictures } from "./pictures";
 import { usePicker } from "./usePicker";
@@ -57,9 +58,7 @@ export function RefInput({
     if (last.current !== value || document.activeElement !== element)
       renderValue(element, value, env);
     for (const token of element.querySelectorAll<HTMLElement>("[data-ref]")) {
-      const problems = evaluate(`{${token.dataset.ref}}`, "text", env).issues;
-      const warning = problems.length ? "missing" : "ok";
-      token.dataset.state = problems.some((issue) => issue.level === "error") ? "error" : warning;
+      token.dataset.state = markOf(evaluate(`{${token.dataset.ref}}`, "text", env).issues);
     }
     last.current = value;
   });
@@ -149,13 +148,7 @@ export function RefInput({
             const choice = menu && items[menu.active];
             if (menu && ["ArrowDown", "ArrowUp"].includes(event.key)) {
               event.preventDefault();
-              setMenu({
-                ...menu,
-                active: Math.max(
-                  0,
-                  Math.min(items.length - 1, menu.active + (event.key === "ArrowDown" ? 1 : -1)),
-                ),
-              });
+              setMenu({ ...menu, active: stepChoice(event.key, menu.active, items.length) });
             } else if (choice && ["Enter", "Tab"].includes(event.key)) {
               event.preventDefault();
               pick(choice.path);
@@ -182,11 +175,9 @@ export function RefInput({
             input();
           }}
         />
-        <button
+        <IconButton
           ref={anchor}
-          type="button"
-          className="btn-icon"
-          aria-label={`Use a reference for ${label}`}
+          label={`Use a reference for ${label}`}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
             const element = root.current;
@@ -203,7 +194,7 @@ export function RefInput({
           }}
         >
           {"{}"}
-        </button>
+        </IconButton>
       </div>
       {menu && position && (
         <span className="layer-editor-chrome editor-picker" style={position}>

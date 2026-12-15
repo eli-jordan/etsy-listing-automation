@@ -4,7 +4,7 @@ import { KIND_DEFAULTS } from "../../core/model";
 import { escapeLit, parse, refsIn } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { BoundValue } from "./BoundValue";
-import { ColourField, NumberField, TextArea } from "./controls";
+import { ColourField, NumberField } from "./controls";
 import { Pictures } from "./pictures";
 import { RefInput, type ReferenceScope } from "./RefInput";
 import { ReferenceControl } from "./ReferenceValue";
@@ -27,7 +27,7 @@ export function ValueField({ kind, ...props }: ValueProps & ReferenceScope & { k
     image: ImageSelect,
     font: FontPicker,
     number: NumericField,
-    colour: ColourValue,
+    colour: ColourField,
     visible: VisibilityValue,
   };
   const Control = controls[kind];
@@ -44,15 +44,19 @@ function PlainText({ label, value, onChange }: ValueProps) {
   const text = parse(value)
     .map((part) => part.lit)
     .join("");
-  return <TextArea label={label} value={text} onChange={(next) => onChange(escapeLit(next))} />;
+  return (
+    <textarea
+      className="input editor-text-value"
+      aria-label={label}
+      rows={text.split("\n").length}
+      value={text}
+      onChange={(event) => onChange(escapeLit(event.target.value))}
+    />
+  );
 }
 
 function NumericField({ label, value, onChange }: ValueProps) {
   return <NumberField label={label} value={Number(value ?? 0)} onChange={onChange} />;
-}
-
-function ColourValue({ label, value, onChange }: ValueProps) {
-  return <ColourField label={label} value={String(value ?? "")} onChange={onChange} />;
 }
 
 function VisibilityValue({ label, value, onChange }: ValueProps) {

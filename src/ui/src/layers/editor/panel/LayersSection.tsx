@@ -18,11 +18,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Chip } from "../../../components/ui/Chip";
+import { IconButton } from "../../../components/ui/IconButton";
 import { Menu, MenuItem } from "../../../components/ui/Menu";
 import { useMenuDismiss } from "../../../hooks/useMenuDismiss";
 import { useModal } from "../../../hooks/useModal";
 import { isRef } from "../../core/refs";
-import type { Component, Context, Layer } from "../../core/types";
+import type { Component, Context, Issue, Layer } from "../../core/types";
 import { issuesFor } from "../../core/resolve";
 import { layerName, layerRows } from "../layerList";
 import type { LayerEditor } from "../store";
@@ -66,6 +67,8 @@ export function LayersSection({ editor, components, context, background }: Props
       onMenu={(event) => open(layers, label, event)}
     />
   );
+  const one = (layer: Layer) =>
+    row([layer], layerName(layer, components, context, state.component?.variables));
   return (
     <Section
       title="Layers"
@@ -74,23 +77,13 @@ export function LayersSection({ editor, components, context, background }: Props
       <ul className="m-0 list-none p-0" aria-label="Layers">
         {layerRows(state.layers).map((item) =>
           "layer" in item ? (
-            <li key={item.layer.id}>
-              {row(
-                [item.layer],
-                layerName(item.layer, components, context, state.component?.variables),
-              )}
-            </li>
+            <li key={item.layer.id}>{one(item.layer)}</li>
           ) : (
             <li key={item.group}>
               {row(item.members, "Group", true)}
               <ul className="m-0 list-none p-0 pl-5" aria-label="Group members">
                 {item.members.map((layer) => (
-                  <li key={layer.id}>
-                    {row(
-                      [layer],
-                      layerName(layer, components, context, state.component?.variables),
-                    )}
-                  </li>
+                  <li key={layer.id}>{one(layer)}</li>
                 ))}
               </ul>
             </li>
@@ -128,7 +121,7 @@ function LayerRow({
   group: boolean;
   editor: LayerEditor;
   selected: boolean;
-  issues: import("../../core/types").Issue[];
+  issues: Issue[];
   onMenu: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const first = layers[0];
@@ -180,10 +173,8 @@ function LayerRow({
             <BracketsCurlyIcon className="mx-2" aria-label="Bound visibility" />
           </span>
         ) : (
-          <button
-            type="button"
-            className="btn-icon"
-            aria-label={`${hidden ? "Show" : "Hide"} ${label}`}
+          <IconButton
+            label={`${hidden ? "Show" : "Hide"} ${label}`}
             aria-pressed={hidden}
             onClick={() =>
               editor.setVisible(
@@ -193,17 +184,11 @@ function LayerRow({
             }
           >
             {hidden ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
-          </button>
+          </IconButton>
         )}
-        <button
-          type="button"
-          className="btn-icon"
-          aria-label={`More for ${label}`}
-          aria-haspopup="menu"
-          onClick={onMenu}
-        >
+        <IconButton label={`More for ${label}`} aria-haspopup="menu" onClick={onMenu}>
           <DotsThreeIcon aria-hidden="true" />
-        </button>
+        </IconButton>
       </span>
     </div>
   );
