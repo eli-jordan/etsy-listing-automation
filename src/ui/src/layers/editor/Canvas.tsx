@@ -430,7 +430,14 @@ export function Canvas(props: CanvasProps) {
     editTop?.type === "group"
       ? editTop.children.find((child) => child.id === `${editing?.id}/${editing?.child}`)
       : editTop;
+  const startText = String(
+    (editing?.child ? editElement : (editLayer as Element | undefined))?.text ?? "",
+  );
   const finishText = (value: string) => {
+    if (value === startText) {
+      editor.editText(null);
+      return;
+    }
     if (editLayer?.type === "component") {
       const child = components
         .find((c) => c.id === editLayer.component)
@@ -561,9 +568,7 @@ export function Canvas(props: CanvasProps) {
               : node;
           }}
           element={editElement}
-          initial={String(
-            editing.child ? editElement.text : ((editLayer as Element | undefined)?.text ?? ""),
-          )}
+          initial={startText}
           onDone={finishText}
         />
       )}

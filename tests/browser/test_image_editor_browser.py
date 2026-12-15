@@ -779,3 +779,19 @@ def test_a_gallery_changed_elsewhere_is_kept_and_the_page_says_so(
     _remove_tile(page, LABEL)
     eventually(page, lambda: ENTRY not in _gallery(workspace_root), "the removal again")
     assert "added" in _gallery(workspace_root)
+
+
+def test_looking_at_a_components_text_changes_nothing(page, workspace_root: Path) -> None:
+    write_layers(workspace_root, [{**COPY, "values": {"top": "{listing.name}"}}, TEXT])
+    before = layer_file(workspace_root).read_bytes()
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    page.mouse.dblclick(*_screen(dialog, 240, 400))
+    inline = dialog.get_by_role("textbox", name="Canvas text")
+    inline.wait_for()
+    page.mouse.click(*_screen(dialog, 30, 30))
+    inline.wait_for(state="detached")
+    assert dialog.get_by_role("button", name="Undo").is_disabled()
+    dialog.get_by_role("button", name="Close", exact=True).click()
+    dialog.wait_for(state="detached")
+    assert layer_file(workspace_root).read_bytes() == before
