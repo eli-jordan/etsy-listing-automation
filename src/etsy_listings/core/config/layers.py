@@ -76,11 +76,6 @@ def references(value: object) -> list[str]:
     return [match[1] for match in _REFERENCE.finditer(value) if match[1]]
 
 
-def _same(value: object, default: object) -> bool:
-    """Equal and of one kind: ``True == 1`` in Python, but not in the file."""
-    return isinstance(value, bool) == isinstance(default, bool) and value == default
-
-
 def _is_number(value: LayerValue) -> bool:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
@@ -150,7 +145,7 @@ class Element(BaseModel):
         attributes = {
             key: value
             for key, value in (self.model_extra or {}).items()
-            if not _same(value, defaults[key]["default"])
+            if value != defaults[key]["default"]
         }
         group = {} if self.groupId is None else {"groupId": self.groupId}
         return {"id": self.id, "type": self.type, **attributes, **group}

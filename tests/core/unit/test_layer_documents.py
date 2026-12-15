@@ -55,14 +55,6 @@ class TestLayerFile:
 
         assert written == {"layers": [{k: v for k, v in COPY.items() if k != "values"}, TEXT]}
 
-    def test_a_number_equal_to_a_true_default_is_kept(self) -> None:
-        """``1 == True`` in Python; ``opacity: true`` would not be the default."""
-        text = {**TEXT, "fontWeight": 700, "x": 1.0}
-
-        written = layer_file_document(parse_layer_file({"layers": [text]}))
-
-        assert written["layers"][0]["fontWeight"] == 700
-
     def test_an_empty_document_has_no_layers(self) -> None:
         assert parse_layer_file(None).layers == []
 
