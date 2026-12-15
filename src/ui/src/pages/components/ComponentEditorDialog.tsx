@@ -7,10 +7,10 @@ import { usePictureLoader } from "../../layers/editor/assets";
 import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
-import { identitiesOf, LayerEditor } from "../../layers/editor/store";
+import { LayerEditor } from "../../layers/editor/store";
 import { loadFailure, useEditorDoc } from "../../shell/query";
 import { PreviewOn } from "./PreviewOn";
-import { componentCopies, componentTransport } from "./componentFiles";
+import { ComponentDocument } from "./componentFiles";
 import { usePreviewImage } from "./usePreviewImage";
 
 const INSETS: Insets = { left: 40, right: 384, top: 96, bottom: 136 };
@@ -46,7 +46,7 @@ export function ComponentEditorDialog({ id }: { id: string }) {
  * panel over one component's parts. Edits save to the library as they are made.
  */
 function LoadedComponent({ file }: { file: VersionedComponent }) {
-  const [editor] = useState(() => openEditor(file));
+  const [editor] = useState(() => new LayerEditor(new ComponentDocument(file)));
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
   const { from, back } = useWayBack();
   const preview = usePreviewImage(from);
@@ -75,18 +75,5 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
         frameKey={component.id}
       />
     </EditorDialog>
-  );
-}
-
-function openEditor({ component, version }: VersionedComponent): LayerEditor {
-  return new LayerEditor(
-    { layers: component.elements, version },
-    componentTransport(component.id),
-    {
-      component: {
-        initial: component,
-        copies: componentCopies(component.id, identitiesOf({ component })),
-      },
-    },
   );
 }

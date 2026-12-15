@@ -2339,6 +2339,15 @@ parts and labelled chips; typed controls replace a literal with one fitting refe
 issues colour the chips, explain the affected controls and mark their layer rows. Listing validation
 continues to own gallery badges, listing issues and deployment refusal.
 
+What the document is saved to sits behind one seam, `SavedDocument`
+(`layers/editor/savedDocument.ts`), with two adapters: `ImageDocument` (an image's layer file, the
+listing's fields and the other layer files a field rename touches) and `ComponentDocument` (a graphic
+component and the values its copies on images hold). An adapter owns its versions, the order of its
+writes and what a failed save left undone; `LayerEditor` only decides when to save and what the
+seller chose in a conflict. `save` replaces nothing that changed since it was read. `rebase` (Keep
+mine) accepts those changes, so the next save replaces them, and `reload` (Use theirs) answers
+the document as it is on disk.
+
 The editor's document history includes listing fields and the other image files a field rename
 touches. A rename reads those files, rewrites them through `ops.renameField`, saves against each
 file's version, then patches `fields` through the listing route. These are sequential writes, not a
@@ -2352,7 +2361,7 @@ the previous answer visible until the next arrives, preserving selection and his
 
 The component editor is the same `LayerEditor` with a component as its document
 (`pages/components/`). A variable's identity can change under images that use it, so each save
-writes the component, then brings every image's copies along: `componentCopies` compares the
+writes the component, then brings every image's copies along: `ComponentDocument` compares the
 variables last followed with those just saved and rewrites each using image from a fresh read through
 `ops.followVariables`, retrying a file that changed in between. The component is written first so a
 refused save touches no image. Copies' values are never in the component's undo history; undo

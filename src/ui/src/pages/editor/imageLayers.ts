@@ -5,21 +5,15 @@ import {
   getLayers,
   type LayerContext,
   type LayerFile,
-  saveLayers,
 } from "../../api/layers";
 import { graphicComponentsQuery } from "../../api/queries";
-import {
-  type Clipboard,
-  type KeptHistory,
-  LayerEditor,
-  type LayerTransport,
-} from "../../layers/editor/store";
+import { type Clipboard, type KeptHistory, LayerEditor } from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
 import { pictureFor } from "../../media";
-import { queryClient, useData } from "../../shell/query";
+import { useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey } from "./entryLayers";
-import { imageFields } from "./imageFields";
+import { ImageDocument } from "./imageDocument";
 
 /** A gallery mockup of a saved listing: the images that can hold layers. */
 export type Mockup = TemplateMediaEntry & { id: string };
@@ -138,26 +132,14 @@ function openImageLayers(
   }: EditedImage & LoadedLayers,
   kept?: KeptEdits,
 ): LayerEditor {
-  const transport: LayerTransport = {
-    save: async (layers, version) => {
-      const saved = await saveLayers(listing, entry, layers, version);
-      queryClient.setQueryData(layersKey(listing, entry), saved);
-      return saved;
-    },
-    load: async () => {
-      const fresh = await getLayers(listing, entry);
-      queryClient.setQueryData(layersKey(listing, entry), fresh);
-      return fresh;
-    },
-    onSaved,
-  };
-  const fields = context.context.fields ?? [];
   const history = kept?.histories.get(entry);
-  return new LayerEditor(file, transport, {
-    ...(kept ? { clipboard: kept.clipboard } : {}),
-    ...(history ? { history } : {}),
-    fields: { initial: fields, transport: imageFields(listing, entry, fields) },
-  });
+  return new LayerEditor(
+    new ImageDocument(listing, entry, file, context.context.fields ?? [], onSaved),
+    {
+      ...(kept ? { clipboard: kept.clipboard } : {}),
+      ...(history ? { history } : {}),
+    },
+  );
 }
 
 /** A mockup's small picture, whose URL changes with everything it shows. */

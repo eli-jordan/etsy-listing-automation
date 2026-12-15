@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/client";
-import type { LayerFile } from "../../api/layers";
 import { AUTOSAVE_DEBOUNCE_MS } from "../../hooks/writeLoop";
 import { deferred, type Deferred } from "../../test/helpers";
+import { savedDocument } from "../../test/savedDocument";
 import { ManualClock, turns } from "../../test/manualClock";
 import type { Component, Layer } from "../core/types";
-import { LayerEditor, type LayerTransport } from "./store";
+import type { EditorDocument } from "./savedDocument";
+import { LayerEditor } from "./store";
 
 const text = (id: string, extra: Partial<Layer> = {}): Layer =>
   ({ id, type: "text", text: id, x: 100, y: 100, ...extra }) as Layer;
@@ -14,18 +15,22 @@ const badge: Layer = { id: "inst_1", type: "component", component: "round-badge"
 /** An editor over a disk whose every save and read the test answers. */
 function harness(layers: Layer[] = [badge, text("t1")]) {
   const clock = new ManualClock();
-  const saves: { layers: Layer[]; version: string; answer: Deferred<LayerFile> }[] = [];
-  const disk: { file: LayerFile } = { file: { layers, version: "v1" } };
-  const transport: LayerTransport = {
-    save: (next, version) => {
-      const answer = deferred<LayerFile>();
-      saves.push({ layers: next, version, answer });
-      return answer.promise;
+  const saves: { layers: Layer[]; answer: Deferred<undefined> }[] = [];
+  const theirs: EditorDocument = { layers: [text("other")], fields: [], files: {} };
+  const saved = savedDocument(
+    { layers },
+    {
+      save: (next) => {
+        const answer = deferred<undefined>();
+        saves.push({ layers: next.layers, answer });
+        return answer.promise;
+      },
+      rebase: vi.fn(async () => {}),
+      reload: vi.fn(async () => theirs),
     },
-    load: () => Promise.resolve(structuredClone(disk.file)),
-  };
+  );
   let ids = 0;
-  const editor = new LayerEditor({ layers, version: "v1" }, transport, {
+  const editor = new LayerEditor(saved, {
     clock,
     newId: (prefix) => `${prefix}_new${++ids}`,
   });
@@ -42,13 +47,11 @@ function harness(layers: Layer[] = [badge, text("t1")]) {
     editor,
     clock,
     saves,
-    disk,
-    transport,
+    saved,
     state,
     ids: ids_,
     /** Lets the debounce run out and answers the save it sends as written. */
-    settle: () =>
-      send(({ layers, answer }) => answer.resolve({ layers, version: `v${saves.length + 1}` })),
+    settle: () => send(({ answer }) => answer.resolve(undefined)),
     /** The same, but the save is refused. */
     refuse: (error: Error) => send(({ answer }) => answer.reject(error)),
   };
@@ -206,13 +209,12 @@ describe("the side panel's and the add tools' edits", () => {
   });
 
   it("pastes on one image the layers copied on another", () => {
-    const { transport } = harness();
     const clipboard = { layers: [] };
-    const from = new LayerEditor({ layers: [text("t1")], version: "v1" }, transport, { clipboard });
+    const from = new LayerEditor(savedDocument({ layers: [text("t1")] }), { clipboard });
     from.select(["t1"]);
     from.copy();
 
-    const to = new LayerEditor({ layers: [badge], version: "v1" }, transport, { clipboard });
+    const to = new LayerEditor(savedDocument({ layers: [badge] }), { clipboard });
     to.paste();
 
     expect(to.snapshot().layers).toHaveLength(2);
@@ -261,7 +263,7 @@ describe("the side panel's and the add tools' edits", () => {
 });
 
 describe("saving", () => {
-  it("saves the edited layers over the version it read, once edits stop", async () => {
+  it("saves the edited layers once edits stop", async () => {
     const { editor, saves, clock, state, settle } = harness();
 
     editor.change({ t1: { x: 300 } });
@@ -272,20 +274,8 @@ describe("saving", () => {
     await settle();
 
     expect(saves).toHaveLength(1);
-    expect(saves[0]?.version).toBe("v1");
     expect(saves[0]?.layers[1]).toMatchObject({ x: 300 });
     expect(state().status).toEqual({ kind: "saved" });
-  });
-
-  it("names the version the last save answered on the next save", async () => {
-    const { editor, saves, settle } = harness();
-
-    editor.change({ t1: { x: 300 } });
-    await settle();
-    editor.change({ t1: { x: 400 } });
-    await settle();
-
-    expect(saves.map((s) => s.version)).toEqual(["v1", "v2"]);
   });
 
   it("saves an undo too", async () => {
@@ -314,47 +304,48 @@ describe("saving", () => {
     expect(state().layers[1]).toMatchObject({ x: 350 });
   });
 
-  it("keeps mine after a conflict: saves my layers over the file's new version", async () => {
-    const { editor, saves, state, disk, refuse } = harness();
+  it("keeps mine after a conflict: accepts what is on disk, then saves my layers", async () => {
+    const { editor, saves, state, saved, refuse } = harness();
     editor.change({ t1: { x: 300 } });
     await refuse(new ApiError(412, "changed"));
-    disk.file = { layers: [text("other")], version: "v9" };
 
     const kept = editor.keepMine();
     await turns();
-    saves[1]?.answer.resolve({ layers: saves[1].layers, version: "v10" });
+    expect(saved.rebase).toHaveBeenCalledOnce();
+    expect(state().status).toEqual({ kind: "saving" });
+    saves[1]?.answer.resolve(undefined);
     await kept;
 
-    expect(saves[1]?.version).toBe("v9");
     expect(saves[1]?.layers[1]).toMatchObject({ x: 300 });
     expect(state().status).toEqual({ kind: "saved" });
   });
 
   it("takes theirs after a conflict: reads the file again and starts a new history", async () => {
-    const { editor, saves, clock, state, disk, ids, refuse } = harness();
+    const { editor, saves, clock, state, ids, refuse } = harness();
     editor.change({ t1: { x: 300 } });
     await refuse(new ApiError(412, "changed"));
-    disk.file = { layers: [text("other")], version: "v9" };
 
     await editor.takeTheirs();
 
     expect(ids()).toEqual(["other"]);
     expect(state().canUndo).toBe(false);
-    expect(state().status).toEqual({ kind: "saved" });
+    expect(state().status).toEqual({ kind: "saved", note: "Loaded saved files" });
     editor.change({ other: { x: 1 } });
     clock.advance(AUTOSAVE_DEBOUNCE_MS);
     await turns();
-    expect(saves[1]?.version).toBe("v9");
+    expect(saves[1]?.layers).toMatchObject([{ id: "other", x: 1 }]);
   });
 
-  it.each(["keepMine", "takeTheirs"] as const)(
-    "%s keeps the conflict and the edits when the reload fails, says why, and can be tried again",
-    async (choice) => {
-      const { editor, saves, state, disk, transport, refuse } = harness();
+  it.each([
+    ["keepMine", "rebase"],
+    ["takeTheirs", "reload"],
+  ] as const)(
+    "%s keeps the conflict and the edits when reading fails, says why, and can be tried again",
+    async (choice, read) => {
+      const { editor, saves, state, saved, refuse } = harness();
       editor.change({ t1: { x: 300 } });
       await refuse(new ApiError(412, "changed"));
-      const load = transport.load;
-      transport.load = () => Promise.reject(new Error("offline"));
+      vi.mocked(saved[read]).mockRejectedValueOnce(new Error("offline"));
 
       await editor[choice]();
 
@@ -365,13 +356,11 @@ describe("saving", () => {
       expect(state().layers[1]).toMatchObject({ x: 300 });
       expect(saves).toHaveLength(1);
 
-      transport.load = load;
-      disk.file = { layers: [text("other")], version: "v9" };
       const settled = editor[choice]();
       await turns();
-      saves[1]?.answer.resolve({ layers: saves[1].layers, version: "v10" });
+      saves[1]?.answer.resolve(undefined);
       await settled;
-      expect(state().status).toEqual({ kind: "saved" });
+      expect(state().status.kind).toBe("saved");
     },
   );
 
@@ -418,7 +407,7 @@ describe("leaving", () => {
     editor.change({ t1: { x: 300 } });
     const left = editor.leave();
     await turns();
-    saves[0]?.answer.resolve({ layers: saves[0].layers, version: "v2" });
+    saves[0]?.answer.resolve(undefined);
     expect(await left).toBe(true);
     expect(editor.unsaved).toBe(false);
   });
@@ -441,7 +430,7 @@ describe("leaving", () => {
     expect(await fail(300)).toBe(false);
     const retried = editor.flush();
     await turns();
-    saves[1]?.answer.resolve({ layers: saves[1].layers, version: "v2" });
+    saves[1]?.answer.resolve(undefined);
     await retried;
 
     expect(await fail(310)).toBe(false);

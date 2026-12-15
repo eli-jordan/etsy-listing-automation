@@ -283,7 +283,14 @@ write whose entry omits the key keeps the stored value, matched by entry id. Aft
 `src/ui/src/layers/editor/`: the prototype's `src/app/` ported to TypeScript and the app's primitives
 (interactions.md, *What to copy*): `Canvas` (react-konva), `Panel` and its parts, `RefInput`,
 `FontPicker`, `ImageSelect`, `LayersSection`, the dock. State is a small store per open editor
-(undo/redo, selection), loaded from and autosaved to the API with `useAutosave`.
+(`LayerEditor`: undo/redo, selection, when to save), autosaved through `WriteLoop`.
+
+What it edits sits behind one seam, `SavedDocument`, with an adapter each for an image and a graphic
+component. The editor asks for four things: save this document, accept what changed on disk
+(`rebase`, for Keep mine), answer what is on disk (`reload`, for Use theirs), and read the listing
+for a field rename. Versions, write order and finishing a half-done save stay in the adapter, because
+they differ between the two and a step missed by the editor would lose edits silently. An adapter only
+replaces what it has read: saving again without `rebase` is refused again.
 
 - **Image editor:** `pages/editor/ImageEditorDialog.tsx` on `WideDialog`, routed as
   `listings/:name/images/:entryId` under the listing page (`routes.tsx`). The tile's **Edit**

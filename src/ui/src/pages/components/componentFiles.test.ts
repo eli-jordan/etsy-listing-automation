@@ -1,10 +1,10 @@
 import { beforeEach, expect, it } from "vitest";
 import type { Component, Layer } from "../../layers/core/types";
-import { identitiesOf, LayerEditor } from "../../layers/editor/store";
+import { LayerEditor } from "../../layers/editor/store";
 import { queryClient } from "../../shell/query";
 import { fakeApi, refusal } from "../../test/api";
 import { layersKey } from "../editor/entryLayers";
-import { componentCopies, componentTransport, detachAndDelete } from "./componentFiles";
+import { ComponentDocument, detachAndDelete } from "./componentFiles";
 
 const BADGE: Component = {
   id: "badge",
@@ -59,16 +59,7 @@ function workspace(layers: Layer[] = [copy({ caption: "World" })]) {
       context: {},
       assets: {},
     }));
-  const editor = new LayerEditor(
-    { layers: BADGE.elements, version: "1" },
-    componentTransport("badge"),
-    {
-      component: {
-        initial: BADGE,
-        copies: componentCopies("badge", identitiesOf({ component: BADGE })),
-      },
-    },
-  );
+  const editor = new LayerEditor(new ComponentDocument({ component: BADGE, version: "1" }));
   const values = () => {
     const [layer] = disk.layers;
     return layer?.type === "component" ? layer.values : undefined;

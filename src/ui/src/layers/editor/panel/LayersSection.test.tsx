@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
+import { savedDocument } from "../../../test/savedDocument";
 import type { Layer } from "../../core/types";
 import { LayerEditor } from "../store";
 import { LayersSection } from "./LayersSection";
@@ -11,13 +12,7 @@ it("selects, hides and deletes a named layer, then undo restores it", async () =
     { id: "bottom", type: "text", text: "Bottom" },
     { id: "top", type: "text", text: "Hello {listing.field.tagline}" },
   ];
-  const editor = new LayerEditor(
-    { layers, version: "1" },
-    {
-      save: async (saved) => ({ layers: saved, version: "2" }),
-      load: async () => ({ layers, version: "1" }),
-    },
-  );
+  const editor = new LayerEditor(savedDocument({ layers }));
   render(
     <LayersSection
       editor={editor}
@@ -53,13 +48,7 @@ it("indents group members and protects visibility references from the group togg
     { id: "a", type: "text", text: "Bound", visible: "{listing.field.show}", groupId: "g" },
     { id: "b", type: "text", text: "Other", groupId: "g" },
   ];
-  const editor = new LayerEditor(
-    { layers, version: "1" },
-    {
-      save: async (saved) => ({ layers: saved, version: "2" }),
-      load: async () => ({ layers, version: "1" }),
-    },
-  );
+  const editor = new LayerEditor(savedDocument({ layers }));
   render(<LayersSection editor={editor} components={[]} context={{}} background="/mockup.png" />);
   const members = screen.getByRole("list", { name: "Group members" });
   expect(

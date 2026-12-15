@@ -2,10 +2,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Component, Field, Layer } from "../../core/types";
-import { type EditorOptions, LayerEditor } from "../store";
+import type { SavedDocument } from "../savedDocument";
+import { LayerEditor } from "../store";
 import { Panel } from "./Panel";
 import { fakeApi } from "../../../test/api";
 import { deferred } from "../../../test/helpers";
+import { savedDocument } from "../../../test/savedDocument";
 
 // jsdom has no canvas and no fonts.
 vi.mock("./ComponentPreview", () => ({ ComponentPreview: () => null }));
@@ -22,16 +24,9 @@ function open(
   layers: Layer[],
   selection: string[] = [],
   definitions = [component],
-  options: EditorOptions = {},
+  saved: SavedDocument = savedDocument({ layers }),
 ) {
-  const editor = new LayerEditor(
-    { layers, version: "1" },
-    {
-      save: async (saved) => ({ layers: saved, version: "2" }),
-      load: async () => ({ layers, version: "1" }),
-    },
-    options,
-  );
+  const editor = new LayerEditor(saved);
   editor.select(selection);
   const view = render(
     <Panel
@@ -303,9 +298,8 @@ it("keeps the typing in a field's value going while its new name is being saved"
   const user = userEvent.setup();
   const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
   const fields: Field[] = [{ name: "tagline", label: "Tagline", kind: "number", value: 1 }];
-  const { editor } = open([], [], [], {
-    fields: { initial: fields, transport: { load: () => read.promise, save: async () => {} } },
-  });
+  const saved = savedDocument({ fields }, { readListing: () => read.promise });
+  const { editor } = open([], [], [], saved);
   const name = screen.getByRole("textbox", { name: "Name of Tagline" });
   await user.clear(name);
   await user.type(name, "Gift line");
@@ -323,9 +317,7 @@ it("keeps the typing in a field's value going while its new name is being saved"
 
 it("keeps the box the seller moved to when a variable takes its new name", async () => {
   const user = userEvent.setup();
-  const { editor } = open([], [], [], {
-    component: { initial: component, copies: { follow: async () => {}, restart: () => {} } },
-  });
+  const { editor } = open([], [], [], savedDocument({ layers: component.elements, component }));
   const name = screen.getByRole("textbox", { name: "Name of Caption" });
   await user.clear(name);
   await user.type(name, "Top line");

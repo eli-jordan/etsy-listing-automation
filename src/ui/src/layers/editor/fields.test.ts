@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Field, Layer } from "../core/types";
+import type { SavedDocument } from "./savedDocument";
 import { type KeptHistory, LayerEditor } from "./store";
 import { deferred } from "../../test/helpers";
+import { savedDocument } from "../../test/savedDocument";
 import { turns } from "../../test/manualClock";
 
 it("renames a field across free elements, copy values and fields as one undoable edit", async () => {
@@ -24,26 +26,15 @@ it("renames a field across free elements, copy values and fields as one undoable
   };
   let layers: Layer[] = [{ id: "text", type: "text", text: "Hi {listing.field.tagline}" }];
   const editor = new LayerEditor(
-    { layers, version: "1" },
-    {
-      load: async () => ({ layers, version: "1" }),
-      save: async (next) => {
-        layers = next;
-        return { layers, version: "2" };
-      },
-    },
-    {
-      fields: {
-        initial: fields,
-        transport: {
-          load: async () => ({ fields: savedFields, files }),
-          save: async (next, rewritten) => {
-            savedFields = next;
-            files = rewritten;
-          },
+    savedDocument(
+      { layers, fields },
+      {
+        readListing: async () => ({ fields: savedFields, files }),
+        save: async (document) => {
+          ({ layers, fields: savedFields, files } = document);
         },
       },
-    },
+    ),
   );
   savedFields = [
     ...fields.map((field) =>
@@ -77,17 +68,10 @@ it("waits for a rename still reading the other images before it may leave", asyn
   const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
   const saved: Field[][] = [];
   const editor = new LayerEditor(
-    { layers: [], version: "1" },
-    {
-      load: async () => ({ layers: [], version: "1" }),
-      save: async (layers) => ({ layers, version: "2" }),
-    },
-    {
-      fields: {
-        initial: fields,
-        transport: { load: () => read.promise, save: async (next) => void saved.push(next) },
-      },
-    },
+    savedDocument(
+      { fields },
+      { readListing: () => read.promise, save: async (next) => void saved.push(next.fields) },
+    ),
   );
   const renamed = editor.renameField("tagline", "Gift line");
   expect(editor.unsaved).toBe(true);
@@ -106,23 +90,16 @@ it("keeps what is typed, added and removed while a rename is under way", async (
   const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
   const saved: Field[][] = [];
   const editor = new LayerEditor(
-    { layers: [], version: "1" },
-    {
-      load: async () => ({ layers: [], version: "1" }),
-      save: async (layers) => ({ layers, version: "2" }),
-    },
-    {
-      fields: {
-        initial: fields,
-        transport: {
-          load: () => read.promise,
-          save: async (next) => {
-            saved.push(next);
-            if (saved.length === 1) await wrote.promise;
-          },
+    savedDocument(
+      { fields },
+      {
+        readListing: () => read.promise,
+        save: async (next) => {
+          saved.push(next.fields);
+          if (saved.length === 1) await wrote.promise;
         },
       },
-    },
+    ),
   );
   editor.setFieldValue("tagline", "Before");
   const renamed = editor.renameField("tagline", "Gift line");
@@ -163,30 +140,20 @@ describe("an editor opened again on an image left earlier", () => {
     other: Record<string, Layer[]> = {},
   ) {
     const written: Record<string, Layer[]>[] = [];
-    const editor = new LayerEditor(
-      { layers: disk.layers, version: disk.version },
-      {
-        load: async () => disk,
-        save: async (layers) => {
-          disk.layers = layers;
-          disk.version += "+";
-          return { layers, version: disk.version };
-        },
+    const saved: SavedDocument = {
+      ...savedDocument(disk),
+      get version() {
+        return disk.version;
       },
-      {
-        ...(history ? { history } : {}),
-        fields: {
-          initial: disk.fields,
-          transport: {
-            load: async () => ({ fields: disk.fields, files: other }),
-            save: async (fields, files) => {
-              disk.fields = fields;
-              written.push(files);
-            },
-          },
-        },
+      readListing: async () => ({ fields: disk.fields, files: other }),
+      save: async ({ layers, fields, files }) => {
+        if (layers !== disk.layers) disk.version += "+";
+        disk.layers = layers;
+        disk.fields = fields;
+        written.push(files);
       },
-    );
+    };
+    const editor = new LayerEditor(saved, history ? { history } : {});
     return { editor, written };
   }
 

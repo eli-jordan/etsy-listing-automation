@@ -1,12 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { ApiError } from "../../api/client";
-import { getLayers, saveLayers, type LayerFile } from "../../api/layers";
+import { getLayers, type LayerFile } from "../../api/layers";
 import { getListing } from "../../api/listings";
 import type { Field, Layer } from "../../layers/core/types";
 import { LayerEditor } from "../../layers/editor/store";
 import { fakeApi, refusal } from "../../test/api";
 import { listingDetail } from "../../test/listings";
-import { imageFields } from "./imageFields";
+import { ImageDocument } from "./imageDocument";
 
 const field: Field = { name: "tagline", label: "Tagline", kind: "text", value: "Hi" };
 const fields: Field[] = [field];
@@ -57,13 +56,7 @@ function interruptedRename() {
     });
   const onSaved = vi.fn();
   const editor = new LayerEditor(
-    { layers: [layer], version: "v1" },
-    {
-      load: () => getLayers("shirt", "current"),
-      save: (layers, version) => saveLayers("shirt", "current", layers, version),
-      onSaved,
-    },
-    { fields: { initial: fields, transport: imageFields("shirt", "current", fields) } },
+    new ImageDocument("shirt", "current", { layers: [layer], version: "v1" }, fields, onSaved),
   );
   return { editor, server, onSaved };
 }
@@ -117,39 +110,91 @@ it("Use theirs reloads actual partially persisted references, fields and their b
   expect(server.taken.some(({ method }) => method === "PATCH")).toBe(false);
 });
 
-it("saves rewritten image files at their read versions before patching fields", async () => {
+/** The `shirt` listing's `current` image, opened over a server holding it, a second image and
+ * the fields. */
+function opened() {
+  const files: Record<string, LayerFile> = {
+    current: { layers: [layer], version: "v1" },
+    second: { layers: [layer], version: "v1" },
+  };
   const server = fakeApi()
     .on("GET", "/api/listings/{name}", () => detail)
-    .on("GET", "/api/listings/{name}/layers/{entry}", () => ({ layers: [layer], version: "v1" }))
-    .on("PUT", "/api/listings/{name}/layers/{entry}", ({ body }) => ({
-      ...(body as object),
-      version: "v2",
-    }))
+    .on("GET", "/api/listings/{name}/layers/{entry}", ({ params }) => files[params.entry ?? ""])
+    .on("PUT", "/api/listings/{name}/layers/{entry}", ({ params, body }) => {
+      const { layers, version } = body as LayerFile;
+      if (version !== files[params.entry ?? ""]?.version) return refusal(412, "Changed elsewhere");
+      const written = { layers, version: `${version}+` };
+      files[params.entry ?? ""] = written;
+      return written;
+    })
     .on("PATCH", "/api/listings/{name}", ({ body }) => ({ ...detail, ...(body as object) }));
-  const transport = imageFields("shirt", "current", fields);
-  const read = await transport.load();
+  const writes = () =>
+    server.taken
+      .filter(({ method }) => method !== "GET")
+      .map(({ method, path, body }) => ({ method, path, body }));
+  const saved = new ImageDocument("shirt", "current", { layers: [layer], version: "v1" }, fields);
+  return { saved, files, writes };
+}
+const moved = (x: number): Layer => ({ ...layer, x });
+const CURRENT = "/api/listings/shirt/layers/current";
+const SECOND = "/api/listings/shirt/layers/second";
+
+it("saves over the version it read, then over the version that save answered", async () => {
+  const { saved, writes } = opened();
+  await saved.save({ layers: [moved(1)], fields, files: {} });
+  await saved.save({ layers: [moved(1)], fields, files: {} });
+  await saved.save({ layers: [moved(2)], fields, files: {} });
+  expect(saved.version).toBe("v1++");
+  expect(writes()).toEqual([
+    { method: "PUT", path: CURRENT, body: { layers: [moved(1)], version: "v1" } },
+    { method: "PUT", path: CURRENT, body: { layers: [moved(2)], version: "v1+" } },
+  ]);
+});
+
+it("refuses to save over a change made elsewhere until it is accepted", async () => {
+  const { saved, files } = opened();
+  files.current = { layers: [moved(9)], version: "v9" };
+  const mine = { layers: [moved(1)], fields, files: {} };
+  await expect(saved.save(mine)).rejects.toMatchObject({ status: 412 });
+  await expect(saved.save(mine)).rejects.toMatchObject({ status: 412 });
+  await saved.rebase();
+  await saved.save(mine);
+  expect(files.current).toEqual({ layers: [moved(1)], version: "v9+" });
+});
+
+it("saves rewritten image files at their read versions before patching fields", async () => {
+  const { saved, writes } = opened();
+  const read = await saved.readListing();
   expect(Object.keys(read.files)).toEqual(["second"]);
-  await transport.save([{ ...field, name: "gift", label: "Gift" }], {
-    second: [{ ...layer, text: "{listing.field.gift}" }],
+  const rewritten = [{ ...layer, text: "{listing.field.gift}" }];
+  await saved.save({
+    layers: [layer],
+    fields: [{ ...field, name: "gift", label: "Gift" }],
+    files: { second: rewritten },
   });
-  expect(server.taken.slice(-2).map(({ method, body }) => ({ method, body }))).toEqual([
+  expect(writes()).toEqual([
+    { method: "PUT", path: SECOND, body: { layers: rewritten, version: "v1" } },
     {
-      method: "PUT",
-      body: { layers: [{ ...layer, text: "{listing.field.gift}" }], version: "v1" },
+      method: "PATCH",
+      path: "/api/listings/shirt",
+      body: { fields: { gift: { label: "Gift", kind: "text", value: "Hi" } } },
     },
-    { method: "PATCH", body: { fields: { gift: { label: "Gift", kind: "text", value: "Hi" } } } },
   ]);
 });
 
 it("keeps fields unrenamed when a referenced image changed elsewhere", async () => {
-  const server = fakeApi()
-    .on("GET", "/api/listings/{name}", () => detail)
-    .on("GET", "/api/listings/{name}/layers/{entry}", () => ({ layers: [layer], version: "v1" }))
-    .on("PUT", "/api/listings/{name}/layers/{entry}", () => refusal(412, "Changed elsewhere"));
-  const transport = imageFields("shirt", "current", fields);
-  await transport.load();
-  await expect(transport.save([], { second: [{ ...layer, text: "Changed" }] })).rejects.toEqual(
-    new ApiError(412, "Changed elsewhere"),
-  );
-  expect(server.taken.some(({ method }) => method === "PATCH")).toBe(false);
+  const { saved, files, writes } = opened();
+  await saved.readListing();
+  files.second = { layers: [layer], version: "v2" };
+  await expect(
+    saved.save({ layers: [layer], fields: [], files: { second: [moved(1)] } }),
+  ).rejects.toMatchObject({ status: 412 });
+  expect(writes().some(({ method }) => method === "PATCH")).toBe(false);
+});
+
+it("never skips a rewritten image it hasn't read", async () => {
+  const { saved } = opened();
+  await expect(
+    saved.save({ layers: [layer], fields, files: { second: [moved(1)] } }),
+  ).rejects.toThrow("second");
 });

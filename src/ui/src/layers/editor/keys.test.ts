@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import type { Layer } from "../core/types";
+import { savedDocument } from "../../test/savedDocument";
 import { pressKey } from "./keys";
 import { LayerEditor } from "./store";
 
@@ -11,10 +12,7 @@ const input = document.body.appendChild(document.createElement("input"));
 afterEach(() => input.blur());
 
 function open() {
-  const editor = new LayerEditor(
-    { layers, version: "v1" },
-    { save: () => new Promise(() => {}), load: () => new Promise(() => {}) },
-  );
+  const editor = new LayerEditor(savedDocument({ layers }));
   const press = (
     key: string,
     mods: KeyboardEventInit = {},

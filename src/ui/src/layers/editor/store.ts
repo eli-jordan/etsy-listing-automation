@@ -1,5 +1,4 @@
 import { ApiError } from "../../api/client";
-import type { LayerFile } from "../../api/layers";
 import type { SaveStatus } from "../../components/ui/SaveState";
 import { type Clock, WRITTEN, WriteLoop } from "../../hooks/writeLoop";
 import { Listeners } from "../../hooks/listeners";
@@ -19,45 +18,9 @@ import {
   removeVariable,
   reKindVariable,
   resizeComponent,
-  type Identities,
 } from "../core/ops";
 import type { Component, Context, Element, Field, Kind, Layer, Value } from "../core/types";
-
-export interface EditorDocument {
-  /** Bottom first, as the file stores them. */
-  layers: Layer[];
-  fields: Field[];
-  files: Record<string, Layer[]>;
-  component?: Component;
-  /** Which variable each name is, across renames and undo (`ops.followVariables`). */
-  variableKeys?: Record<string, string>;
-}
-interface EditorFile extends LayerFile {
-  component?: Component;
-}
-/** Editing a graphic component's definition; its elements are the layers. */
-export interface ComponentEditing {
-  initial: Component;
-  copies: {
-    /** Carries the values every copy holds to these variables; safe to repeat after a failure. */
-    follow(variables: Identities): Promise<void>;
-    /** The copies already follow these variables. */
-    restart(variables: Identities): void;
-  };
-}
-export interface FieldTransport {
-  load(): Promise<Pick<EditorDocument, "fields" | "files">>;
-  save(fields: Field[], files: Record<string, Layer[]>): Promise<void>;
-}
-
-/** Where an image's layer file is read from and saved to. */
-export interface LayerTransport {
-  /** Refused with a `412` when the file changed since `version`. */
-  save(layers: Layer[], version: string, document?: EditorDocument): Promise<LayerFile>;
-  load(): Promise<EditorFile>;
-  /** The editor now shows what is on disk, by a save or by reading it. */
-  onSaved?: () => void;
-}
+import type { EditorDocument, SavedDocument } from "./savedDocument";
 
 /** An image's undo history, for the editor that next opens the image. */
 export interface KeptHistory {
@@ -73,8 +36,6 @@ export interface Clipboard {
 export interface EditorOptions {
   clock?: Clock;
   newId?: (prefix?: string) => string;
-  fields?: { initial: Field[]; transport: FieldTransport };
-  component?: ComponentEditing;
   history?: KeptHistory;
   /** Shared by the editors layers can be copied between. */
   clipboard?: Clipboard;
@@ -100,25 +61,10 @@ export interface EditorState extends EditorDocument {
 const JOIN_MS = 1000;
 const PENDING: SaveStatus = { kind: "pending", message: "Unsaved changes" };
 const SAVED: SaveStatus = { kind: "saved" };
-const CONFLICT =
-  "This image's layers changed somewhere else since the editor opened them. Your edits are kept here.";
-const FIELD_CONFLICT =
+const IMAGE_CONFLICT =
   "The image or listing changed somewhere else. Your pending edits are kept here. Earlier file saves may already be on disk.";
 const COMPONENT_CONFLICT = "This component changed somewhere else. Your edits are kept here.";
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const ownKeys = (component: Component): Record<string, string> =>
-  Object.fromEntries(component.variables.map((v) => [v.name, v.name]));
-const startOf = (component: Component) => ({ component, variableKeys: ownKeys(component) });
-export const identitiesOf = ({
-  component,
-  variableKeys = {},
-}: Partial<EditorDocument>): Identities =>
-  Object.fromEntries(
-    (component?.variables ?? []).map((v) => [
-      v.name,
-      { key: variableKeys[v.name] ?? v.name, kind: v.kind },
-    ]),
-  );
 /** `fresh` with the edits that turned `base` into `mine`. */
 function withFieldEdits(fresh: Field[], base: Field[], mine: Field[]): Field[] {
   const before = new Map(base.map((field) => [field.name, field]));
@@ -156,7 +102,7 @@ const unnamed = (prefix: string, kind: Kind, taken: { name: string }[] = []) => 
 const without = <T extends object>(object: T, key: string): T =>
   Object.fromEntries(Object.entries(object).filter(([k]) => k !== key)) as T;
 
-/** One image's edits and history; version-checked saves keep local edits after a stale refusal. */
+/** One document's selection, edits and history, and when it saves. */
 export class LayerEditor {
   private state: EditorState;
   private past: EditorDocument[] = [];
@@ -164,41 +110,26 @@ export class LayerEditor {
   private readonly clipboard: Clipboard;
   /** The field the last edit typed into: an edit to it soon after joins the same undo step. */
   private merging: { key: string; at: number } | null = null;
-  private version: string;
   private conflicted = false;
   private renaming: Promise<void> | null = null;
   private leaving: Promise<boolean> | null = null;
   private readonly listeners = new Listeners();
   private readonly loop: WriteLoop<EditorDocument>;
-  private savedLayers: Layer[];
+  /** The listing's fields as this document last saved or loaded them. */
   private savedFields: Field[];
-  private savedComponent: Component | undefined;
-  private savedVariables: Identities;
   private readonly newId: (prefix?: string) => string;
-  private readonly fieldEditing: EditorOptions["fields"];
-  private readonly componentEditing: EditorOptions["component"];
 
   constructor(
-    file: LayerFile,
-    private readonly transport: LayerTransport,
-    { clock, newId = uid, fields, component, history, clipboard }: EditorOptions = {},
+    private readonly saved: SavedDocument,
+    { clock, newId = uid, history, clipboard }: EditorOptions = {},
   ) {
     this.clipboard = clipboard ?? { layers: [] };
-    if (history?.version === file.version)
-      ({ past: this.past, future: this.future } = carried(history, fields?.initial ?? []));
+    if (history?.version === saved.version)
+      ({ past: this.past, future: this.future } = carried(history, saved.opened.fields));
     this.newId = newId;
-    this.fieldEditing = fields;
-    this.componentEditing = component;
-    this.version = file.version;
-    this.savedLayers = file.layers;
-    this.savedFields = fields?.initial ?? [];
-    this.savedComponent = component?.initial;
-    this.savedVariables = component ? identitiesOf({ component: component.initial }) : {};
+    this.savedFields = saved.opened.fields;
     this.state = {
-      layers: file.layers,
-      fields: fields?.initial ?? [],
-      files: {},
-      ...(component ? startOf(component.initial) : {}),
+      ...saved.opened,
       selection: [],
       tool: "select",
       shape: "rect",
@@ -227,7 +158,7 @@ export class LayerEditor {
   };
 
   setTool = (tool: Tool) => {
-    if (this.componentEditing && tool === "component") return;
+    if (this.state.component && tool === "component") return;
     this.show({
       tool,
       shapeMenu: tool === "shape",
@@ -321,11 +252,11 @@ export class LayerEditor {
   };
 
   private async renameEverywhere(name: string, label: string) {
-    if (!this.fieldEditing || !label.trim()) return;
+    if (!label.trim()) return;
     const settled = await this.flush();
     if (!settled.written) throw new Error(settled.message);
     const base = this.savedFields;
-    const read = await this.fieldEditing.transport.load();
+    const read = await this.saved.readListing();
     const fresh = { ...read, fields: withFieldEdits(read.fields, base, this.state.fields) };
     this.show(fresh);
     const result = renameField(
@@ -450,7 +381,7 @@ export class LayerEditor {
   get history(): KeptHistory | null {
     if (this.unsaved) return null;
     return {
-      version: this.version,
+      version: this.saved.version,
       document: this.document(),
       past: this.past,
       future: this.future,
@@ -481,55 +412,42 @@ export class LayerEditor {
     return false;
   }
 
-  /** After a conflict: my layers, saved over the file's new version. */
+  /** After a conflict: my document, saved over what is on disk. */
   keepMine = () =>
-    this.reload(async (fresh) => {
-      if (this.fieldEditing) await this.fieldEditing.transport.load();
-      this.version = fresh.version;
-      this.savedLayers = fresh.layers;
-      this.savedComponent = fresh.component;
+    this.settle(async () => {
+      await this.saved.rebase();
       this.conflicted = false;
       this.loop.edit(this.document());
       await this.loop.flush();
     });
 
-  /** After a conflict: the file as it is now, with a new history. */
-  takeTheirs = () => this.reload((fresh) => this.adopt(fresh));
+  /** After a conflict: the document as it is on disk, with a new history. */
+  takeTheirs = () => this.settle(async () => this.adopt(await this.saved.reload()));
 
-  /** Settles a conflict from the saved version. When that can't be read, the conflict and the
-   * edits stay, and the notice says why. */
-  private async reload(settle: (fresh: EditorFile) => Promise<void>) {
+  /** When the saved version can't be read, the conflict and the edits stay, and the notice says
+   * why. */
+  private async settle(choice: () => Promise<void>) {
     try {
-      await settle(await this.transport.load());
+      await choice();
     } catch (error) {
       const message = `${this.conflictMessage()}\nCouldn't load the saved version: ${errorMessage(error)}`;
       this.show({ status: { kind: "conflict", message } });
     }
   }
 
-  private async adopt(fresh: EditorFile) {
-    await this.componentEditing?.copies.follow(this.savedVariables);
-    const listing = await this.fieldEditing?.transport.load();
-    this.savedFields = listing?.fields ?? [];
+  private adopt(theirs: EditorDocument) {
     this.loop.discard();
     this.conflicted = false;
-    this.version = fresh.version;
-    this.savedLayers = fresh.layers;
-    this.savedComponent = fresh.component;
-    this.savedVariables = identitiesOf(fresh);
-    this.componentEditing?.copies.restart(this.savedVariables);
+    this.savedFields = theirs.fields;
     this.past = [];
     this.future = [];
-    const kept = new Set(fresh.layers.map((l) => l.id));
+    const kept = new Set(theirs.layers.map((l) => l.id));
     this.show({
-      layers: fresh.layers,
-      ...(fresh.component ? startOf(fresh.component) : {}),
-      ...listing,
+      ...theirs,
       selection: this.state.selection.filter((id) => kept.has(id)),
-      status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
+      status: theirs.component ? SAVED : { kind: "saved", note: "Loaded saved files" },
       told: false,
     });
-    this.transport.onSaved?.();
   }
 
   private selected(): Layer[] {
@@ -538,13 +456,8 @@ export class LayerEditor {
   }
 
   private document(): EditorDocument {
-    const { layers, fields, files, component, variableKeys } = this.state;
-    return {
-      layers,
-      fields,
-      files,
-      ...(component && variableKeys ? { component, variableKeys } : {}),
-    };
+    const { layers, fields, files, component, variableKeys = {} } = this.state;
+    return { layers, fields, files, ...(component ? { component, variableKeys } : {}) };
   }
 
   private changeEach(change: (layer: Layer) => Layer, merge?: string) {
@@ -577,7 +490,7 @@ export class LayerEditor {
     merge?: string,
     patch: Partial<EditorDocument> = {},
   ) {
-    const accepted = this.componentEditing
+    const accepted = this.state.component
       ? layers.filter((l): l is Element => l.type !== "component")
       : layers;
     const next = { ...this.document(), layers: accepted, ...patch };
@@ -614,22 +527,9 @@ export class LayerEditor {
   }
 
   private async send(document: EditorDocument) {
-    const { layers, fields, files, component } = document;
-    const variables = identitiesOf(document);
     this.show({ status: { kind: "saving" } });
-    // An earlier save may have stored the component and then failed on a copy.
-    await this.componentEditing?.copies.follow(this.savedVariables);
-    if (!same(layers, this.savedLayers) || !same(component, this.savedComponent)) {
-      const saved = await this.transport.save(layers, this.version, document);
-      this.version = saved.version;
-      this.savedLayers = layers;
-      this.savedComponent = component;
-      this.savedVariables = variables;
-    }
-    await this.componentEditing?.copies.follow(variables);
-    await this.fieldEditing?.transport.save(fields, files);
-    this.savedFields = fields;
-    this.transport.onSaved?.();
+    await this.saved.save(document);
+    this.savedFields = document.fields;
     const settled = this.loop.held === null && !this.loop.armed;
     this.show({ status: settled ? SAVED : PENDING, told: false });
     return WRITTEN;
@@ -650,8 +550,7 @@ export class LayerEditor {
   }
 
   private conflictMessage(): string {
-    if (this.componentEditing) return COMPONENT_CONFLICT;
-    return this.fieldEditing ? FIELD_CONFLICT : CONFLICT;
+    return this.state.component ? COMPONENT_CONFLICT : IMAGE_CONFLICT;
   }
 
   private steps() {
