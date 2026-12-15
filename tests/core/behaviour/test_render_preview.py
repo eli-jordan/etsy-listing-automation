@@ -23,7 +23,6 @@ from etsy_listings.core.engine.stages import STAGES
 from etsy_listings.core.engine.stages.render import (
     PREVIEW_WORKERS,
     RenderStage,
-    preview_path,
 )
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -56,7 +55,7 @@ def ctx(workspace_root: Path) -> RunContext:
 
 
 def _preview_path(ctx, desired, work) -> Path:
-    return preview_path(ctx.workspace, desired, work)
+    return work.preview_path(ctx.workspace, desired.listing)
 
 
 def test_preview_renders_every_scene_on_a_first_plan(ctx: RunContext) -> None:

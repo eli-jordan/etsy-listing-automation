@@ -21,19 +21,30 @@ from etsy_listings.core.workspace.workspace import (
 from tests.support.refusals import refuse_reads
 
 
-def test_prune_previews_keeps_current_scenes_and_removes_stale_templates(
+def test_prune_previews_keeps_current_images_and_removes_folders_that_keep_none(
     ws: Workspace,
 ) -> None:
     current = ws.preview_file("take-a-hike", "flat-lay-01", "moss", "current")
     stale = ws.preview_file("take-a-hike", "flat-lay-01", "moss", "stale")
     removed = ws.preview_file("take-a-hike", "removed", None, "old")
-    for path in (current, stale, removed):
+    layered = ws.layer_preview_file("take-a-hike", "moss", "current")
+    stale_layered = ws.layer_preview_file("take-a-hike", "moss", "stale")
+    for path in (current, stale, removed, layered, stale_layered):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"preview")
-    ws.prune_previews("take-a-hike", {"flat-lay-01": {current.name}})
+
+    ws.prune_previews("take-a-hike", {current, layered})
+
     assert current.read_bytes() == b"preview"
+    assert layered.read_bytes() == b"preview"
     assert not stale.exists()
+    assert not stale_layered.exists()
     assert not removed.parent.exists()
+
+    ws.prune_previews("take-a-hike", {current})
+
+    assert current.is_file()
+    assert not layered.exists()
 
 
 def test_discover_finds_root_from_nested_cwd(

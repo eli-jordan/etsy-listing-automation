@@ -8,7 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.engine.stages.render import RenderStage, scene_hash
+from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.server.api.app import create_app
 
@@ -29,7 +29,7 @@ def test_a_prepared_template_previews_the_scene_the_render_stage_writes(
 
     assert response.status_code == 200, response.text
     assert response.headers["content-type"] == "image/png"
-    assert response.headers["X-Render-Identity"] == scene_hash(desired, desired.works[0])
+    assert response.headers["X-Render-Identity"] == desired.works[0].current_hash
 
 
 def test_an_unprepared_template_refuses_with_the_preparation_message(
@@ -71,7 +71,7 @@ def test_a_saved_position_previews_its_fit_as_the_render_stage_renders_it(
     assert len(workspace.position_fits()) == 1
     desired = RenderStage().desired(a_context(workspace_root), FIXTURE_LISTING, None)
     identity = response.headers["X-Render-Identity"]
-    assert identity == scene_hash(desired, desired.works[0])
+    assert identity == desired.works[0].current_hash
     assert identity != unpositioned.headers["X-Render-Identity"]
     again = TestClient(create_app(workspace)).get(URL, params={"template": "shirt"})
     assert again.content == response.content

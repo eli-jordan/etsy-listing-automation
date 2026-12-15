@@ -13,7 +13,7 @@ hashes over hand-built inputs instead.
 """
 
 from etsy_listings.core.engine import Event
-from etsy_listings.core.engine.stages.render import RenderStage, scene_hash
+from etsy_listings.core.engine.stages.render import RenderStage
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 
 from tests.support.builders import FIXTURE_LISTING, a_context
@@ -64,7 +64,7 @@ def test_marigold_recipe_scene_hash_and_input_hash_are_unchanged(workspace_root)
         },
         "layers": [{"placement_id": None, "design_hash": DESIGN_HASH, "colour": None}],
     }
-    assert scene_hash(desired, work) == (
+    assert work.current_hash == (
         "sha256:732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419"
     )
     assert stage.review_hash(desired) == (

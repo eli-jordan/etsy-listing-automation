@@ -9,7 +9,7 @@ import hashlib
 import json
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Literal, NamedTuple
@@ -867,11 +867,6 @@ class Workspace:
         filename = f"{_segment(entry_id)}-{_segment(layers_hash)}.png"
         return self.layer_previews_dir(listing) / filename
 
-    def prune_layer_previews(self, listing: str, keep: set[str]) -> None:
-        for file in _listed(self.layer_previews_dir(listing), "*.png"):
-            if file.name not in keep:
-                file.unlink(missing_ok=True)
-
     def layer_issues_file(self, key: str) -> Path:
         return self.cache(*layout.LAYER_ISSUES_DIR.split("/"), f"{_segment(key)}.json")
 
@@ -907,10 +902,15 @@ class Workspace:
     def relative_path(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
-    def prune_previews(self, listing: str, valid: dict[str, set[str]]) -> None:
-        for directory in _listed(self.preview_dir(listing)):
-            if directory.is_dir():
-                _prune_template_previews(directory, valid.get(directory.name))
+    def prune_previews(self, listing: str, keep: Collection[Path]) -> None:
+        """Removes the listing's previews, with and without layers, that aren't in ``keep``, and
+        each folder that keeps none."""
+        kept = {file.parent for file in keep}
+        for directory in (*_listed(self.preview_dir(listing)), self.layer_previews_dir(listing)):
+            if directory in kept:
+                _prune_files(directory, keep)
+            elif directory.is_dir():
+                remove_tree(directory)
 
     def preview_file(
         self, listing: str, template: str, colour: str | None, scene_hash: str
@@ -955,10 +955,7 @@ class Workspace:
         return load_exceptions(self.exceptions_file())
 
 
-def _prune_template_previews(directory: Path, keep: set[str] | None) -> None:
-    if keep is None:
-        remove_tree(directory)
-        return
-    for file in directory.glob("*.png"):
-        if file.name not in keep:
-            file.unlink()
+def _prune_files(directory: Path, keep: Collection[Path]) -> None:
+    for file in _listed(directory, "*.png"):
+        if file not in keep:
+            file.unlink(missing_ok=True)

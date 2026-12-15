@@ -16,7 +16,7 @@ from etsy_listings.core.engine import (
     execute,
     plan_listings,
 )
-from etsy_listings.core.engine.stages.render import PreparedRender, RenderStage, scene_hash
+from etsy_listings.core.engine.stages.render import PreparedRender, RenderStage
 from etsy_listings.core.preparation import scenes
 from etsy_listings.core.preparation.artifacts import Artifacts, Provenance, PublishOptions
 from etsy_listings.core.render import (
@@ -96,7 +96,7 @@ def test_matching_preview_promotes_exact_bytes_without_composition(workspace_roo
         size="full",
         images=DISK_IMAGES,
     )
-    assert authoring.render_identity == scene_hash(desired, work)
+    assert authoring.render_identity == work.current_hash
     STAGE.preview(ctx, desired, None)
     target = workspace.preview_file(
         FIXTURE_LISTING, "shirt", None, authoring.render_identity.removeprefix("sha256:")
@@ -194,7 +194,7 @@ def test_multiple_placements_resolve_actual_artwork_and_preserve_paint_order(wor
         size="full",
         images=DISK_IMAGES,
     )
-    assert scene_hash(desired, work) != authoring.render_identity
+    assert work.current_hash != authoring.render_identity
     first = execute(ctx, build_plan(ctx, FIXTURE_LISTING, a_lock(), (STAGE,)), a_lock())
     expected = render_marigold_scene(
         load_template_base(work.base_image),
@@ -258,7 +258,7 @@ def test_numerical_map_content_and_appearance_change_render_identity(workspace_r
     maps.visibility[:, :32] = 0
     artifacts.publish("shirt", inputs, {None: maps}, current_inputs=lambda: inputs)
     changed = STAGE.desired(ctx, FIXTURE_LISTING, None)
-    assert scene_hash(original, original.works[0]) != scene_hash(changed, changed.works[0])
+    assert original.works[0].current_hash != changed.works[0].current_hash
     assert build_plan(ctx, FIXTURE_LISTING, lock, (STAGE,)).plan.stage_plans[0].will_run
     config = template_state(workspace, "shirt").require()
     appearance = config.renderer.config.appearance.model_copy(update={"lighting_strength": 0.0})
@@ -269,7 +269,7 @@ def test_numerical_map_content_and_appearance_change_render_identity(workspace_r
         "shirt", config.model_copy(update={"renderer": renderer})
     )
     painted = STAGE.desired(ctx, FIXTURE_LISTING, None)
-    assert scene_hash(changed, changed.works[0]) != scene_hash(painted, painted.works[0])
+    assert changed.works[0].current_hash != painted.works[0].current_hash
 
 
 def test_semantic_scene_identity_ignores_yaml_formatting_and_design_metadata(workspace_root):

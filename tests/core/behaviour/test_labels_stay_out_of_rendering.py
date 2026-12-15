@@ -18,7 +18,7 @@ from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages import STAGES
-from etsy_listings.core.engine.stages.render import RenderDesired, RenderStage, scene_hash
+from etsy_listings.core.engine.stages.render import RenderDesired, RenderStage
 from etsy_listings.core.preparation.artifacts import Artifacts
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.workspace import Workspace
@@ -65,8 +65,8 @@ def hashes(root: Path) -> Hashes:
     review = RenderStage().review_hash(current)
     assert review is not None
     return Hashes(
-        dict(current.template_hash),
-        {work.key: scene_hash(current, work) for work in current.works},
+        {work.template: work.template_hash for work in current.works},
+        {work.key: work.current_hash for work in current.works},
         review,
     )
 
@@ -93,9 +93,7 @@ def test_a_template_with_no_labels_hashes_as_its_raw_bytes(workspace_root: Path)
     workspace = Workspace.discover(root_override=workspace_root)
     raw = workspace.template_config_file(PHOTO_WARP).read_bytes()
 
-    assert desired(workspace_root).template_hash[PHOTO_WARP] == (
-        f"sha256:{hashlib.sha256(raw).hexdigest()}"
-    )
+    assert template_hash(workspace_root) == (f"sha256:{hashlib.sha256(raw).hexdigest()}")
 
 
 def test_label_edits_leave_the_render_hashes_alone(scene: tuple[Workspace, str]) -> None:
@@ -181,7 +179,7 @@ def config_file(root: Path) -> Path:
 
 
 def template_hash(root: Path) -> str:
-    return desired(root).template_hash[PHOTO_WARP]
+    return hashes(root).template[PHOTO_WARP]
 
 
 def test_a_real_edit_to_a_labelled_template_still_moves_the_hash(workspace_root: Path) -> None:
