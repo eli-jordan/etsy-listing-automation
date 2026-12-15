@@ -885,3 +885,31 @@ def test_a_setting_that_follows_a_reference_has_no_handle(page, workspace_root: 
 
     layers.get_by_role("button", name="Rectangle").first.click()
     eventually(page, lambda: _handles(page) == {"rotater"}, "only the rectangle's rotate handle")
+
+
+def test_undo_and_copied_layers_survive_switching_image(page, workspace_root: Path) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    _drag(page, _screen(dialog, 240, 150), _screen(dialog, 300, 200))
+    page.keyboard.press("Control+c")
+    strip = dialog.get_by_role("navigation", name="Images")
+    strip.get_by_role("button", name="flat-lay-01 · black").click()
+    page.wait_for_url("**/images/flat-lay-01-black")
+    _editor(page)
+    assert dialog.get_by_role("button", name="Undo").is_disabled()
+    page.keyboard.press("Control+v")
+    eventually(
+        page,
+        lambda: [x["text"] for x in saved_layers(workspace_root, "flat-lay-01-black")] == ["Hello"],
+        "the text pasted on the other image",
+    )
+
+    strip.get_by_role("button", name=LABEL).click()
+    page.wait_for_url(f"**/images/{ENTRY}")
+    _editor(page)
+    moved = _by_id(workspace_root, "el_text") or {}
+    assert moved["x"] != TEXT["x"]
+    page.keyboard.press("Control+z")
+
+    eventually(page, lambda: _by_id(workspace_root, "el_text") == TEXT, "the move undone")
+    assert len(saved_layers(workspace_root, "flat-lay-01-black")) == 1

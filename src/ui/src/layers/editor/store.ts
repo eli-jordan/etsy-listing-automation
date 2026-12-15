@@ -59,11 +59,25 @@ export interface LayerTransport {
   onSaved?: () => void;
 }
 
+export /** An image's undo history, for the editor that next opens the image. */
+interface KeptHistory {
+  version: string;
+  document: EditorDocument;
+  past: EditorDocument[];
+  future: EditorDocument[];
+}
+export interface Clipboard {
+  layers: Layer[];
+}
+
 export interface EditorOptions {
   clock?: Clock;
   newId?: (prefix?: string) => string;
   fields?: { initial: Field[]; transport: FieldTransport };
   component?: ComponentEditing;
+  history?: KeptHistory;
+  /** Shared by the editors layers can be copied between. */
+  clipboard?: Clipboard;
 }
 
 /** The dock's tools (interactions.md, *Canvas*): V, T, I, S, R, L. */
@@ -117,8 +131,21 @@ function withFieldEdits(fresh: Field[], base: Field[], mine: Field[]): Field[] {
     ...fresh
       .filter(({ name }) => kept.has(name) || !before.has(name))
       .map((field) => edited.get(field.name) ?? field),
-    ...mine.filter(({ name }) => edited.has(name) && !known.has(name)),
+    ...mine.filter(({ name }) => edited.has(name) && !known.has(name) && !before.has(name)),
   ];
+}
+/** What can still be undone once other images were edited: nothing up to the last rename, which
+ * rewrote their layers too, and over the listing's fields as they are now. */
+function carried({ document, past, future }: KeptHistory, fields: Field[]) {
+  const since = (documents: EditorDocument[]) =>
+    documents
+      .slice(documents.map(({ files }) => files !== document.files).lastIndexOf(true) + 1)
+      .map((earlier) => ({
+        ...earlier,
+        files: {},
+        fields: withFieldEdits(fields, document.fields, earlier.fields),
+      }));
+  return { past: since(past), future: since(future) };
 }
 /** The first free `<prefix>_<n>`, with the label a new value of this kind starts with. */
 const unnamed = (prefix: string, kind: Kind, taken: { name: string }[] = []) => {
@@ -134,7 +161,7 @@ export class LayerEditor {
   private state: EditorState;
   private past: EditorDocument[] = [];
   private future: EditorDocument[] = [];
-  private clipboard: Layer[] = [];
+  private readonly clipboard: Clipboard;
   /** The field the last edit typed into: an edit to it soon after joins the same undo step. */
   private merging: { key: string; at: number } | null = null;
   private version: string;
@@ -154,8 +181,11 @@ export class LayerEditor {
   constructor(
     file: LayerFile,
     private readonly transport: LayerTransport,
-    { clock, newId = uid, fields, component }: EditorOptions = {},
+    { clock, newId = uid, fields, component, history, clipboard }: EditorOptions = {},
   ) {
+    this.clipboard = clipboard ?? { layers: [] };
+    if (history?.version === file.version)
+      ({ past: this.past, future: this.future } = carried(history, fields?.initial ?? []));
     this.newId = newId;
     this.fieldEditing = fields;
     this.componentEditing = component;
@@ -176,7 +206,7 @@ export class LayerEditor {
       editing: null,
       status: SAVED,
       told: false,
-      ...this.history(),
+      ...this.steps(),
     };
     this.loop = new WriteLoop<EditorDocument>({
       send: (document) => this.send(document),
@@ -369,13 +399,13 @@ export class LayerEditor {
   remove = () => this.removeLayers(this.state.selection);
 
   copy = () => {
-    this.clipboard = this.selected();
+    this.clipboard.layers = this.selected();
   };
 
   paste = () => {
-    if (this.clipboard.length === 0) return;
-    const copies = paste(this.clipboard, this.newId);
-    this.clipboard = copies;
+    if (this.clipboard.layers.length === 0) return;
+    const copies = paste(this.clipboard.layers, this.newId);
+    this.clipboard.layers = copies;
     this.commit(
       [...this.state.layers, ...copies],
       copies.map((c) => c.id),
@@ -414,6 +444,17 @@ export class LayerEditor {
   /** Whether an edit would be lost if the editor went now. */
   get unsaved(): boolean {
     return this.renaming !== null || this.state.status.kind !== "saved";
+  }
+
+  /** The history to open this image with again, or none when its last edits weren't saved. */
+  get history(): KeptHistory | null {
+    if (this.unsaved) return null;
+    return {
+      version: this.version,
+      document: this.document(),
+      past: this.past,
+      future: this.future,
+    };
   }
 
   /** Saves, then answers whether the editor may go. Edits that can't be saved hold it once, so
@@ -613,12 +654,12 @@ export class LayerEditor {
     return this.fieldEditing ? FIELD_CONFLICT : CONFLICT;
   }
 
-  private history() {
+  private steps() {
     return { canUndo: this.past.length > 0, canRedo: this.future.length > 0 };
   }
 
   private show(next: Partial<EditorState>) {
-    this.state = { ...this.state, ...next, ...this.history() };
+    this.state = { ...this.state, ...next, ...this.steps() };
     this.listeners.notify();
   }
 }

@@ -12,6 +12,7 @@ import type { ListingDetail } from "../../types";
 import { useEntryLayers } from "./entryLayers";
 import {
   type EditedImage,
+  type KeptEdits,
   isMockup,
   layeredPicture,
   type LoadedLayers,
@@ -41,6 +42,7 @@ export function ImageEditorDialog(props: Props) {
   const { detail, entryId, onClose } = props;
   const entry = useMockup(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
+  const [kept] = useState<KeptEdits>(() => ({ clipboard: { layers: [] }, histories: new Map() }));
   if (entry === undefined) return null;
 
   return (
@@ -52,7 +54,7 @@ export function ImageEditorDialog(props: Props) {
       editor={editor}
       onClose={onClose}
     >
-      <EditorArea key={entry.id} {...props} entry={entry} onEditor={setEditor} />
+      <EditorArea key={entry.id} {...props} entry={entry} onEditor={setEditor} kept={kept} />
       <ImageStrip detail={detail} current={entry.id} onSwitch={props.onSwitch} />
       {props.galleryConflict && <OverCanvas>{props.galleryConflict}</OverCanvas>}
     </EditorDialog>
@@ -104,17 +106,17 @@ function ImageStrip({
 }
 
 /** The canvas for one image, once its layer file, context and the components have loaded. */
-function EditorArea(image: EditedImage) {
+function EditorArea(image: EditedImage & { kept: KeptEdits }) {
   const { failure, loaded } = useImageLayers(image.detail, image.entry.id);
   if (failure) return <p className="app__status p-6">{failure}</p>;
   return loaded && <LoadedEditor {...image} {...loaded} />;
 }
 
-function LoadedEditor(image: EditedImage & LoadedLayers) {
+function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
   const { detail, entry, context, components } = image;
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { editor, state } = useImageEditor(image, params.get("selected"));
+  const { editor, state } = useImageEditor(image, params.get("selected"), image.kept);
   // The scene and the context follow what the saved listing prints (its sample).
   const saved = (detail.modified_at ?? "").replace(/\D/g, "");
   const background = listingScenePreviewUrl(

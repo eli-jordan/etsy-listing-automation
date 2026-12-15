@@ -14,8 +14,8 @@ from tests.support.workspace_files import read_workspace_yaml
 ENTRY, LABEL = "flat-lay-01-ivory", "flat-lay-01 · ivory"
 
 
-def layer_file(root: Path) -> Path:
-    return root / "listings" / FIXTURE_LISTING / "layers" / f"{ENTRY}.yaml"
+def layer_file(root: Path, entry: str = ENTRY) -> Path:
+    return root / "listings" / FIXTURE_LISTING / "layers" / f"{entry}.yaml"
 
 
 def write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
@@ -24,8 +24,8 @@ def write_layers(root: Path, layers: list[dict[str, Any]]) -> None:
     path.write_bytes(yaml.safe_dump({"layers": layers}, sort_keys=False).encode())
 
 
-def saved_layers(root: Path) -> list[dict[str, Any]]:
-    path = layer_file(root)
+def saved_layers(root: Path, entry: str = ENTRY) -> list[dict[str, Any]]:
+    path = layer_file(root, entry)
     return read_workspace_yaml(path)["layers"] if path.is_file() else []
 
 

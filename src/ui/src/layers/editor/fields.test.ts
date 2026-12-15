@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Field, Layer } from "../core/types";
-import { LayerEditor } from "./store";
+import { type KeptHistory, LayerEditor } from "./store";
 import { deferred } from "../../test/helpers";
 import { turns } from "../../test/manualClock";
 
@@ -145,4 +145,104 @@ it("keeps what is typed, added and removed while a rename is under way", async (
     ["elsewhere", "Changed"],
     ["field_1", 0],
   ]);
+});
+
+describe("an editor opened again on an image left earlier", () => {
+  const named = (name: string, value: string): Field => ({
+    name,
+    label: name,
+    kind: "text",
+    value,
+  });
+  const layer = (x: number): Layer => ({ id: "text", type: "text", text: "Hi", x, y: 0 });
+
+  /** An editor on a disk of one image and the listing's fields, kept like the dialog keeps them. */
+  function opened(
+    disk: { layers: Layer[]; version: string; fields: Field[] },
+    history?: KeptHistory,
+    other: Record<string, Layer[]> = {},
+  ) {
+    const written: Record<string, Layer[]>[] = [];
+    const editor = new LayerEditor(
+      { layers: disk.layers, version: disk.version },
+      {
+        load: async () => disk,
+        save: async (layers) => {
+          disk.layers = layers;
+          disk.version += "+";
+          return { layers, version: disk.version };
+        },
+      },
+      {
+        ...(history ? { history } : {}),
+        fields: {
+          initial: disk.fields,
+          transport: {
+            load: async () => ({ fields: disk.fields, files: other }),
+            save: async (fields, files) => {
+              disk.fields = fields;
+              written.push(files);
+            },
+          },
+        },
+      },
+    );
+    return { editor, written };
+  }
+
+  it("undoes that image's edits, and leaves fields changed since alone", async () => {
+    const disk = {
+      layers: [layer(0)],
+      version: "1",
+      fields: [named("mine", "before"), named("theirs", "before")],
+    };
+    const first = opened(disk).editor;
+    first.setFieldValue("mine", "edited here");
+    first.change({ text: { x: 50 } });
+    await first.flush();
+    disk.fields = [named("mine", "edited here"), named("theirs", "edited on another image")];
+
+    const { editor } = opened(disk, first.history ?? undefined);
+    editor.undo();
+    expect(editor.snapshot().layers).toEqual([layer(0)]);
+    expect(editor.snapshot().fields).toEqual(disk.fields);
+    editor.undo();
+    expect(editor.snapshot().fields).toEqual([
+      named("mine", "before"),
+      named("theirs", "edited on another image"),
+    ]);
+    expect(editor.snapshot().canUndo).toBe(false);
+    editor.redo();
+    editor.redo();
+    expect(editor.snapshot().layers).toEqual([layer(50)]);
+    expect(editor.snapshot().fields[0]?.value).toBe("edited here");
+    await editor.flush();
+    expect(disk.fields[1]?.value).toBe("edited on another image");
+  });
+
+  it("never undoes a rename, which would put other images' old layers back", async () => {
+    const disk = { layers: [layer(0)], version: "1", fields: [named("tagline", "Hi")] };
+    const first = opened(disk, undefined, { other: [layer(7)] }).editor;
+    first.change({ text: { x: 10 } });
+    await first.renameField("tagline", "Gift line");
+    first.change({ text: { x: 20 } });
+    await first.flush();
+
+    const { editor, written } = opened(disk, first.history ?? undefined);
+    editor.undo();
+    expect(editor.snapshot().layers).toEqual([layer(10)]);
+    expect(editor.snapshot().canUndo).toBe(false);
+    await editor.flush();
+    expect(written).toEqual([{}]);
+  });
+
+  it("starts anew when the image's layers changed meanwhile, or its last edits weren't saved", () => {
+    const disk = { layers: [layer(0)], version: "1", fields: [] };
+    const first = opened(disk).editor;
+    first.change({ text: { x: 10 } });
+    expect(first.history).toBeNull();
+
+    const kept = { version: "0", document: first.snapshot(), past: [first.snapshot()], future: [] };
+    expect(opened(disk, kept).editor.snapshot().canUndo).toBe(false);
+  });
 });

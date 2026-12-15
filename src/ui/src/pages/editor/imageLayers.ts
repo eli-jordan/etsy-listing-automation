@@ -8,7 +8,12 @@ import {
   saveLayers,
 } from "../../api/layers";
 import { graphicComponentsQuery } from "../../api/queries";
-import { LayerEditor, type LayerTransport } from "../../layers/editor/store";
+import {
+  type Clipboard,
+  type KeptHistory,
+  LayerEditor,
+  type LayerTransport,
+} from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
 import { pictureFor } from "../../media";
 import { queryClient, useData } from "../../shell/query";
@@ -92,29 +97,47 @@ export interface EditedImage {
   onEditor: (editor: LayerEditor | null) => void;
 }
 
+/** What outlives each image's editor while the dialog is open: the copied layers, and the undo
+ * histories by entry id. */
+export interface KeptEdits {
+  clipboard: Clipboard;
+  histories: Map<string, KeptHistory | null>;
+}
+
 /** The image's editor with its state, opened once and shown to `onEditor` while it is mounted. */
-export function useImageEditor(image: EditedImage & LoadedLayers, selected?: string | null) {
+export function useImageEditor(
+  image: EditedImage & LoadedLayers,
+  selected?: string | null,
+  kept?: KeptEdits,
+) {
   const { file, onEditor } = image;
+  const { id } = image.entry;
   const [editor] = useState(() => {
-    const opened = openImageLayers(image);
+    const opened = openImageLayers(image, kept);
     opened.select(file.layers.map((layer) => layer.id).filter((id) => id === selected));
     return opened;
   });
   useEffect(() => {
     onEditor(editor);
-    return () => onEditor(null);
-  }, [editor, onEditor]);
+    return () => {
+      onEditor(null);
+      kept?.histories.set(id, editor.history);
+    };
+  }, [editor, onEditor, kept, id]);
   return { editor, state: useSyncExternalStore(editor.subscribe, editor.snapshot) };
 }
 
 /** The editor over one image's layers and the listing's fields, saving both to the server. */
-function openImageLayers({
-  detail: { name: listing },
-  entry: { id: entry },
-  file,
-  context,
-  onSaved,
-}: EditedImage & LoadedLayers): LayerEditor {
+function openImageLayers(
+  {
+    detail: { name: listing },
+    entry: { id: entry },
+    file,
+    context,
+    onSaved,
+  }: EditedImage & LoadedLayers,
+  kept?: KeptEdits,
+): LayerEditor {
   const transport: LayerTransport = {
     save: async (layers, version) => {
       const saved = await saveLayers(listing, entry, layers, version);
@@ -129,7 +152,10 @@ function openImageLayers({
     onSaved,
   };
   const fields = context.context.fields ?? [];
+  const history = kept?.histories.get(entry);
   return new LayerEditor(file, transport, {
+    ...(kept ? { clipboard: kept.clipboard } : {}),
+    ...(history ? { history } : {}),
     fields: { initial: fields, transport: imageFields(listing, entry, fields) },
   });
 }

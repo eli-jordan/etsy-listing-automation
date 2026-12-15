@@ -205,6 +205,20 @@ describe("the side panel's and the add tools' edits", () => {
     expect(state().layers[1]).toMatchObject({ text: "t1" });
   });
 
+  it("pastes on one image the layers copied on another", () => {
+    const { transport } = harness();
+    const clipboard = { layers: [] };
+    const from = new LayerEditor({ layers: [text("t1")], version: "v1" }, transport, { clipboard });
+    from.select(["t1"]);
+    from.copy();
+
+    const to = new LayerEditor({ layers: [badge], version: "v1" }, transport, { clipboard });
+    to.paste();
+
+    expect(to.snapshot().layers).toHaveLength(2);
+    expect(to.snapshot().layers[1]).toMatchObject({ type: "text", text: "t1" });
+  });
+
   it("undoes two changes to one setting apart when a second passed between them", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     const { editor, state } = harness();
