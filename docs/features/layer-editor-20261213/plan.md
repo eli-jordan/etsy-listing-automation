@@ -512,6 +512,21 @@ fields (`fieldsUsed`). Copies are listed top first, numbered when one component 
   with the reason; closing again gives the edits up.
 - The shirt-position view's **Edit image** is desktop only.
 
+Lost-edit fixes, 2026-12-15. They change code from PRs 5a and 7, and are here because both editors
+and the sheet share their saves at this point in the stack:
+
+- One rule for every way out of either editor and the sheet (`LayerEditor.leave`, applied by
+  `useLeaving`): save first; a failed or conflicting save holds the first try and says so; leaving
+  again discards. Close, Escape, another image in the strip, Back and links all obey it. A later
+  save that works, or a further edit, makes the next failure hold again.
+- Closing or reloading the browser page on unsaved edits gets the browser's own prompt.
+- Keep mine or Use theirs that can't read the saved version keeps the conflict and the edits and
+  adds the reason to the notice.
+- The image editor reads the image's layers afresh on opening, as the sheet does.
+- A failed save in the image editor now has **Retry save**, as the component editor's has.
+
+Listing fields still save with no version check, as every listing PATCH does.
+
 ### PR 9 — Migration: seed components and replace hand-made images
 
 Spec: *Migration and rollout*. Technical design: *Migration script* steps 2–3. Decision P8.

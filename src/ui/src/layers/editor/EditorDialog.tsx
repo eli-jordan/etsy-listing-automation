@@ -1,13 +1,17 @@
 import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
 import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
 import type { ReactNode } from "react";
+import { SaveState } from "../../components/ui/SaveState";
 import { WideDialog } from "../../components/WideDialog";
 import type { LayerEditor } from "./store";
+import { useEditorState } from "./useEditorState";
 import { useFullScreen } from "./useFullScreen";
+import { useLeaving } from "./useLeaving";
 import "./chrome.css";
 
 /** The dialog the image and component editors share: the app's title bar over the editor's own
- * look, filling the window when asked. Escape leaves the tool, then the selection, then closes. */
+ * look, filling the window when asked, with where its saves stand. Escape leaves the tool, then
+ * the selection, then closes. `onClose` navigates away, which waits for the edits (`useLeaving`). */
 export function EditorDialog({
   crumb,
   title,
@@ -22,13 +26,14 @@ export function EditorDialog({
   crumb?: string;
   title: string;
   label: string;
-  meta: ReactNode;
+  meta?: string;
   aside: ReactNode;
   editor: LayerEditor | null;
   onClose: () => void;
   children: ReactNode;
 }) {
   const [full, toggleFull] = useFullScreen();
+  useLeaving(editor);
   const escape = () => {
     const state = editor?.snapshot();
     if (state && state.tool !== "select") editor?.setTool("select");
@@ -40,7 +45,12 @@ export function EditorDialog({
       {...(crumb ? { crumb } : {})}
       title={title}
       label={label}
-      meta={meta}
+      meta={
+        <span className="inline-flex items-center gap-3">
+          {meta}
+          <EditorSaves editor={editor} />
+        </span>
+      }
       aside={
         <>
           {aside}
@@ -62,19 +72,41 @@ export function EditorDialog({
       onClose={onClose}
       onEscape={escape}
     >
-      <div className="layer-editor-chrome layer-editor-host absolute inset-0">{children}</div>
+      <div className="layer-editor-chrome layer-editor-host absolute inset-0">
+        {children}
+        <ConflictNotice editor={editor} />
+      </div>
     </WideDialog>
   );
 }
 
+const LEAVE_AGAIN = "Your edits aren’t saved. Leave again to discard them.";
+
+/** Where the editor's saves stand, with what leaving again would do once it was held. */
+export function EditorSaves({ editor }: { editor: LayerEditor | null }) {
+  const state = useEditorState(editor);
+  if (editor === null || state === null) return null;
+  const { status, told } = state;
+  const shown =
+    told && status.kind === "error"
+      ? { ...status, message: `${status.message}\n${LEAVE_AGAIN}` }
+      : status;
+  return <SaveState status={shown} onRetry={() => void editor.flush()} />;
+}
+
 /** What a save refused as stale offers: both choices keep the editor open. */
-export function ConflictNotice({ editor, message }: { editor: LayerEditor; message: string }) {
+export function ConflictNotice({ editor }: { editor: LayerEditor | null }) {
+  const state = useEditorState(editor);
+  if (editor === null || state?.status.kind !== "conflict") return null;
   return (
     <div
       className="absolute top-4 right-[384px] left-[108px] z-20 mx-auto flex w-fit max-w-[640px] items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)] phone:static phone:mx-0 phone:w-full phone:max-w-none phone:flex-wrap phone:px-3 phone:text-md"
       role="alert"
     >
-      <span>{message}</span>
+      <span className="whitespace-pre-line">
+        {state.status.message}
+        {state.told && `\n${LEAVE_AGAIN}`}
+      </span>
       <button
         type="button"
         className="btn btn-primary btn-sm shrink-0 phone:min-h-[44px] phone:flex-1"

@@ -76,6 +76,8 @@ export interface EditorState extends EditorDocument {
   shapeMenu: boolean;
   editing: { id: string; child?: string } | null;
   status: SaveStatus;
+  /** Leaving was held because these edits aren't saved: leaving again gives them up. */
+  told: boolean;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -114,6 +116,8 @@ export class LayerEditor {
   private merging: string | null = null;
   private version: string;
   private conflicted = false;
+  private renaming: Promise<void> | null = null;
+  private leaving: Promise<boolean> | null = null;
   private readonly listeners = new Listeners();
   private readonly loop: WriteLoop<EditorDocument>;
   private savedLayers: Layer[];
@@ -145,6 +149,7 @@ export class LayerEditor {
       shapeMenu: false,
       editing: null,
       status: SAVED,
+      told: false,
       ...this.history(),
     };
     this.loop = new WriteLoop<EditorDocument>({
@@ -275,7 +280,15 @@ export class LayerEditor {
     });
   };
 
-  renameField = async (name: string, label: string) => {
+  renameField = (name: string, label: string): Promise<void> => {
+    const renaming = this.renameEverywhere(name, label).finally(() => {
+      if (this.renaming === renaming) this.renaming = null;
+    });
+    this.renaming = renaming;
+    return renaming;
+  };
+
+  private async renameEverywhere(name: string, label: string) {
     if (!this.fieldEditing || !label.trim()) return;
     const settled = await this.flush();
     if (!settled.written) throw new Error(settled.message);
@@ -291,7 +304,7 @@ export class LayerEditor {
       fields: result.fields,
       files: without(result.files, ""),
     });
-  };
+  }
 
   closeShapes = () => this.show({ shapeMenu: false });
 
@@ -414,22 +427,65 @@ export class LayerEditor {
 
   flush = () => this.loop.flush();
 
-  /** After a conflict: my layers, saved over the file's new version. */
-  keepMine = async () => {
-    const fresh = await this.transport.load();
-    this.version = fresh.version;
-    this.savedLayers = fresh.layers;
-    this.savedComponent = fresh.component;
-    this.conflicted = false;
-    if (this.fieldEditing) await this.fieldEditing.transport.load();
-    this.loop.edit(this.document());
-    await this.loop.flush();
+  /** Whether an edit would be lost if the editor went now. */
+  get unsaved(): boolean {
+    return this.renaming !== null || this.state.status.kind !== "saved";
+  }
+
+  /** Saves, then answers whether the editor may go. Edits that can't be saved hold it once, so
+   * the reason is read; asked again about the same edits, it gives them up. */
+  leave = (): Promise<boolean> => {
+    this.leaving ??= this.saveToLeave().finally(() => {
+      this.leaving = null;
+    });
+    return this.leaving;
   };
 
+  private async saveToLeave(): Promise<boolean> {
+    const renamed = await (this.renaming ?? Promise.resolve()).then(
+      () => true,
+      () => false,
+    );
+    const written = !this.conflicted && (await this.loop.flush()).written;
+    if (renamed && written) return true;
+    if (this.state.told) {
+      this.loop.discard();
+      return true;
+    }
+    this.show({ told: true });
+    return false;
+  }
+
+  /** After a conflict: my layers, saved over the file's new version. */
+  keepMine = () =>
+    this.reload(async (fresh) => {
+      if (this.fieldEditing) await this.fieldEditing.transport.load();
+      this.version = fresh.version;
+      this.savedLayers = fresh.layers;
+      this.savedComponent = fresh.component;
+      this.conflicted = false;
+      this.loop.edit(this.document());
+      await this.loop.flush();
+    });
+
   /** After a conflict: the file as it is now, with a new history. */
-  takeTheirs = async () => {
+  takeTheirs = () => this.reload((fresh) => this.adopt(fresh));
+
+  /** Settles a conflict from the saved version. When that can't be read, the conflict and the
+   * edits stay, and the notice says why. */
+  private async reload(settle: (fresh: EditorFile) => Promise<void>) {
+    try {
+      await settle(await this.transport.load());
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      const message = `${this.conflictMessage()}\nCouldn't load the saved version: ${why}`;
+      this.show({ status: { kind: "conflict", message } });
+    }
+  }
+
+  private async adopt(fresh: EditorFile) {
     await this.componentEditing?.copies.follow(this.savedVariables);
-    const fresh = await this.transport.load();
+    const listing = this.fieldEditing ? await this.fieldEditing.transport.load() : {};
     this.loop.discard();
     this.conflicted = false;
     this.version = fresh.version;
@@ -443,11 +499,12 @@ export class LayerEditor {
     this.show({
       layers: fresh.layers,
       ...(fresh.component ? startOf(fresh.component) : {}),
-      ...(this.fieldEditing ? await this.fieldEditing.transport.load() : {}),
+      ...listing,
       selection: this.state.selection.filter((id) => kept.has(id)),
       status: this.fieldEditing ? { kind: "saved", note: "Loaded saved files" } : SAVED,
+      told: false,
     });
-  };
+  }
 
   private selected(): Layer[] {
     const ids = new Set(this.state.selection);
@@ -498,7 +555,7 @@ export class LayerEditor {
     this.merging = merge ?? null;
     if (!joins) this.past.push(this.document());
     this.future = [];
-    this.show({ ...next, selection });
+    this.show({ ...next, selection, told: false });
     this.save();
   }
 
@@ -508,7 +565,8 @@ export class LayerEditor {
     if (document === undefined) return;
     to.push(this.document());
     const kept = new Set(document.layers.map((l) => l.id));
-    this.show({ ...document, selection: this.state.selection.filter((id) => kept.has(id)) });
+    const selection = this.state.selection.filter((id) => kept.has(id));
+    this.show({ ...document, selection, told: false });
     this.save();
   }
 
@@ -534,7 +592,8 @@ export class LayerEditor {
     await this.componentEditing?.copies.follow(variables);
     await this.fieldEditing?.transport.save(fields, files);
     this.transport.onSaved?.();
-    this.show({ status: this.loop.held === null && !this.loop.armed ? SAVED : PENDING });
+    const settled = this.loop.held === null && !this.loop.armed;
+    this.show({ status: settled ? SAVED : PENDING, told: false });
     return WRITTEN;
   }
 

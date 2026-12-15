@@ -166,5 +166,7 @@ says why.
 ## Saving
 
 Autosave, debounced, like the rest of the listing editor; the top bar shows Saving… then Saved, and a
-failed save shows the app's usual error. Undo history lasts while the dialog is open. Component edits
+failed save shows the app's usual error with Retry. Leaving an editor (Close, Escape, another image in
+the strip, Back) saves first; when that fails or conflicts, the first try stays put with the reason and
+"Leave again to discard them", and a second one discards. Undo history lasts while the dialog is open. Component edits
 apply to the library as they're made (the component editor shows Saved too).

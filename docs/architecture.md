@@ -2354,8 +2354,13 @@ The Preview on choice supplies only the context references resolve against.
 A phone has no canvas. `useImageEditorRoute` opens `ImageValuesSheet` there instead: the same
 `LayerEditor` (`openImageLayers`) and value controls, for the copies' variables and the listing
 fields the image uses (`fieldsUsed`), plus a custom listing's Sample. The `Pictures` context's
-`readOnlyReferences` makes values that hold references read-only. Closing the sheet flushes the
-editor, and the sheet reopens when that save fails or conflicts.
+`readOnlyReferences` makes values that hold references read-only.
+
+No edit is lost without the seller being told. `LayerEditor.leave` saves and answers whether the
+editor may go: edits that can't be saved hold it once, and asking again about the same edits
+discards them. `useLeaving` puts every address change out of an editor through it with the router's
+blocker, so it covers Close, the strip, Back and links alike, and asks before the page unloads. The
+phone's sheet, whose closing changes no address, also calls `leave` itself and reopens when held.
 
 Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the

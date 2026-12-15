@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   getLayerContext,
   getLayers,
@@ -39,29 +40,31 @@ function contextQuery(detail: ListingDetail, entry: string) {
 export const useLayerContext = (detail: ListingDetail, entry: string) =>
   useData(contextQuery(detail, entry));
 
-/** An image's layer file, its context and the graphic components, once all have loaded.
- * `fresh` waits for a new read of the image rather than start from a cached one. */
+/** An image's layer file, its context and the graphic components, once all have loaded. The
+ * image is read anew on opening: editing a cached file that changed since would only conflict. */
 export function useImageLayers(
   detail: ListingDetail,
   entry: string,
-  { fresh = false }: { fresh?: boolean } = {},
 ): { failure: string; loaded: LoadedLayers | null } {
-  const onMount = fresh ? { refetchOnMount: "always" as const } : {};
+  const [opened, setOpened] = useState(false);
   const file = useData({
     queryKey: layersKey(detail.name, entry),
     queryFn: () => getLayers(detail.name, entry),
     staleTime: Infinity,
-    ...onMount,
+    refetchOnMount: "always",
   });
-  const context = useData({ ...contextQuery(detail, entry), ...onMount });
+  const context = useData({ ...contextQuery(detail, entry), refetchOnMount: "always" });
   const components = useData({
     queryKey: ["graphic-components"],
     queryFn: async () => (await listGraphicComponents()).map((c) => c.component),
   });
   const failed = [file, context, components].find((read) => read.error)?.error;
   if (failed) return { failure: `Couldn't open this image: ${failed.message}`, loaded: null };
-  const old = fresh && ![file, context].every((r) => r.isFetchedAfterMount || r.isPlaceholderData);
-  if (old || !file.data || !context.data || !components.data) return { failure: "", loaded: null };
+  // Only opening waits: a later read (the listing saved) must not close an editor in use.
+  const fresh = file.isFetchedAfterMount && context.isFetchedAfterMount;
+  if (fresh && !opened) setOpened(true);
+  if (!(fresh || opened) || !file.data || !context.data || !components.data)
+    return { failure: "", loaded: null };
   return {
     failure: "",
     loaded: { file: file.data, context: context.data, components: components.data },

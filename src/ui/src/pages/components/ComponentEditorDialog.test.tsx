@@ -18,7 +18,7 @@ const BADGE: Component = {
 beforeEach(() => localStorage.clear());
 
 function openEditor(at = "/graphic-components/badge") {
-  const disk = { component: BADGE, version: 1 };
+  const disk = { component: BADGE, version: 1, refuse: null as Response | null };
   const api = fakeApi()
     .on("GET", "/api/graphic-components", () => [])
     .on("GET", "/api/graphic-components/{component_id}", () => ({
@@ -26,6 +26,7 @@ function openEditor(at = "/graphic-components/badge") {
       version: `${disk.version}`,
     }))
     .on("PUT", "/api/graphic-components/{component_id}", ({ body }) => {
+      if (disk.refuse) return disk.refuse.clone();
       const sent = body as { component: Component; version: string };
       if (sent.version !== `${disk.version}`) return refusal(412, "stale");
       disk.component = sent.component;
@@ -93,6 +94,29 @@ it("stays open on a component changed elsewhere, and keeps mine when asked", asy
 
   await waitFor(() => expect(disk.component.name).toBe("Mine"));
   expect(screen.queryByText("Library")).toBeNull();
+});
+
+it("holds the first close on every failed save, even after one that worked", async () => {
+  const { disk } = openEditor();
+  const dialog = await editor();
+  const close = () => fireEvent.click(dialog.getByRole("button", { name: "Close" }));
+  disk.refuse = refusal(500, "The disk is full");
+  rename(dialog, "First");
+  close();
+  expect(await dialog.findByRole("alert")).toHaveTextContent("The disk is full");
+  disk.refuse = null;
+  fireEvent.click(dialog.getByRole("button", { name: "Retry save" }));
+  await dialog.findByText("Saved");
+
+  disk.refuse = refusal(500, "Still full");
+  rename(dialog, "Second");
+  close();
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Still full");
+  expect(screen.queryByText("Library")).toBeNull();
+
+  close();
+  expect(await screen.findByText("Library")).toBeVisible();
+  expect(disk.component.name).toBe("First");
 });
 
 it("says when a component is gone, with a way back", async () => {

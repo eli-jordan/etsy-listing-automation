@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { listingScenePreviewUrl } from "../../api/listings";
 import type { Sample } from "../../api/samples";
-import { SaveState } from "../../components/ui/SaveState";
 import { Canvas, type Insets } from "../../layers/editor/Canvas";
 import { Dock } from "../../layers/editor/Dock";
 import { pictureLoader } from "../../layers/editor/assets";
-import { ConflictNotice, EditorDialog } from "../../layers/editor/EditorDialog";
+import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { useEditorKeys } from "../../layers/editor/useEditorKeys";
 import type { LayerEditor } from "../../layers/editor/store";
 import { Panel } from "../../layers/editor/panel/Panel";
@@ -52,31 +51,20 @@ export function ImageEditorDialog(props: Props) {
   const mockups = detail.media.filter(isMockup);
   const entry = mockups.find((m) => m.id === entryId);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
-  const state = useEditorState(editor);
 
   useEffect(() => {
     if (entry === undefined) onClose();
   }, [entry, onClose]);
   if (entry === undefined) return null;
 
-  const close = () => {
-    void editor?.flush();
-    onClose();
-  };
-
   return (
     <EditorDialog
       title={detail.etsy.title || detail.name}
       label="Image editor"
-      meta={
-        <span className="inline-flex items-center gap-3">
-          {[detail.name, entry.template, entry.colour].filter(Boolean).join(" · ")}
-          {state !== null && <SaveState status={state.status} />}
-        </span>
-      }
+      meta={[detail.name, entry.template, entry.colour].filter(Boolean).join(" · ")}
       aside={<PrintedSample {...props} entry={entry} />}
       editor={editor}
-      onClose={close}
+      onClose={onClose}
     >
       <EditorArea
         key={entry.id}
@@ -88,13 +76,6 @@ export function ImageEditorDialog(props: Props) {
       />
       <ImageStrip detail={detail} mockups={mockups} current={entry.id} onSwitch={props.onSwitch} />
     </EditorDialog>
-  );
-}
-
-function useEditorState(editor: LayerEditor | null) {
-  return useSyncExternalStore(
-    (listener) => editor?.subscribe(listener) ?? (() => undefined),
-    () => editor?.snapshot() ?? null,
   );
 }
 
@@ -274,9 +255,6 @@ function LoadedEditor({
         load={load}
         onEditComponent={(id, copy) => void editComponent(id, copy)}
       />
-      {state.status.kind === "conflict" && (
-        <ConflictNotice editor={editor} message={state.status.message} />
-      )}
     </>
   );
 }

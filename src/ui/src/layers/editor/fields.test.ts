@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import type { Field, Layer } from "../core/types";
 import { LayerEditor } from "./store";
 import { ApiError } from "../../api/client";
+import { deferred } from "../../test/helpers";
 
 it("renames a field across free elements, copy values and fields as one undoable edit", async () => {
   const fields: Field[] = [
@@ -108,4 +109,31 @@ it("keeps a field rename after a stale file refusal and can retry it over fresh 
   expect(savedFields[0]?.name).toBe("gift_line");
   expect(layers[0]).toMatchObject({ text: "{listing.field.gift_line}" });
   expect(editor.snapshot().status.kind).toBe("saved");
+});
+
+it("waits for a rename still reading the other images before it may leave", async () => {
+  const fields: Field[] = [{ name: "tagline", label: "Tagline", kind: "text", value: "Hi" }];
+  const read = deferred<{ fields: Field[]; files: Record<string, Layer[]> }>();
+  const saved: Field[][] = [];
+  const editor = new LayerEditor(
+    { layers: [], version: "1" },
+    {
+      load: async () => ({ layers: [], version: "1" }),
+      save: async (layers) => ({ layers, version: "2" }),
+    },
+    undefined,
+    undefined,
+    {
+      initial: fields,
+      transport: { load: () => read.promise, save: async (next) => void saved.push(next) },
+    },
+  );
+  const renamed = editor.renameField("tagline", "Gift line");
+  expect(editor.unsaved).toBe(true);
+  const left = editor.leave();
+  read.resolve({ fields, files: {} });
+  await renamed;
+
+  expect(await left).toBe(true);
+  expect(saved.at(-1)?.[0]?.name).toBe("gift_line");
 });

@@ -14,7 +14,7 @@ import yaml
 from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import using_renderer
 
-from tests.support.browser import eventually, listing_yaml, open_listing
+from tests.support.browser import editor_tab, eventually, listing_yaml, open_listing, origin
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
 from tests.support.mobile import assert_mobile_page_fits, swipe
@@ -352,3 +352,33 @@ def test_a_conflict_keeps_both_and_a_dragged_away_sheet_comes_back_to_say_so(
     assert sheet.get_by_role("textbox", name="Top line").input_value() == "Mine"
     sheet.get_by_role("button", name="Keep mine").click()
     _eventually(page, lambda: _values(workspace_root) == {"top": "Mine"}, "mine")
+
+
+def test_back_right_after_closing_waits_for_a_save_that_fails(
+    phone_page, workspace_root: Path
+) -> None:
+    page = phone_page
+    # From inside the app, so Back is the router's and not the browser leaving the page.
+    page.goto(f"{origin(page)}/listings")
+    page.locator(f'a[href="/listings/{FIXTURE_LISTING}"]').first.tap()
+    editor_tab(page, "Images").click()
+    sheet = _open_values(page)
+    sheet.get_by_role("textbox", name="Top line").wait_for()
+    waiting = []
+    page.route(
+        "**/api/listings/*/layers/*",
+        lambda route: waiting.append(route) if route.request.method == "PUT" else route.fallback(),
+    )
+    sheet.get_by_role("textbox", name="Top line").fill("Mine")
+    sheet.get_by_role("button", name="Done").tap()
+    sheet.wait_for(state="hidden")
+    _eventually(page, lambda: waiting, "the save")
+    listing = page.url
+    page.evaluate("history.back()")
+    page.wait_for_timeout(300)
+    waiting[0].fulfill(status=500, json={"detail": "The disk is full"})
+
+    sheet.get_by_role("alert").filter(has_text="Leave again to discard them").wait_for()
+    assert page.url == listing
+    assert sheet.get_by_role("textbox", name="Top line").input_value() == "Mine"
+    assert _values(workspace_root) == {}

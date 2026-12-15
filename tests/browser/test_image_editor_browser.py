@@ -425,6 +425,34 @@ def test_a_save_over_a_changed_file_shows_the_conflict_and_loses_nothing(
     assert (_by_id(workspace_root, "el_text") or {})["text"] == "Hello"
 
 
+def test_back_is_held_once_while_edits_cannot_be_saved(
+    page, workspace_root: Path, screenshots: Path
+) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    _open_images(page)
+    dialog = _edit_from_tile(page)
+    before = _saved(workspace_root)
+    page.route(
+        "**/api/listings/*/layers/*",
+        lambda route: (
+            route.fulfill(status=500, json={"detail": "The disk is full"})
+            if route.request.method == "PUT"
+            else route.fallback()
+        ),
+    )
+    _drag(page, _screen(dialog, 240, 150), _screen(dialog, 300, 200))
+    page.go_back()
+
+    dialog.get_by_role("alert").filter(has_text="Leave again to discard them").wait_for()
+    assert page.url.endswith(f"/images/{ENTRY}")
+    page.screenshot(path=str(screenshots / "06-held-close.png"))
+
+    page.go_back()
+    dialog.wait_for(state="hidden")
+    assert "/images/" not in page.url
+    assert _saved(workspace_root) == before
+
+
 def test_the_sample_select_changes_the_entrys_sample_and_the_picture(
     page, workspace_root: Path
 ) -> None:

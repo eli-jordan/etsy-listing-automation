@@ -1,15 +1,15 @@
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
-import { SaveState } from "../../components/ui/SaveState";
 import type { ListingSave } from "../../hooks/listingAutosave";
 import { fieldsUsed } from "../../layers/core/refs";
 import type { Component, Copy, Field } from "../../layers/core/types";
-import { ConflictNotice } from "../../layers/editor/EditorDialog";
+import { ConflictNotice, EditorSaves } from "../../layers/editor/EditorDialog";
 import { CopyValues } from "../../layers/editor/panel/CopyValues";
 import { Pictures } from "../../layers/editor/panel/pictures";
 import { ValueField } from "../../layers/editor/panel/ValueField";
 import type { LayerEditor } from "../../layers/editor/store";
+import { useLeaving } from "../../layers/editor/useLeaving";
 import { mediaLabel } from "../../media";
 import { PANEL } from "../../phone/GlassDetail";
 import { PhoneSheet } from "../../phone/PhoneSheet";
@@ -63,29 +63,15 @@ export function ImageValuesSheet(props: Props) {
   );
 }
 
-/** Closing hides the sheet at once and saves what is waiting. Edits that can't be saved bring it
- * back, saying why; closing it again gives them up. */
+/** Closing hides the sheet at once while its edits save; edits that hold it
+ * (`LayerEditor.leave`) bring it back, saying why. */
 function useClosing(editor: LayerEditor | null, onClose: () => void) {
   const [open, setOpen] = useState(true);
-  const warned = useRef(false);
-  useEffect(() => {
-    if (editor === null) return;
-    const stop = editor.subscribe(() => {
-      if (editor.snapshot().status.kind === "saved") warned.current = false;
-    });
-    return () => {
-      stop();
-      void editor.flush();
-    };
-  }, [editor]);
+  useLeaving(editor);
   const close = async () => {
-    if (editor === null) return onClose();
     setOpen(false);
-    const { written } = await editor.flush();
-    const unsaved = !written || editor.snapshot().status.kind === "conflict";
-    if (!unsaved || warned.current) return onClose();
-    warned.current = true;
-    setOpen(true);
+    if (editor === null || (await editor.leave())) onClose();
+    else setOpen(true);
   };
   return { open, close };
 }
@@ -100,7 +86,7 @@ function SheetBody({
   onEditor: (editor: LayerEditor | null) => void;
 }) {
   const { detail, entry } = props;
-  const { failure, loaded } = useImageLayers(detail, entry.id, { fresh: true });
+  const { failure, loaded } = useImageLayers(detail, entry.id);
   const layers = useEntryLayers(detail.name, [entry]);
   return (
     <>
@@ -113,7 +99,7 @@ function SheetBody({
           />
           <Standing editor={editor} listing={detail.name} save={props.save} />
         </div>
-        {editor !== null && <Conflict editor={editor} />}
+        <ConflictNotice editor={editor} />
       </div>
       {detail.kind === "custom" && (
         <div className={PANEL}>
@@ -137,27 +123,12 @@ function Standing({
   listing: string;
   save: ListingSave | undefined;
 }) {
-  const status = useEditorState(editor)?.status ?? { kind: "idle" };
   if (save?.kind === "save-failed" || save?.kind === "unsaved")
     return <SaveMeta save={save} name={listing} phone />;
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-      <SaveState status={status} onRetry={() => void editor?.flush()} />
+      <EditorSaves editor={editor} />
     </div>
-  );
-}
-
-function Conflict({ editor }: { editor: LayerEditor }) {
-  const status = useEditorState(editor)?.status;
-  return status?.kind === "conflict" ? (
-    <ConflictNotice editor={editor} message={status.message} />
-  ) : null;
-}
-
-function useEditorState(editor: LayerEditor | null) {
-  return useSyncExternalStore(
-    (listener) => editor?.subscribe(listener) ?? (() => undefined),
-    () => editor?.snapshot() ?? null,
   );
 }
 

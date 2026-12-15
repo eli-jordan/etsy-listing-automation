@@ -1,12 +1,11 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getGraphicComponent, type VersionedComponent } from "../../api/layers";
 import { WideDialog } from "../../components/WideDialog";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { SaveState } from "../../components/ui/SaveState";
 import { Canvas, type Insets } from "../../layers/editor/Canvas";
 import { Dock } from "../../layers/editor/Dock";
-import { ConflictNotice, EditorDialog } from "../../layers/editor/EditorDialog";
+import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { pictureLoader } from "../../layers/editor/assets";
 import { useAssetVersion } from "../../layers/editor/assetVersion";
 import { Panel } from "../../layers/editor/panel/Panel";
@@ -59,14 +58,6 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
   const load = useMemo(() => pictureLoader(assets, assetVersion), [assets, assetVersion]);
   useEditorKeys(editor);
 
-  // Unsaved edits hold the first close, so the reason is read; a second one gives them up.
-  const warned = useRef(false);
-  const close = async () => {
-    const { written } = await editor.flush();
-    const unsaved = !written || editor.snapshot().status.kind === "conflict";
-    if (unsaved && !warned.current) warned.current = true;
-    else back();
-  };
   const component = state.component ?? file.component;
   const size = { width: component.size[0], height: component.size[1] };
   return (
@@ -74,10 +65,9 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
       title={component.name}
       crumb="Graphic components /"
       label="Component editor"
-      meta={<SaveState status={state.status} onRetry={() => void editor.flush()} />}
       aside={<PreviewOn preview={preview} />}
       editor={editor}
-      onClose={() => void close()}
+      onClose={back}
     >
       <Canvas
         editor={editor}
@@ -104,9 +94,6 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
         assets={assets}
         load={load}
       />
-      {state.status.kind === "conflict" && (
-        <ConflictNotice editor={editor} message={state.status.message} />
-      )}
     </EditorDialog>
   );
 }

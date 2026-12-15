@@ -38,6 +38,7 @@ function harness(layers: Layer[] = [badge, text("t1")]) {
     clock,
     saves,
     disk,
+    transport,
     state,
     ids: ids_,
     /** Lets the debounce run out and answers the save it sends as written. */
@@ -322,6 +323,37 @@ describe("saving", () => {
     expect(saves[1]?.version).toBe("v9");
   });
 
+  it.each(["keepMine", "takeTheirs"] as const)(
+    "%s keeps the conflict and the edits when the reload fails, says why, and can be tried again",
+    async (choice) => {
+      const { editor, saves, clock, state, disk, transport } = harness();
+      editor.change({ t1: { x: 300 } });
+      clock.advance(AUTOSAVE_DEBOUNCE_MS);
+      await turns();
+      saves[0]?.answer.reject(new ApiError(412, "changed"));
+      await turns();
+      const load = transport.load;
+      transport.load = () => Promise.reject(new Error("offline"));
+
+      await editor[choice]();
+
+      expect(state().status).toEqual({
+        kind: "conflict",
+        message: expect.stringMatching(/Couldn't load the saved version: offline/),
+      });
+      expect(state().layers[1]).toMatchObject({ x: 300 });
+      expect(saves).toHaveLength(1);
+
+      transport.load = load;
+      disk.file = { layers: [text("other")], version: "v9" };
+      const settled = editor[choice]();
+      await turns();
+      saves[1]?.answer.resolve({ layers: saves[1].layers, version: "v10" });
+      await settled;
+      expect(state().status).toEqual({ kind: "saved" });
+    },
+  );
+
   it("shows any other failure as an error and tries again with the next edit", async () => {
     const { editor, saves, clock, state } = harness();
 
@@ -346,5 +378,79 @@ describe("saving", () => {
     await turns();
 
     expect(saves).toHaveLength(1);
+  });
+});
+
+describe("leaving", () => {
+  async function failing() {
+    const opened = harness();
+    const { editor, saves } = opened;
+    const fail = async (x: number) => {
+      editor.change({ t1: { x } });
+      const left = editor.leave();
+      await turns();
+      saves.at(-1)?.answer.reject(new Error("offline"));
+      return left;
+    };
+    return { ...opened, fail };
+  }
+
+  it("saves what is waiting, then goes", async () => {
+    const { editor, saves } = harness();
+    editor.change({ t1: { x: 300 } });
+    const left = editor.leave();
+    await turns();
+    saves[0]?.answer.resolve({ layers: saves[0].layers, version: "v2" });
+    expect(await left).toBe(true);
+    expect(editor.unsaved).toBe(false);
+  });
+
+  it("is held once by a failed save, then gives the edits up", async () => {
+    const { editor, saves, state, fail } = await failing();
+    expect(await fail(300)).toBe(false);
+    expect(state()).toMatchObject({ told: true, status: { kind: "error" } });
+
+    const again = editor.leave();
+    await turns();
+    saves[1]?.answer.reject(new Error("offline"));
+    expect(await again).toBe(true);
+    await editor.flush();
+    expect(saves).toHaveLength(2);
+  });
+
+  it("is held again by a failure after a save that worked", async () => {
+    const { editor, saves, fail } = await failing();
+    expect(await fail(300)).toBe(false);
+    const retried = editor.flush();
+    await turns();
+    saves[1]?.answer.resolve({ layers: saves[1].layers, version: "v2" });
+    await retried;
+
+    expect(await fail(310)).toBe(false);
+  });
+
+  it("is held again when more was edited since", async () => {
+    const { fail } = await failing();
+    expect(await fail(300)).toBe(false);
+    expect(await fail(310)).toBe(false);
+  });
+
+  it("asked twice while one save runs, is held once for both", async () => {
+    const { editor, saves } = harness();
+    editor.change({ t1: { x: 300 } });
+    const both = Promise.all([editor.leave(), editor.leave()]);
+    await turns();
+    saves[0]?.answer.reject(new Error("offline"));
+    expect(await both).toEqual([false, false]);
+  });
+
+  it("is held by a conflict", async () => {
+    const { editor, saves } = harness();
+    editor.change({ t1: { x: 300 } });
+    const left = editor.leave();
+    await turns();
+    saves[0]?.answer.reject(new ApiError(412, "changed"));
+    expect(await left).toBe(false);
+    expect(await editor.leave()).toBe(true);
   });
 });
