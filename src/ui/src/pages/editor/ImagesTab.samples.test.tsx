@@ -5,7 +5,6 @@ import type { Sample } from "../../api/samples";
 import { listingDetail, fakeListings } from "../../test/listings";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
-import { fakeApi } from "../../test/api";
 
 /** A custom listing's Listing Images: each mockup prints one of its samples' proofs. */
 
@@ -50,42 +49,35 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ImagesTab on a custom listing", () => {
-  it("refreshes a layered image after a listing field changes without a layer edit", async () => {
-    fakeApi().on("GET", "/api/listings/{name}/layers/{entry}", () => ({
-      layers: [{ id: "text", type: "text", text: "{listing.field.tagline}" }],
-      version: "unchanged",
-    }));
+  it("asks for a layered picture only once the save it shows has landed", async () => {
     const entry = {
       id: "first",
       template: "flat-lay-01",
       colour: "black",
       layers: "./layers/first.yaml",
+      sample: { id: "s1", proof: "v1" },
     };
     const first = custom({
       media: [entry],
-      modified_at: AT,
-      fields: { tagline: { label: "Tagline", kind: "text", value: "Dogs" } },
+      picture_versions: { first: { scene: "bare-1", layered: "drawn-1" } },
     });
-    const view = render(
-      <ImagesTab detail={first} onUpdate={vi.fn()} onEdit={vi.fn()} samples={SAMPLES} />,
+    const tab = (detail: ListingDetail) => (
+      <ImagesTab detail={detail} onUpdate={vi.fn()} samples={SAMPLES} />
     );
+    const view = render(tab(first));
     const image = await screen.findByAltText("flat-lay-01 · black");
-    await waitFor(() => expect(image.getAttribute("src")).toContain("unchanged"));
+    expect(image.getAttribute("src")).toContain("v=drawn-1&entry=first&layers=1");
     const before = image.getAttribute("src");
-    view.rerender(
-      <ImagesTab
-        detail={{
-          ...first,
-          modified_at: LATER,
-          fields: { tagline: { label: "Tagline", kind: "text", value: "Cats" } },
-        }}
-        onUpdate={vi.fn()}
-        onEdit={vi.fn()}
-        samples={SAMPLES}
-      />,
-    );
-    expect(image.getAttribute("src")).not.toBe(before);
+
+    const unsaved = { ...first, media: [{ ...entry, sample: { id: "s2", proof: "v1" } }] };
+    view.rerender(tab(unsaved));
+    expect(image.getAttribute("src")).toBe(before);
+
+    const picture_versions = { first: { scene: "bare-2", layered: "drawn-2" } };
+    view.rerender(tab({ ...unsaved, modified_at: LATER, picture_versions }));
+    expect(image.getAttribute("src")).toContain("v=drawn-2&entry=first&layers=1");
   });
+
   it("previews the selected entry when two mockups share a colour", async () => {
     const onUpdate = vi.fn();
     const first = {
@@ -97,7 +89,10 @@ describe("ImagesTab on a custom listing", () => {
     const second = { ...first, id: "second", sample: { id: "s2", proof: "v1" } };
     const { container } = render(
       <ImagesTab
-        detail={custom({ media: [first, second] })}
+        detail={custom({
+          media: [first, second],
+          picture_versions: { first: { scene: "a" }, second: { scene: "b" } },
+        })}
         onUpdate={onUpdate}
         samples={SAMPLES}
       />,
@@ -136,12 +131,16 @@ describe("ImagesTab on a custom listing", () => {
     });
   });
 
-  it("previews each mockup with a URL that changes with its sample and its newest proof", async () => {
+  it("previews each mockup at the version of its saved picture", async () => {
     const media = [
       { id: "black", template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } },
     ];
     const { container } = render(
-      <ImagesTab detail={custom({ media })} onUpdate={vi.fn()} samples={SAMPLES} />,
+      <ImagesTab
+        detail={custom({ media, picture_versions: { black: { scene: "bare-1" } } })}
+        onUpdate={vi.fn()}
+        samples={SAMPLES}
+      />,
     );
 
     const [tile] = await screen.findAllByAltText("flat-lay-01 · black");
@@ -152,7 +151,7 @@ describe("ImagesTab on a custom listing", () => {
       expect(container.querySelector(".preview-stage__open img")).toHaveAttribute(
         "src",
         "/api/listings/pet-tee/scene-preview?template=flat-lay-01&colour=black" +
-          "&v=per-order20261202090000.s2-v1&entry=black",
+          "&v=bare-1&entry=black",
       ),
     );
   });

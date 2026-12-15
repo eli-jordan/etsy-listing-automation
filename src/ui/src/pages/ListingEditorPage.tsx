@@ -10,6 +10,8 @@ import {
 import { createPortal } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
+import type { Sample } from "../api/samples";
+import { useAssetVersion } from "../layers/editor/assetVersion";
 import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
@@ -403,6 +405,23 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
   }, [custom, tab, recheck]);
 }
 
+/** The gallery's picture versions come with the listing, so it is read again after what changes a
+ * picture without saving the listing: its samples' proofs made again, or a picture file replaced. */
+function usePictureChanges(samples: readonly Sample[] | null, refresh: (() => void) | undefined) {
+  const proofs = samples?.flatMap((sample) =>
+    sample.proofs.map((proof) => `${sample.id}/${proof.id}/${proof.made_at}`),
+  );
+  const made = proofs?.join() ?? null;
+  const assets = useAssetVersion();
+  const seen = useRef({ made, assets });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { made: made ?? before.made, assets };
+    const madeAgain = made !== null && before.made !== null && made !== before.made;
+    if (madeAgain || assets !== before.assets) refresh?.();
+  }, [made, assets, refresh]);
+}
+
 /** A listing template has no image editor, and its gallery no version. */
 function autosaveOf(props: ShellProps) {
   return props.kind === "listing-template" ? undefined : props.autosave;
@@ -478,6 +497,7 @@ export function ListingEditorShell(props: ShellProps) {
     openCustomisation: () => pickTab("customisation"),
   });
   const autosave = autosaveOf(props);
+  usePictureChanges(perOrder.samples, autosave?.refresh);
   const galleryConflict = galleryConflictOf(autosave);
   const showImages = useCallback(() => setTab("images"), [setTab]);
   const imageEditor = useImageEditorRoute({

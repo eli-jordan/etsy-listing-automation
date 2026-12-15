@@ -12,13 +12,11 @@ import { Pictures } from "../../layers/editor/panel/pictures";
 import { ValueField } from "../../layers/editor/panel/ValueField";
 import type { LayerEditor } from "../../layers/editor/store";
 import { useLeaving } from "../../layers/editor/useLeaving";
-import { mediaLabel } from "../../media";
+import { galleryPicture, mediaLabel } from "../../media";
 import { PANEL } from "../../phone/GlassDetail";
 import { PhoneSheet } from "../../phone/PhoneSheet";
-import { useEntryLayers } from "./entryLayers";
 import {
   type EditedImage,
-  layeredPicture,
   type LoadedLayers,
   useImageEditor,
   useImageLayers,
@@ -80,14 +78,13 @@ function SheetBody({
   EditedImage & { editor: LayerEditor | null }) {
   const { detail, entry } = props;
   const { failure, loaded } = useImageLayers(detail, entry.id);
-  const layers = useEntryLayers(detail.name, [entry]);
   return (
     <>
       <div className="sticky top-[25px] z-1 -mx-4 flex flex-col gap-2 bg-bg px-4 pb-2">
         <div className="flex items-center gap-3">
           <LayeredImage
             className="size-[72px] flex-none rounded-md bg-neutral-200 object-cover"
-            src={layeredPicture(detail, entry, layers[entry.id]?.version)}
+            src={galleryPicture(detail, entry)}
           />
           <Standing editor={editor} listing={detail.name} save={props.save} />
         </div>

@@ -170,6 +170,7 @@ describe("a regular order", () => {
   it("shows the first workspace listing image when there is no Etsy photo", async () => {
     const gallery = fakeListings().getListing.mockResolvedValue(
       listingDetail({
+        name: "accountant-christmas",
         media: ["./intro.mp4", { template: "cover", colour: "white" }, "./second.png"],
       }),
     );

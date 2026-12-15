@@ -38,7 +38,7 @@ function show(stages: StagePlanDTO[], props: Partial<Omit<ViewProps, "comparison
   render(
     <ComparisonView
       comparison={buildComparison(plan(stages, etsyListingId))}
-      listing={{ name: "take-a-hike", scene: null }}
+      listing={{ name: "take-a-hike" }}
       renderSnapshot={null}
       previewsWaiting={new Set()}
       collapsed={false}
@@ -84,7 +84,7 @@ describe("ComparisonView: an image re-rendered in place", () => {
         }),
       ],
       {
-        listing: { name: "x", scene: null },
+        listing: { name: "x" },
         etsyListingId: 1,
         renderSnapshot: {
           layers: [],
@@ -196,7 +196,7 @@ describe("ComparisonView's drifted fields", () => {
           ],
         }),
       ],
-      { listing: { name: "x", scene: null }, collapsed, etsyListingId: 1 },
+      { listing: { name: "x" }, collapsed, etsyListingId: 1 },
     );
   }
 
@@ -334,7 +334,7 @@ describe("ComparisonView's rendered scenes", () => {
         }),
       ],
       {
-        listing: { name: "take-a-hike", scene: { listing: "take-a-hike", version: "v1" } },
+        listing: { name: "take-a-hike" },
         renderSnapshot: {
           layers: [],
           scenes: [
@@ -357,6 +357,8 @@ describe("ComparisonView's rendered scenes", () => {
     const query = new URLSearchParams(src.split("?")[1]);
     expect(query.get("entry")).toBe("flat-lay-black-2");
     expect(query.get("colour")).toBe("black");
+    expect(query.get("v")).toBe("c".repeat(64));
+    expect(query.get("layers")).toBeNull();
   });
 
   it("shows a spinner for a scene whose preview the server is still rendering", () => {
@@ -419,7 +421,7 @@ describe("ComparisonView: an image with layers", () => {
         }),
       ],
       {
-        listing: { name: "take-a-hike", scene: { listing: "take-a-hike", version: "v1" } },
+        listing: { name: "take-a-hike" },
         previewsWaiting: new Set(waiting),
         renderSnapshot: { scenes: [scene], layers: [layer(state)] },
       },

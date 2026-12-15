@@ -33,8 +33,7 @@ function useListingDetail(name: string, enabled: boolean, version: string) {
 }
 
 function slide(detail: ListingDetail, entry: MediaEntry, index: number) {
-  const version = detail.modified_at ?? detail.design_content_hash ?? "";
-  const url = galleryPicture(detail.name, version, entry);
+  const url = galleryPicture(detail, entry);
   return { id: `${mediaLabel(entry)}-${index}`, label: mediaLabel(entry), url };
 }
 

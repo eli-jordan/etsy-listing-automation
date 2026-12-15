@@ -19,7 +19,6 @@ import {
   type Identity,
 } from "../../layers/core/ops";
 import type { Component, Layer, Value, Variable } from "../../layers/core/types";
-import { componentsChanged } from "../../layers/editor/assetVersion";
 import type { EditorDocument, SavedDocument } from "../../layers/editor/savedDocument";
 import { queryClient } from "../../shell/query";
 import { layersKey } from "../editor/entryLayers";
@@ -27,9 +26,8 @@ import { layersKey } from "../editor/entryLayers";
 const ATTEMPTS = 3;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Every picture that may show the component loads again, and the library counts again. */
+/** The library counts again. */
 function refresh() {
-  componentsChanged();
   void queryClient.invalidateQueries({ queryKey: graphicComponentsQuery.queryKey });
 }
 

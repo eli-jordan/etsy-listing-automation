@@ -6,7 +6,7 @@ import type { OrderPage } from "../../api/orders";
 import { getListing } from "../../api/listings";
 import { galleryPicture, mediaKind } from "../../media";
 import { useData } from "../../shell/query";
-import type { TemplateMediaEntry } from "../../types";
+import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
@@ -26,7 +26,7 @@ function orderImages(
   etsyImage: string | null | undefined,
 ) {
   if (!gallery) return [etsyImage];
-  const { listing, detail } = gallery;
+  const { detail } = gallery;
   const choices = (variant ?? "").split(" · ").map((choice) =>
     choice
       .toLowerCase()
@@ -39,13 +39,8 @@ function orderImages(
   );
   const swatch = matching.find((entry) => entry.template === detail.etsy.variation_images);
   const cover = detail.media.find((entry) => mediaKind(entry) === "image");
-  const version = detail.modified_at ?? detail.design_content_hash ?? "";
-  return [
-    swatch && galleryPicture(listing, version, swatch),
-    ...matching.map((entry) => galleryPicture(listing, version, entry)),
-    etsyImage,
-    cover && galleryPicture(listing, version, cover),
-  ];
+  const picture = (entry: MediaEntry) => galleryPicture(detail, entry, { layers: false });
+  return [swatch && picture(swatch), ...matching.map(picture), etsyImage, cover && picture(cover)];
 }
 
 export function ItemPicture({

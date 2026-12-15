@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
-import { pictureFor, type SceneSource } from "../../media";
+import { galleryPicture, pictureFor } from "../../media";
 import type { RenderSnapshot } from "../../types";
 import {
   formatPriceRange,
@@ -47,7 +47,6 @@ const thumb = (...marks: (string | false)[]) => [THUMB, ...marks.filter(Boolean)
 
 export interface ListingMediaContext {
   name: string;
-  scene: SceneSource | null;
 }
 
 /** The scene that shows the `media:` entry `ref` names; `null` for a shared-asset or
@@ -78,7 +77,7 @@ function afterTileImage(
   if (scene === null) {
     // An entry id has no slash or dot; a file ref always has one.
     const file = ref.includes("/") || ref.includes(".");
-    const src = file ? pictureFor(ref, listing.scene, "full", listing.name || null) : null;
+    const src = file ? pictureFor(ref, null, "full", listing.name || null) : null;
     return { src, pending: false };
   }
   const layers = layersOf(renderSnapshot, ref);
@@ -86,21 +85,19 @@ function afterTileImage(
   if (previewsWaiting.has(layers === null ? ref : `${ref}+layers`)) {
     return { src: null, pending: true };
   }
-  const picture = { id: ref, template: scene.template, colour: scene.colour };
-  if (layers !== null) {
-    if (layers.state !== "cached") {
-      return { src: layerPreviewUrl(listing.name, ref, layers.layers_hash), pending: false };
-    }
-    const layered = { ...picture, layers: `./layers/${ref}.yaml` };
-    return { src: pictureFor(layered, listing.scene, "full"), pending: false };
+  if (layers !== null && layers.state !== "cached") {
+    return { src: layerPreviewUrl(listing.name, ref, layers.layers_hash), pending: false };
   }
-  if (scene.state !== "cached") {
+  if (layers === null && scene.state !== "cached") {
     return {
       src: previewUrl(listing.name, scene.template, scene.colour, scene.scene_hash),
       pending: false,
     };
   }
-  return { src: pictureFor(picture, listing.scene, "full"), pending: false };
+  const versions = { scene: scene.scene_hash, layered: layers?.layers_hash ?? null };
+  const picture = { id: ref, template: scene.template, colour: scene.colour };
+  const reviewed = { name: listing.name, picture_versions: { [ref]: versions } };
+  return { src: galleryPicture(reviewed, picture, { size: "full" }), pending: false };
 }
 
 function AfterTile({

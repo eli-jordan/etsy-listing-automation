@@ -425,6 +425,25 @@ describe("reading the listing again", () => {
     expect(view().detail).toMatchObject({ media: ["three.png"], media_version: "v2" });
   });
 
+  it("keeps the saved gallery's picture versions while an edit to it waits", async () => {
+    const saved = { one: { scene: "1" } };
+    const { autosave, view, settle } = editing(
+      "take-a-hike",
+      detail({ media: OLD, picture_versions: saved }),
+      {
+        save: async () => ({
+          saved: true,
+          detail: detail({ media: ["two.png"], picture_versions: { one: { scene: "2" } } }),
+        }),
+      },
+    );
+
+    autosave.update({ media: ["two.png"] });
+    expect(view().detail.picture_versions).toEqual(saved);
+    await settle();
+    expect(view().detail.picture_versions).toEqual({ one: { scene: "2" } });
+  });
+
   it("keeps a gallery edit made after the read began, shown and saved", async () => {
     const answer = deferred<ListingDetail>();
     const { autosave, view, transport, settle } = editing(

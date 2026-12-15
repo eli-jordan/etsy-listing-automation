@@ -9,7 +9,6 @@ import {
 import { graphicComponentsQuery } from "../../api/queries";
 import { type Clipboard, type KeptHistory, LayerEditor } from "../../layers/editor/store";
 import type { Component } from "../../layers/core/types";
-import { pictureFor } from "../../media";
 import { useData } from "../../shell/query";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { layersKey } from "./entryLayers";
@@ -140,22 +139,4 @@ function openImageLayers(
       ...(history ? { history } : {}),
     },
   );
-}
-
-/** A mockup's small picture, whose URL changes with everything it shows. */
-export function layeredPicture(
-  detail: ListingDetail,
-  mockup: Mockup,
-  layersVersion: string | undefined,
-): string {
-  const version = [
-    detail.design_content_hash,
-    layersVersion,
-    mockup.sample?.id,
-    mockup.sample?.proof,
-    mockup.layers ? detail.modified_at : null,
-  ]
-    .filter(Boolean)
-    .join(".");
-  return pictureFor(mockup, { listing: detail.name, version }, "tile", detail.name);
 }

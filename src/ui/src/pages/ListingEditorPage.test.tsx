@@ -10,6 +10,7 @@ import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRu
 import type { DesignMap, Issue, ListingDetail, ListingSummary } from "../types";
 import { ListingEditorPage } from "./ListingEditorPage";
 import { listingDetail as detail, fakeListings } from "../test/listings";
+import { assetsChanged } from "../layers/editor/assetVersion";
 import { AUTOSAVE_DEBOUNCE_MS } from "../hooks/writeLoop";
 import { controlledClock } from "../test/clock";
 import { type Deferred, deferred, must } from "../test/helpers";
@@ -669,6 +670,41 @@ describe("ListingEditorPage", () => {
       const group = screen.getByRole("radiogroup", { name: "Where the design comes from" });
       return within(group).getByRole("radio", { name });
     }
+
+    it("reads the listing again once its samples' proofs were made again under the same ids", async () => {
+      fakeApi().on("GET", "/api/proof-models", () => []);
+      withSamples(1);
+      const read = listed({ kind: "custom", design: {}, custom: SETUP });
+      openAt("/listings/take-a-hike");
+      expect(await screen.findByText("1 sample")).toBeInTheDocument();
+      fireEvent.click(screen.getByText("Pricing"));
+      await waitFor(() => expect(fakeSamples().listSamples).toHaveBeenCalledTimes(2));
+      expect(read).toHaveBeenCalledTimes(1);
+
+      const page = await fakeSamples().listSamples("take-a-hike");
+      if (page instanceof Response) throw new Error("no samples");
+      const proofs = page.samples[0]?.proofs.map((p) => ({
+        ...p,
+        made_at: "2026-12-02T10:00:00Z",
+      }));
+      fakeSamples().listSamples.mockResolvedValue({
+        ...page,
+        samples: page.samples.map((sample) => ({ ...sample, proofs: proofs ?? [] })),
+      });
+      fireEvent.click(screen.getByText("Listing Images"));
+
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    });
+
+    it("reads the listing again once a picture file was replaced", async () => {
+      const read = listed();
+      openAt("/listings/take-a-hike");
+      await screen.findByRole("heading", { name: "take-a-hike" });
+
+      act(() => assetsChanged());
+
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    });
 
     const patchAnswers = (over: Partial<ListingDetail>) =>
       fakeListings().patchListing.mockImplementation(async () => detail(over));

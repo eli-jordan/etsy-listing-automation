@@ -12,7 +12,13 @@ import yaml
 from PIL import Image
 
 from tests.support.browser import eventually, listing_yaml
-from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
+from tests.support.builders import (
+    FIXTURE_LISTING,
+    edit_listing,
+    offline_context,
+    write_design,
+    write_sample,
+)
 from tests.support.layer_doubles import FILLED, answer
 from tests.support.layer_editor import (
     ENTRY,
@@ -831,6 +837,7 @@ def test_the_mockup_photo_stays_up_until_the_new_one_has_loaded(page, workspace_
 
     page.route(_is_photo, hold)
 
+    write_design(workspace_root, (400, 400))
     panel = dialog.get_by_role("complementary", name="Layer settings")
     panel.get_by_role("button", name="+ Add").click()
     panel.get_by_role("menuitem", name="Text", exact=True).click()

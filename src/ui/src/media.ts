@@ -1,7 +1,7 @@
 import { templateDesignPreviewUrl, templatePhotoUrl, templateThumbnailUrl } from "./api/calibrator";
 import { fileUrl, SHOP } from "./api/files";
 import { listingScenePreviewUrl } from "./api/listings";
-import type { MediaEntry, TemplateMediaEntry, TemplateSummary } from "./types";
+import type { ListingDetail, MediaEntry, TemplateMediaEntry, TemplateSummary } from "./types";
 
 /** The domain questions about a `media:` entry (its name, kind, picture and
  * source file), layered over the api modules' one-per-endpoint URL builders. */
@@ -28,14 +28,18 @@ export function mediaKind(entry: MediaEntry): "image" | "video" {
   return /\.(mp4|mov)$/i.test(entry) ? "video" : "image";
 }
 
+/** A listing as the server last answered it. Its `picture_versions` are of the saved gallery, so
+ * no picture is asked for ahead of the save it shows, whatever the page has edited since. */
+export type SavedGallery = Pick<ListingDetail, "name" | "picture_versions">;
+
+/** A saved listing's scenes: its gallery's, and those of the mockups it could still add. */
 export interface SceneSource {
   listing: string;
+  /** The design's version, for a scene that is not in the saved gallery. */
   version: string;
-  /** Each template's saved-position signature. */
+  /** Each template's saved-position signature, for the same scenes. */
   positions?: Readonly<Record<string, string>>;
-  /** Each gallery entry's own part of its picture's URL, by entry id: what it prints (a
-   * custom listing's sample) and its layers' version, so a change to either is a new URL. */
-  entries?: Readonly<Record<string, string>>;
+  gallery?: SavedGallery;
 }
 
 export function sceneSource(
@@ -111,19 +115,26 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
   return fileUrl(scope, owner.name, (owner.copies?.[ref] ?? ref).slice(2), { thumbnail });
 }
 
-/** One image of a listing's gallery at editor size: a shared photo as it is, a scene drawn
- * with the listing's design. `version` busts the cache when the design changes. */
-export function galleryPicture(listing: string, version: string, entry: MediaEntry): string {
-  return typeof entry === "string"
-    ? pictureFor(entry, null, "full", listing)
-    : listingScenePreviewUrl(
-        listing,
-        entry.template,
-        entry.colour ?? null,
-        version,
-        "editor",
-        entry.id ?? null,
-      );
+/** The picture of one entry of a saved listing's gallery, with its layers unless `layers` is
+ * false. The address changes with anything the picture shows and with nothing else. */
+export function galleryPicture(
+  saved: SavedGallery,
+  entry: MediaEntry,
+  { size = "editor", layers = true }: { size?: "editor" | "full"; layers?: boolean } = {},
+): string {
+  if (typeof entry === "string") return pictureFor(entry, null, "full", saved.name);
+  const versions = entry.id === undefined ? undefined : saved.picture_versions[entry.id];
+  const layered = layers ? versions?.layered : null;
+  return listingScenePreviewUrl(
+    saved.name,
+    entry.template,
+    entry.colour ?? null,
+    layered ?? versions?.scene ?? "",
+    size,
+    // The server refuses an entry it hasn't saved.
+    versions === undefined ? null : (entry.id ?? null),
+    Boolean(layered),
+  );
 }
 
 export function ownedTile(entry: MediaEntry, owner: MediaOwner): string {
@@ -137,27 +148,18 @@ export function templatePicture(
   size: PictureSize = "full",
   entry?: TemplateMediaEntry,
 ): string {
-  if (
-    size === "tile" &&
-    !(entry?.id && artwork !== null && typeof artwork === "object" && "listing" in artwork)
-  )
-    return templateThumbnailUrl(template, colour);
+  const gallery = isSceneSource(artwork) ? artwork.gallery : undefined;
+  if (gallery !== undefined && entry?.id !== undefined && entry.id in gallery.picture_versions)
+    return galleryPicture(gallery, entry, { size: size === "tile" ? "editor" : "full" });
+  if (size === "tile") return templateThumbnailUrl(template, colour);
   if (artwork === null) return templatePhotoUrl(template, colour);
-  if (typeof artwork === "string" || "testDesign" in artwork) {
-    return templateDesignPreviewUrl(template, artwork, colour);
-  }
-  const position = artwork.positions?.[template];
-  const own = entry?.id === undefined ? undefined : artwork.entries?.[entry.id];
-  const version = [artwork.version, position, own].filter(Boolean).join(".");
-  return listingScenePreviewUrl(
-    artwork.listing,
-    template,
-    colour,
-    version,
-    size === "tile" ? "editor" : "full",
-    entry?.id ?? null,
-    typeof entry?.layers === "string",
-  );
+  if (!isSceneSource(artwork)) return templateDesignPreviewUrl(template, artwork, colour);
+  const version = [artwork.version, artwork.positions?.[template]].filter(Boolean).join(".");
+  return listingScenePreviewUrl(artwork.listing, template, colour, version);
+}
+
+function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
+  return typeof artwork === "object" && artwork !== null && "listing" in artwork;
 }
 
 export function scenePath(

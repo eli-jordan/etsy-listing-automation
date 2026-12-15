@@ -4,6 +4,9 @@ export const LAYERS_FAILED = "The layers failed to render. This is the plain moc
 
 const LAYERS = /&layers=1\b/;
 
+/** The same gallery mockup's picture as its bare scene. */
+export const withoutLayers = (url: string) => url.replace(LAYERS, "");
+
 /** A gallery mockup's picture: `url`, or the same one without its layers when the server can't
  * draw them, which the page must say (`failed`). A changed `url` is tried anew. */
 export function useLayersShown(url: string): { src: string; failed: boolean } {
@@ -18,5 +21,5 @@ export function useLayersShown(url: string): { src: string; failed: boolean } {
     };
   }, [url]);
   const failed = refused === url;
-  return { src: failed ? url.replace(LAYERS, "") : url, failed };
+  return { src: failed ? withoutLayers(url) : url, failed };
 }

@@ -151,8 +151,8 @@ export class ListingAutosave {
   loadGallery = async () => {
     if (this.name === null) return;
     try {
-      const { media, media_version } = await this.transport.read(this.name);
-      this.adopt({ media, media_version });
+      const { media, media_version, picture_versions } = await this.transport.read(this.name);
+      this.adopt({ media, media_version, picture_versions });
       this.show({ galleryConflict: null });
     } catch (error) {
       const galleryConflict = `${GALLERY_CONFLICT}\nCouldn’t load them: ${errorMessage(error)}`;

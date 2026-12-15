@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { listingScenePreviewUrl } from "../../api/listings";
 import { LayeredImage } from "../../components/LayeredImage";
 import { Alert } from "../../components/ui/Alert";
 import { usePicture, usePictureLoader } from "../../layers/editor/assets";
@@ -8,14 +7,13 @@ import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import type { LayerEditor } from "../../layers/editor/store";
-import { mediaLabel } from "../../media";
+import { galleryPicture, mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
-import { useEntryLayers } from "./entryLayers";
+import { useLayerCounts } from "./entryLayers";
 import {
   type EditedImage,
   type KeptEdits,
   isMockup,
-  layeredPicture,
   type LoadedLayers,
   useImageEditor,
   useImageLayers,
@@ -72,12 +70,13 @@ function ImageStrip({
   current: string;
   onSwitch: (entry: string) => void;
 }) {
-  const layers = useEntryLayers(detail.name, detail.media);
+  const layers = useLayerCounts(detail.name, detail.media);
   return (
     <nav className="editor-filmstrip" aria-label="Images">
       {detail.media.filter(isMockup).map((mockup) => {
         const position = detail.media.indexOf(mockup) + 1;
         const here = mockup.id === current;
+        const count = layers[mockup.id] ?? 0;
         return (
           <button
             key={mockup.id}
@@ -89,13 +88,13 @@ function ImageStrip({
           >
             <LayeredImage
               className="size-full object-cover"
-              src={layeredPicture(detail, mockup, layers[mockup.id]?.version)}
+              src={galleryPicture(detail, mockup)}
               draggable={false}
             />
             <span className="editor-frame-number">{position}</span>
-            {(layers[mockup.id]?.count ?? 0) > 0 && (
-              <span className="editor-frame-count" title={`${layers[mockup.id]?.count} layers`}>
-                {layers[mockup.id]?.count}
+            {count > 0 && (
+              <span className="editor-frame-count" title={`${count} layers`}>
+                {count}
               </span>
             )}
           </button>
@@ -117,16 +116,8 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { editor, state } = useImageEditor(image, params.get("selected"), image.kept);
-  // The scene and the context follow what the saved listing prints (its sample).
-  const saved = (detail.modified_at ?? "").replace(/\D/g, "");
-  const background = listingScenePreviewUrl(
-    detail.name,
-    entry.template,
-    entry.colour ?? null,
-    [detail.design_content_hash, saved].filter(Boolean).join("."),
-    "full",
-    entry.id,
-  );
+  // Bare: the canvas draws the layers.
+  const background = galleryPicture(detail, entry, { size: "full", layers: false });
   const load = usePictureLoader(detail.name);
   // Layer coordinates are the full-size scene's pixels.
   const { loaded: scene, failed, retry } = usePicture(background, load);
