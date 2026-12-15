@@ -88,7 +88,7 @@ def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_ro
     page.get_by_text("Briefs are drafted automatically.", exact=False).wait_for()
     create.click()
 
-    page.get_by_text("Briefs are written for you", exact=False).wait_for()
+    page.locator("table.bc-table tbody tr").first.wait_for()
     rows = page.locator("table.bc-table tbody tr")
     assert rows.count() == 3
     names = ["night-hike-club", "cedar-trail", "summit-coffee"]
@@ -272,7 +272,7 @@ def test_drop_a_zip_with_folders_a_duplicate_and_a_text_file(page, workspace_roo
     )
 
     page.get_by_role("button", name="Create 3 listings").click()
-    page.get_by_text("Briefs are written for you", exact=False).wait_for()
+    page.locator("table.bc-table tbody tr").first.wait_for()
     listing = workspace_root / "listings" / "fjord-mornings-final" / "listing.yaml"
     written = yaml.safe_load(listing.read_text(encoding="utf-8"))
     assert written["design"] == {"default": "designs/fjord-mornings.png"}
