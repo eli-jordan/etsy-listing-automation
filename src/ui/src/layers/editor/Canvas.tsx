@@ -224,7 +224,11 @@ export function Canvas(props: CanvasProps) {
       if (!node || !el || !layer) continue;
       const [scaleX, scaleY, width] = [node.scaleX(), node.scaleY(), node.width()];
       const drawn = { ...node.position(), rotation: node.rotation(), scaleX, scaleY, width };
-      changes[id] = changesOf(layer, el, drawn);
+      const changed = changesOf(layer, el, drawn);
+      changes[id] = changed;
+      // React sets only what changed, so what the gesture may not change is put back here.
+      for (const key of ["x", "y", "rotation"] as const)
+        if (!(key in changed)) node.setAttrs({ [key]: el[key] });
       if (el.type !== "group")
         node.scale({ x: numberOf(el, "scaleX", 1), y: numberOf(el, "scaleY", 1) });
     }

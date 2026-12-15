@@ -1087,3 +1087,25 @@ def test_layers_resized_together_keep_their_new_sizes(page, workspace_root: Path
 
     page.keyboard.press("Control+z")
     eventually(page, lambda: (_by_id(workspace_root, "el_two") or {})["y"] == 400, "one undo")
+
+
+def test_a_layer_that_follows_a_reference_stays_put_when_others_are_dragged(
+    page, workspace_root: Path
+) -> None:
+    edit_listing(workspace_root, fields={"side": {"label": "Side", "kind": "number", "value": 240}})
+    side = "{listing.field.side}"
+    write_layers(workspace_root, [_box("el_free", 240, 100), _box("el_bound", side, side)])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    _select_both(page, dialog, (240, 100), (240, 240))
+
+    _drag(page, _screen(dialog, 240, 100), _screen(dialog, 300, 160))
+    eventually(page, lambda: (_by_id(workspace_root, "el_free") or {})["x"] > 280, "the move")
+    assert (_by_id(workspace_root, "el_bound") or {})["x"] == side
+    drawn = page.evaluate(
+        """() => {
+          const node = window.Konva.stages.at(-1).findOne("#el_bound");
+          return [node.x(), node.y()];
+        }"""
+    )
+    assert drawn == [240, 240]
