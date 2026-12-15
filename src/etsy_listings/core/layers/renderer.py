@@ -94,16 +94,6 @@ class Inspection:
             resolved=list(answer.get("resolved", [])),
         )
 
-    def document(self) -> dict[str, Any]:
-        return {
-            "issues": self.issues,
-            "needs": {
-                "srcs": list(self.srcs),
-                "fonts": [{"family": family, "weight": weight} for family, weight in self.fonts],
-            },
-            "resolved": self.resolved,
-        }
-
 
 def _installed_command() -> Sequence[str]:
     return LayerRuntime().ensure().command()
@@ -231,8 +221,9 @@ class LayerRenderer:
             raw.unlink(missing_ok=True)
         return answer.get("tree")
 
-    def inspect(self, scene: LayerScene) -> Inspection:
-        return Inspection.of(self._call({"op": "issues", **scene.request()}))
+    def inspect(self, scene: LayerScene) -> dict[str, Any]:
+        """The worker's ``issues`` answer, which :class:`Inspection` reads."""
+        return self._call({"op": "issues", **scene.request()})
 
     def _call(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._lock:

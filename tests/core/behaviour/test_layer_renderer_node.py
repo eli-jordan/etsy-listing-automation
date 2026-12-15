@@ -19,9 +19,13 @@ def test_issues_evaluate_references_without_drawing(layer_renderer: LayerRendere
     text = {"id": "t", "type": "text", "text": "{listing.field.missing}", "x": 1, "y": 1}
     copy = {"id": "c", "type": "component", "component": "nope", "x": 1, "y": 1}
 
-    found = layer_renderer.inspect(LayerScene([text, copy], components=[BADGE], context={}))
+    scene = LayerScene([text, copy], components=[BADGE], context={})
+    found = layer_renderer.inspect(scene)["issues"]
 
-    assert {(i["level"], i.get("node")) for i in found.issues} == {("warning", "t"), ("error", "c")}
+    assert {(i["level"], i.get("node")) for i in found} == {
+        ("warning", "t"),
+        ("error", "c"),
+    }
 
 
 def test_render_draws_the_base_and_the_layers_and_stays_warm(

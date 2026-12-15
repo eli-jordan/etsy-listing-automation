@@ -110,9 +110,9 @@ def inspect(workspace: Workspace, scene: LayerScene) -> Inspection:
         return Inspection.of(json.loads(read_bytes_retrying(path)))
     except (FileNotFoundError, ValueError):
         pass
-    found = renderer.inspect(scene)
-    write_json_atomic(path, found.document())
-    return found
+    answer = renderer.inspect(scene)
+    write_json_atomic(path, answer)
+    return Inspection.of(answer)
 
 
 def _picture(workspace: Workspace, listing: str, src: str, context: LayerContext) -> Path:

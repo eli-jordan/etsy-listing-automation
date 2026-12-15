@@ -12,6 +12,7 @@ from PIL import Image
 
 from etsy_listings.core.layers.renderer import (
     FontFile,
+    Inspection,
     LayerRenderer,
     LayerRenderError,
     LayerScene,
@@ -73,10 +74,10 @@ def test_one_warm_process_answers_every_request(tmp_path: Path) -> None:
         "render": [{"ok": True, "fill": [1, 2, 3, 4]}],
     }
     with _renderer(tmp_path, answers) as renderer:
-        assert renderer.inspect(SCENE).issues == [ISSUE]
+        assert renderer.inspect(SCENE)["issues"] == [ISSUE]
         first = renderer.pid
         renderer.render(_job(tmp_path), tmp_path / "out.png")
-        assert renderer.inspect(SCENE).issues == [ISSUE]
+        assert renderer.inspect(SCENE)["issues"] == [ISSUE]
         assert renderer.pid == first
 
 
@@ -89,7 +90,7 @@ def test_a_refused_request_is_its_error_and_the_worker_stays_up(tmp_path: Path) 
         with pytest.raises(LayerRenderError, match=r"No file was given for the picture x\.png"):
             renderer.render(_job(tmp_path), tmp_path / "out.png")
         first = renderer.pid
-        assert renderer.inspect(SCENE).issues == []
+        assert renderer.inspect(SCENE)["issues"] == []
         assert renderer.pid == first
 
 
@@ -115,7 +116,7 @@ def test_a_worker_that_times_out_is_stopped_and_the_next_job_restarts_it(tmp_pat
     with _renderer(tmp_path, answers, timeout=1.0) as renderer:
         with pytest.raises(LayerRenderError, match="took longer than 1 s"):
             renderer.inspect(SCENE)
-        assert renderer.inspect(SCENE).issues == [ISSUE]
+        assert renderer.inspect(SCENE)["issues"] == [ISSUE]
     assert _requests(tmp_path) == ["issues", "issues"]
 
 
@@ -173,7 +174,7 @@ def test_inspect_answers_issues_needs_and_resolved_values(tmp_path: Path) -> Non
     answers = {"issues": [{"ok": True, "issues": [ISSUE], "needs": needs, "resolved": resolved}]}
 
     with _renderer(tmp_path, answers) as renderer:
-        found = renderer.inspect(SCENE)
+        found = Inspection.of(renderer.inspect(SCENE))
 
     assert found.issues == [ISSUE]
     assert found.srcs == ("designs/a.png",)
