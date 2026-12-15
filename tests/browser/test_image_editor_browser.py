@@ -237,6 +237,7 @@ def test_listing_fields_are_saved_and_renamed_on_every_image(
     panel.get_by_label("Issues in gift line").wait_for()
     panel.get_by_role("button", name="gift line", exact=True).click()
     panel.get_by_role("alert").filter(has_text="gift line has no value").wait_for()
+    panel.get_by_text("Shows nothing on this image").wait_for()
     dialog.get_by_text("Saved", exact=True).wait_for()
     dialog.locator(".layer-canvas[data-ready='true']").wait_for()
     page.screenshot(path=str(screenshots / "04-missing-reference.png"))
@@ -296,6 +297,8 @@ def test_a_text_reads_the_chosen_samples_answer(
     page.get_by_role(
         "option", name="Pet name listing.sample.answer.name Rocky", exact=True
     ).wait_for()
+    labels = page.get_by_role("option").locator("> span")
+    assert len({labels.nth(i).bounding_box()["x"] for i in range(labels.count())}) == 1
     page.screenshot(path=str(screenshots / "04-reference-autocomplete.png"))
     content.press("Enter")
     _eventually(
@@ -401,8 +404,9 @@ def test_move_resize_delete_and_undo_save_the_layer_file_and_change_the_tile(
 
 
 def test_a_save_over_a_changed_file_shows_the_conflict_and_loses_nothing(
-    page, workspace_root: Path
+    page, workspace_root: Path, screenshots: Path
 ) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
     _open_images(page)
     dialog = _edit_from_tile(page)
     elsewhere = [COPY, {**TEXT, "text": "Changed elsewhere"}]
@@ -411,6 +415,10 @@ def test_a_save_over_a_changed_file_shows_the_conflict_and_loses_nothing(
     _drag(page, _screen(dialog, 240, 150), _screen(dialog, 300, 200))
 
     dialog.get_by_text("changed somewhere else").wait_for()
+    theirs = dialog.get_by_role("button", name="Use theirs").bounding_box()
+    panel = dialog.get_by_role("complementary", name="Layer settings").bounding_box()
+    assert theirs["x"] + theirs["width"] < panel["x"]
+    page.screenshot(path=str(screenshots / "05-conflict-notice.png"))
     assert _saved(workspace_root) == elsewhere
     dialog.get_by_role("button", name="Keep mine").click()
     _eventually(page, lambda: (_by_id(workspace_root, "el_text") or {}).get("x") != 240, "mine")

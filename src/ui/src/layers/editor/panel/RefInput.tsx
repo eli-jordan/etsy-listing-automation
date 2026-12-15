@@ -212,7 +212,7 @@ export function RefInput({
       )}
       {refsIn(value).length > 0 && (
         <p className="hint mt-1">
-          Shows <b>{String(result.value ?? "")}</b> on this image
+          Shows <b>{String(result.value ?? "") || "nothing"}</b> on this image
         </p>
       )}
       <ReferenceIssues issues={result.issues} />

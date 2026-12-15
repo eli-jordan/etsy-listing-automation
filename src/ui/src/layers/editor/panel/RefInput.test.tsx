@@ -78,3 +78,10 @@ it("chips a complete typed reference with the whitespace the shared parser accep
   await user.keyboard("{{ listing.name }");
   expect(screen.getByLabelText("Stored content").textContent).toBe("Hi {listing.name}");
 });
+
+it("says a text shows nothing when its reference has no value", () => {
+  render(<Input initial="{listing.field.gone}" />);
+  expect(screen.getByText("nothing").parentElement).toHaveTextContent(
+    "Shows nothing on this image",
+  );
+});

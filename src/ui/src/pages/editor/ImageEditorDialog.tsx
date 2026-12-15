@@ -416,20 +416,20 @@ function useSceneSize(
 function ConflictNotice({ editor, message }: { editor: LayerEditor; message: string }) {
   return (
     <div
-      className="absolute top-4 left-1/2 flex max-w-[640px] -translate-x-1/2 items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)]"
+      className="absolute top-4 right-[384px] left-[108px] mx-auto flex w-fit max-w-[640px] items-center gap-3 rounded-md border border-warning bg-surface px-4 py-2 text-sm [box-shadow:var(--shadow-md)]"
       role="alert"
     >
       <span>{message}</span>
       <button
         type="button"
-        className="btn btn-primary btn-sm"
+        className="btn btn-primary btn-sm shrink-0"
         onClick={() => void editor.keepMine()}
       >
         Keep mine
       </button>
       <button
         type="button"
-        className="btn btn-secondary btn-sm"
+        className="btn btn-secondary btn-sm shrink-0"
         onClick={() => void editor.takeTheirs()}
       >
         Use theirs

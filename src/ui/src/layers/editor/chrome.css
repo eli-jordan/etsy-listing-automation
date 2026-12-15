@@ -994,6 +994,10 @@
   min-width: 0;
 }
 
+.editor-ref-option > span {
+  flex: 1;
+}
+
 .editor-ref-option code,
 .editor-ref-option small {
   overflow: hidden;
