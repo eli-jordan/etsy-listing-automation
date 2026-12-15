@@ -141,8 +141,13 @@ export function renameVariable(component: Component, name: string, label: string
   );
   return renamed;
 }
-/** Which variable each name is: its key outlives a rename, and a re-kind is a new identity. */
-export type Identities = Record<string, { key: string; kind: Kind }>;
+/** One variable, whatever its name: its key outlives a rename, and a re-kind is a new identity. */
+export interface Identity {
+  key: string;
+  kind: Kind;
+}
+/** Which variable each name is. Two names are one variable where copies may hold either. */
+export type Identities = Record<string, Identity>;
 
 /** Carries the values copies hold through a component's variable edits. A value follows its
  * variable's rename and is dropped when the variable is removed or changes kind; `kept`
@@ -154,15 +159,13 @@ export function followVariables(
   to: Identities,
   kept: Map<string, Value>,
 ): Layer[] {
-  const identity = (copy: Copy, at: { key: string; kind: Kind }) =>
-    `${copy.id}/${at.key}/${at.kind}`;
+  const identity = (copy: Copy, at: Identity) => `${copy.id}/${at.key}/${at.kind}`;
   return layers.map((layer) => {
     if (layer.type !== "component" || layer.component !== component) return layer;
     const values = layer.values ?? {};
-    for (const [name, at] of Object.entries(from)) {
+    for (const at of Object.values(from)) kept.delete(identity(layer, at));
+    for (const [name, at] of Object.entries(from))
       if (Object.hasOwn(values, name)) kept.set(identity(layer, at), values[name]);
-      else kept.delete(identity(layer, at));
-    }
     const unrelated = Object.entries(values).filter(
       ([name]) => !Object.hasOwn(from, name) && !Object.hasOwn(to, name),
     );

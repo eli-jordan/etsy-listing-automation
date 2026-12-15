@@ -292,6 +292,11 @@ for a field rename. Versions, write order and finishing a half-done save stay in
 they differ between the two and a step missed by the editor would lose edits silently. An adapter only
 replaces what it has read: saving again without `rebase` is refused again.
 
+Keep mine on a component another window renamed a variable of carries the images' values back to the
+seller's name, but only when exactly one variable is gone, exactly one is new and both have the same
+type. Otherwise the images' values stay exactly as they are, because moving or dropping one would be a
+guess.
+
 - **Image editor:** `pages/editor/ImageEditorDialog.tsx` on `WideDialog`, routed as
   `listings/:name/images/:entryId` under the listing page (`routes.tsx`). The tile's **Edit**
   (`MediaReel.tsx`) and the preview pane's **Edit image** open it. The base picture is

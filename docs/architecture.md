@@ -2365,7 +2365,11 @@ writes the component, then brings every image's copies along: `ComponentDocument
 variables last followed with those just saved and rewrites each using image from a fresh read through
 `ops.followVariables`, retrying a file that changed in between. The component is written first so a
 refused save touches no image. Copies' values are never in the component's undo history; undo
-follows the variables back the same way. Deleting sends every using image's detached layers with
+follows the variables back the same way. Variable identities don't survive a reload, so Keep mine
+compares the variables last read with those on disk: exactly one gone and one new of the same type is
+a rename, and the copies' values come back under the seller's name. Anything else is a guess, so
+values held under names given elsewhere stay as they are. A copy that can't be written leaves the
+save failed, and Retry goes on from that image. Deleting sends every using image's detached layers with
 the delete, and the server refuses the whole request if any of them changed.
 The Preview on choice supplies only the context references resolve against.
 

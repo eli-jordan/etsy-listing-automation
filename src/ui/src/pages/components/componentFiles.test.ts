@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
-import type { Component, Layer } from "../../layers/core/types";
+import type { Component, Layer, Variable } from "../../layers/core/types";
 import { LayerEditor } from "../../layers/editor/store";
 import { queryClient } from "../../shell/query";
 import { fakeApi, refusal } from "../../test/api";
@@ -164,6 +164,183 @@ it("holds a stale save as a conflict, and Keep mine or Use theirs settles it", a
   expect(editor.snapshot().canUndo).toBe(false);
   expect(values()).toEqual({ caption: "World" });
   expect(disk.component.name).toBe("Theirs");
+});
+
+/** The seller has unsaved edits when another window saves `variables`, and the images' copies
+ * follow them. */
+async function conflictOver(
+  variables: Component["variables"],
+  values: Record<string, string | number>,
+  edit: (editor: LayerEditor) => void = (editor) => editor.renameComponent("Mine"),
+) {
+  const opened = workspace([copy({ caption: "World", tilt: 9 })]);
+  const { disk, editor } = opened;
+  disk.component = { ...BADGE, variables };
+  disk.componentVersion += 1;
+  disk.layers = [copy(values)];
+  disk.layersVersion += 1;
+  edit(editor);
+  await editor.flush();
+  expect(editor.snapshot().status.kind).toBe("conflict");
+  return opened;
+}
+const [CAPTION, TILT] = BADGE.variables as [Variable, Variable];
+const TITLE: Variable = { ...CAPTION, name: "title", label: "Title" };
+const ANGLE: Variable = { ...TILT, name: "angle", label: "Angle" };
+
+it("Keep mine carries the copies' values back from a name given elsewhere", async () => {
+  const { disk, editor, values } = await conflictOver([TITLE, TILT], { title: "World", tilt: 9 });
+  await editor.keepMine();
+  expect(editor.snapshot().status).toEqual({ kind: "saved" });
+  expect(disk.component.variables).toEqual(BADGE.variables);
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
+});
+
+it("Keep mine carries them on to the name the seller gave the variable meanwhile", async () => {
+  const { editor, values } = await conflictOver(
+    [TITLE, TILT],
+    { title: "World", tilt: 9 },
+    (mine) => mine.renameVariable("caption", "Headline"),
+  );
+  await editor.keepMine();
+  expect(values()).toEqual({ headline: "World", tilt: 9 });
+  editor.undo();
+  await editor.flush();
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
+});
+
+it("Keep mine keeps a value the other window's rename never reached", async () => {
+  const { editor, values } = await conflictOver([TITLE, TILT], { caption: "World", tilt: 9 });
+  await editor.keepMine();
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
+});
+
+it.each<{ elsewhere: string; variables: Variable[]; values: Record<string, string | number> }>([
+  { elsewhere: "two renamed", variables: [TITLE, ANGLE], values: { title: "World", angle: 9 } },
+  {
+    elsewhere: "one gone and one of another type new",
+    variables: [{ ...ANGLE, name: "title" }, TILT],
+    values: { title: 4, tilt: 9 },
+  },
+  { elsewhere: "one gone", variables: [TILT], values: { tilt: 9 } },
+  {
+    elsewhere: "one new",
+    variables: [...BADGE.variables, TITLE],
+    values: { caption: "World", tilt: 9, title: "New" },
+  },
+])("Keep mine leaves the copies' values alone with $elsewhere", async (theirs) => {
+  const { api, disk, editor, values } = await conflictOver(theirs.variables, theirs.values);
+  await editor.keepMine();
+  expect(editor.snapshot().status).toEqual({ kind: "saved" });
+  expect(disk.component.variables).toEqual(BADGE.variables);
+  expect(values()).toEqual(theirs.values);
+  expect(imageSaves(api)).toBe(0);
+});
+
+it("Keep mine leaves the values of names both windows gave their variables", async () => {
+  const { editor, values } = await conflictOver(
+    [TITLE, ANGLE],
+    { title: "World", angle: 9 },
+    (mine) => {
+      mine.renameVariable("caption", "Title");
+      mine.renameVariable("tilt", "Angle");
+    },
+  );
+  await editor.keepMine();
+  expect(values()).toEqual({ title: "World", angle: 9 });
+});
+
+it("Keep mine never drops the value of a variable removed here and renamed elsewhere", async () => {
+  const { editor, values } = await conflictOver(
+    [TITLE, TILT],
+    { title: "World", tilt: 9 },
+    (mine) => mine.removeVariable("caption"),
+  );
+  await editor.keepMine();
+  expect(values()).toEqual({ title: "World", tilt: 9 });
+  editor.undo();
+  await editor.flush();
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
+});
+
+it("Keep mine isn't saved until every image has its value back", async () => {
+  const { api, disk, editor, values } = await conflictOver([TITLE, TILT], {
+    title: "World",
+    tilt: 9,
+  });
+  let down = true;
+  api.on("PUT", "/api/listings/{name}/layers/{entry}", ({ body }) => {
+    if (down) return refusal(500, "disk full");
+    disk.layers = (body as { layers: Layer[] }).layers;
+    return { layers: disk.layers, version: "9" };
+  });
+  await editor.keepMine();
+  expect(editor.snapshot().status).toEqual({ kind: "error", message: "disk full" });
+  expect(values()).toEqual({ title: "World", tilt: 9 });
+  down = false;
+  expect((await editor.flush()).written).toBe(true);
+  expect(editor.snapshot().status).toEqual({ kind: "saved" });
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
+});
+
+it("Keep mine goes on from the image it stopped at", async () => {
+  const { api, editor } = await conflictOver([TITLE, TILT], {});
+  const files: Record<string, Layer[]> = {
+    one: [copy({ title: "World" })],
+    two: [copy({ title: "Moon" })],
+  };
+  const taken: string[] = [];
+  let down = true;
+  api
+    .on("GET", "/api/graphic-components/{component_id}/usages", () =>
+      Object.keys(files).map((entry) => ({ listing: "dog", entry })),
+    )
+    .on("GET", "/api/listings/{name}/layers/{entry}", ({ params }) => ({
+      layers: files[params.entry ?? ""],
+      version: "1",
+    }))
+    .on("PUT", "/api/listings/{name}/layers/{entry}", ({ params, body }) => {
+      const entry = params.entry ?? "";
+      if (entry === "two" && down) return refusal(500, "disk full");
+      taken.push(entry);
+      const { layers } = body as { layers: Layer[] };
+      files[entry] = layers;
+      return { layers, version: "2" };
+    });
+  await editor.keepMine();
+  expect(editor.snapshot().status.kind).toBe("error");
+  down = false;
+  await editor.flush();
+  expect(editor.snapshot().status.kind).toBe("saved");
+  expect(files).toEqual({
+    one: [copy({ caption: "World" })],
+    two: [copy({ caption: "Moon" })],
+  });
+  expect(taken).toEqual(["one", "two"]);
+});
+
+it("Keep mine follows a variable renamed again while it was saving", async () => {
+  const { api, disk, editor, values } = await conflictOver([TITLE, TILT], {
+    title: "World",
+    tilt: 9,
+  });
+  let raced = false;
+  api.on("PUT", "/api/graphic-components/{component_id}", ({ body }) => {
+    if (!raced) {
+      raced = true;
+      const headline = { ...CAPTION, name: "headline", label: "Headline" };
+      disk.component = { ...BADGE, variables: [headline, TILT] };
+      disk.layers = [copy({ headline: "World", tilt: 9 })];
+      return refusal(412, "stale component");
+    }
+    disk.component = (body as { component: Component }).component;
+    return { component: disk.component, version: "9" };
+  });
+  await editor.keepMine();
+  expect(editor.snapshot().status.kind).toBe("conflict");
+  expect(values()).toEqual({ headline: "World", tilt: 9 });
+  await editor.keepMine();
+  expect(values()).toEqual({ caption: "World", tilt: 9 });
 });
 
 it("leaves images alone for edits that keep every variable, and steps back through them", async () => {
