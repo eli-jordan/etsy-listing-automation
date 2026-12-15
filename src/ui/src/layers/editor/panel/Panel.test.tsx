@@ -1,10 +1,14 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import type { Component, Layer } from "../../core/types";
 import { LayerEditor } from "../store";
 import { Panel } from "./Panel";
 import { fakeApi } from "../../../test/api";
+
+// jsdom has no canvas and no fonts.
+vi.mock("./ComponentPreview", () => ({ ComponentPreview: () => null }));
+vi.mock("../assets", () => ({ useFonts: () => 0 }));
 
 const component: Component = {
   id: "badge",
@@ -29,6 +33,9 @@ function open(layers: Layer[], selection: string[] = [], definitions = [componen
       context={{}}
       background="/mockup.png"
       title="Dog shirt"
+      size={{ width: 2048, height: 2048 }}
+      assets={{}}
+      load={async () => ({ width: 100, height: 100 })}
     />,
   );
   return { editor, ...view };

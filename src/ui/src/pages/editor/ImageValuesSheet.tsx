@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState } from "react";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import type { ListingSave } from "../../hooks/listingAutosave";
@@ -13,25 +13,22 @@ import { useLeaving } from "../../layers/editor/useLeaving";
 import { mediaLabel } from "../../media";
 import { PANEL } from "../../phone/GlassDetail";
 import { PhoneSheet } from "../../phone/PhoneSheet";
-import type { ListingDetail } from "../../types";
 import { useEntryLayers } from "./entryLayers";
 import {
-  isMockup,
+  type EditedImage,
   layeredPicture,
   type LoadedLayers,
-  type Mockup,
-  openImageLayers,
+  useImageEditor,
   useImageLayers,
+  useMockup,
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 import { SaveMeta } from "./saveMeta";
 
-interface Props extends Omit<EntrySampleProps, "entry"> {
+interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor"> {
   entryId: string;
   /** Where the listing's own saves stand: the Sample select's. */
   save: ListingSave | undefined;
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
   onClose: () => void;
 }
 
@@ -42,13 +39,9 @@ interface Props extends Omit<EntrySampleProps, "entry"> {
  */
 export function ImageValuesSheet(props: Props) {
   const { detail, entryId, onClose } = props;
-  const entry = detail.media.filter(isMockup).find((mockup) => mockup.id === entryId);
+  const entry = useMockup(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const { open, close } = useClosing(editor, onClose);
-
-  useEffect(() => {
-    if (entry === undefined) onClose();
-  }, [entry, onClose]);
   if (entry === undefined) return null;
 
   return (
@@ -78,13 +71,8 @@ function useClosing(editor: LayerEditor | null, onClose: () => void) {
 
 function SheetBody({
   editor,
-  onEditor,
   ...props
-}: Props & {
-  entry: Mockup;
-  editor: LayerEditor | null;
-  onEditor: (editor: LayerEditor | null) => void;
-}) {
+}: Pick<Props, "save"> & EntrySampleProps & EditedImage & { editor: LayerEditor | null }) {
   const { detail, entry } = props;
   const { failure, loaded } = useImageLayers(detail, entry.id);
   const layers = useEntryLayers(detail.name, [entry]);
@@ -108,7 +96,7 @@ function SheetBody({
       )}
       {failure && <ErrorText>{failure}</ErrorText>}
       {!failure && !loaded && <LoadingLine />}
-      {loaded && <Values {...props} {...loaded} onEditor={onEditor} />}
+      {loaded && <Values {...props} {...loaded} />}
     </>
   );
 }
@@ -132,37 +120,10 @@ function Standing({
   );
 }
 
-function Values({
-  detail,
-  entry,
-  file,
-  context,
-  components,
-  onLayersFileChanged,
-  onListingChanged,
-  onEditor,
-}: LoadedLayers & {
-  detail: ListingDetail;
-  entry: Mockup;
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
-  onEditor: (editor: LayerEditor | null) => void;
-}) {
-  const [editor] = useState(() =>
-    openImageLayers({
-      listing: detail.name,
-      entry: entry.id,
-      file,
-      context,
-      onLayersFileChanged,
-      onListingChanged,
-    }),
-  );
-  useEffect(() => {
-    onEditor(editor);
-    return () => onEditor(null);
-  }, [editor, onEditor]);
-  const { layers, fields } = useSyncExternalStore(editor.subscribe, editor.snapshot);
+function Values(image: EditedImage & LoadedLayers) {
+  const { context, components } = image;
+  const { editor, state } = useImageEditor(image);
+  const { layers, fields } = state;
   const shown = { ...context.context, fields };
   const used = fieldsUsed(layers, fields);
   const copies = copiesOf(

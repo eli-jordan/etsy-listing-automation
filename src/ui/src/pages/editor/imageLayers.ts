@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   getLayerContext,
   getLayers,
@@ -71,22 +71,49 @@ export function useImageLayers(
   };
 }
 
+/** The gallery's mockup `entryId`; once it is gone, what shows it closes. */
+export function useMockup(detail: ListingDetail, entryId: string, onClose: () => void) {
+  const entry = detail.media.filter(isMockup).find((mockup) => mockup.id === entryId);
+  useEffect(() => {
+    if (entry === undefined) onClose();
+  }, [entry, onClose]);
+  return entry;
+}
+
+/** One image being edited, and who hears of it. */
+export interface EditedImage {
+  detail: ListingDetail;
+  entry: Mockup;
+  /** Refresh issues and the entry's layers key before a later listing PATCH. */
+  onLayersFileChanged: () => void;
+  onListingChanged: (patch: Record<string, unknown>) => void;
+  onEditor: (editor: LayerEditor | null) => void;
+}
+
+/** The image's editor with its state, opened once and shown to `onEditor` while it is mounted. */
+export function useImageEditor(image: EditedImage & LoadedLayers, selected?: string | null) {
+  const { file, onEditor } = image;
+  const [editor] = useState(() => {
+    const opened = openImageLayers(image);
+    opened.select(file.layers.map((layer) => layer.id).filter((id) => id === selected));
+    return opened;
+  });
+  useEffect(() => {
+    onEditor(editor);
+    return () => onEditor(null);
+  }, [editor, onEditor]);
+  return { editor, state: useSyncExternalStore(editor.subscribe, editor.snapshot) };
+}
+
 /** The editor over one image's layers and the listing's fields, saving both to the server. */
-export function openImageLayers({
-  listing,
-  entry,
+function openImageLayers({
+  detail: { name: listing },
+  entry: { id: entry },
   file,
   context,
   onLayersFileChanged,
   onListingChanged,
-}: {
-  listing: string;
-  entry: string;
-  file: LayerFile;
-  context: LayerContext;
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
-}): LayerEditor {
+}: EditedImage & LoadedLayers): LayerEditor {
   const transport: LayerTransport = {
     save: async (layers, version) => {
       const saved = await saveLayers(listing, entry, layers, version);

@@ -19,9 +19,9 @@ export interface PanelProps {
   context: Context;
   background?: string;
   title: string;
-  size?: { width: number; height: number };
-  assets?: Record<string, string>;
-  load?: LoadImage;
+  size: { width: number; height: number };
+  assets: Record<string, string>;
+  load: LoadImage;
   onEditComponent?: (id: string, copy: string) => void;
 }
 
@@ -64,9 +64,7 @@ export function Panel(props: PanelProps) {
   if (selected.length > 1 || singletonGroup)
     content = <MultiPanel editor={editor} selected={selected} />;
   return (
-    <Pictures
-      value={{ context, assets: props.assets ?? {}, restricted: state.component !== undefined }}
-    >
+    <Pictures value={{ context, assets: props.assets, restricted: state.component !== undefined }}>
       <aside aria-label="Layer settings" className="editor-panel">
         {content}
         {selected.length > 0 && <Arrange editor={editor} />}

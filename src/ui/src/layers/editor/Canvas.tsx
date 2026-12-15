@@ -2,13 +2,13 @@ import Konva from "konva";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import {
-  type ReactNode,
   type RefObject,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Group, Layer as KonvaLayer, Line, Rect, Stage, Transformer } from "react-konva";
 import type { LoadImage } from "../core/build";
@@ -18,7 +18,9 @@ import { withGroups } from "../core/ops";
 import { isRef } from "../core/refs";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve";
 import type { Component, Context, Element, Layer, Resolved } from "../core/types";
-import { useFonts } from "./assets";
+import { useFonts, useLoaded } from "./assets";
+import { Dock } from "./Dock";
+import { typing } from "./keys";
 import { SpecNode } from "./SpecNode";
 import type { LayerEditor } from "./store";
 import { InlineText } from "./InlineText";
@@ -96,14 +98,13 @@ function useView(
   const view = clamp(asked.key === key ? asked.view : FIT);
   const setView = (next: View) => setAsked({ key, view: clamp(next) });
   const fit = () => setAsked({ key, view: FIT });
-  const zoomBy = (factor: number) => {
-    const cx = insets.left + availW / 2;
-    const cy = insets.top + availH / 2;
+  const centre = { x: insets.left + availW / 2, y: insets.top + availH / 2 };
+  const zoomBy = (factor: number, at = centre) => {
     const scale = Math.max(0.02, Math.min(MAX_ZOOM, view.scale * factor));
     setView({
       scale,
-      x: cx - ((cx - view.x) / view.scale) * scale,
-      y: cy - ((cy - view.y) / view.scale) * scale,
+      x: at.x - ((at.x - view.x) / view.scale) * scale,
+      y: at.y - ((at.y - view.y) / view.scale) * scale,
     });
   };
   return { view, setView, fit, zoomBy };
@@ -113,8 +114,7 @@ function useSpaceHeld(): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
-      if (e.code !== "Space" || typing) return;
+      if (e.code !== "Space" || typing(document.activeElement)) return;
       setHeld(true);
       e.preventDefault();
     };
@@ -179,11 +179,7 @@ function literalOnly(layer: Layer, changes: Partial<Layer>): Partial<Layer> {
 
 export interface CanvasProps {
   editor: LayerEditor;
-  layers: Layer[];
-  selection: string[];
   components: Component[];
-  /** The component being defined: `layers` are its parts, on a chequered canvas. */
-  draft?: Component;
   context: Context;
   /** The mockup's scene, drawn under the layers (technical design, *Editor UI*). */
   background?: string;
@@ -191,16 +187,14 @@ export interface CanvasProps {
   load: LoadImage;
   insets: Insets;
   frameKey: string;
-  onSelect: (ids: string[], options?: { group?: boolean }) => void;
-  onChange: (changes: Changes) => void;
-  /** Floating controls over the canvas: the dock and the edit buttons. */
-  children?: (addText: () => void) => ReactNode;
 }
 
-/** The image editor's stage and its floating controls. */
+/** The image editor's stage and its floating controls. A component being defined shows its
+ * parts as the layers, on a chequered canvas. */
 export function Canvas(props: CanvasProps) {
-  const { layers, selection, components, context, background, load, onSelect, onChange } = props;
-  const { tool, editing } = props.editor.snapshot();
+  const { editor, components, context, background, size: frame, load } = props;
+  const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
+  const { layers, selection, tool, editing, component: draft } = state;
   const wrap = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const content = useRef<Konva.Group>(null);
@@ -208,42 +202,30 @@ export function Canvas(props: CanvasProps) {
   const nodes = useRef(new Map<string, Konva.Group | Konva.Shape>());
   const size = useSize(wrap);
   const { view, setView, fit, zoomBy } = useView(
-    props.size,
+    frame,
     size,
     props.insets,
     props.frameKey,
-    props.draft ? PART_FIT : PICTURE_FIT,
+    draft ? PART_FIT : PICTURE_FIT,
   );
-  const snapping = useSnapping(props.size, view.scale);
+  const snapping = useSnapping(frame, view.scale);
   const panning = useSpaceHeld();
-  const [ready, setReady] = useState<string | null>(null);
+  const scene = useLoaded(background, load);
 
   const resolved = useMemo(
-    () => resolveNodes(layers, components, context, props.draft ? { draft: props.draft } : {}),
-    [layers, components, context, props.draft],
+    () => resolveNodes(layers, components, context, draft ? { draft } : {}),
+    [layers, components, context, draft],
   );
   const fonts = useFonts(needs(resolved).fonts);
   const resolvedById = useMemo(() => new Map(resolved.map((r) => [r.id, r])), [resolved]);
   const specs = useMemo(
     () =>
       describeScene(
-        { ...(background ? { background } : {}), size: props.size, nodes: resolved },
+        { ...(background ? { background } : {}), size: frame, nodes: resolved },
         { placeholders: true },
       ),
-    [background, props.size, resolved],
+    [background, frame, resolved],
   );
-
-  useEffect(() => {
-    if (!background) return;
-    let live = true;
-    load(background).then(
-      () => live && setReady(background),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [background, load]);
 
   useEffect(() => {
     const t = transformer.current;
@@ -270,7 +252,7 @@ export function Canvas(props: CanvasProps) {
       const layer = layers.find((l) => l.id === id);
       if (node && el && layer) changes[id] = literalOnly(layer, changesOf(node, el));
     }
-    onChange(changes);
+    editor.change(changes);
   };
 
   // A straight text's side handles change its wrap width, not its scale (like tldraw).
@@ -296,14 +278,14 @@ export function Canvas(props: CanvasProps) {
     | null
   >(null);
   const [marquee, setMarquee] = useState<Box | null>(null);
-  const addText = (at = { x: props.size.width / 2, y: props.size.height / 2 }) =>
-    props.editor.add(
+  const addText = (at = { x: frame.width / 2, y: frame.height / 2 }) =>
+    editor.add(
       [
         newText(
           {
             text: "Your text",
             fontWeight: 700,
-            ...(props.draft ? { fontSize: 60, width: 400 } : { fontSize: 110 }),
+            ...(draft ? { fontSize: 60, width: 400 } : { fontSize: 110 }),
           },
           at,
         ),
@@ -315,7 +297,7 @@ export function Canvas(props: CanvasProps) {
 
   const place = (event: MouseEvent) => {
     const p = pointer();
-    if (p.x < 0 || p.y < 0 || p.x > props.size.width || p.y > props.size.height) return true;
+    if (p.x < 0 || p.y < 0 || p.x > frame.width || p.y > frame.height) return true;
     if (tool === "text") {
       event.preventDefault();
       addText({ x: p.x, y: p.y });
@@ -337,7 +319,7 @@ export function Canvas(props: CanvasProps) {
       e.target === stageRef.current || ["background", "frame"].includes(e.target.name());
     if (!empty || tool !== "select") return;
     drag.current = { kind: "marquee", x: p.x, y: p.y, moved: false, additive: e.evt.shiftKey };
-    if (!e.evt.shiftKey) onSelect([]);
+    if (!e.evt.shiftKey) editor.select([]);
   };
   const onStageMove = () => {
     const d = drag.current;
@@ -359,9 +341,7 @@ export function Canvas(props: CanvasProps) {
     const d = drag.current;
     drag.current = null;
     if (d?.kind === "shape") {
-      props.editor.add([
-        shapeAt(props.editor.snapshot().shape, d, marquee, props.draft ? partScale(props.size) : 1),
-      ]);
+      editor.add([shapeAt(state.shape, d, marquee, draft ? partScale(frame) : 1)]);
     }
     if (d?.kind === "marquee" && d.moved && marquee) {
       const hit = layers
@@ -371,24 +351,15 @@ export function Canvas(props: CanvasProps) {
         })
         .map((l) => l.id);
       const picked = withGroups(hit, layers);
-      onSelect(d.additive ? [...new Set([...selection, ...picked])] : picked);
+      editor.select(d.additive ? [...new Set([...selection, ...picked])] : picked);
     }
     setMarquee(null);
   };
   const onWheel = (e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
     const p = stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 };
-    if (e.evt.ctrlKey || e.evt.metaKey) {
-      const scale = Math.max(
-        0.02,
-        Math.min(MAX_ZOOM, view.scale * Math.exp(-e.evt.deltaY * 0.0025)),
-      );
-      setView({
-        scale,
-        x: p.x - ((p.x - view.x) / view.scale) * scale,
-        y: p.y - ((p.y - view.y) / view.scale) * scale,
-      });
-    } else setView({ ...view, x: view.x - e.evt.deltaX, y: view.y - e.evt.deltaY });
+    if (e.evt.ctrlKey || e.evt.metaKey) zoomBy(Math.exp(-e.evt.deltaY * 0.0025), p);
+    else setView({ ...view, x: view.x - e.evt.deltaX, y: view.y - e.evt.deltaY });
   };
 
   const handlersFor = (spec: Spec): Record<string, unknown> => {
@@ -404,12 +375,12 @@ export function Canvas(props: CanvasProps) {
         e.cancelBubble = true;
         const ids = withGroups([id], layers);
         if (e.evt.shiftKey)
-          onSelect(
+          editor.select(
             selection.includes(id)
               ? selection.filter((x) => !ids.includes(x))
               : [...new Set([...selection, ...ids])],
           );
-        else if (!selection.includes(id)) onSelect(ids);
+        else if (!selection.includes(id)) editor.select(ids);
       },
       onDragMove: (event: Konva.KonvaEventObject<MouseEvent>) => {
         if (selection.length !== 1) return;
@@ -426,8 +397,9 @@ export function Canvas(props: CanvasProps) {
       onTransform,
       onTransformEnd: writeBack,
       onDblClick: (event: Konva.KonvaEventObject<MouseEvent>) => {
-        if (layer.groupId && (selection.length !== 1 || selection[0] !== id)) return onSelect([id]);
-        if (layer.type === "text") return props.editor.editText({ id });
+        if (layer.groupId && (selection.length !== 1 || selection[0] !== id))
+          return editor.select([id]);
+        if (layer.type === "text") return editor.editText({ id });
         if (layer.type !== "component") return;
         let child: Konva.Node = event.target;
         let parent = child.getParent();
@@ -442,7 +414,7 @@ export function Canvas(props: CanvasProps) {
           definition?.type === "text" &&
           tokenEdit(String(definition.text), String(definition.text).replace(/\{var\.[^}]+\}/, ""))
         )
-          props.editor.editText({ id, child: definition.id });
+          editor.editText({ id, child: definition.id });
       },
     };
   };
@@ -464,12 +436,12 @@ export function Canvas(props: CanvasProps) {
         ?.elements.find((c) => c.id === editing?.child);
       const change = tokenEdit(String(child?.text ?? ""), value);
       if (!change) return "Keep the fixed words and change only the variable text.";
-      props.editor.setValue(editLayer.id, change.name, change.value);
+      editor.setValue(editLayer.id, change.name, change.value);
     } else if (editLayer) {
-      if (value.trim()) onChange({ [editLayer.id]: { text: value } });
-      else props.editor.removeLayers([editLayer.id]);
+      if (value.trim()) editor.change({ [editLayer.id]: { text: value } });
+      else editor.removeLayers([editLayer.id]);
     }
-    props.editor.editText(null);
+    editor.editText(null);
   };
 
   return (
@@ -481,7 +453,7 @@ export function Canvas(props: CanvasProps) {
       data-x={view.x}
       data-y={view.y}
       data-base={background}
-      data-ready={(!background || ready === background) && view.scale > 0}
+      data-ready={(!background || scene?.src === background) && view.scale > 0}
     >
       <Stage
         ref={stageRef}
@@ -494,13 +466,13 @@ export function Canvas(props: CanvasProps) {
       >
         <KonvaLayer key={fonts}>
           <Group ref={content} x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
-            {props.draft ? (
-              <Chequers size={props.size} scale={view.scale} />
+            {draft ? (
+              <Chequers size={frame} scale={view.scale} />
             ) : (
               <Rect
                 name="frame"
-                width={props.size.width}
-                height={props.size.height}
+                width={frame.width}
+                height={frame.height}
                 fill="#ffffff"
                 shadowColor="#1b1a17"
                 shadowOpacity={0.14}
@@ -546,8 +518,8 @@ export function Canvas(props: CanvasProps) {
                 key={guide.axis}
                 points={
                   guide.axis === "x"
-                    ? [guide.at, 0, guide.at, props.size.height]
-                    : [0, guide.at, props.size.width, guide.at]
+                    ? [guide.at, 0, guide.at, frame.height]
+                    : [0, guide.at, frame.width, guide.at]
                 }
                 stroke="#e5484d"
                 strokeWidth={1 / view.scale}
@@ -595,7 +567,7 @@ export function Canvas(props: CanvasProps) {
         />
       )}
       <ZoomControls scale={view.scale} onZoom={zoomBy} onFit={fit} />
-      {props.children?.(() => addText())}
+      <Dock editor={editor} state={state} onText={() => addText()} />
     </div>
   );
 }

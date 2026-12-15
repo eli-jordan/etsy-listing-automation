@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fontFileUrl } from "../../api/layerAssets";
-import type { LoadImage } from "../core/build";
+import type { Drawable, LoadImage } from "../core/build";
 import { sizedSvg } from "../core/describe";
+import { useAssetVersion } from "./assetVersion";
 import { pictureUrl } from "./pictureUrl";
 
 function picture(url: string): Promise<HTMLImageElement> {
@@ -13,8 +14,9 @@ function picture(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** An SVG drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
-async function svgPicture(url: string): Promise<HTMLImageElement> {
+/** An SVG is drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
+export async function loadPicture(url: string): Promise<HTMLImageElement> {
+  if (!url.split("?")[0]?.toLowerCase().endsWith(".svg")) return picture(url);
   const svg = sizedSvg(await (await fetch(url)).text());
   return picture(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
 }
@@ -27,10 +29,32 @@ export function pictureLoader(assets: Readonly<Record<string, string>>, version 
     const url = pictureUrl(src, assets, version);
     const known = loaded.get(url);
     if (known) return known;
-    const next = url.split("?")[0]?.toLowerCase().endsWith(".svg") ? svgPicture(url) : picture(url);
+    const next = loadPicture(url);
     loaded.set(url, next);
     return next;
   };
+}
+
+export function usePictureLoader(assets: Readonly<Record<string, string>>): LoadImage {
+  const version = useAssetVersion();
+  return useMemo(() => pictureLoader(assets, version), [assets, version]);
+}
+
+/** The last picture that loaded, whose `src` may still be the one before. */
+export function useLoaded(src: unknown, load: LoadImage) {
+  const [loaded, setLoaded] = useState<{ src: string; drawable: Drawable } | null>(null);
+  useEffect(() => {
+    if (typeof src !== "string") return;
+    let live = true;
+    load(src).then(
+      (drawable) => live && setLoaded({ src, drawable }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [src, load]);
+  return loaded;
 }
 
 const requested = new Map<string, Promise<void>>();

@@ -1,7 +1,7 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   type ComponentSummary,
@@ -14,8 +14,7 @@ import { ErrorText } from "../components/ui/ErrorText";
 import { PageHead } from "../components/ui/PageHead";
 import { errorMessage } from "../errors";
 import type { LoadImage } from "../layers/core/build";
-import { pictureLoader } from "../layers/editor/assets";
-import { useAssetVersion } from "../layers/editor/assetVersion";
+import { usePictureLoader } from "../layers/editor/assets";
 import { ComponentPreview } from "../layers/editor/panel/ComponentPreview";
 import { Pictures } from "../layers/editor/panel/pictures";
 import { plural } from "../layers/editor/plural";
@@ -41,9 +40,7 @@ export function GraphicComponentsPage() {
   const [creating, setCreating] = useState(false);
   const [failed, setFailed] = useState("");
   const preview = usePreviewImage();
-  const { assets } = preview.data;
-  const version = useAssetVersion();
-  const load = useMemo(() => pictureLoader(assets, version), [assets, version]);
+  const load = usePictureLoader(preview.data.assets);
   const error = failed || loadFailure(library);
   const rows = library.data ?? [];
 

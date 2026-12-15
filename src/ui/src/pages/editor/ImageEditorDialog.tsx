@@ -1,41 +1,30 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { listingScenePreviewUrl } from "../../api/listings";
-import type { Sample } from "../../api/samples";
-import { Canvas, type Insets } from "../../layers/editor/Canvas";
-import { Dock } from "../../layers/editor/Dock";
-import { pictureLoader } from "../../layers/editor/assets";
+import { useLoaded, usePictureLoader } from "../../layers/editor/assets";
+import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
-import { useEditorKeys } from "../../layers/editor/useEditorKeys";
+import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import type { LayerEditor } from "../../layers/editor/store";
-import { Panel } from "../../layers/editor/panel/Panel";
-import { useAssetVersion } from "../../layers/editor/assetVersion";
 import { mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
 import { useEntryLayers } from "./entryLayers";
 import {
+  type EditedImage,
   isMockup,
   layeredPicture,
   type LoadedLayers,
-  type Mockup,
-  openImageLayers,
+  useImageEditor,
   useImageLayers,
   useLayerContext,
+  useMockup,
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 
 const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
 
-interface Props {
-  detail: ListingDetail;
+interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor"> {
   entryId: string;
-  /** A custom listing's samples; `null` until they load. */
-  samples: Sample[] | null | undefined;
-  onUpdate: (patch: Record<string, unknown>) => void;
-  onFlush: () => void;
-  /** Refresh issues and the entry's layers key before a later listing PATCH. */
-  onLayersFileChanged: () => void;
-  onListingChanged?: (patch: Record<string, unknown>) => void;
   onSwitch: (entry: string) => void;
   onClose: () => void;
 }
@@ -48,13 +37,8 @@ interface Props {
  */
 export function ImageEditorDialog(props: Props) {
   const { detail, entryId, onClose } = props;
-  const mockups = detail.media.filter(isMockup);
-  const entry = mockups.find((m) => m.id === entryId);
+  const entry = useMockup(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
-
-  useEffect(() => {
-    if (entry === undefined) onClose();
-  }, [entry, onClose]);
   if (entry === undefined) return null;
 
   return (
@@ -66,15 +50,8 @@ export function ImageEditorDialog(props: Props) {
       editor={editor}
       onClose={onClose}
     >
-      <EditorArea
-        key={entry.id}
-        detail={detail}
-        entry={entry}
-        onLayersFileChanged={props.onLayersFileChanged}
-        onListingChanged={(patch) => props.onListingChanged?.(patch)}
-        onEditor={setEditor}
-      />
-      <ImageStrip detail={detail} mockups={mockups} current={entry.id} onSwitch={props.onSwitch} />
+      <EditorArea key={entry.id} {...props} entry={entry} onEditor={setEditor} />
+      <ImageStrip detail={detail} current={entry.id} onSwitch={props.onSwitch} />
     </EditorDialog>
   );
 }
@@ -82,19 +59,17 @@ export function ImageEditorDialog(props: Props) {
 /** The gallery's mockups down the left; picking one replaces the URL (no new history entry). */
 function ImageStrip({
   detail,
-  mockups,
   current,
   onSwitch,
 }: {
   detail: ListingDetail;
-  mockups: Mockup[];
   current: string;
   onSwitch: (entry: string) => void;
 }) {
   const layers = useEntryLayers(detail.name, detail.media);
   return (
     <nav className="editor-filmstrip" aria-label="Images">
-      {mockups.map((mockup) => {
+      {detail.media.filter(isMockup).map((mockup) => {
         const position = detail.media.indexOf(mockup) + 1;
         const here = mockup.id === current;
         return (
@@ -126,156 +101,54 @@ function ImageStrip({
 }
 
 /** The canvas for one image, once its layer file, context and the components have loaded. */
-function EditorArea({
-  detail,
-  entry,
-  onLayersFileChanged,
-  onListingChanged,
-  onEditor,
-}: {
-  detail: ListingDetail;
-  entry: Mockup;
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
-  onEditor: (editor: LayerEditor | null) => void;
-}) {
-  const listing = detail.name;
-  // The scene and the context follow what the saved listing prints (its sample).
-  const saved = detail.modified_at ?? "";
-  const { failure, loaded } = useImageLayers(detail, entry.id);
+function EditorArea(image: EditedImage) {
+  const { failure, loaded } = useImageLayers(image.detail, image.entry.id);
   if (failure) return <p className="app__status p-6">{failure}</p>;
-  if (!loaded) return null;
+  return loaded && <LoadedEditor {...image} {...loaded} />;
+}
+
+function LoadedEditor(image: EditedImage & LoadedLayers) {
+  const { detail, entry, context, components } = image;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const { editor, state } = useImageEditor(image, params.get("selected"));
+  // The scene and the context follow what the saved listing prints (its sample).
+  const saved = (detail.modified_at ?? "").replace(/\D/g, "");
   const background = listingScenePreviewUrl(
-    listing,
+    detail.name,
     entry.template,
     entry.colour ?? null,
-    [detail.design_content_hash, saved.replace(/\D/g, "")].filter(Boolean).join("."),
+    [detail.design_content_hash, saved].filter(Boolean).join("."),
     "full",
     entry.id,
   );
-  return (
-    <LoadedEditor
-      listing={listing}
-      title={detail.etsy.title || detail.name}
-      entry={entry.id}
-      {...loaded}
-      background={background}
-      onLayersFileChanged={onLayersFileChanged}
-      onListingChanged={onListingChanged}
-      onEditor={onEditor}
-    />
-  );
-}
-
-function LoadedEditor({
-  listing,
-  title,
-  entry,
-  file,
-  context,
-  components,
-  background,
-  onLayersFileChanged,
-  onListingChanged,
-  onEditor,
-}: LoadedLayers & {
-  listing: string;
-  title: string;
-  entry: string;
-  background: string;
-  onLayersFileChanged: () => void;
-  onListingChanged: (patch: Record<string, unknown>) => void;
-  onEditor: (editor: LayerEditor | null) => void;
-}) {
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [editor] = useState(() => {
-    const opened = openImageLayers({
-      listing,
-      entry,
-      file,
-      context,
-      onLayersFileChanged,
-      onListingChanged,
-    });
-    const selected = params.get("selected");
-    if (file.layers.some((layer) => layer.id === selected)) opened.select([String(selected)]);
-    return opened;
-  });
-  const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
-  const resolvedContext = { ...context.context, fields: state.fields };
-  const assetVersion = useAssetVersion();
-  const load = useMemo(
-    () => pictureLoader(context.assets, assetVersion),
-    [context.assets, assetVersion],
-  );
-  const size = useSceneSize(background, load);
-
-  useEffect(() => {
-    onEditor(editor);
-    return () => onEditor(null);
-  }, [editor, onEditor]);
-
-  useEditorKeys(editor);
+  const load = usePictureLoader(context.assets);
+  // Layer coordinates are the full-size scene's pixels.
+  const scene = useLoaded(background, load)?.drawable;
 
   const editComponent = async (id: string, copy: string) => {
     const { written } = await editor.flush();
     if (!written || editor.snapshot().status.kind === "conflict") return;
-    const query = new URLSearchParams({ from: `${listing}/${entry}`, selected: copy });
+    const query = new URLSearchParams({ from: `${detail.name}/${entry.id}`, selected: copy });
     navigate(`/graphic-components/${encodeURIComponent(id)}?${query.toString()}`);
   };
 
-  if (size === null) return null;
+  if (!scene) return null;
   return (
-    <>
-      <Canvas
-        editor={editor}
-        layers={state.layers}
-        selection={state.selection}
-        components={components}
-        context={resolvedContext}
-        background={background}
-        size={size}
-        load={load}
-        insets={INSETS}
-        frameKey={entry}
-        onSelect={editor.select}
-        onChange={editor.change}
-      >
-        {(addText) => <Dock editor={editor} state={state} onText={addText} />}
-      </Canvas>
-      <Panel
-        editor={editor}
-        components={components}
-        context={resolvedContext}
-        background={background}
-        title={title}
-        size={size}
-        assets={context.assets}
-        load={load}
-        onEditComponent={(id, copy) => void editComponent(id, copy)}
-      />
-    </>
+    <EditorWorkspace
+      editor={editor}
+      components={components}
+      context={{ ...context.context, fields: state.fields }}
+      background={background}
+      title={detail.etsy.title || detail.name}
+      size={{ width: scene.width, height: scene.height }}
+      assets={context.assets}
+      load={load}
+      insets={INSETS}
+      frameKey={entry.id}
+      onEditComponent={(id, copy) => void editComponent(id, copy)}
+    />
   );
-}
-
-/** Layer coordinates are the full-size scene's pixels. */
-function useSceneSize(
-  background: string,
-  load: (src: string) => Promise<{ width: number; height: number }>,
-) {
-  const [size, setSize] = useState<{ src: string; width: number; height: number } | null>(null);
-  useEffect(() => {
-    let live = true;
-    load(background).then(
-      ({ width, height }) => live && setSize({ src: background, width, height }),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [background, load]);
-  return size && { width: size.width, height: size.height };
 }
 
 /** The top bar's mockup settings: the shirt colour, and on a custom listing which sample's

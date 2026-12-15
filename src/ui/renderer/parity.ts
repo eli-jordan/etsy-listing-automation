@@ -7,25 +7,11 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Layer, Stage } from "react-konva";
-import { describeScene, sizedSvg, sourcesOf } from "../src/layers/core/describe";
+import { describeScene, sourcesOf } from "../src/layers/core/describe";
 import { resolveNodes } from "../src/layers/core/resolve";
+import { loadPicture } from "../src/layers/editor/assets";
 import { SpecNode } from "../src/layers/editor/SpecNode";
 import { draw, treeOf, type Backend, type DrawRequest, type FontFile } from "./protocol";
-
-function picture(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${src}`));
-    image.src = src;
-  });
-}
-
-async function loadImage(url: string) {
-  if (!url.toLowerCase().endsWith(".svg")) return picture(url);
-  const svg = sizedSvg(await (await fetch(url)).text());
-  return picture(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
-}
 
 async function registerFont({ family, weight, file }: FontFile) {
   const face = new FontFace(family, `url(${file})`, { weight: String(weight) });
@@ -38,7 +24,7 @@ stageHolder.id = "stage";
 const backend: Backend = {
   api: Konva,
   container: stageHolder.id,
-  loadImage,
+  loadImage: loadPicture,
   registerFont,
   pixels: () => new Uint8Array(),
   write: async () => undefined,
@@ -65,7 +51,7 @@ async function renderLayersEditor(req: DrawRequest) {
   const specs = describeScene({ size: req.size, nodes, ...(base ? { background: base } : {}) });
   const pictures = new Map<string, Promise<HTMLImageElement>>();
   const load = (src: string) => {
-    const known = pictures.get(src) ?? loadImage(req.assets[src] ?? src);
+    const known = pictures.get(src) ?? loadPicture(req.assets[src] ?? src);
     pictures.set(src, known);
     return known;
   };

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { LayerEditor, Tool } from "./store";
 
 const TOOL_KEYS: Record<string, Tool> = {
@@ -46,4 +47,12 @@ export function pressKey(editor: LayerEditor, event: KeyboardEvent): void {
   if (!action) return;
   event.preventDefault();
   action();
+}
+
+export function useEditorKeys(editor: LayerEditor): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => pressKey(editor, event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editor]);
 }

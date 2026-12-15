@@ -1,15 +1,9 @@
 import Konva from "konva";
-import {
-  type ComponentType,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentType, type ReactNode, useLayoutEffect, useRef } from "react";
 import { Ellipse, Group, Image, Line, Rect, Text, TextPath } from "react-konva";
-import { type Drawable, finish, type LoadImage } from "../core/build";
+import { finish, type LoadImage } from "../core/build";
 import { konvaAttrs, type Spec } from "../core/describe";
+import { useLoaded } from "./assets";
 
 type BuiltNode = Konva.Group | Konva.Shape;
 // One react-konva component per class the shared description names; each takes Konva attrs.
@@ -19,22 +13,6 @@ const NODES = { Group, Image, Rect, Text, TextPath, Ellipse, Line } as unknown a
     Record<string, unknown> & { ref?: (node: BuiltNode | null) => void; children?: ReactNode }
   >
 >;
-
-function useDrawable(src: unknown, load: LoadImage): Drawable | null {
-  const [image, setImage] = useState<{ src: string; drawable: Drawable } | null>(null);
-  useEffect(() => {
-    if (typeof src !== "string") return;
-    let live = true;
-    load(src).then(
-      (drawable) => live && setImage({ src, drawable }),
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [src, load]);
-  return typeof src === "string" && image?.src === src ? image.drawable : null;
-}
 
 /**
  * The react-konva interpreter of the shared description (P5, the prototype's `SpecNode`): the
@@ -55,7 +33,8 @@ export function SpecNode({
 }) {
   const Node = NODES[spec.className];
   const ref = useRef<BuiltNode | null>(null);
-  const image = useDrawable(spec.attrs.src, load);
+  const loaded = useLoaded(spec.attrs.src, load);
+  const image = loaded && loaded.src === spec.attrs.src ? loaded.drawable : null;
   // After each commit React has set the Konva attrs, so the shared finish sees what Node sees.
   useLayoutEffect(() => {
     if (!ref.current) return;

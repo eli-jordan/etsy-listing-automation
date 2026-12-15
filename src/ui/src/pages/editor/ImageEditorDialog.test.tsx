@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useAutosave } from "../../hooks/useAutosave";
 import type { Layer } from "../../layers/core/types";
@@ -15,19 +16,25 @@ import { useImageEditorRoute } from "./useImageEditorRoute";
 /** The image editor's ways out, over a fake server that checks versions: no edit is lost
  * without the seller being told. The stand-in canvas shows the text and can change it. */
 
+const { loadPicture } = vi.hoisted(() => ({
+  loadPicture: async () => ({ width: 100, height: 100 }),
+}));
 vi.mock("../../layers/editor/Canvas", () => ({
-  Canvas: ({ editor, layers }: { editor: LayerEditor; layers: Layer[] }) => (
-    <textarea
-      aria-label="Canvas text"
-      defaultValue={layers[0]?.type === "text" ? String(layers[0].text) : ""}
-      key={JSON.stringify(layers)}
-      onBlur={(event) => editor.change({ words: { text: event.target.value } as Partial<Layer> })}
-    />
-  ),
+  Canvas: ({ editor }: { editor: LayerEditor }) => {
+    const { layers } = useSyncExternalStore(editor.subscribe, editor.snapshot);
+    return (
+      <textarea
+        aria-label="Canvas text"
+        defaultValue={layers[0]?.type === "text" ? String(layers[0].text) : ""}
+        key={JSON.stringify(layers)}
+        onBlur={(event) => editor.change({ words: { text: event.target.value } as Partial<Layer> })}
+      />
+    );
+  },
 }));
 vi.mock("../../layers/editor/assets", async (original) => ({
   ...(await original<object>()),
-  pictureLoader: () => async () => ({ width: 100, height: 100 }),
+  usePictureLoader: () => loadPicture,
 }));
 
 const words = (text: string): Layer[] => [{ id: "words", type: "text", text }];

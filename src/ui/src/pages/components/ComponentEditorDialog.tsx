@@ -1,16 +1,13 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { getGraphicComponent, type VersionedComponent } from "../../api/layers";
 import { WideDialog } from "../../components/WideDialog";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { Canvas, type Insets } from "../../layers/editor/Canvas";
-import { Dock } from "../../layers/editor/Dock";
+import { usePictureLoader } from "../../layers/editor/assets";
+import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
-import { pictureLoader } from "../../layers/editor/assets";
-import { useAssetVersion } from "../../layers/editor/assetVersion";
-import { Panel } from "../../layers/editor/panel/Panel";
+import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import { identitiesOf, LayerEditor } from "../../layers/editor/store";
-import { useEditorKeys } from "../../layers/editor/useEditorKeys";
 import { loadFailure, useEditorDoc } from "../../shell/query";
 import { PreviewOn } from "./PreviewOn";
 import { componentCopies, componentTransport } from "./componentFiles";
@@ -54,12 +51,9 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
   const { from, back } = useWayBack();
   const preview = usePreviewImage(from);
   const { context, assets } = preview.data;
-  const assetVersion = useAssetVersion();
-  const load = useMemo(() => pictureLoader(assets, assetVersion), [assets, assetVersion]);
-  useEditorKeys(editor);
+  const load = usePictureLoader(assets);
 
   const component = state.component ?? file.component;
-  const size = { width: component.size[0], height: component.size[1] };
   return (
     <EditorDialog
       title={component.name}
@@ -69,30 +63,16 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
       editor={editor}
       onClose={back}
     >
-      <Canvas
-        editor={editor}
-        layers={state.layers}
-        selection={state.selection}
-        components={[]}
-        draft={component}
-        context={context}
-        size={size}
-        load={load}
-        insets={INSETS}
-        frameKey={component.id}
-        onSelect={editor.select}
-        onChange={editor.change}
-      >
-        {(addText) => <Dock editor={editor} state={state} onText={addText} />}
-      </Canvas>
-      <Panel
+      <EditorWorkspace
         editor={editor}
         components={[]}
         context={context}
         title={component.name}
-        size={size}
+        size={{ width: component.size[0], height: component.size[1] }}
         assets={assets}
         load={load}
+        insets={INSETS}
+        frameKey={component.id}
       />
     </EditorDialog>
   );
