@@ -31,8 +31,8 @@ Port the prototype's `src/core/` to TypeScript, keeping behaviour and tests:
 
 - `refs.ts` (`refs.js`): reference syntax, labels, scopes, the picker catalogue, `evaluate` with
   issues (missing, cycle, scope, unknown), `fits(refKind, slotKind)`, `coerce`.
-- `model.ts` (`model.js`): element types, `ATTRS` (key, label, kind, control, section, default,
-  factor, unit, min/max/step, options, `when`), `KINDS`, `KIND_DEFAULTS`, `SHAPES`, `SIZE = 2048`.
+- `model.ts` (`model.js`): element types, `ATTRS` (key, label, kind, section, default,
+  factor, unit, min/max/step, options, `when`; kind, `max` and options pick the control), `KINDS`, `KIND_DEFAULTS`, `SHAPES`, `SIZE = 2048`.
 - `resolve.ts` (`resolve.js`): `resolveNodes`, `resolveElement`, `detachInstance`, `issuesFor`,
   `needs` (pictures and fonts a resolved scene uses). Hidden layers (`visible: false`, including a
   hidden copy) are skipped.
@@ -40,7 +40,7 @@ Port the prototype's `src/core/` to TypeScript, keeping behaviour and tests:
   description and the imperative Konva builder with its `finish()` step, `sizedSvg` (SVGs rasterised
   at a fixed 1024 on both sides).
 - `ops.ts`: the document operations from the prototype's `src/app/actions.js` as pure functions over a
-  layer list or a component: detach, delete component (returns the rewritten layer lists),
+  layer list or a component: detach, delete component (returns one image's rewritten layers),
   resize component around the centre, rename / remove / re-kind a variable or field (rewriting
   references), group / ungroup, reorder, paste with new ids.
 - `seeds.ts`: the seed components, from `seeds.json`, which the migration script reads too.

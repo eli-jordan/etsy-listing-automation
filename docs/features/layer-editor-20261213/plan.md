@@ -591,6 +591,22 @@ Exit when:
   fix the table in the technical design if one is wrong;
 - shared gates pass, including the e2e workflow on this top branch.
 
+### PR 10 — Less code in the frontend
+
+PR 10 details, 2026-12-15. A review after PR 9 looked for code the editor could do without. This PR takes
+out what it found and changes no behaviour:
+
+- **One workspace for both dialogs.** `EditorWorkspace` draws the canvas, its keyboard and the panel.
+  `Canvas` reads the editor itself, and `useImageEditor`, `useMockup`, `usePictureLoader` and `useLoaded`
+  replace the set-up that the image dialog, the component dialog and the phone sheet repeated.
+- **The attribute table names no control.** A setting's kind, `max` and options pick it.
+- **Shared parts:** `IconButton`, `stored.ts` for what the browser remembers, `KindSection` for "+ Add",
+  `plural.ts`, and one query for the component list.
+- **Styles without effect are gone.** The editor leans on the app's base styles for them, so a change to
+  a base style now reaches the editor.
+- **Deviation: some tests went too.** Unit tests of the thin API wrappers, a browser run through steps that
+  other tests each cover, and screenshots nothing asserted on.
+
 ## Shared gates
 
 | Gate | Exit condition |
