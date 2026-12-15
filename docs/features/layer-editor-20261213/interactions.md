@@ -112,7 +112,7 @@ close; closed sections are remembered in the browser. Panel headers have a title
 |---|---|
 | Nothing (image editor) | Listing fields, then Layers |
 | Nothing (component editor) | Name, Size (W × H), Variables, then Layers |
-| A component copy (`03`) | Values (one card per variable, with Default tag, reset and `{}`), Component (Edit component, Detach…), Arrange |
+| A component copy (`03`) | Values (one card per variable, with its kind's icon, a reset arrow beside "Default" and `{}`; then "To share a value across images, point it at a listing field."), Component (Edit component, Detach…), Arrange |
 | An element (`04`) | Its settings by section (Text, Style, Layout, Effects…), every setting with `{}` |
 | Several, or a group | Group / Ungroup, align, delete |
 | A tool with nothing selected | Its library: Text styles, Image, Stickers, Add component (`05`) |
@@ -127,18 +127,24 @@ close; closed sections are remembered in the browser. Panel headers have a title
 - **Hidden layers** are greyed in the list and not drawn on the canvas, in thumbnails or in renders.
 - **Image values** (`06`) are one row (thumbnail, name, chevron). It opens a flyout fixed to the window,
   below the row when it fits, otherwise above, with groups This listing (sample photos, proofs, the
-  design), Common media (with Upload) and Stickers. Picking closes it.
+  design), Common media (with Upload) and Stickers. Each choice shows its whole picture, uncropped.
+  Picking closes it.
 - **Font values** use the font picker: a searchable list of Google fonts, each in its own face,
   featured first. The list is fixed to the window (below the button when it fits, else above) so the
   panel can't clip it, and it closes if the panel scrolls.
-- **Kinds** have a coloured icon each (Text, Number, Colour, Image, Font, Show / hide). Adding a
-  variable or field opens a kind menu.
+- **Kinds** have a coloured icon each (Text, Number, Colour, Image, Font, Show / hide), shown
+  wherever a value's kind is. **+ Add** beside Listing fields or Variables opens a floating "New field"
+  or "New variable" menu of them, which moves nothing in the panel. Arrows and Enter pick; Escape closes
+  only the menu. On a phone it is a sheet.
 
 ## References in values
 
 - Typing `{` opens the autocomplete: friendly label, then the muted path, filtered as you type; arrows
-  and Enter pick. Escape closes the list and takes back the `{`, leaving the editor open. A picked reference is a chip; Backspace deletes it whole; hovering shows its value on
-  this image. A text field shows "Shows … on this image" below it.
+  and Enter pick. Escape closes the list and takes back the `{`, leaving the editor open. A picked
+  reference is a chip; Backspace deletes it whole; hovering shows its value on this image. A chip
+  carries its value's kind icon, or the colour itself for a colour, and sits on the text's line without
+  making the box taller. The list shortens long values. A text field shows "Shows … on this image"
+  below it.
 - The `{}` button on a non-text setting swaps the control for a reference chip; the chip's × goes back
   to a literal. It offers only references of a fitting kind (a colour setting offers colour
   references).
@@ -179,7 +185,8 @@ says why.
 ## Saving
 
 Autosave, debounced, like the rest of the listing editor; the top bar shows Saving… then Saved, and a
-failed save shows the app's usual error with Retry. Leaving an editor (Close, Escape, another image in
+failed save shows the app's usual error with Retry. The bar stays one line high: the image's name is
+shortened first, so the error can be read in full. Leaving an editor (Close, Escape, another image in
 the strip, Back) saves first; when that fails or conflicts, the first try stays put with the reason and
 "Leave again to discard them", and a second one discards. Component edits
 apply to the library as they're made (the component editor shows Saved too).

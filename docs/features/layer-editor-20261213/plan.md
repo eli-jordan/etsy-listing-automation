@@ -675,6 +675,29 @@ Deviation: the deploy review's comparison shows no picture, only its name, for l
 drawn, since a plain mockup there could be taken for what deploys. The template notice is on the
 unsaved template's page, where the seller names it, not in the listing's menu.
 
+### PR 13 — Approved looks and wording
+
+The seller approved these on 2026-12-15, after comparing the editor with the prototype. Each is its own
+commit.
+
+- **+ Add opens the prototype's floating menu,** "New field" or "New variable", through the `Picker` the
+  fonts and images already use, so it is a sheet on a phone.
+- **A value shows its kind and a linked colour its real colour.** `KindIcon` is the one icon per kind, in
+  the menu, on cards, on component copies and in the phone's Values sheet. `refLook` picks a chip's icon
+  or colour for both the React chips and the plain nodes inside a text box.
+- **A component copy has the reset arrow beside "Default"** and the hint about sharing a value through a
+  listing field.
+- **A new Ribbon banner says "Made for you".** Workspaces that already have the component keep theirs.
+- **The picture picker shows whole pictures.**
+- **Reference chips line up with their text,** and the box keeps its height.
+- **The reference list shortens long values** instead of drawing them over the label.
+- **A rectangle is called "Rectangle" in the layers list.**
+- **A failed save keeps the title bar one line high** at 1440 and 1024 px. The listing's title and the
+  image's name shrink; the error doesn't.
+
+Deviations from the prototype: the menu's icons are coloured (seller's decision; the prototype's are grey),
+and focus returns to + Add after a pick instead of moving to the new name.
+
 ## Shared gates
 
 | Gate | Exit condition |

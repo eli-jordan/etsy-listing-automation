@@ -2375,7 +2375,7 @@ A preview whose layers can't be drawn is refused (422), never answered with the 
 layered picture's address or ETag. The page then shows the plain scene from its own address and says
 the layers failed.
 
-Font and image pickers use the app's modal focus stack within the wide dialog. Their flyouts
+Font and image pickers and the + Add menus use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads
 retry on a later consumer. Image choices combine layer-context assets, common media and the
