@@ -9,7 +9,9 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
+import { ErrorText } from "../../components/ui/ErrorText";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
+import { useLayersShown } from "../../hooks/useLayersShown";
 import { useIsPhone } from "../../phone/usePhone";
 import { type Artwork, type MediaOwner, mediaKind, mediaLabel, pictureFor } from "../../media";
 import type { MediaFileSummary, MediaEntry } from "../../types";
@@ -351,6 +353,7 @@ function ReelTile({
   onEdit,
   onValues,
 }: TileProps) {
+  const { src, failed } = useLayersShown(picture);
   const { ref: clipRef, play, rest } = useHoverPlay();
   const isVideo = mediaKind(entry) === "video";
   const label = mediaLabel(entry);
@@ -394,7 +397,7 @@ function ReelTile({
             </span>
           </>
         ) : (
-          <img src={picture} alt={label} loading="lazy" draggable={false} />
+          <img src={src} alt={label} loading="lazy" draggable={false} />
         )}
         <span className="rtile__pos">{index + 1}</span>
         {suppliesSwatch && (
@@ -450,6 +453,7 @@ function ReelTile({
       <span className="block mt-[4px] text-2xs leading-[1.25] text-center text-ink-soft">
         {label}
       </span>
+      {failed && <ErrorText className="text-center">Layers failed to render</ErrorText>}
       {onValues !== undefined && (
         <button
           type="button"

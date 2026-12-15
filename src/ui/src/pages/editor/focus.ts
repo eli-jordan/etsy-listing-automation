@@ -93,7 +93,7 @@ export interface FocusView {
   path: string;
   picture: string;
   kind: "image" | "video";
-  notes: Issue[];
+  notes: Pick<Issue, "severity" | "message">[];
   /** Null for something the locator offers that the listing has not taken. */
   reelIndex: number | null;
 }

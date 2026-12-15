@@ -24953,11 +24953,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The entry's layers, asked for, can't be drawn"
           }
         },
         "summary": "Scene Preview",

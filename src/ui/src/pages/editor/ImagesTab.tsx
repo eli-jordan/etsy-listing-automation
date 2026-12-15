@@ -7,6 +7,7 @@ import { maskUrl } from "../../api/preparation";
 import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
+import { LAYERS_FAILED, useLayersShown } from "../../hooks/useLayersShown";
 import type { Sample } from "../../api/samples";
 import {
   type Artwork,
@@ -313,8 +314,12 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
 /** `view` with its picture checked behind it: a scene the server found under
  * remembered digests is asked for again if they turn out stale. */
 function useCheckedView(view: FocusView | null): FocusView | null {
-  const picture = useCheckedPicture(view?.picture ?? "");
-  return view === null ? null : { ...view, picture };
+  const { src, failed } = useLayersShown(useCheckedPicture(view?.picture ?? ""));
+  if (view === null) return null;
+  const notes = failed
+    ? [...view.notes, { severity: "block" as const, message: LAYERS_FAILED }]
+    : view.notes;
+  return { ...view, picture: src, notes };
 }
 
 /** Adjust, on an upright phone, opens straight into Position mode, since

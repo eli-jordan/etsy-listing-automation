@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { listingScenePreviewUrl } from "../../api/listings";
+import { LayeredImage } from "../../components/LayeredImage";
 import { Alert } from "../../components/ui/Alert";
 import { usePicture, usePictureLoader } from "../../layers/editor/assets";
 import type { Insets } from "../../layers/editor/Canvas";
@@ -86,10 +87,9 @@ function ImageStrip({
             aria-current={here ? "page" : undefined}
             onClick={() => !here && onSwitch(mockup.id)}
           >
-            <img
+            <LayeredImage
               className="size-full object-cover"
               src={layeredPicture(detail, mockup, layers[mockup.id]?.version)}
-              alt=""
               draggable={false}
             />
             <span className="editor-frame-number">{position}</span>

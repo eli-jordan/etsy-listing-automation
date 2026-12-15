@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { LayeredImage } from "../../components/LayeredImage";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { EmptyState, LoadingLine } from "../../components/ui/EmptyState";
 import type { ListingSave } from "../../hooks/listingAutosave";
@@ -83,10 +84,9 @@ function SheetBody({
     <>
       <div className="sticky top-[25px] z-1 -mx-4 flex flex-col gap-2 bg-bg px-4 pb-2">
         <div className="flex items-center gap-3">
-          <img
+          <LayeredImage
             className="size-[72px] flex-none rounded-md bg-neutral-200 object-cover"
             src={layeredPicture(detail, entry, layers[entry.id]?.version)}
-            alt=""
           />
           <Standing editor={editor} listing={detail.name} save={props.save} />
         </div>

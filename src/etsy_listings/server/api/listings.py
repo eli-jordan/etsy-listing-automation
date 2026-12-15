@@ -447,7 +447,10 @@ def listing_layer_preview(
     return _png(path)
 
 
-@router.get("/{name}/scene-preview")
+@router.get(
+    "/{name}/scene-preview",
+    responses=refusals({422: "The entry's layers, asked for, can't be drawn"}),
+)
 def scene_preview(
     target: Annotated[Target, Depends(target)],
     template: str,

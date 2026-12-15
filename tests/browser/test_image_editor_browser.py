@@ -13,6 +13,7 @@ from PIL import Image
 
 from tests.support.browser import eventually, listing_yaml
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
+from tests.support.layer_doubles import FILLED, answer
 from tests.support.layer_editor import (
     ENTRY,
     LABEL,
@@ -1046,3 +1047,38 @@ def test_closing_the_editor_returns_the_focus_to_that_images_edit_button(page) -
     expect(image_tile(page, other).get_by_role("button", name=f"Edit {other}")).to_be_focused(
         timeout=3000
     )
+
+
+def test_layers_that_cannot_be_drawn_leave_the_plain_mockup_and_say_so(
+    page, workspace_root: Path, fake_layers: Path
+) -> None:
+    from playwright.sync_api import expect
+
+    answer(fake_layers, "render", {"ok": False, "error": "no canvas"})
+    open_images(page)
+    tile, pane = image_tile(page), page.locator(".preview-pane")
+    message = "The layers failed to render. This is the plain mockup."
+    drawn = "img => img.complete && img.naturalWidth > 0"
+
+    tile.get_by_text("Layers failed to render").wait_for()
+    assert "layers=1" not in _tile_src(page)
+    eventually(page, lambda: tile.get_by_role("img", name=LABEL).evaluate(drawn), "the tile")
+    tile.click()
+    pane.get_by_text(message).wait_for()
+    eventually(page, lambda: pane.get_by_role("img").evaluate(drawn), "the large preview")
+    pane.locator(".preview-stage__open").click()
+    lightbox = page.locator(".lightbox")
+    lightbox.get_by_text(message).wait_for()
+    lightbox.get_by_role("button", name="Close").click()
+
+    answer(fake_layers, "render", FILLED)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+    panel.get_by_role("button", name="More for Hello").click()
+    panel.get_by_role("menuitem", name="Delete").click()
+    eventually(page, lambda: _by_id(workspace_root, "el_text") is None, "deleted text")
+    dialog.get_by_role("button", name="Close").click()
+
+    expect(page.get_by_text("failed to render")).to_have_count(0)
+    assert "layers=1" in _tile_src(page)
+    eventually(page, lambda: tile.get_by_role("img", name=LABEL).evaluate(drawn), "the layers")

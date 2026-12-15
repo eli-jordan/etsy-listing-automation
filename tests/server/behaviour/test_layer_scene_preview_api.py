@@ -5,14 +5,16 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from PIL import Image
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.layer_doubles import FILLED
+from tests.support.layer_doubles import FILLED, INSPECTED, answer
 
 ENTRY = "flat-lay-01-ivory"
 GALLERY = [
@@ -30,8 +32,12 @@ def _layered(workspace_root: Path) -> None:
     path.write_bytes(b"layers:\n- {id: el_1, type: text, text: Hi}\n")
 
 
+def _ask(client: TestClient, **params: str) -> Response:
+    return client.get(f"/api/listings/{LISTING}/scene-preview", params=params)
+
+
 def _picture(client: TestClient, **params: str) -> Image.Image:
-    response = client.get(f"/api/listings/{LISTING}/scene-preview", params=params)
+    response = _ask(client, **params)
     assert response.status_code == 200, response.text
     return Image.open(BytesIO(response.content)).convert("RGB")
 
@@ -59,3 +65,40 @@ def test_an_entry_without_layers_is_its_scene(client: TestClient) -> None:
     scene = {"template": "flat-lay-01", "colour": "black", "entry": "flat-lay-01-black"}
 
     assert _picture(client, **scene, layers="1").tobytes() == _picture(client, **scene).tobytes()
+
+
+@pytest.mark.parametrize(
+    ("op", "reply"),
+    [
+        pytest.param("render", {"ok": False, "error": "no canvas"}, id="the renderer fails"),
+        pytest.param(
+            "issues",
+            {**INSPECTED, "issues": [{"level": "error", "message": "no canvas", "node": "el_1"}]},
+            id="the layers have a problem",
+        ),
+    ],
+)
+def test_layers_that_cannot_be_drawn_are_refused_and_not_passed_off_as_drawn(
+    client: TestClient, fake_layers: Path, op: str, reply: dict[str, Any]
+) -> None:
+    scene = {"template": "flat-lay-01", "colour": "ivory", "entry": ENTRY}
+    answer(fake_layers, op, reply)
+
+    refused = _ask(client, **scene, layers="1")
+
+    assert refused.status_code == 422, refused.text
+    assert "no canvas" in refused.json()["detail"]
+    assert "etag" not in refused.headers
+    assert _picture(client, **scene).size
+
+
+def test_layers_are_drawn_again_once_the_renderer_works(
+    client: TestClient, fake_layers: Path
+) -> None:
+    scene = {"template": "flat-lay-01", "colour": "ivory", "entry": ENTRY, "layers": "1"}
+    answer(fake_layers, "render", {"ok": False, "error": "no canvas"})
+    assert _ask(client, **scene).status_code == 422
+
+    answer(fake_layers, "render", FILLED)
+
+    assert _picture(client, **scene).getpixel((3, 3)) == FILL

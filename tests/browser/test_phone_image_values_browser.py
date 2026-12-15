@@ -11,6 +11,7 @@ import pytest
 
 from tests.support.browser import editor_tab, eventually, listing_yaml, origin, proof_ink
 from tests.support.builders import FIXTURE_LISTING, edit_listing, offline_context, write_sample
+from tests.support.layer_doubles import answer
 from tests.support.layer_editor import (
     ENTRY,
     LABEL,
@@ -299,3 +300,20 @@ def test_back_right_after_closing_waits_for_a_save_that_fails(
     assert page.url == listing
     assert sheet.get_by_role("textbox", name="Top line").input_value() == "Mine"
     assert _values(workspace_root) == {}
+
+
+def test_layers_that_cannot_be_drawn_are_named_on_the_tile_and_its_large_view(
+    phone_page, fake_layers: Path
+) -> None:
+    page = phone_page
+    answer(fake_layers, "render", {"ok": False, "error": "no canvas"})
+    open_images(page, "Images")
+    image_tile(page).get_by_text("Layers failed to render").wait_for()
+    eventually(page, lambda: _picture(page), "the plain mockup")
+    assert_mobile_page_fits(page)
+
+    image_tile(page).tap()
+    page.locator(".reel-moves").get_by_role("button", name="View").tap()
+
+    message = "The layers failed to render. This is the plain mockup."
+    page.locator(".lightbox").get_by_text(message).wait_for()

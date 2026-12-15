@@ -15,18 +15,25 @@ from PIL import Image
 
 from etsy_listings.core.application.scene_previews import RenderedScene, SceneFrame, ScenePicture
 from etsy_listings.core.config.media import layered_entries
-from etsy_listings.core.layers.renderer import RenderJob, shared_renderer
+from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.layers.renderer import LayerRenderError, RenderJob, shared_renderer
 from etsy_listings.core.layers.scenes import EntryLayers, EntryPreparer, digest
 from etsy_listings.core.workspace.workspace import Workspace
 
 
+class LayersNotDrawnError(RefusedError):
+    """The layers have problems, or the renderer failed. The bare scene isn't answered in their
+    place: the page shows it itself, and says so."""
+
+
 def drawable_layers(workspace: Workspace, listing: str, entry_id: str | None) -> EntryLayers | None:
-    """``None`` for an entry without layers, or with problems the listing's issues already name:
-    it shows its bare scene."""
+    """``None`` for an entry without layers, which is its bare scene."""
     entries = layered_entries(workspace.load_listing(listing).media)
     found = next(((position, e) for position, e in entries if e.id == entry_id), None)
     prepared = None if found is None else EntryPreparer(workspace, listing)(*found)
-    return None if prepared is None or prepared.problems else prepared
+    if prepared is not None and prepared.problems:
+        raise LayersNotDrawnError(" ".join(prepared.problems))
+    return prepared
 
 
 def _png(picture: ScenePicture) -> bytes:
@@ -46,7 +53,10 @@ def with_layers(prepared: EntryLayers, picture: ScenePicture) -> ScenePicture:
         with Image.open(base) as scene:
             size = scene.size
         job = RenderJob(size, base, prepared.scene, prepared.assets, prepared.fonts)
-        renderer.render(job, out)
+        try:
+            renderer.render(job, out)
+        except LayerRenderError as exc:
+            raise LayersNotDrawnError(str(exc)) from exc
         if isinstance(picture, SceneFrame):
             with Image.open(out) as drawn:
                 return SceneFrame(drawn.copy(), interactive=picture.interactive)
