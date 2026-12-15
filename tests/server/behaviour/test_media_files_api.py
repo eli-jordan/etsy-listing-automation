@@ -117,6 +117,18 @@ def _upload(client: TestClient, name: str, data: bytes, **params: object) -> Any
     return client.post("/api/common-media", params=params, files={"file": (name, data)})
 
 
+PAW = b"layers:\n- {id: a, type: image, src: common-media/paw.png}\n"
+
+
+def _add_layers(root: Path, data: bytes, listing: str = "take-a-hike") -> None:
+    edit_listing(
+        root, listing, media=[{"id": "fl", "template": "flat-lay-01", "layers": "./layers/fl.yaml"}]
+    )
+    path = root / "listings" / listing / "layers" / "fl.yaml"
+    path.parent.mkdir()
+    path.write_bytes(data)
+
+
 class TestCommonMediaUpload:
     """``POST /api/common-media`` (technical design, *API*): a taken name asks before
     overwriting."""
@@ -151,9 +163,7 @@ class TestCommonMediaUpload:
         self, client: TestClient, shared: Path, workspace_root: Path, name: str, written: bytes
     ) -> None:
         (shared / name).write_bytes(_png("red"))
-        layers = workspace_root / "listings" / "take-a-hike" / "layers" / "fl.yaml"
-        layers.parent.mkdir()
-        layers.write_bytes(b"layers:\n- id: a\n  type: image\n  src: " + written + b"\n")
+        _add_layers(workspace_root, b"layers:\n- id: a\n  type: image\n  src: " + written + b"\n")
 
         response = _upload(client, name, _png("green"))
 
@@ -168,12 +178,8 @@ class TestCommonMediaUpload:
         shutil.copytree(listing, workspace_root / "listings" / "by-layers")
         shutil.copytree(listing, workspace_root / "listings" / "unrelated")
         edit_listing(workspace_root, media=["common-media/paw.png"])
-        layers = workspace_root / "listings" / "by-layers" / "layers" / "fl.yaml"
-        layers.parent.mkdir()
-        layers.write_bytes(b"layers:\n- {id: a, type: image, src: common-media/paw.png}\n")
-        other = workspace_root / "listings" / "unrelated" / "layers" / "fl.yaml"
-        other.parent.mkdir()
-        other.write_bytes(b"layers:\n- {id: a, type: image, src: common-media/paw.png.bak.png}\n")
+        _add_layers(workspace_root, PAW, "by-layers")
+        _add_layers(workspace_root, PAW.replace(b".png", b".png.bak.png"), "unrelated")
         components = workspace_root / "graphic-components"
         components.mkdir(exist_ok=True)
         (components / "polaroid.yaml").write_bytes(
@@ -195,6 +201,32 @@ class TestCommonMediaUpload:
         }
         assert "paw.png" in body["detail"]
         assert (shared / "paw.png").read_bytes() == _png("red")
+
+    def test_a_layer_file_no_image_names_does_not_use_the_picture(
+        self, client: TestClient, shared: Path, workspace_root: Path
+    ) -> None:
+        (shared / "paw.png").write_bytes(_png("red"))
+        _add_layers(workspace_root, PAW)
+        edit_listing(workspace_root, media=[])
+
+        assert _upload(client, "paw.png", _png("green")).json()["used_by"] == []
+
+    @pytest.mark.parametrize(
+        "file", ["layers/fl.yaml", "listing.yaml"], ids=["its layers", "the listing"]
+    )
+    def test_a_damaged_file_naming_the_picture_still_uses_it(
+        self, client: TestClient, shared: Path, workspace_root: Path, file: str
+    ) -> None:
+        """The seller would otherwise replace a picture the repaired file draws."""
+        name = "Rocky at the lake.png"
+        (shared / name).write_bytes(_png("red"))
+        _add_layers(workspace_root, b"layers: []\n")
+        damaged = workspace_root / "listings" / "take-a-hike" / file
+        damaged.write_bytes(b"src: [common-media/Rocky at\n  the lake.png\n")
+
+        response = _upload(client, name, _png("green"))
+
+        assert (response.status_code, response.json()["used_by"]) == (409, ["take-a-hike"])
 
     def test_overwrite_replaces_the_taken_file(self, client: TestClient, shared: Path) -> None:
         (shared / "paw.png").write_bytes(_png("red"))
