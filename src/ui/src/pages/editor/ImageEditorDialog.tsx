@@ -6,7 +6,7 @@ import { usePicture, usePictureLoader } from "../../layers/editor/assets";
 import type { Insets } from "../../layers/editor/Canvas";
 import { EditorDialog } from "../../layers/editor/EditorDialog";
 import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
-import type { LayerEditor } from "../../layers/editor/store";
+import { Clipboard, type LayerEditor } from "../../layers/editor/store";
 import { galleryPicture, mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
 import { useLayerCounts } from "./entryLayers";
@@ -41,7 +41,7 @@ export function ImageEditorDialog(props: Props) {
   const { detail, entryId, onClose } = props;
   const entry = useMockup(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
-  const [kept] = useState<KeptEdits>(() => ({ clipboard: { layers: [] }, histories: new Map() }));
+  const [kept] = useState<KeptEdits>(() => ({ clipboard: new Clipboard(), histories: new Map() }));
   if (entry === undefined) return null;
 
   return (

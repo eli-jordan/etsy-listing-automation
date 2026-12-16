@@ -193,7 +193,9 @@ with the reason and "Leave again to discard them", and a second one discards. Co
 apply to the library as they're made (the component editor shows Saved too).
 
 Undo history lasts while the dialog is open, one per image: switching image and back keeps it, and
-copied layers paste on any image. A history is dropped when that image's layers changed elsewhere or
+copied layers paste on any image. On another image they land exactly where they were copied, so a card
+keeps its place across the gallery; on the image they came from, and each time they are pasted again,
+they land 48 px further right and down. Duplicate does the same. A history is dropped when that image's layers changed elsewhere or
 its last edits weren't saved, and a field rename can't be undone once the image has been switched.
 Changes to one setting join into one undo step only while they follow within a second of each other.
 Closing a text box or a setting without a change saves nothing.

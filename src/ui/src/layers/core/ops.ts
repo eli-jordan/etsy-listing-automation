@@ -30,7 +30,9 @@ export function ungroup(layers: Layer[], ids: string[]): Layer[] {
     return n;
   });
 }
-export function paste(layers: Layer[], newId = uid, offset = 48): Layer[] {
+/** How far each copy lands from the one before, right and down. */
+export const PASTE_OFFSET = 48;
+export function paste(layers: Layer[], newId = uid, offset = PASTE_OFFSET): Layer[] {
   const groups = new Map<string, string>();
   return structuredClone(layers).map((n) => {
     const id = newId(n.type === "component" ? "inst" : n.type);

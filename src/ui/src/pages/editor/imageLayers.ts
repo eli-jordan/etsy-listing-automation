@@ -135,7 +135,7 @@ function openImageLayers(
   return new LayerEditor(
     new ImageDocument(listing, entry, file, context.context.fields ?? [], onSaved),
     {
-      ...(kept ? { clipboard: kept.clipboard } : {}),
+      ...(kept ? { clipboard: kept.clipboard, image: entry } : {}),
       ...(history ? { history } : {}),
     },
   );

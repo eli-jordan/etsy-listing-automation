@@ -6,7 +6,7 @@ import { savedDocument } from "../../test/savedDocument";
 import { ManualClock, turns } from "../../test/manualClock";
 import type { Component, Layer } from "../core/types";
 import type { EditorDocument } from "./savedDocument";
-import { LayerEditor } from "./store";
+import { Clipboard, LayerEditor } from "./store";
 
 const text = (id: string, extra: Partial<Layer> = {}): Layer =>
   ({ id, type: "text", text: id, x: 100, y: 100, ...extra }) as Layer;
@@ -107,7 +107,7 @@ describe("editing", () => {
   });
 
   it("copies and pastes the selection, each paste offset again", () => {
-    const { editor, ids } = harness();
+    const { editor, ids, state } = harness();
     editor.select(["inst_1"]);
 
     editor.copy();
@@ -115,6 +115,10 @@ describe("editing", () => {
     editor.paste();
 
     expect(ids()).toEqual(["inst_1", "t1", "inst_new1", "inst_new2"]);
+    expect(state().layers.slice(2)).toMatchObject([
+      { x: 548, y: 548 },
+      { x: 596, y: 596 },
+    ]);
   });
 
   it("groups the selection and ungroups it", () => {
@@ -208,17 +212,26 @@ describe("the side panel's and the add tools' edits", () => {
     expect(state().layers[1]).toMatchObject({ text: "t1" });
   });
 
-  it("pastes on one image the layers copied on another", () => {
-    const clipboard = { layers: [] };
-    const from = new LayerEditor(savedDocument({ layers: [text("t1")] }), { clipboard });
+  it("pastes on another image exactly where the layers were copied, then further on", () => {
+    const clipboard = new Clipboard();
+    const open = (image: string, layers: Layer[]) =>
+      new LayerEditor(savedDocument({ layers }), { clipboard, image });
+    const from = open("a", [text("t1")]);
     from.select(["t1"]);
     from.copy();
+    from.paste();
 
-    const to = new LayerEditor(savedDocument({ layers: [badge] }), { clipboard });
+    const to = open("b", [badge]);
+    to.paste();
     to.paste();
 
-    expect(to.snapshot().layers).toHaveLength(2);
-    expect(to.snapshot().layers[1]).toMatchObject({ type: "text", text: "t1" });
+    expect(to.snapshot().layers.slice(1)).toMatchObject([
+      { text: "t1", x: 100, y: 100 },
+      { text: "t1", x: 148, y: 148 },
+    ]);
+    const back = open("a", from.snapshot().layers);
+    back.paste();
+    expect(back.snapshot().layers[2]).toMatchObject({ x: 196, y: 196 });
   });
 
   it("undoes two changes to one setting apart when a second passed between them", () => {

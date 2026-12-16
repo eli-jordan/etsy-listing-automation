@@ -170,7 +170,8 @@ Carried over from the closed gallery-overlays design (branch `feat/gallery-overl
 of the data references read. It holds: the listing's name, title, lead, section and raw document; the
 designs (default, on-light, on-dark, by colour) for the entry's colour; the image's colour name and
 hex; the entry's sample (label, proof, answers with photo answers as files, first photo) and every
-sample by id; the listing fields. Its pictures are picture values: workspace-relative paths, as a
+sample by id, with the proof the listing uses for it (spec, *References*), which only this builder
+chooses; the listing fields. Its pictures are picture values: workspace-relative paths, as a
 layer stores them.
 
 **From a value to its file.** `core/layers/pictures.py`'s `picture_file(workspace, src, listing)` is

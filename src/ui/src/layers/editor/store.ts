@@ -8,6 +8,7 @@ import {
   detach,
   group,
   paste,
+  PASTE_OFFSET,
   reKindField,
   removeField,
   renameField,
@@ -29,16 +30,32 @@ export interface KeptHistory {
   past: EditorDocument[];
   future: EditorDocument[];
 }
-export interface Clipboard {
-  layers: Layer[];
+export class Clipboard {
+  private layers: Layer[] = [];
+  /** How many times the layers stand on each image, so that no copy hides the one before. */
+  private readonly standing = new Map<string, number>();
+
+  copy(layers: Layer[], image: string) {
+    this.layers = layers;
+    this.standing.clear();
+    this.standing.set(image, 1);
+  }
+
+  /** New copies for `image`: where they were copied from, or further on for each already there. */
+  paste(image: string, newId: (prefix?: string) => string): Layer[] {
+    const times = this.standing.get(image) ?? 0;
+    this.standing.set(image, times + 1);
+    return paste(this.layers, newId, times * PASTE_OFFSET);
+  }
 }
 
 export interface EditorOptions {
   clock?: Clock;
   newId?: (prefix?: string) => string;
   history?: KeptHistory;
-  /** Shared by the editors layers can be copied between. */
+  /** Shared by the editors layers can be copied between, each known to it by its `image`. */
   clipboard?: Clipboard;
+  image?: string;
 }
 
 /** The dock's tools (interactions.md, *Canvas*): V, T, I, S, R, L. */
@@ -108,6 +125,7 @@ export class LayerEditor {
   private past: EditorDocument[] = [];
   private future: EditorDocument[] = [];
   private readonly clipboard: Clipboard;
+  private readonly image: string;
   /** The field the last edit typed into: an edit to it soon after joins the same undo step. */
   private merging: { key: string; at: number } | null = null;
   private conflicted = false;
@@ -121,9 +139,10 @@ export class LayerEditor {
 
   constructor(
     private readonly saved: SavedDocument,
-    { clock, newId = uid, history, clipboard }: EditorOptions = {},
+    { clock, newId = uid, history, clipboard, image = "" }: EditorOptions = {},
   ) {
-    this.clipboard = clipboard ?? { layers: [] };
+    this.clipboard = clipboard ?? new Clipboard();
+    this.image = image;
     if (history?.version === saved.version)
       ({ past: this.past, future: this.future } = carried(history, saved.opened.fields));
     this.newId = newId;
@@ -329,14 +348,11 @@ export class LayerEditor {
 
   remove = () => this.removeLayers(this.state.selection);
 
-  copy = () => {
-    this.clipboard.layers = this.selected();
-  };
+  copy = () => this.clipboard.copy(this.selected(), this.image);
 
   paste = () => {
-    if (this.clipboard.layers.length === 0) return;
-    const copies = paste(this.clipboard.layers, this.newId);
-    this.clipboard.layers = copies;
+    const copies = this.clipboard.paste(this.image, this.newId);
+    if (copies.length === 0) return;
     this.commit(
       [...this.state.layers, ...copies],
       copies.map((c) => c.id),
