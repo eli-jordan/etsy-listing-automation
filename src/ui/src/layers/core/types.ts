@@ -7,6 +7,8 @@ export interface Element {
   id: string;
   type: ElementType;
   groupId?: string;
+  /** Held in place on the canvas; it changes nothing that is drawn. */
+  locked?: boolean;
 }
 export interface Copy {
   id: string;
@@ -18,6 +20,8 @@ export interface Copy {
   scale?: number;
   visible?: boolean;
   groupId?: string;
+  /** Held in place on the canvas; it changes nothing that is drawn. */
+  locked?: boolean;
   values?: Record<string, Value>;
 }
 export type Layer = Element | Copy;

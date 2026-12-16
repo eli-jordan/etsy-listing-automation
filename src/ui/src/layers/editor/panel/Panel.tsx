@@ -69,7 +69,7 @@ export function Panel(props: PanelProps) {
     <Pictures value={{ context, restricted: state.component !== undefined }}>
       <aside aria-label="Layer settings" className="editor-panel">
         {content}
-        {selected.length > 0 && <Arrange editor={editor} />}
+        {selected.length > 0 && <Arrange editor={editor} selected={selected} />}
       </aside>
     </Pictures>
   );

@@ -54,6 +54,7 @@ function fillElement(
   where: { node?: string; child?: string } = {},
 ): Element {
   const out = { ...el };
+  delete out.locked;
   for (const attr of attrsOf(el.type)) {
     const raw = el[attr.key];
     if (attr.key !== "text" && !isRef(raw)) {
@@ -167,6 +168,7 @@ export function detachInstance(
       id: newId(child.type),
       ...(filled.type === "text" ? { text: escapeLit(filled.text) } : {}),
       ...(node.visible === false ? { visible: false } : {}),
+      ...(node.locked ? { locked: true } : {}),
       x: node.x + x * Math.cos(radians) - y * Math.sin(radians),
       y: node.y + x * Math.sin(radians) + y * Math.cos(radians),
       rotation: numberOf(filled, "rotation") + (node.rotation ?? 0),

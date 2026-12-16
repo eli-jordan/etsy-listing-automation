@@ -3,6 +3,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
+import { LockSimpleOpenIcon } from "@phosphor-icons/react/dist/csr/LockSimpleOpen";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TextTIcon } from "@phosphor-icons/react/dist/csr/TextT";
 import { BracketsCurlyIcon } from "@phosphor-icons/react/dist/csr/BracketsCurly";
@@ -35,7 +36,7 @@ interface Props {
   context: Context;
   background?: string;
 }
-type OpenMenu = { ids: string[]; label: string; x: number; y: number; trigger: HTMLElement };
+type OpenMenu = { layers: Layer[]; label: string; x: number; y: number; trigger: HTMLElement };
 
 export function LayersSection({ editor, components, context, background }: Props) {
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot);
@@ -44,7 +45,7 @@ export function LayersSection({ editor, components, context, background }: Props
     event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
     setMenu({
-      ids: layers.map((layer) => layer.id),
+      layers,
       label,
       x: event.type === "contextmenu" ? event.clientX : bounds.right,
       y: event.type === "contextmenu" ? event.clientY : bounds.bottom,
@@ -134,9 +135,11 @@ function LayerRow({
     shape: ShapesIcon,
   };
   const Icon = group ? StackIcon : icons[first?.type ?? "image"];
+  const locked = layers.every((layer) => layer.locked);
   const bound = layers.some((layer) => isRef(layer.visible));
+  const ids = layers.map((layer) => layer.id);
   const actions =
-    selected || hidden || bound
+    selected || hidden || bound || locked
       ? ""
       : "opacity-0 group-hover/layer:opacity-100 group-focus-within/layer:opacity-100";
   return (
@@ -149,7 +152,7 @@ function LayerRow({
         className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left font-body text-sm font-normal"
         aria-current={selected || undefined}
         aria-label={label}
-        onClick={() => editor.select(layers.map((layer) => layer.id))}
+        onClick={() => editor.select(ids)}
       >
         <Icon aria-hidden="true" className="shrink-0 text-ink-soft" />
         <span className="truncate">{label}</span>
@@ -176,21 +179,38 @@ function LayerRow({
           <IconButton
             label={`${hidden ? "Show" : "Hide"} ${label}`}
             aria-pressed={hidden}
-            onClick={() =>
-              editor.setVisible(
-                layers.map((layer) => layer.id),
-                hidden,
-              )
-            }
+            onClick={() => editor.setVisible(ids, hidden)}
           >
             {hidden ? <EyeSlashIcon aria-hidden="true" /> : <EyeIcon aria-hidden="true" />}
           </IconButton>
         )}
+        <LockButton label={label} locked={locked} onToggle={() => editor.setLocked(ids, !locked)} />
         <IconButton label={`More for ${label}`} aria-haspopup="menu" onClick={onMenu}>
           <DotsThreeIcon aria-hidden="true" />
         </IconButton>
       </span>
     </div>
+  );
+}
+
+function LockButton({
+  label,
+  locked,
+  onToggle,
+}: {
+  label: string;
+  locked: boolean;
+  onToggle: () => void;
+}) {
+  const Icon = locked ? LockSimpleIcon : LockSimpleOpenIcon;
+  return (
+    <IconButton
+      label={`${locked ? "Unlock" : "Lock"} ${label}`}
+      aria-pressed={locked}
+      onClick={onToggle}
+    >
+      <Icon aria-hidden="true" />
+    </IconButton>
   );
 }
 
@@ -204,6 +224,8 @@ function LayerMenu({
   onClose: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const ids = menu.layers.map((layer) => layer.id);
+  const locked = menu.layers.every((layer) => layer.locked);
   const close = useCallback(() => {
     onClose();
     menu.trigger.focus();
@@ -219,15 +241,24 @@ function LayerMenu({
       className="layer-editor-chrome fixed z-10 w-[210px]"
       style={{
         left: Math.max(8, Math.min(menu.x - 210, window.innerWidth - 226)),
-        top: Math.max(8, Math.min(menu.y + 4, window.innerHeight - 104)),
+        top: Math.max(8, Math.min(menu.y + 4, window.innerHeight - 136)),
       }}
     >
       <Menu>
         <div className="truncate px-3 py-2 text-xs text-ink-soft">{menu.label}</div>
         <MenuItem
-          danger
           onClick={() => {
-            editor.removeLayers(menu.ids);
+            editor.setLocked(ids, !locked);
+            close();
+          }}
+        >
+          {locked ? "Unlock" : "Lock"}
+        </MenuItem>
+        <MenuItem
+          danger
+          disabled={locked}
+          onClick={() => {
+            editor.removeLayers(ids);
             onClose();
           }}
         >

@@ -73,8 +73,13 @@ Everything below is in the prototype and is in scope for v1.
   paste, duplicate, delete, nudge with the arrow keys, bring forward / send back, group (Ctrl G) and
   ungroup (Ctrl Shift G), undo and redo.
 - **Layers list:** top first; a group shows once with its members indented; the mockup photo is the
-  locked bottom row. Each row has a show / hide button and a menu (right-click or …) with Delete. A
+  locked bottom row. Each row has a show / hide button, a lock button and a menu (right-click or …)
+  with Lock / Unlock and Delete. A
   layer whose visibility is bound to a variable shows the binding instead of the button.
+- **Locked layers** are held in place on the canvas: clicks, drags and marquees go through to what is
+  under them, and nothing typed, dragged or deleted by mistake moves or removes them. They are
+  selected and unlocked in the layers list. A lock is saved with the layer and never changes the
+  picture.
 - **Listing fields** in the side panel when nothing is selected, above the layers: add (choose a
   kind), rename, change kind, remove, set the value. Renaming a field rewrites its references across
   the listing.
@@ -92,7 +97,7 @@ Everything below is in the prototype and is in scope for v1.
   back as a literal wherever it was used. Renaming one renames it in every copy.
 - A default may use only data every listing has (see *References*), so a component works anywhere.
 - The component editor has the same canvas, tools (no Add component inside a component), layers list
-  with show / hide and Delete, and a **Preview on** picker: which listing image to preview with.
+  with show / hide, lock and Delete, and a **Preview on** picker: which listing image to preview with.
   It defaults to the image it was opened from, else the last one used.
 - **New component** creates an empty 800 × 600 "New component N" and opens it.
 - **Delete** (on the library card) asks first. Copies on images are detached into grouped plain

@@ -124,6 +124,12 @@ def _group() -> Any:
     return Field(default=None, exclude_if=lambda group: group is None)
 
 
+def _lock() -> Any:
+    """Whether the editor's canvas holds a layer in place; left out while it doesn't. It draws
+    nothing, so the core resolves layers without it."""
+    return Field(default=False, exclude_if=lambda locked: not locked)
+
+
 class Element(BaseModel):
     """A text, image, art (sticker) or shape. Its drawing attributes are the extra keys."""
 
@@ -132,6 +138,7 @@ class Element(BaseModel):
     id: str = Field(pattern=_ID_PATTERN)
     type: ElementType
     groupId: str | None = _group()  # noqa: N815 -- the core's key, kept as written
+    locked: bool = _lock()
 
     @model_validator(mode="after")
     def _attributes(self) -> Element:
@@ -148,7 +155,8 @@ class Element(BaseModel):
             if value != defaults[key]["default"]
         }
         group = {} if self.groupId is None else {"groupId": self.groupId}
-        return {"id": self.id, "type": self.type, **attributes, **group}
+        lock = {"locked": True} if self.locked else {}
+        return {"id": self.id, "type": self.type, **attributes, **group, **lock}
 
 
 class ComponentCopy(BaseModel):
@@ -166,6 +174,7 @@ class ComponentCopy(BaseModel):
     scale: int | float = Field(default=1, exclude_if=lambda scale: scale == 1)
     visible: bool = Field(default=True, exclude_if=lambda visible: visible is True)
     groupId: str | None = _group()  # noqa: N815 -- the core's key, kept as written
+    locked: bool = _lock()
     values: dict[str, LayerValue] = Field(default={}, exclude_if=lambda values: not values)
     """Only the values that differ from the component's defaults."""
 

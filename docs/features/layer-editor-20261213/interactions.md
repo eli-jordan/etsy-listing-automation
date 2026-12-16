@@ -118,10 +118,11 @@ close; closed sections are remembered in the browser. Panel headers have a title
 | A tool with nothing selected | Its library: Text styles, Image, Stickers, Add component (`05`) |
 
 - **Layers list:** top first; group rows with members indented; the locked mockup row last. Each row:
-  icon, name, a "Linked" chip on copies, then show / hide and **…**. The name shows references by
+  icon, name, a "Linked" chip on copies, then show / hide, lock and **…**. The name shows references by
   label ("Bottom line" for `{var.bottom}`, "Tagline" for `{listing.field.tagline}`), never raw
-  braces. The show / hide button and … appear on hover, on the selected row, and always on a hidden
-  row. Right-click or … opens a menu titled with the layer's name, with **Delete**. A row whose
+  braces. The buttons appear on hover, on the selected row, and always on a hidden or locked row.
+  Right-click or … opens a menu titled with the layer's name, with **Lock** / **Unlock** and
+  **Delete**. A group's buttons act on all its members. A row whose
   visibility is bound to a variable shows a variable marker (tooltip "Shown when {var.x} is on")
   instead of the button. Clicking a row selects it.
 - **Hidden layers** are greyed in the list and not drawn on the canvas, in thumbnails or in renders.
@@ -166,6 +167,19 @@ close; closed sections are remembered in the browser. Panel headers have a title
   text scales its letters and its width together. Space-drag pans.
 - A layer whose rotation is a reference has no rotate handle, and one whose position or size is a
   reference has no resize handles: the panel changes those.
+- **A locked layer** lets every click, drag and marquee through to what is under it; clicking a
+  group selects only its unlocked members. Selected in the list, it shows its outline without
+  handles. What each action does with it:
+
+  | Action | A locked layer |
+  |---|---|
+  | Drag, resize, turn, arrow keys | stays, while the unlocked layers selected with it move |
+  | Delete, by key, button or menu | stays; the button is off when everything selected is locked |
+  | Align | stays, and the others line up with it |
+  | Settings in the panel, show / hide, order, group, ungroup, detach | changes as usual: the seller picked it in the list on purpose. Parts of a detached locked copy stay locked |
+  | Copy, paste, duplicate | the new layer is unlocked, so it can be moved |
+
+  Locking is one undo step.
 - A layer added from a library lands in the middle of what is on screen.
 - A layer dragged on its own snaps to the picture's edges and middle and to the middles of the other
   layers, and a turned one to every 45°. Holding Ctrl (Cmd on a Mac) while dragging or turning switches

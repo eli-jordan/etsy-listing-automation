@@ -86,7 +86,9 @@ layers:               # bottom first, like the prototype's `elements`
 ```
 
 `type: component` is the prototype's `type: "instance"`; `component:` is its `preset:`. Ids are the
-prototype's `uid()` style, unique within the file.
+prototype's `uid()` style, unique within the file. `locked: true` holds a layer in place in the editor. It
+is written only while a layer is locked, and isn't in `layers-schema.json`, which lists what is
+drawn: the core resolves layers without it, so locking one leaves its render current.
 
 **The media entry** gains `layers` (`core/config/media.py`):
 

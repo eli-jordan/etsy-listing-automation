@@ -3261,6 +3261,12 @@ button.chip--on:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
+.menu__item:disabled {
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
 .menu__item--danger {
   margin-top: 3px;
   border-top: 1px solid var(--color-divider);

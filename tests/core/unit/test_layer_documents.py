@@ -55,6 +55,13 @@ class TestLayerFile:
 
         assert written == {"layers": [{k: v for k, v in COPY.items() if k != "values"}, TEXT]}
 
+    def test_only_a_locked_layer_says_whether_it_is(self) -> None:
+        held = {"layers": [{**COPY, "locked": True}, {**TEXT, "locked": True}]}
+        free = {"layers": [{**COPY, "locked": False}, {**TEXT, "locked": False}]}
+
+        assert layer_file_document(parse_layer_file(held)) == held
+        assert layer_file_document(parse_layer_file(free)) == {"layers": [COPY, TEXT]}
+
     def test_an_empty_document_has_no_layers(self) -> None:
         assert parse_layer_file(None).layers == []
 

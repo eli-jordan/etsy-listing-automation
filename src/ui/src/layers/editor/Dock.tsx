@@ -16,6 +16,7 @@ import { LineSegmentIcon } from "@phosphor-icons/react/dist/csr/LineSegment";
 import { TriangleIcon } from "@phosphor-icons/react/dist/csr/Triangle";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { SHAPES } from "../core/model";
+import { unlocked } from "../core/ops";
 import { IconButton } from "../../components/ui/IconButton";
 import { Menu } from "../../components/ui/Menu";
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
@@ -49,7 +50,12 @@ export function Dock({
     ["Undo (Ctrl Z)", editor.undo, !state.canUndo, ArrowArcLeftIcon],
     ["Redo (Ctrl Shift Z)", editor.redo, !state.canRedo, ArrowArcRightIcon],
     ["Duplicate (Ctrl D)", editor.duplicate, none, CopyIcon],
-    ["Delete (Delete)", editor.remove, none, TrashIcon],
+    [
+      "Delete (Delete)",
+      editor.remove,
+      unlocked(state.layers, state.selection).length === 0,
+      TrashIcon,
+    ],
   ] as const;
   const root = useRef<HTMLDivElement>(null);
   useMenuDismiss(state.shapeMenu, root, editor.closeShapes);

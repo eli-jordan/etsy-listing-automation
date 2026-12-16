@@ -14,6 +14,7 @@ import {
   renameField,
   reorder,
   ungroup,
+  unlocked,
   withGroups,
   renameVariable,
   removeVariable,
@@ -306,17 +307,17 @@ export class LayerEditor {
   /** Moves the selection; presses soon after one another are one step. */
   nudge = (dx: number, dy: number) => {
     const { layers, selection } = this.state;
-    this.change(
-      moved(
-        layers.filter(({ id }) => selection.includes(id)),
-        dx,
-        dy,
-      ),
-      {
-        merge: `nudge.${selection.join()}`,
-      },
-    );
+    this.change(moved(unlocked(layers, selection), dx, dy), {
+      merge: `nudge.${selection.join()}`,
+    });
   };
+
+  setLocked = (ids: string[], locked: boolean) =>
+    this.changeEach((layer) => {
+      if (!ids.includes(layer.id)) return layer;
+      const rest = without(layer, "locked");
+      return (locked ? { ...rest, locked } : rest) as Layer;
+    });
 
   setVisible = (ids: string[], visible: boolean) =>
     this.changeEach((layer) => {
@@ -355,7 +356,7 @@ export class LayerEditor {
   };
 
   removeLayers = (ids: string[]) => {
-    const gone = new Set(ids);
+    const gone = new Set(unlocked(this.state.layers, ids).map(({ id }) => id));
     this.commit(
       this.state.layers.filter((l) => !gone.has(l.id)),
       this.state.selection.filter((id) => !gone.has(id)),

@@ -80,6 +80,10 @@ describe("the handles a selection gets", () => {
     expect(handlesFor([text, layer]).rotate).toBe(together);
   });
 
+  it("gives a locked layer none", () => {
+    expect(handlesFor([{ ...shape, locked: true }])).toMatchObject({ anchors: [], rotate: false });
+  });
+
   it("drags a layer only when its whole position is its own", () => {
     expect([text, shape, image, art, copy].every(canDrag)).toBe(true);
     expect(canDrag({ ...shape, x: BOUND } as Element)).toBe(false);
@@ -182,6 +186,12 @@ describe("aligning a selection", () => {
   it("puts every centre halfway between the outermost two", () => {
     expect(aligned(layers, "x")).toEqual({ text: { x: 200 }, shape: { x: 200 }, copy: { x: 200 } });
     expect(aligned(layers, "y")).toEqual({ text: { y: 350 }, shape: { y: 350 }, copy: { y: 350 } });
+  });
+
+  it("lines the others up with the locked ones, which stay", () => {
+    const [first, ...others] = layers;
+    const held = { ...first, locked: true } as Layer;
+    expect(aligned([held, ...others], "x")).toEqual({ shape: { x: 100 }, copy: { x: 100 } });
   });
 
   it("is refused only along the axis where a layer follows a reference", () => {

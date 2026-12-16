@@ -8,7 +8,7 @@ import {
   resolveNodes,
   variableValue,
 } from "./resolve";
-import type { Component, Context } from "./types";
+import type { Component, Context, Layer } from "./types";
 
 const component: Component = {
   id: "badge",
@@ -117,4 +117,16 @@ test("missing paint and pictures resolve to nothing; other missing attributes us
   expect(resolveNodes([element], [], ctx)).toMatchObject([
     { fill: "rgba(0,0,0,0)", fontSize: 100 },
   ]);
+});
+
+test("a lock draws nothing, and detaching a locked copy keeps its parts locked", () => {
+  const text = newText({}, { x: 0, y: 0 });
+  const copy = newComponent(component, { x: 0, y: 0 });
+  const held = [text, copy].map((layer) => ({ ...layer, locked: true }));
+  expect(resolveNodes(held, [component], ctx)).toEqual(
+    resolveNodes([text, copy], [component], ctx),
+  );
+  expect(detachInstance({ ...copy, locked: true }, component, ctx)).toSatisfy((parts: Layer[]) =>
+    parts.every((part) => part.locked),
+  );
 });

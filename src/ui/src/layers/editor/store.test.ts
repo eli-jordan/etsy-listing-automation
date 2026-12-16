@@ -474,3 +474,36 @@ describe("leaving", () => {
     expect(await editor.leave()).toBe(true);
   });
 });
+
+describe("a locked layer", () => {
+  const held = () => harness([text("held", { locked: true }), text("free")]);
+
+  it("stays where it is, and stays at all, while the others move and go", () => {
+    const { editor, state } = held();
+    editor.select(["held", "free"]);
+    editor.nudge(10, 0);
+    expect(state().layers).toMatchObject([{ x: 100 }, { x: 110 }]);
+    editor.remove();
+    expect(state().layers).toMatchObject([{ id: "held" }]);
+    expect(state().selection).toEqual(["held"]);
+  });
+
+  it("is copied unlocked", () => {
+    const { editor, state } = held();
+    editor.select(["held"]);
+    editor.duplicate();
+    expect(state().layers.map((layer) => layer.locked)).toEqual([true, undefined, undefined]);
+  });
+
+  it("is locked and unlocked in one undoable step each, and says nothing once unlocked", () => {
+    const { editor, state } = held();
+    editor.setLocked(["held"], false);
+    expect(state().layers[0]).not.toHaveProperty("locked");
+    editor.setLocked(["held", "free"], true);
+    expect(state().layers).toMatchObject([{ locked: true }, { locked: true }]);
+    editor.undo();
+    editor.undo();
+    expect(state().layers[0]).toHaveProperty("locked", true);
+    expect(state().layers[1]).not.toHaveProperty("locked");
+  });
+});

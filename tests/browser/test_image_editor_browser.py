@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -1140,3 +1141,27 @@ def test_a_layer_that_follows_a_reference_stays_put_when_others_are_dragged(
         }"""
     )
     assert drawn == [240, 240]
+
+
+def test_clicks_drags_and_marquees_pass_through_a_locked_layer(page, workspace_root: Path) -> None:
+    cover = {"id": "cover", "type": "shape", "x": 240, "y": 400,
+             "width": 300, "height": 300, "fill": "#2f6fed", "opacity": 0.5}  # fmt: skip
+    write_layers(workspace_root, [COPY, {**cover, "locked": True}])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    panel = dialog.get_by_role("complementary", name="Layer settings")
+
+    _drag(page, _screen(dialog, 240, 400), _screen(dialog, 280, 400))
+    eventually(
+        page, lambda: _by_id(workspace_root, "inst_1")["x"] > 270, "the copy under it to move"
+    )
+    assert _by_id(workspace_root, "cover") == {**cover, "locked": True}
+
+    panel.get_by_role("button", name="Deselect layer").click()
+    _drag(page, _screen(dialog, 20, 180), _screen(dialog, 460, 620))
+    page.screenshot()
+    panel.get_by_text("Edit component", exact=True).wait_for()
+
+    panel.get_by_role("button", name="Deselect layer").click()
+    panel.get_by_role("button", name=re.compile("^Unlock")).click()
+    eventually(page, lambda: _by_id(workspace_root, "cover") == cover, "the unlocked layer")

@@ -14,6 +14,9 @@ export function withGroups(ids: string[], layers: Layer[]): string[] {
     ]),
   ];
 }
+/** The layers of `ids` that the canvas and the keyboard may move or delete. */
+export const unlocked = (layers: Layer[], ids: string[]): Layer[] =>
+  layers.filter((n) => ids.includes(n.id) && !n.locked);
 export function group(layers: Layer[], ids: string[], newId = uid): Layer[] {
   const selected = new Set(withGroups(ids, layers));
   if (selected.size < 2) return structuredClone(layers);
@@ -41,6 +44,7 @@ export function paste(layers: Layer[], newId = uid, offset = PASTE_OFFSET): Laye
       groups.set(n.groupId, groupId);
       n.groupId = groupId;
     }
+    delete n.locked;
     return {
       ...n,
       id,

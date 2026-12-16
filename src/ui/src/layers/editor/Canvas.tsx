@@ -17,7 +17,7 @@ import { IconButton } from "../../components/ui/IconButton";
 import type { LoadImage } from "../core/build";
 import { describeScene, type Spec } from "../core/describe";
 import { numberOf } from "../core/model";
-import { withGroups } from "../core/ops";
+import { unlocked, withGroups } from "../core/ops";
 import { needs, resolveNodes, tokenEdit } from "../core/resolve";
 import type { Component, Context, Element } from "../core/types";
 import { useFonts, useLoaded } from "./assets";
@@ -202,13 +202,16 @@ export function Canvas(props: CanvasProps) {
     [background, frame, resolved],
   );
 
+  // A locked layer picked in the list shows its outline, unless others are there to move.
+  const free = unlocked(layers, selection);
+  const shown = free.length > 0 ? free : layers.filter(({ id }) => selection.includes(id));
   useEffect(() => {
     const t = transformer.current;
     if (!t) return;
     t.nodes(
       editing
         ? []
-        : selection.flatMap((id) => nodes.current.get(id) ?? []).filter((n) => n.getStage()),
+        : shown.flatMap(({ id }) => nodes.current.get(id) ?? []).filter((n) => n.getStage()),
     );
     t.getLayer()?.batchDraw();
   });
@@ -221,11 +224,11 @@ export function Canvas(props: CanvasProps) {
 
   const writeBack = () => {
     const changes: Changes = {};
-    for (const id of selection) {
+    for (const layer of free) {
+      const { id } = layer;
       const node = nodes.current.get(id);
       const el = resolvedById.get(id);
-      const layer = layers.find((l) => l.id === id);
-      if (!node || !el || !layer) continue;
+      if (!node || !el) continue;
       const [scaleX, scaleY, width] = [node.scaleX(), node.scaleY(), node.width()];
       const drawn = { ...node.position(), rotation: node.rotation(), scaleX, scaleY, width };
       const changed = changesOf(layer, el, drawn);
@@ -252,6 +255,8 @@ export function Canvas(props: CanvasProps) {
     node.offsetY(node.height() / 2);
   };
 
+  const reachable = (ids: string[]) =>
+    unlocked(layers, withGroups(ids, layers)).map((layer) => layer.id);
   const pointer = () => {
     const p = stageRef.current?.getPointerPosition() ?? { x: 0, y: 0 };
     return { x: (p.x - view.x) / view.scale, y: (p.y - view.y) / view.scale, sx: p.x, sy: p.y };
@@ -318,11 +323,12 @@ export function Canvas(props: CanvasProps) {
     if (d.kind === "marquee" && d.moved && marquee) {
       const hit = layers
         .filter((l) => {
+          if (l.locked) return false;
           const node = nodes.current.get(l.id);
           return node !== undefined && Konva.Util.haveIntersection(marquee, box(node));
         })
         .map((l) => l.id);
-      const picked = withGroups(hit, layers);
+      const picked = reachable(hit);
       editor.select(d.additive ? [...new Set([...selection, ...picked])] : picked);
     }
     setMarquee(null);
@@ -342,7 +348,7 @@ export function Canvas(props: CanvasProps) {
   const handlersFor = (spec: Spec): Record<string, unknown> => {
     const id = String(spec.attrs.id);
     const layer = layers.find((l) => l.id === id);
-    if (!layer) return { listening: false };
+    if (!layer || layer.locked) return { draggable: false, listening: false };
     const selectable = !panning && tool === "select";
     return {
       draggable: selectable && canDrag(layer),
@@ -350,7 +356,7 @@ export function Canvas(props: CanvasProps) {
       onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => {
         if (!selectable) return;
         e.cancelBubble = true;
-        const ids = withGroups([id], layers);
+        const ids = reachable([id]);
         if (e.evt.shiftKey)
           editor.select(
             selection.includes(id)
@@ -360,7 +366,7 @@ export function Canvas(props: CanvasProps) {
         else if (!selection.includes(id)) editor.select(ids);
       },
       onDragMove: (event: Konva.KonvaEventObject<MouseEvent>) => {
-        if (selection.length !== 1) return;
+        if (free.length !== 1) return;
         if (freely(event.evt)) return snapping.clear();
         const node = event.target;
         const others = layers
@@ -399,7 +405,7 @@ export function Canvas(props: CanvasProps) {
   const cursor = panning
     ? "grab"
     : (({ text: "text", shape: "crosshair" } as Record<string, string>)[tool] ?? "default");
-  const handles = handlesFor(selection.flatMap((id) => layers.find((l) => l.id === id) ?? []));
+  const handles = handlesFor(shown);
   const editLayer = layers.find((layer) => layer.id === editing?.id);
   const editTop = resolvedById.get(editing?.id ?? "");
   const editElement =

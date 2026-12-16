@@ -3321,6 +3321,11 @@
             "title": "Id",
             "type": "string"
           },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
           "rotation": {
             "anyOf": [
               {
@@ -5408,6 +5413,11 @@
             "pattern": "^[A-Za-z0-9_-]+$",
             "title": "Id",
             "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
           },
           "type": {
             "enum": [

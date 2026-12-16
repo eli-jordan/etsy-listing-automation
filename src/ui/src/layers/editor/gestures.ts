@@ -21,6 +21,7 @@ const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
 const SIDES = ["middle-left", "middle-right"];
 
 function anchorsFor(layers: Layer[]): string[] {
+  if (layers.some((layer) => layer.locked)) return [];
   if (layers.some((layer) => follows(layer, "x", "y", "width", "height", "fontSize"))) return [];
   const only = layers.length === 1 ? layers[0] : undefined;
   if (only?.type === "component" || only?.type === "art") return CORNERS;
@@ -35,7 +36,7 @@ export function handlesFor(layers: Layer[]): { anchors: string[]; rotate: boolea
   const turned = layers.length > 1 ? ["rotation", "x", "y"] : ["rotation"];
   return {
     anchors: anchorsFor(layers),
-    rotate: !layers.some((layer) => follows(layer, ...turned)),
+    rotate: !layers.some((layer) => layer.locked || follows(layer, ...turned)),
   };
 }
 
@@ -101,12 +102,14 @@ export const moved = (layers: Layer[], dx: number, dy: number): Changes =>
     ]),
   );
 
-/** Puts the layers' centres on one line, or null when one of them follows a reference there. */
+/** Puts the layers' centres on one line, the locked ones' when there are any, or null when one of
+ * them follows a reference there. */
 export function aligned(layers: Layer[], axis: "x" | "y"): Changes | null {
   if (layers.some((layer) => follows(layer, axis))) return null;
-  const positions = layers.map((layer) => Number(layer[axis] ?? 0));
+  const [fixed, free] = [layers.filter((l) => l.locked), layers.filter((l) => !l.locked)];
+  const positions = (fixed.length > 0 ? fixed : free).map((layer) => Number(layer[axis] ?? 0));
   const centre = (Math.min(...positions) + Math.max(...positions)) / 2;
-  return Object.fromEntries(layers.map((layer) => [layer.id, { [axis]: centre }]));
+  return Object.fromEntries(free.map((layer) => [layer.id, { [axis]: centre }]));
 }
 
 /** The point this share of the way across and down a box. */

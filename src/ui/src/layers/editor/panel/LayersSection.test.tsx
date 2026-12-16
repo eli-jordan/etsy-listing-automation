@@ -70,3 +70,20 @@ it("indents group members and protects visibility references from the group togg
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(editor.snapshot().layers).toEqual(layers);
 });
+
+it("locks and unlocks from the row or its menu, and keeps a locked layer from being deleted", async () => {
+  const user = userEvent.setup();
+  const layers: Layer[] = [{ id: "a", type: "text", text: "Hello" }];
+  const editor = new LayerEditor(savedDocument({ layers }));
+  render(<LayersSection editor={editor} components={[]} context={{}} background="/mockup.png" />);
+
+  await user.click(screen.getByRole("button", { name: "Lock Hello" }));
+  expect(editor.snapshot().layers[0]?.locked).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Hello" }));
+  expect(editor.snapshot().selection).toEqual(["a"]);
+
+  await user.click(screen.getByRole("button", { name: "More for Hello" }));
+  expect(screen.getByRole("menuitem", { name: "Delete" })).toBeDisabled();
+  await user.click(screen.getByRole("menuitem", { name: "Unlock" }));
+  expect(editor.snapshot().layers).toEqual(layers);
+});

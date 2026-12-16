@@ -135,6 +135,16 @@ def test_an_image_showing_a_named_samples_proof_follows_the_gallery_entry_printi
     assert _layer_states(ctx, lock) == ["stale"]
 
 
+def test_locking_a_layer_leaves_the_image_as_it_is(ctx: RunContext, workspace_root: Path) -> None:
+    lock = a_lock()
+    lock = execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
+
+    layers = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    layers.write_bytes(TEXT.replace("id: el_1,", "id: el_1, locked: true,").encode())
+
+    assert _layer_states(ctx, lock) == ["cached"]
+
+
 def test_an_edit_to_a_hidden_layer_leaves_the_image_as_it_is(
     ctx: RunContext, workspace_root: Path
 ) -> None:

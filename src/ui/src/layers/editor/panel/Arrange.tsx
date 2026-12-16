@@ -8,18 +8,19 @@ import { aligned } from "../gestures";
 import type { LayerEditor } from "../store";
 import { PanelHead, Section } from "./controls";
 
-export function Arrange({ editor }: { editor: LayerEditor }) {
+export function Arrange({ editor, selected }: { editor: LayerEditor; selected: Layer[] }) {
+  const locked = selected.every((layer) => layer.locked);
   const actions = [
-    ["Bring forward", () => editor.reorder("forward"), ArrowUpIcon],
-    ["Send backward", () => editor.reorder("backward"), ArrowDownIcon],
-    ["Duplicate selection", editor.duplicate, CopyIcon],
-    ["Delete selection", editor.remove, TrashIcon],
+    ["Bring forward", () => editor.reorder("forward"), ArrowUpIcon, false],
+    ["Send backward", () => editor.reorder("backward"), ArrowDownIcon, false],
+    ["Duplicate selection", editor.duplicate, CopyIcon, false],
+    ["Delete selection", editor.remove, TrashIcon, locked],
   ] as const;
   return (
     <Section title="Arrange">
       <div className="flex items-center justify-between gap-2">
-        {actions.map(([label, action, Icon]) => (
-          <IconButton key={label} label={label} title={label} onClick={action}>
+        {actions.map(([label, action, Icon, disabled]) => (
+          <IconButton key={label} label={label} title={label} disabled={disabled} onClick={action}>
             <Icon aria-hidden="true" />
           </IconButton>
         ))}

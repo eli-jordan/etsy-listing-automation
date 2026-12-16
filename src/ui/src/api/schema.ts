@@ -5209,6 +5209,11 @@ export interface components {
       /** Id */
       id: string;
       /**
+       * Locked
+       * @default false
+       */
+      locked: boolean;
+      /**
        * Rotation
        * @default 0
        */
@@ -6164,6 +6169,11 @@ export interface components {
       groupId?: string | null;
       /** Id */
       id: string;
+      /**
+       * Locked
+       * @default false
+       */
+      locked: boolean;
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
