@@ -30,7 +30,8 @@ const ctx: Context = {
         id: "s1",
         label: "Rocky",
         answers: { q1: "Rocky", q2: "photo.png" },
-        proofs: { v1: "proof.png" },
+        proofs: { v1: "first.png", v2: "proof.png" },
+        proof: "proof.png",
       },
     ],
     raw: { count: 12, nested: { ink: "#abcdef" } },
@@ -82,7 +83,8 @@ test("listing references read answers, designs, named samples and nested fields"
     expect(evaluate(`{${path}}`, "image", envFor(ctx)).value).toBe("photo.png");
   }
   expect(evaluate("{listing.design}", "image", envFor(ctx)).value).toBe("black.png");
-  expect(evaluate("{listing.sample.proof}", "image", envFor(ctx)).value).toBe("proof.png");
+  for (const sample of ["sample", "samples.s1"])
+    expect(evaluate(`{listing.${sample}.proof}`, "image", envFor(ctx)).value).toBe("proof.png");
   expect(evaluate("{listing.raw.count}", "number", envFor(ctx)).value).toBe(12);
   expect(describeRef("listing.sample.answer.name", ctx)?.label).toBe("Pet name");
   expect(catalogue({ ctx, where: "free", slot: "image" }).map((r) => r.path)).toContain(

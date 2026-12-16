@@ -100,9 +100,44 @@ def test_a_custom_image_reads_its_sample_with_photos_and_proofs_as_pictures(
             "label": "Rocky",
             "answers": {"photo": f"{samples}/photo.jpg", "name": "Rocky"},
             "proofs": {"v1": f"{samples}/proofs/v1.png"},
+            "proof": f"{samples}/proofs/v1.png",
         }
     ]
     assert "colourHex" not in found["image"]
+
+
+@pytest.mark.parametrize(
+    ("image", "shown"),
+    [("own", "v1"), ("plain", "v3"), ("other", "v3")],
+    ids=["the image printing it", "an image without a sample", "an image of another sample"],
+)
+def test_a_sample_shows_the_proof_the_listing_uses(
+    workspace_root: Path, image: str, shown: str
+) -> None:
+    made = {"v1": "2026-12-01", "v2": "2026-12-03", "v3": "2026-12-02"}
+    for sample in ("s1", "s2", "s3"):
+        proofs = {proof: (at, (9, 9, 9)) for proof, at in made.items()}
+        write_sample(workspace_root, sample, proofs=proofs)
+    printed = [("plain", None), ("other", "s2/v1"), ("gone", "s1/v9"), ("first", "s1/v3")]
+    media = [
+        {
+            "id": entry,
+            "template": "flat-lay-01",
+            "colour": "ivory",
+            **(
+                {"sample": dict(zip(("id", "proof"), choice.split("/"), strict=True))}
+                if choice
+                else {}
+            ),
+        }
+        for entry, choice in [*printed, ("own", "s1/v1")]
+    ]
+    edit_listing(workspace_root, kind="custom", custom={"brief": "A pet."}, media=media)
+
+    found = layer_context(_workspace(workspace_root), LISTING, image)["listing"]["samples"]
+
+    proofs = {sample["id"]: Path(sample["proof"]).stem for sample in found}
+    assert proofs == {"s1": shown, "s2": "v1", "s3": "v2"}
 
 
 def test_an_unknown_entry_is_refused(workspace_root: Path) -> None:

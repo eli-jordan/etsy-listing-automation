@@ -138,6 +138,17 @@ def _design(reading: _Reading) -> str | None:
     return None if path is None else reading.saved.picture(path)
 
 
+def _shown_proof(reading: _Reading, sample: Sample) -> str | None:
+    """The proof the listing uses for ``sample``: the one this image prints, else the first in
+    the gallery, else the newest."""
+    made = {proof.id for proof in sample.proofs}
+    gallery = (e for e in reading.saved.config.media if isinstance(e, TemplateMediaEntry))
+    printed = (entry.sample for entry in (reading.entry, *gallery))
+    used = (c.proof for c in printed if c is not None and c.id == sample.id and c.proof in made)
+    newest = max(sample.proofs, key=lambda proof: proof.made_at, default=None)
+    return next(used, None if newest is None else newest.id)
+
+
 def _sample(reading: _Reading, sample: Sample) -> dict[str, Any]:
     folder = reading.saved.workspace.listing_samples_dir(reading.saved.name) / sample.id
 
@@ -145,14 +156,17 @@ def _sample(reading: _Reading, sample: Sample) -> dict[str, Any]:
         photo = folder / value
         return reading.saved.picture(photo) if value and photo.is_file() else value
 
+    proofs = {
+        proof.id: reading.saved.picture(folder / "proofs" / f"{proof.id}.png")
+        for proof in sample.proofs
+    }
+    shown = _shown_proof(reading, sample)
     return {
         "id": sample.id,
         "label": sample.label,
         "answers": {question: answer(value) for question, value in sample.answers.items()},
-        "proofs": {
-            proof.id: reading.saved.picture(folder / "proofs" / f"{proof.id}.png")
-            for proof in sample.proofs
-        },
+        "proofs": proofs,
+        **({} if shown is None else {"proof": proofs[shown]}),
     }
 
 

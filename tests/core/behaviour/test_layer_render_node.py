@@ -20,6 +20,7 @@ from etsy_listings.core.engine.stages.render import RenderSnapshot, RenderStage
 from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
 
+from tests.support.browser import listing_yaml
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import a_context, a_lock, edit_listing, write_sample
 from tests.support.google_fonts import PACIFICO, FakeGoogleFonts
@@ -113,6 +114,24 @@ def test_only_an_edit_to_the_answer_it_shows_makes_it_stale(
     assert _layer_states(ctx, lock) == ["cached"]
 
     _answer(workspace_root, "s1", "Max")
+    assert _layer_states(ctx, lock) == ["stale"]
+
+
+def test_an_image_showing_a_named_samples_proof_follows_the_gallery_entry_printing_it(
+    ctx: RunContext, workspace_root: Path
+) -> None:
+    proofs = {"v1": ("2026-12-01", (200, 9, 9)), "v2": ("2026-12-02", (9, 9, 200))}
+    write_sample(workspace_root, "s2", proofs=proofs)
+    layers = workspace_root / "listings" / LISTING / "layers" / f"{ENTRY}.yaml"
+    layers.write_bytes(b'layers:\n- {id: el_1, type: image, src: "{listing.samples.s2.proof}"}\n')
+    lock = a_lock()
+    lock = execute(ctx, build_plan(ctx, LISTING, lock, STAGES), lock)
+    assert _layer_states(ctx, lock) == ["cached"]
+
+    media = listing_yaml(workspace_root)["media"]
+    media[1]["sample"]["proof"] = "v2"
+    edit_listing(workspace_root, media=media)
+
     assert _layer_states(ctx, lock) == ["stale"]
 
 

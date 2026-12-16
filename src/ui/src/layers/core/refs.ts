@@ -93,16 +93,11 @@ function rawAt(obj: unknown, segments: string[]): Value {
   }
   return typeof value === "object" ? undefined : (value as Value);
 }
-function readSample(
-  ctx: Context,
-  sample: Sample | undefined,
-  rest: string[],
-  proof?: string,
-): Value {
+function readSample(ctx: Context, sample: Sample | undefined, rest: string[]): Value {
   if (!sample) return undefined;
   const key = rest.join(".");
   if (key === "label") return sample.label;
-  if (key === "proof") return (proof && sample.proofs[proof]) || Object.values(sample.proofs)[0];
+  if (key === "proof") return sample.proof;
   const question =
     key === "first_image"
       ? ctx.listing?.questions?.find((q) => q.type === "photo")
@@ -120,7 +115,7 @@ function readListing(path: string, ctx: Context): Value {
     "image.colour": ctx.image?.colourName,
     "image.colour_hex": ctx.image?.colourHex,
   };
-  if (key === "sample") return readSample(ctx, sampleOf(ctx), rest, ctx.image?.sample?.proof);
+  if (key === "sample") return readSample(ctx, sampleOf(ctx), rest);
   if (key === "samples")
     return readSample(
       ctx,

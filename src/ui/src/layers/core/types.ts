@@ -63,6 +63,8 @@ export interface Sample {
   label: string;
   answers: Record<string, Value>;
   proofs: Record<string, string>;
+  /** The one of `proofs` the listing uses, as the server chose it for this image. */
+  proof?: string;
 }
 export interface Context {
   listing?: {

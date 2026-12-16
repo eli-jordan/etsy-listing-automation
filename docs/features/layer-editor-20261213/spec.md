@@ -121,6 +121,10 @@ prototype's (README, *References*):
 | `listing.raw.<path>` | anything else in `listing.yaml`, as text |
 | `var.<name>` | inside a component only: one of its variables |
 
+- **Which proof:** a sample's `.proof` is the one the listing uses for it: the proof this image prints
+  if it prints that sample, else the proof of the first gallery image that prints it, else its newest
+  proof. So a card naming a sample shows the drawing that is on the sample's shirt, and follows it when
+  that gallery image is given another proof.
 - A text holds any number of references inline (`Hi {listing.sample.answer.name}!`); every other
   setting holds a literal or exactly one reference of a fitting kind. `{{` writes a literal brace.
 - Font settings take a Font or a Text reference.
