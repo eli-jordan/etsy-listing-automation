@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "name": "order-header-directions",
+  "title": "Order header: round 2",
+  "description": "Three takes on B, the header with a section of its own, beside B itself. G won and is built in the app (2026-12-16).",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "order-header-directions"
+      ]
+    ],
+    "scenes": {
+      "order-header-directions": {
+        "rows": [
+          [
+            "desktop/b-two-sides",
+            "desktop/e-one-strip",
+            "desktop/f-people-and-dates",
+            "desktop/g-verdict-at-the-end"
+          ],
+          [
+            "phone/b-two-sides",
+            "phone/e-one-strip",
+            "phone/f-people-and-dates",
+            "phone/g-verdict-at-the-end"
+          ],
+          [
+            "orders/b-two-sides",
+            "orders/e-one-strip",
+            "orders/f-people-and-dates",
+            "orders/g-verdict-at-the-end"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "order-header-directions/desktop/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions/desktop/e-one-strip"
+    },
+    {
+      "frame": "order-header-directions/desktop/f-people-and-dates"
+    },
+    {
+      "frame": "order-header-directions/desktop/g-verdict-at-the-end"
+    },
+    {
+      "frame": "order-header-directions/phone/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions/phone/e-one-strip"
+    },
+    {
+      "frame": "order-header-directions/phone/f-people-and-dates"
+    },
+    {
+      "frame": "order-header-directions/phone/g-verdict-at-the-end"
+    },
+    {
+      "frame": "order-header-directions/orders/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions/orders/e-one-strip"
+    },
+    {
+      "frame": "order-header-directions/orders/f-people-and-dates"
+    },
+    {
+      "frame": "order-header-directions/orders/g-verdict-at-the-end"
+    }
+  ]
+}

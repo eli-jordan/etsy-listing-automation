@@ -5,12 +5,11 @@ import { useState } from "react";
 import { dismissShipBy, recordShipBy, type OrderPage } from "../../api/orders";
 import { ErrorText } from "../../components/ui/ErrorText";
 import { useIsPhone } from "../../phone/usePhone";
+import { blocked, type ShipBy } from "./extension";
 import { etsyShipByUrl } from "./links";
-import { dayHeading, monthDay } from "./orderText";
-import { LINK, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE, WARN_ICON } from "./ui";
+import { dayHeading } from "./orderText";
+import { NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE, WARN_ICON } from "./ui";
 import { useReceiptAction } from "./useOrderPage";
-
-type ShipBy = NonNullable<OrderPage["ship_by"]>;
 
 const DAY = 86_400_000;
 
@@ -19,20 +18,9 @@ function choice(from: string, to: string): string {
   return `${dayHeading(to)} (+${days} day${days === 1 ? "" : "s"})`;
 }
 
-/** Why the date can't move now, or null while it can. */
-function blocked(shipBy: ShipBy): string | null {
-  if (shipBy.moved_from)
-    return "You already moved this date, and Etsy takes one change per order. Message the buyer instead.";
-  if (!shipBy.can_extend)
-    return "The date has passed, so Etsy no longer lets you move it. Message the buyer instead.";
-  if (shipBy.dates.length === 0)
-    return "Etsy moves a date by at most 21 days, and Printify expects to ship it after that.";
-  return null;
-}
-
 /** Picks the new date, opens Etsy's dialog for it, and takes the seller's word for a change
  * the extension didn't see. */
-function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: ShipBy }) {
+export function ExtendShipBy({ receipt, shipBy }: { receipt: number; shipBy: ShipBy }) {
   const { busy, refusal, run } = useReceiptAction(receipt);
   const phone = useIsPhone();
   const [picked, setPicked] = useState<string | null>(null);
@@ -118,48 +106,5 @@ export function ShipByCard({ page }: { page: OrderPage }) {
       </div>
       {refusal && <ErrorText>{refusal}</ErrorText>}
     </section>
-  );
-}
-
-/** The order's dates while it waits to ship: Etsy's, with a way to move it before it is at
- * risk, and Printify's. */
-export function ShipByFacts({ page }: { page: OrderPage }) {
-  const [open, setOpen] = useState(false);
-  const shipBy = page.ship_by;
-  if (!shipBy) return null;
-  const extendable = !shipBy.risk && blocked(shipBy) === null;
-  return (
-    <>
-      <dt>Ship by</dt>
-      <dd>
-        {monthDay(shipBy.due)}
-        {shipBy.moved_from && (
-          <span className="text-ink-soft">{` · moved from ${monthDay(shipBy.moved_from)}`}</span>
-        )}
-        {extendable && (
-          <button
-            type="button"
-            className={`${LINK} ml-2`}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            Extend
-          </button>
-        )}
-        {extendable && open && (
-          <div className="mt-2 grid gap-2">
-            <ExtendShipBy receipt={page.receipt} shipBy={shipBy} />
-          </div>
-        )}
-      </dd>
-      <dt>Printify ships</dt>
-      <dd>
-        {shipBy.printify_ships_at ? (
-          `${monthDay(shipBy.printify_ships_at)} (estimate)`
-        ) : (
-          <span className="text-ink-soft">No date yet</span>
-        )}
-      </dd>
-    </>
   );
 }

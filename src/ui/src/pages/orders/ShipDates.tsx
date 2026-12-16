@@ -58,7 +58,7 @@ const days = (count: number) => (count === 1 ? "1 day" : `${count} days`);
 
 /** How Printify's date compares with Etsy's. An order at risk for another reason, such as one on
  * hold, is never called early. */
-function Margin({ late, risk }: { late: number; risk: string | null }) {
+export function Margin({ late, risk }: { late: number; risk: string | null }) {
   if (late <= 0 && !risk)
     return late === 0 ? null : (
       <span className={`${LINE} font-semibold text-accent-2-700`}>

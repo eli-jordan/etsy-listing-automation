@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
@@ -227,7 +227,8 @@ describe("a regular order", () => {
   it("links separately to the Etsy order and buyer conversation", async () => {
     renderOrderPage(followUp({ conversation_id: 1489203317 }));
 
-    expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
+    fireEvent.click(await screen.findByRole("button", { name: "Open in" }));
+    expect(screen.getByRole("menuitem", { name: "Etsy" })).toHaveAttribute(
       "href",
       `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}`,
     );

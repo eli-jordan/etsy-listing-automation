@@ -115,13 +115,13 @@ describe("the ship-by date", () => {
     expect(screen.queryByRole("link", { name: "Extend on Etsy" })).toBeNull();
   });
 
-  it("moves a date that isn't at risk from the order's facts", async () => {
+  it("moves a date that isn't at risk from the top of the page", async () => {
     renderOrderPage(
       regularPage({ receipt: RECEIPT, ship_by: shipBy({ risk: null, printify_ships_at: null }) }),
     );
     await userEvent.click(await screen.findByRole("button", { name: "Extend" }));
     expect(screen.getByRole("link", { name: "Extend on Etsy" })).toBeInTheDocument();
-    expect(screen.getByText("No date yet")).toBeInTheDocument();
+    expect(screen.getByText("No ship date yet")).toBeInTheDocument();
   });
 
   it("keeps the order's own next step under the warning", async () => {
@@ -140,23 +140,52 @@ describe("the ship-by date", () => {
   });
 });
 
-describe("an order that ships to someone else", () => {
+const sides = () => screen.findByRole("region", { name: "Buyer and ship dates" });
+
+describe("the buyer and ship dates at the top", () => {
   const GIFT = { buyer: "Sarah Miller", name: "Dana Price", gift: true };
 
   it.each([
     ["regular", regularPage({ receipt: RECEIPT, recipient: GIFT })],
     ["custom", orderPage({ receipt: RECEIPT }, { recipient: GIFT })],
-  ])("names the Etsy buyer and the recipient on a %s order", async (_kind, page) => {
+  ])("names the Etsy buyer and the recipient on a %s order, once", async (_kind, page) => {
     renderOrderPage(page);
-    expect((await screen.findByText("Etsy buyer")).nextSibling).toHaveTextContent("Sarah Miller");
-    expect(screen.getByText("Recipient").nextSibling).toHaveTextContent("Dana Price Gift");
-    expect(screen.queryByText("Buyer", { selector: "dt" })).toBeNull();
+    expect(await sides()).toHaveTextContent("Sarah Miller Etsy buyerDana Price gift recipient");
+    expect(screen.getAllByText("Dana Price")).toHaveLength(1);
   });
 
   it("says when Etsy hasn't given the buyer's name", async () => {
-    renderOrderPage(regularPage({ receipt: RECEIPT, recipient: { ...GIFT, buyer: null } }));
-    expect((await screen.findByText("Etsy buyer")).nextSibling).toHaveTextContent(
-      "name not known yet",
+    renderOrderPage(
+      regularPage({ receipt: RECEIPT, recipient: { ...GIFT, gift: false, buyer: null } }),
     );
+    expect(await sides()).toHaveTextContent("Buyer's name not knownDana Price recipient");
+  });
+
+  it.each([
+    ["late", {}, "5 days late after Etsy's ship-by date"],
+    [
+      "early",
+      { risk: null, printify_ships_at: "2026-12-18T12:00:00Z" },
+      "3 days early before Etsy's ship-by date",
+    ],
+    [
+      "at risk",
+      { risk: "Printify gives no ship date", printify_ships_at: null },
+      "No ship date yet At risk Printify gives no ship date",
+    ],
+  ])("says when an order is %s", async (_how, overrides, says) => {
+    renderOrderPage(regularPage({ receipt: RECEIPT, ship_by: shipBy(overrides) }));
+    const text = (await sides()).textContent;
+    expect(text?.replace(/\s+/g, "")).toContain(says.replace(/\s+/g, ""));
+  });
+
+  it("gives no verdict when both dates are the same day", async () => {
+    renderOrderPage(
+      regularPage({
+        receipt: RECEIPT,
+        ship_by: shipBy({ risk: null, printify_ships_at: "2026-12-21T09:00:00Z" }),
+      }),
+    );
+    expect(await sides()).not.toHaveTextContent(/late|early|risk/);
   });
 });

@@ -3,16 +3,14 @@ import { useParams } from "react-router-dom";
 import { isCustomOrder, type OrderPage } from "../api/orders";
 import { useIsPhone } from "../phone/usePhone";
 import { FollowUpNext } from "./followUps/FollowUpNext";
-import { who } from "./followUps/followUpText";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
 import { AskingCard } from "./orders/MessageKind";
 import { NextCard } from "./orders/NextCard";
-import { OrderHead, OrderHeadRow, OrderStages } from "./orders/OrderHead";
+import { OrderHead, OrderStages } from "./orders/OrderHead";
 import { ItemStage, OrderFacts } from "./orders/RegularOrder";
 import { OrderGlass } from "./orders/OrderGlass";
-
-import { peopleFacts } from "./orders/orderText";
+import { OrderSides } from "./orders/OrderSides";
 import { ShipByCard } from "./orders/ShipBy";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
@@ -39,21 +37,12 @@ function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => 
   );
 }
 
-/** The head and stepper, with the receipt's status as the server shows it. */
+/** The head, the people and dates, and the stepper. */
 function OrderTop({ page }: { page: OrderPage }) {
-  const row = page.follow_up;
-  const facts = [
-    ...peopleFacts(page.recipient, who(page)),
-    row.product,
-    row.items[0]?.variant,
-  ].filter((fact): fact is string => Boolean(fact));
   return (
     <>
-      {isCustomOrder(page) ? (
-        <OrderHead page={page} />
-      ) : (
-        <OrderHeadRow receipt={page.receipt} tone={page.tone} label={page.label} facts={facts} />
-      )}
+      <OrderHead page={page} />
+      <OrderSides page={page} />
       <OrderStages stages={page.stages} waiting={page.waiting} />
     </>
   );

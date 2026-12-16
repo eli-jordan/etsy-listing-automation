@@ -101,9 +101,3 @@ export function removedNote(order: Order): string | null {
 export type Recipient = OrderPage["recipient"];
 
 export const UNKNOWN = "name not known yet";
-
-/** The people in an order's head: the buyer alone, or both by what they are to the order. */
-export function peopleFacts(recipient: Recipient, buyer: string): string[] {
-  if (!recipient) return [buyer];
-  return [`Etsy buyer ${recipient.buyer ?? UNKNOWN}`, `Recipient ${recipient.name}`];
-}

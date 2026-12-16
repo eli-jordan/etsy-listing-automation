@@ -1,52 +1,50 @@
 import { BackLink } from "../../components/ui/PageHead";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import type { CustomOrderPage, OrderTone, Stage } from "../../api/orders";
+import { OpenIn } from "../../components/OpenInMenu";
+import { MenuItem, MenuLink } from "../../components/ui/Menu";
+import { isCustomOrder, type OrderPage, type Stage } from "../../api/orders";
 import { useIsPhone } from "../../phone/usePhone";
+import { BrandIcon } from "./BrandIcon";
 import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
-import { buyerName, monthDay, peopleFacts } from "./orderText";
 
-import { LINK } from "./ui";
-
-export function OrderHead({ page }: { page: CustomOrderPage }) {
-  const { order } = page.custom;
-  const facts = [
-    ...peopleFacts(page.recipient, buyerName(order.buyer_first_name)),
-    order.listing,
-    order.variant.colour,
-    order.variant.size,
-    ...(order.ship_by ? [`ship by ${monthDay(order.ship_by)}`] : []),
-  ];
-  return <OrderHeadRow receipt={order.receipt} tone={page.tone} label={page.label} facts={facts} />;
-}
-
-/** Back to Orders, then the receipt, its status and its facts: every order page's head. */
-export function OrderHeadRow({
-  receipt,
-  tone,
-  label,
-  facts,
-}: {
-  receipt: number;
-  tone: OrderTone;
-  label: string;
-  facts: string[];
-}) {
+/** Back to Orders, then the receipt, its status, what was ordered and, on the desktop, where to
+ * open it: every order page's head. */
+export function OrderHead({ page }: { page: OrderPage }) {
+  const { receipt, tone, label, printify_url: printifyUrl } = page;
+  const item = page.follow_up;
+  const facts = isCustomOrder(page)
+    ? [page.custom.order.listing, page.custom.order.variant.colour, page.custom.order.variant.size]
+    : [item.product, item.items[0]?.variant].filter(Boolean);
   return (
     <div className="flex flex-wrap items-center gap-3 phone:flex-col phone:items-start phone:gap-[4px] phone-landscape:flex-row phone-landscape:items-baseline phone-landscape:[gap:4px_12px]">
       <BackLink crumb={{ label: "Orders", to: "/orders" }} pinned />
-      <div className="page-head m-0 flex-wrap gap-y-[4px] p-0 [border:0] phone:mb-3 phone:gap-2">
+      <div className="page-head m-0 basis-full flex-wrap gap-y-[4px] p-0 [border:0] phone:gap-2">
         <h1 className="page-head__title text-xl [font-variant-numeric:tabular-nums] phone:text-lg phone-landscape:text-lg">
           #{receipt}
         </h1>
         <OrderStatusTag tone={tone} label={label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
         <div className="page-head__actions phone:hidden">
-          <a className={LINK} href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
-            <ArrowSquareOutIcon aria-hidden="true" /> Open order on Etsy
-          </a>
+          <OpenIn side="right">
+            {(close) => (
+              <>
+                <MenuLink href={etsyOrderUrl(receipt)} onClick={close}>
+                  <BrandIcon brand="etsy" /> Etsy
+                </MenuLink>
+                {printifyUrl ? (
+                  <MenuLink href={printifyUrl} onClick={close}>
+                    <BrandIcon brand="printify" /> Printify
+                  </MenuLink>
+                ) : (
+                  <MenuItem disabled onClick={close}>
+                    <BrandIcon brand="printify" /> Not in Printify yet
+                  </MenuItem>
+                )}
+              </>
+            )}
+          </OpenIn>
         </div>
       </div>
     </div>

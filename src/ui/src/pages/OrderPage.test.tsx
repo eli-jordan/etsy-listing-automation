@@ -20,14 +20,15 @@ function withCard(card: Partial<NextCard>, order: Parameters<typeof orderPage>[0
 }
 
 describe("the head", () => {
-  it("names the order, its status, buyer, listing, variant and ship-by date", async () => {
+  it("names the order, its status, listing and variant, and the buyer", async () => {
     renderOrderPage();
 
     expect(await screen.findByRole("heading", { name: "#4271093384" })).toBeInTheDocument();
     expect(screen.getAllByText("Pick a proof")[0]).toHaveClass("co-state");
-    expect(
-      screen.getByText("Hannah · Western Pet Portrait Tee · Ivory · L · ship by 9 Dec"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Buyer and ship dates" })).toHaveTextContent(
+      "Hannah buyer",
+    );
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
   });
 
@@ -649,11 +650,30 @@ describe("the timeline", () => {
   it("links to the Etsy order when the conversation is unknown", async () => {
     renderOrderPage();
 
-    expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
+    fireEvent.click(await screen.findByRole("button", { name: "Open in" }));
+    expect(screen.getByRole("menuitem", { name: "Etsy" })).toHaveAttribute(
       "href",
       "https://www.etsy.com/your/orders/sold?order_id=4271093384",
     );
     expect(screen.queryByRole("link", { name: "Open conversation on Etsy" })).toBeNull();
+  });
+
+  it("opens the order in Printify from the Open in menu, which then closes", async () => {
+    const url = "https://printify.com/app/order/1/5d39b411749d0a000f30e0f4";
+    renderOrderPage(orderPage({}, { printify_url: url }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open in" }));
+    const printify = screen.getByRole("menuitem", { name: "Printify" });
+    expect(printify).toHaveAttribute("href", url);
+    fireEvent.click(printify);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("says so in the Open in menu when the order isn't in Printify", async () => {
+    renderOrderPage(orderPage({}, { printify_url: null }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open in" }));
+    expect(screen.getByRole("menuitem", { name: "Not in Printify yet" })).toBeDisabled();
   });
 });
 

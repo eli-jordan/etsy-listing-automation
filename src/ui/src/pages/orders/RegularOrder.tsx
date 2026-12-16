@@ -7,10 +7,7 @@ import { getListing } from "../../api/listings";
 import { galleryPicture, mediaKind } from "../../media";
 import { useData } from "../../shell/query";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
-import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
-import { PeopleFacts } from "./people";
-import { ShipByFacts } from "./ShipBy";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
 
 function useListingGallery(listing: string | null) {
@@ -130,12 +127,8 @@ export function OrderFacts({ page }: { page: OrderPage }) {
     <div className={BUYER_WRAP}>
       <section className={BUYER} aria-label="The order">
         <dl className={FACTS}>
-          <PeopleFacts
-            recipient={page.recipient}
-            buyer={who(page)}
-            placed={monthDay(row.ordered_at)}
-          />
-          <ShipByFacts page={page} />
+          <dt>Placed</dt>
+          <dd>{monthDay(row.ordered_at)}</dd>
           <dt>Shipped</dt>
           <dd>
             {row.shipped_at ? (

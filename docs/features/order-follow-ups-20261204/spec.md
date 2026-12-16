@@ -68,16 +68,24 @@ The words that went out are kept with each message: the extension's report of th
 message as drafted when the seller marks it sent.
 
 **Etsy buyer and recipient.** When an order is a gift, or ships to a name that isn't the
-buyer's account name, the list and the order page show both people, as *Etsy buyer* and
-*Recipient*, with a *Gift* tag when Etsy marks the order as one. In the list the buyer has
-Etsy's favicon and the recipient Printify's, and a gift's recipient reads *Gift for*. Searching
+buyer's account name, the list and the order page show both people, the Etsy buyer by Etsy's
+favicon and the recipient by Printify's. A gift's recipient reads *Gift for* in the list and
+*gift recipient* on the order page. Searching
 Orders finds either name. "Kat" buying for "Katherine Price" counts as one person. Both full
 names are deleted with the rest of the buyer's data 90 days after delivery.
+
+**The top of the order page.** Under the number, status and item, a panel has Etsy's side (the
+buyer and the ship-by date) beside Printify's (the recipient and when it will ship), each date as
+days from today and as a date. At its end, *4 days late* on red or *3 days early* on green says
+how Printify's date compares with Etsy's; an order at risk for another reason says *At risk* and
+why. The dates go once the order ships. **Extend** moves a ship-by date that isn't at risk. On a
+phone the parts stack.
 
 **An order's menu.** Right-clicking an order in the list offers **Open on Etsy** and **Open in
 Printify**, in new tabs. On a phone, holding a finger on the card offers the same two, which open
 the Sell on Etsy and Printify apps the way **Copy & open in Etsy** and **Approve in Printify** do
-(below), as do the links in the order page's ⋯. A custom order Printify doesn't have yet says so instead.
+(below), as do the links in the order page's ⋯. On the desktop the order page's **Open in** menu
+offers the same two. A custom order Printify doesn't have yet says so instead.
 
 **Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
 `etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the

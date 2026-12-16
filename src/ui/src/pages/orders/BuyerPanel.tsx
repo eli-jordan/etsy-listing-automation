@@ -3,8 +3,6 @@ import { orderImageUrl, type CustomOrderPage } from "../../api/orders";
 import { ZoomImage } from "../../components/ZoomImage";
 import { useNow } from "../../hooks/useNow";
 import { buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
-import { PeopleFacts } from "./people";
-import { ShipByFacts } from "./ShipBy";
 import { BUYER, FACTS, LINK } from "./ui";
 
 /** What the buyer gave: their photo and each answer under the listing's question. */
@@ -21,7 +19,6 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
       .filter((id) => !isPhotoAnswer(order.answers[id] ?? ""))
       .map((id) => ({ id, label: id })),
   ];
-  const placed = since(order.ordered_at, now);
   return (
     <section className={BUYER} aria-label="From the buyer">
       {removed && <p className="text-ink-soft">{`Photo ${removed.toLowerCase()}`}</p>}
@@ -35,11 +32,8 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
         </ZoomImage>
       )}
       <dl className={FACTS}>
-        <PeopleFacts
-          recipient={page.recipient}
-          buyer={order.buyer_first_name ?? null}
-          placed={placed === "Yesterday" ? "yesterday" : placed}
-        />
+        <dt>Placed</dt>
+        <dd>{since(order.ordered_at, now)}</dd>
         {texts.map((question) => (
           <AnswerFact
             key={question.id}
@@ -55,7 +49,6 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
             {order.listing}
           </Link>
         </dd>
-        <ShipByFacts page={page} />
       </dl>
     </section>
   );
