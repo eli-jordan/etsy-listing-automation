@@ -202,6 +202,12 @@ it("starts from the file as it is now, not from a cached read", async () => {
   expect(canvas()).toHaveValue("From the phone");
 });
 
+it("is the image a component previews on next", async () => {
+  const { show } = await openEditor();
+  await show();
+  expect(localStorage.getItem("component-editor-preview")).toBe("take-a-hike/one");
+});
+
 it("asks before the page is closed or reloaded on unsaved edits", async () => {
   const { disk, show } = await openEditor();
   await show();

@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Component } from "../../layers/core/types";
 import { fakeApi, refusal } from "../../test/api";
 import { renderAt } from "../../test/router";
+import { rememberPreviewImage } from "./usePreviewImage";
 import { ComponentEditorDialog } from "./ComponentEditorDialog";
 
 vi.mock("../../layers/editor/Canvas", () => ({ Canvas: () => null }));
@@ -34,7 +36,7 @@ function openEditor(at = "/graphic-components/badge") {
       return { component: disk.component, version: `${disk.version}` };
     })
     .on("GET", "/api/graphic-components/{component_id}/usages", () => [])
-    .on("GET", "/api/listings", () => [{ name: "cat" }, { name: "dog" }])
+    .on("GET", "/api/listings", () => [{ name: "cat" }, { name: "dog" }, { name: "take-a-hike" }])
     .on("GET", "/api/listings/{name}", ({ params }) => ({
       name: params.name,
       media: [
@@ -59,7 +61,7 @@ it("previews on the image it was opened from, and on another without changing th
   const dialog = await editor();
   const preview = await dialog.findByRole("button", { name: /Preview on: dog · fence/ });
   fireEvent.click(preview);
-  fireEvent.change(dialog.getByLabelText("Preview listing"), { target: { value: "cat" } });
+  fireEvent.click(dialog.getByRole("button", { name: "cat" }));
   fireEvent.click(await dialog.findByRole("button", { name: /^flat-lay/ }));
 
   expect(await dialog.findByRole("button", { name: /Preview on: cat · flat-lay/ })).toBeVisible();
@@ -70,6 +72,27 @@ it("previews on the image it was opened from, and on another without changing th
   expect(await screen.findByText("Image opened")).toBeVisible();
   expect(api.taken.filter(({ method }) => method === "PUT")).toEqual([]);
   expect(disk.component).toBe(BADGE);
+});
+
+it("previews on the image last worked on, when it was opened from none", async () => {
+  rememberPreviewImage("dog", "two");
+  openEditor();
+  const dialog = await editor();
+  expect(await dialog.findByRole("button", { name: /Preview on: dog · fence/ })).toBeVisible();
+});
+
+it("finds a listing to preview on by any words of its name, and remembers it", async () => {
+  const user = userEvent.setup();
+  openEditor();
+  const dialog = await editor();
+  await user.click(await dialog.findByRole("button", { name: /Preview on: cat/ }));
+  const listings = within(dialog.getByRole("group", { name: "Listings" }));
+  await user.type(dialog.getByRole("searchbox", { name: "Search listings" }), "Hike take");
+  expect(listings.getAllByRole("button").map((row) => row.textContent)).toEqual(["take-a-hike"]);
+  await user.keyboard("{Enter}");
+
+  expect(await dialog.findByRole("button", { name: /Preview on: take-a-hike/ })).toBeVisible();
+  expect(localStorage.getItem("component-editor-preview")).toBe("take-a-hike/");
 });
 
 it("saves on close and goes back to the library", async () => {

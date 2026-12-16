@@ -98,7 +98,8 @@ Everything below is in the prototype and is in scope for v1.
 - A default may use only data every listing has (see *References*), so a component works anywhere.
 - The component editor has the same canvas, tools (no Add component inside a component), layers list
   with show / hide, lock and Delete, and a **Preview on** picker: which listing image to preview with.
-  It defaults to the image it was opened from, else the last one used.
+  It defaults to the image it was opened from, else the last one used: the last image opened in the
+  image editor or picked here. Its listings can be searched.
 - **New component** creates an empty 800 × 600 "New component N" and opens it.
 - **Delete** (on the library card) asks first. Copies on images are detached into grouped plain
   elements, so no image changes.

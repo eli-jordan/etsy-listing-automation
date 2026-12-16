@@ -478,7 +478,7 @@ Closing saves first. When that save fails or conflicts the first close is held s
 read; a second close leaves without saving. **Edit component** on an image likewise stays put while
 the image has a conflict or a failed save.
 
-**Preview on** is one button over a listing select and that listing's mockup images. The choice is
+**Preview on** is one button over a searched list of listings and the chosen one's mockup images. The choice is
 remembered in the browser and never written to the component. The library's thumbnails use it too.
 
 Deviations from screens 07–09: the canvas keeps the image editor's `#ebe9e4` rather than the
@@ -733,6 +733,28 @@ Decisions:
 - **Batch covers and a card's slideshow show layers (PR 20),** as buyers see them, and fall back to the
   plain mockup. The card's face stays the design, and order pictures stay bare. An unchanged layered
   picture is drawn once and kept in the scene cache.
+
+### PR 21 — Fixes from use
+
+Eight problems found by using the editor on real listings, on top of the stack.
+
+| Problem | Now |
+|---|---|
+| A component copy could only be placed by dragging | Position, size and rotation boxes, arrow keys, and Ctrl (Cmd) to drag or turn without snapping |
+| `{listing.samples.<id>.proof}` took the sample's first proof | The proof the listing shows for that sample (spec, *Which proof*) |
+| Layers couldn't be locked | A lock on each layer, kept in its file, that never changes the picture |
+| Upload offered SVG files, then refused them | It offers PNG and JPEG, and a refusal names the types that are taken |
+| Pasting on another image landed 48 px off | The first paste on another image is exact; later ones step by 48 px |
+| The image strip scrolled sideways over its badges | The scrollbar stands beside the pictures |
+| Pickers loaded full-size pictures | Small copies; the canvas and the render keep the full files |
+| A component previewed on the first listing by name, in a list with no search | It previews on the last image used, and the listings can be searched |
+
+Decisions:
+
+- **Ctrl, not Alt, switches snapping off:** Konva resizes from the middle while Alt is held.
+- **A lock guards against slips, not against the panel.** A locked layer picked in the list can still be
+  edited there (interactions.md, *Canvas*).
+- **The renderer's bundle changed,** so every image with layers renders once more after this merges.
 
 ## Shared gates
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { LayeredImage } from "../../components/LayeredImage";
 import { Alert } from "../../components/ui/Alert";
@@ -9,6 +9,7 @@ import { EditorWorkspace } from "../../layers/editor/EditorWorkspace";
 import { Clipboard, type LayerEditor } from "../../layers/editor/store";
 import { galleryPicture, mediaLabel } from "../../media";
 import type { ListingDetail } from "../../types";
+import { rememberPreviewImage } from "../components/usePreviewImage";
 import { useLayerCounts } from "./entryLayers";
 import {
   type EditedImage,
@@ -42,6 +43,10 @@ export function ImageEditorDialog(props: Props) {
   const entry = useMockup(detail, entryId, onClose);
   const [editor, setEditor] = useState<LayerEditor | null>(null);
   const [kept] = useState<KeptEdits>(() => ({ clipboard: new Clipboard(), histories: new Map() }));
+  const id = entry?.id;
+  useEffect(() => {
+    if (id) rememberPreviewImage(detail.name, id);
+  }, [detail.name, id]);
   if (entry === undefined) return null;
 
   return (

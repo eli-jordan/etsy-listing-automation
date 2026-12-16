@@ -21,8 +21,13 @@ export interface PreviewImage {
   choose: (entry: string) => void;
 }
 
+/** The image a component previews on next time: the last one opened in the image editor or
+ * chosen here. */
+export const rememberPreviewImage = (listing: string, entry = "") =>
+  store(REMEMBERED, `${listing}/${entry}`);
+
 /** Which listing image's data a component is shown with: the one it was opened `from`
- * (`listing/entry`), else the last one chosen, else the first there is. It is never saved with
+ * (`listing/entry`), else the last one used, else the first there is. It is never saved with
  * the component. */
 export function usePreviewImage(from = ""): PreviewImage {
   const [picked, setPicked] = useState(() => from || stored(REMEMBERED));
@@ -52,10 +57,13 @@ export function usePreviewImage(from = ""): PreviewImage {
     entry,
     data: data.data ?? NOTHING,
     error: (listings.error ?? detail.error ?? data.error)?.message ?? "",
-    look: (name) => setPicked(name),
+    look: (name) => {
+      setPicked(name);
+      rememberPreviewImage(name);
+    },
     choose: (id) => {
       setPicked(`${listing}/${id}`);
-      store(REMEMBERED, `${listing}/${id}`);
+      rememberPreviewImage(listing, id);
     },
   };
 }

@@ -1,72 +1,115 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorText } from "../../components/ui/ErrorText";
-import { useMenuDismiss } from "../../hooks/useMenuDismiss";
-import { useModal } from "../../hooks/useModal";
+import { Picker } from "../../layers/editor/panel/Picker";
+import { usePicker } from "../../layers/editor/panel/usePicker";
 import type { PreviewImage } from "./usePreviewImage";
 
 /** The component editor's "Preview on: listing · image ▾". */
 export function PreviewOn({ preview }: { preview: PreviewImage }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
-  useMenuDismiss(open, root, close);
-  useModal(root, close, open);
-  const { listing, listings, images, entry, error } = preview;
+  const { root, anchor, position, close, toggle } = usePicker(480, 330);
+  const { listing, images, entry, error } = preview;
   const image = images.find(({ id }) => id === entry);
   return (
-    <div className="relative" ref={root}>
+    <span ref={root}>
       <button
+        ref={anchor}
         type="button"
         className="btn btn-secondary btn-sm max-w-[460px] font-body font-normal"
-        aria-expanded={open}
+        aria-expanded={position !== null}
         aria-haspopup="dialog"
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
-        <span className="text-ink-faint">Preview on:</span>
+        <span className="flex-none whitespace-nowrap text-ink-faint">Preview on:</span>
         <b className="truncate">
           {image ? `${listing} · ${image.label}` : listing || "No listings yet"}
         </b>
-        <CaretDownIcon size={13} aria-hidden="true" />
+        <CaretDownIcon size={13} className="flex-none" aria-hidden="true" />
       </button>
-      {open && (
-        <div
-          className="menu absolute top-[calc(100%+6px)] right-0 z-40 max-h-[70vh] w-[330px] overflow-y-auto"
-          role="dialog"
-          aria-label="Preview on"
-        >
-          <select
-            className="input mb-1 w-full"
-            aria-label="Preview listing"
-            value={listing}
-            onChange={(event) => preview.look(event.target.value)}
-          >
-            {listings.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
+      {position && (
+        <Picker label="Preview on" style={position} onClose={close}>
+          <Listings preview={preview} />
+          <p className="eyebrow flex-none border-t border-t-divider px-2 pt-3 pb-1">Image</p>
+          <div className="flex-none" role="group" aria-label="Images">
+            {images.map(({ id, label }) => (
+              <Choice
+                key={id}
+                on={id === entry}
+                onPick={() => {
+                  preview.choose(id);
+                  close();
+                }}
+              >
+                {label}
+              </Choice>
             ))}
-          </select>
-          {images.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              className="menu__item flex items-center justify-between gap-2"
-              aria-pressed={id === entry}
-              onClick={() => {
-                preview.choose(id);
-                close();
-              }}
-            >
-              {label}
-              {id === entry && <CheckIcon aria-hidden="true" />}
-            </button>
-          ))}
-          {images.length === 0 && <p className="hint p-2">This listing has no mockup images.</p>}
+            {images.length === 0 && <p className="hint p-2">This listing has no mockup images.</p>}
+          </div>
           {error && <ErrorText>{error}</ErrorText>}
-        </div>
+        </Picker>
       )}
-    </div>
+    </span>
+  );
+}
+
+function Listings({ preview: { listings, listing, look } }: { preview: PreviewImage }) {
+  const [query, setQuery] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
+  }, []);
+  const words = query.toLowerCase().split(/\s+/);
+  const matches = listings.filter((name) => words.every((word) => name.includes(word)));
+  return (
+    <>
+      <input
+        type="search"
+        className="editor-font-search"
+        aria-label="Search listings"
+        placeholder="Search listings"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && matches.length === 1 && matches[0]) look(matches[0]);
+        }}
+      />
+      <div
+        ref={list}
+        className="editor-font-list max-h-[200px] flex-none"
+        role="group"
+        aria-label="Listings"
+      >
+        {matches.map((name) => (
+          <Choice key={name} on={name === listing} onPick={() => look(name)}>
+            {name}
+          </Choice>
+        ))}
+        {query && matches.length === 0 && <EmptyState>No listing called “{query}”.</EmptyState>}
+      </div>
+    </>
+  );
+}
+
+function Choice({
+  on,
+  onPick,
+  children,
+}: {
+  on: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="menu__item flex items-center justify-between gap-2"
+      aria-pressed={on}
+      onClick={onPick}
+    >
+      {children}
+      {on && <CheckIcon aria-hidden="true" />}
+    </button>
   );
 }

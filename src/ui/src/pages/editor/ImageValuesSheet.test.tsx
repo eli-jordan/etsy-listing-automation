@@ -178,7 +178,7 @@ it("offers each copy's variables and the fields the image uses, references read-
   expect(values.getByRole("group", { name: "Photo" })).toHaveTextContent("First photo");
   expect(values.getByRole("img", { name: "Photo on this image" })).toHaveAttribute(
     "src",
-    "/api/layer-picture?src=pug.png&listing=take-a-hike",
+    "/api/layer-picture?src=pug.png&listing=take-a-hike&thumbnail=true",
   );
   expect(values.getByRole("group", { name: "Tagline" })).toHaveTextContent("Long live Hero");
   expect(screen.getByRole("dialog").textContent).not.toMatch(/\{(listing|var)\./);

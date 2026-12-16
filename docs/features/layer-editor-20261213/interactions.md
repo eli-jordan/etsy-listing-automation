@@ -101,7 +101,8 @@ are independent of the chrome font.
   The head has **New component**.
 - **Component editor** (`08`, `09`): the same dialog. Top bar: "Graphic components / <name>", Saved,
   "Preview on: listing · image ▾", full screen, close. Close returns where it was opened from (the
-  page, or the image with the copy still selected).
+  page, or the image with the copy still selected). "Preview on" opens like the font picker: a search
+  over the listings' names, any words in any order, and under it the chosen listing's images.
 
 ## The side panel
 
