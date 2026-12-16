@@ -21,6 +21,16 @@ const WITH_MOD: Record<string, Action> = {
 };
 const WITH_MOD_SHIFT: Record<string, Action> = { z: "redo", g: "ungroup" };
 
+const ARROWS: Record<string, [x: number, y: number]> = {
+  arrowleft: [-1, 0],
+  arrowright: [1, 0],
+  arrowup: [0, -1],
+  arrowdown: [0, 1],
+};
+const NUDGE = { one: 1, shift: 10 };
+/** Controls and lists that arrows work themselves. */
+const ARROWED = "[type=range], [type=radio], [role=menu] *, [role=listbox] *, .editor-picker *";
+
 const UNTYPED = "[type=range], [type=checkbox], [type=color]";
 
 function typing(target: EventTarget | null): boolean {
@@ -39,6 +49,13 @@ export function onControl(target: EventTarget | null): boolean {
   );
 }
 
+function nudging(editor: LayerEditor, event: KeyboardEvent, [x, y]: [x: number, y: number]) {
+  const taken = event.target instanceof HTMLElement && event.target.matches(ARROWED);
+  if (taken || event.defaultPrevented || editor.snapshot().selection.length === 0) return undefined;
+  const by = event.shiftKey ? NUDGE.shift : NUDGE.one;
+  return () => editor.nudge(x * by, y * by);
+}
+
 function actionFor(editor: LayerEditor, event: KeyboardEvent): (() => void) | undefined {
   const key = event.key.toLowerCase();
   if (event.ctrlKey || event.metaKey) {
@@ -46,6 +63,8 @@ function actionFor(editor: LayerEditor, event: KeyboardEvent): (() => void) | un
     return action && editor[action];
   }
   if (event.altKey) return undefined;
+  const arrow = ARROWS[key];
+  if (arrow) return nudging(editor, event, arrow);
   if (key === "delete" || key === "backspace") return editor.remove;
   const tool = TOOL_KEYS[key];
   return tool && !event.shiftKey ? () => editor.setTool(tool) : undefined;

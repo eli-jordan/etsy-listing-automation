@@ -112,7 +112,7 @@ close; closed sections are remembered in the browser. Panel headers have a title
 |---|---|
 | Nothing (image editor) | Listing fields, then Layers |
 | Nothing (component editor) | Name, Size (W × H), Variables, then Layers |
-| A component copy (`03`) | Values (one card per variable, with its kind's icon, a reset arrow beside "Default" and `{}`; then "To share a value across images, point it at a listing field."), Component (Edit component, Detach…), Arrange |
+| A component copy (`03`) | Values (one card per variable, with its kind's icon, a reset arrow beside "Default" and `{}`; then "To share a value across images, point it at a listing field."), Component (Edit component, Detach…), Layout (X, Y, width, height, scale and rotation; width, height and scale are one value, since a copy keeps its shape), Arrange |
 | An element (`04`) | Its settings by section (Text, Style, Layout, Effects…), every setting with `{}` |
 | Several, or a group | Group / Ungroup, align, delete |
 | A tool with nothing selected | Its library: Text styles, Image, Stickers, Add component (`05`) |
@@ -167,7 +167,13 @@ close; closed sections are remembered in the browser. Panel headers have a title
 - A layer whose rotation is a reference has no rotate handle, and one whose position or size is a
   reference has no resize handles: the panel changes those.
 - A layer added from a library lands in the middle of what is on screen.
-- Keyboard: Delete, Ctrl C / V / D, Ctrl Z / Shift Z, Ctrl G / Shift G, Escape deselects. They work
+- A layer dragged on its own snaps to the picture's edges and middle and to the middles of the other
+  layers, and a turned one to every 45°. Holding Ctrl (Cmd on a Mac) while dragging or turning switches
+  that off. Alt isn't used for it, since Alt resizes from the middle.
+- Arrow keys move the selection by 1 image pixel, Shift with an arrow by 10, without snapping. Presses
+  that follow one another are one undo step. An axis that follows a reference stays. In a text box, a
+  slider or an open list the arrows do what they do there.
+- Keyboard: Delete, arrows, Ctrl C / V / D, Ctrl Z / Shift Z, Ctrl G / Shift G, Escape deselects. They work
   after a slider, switch or colour well too; only a box being typed in keeps its own. Space presses a
   focused control and pans from anywhere else.
 

@@ -53,6 +53,37 @@ it("edits the layers with the canvas keys (interactions.md, Canvas)", () => {
   expect(count()).toBe(6);
 });
 
+it("nudges the selection by a pixel, or ten with Shift, as one step while a key repeats", () => {
+  const { editor, press } = open();
+  expect(press("ArrowRight")).toBe(false);
+  editor.select(["a", "b"]);
+  for (let i = 0; i < 3; i++) expect(press("ArrowRight")).toBe(true);
+  press("ArrowUp", { shiftKey: true });
+  expect(editor.snapshot().layers).toMatchObject([
+    { x: 4, y: -9 },
+    { x: 5, y: -8 },
+  ]);
+  press("z", ctrl);
+  expect(editor.snapshot().layers).toEqual(layers);
+});
+
+it("leaves arrows to a text field, a slider, an open list and the browser", () => {
+  const { editor, press } = open();
+  editor.select(["a"]);
+  const slider = document.body.appendChild(document.createElement("input"));
+  slider.type = "range";
+  const list = document.body.appendChild(document.createElement("div"));
+  list.setAttribute("role", "menu");
+  const item = list.appendChild(document.createElement("button"));
+
+  for (const target of [input, slider, item]) expect(press("ArrowLeft", {}, target)).toBe(false);
+  expect(press("ArrowLeft", ctrl)).toBe(false);
+  expect(press("ArrowLeft", { altKey: true })).toBe(false);
+  expect(editor.snapshot().layers).toEqual(layers);
+  slider.remove();
+  list.remove();
+});
+
 it("has a key for each tool", () => {
   const { editor, press } = open();
   const tools = [..."tisrlv"].map((key) => press(key) && editor.snapshot().tool);

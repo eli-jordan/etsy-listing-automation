@@ -7,6 +7,7 @@ import {
   changesOf,
   type Drawn,
   handlesFor,
+  moved,
   newLayersOn,
   type Surface,
 } from "./gestures";
@@ -33,6 +34,13 @@ const group: Resolved = {
 const CORNERS = ["bottom-left", "bottom-right", "top-left", "top-right"];
 const SIDES = ["middle-left", "middle-right"];
 const ALL = [...CORNERS, ...SIDES, "bottom-center", "top-center"];
+
+it("moves layers by a step, and not along an axis that follows a reference", () => {
+  expect(moved([copy, { ...shape, y: BOUND }], 10, -1)).toEqual({
+    copy: { x: 110, y: 199 },
+    shape: { x: 110 },
+  });
+});
 
 describe("the handles a selection gets", () => {
   it.each<[string, Layer[], string[]]>([

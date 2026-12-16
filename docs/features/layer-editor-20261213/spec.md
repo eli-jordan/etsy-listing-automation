@@ -68,10 +68,10 @@ Everything below is in the prototype and is in scope for v1.
   - Every element: position, rotation, scale, opacity, shadow, visible.
 - **Component copies:** add from the library (L), edit each variable's value (a literal, or a
   reference), reset a value to its default, **Edit component**, **Detach** (turn the copy into a group
-  of plain elements that look the same).
+  of plain elements that look the same). Its position, size and rotation can be typed as well as dragged.
 - **Selection and arrangement:** click, marquee, transform handles, in-place text editing, copy and
-  paste, duplicate, delete, bring forward / send back, group (Ctrl G) and ungroup (Ctrl Shift G),
-  undo and redo.
+  paste, duplicate, delete, nudge with the arrow keys, bring forward / send back, group (Ctrl G) and
+  ungroup (Ctrl Shift G), undo and redo.
 - **Layers list:** top first; a group shows once with its members indented; the mockup photo is the
   locked bottom row. Each row has a show / hide button and a menu (right-click or …) with Delete. A
   layer whose visibility is bound to a variable shows the binding instead of the button.

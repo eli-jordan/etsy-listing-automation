@@ -21,6 +21,7 @@ import {
   resizeComponent,
 } from "../core/ops";
 import type { Component, Context, Element, Field, Kind, Layer, Value } from "../core/types";
+import { moved } from "./gestures";
 import type { EditorDocument, SavedDocument } from "./savedDocument";
 
 /** An image's undo history, for the editor that next opens the image. */
@@ -301,6 +302,21 @@ export class LayerEditor {
       (layer) => (changes[layer.id] ? ({ ...layer, ...changes[layer.id] } as Layer) : layer),
       merge,
     );
+
+  /** Moves the selection; presses soon after one another are one step. */
+  nudge = (dx: number, dy: number) => {
+    const { layers, selection } = this.state;
+    this.change(
+      moved(
+        layers.filter(({ id }) => selection.includes(id)),
+        dx,
+        dy,
+      ),
+      {
+        merge: `nudge.${selection.join()}`,
+      },
+    );
+  };
 
   setVisible = (ids: string[], visible: boolean) =>
     this.changeEach((layer) => {

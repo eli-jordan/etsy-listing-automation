@@ -40,6 +40,10 @@ import { InlineText } from "./InlineText";
 import { useSnapping } from "./snapping";
 
 const BLUE = "#2f6fed";
+const TURN_SNAP = 4;
+/** Ctrl or Cmd held through a gesture turns snapping off: Alt resizes from the centre, and Shift
+ * frees the shape or turns by steps (Konva's Transformer). */
+const freely = (event: MouseEvent) => event.ctrlKey || event.metaKey;
 const MAX_ZOOM = 8;
 /** How much of the space between the panels a fitted picture or component takes, and the zoom
  * it stops at. */
@@ -236,8 +240,9 @@ export function Canvas(props: CanvasProps) {
   };
 
   // A straight text's side handles change its wrap width, not its scale (like tldraw).
-  const onTransform = (e: Konva.KonvaEventObject<Event>) => {
+  const onTransform = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const node = e.target;
+    transformer.current?.rotationSnapTolerance(freely(e.evt) ? 0 : TURN_SNAP);
     const anchor = transformer.current?.getActiveAnchor();
     if (!(node instanceof Konva.Text) || (anchor !== "middle-left" && anchor !== "middle-right"))
       return;
@@ -356,6 +361,7 @@ export function Canvas(props: CanvasProps) {
       },
       onDragMove: (event: Konva.KonvaEventObject<MouseEvent>) => {
         if (selection.length !== 1) return;
+        if (freely(event.evt)) return snapping.clear();
         const node = event.target;
         const others = layers
           .flatMap((other) => (other.id === id ? [] : (nodes.current.get(other.id) ?? [])))
@@ -512,7 +518,7 @@ export function Canvas(props: CanvasProps) {
             rotateEnabled={handles.rotate}
             keepRatio
             rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
-            rotationSnapTolerance={4}
+            rotationSnapTolerance={TURN_SNAP}
             anchorSize={9}
             anchorCornerRadius={2.5}
             anchorStroke={BLUE}

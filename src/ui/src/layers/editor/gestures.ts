@@ -89,6 +89,18 @@ export function changesOf(layer: Layer, el: Resolved, drawn: Drawn): Partial<Lay
   return Object.fromEntries(Object.entries(changes).filter(([key]) => !follows(layer, key)));
 }
 
+/** Moves the layers; an axis that follows a reference keeps its value. */
+export const moved = (layers: Layer[], dx: number, dy: number): Changes =>
+  Object.fromEntries(
+    layers.map((layer) => [
+      layer.id,
+      {
+        ...(follows(layer, "x") ? {} : { x: Number(layer.x ?? 0) + dx }),
+        ...(follows(layer, "y") ? {} : { y: Number(layer.y ?? 0) + dy }),
+      },
+    ]),
+  );
+
 /** Puts the layers' centres on one line, or null when one of them follows a reference there. */
 export function aligned(layers: Layer[], axis: "x" | "y"): Changes | null {
   if (layers.some((layer) => follows(layer, axis))) return null;

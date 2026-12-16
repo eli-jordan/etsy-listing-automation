@@ -5,6 +5,7 @@ import type { Component, Context, Copy } from "../../core/types";
 import type { LayerEditor } from "../store";
 import { LayersSection } from "./LayersSection";
 import { PanelHead, Section } from "./controls";
+import { CopyLayout } from "./CopyLayout";
 import { CopyValues } from "./CopyValues";
 import { ElementPanel } from "./ElementPanel";
 import { Arrange, MultiPanel } from "./Arrange";
@@ -147,6 +148,7 @@ function CopyPanel({
           </button>
         )}
       </Section>
+      <CopyLayout editor={editor} copy={copy} component={component} />
     </>
   );
 }

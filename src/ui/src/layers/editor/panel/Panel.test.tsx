@@ -158,6 +158,34 @@ it("edits a component value and resets it to its default without changing the co
   await act(() => editor.flush());
 });
 
+it("places, sizes and turns a component copy from number boxes, keeping its shape", async () => {
+  const user = userEvent.setup();
+  const copy: Layer = { id: "copy", type: "component", component: "badge", x: 10, y: 20, scale: 2 };
+  const wide = { ...component, size: [400, 200] as [number, number] };
+  const { editor } = open([copy], ["copy"], [wide]);
+  const type = async (name: string, text: string) => {
+    const box = screen.getByRole("textbox", { name });
+    await user.clear(box);
+    await user.type(box, `${text}{Enter}`);
+  };
+  expect(screen.getByRole("textbox", { name: "Height" })).toHaveValue("400");
+
+  await type("X", "300");
+  await type("Y", "-40.5");
+  await type("Rotation value", "-12");
+  expect(editor.snapshot().layers[0]).toMatchObject({ x: 300, y: -40.5, rotation: -12, scale: 2 });
+  await type("Width", "600");
+  expect(editor.snapshot().layers[0]).toMatchObject({ scale: 1.5 });
+  expect(screen.getByRole("textbox", { name: "Height" })).toHaveValue("300");
+  await type("Height", "0");
+  expect(editor.snapshot().layers[0]).toMatchObject({ scale: 0.02 });
+  await type("Scale", "50");
+  expect(editor.snapshot().layers[0]).toMatchObject({ scale: 0.5 });
+  act(() => editor.undo());
+  expect(editor.snapshot().layers[0]).toMatchObject({ x: 300, rotation: -12, scale: 2 });
+  await act(() => editor.flush());
+});
+
 it("confirms detach and selects the independent grouped parts", async () => {
   const user = userEvent.setup();
   const { editor } = open(
