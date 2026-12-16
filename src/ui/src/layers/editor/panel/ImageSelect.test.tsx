@@ -115,6 +115,18 @@ it.each([false, true])(
   },
 );
 
+it("offers to upload only the pictures the server takes", async () => {
+  const user = userEvent.setup();
+  open();
+  const post = vi.spyOn(client, "POST");
+  await user.click(screen.getByRole("button", { name: "Picture: Listing design" }));
+  await user.upload(
+    screen.getByLabelText("Upload picture"),
+    new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }),
+  );
+  expect(post).not.toHaveBeenCalled();
+});
+
 it("names a chosen sticker as the picker and the layers list do", () => {
   render(<ImageSelect label="Icon" value="sticker:fluent/paw_prints" onChange={vi.fn()} />);
   expect(screen.getByRole("button", { name: "Icon: Paw Prints" })).toBeVisible();

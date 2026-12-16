@@ -41,7 +41,10 @@ def save_common_media(
     if suffix.lower() in IMAGE_EXTENSIONS:
         picture_format(payload)
     elif suffix.lower() not in VIDEO_EXTENSIONS:
-        raise RefusedError(f"{name} is not a picture or a video")
+        raise RefusedError(
+            f"{name} can't be uploaded: a picture must be {_either(IMAGE_EXTENSIONS)},"
+            f" and a video {_either(VIDEO_EXTENSIONS)}"
+        )
     path = workspace.common_media_file(name)
     if path.is_file() and not overwrite and path.read_bytes() != payload:
         raise CommonMediaTakenError(
@@ -53,6 +56,10 @@ def save_common_media(
     path.parent.mkdir(parents=True, exist_ok=True)
     write_bytes_atomic(path, payload)
     return path
+
+
+def _either(extensions: tuple[str, ...]) -> str:
+    return f"{', '.join(extensions[:-1])} or {extensions[-1]}"
 
 
 def _stems(folder: Path, suffix: str) -> list[str]:

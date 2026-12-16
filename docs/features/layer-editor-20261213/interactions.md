@@ -129,7 +129,7 @@ close; closed sections are remembered in the browser. Panel headers have a title
 - **Image values** (`06`) are one row (thumbnail, name, chevron). It opens a flyout fixed to the window,
   below the row when it fits, otherwise above, with groups This listing (sample photos, proofs, the
   design), Common media (with Upload) and Stickers. Each choice shows its whole picture, uncropped.
-  Picking closes it.
+  Picking closes it. Upload offers PNG and JPEG files, the pictures the server takes.
 - **Font values** use the font picker: a searchable list of Google fonts, each in its own face,
   featured first. The list is fixed to the window (below the button when it fits, else above) so the
   panel can't clip it, and it closes if the panel scrolls.

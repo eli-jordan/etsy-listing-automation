@@ -147,6 +147,18 @@ class TestCommonMediaUpload:
         }
         assert (workspace_root / "common-media" / "paw.png").read_bytes() == _png("red")
 
+    def test_a_file_of_another_type_is_refused_with_the_types_that_are_taken(
+        self, client: TestClient, workspace_root: Path
+    ) -> None:
+        response = _upload(client, "logo.svg", b"<svg/>")
+
+        assert response.status_code == 422
+        assert response.json()["detail"] == (
+            "logo.svg can't be uploaded: a picture must be .png, .jpg or .jpeg,"
+            " and a video .mp4 or .mov"
+        )
+        assert not (workspace_root / "common-media" / "logo.svg").exists()
+
     @pytest.mark.parametrize(
         ("name", "written"),
         [

@@ -32,7 +32,7 @@ export function UploadPicture({ onPick }: { onPick: (src: string) => void }) {
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        accept="image/png,image/jpeg"
         aria-label="Upload picture"
         className="hidden"
         disabled={busy}
