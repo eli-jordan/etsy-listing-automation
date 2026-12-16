@@ -129,13 +129,17 @@ def test_a_cut_out_design_goes_back_on_the_key_colour_for_an_edit(tmp_path: Path
 
 
 def test_only_a_cut_out_design_prints(tmp_path: Path) -> None:
-    transparent, raw, broken = (tmp_path / f"{name}.png" for name in ("cut", "raw", "broken"))
+    transparent, raw, opaque, broken = (
+        tmp_path / f"{name}.png" for name in ("cut", "raw", "opaque", "broken")
+    )
     Image.new("RGBA", (40, 40), (0, 0, 0, 0)).save(transparent)
     _block(MAGENTA).save(raw)
+    _block(MAGENTA).convert("RGBA").save(opaque)
     broken.write_bytes(b"not an image")
 
     assert require_cut_out(transparent) == transparent
-    with pytest.raises(ValueError, match="background is not cut out"):
-        require_cut_out(raw)
+    for design in (raw, opaque):
+        with pytest.raises(ValueError, match="background is not cut out"):
+            require_cut_out(design)
     with pytest.raises(OSError, match="cannot identify"):
         require_cut_out(broken)

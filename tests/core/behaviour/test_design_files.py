@@ -65,8 +65,9 @@ def test_the_script_cuts_out_every_saved_proof_once(workspace: Workspace) -> Non
     proofs = workspace.listing_samples_dir(LISTING) / "s1" / "proofs"
     (proofs / "history").mkdir(parents=True)
     old = [proofs / "v1.png", proofs / "history" / "v1-20261203T101112000000.png"]
-    for path in old:
-        path.write_bytes(key_design())
+    old[0].write_bytes(key_design())
+    with Image.open(old[0]) as image:  # As some generators return it: RGBA, yet opaque.
+        image.convert("RGBA").save(old[1])
     broken = proofs / "v2.png"
     broken.write_bytes(b"not an image")
     store = OrderStore(workspace)
