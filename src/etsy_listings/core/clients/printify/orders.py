@@ -71,6 +71,9 @@ class OrderLineItem(BaseModel):
     cost: int = 0
     shipping_cost: int = 0
     """Not what the order charges for shipping: see :attr:`Order.total_shipping`."""
+    estimated_ship_at: str | None = None
+    """When Printify expects to ship it. Only a single order's read has it, never the list."""
+    fulfilled_at: str | None = None
 
 
 class Shipment(BaseModel):

@@ -10,13 +10,14 @@ drift*). Before any build there is nothing to compare, and nothing is refused.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.orders import attachments
+from etsy_listings.core.application.orders import attachments, ship_by
 from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts import panel, reports, send_watch
@@ -35,9 +36,11 @@ from etsy_listings.server.api.schemas import (
     ExtensionAttachment,
     ExtensionNeedsYou,
     ExtensionOrder,
+    ExtensionShipBy,
     ExtensionVersion,
     NeedsYouOrder,
     SendWatch,
+    ShipByMoved,
     StaleBuild,
     StaleExtension,
     from_object,
@@ -157,6 +160,27 @@ def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment
             ExtensionAttachment(role="mockup", url=f"/api/mockup-preview?{urlencode(query)}")
         )
     return found
+
+
+@checked.get("/orders/{receipt}/ship-by", responses=refusals(_NO_ORDER))
+def extension_ship_by(request: Request, receipt: int, to: int) -> ExtensionShipBy:
+    """The note to the buyer Etsy's *Update ship by date* dialog is filled with. ``to`` is the
+    new date as Etsy writes its dates, in epoch seconds."""
+    workspace = app_state.workspace(request)
+    date = datetime.fromtimestamp(to, UTC)
+    return ExtensionShipBy(to=to, note=ship_by.buyer_note(workspace, receipt, date, at=utc_now()))
+
+
+@checked.post(
+    "/orders/{receipt}/ship-by",
+    responses=refusals({**_NO_ORDER, 422: "Etsy wouldn't take that date"}),
+)
+def extension_ship_by_moved(request: Request, receipt: int, body: ShipByMoved) -> ShipByMoved:
+    """The seller pressed the dialog's button, so Etsy has the new date and sent the note."""
+    workspace = app_state.workspace(request)
+    date = datetime.fromtimestamp(body.to, UTC)
+    ship_by.record_extension(workspace, receipt, date, at=utc_now())
+    return body
 
 
 @checked.post("/messages", responses=refusals(_NO_ORDER))

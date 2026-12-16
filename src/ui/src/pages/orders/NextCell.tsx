@@ -5,6 +5,7 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
@@ -121,6 +122,20 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
   );
 }
 
+function ShipByMini({ row }: { row: OrderRow }) {
+  return (
+    <Mini title={row.next} body={null}>
+      <Link
+        className="btn btn-primary btn-sm"
+        to={`/orders/${row.receipt}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        Extend ship-by date
+      </Link>
+    </Mini>
+  );
+}
+
 function PrepareReviewMini({ row }: { row: OrderRow }) {
   const { busy, refusal, run } = useReceiptAction(row.receipt);
   return (
@@ -221,6 +236,8 @@ export function NextCell({ row }: { row: OrderRow }) {
       ) : (
         <Mini title={row.next} body={null} />
       );
+    case "ship_by":
+      return <ShipByMini row={row} />;
     case "reply":
       return <ReplyMini row={row} />;
     case "review_request":

@@ -1129,6 +1129,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/orders/{receipt}/ship-by": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Ship By
+     * @description The note to the buyer Etsy's *Update ship by date* dialog is filled with. ``to`` is the
+     *     new date as Etsy writes its dates, in epoch seconds.
+     */
+    get: operations["extension_ship_by_api_extension_orders__receipt__ship_by_get"];
+    put?: never;
+    /**
+     * Extension Ship By Moved
+     * @description The seller pressed the dialog's button, so Etsy has the new date and sent the note.
+     */
+    post: operations["extension_ship_by_moved_api_extension_orders__receipt__ship_by_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/send-watch": {
     parameters: {
       query?: never;
@@ -2718,6 +2743,46 @@ export interface paths {
      *     minute for the next ten.
      */
     post: operations["watch_send_api_orders__receipt__send_watch_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/ship-by": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record Ship By
+     * @description **I changed it on Etsy**: the seller moved the ship-by date without the extension.
+     */
+    post: operations["record_ship_by_api_orders__receipt__ship_by_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/ship-by/dismiss": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Dismiss Ship By
+     * @description No more late warnings about the order's present ship-by date.
+     */
+    post: operations["dismiss_ship_by_api_orders__receipt__ship_by_dismiss_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -6685,6 +6750,19 @@ export interface components {
           )
         | null;
     };
+    /**
+     * ExtensionShipBy
+     * @description What Etsy's *Update ship by date* dialog is filled with.
+     */
+    ExtensionShipBy: {
+      /**
+       * Note
+       * @description ``None`` leaves Etsy's own note: the message is off in the app.
+       */
+      note: string | null;
+      /** To */
+      to: number;
+    };
     /** ExtensionVersion */
     ExtensionVersion: {
       /**
@@ -6779,7 +6857,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "shipped" | "delivered" | "review-request";
+      kind: "ship-by-extended" | "shipped" | "delivered" | "review-request";
     };
     /** FollowUpMessage */
     FollowUpMessage: {
@@ -6876,7 +6954,7 @@ export interface components {
       /** Delivered At */
       delivered_at: string | null;
       /** Due */
-      due: ("shipped" | "delivered" | "review-request") | null;
+      due: ("ship-by-extended" | "shipped" | "delivered" | "review-request") | null;
       /** Due Since */
       due_since: string | null;
       /**
@@ -6951,7 +7029,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "shipped" | "delivered" | "review-request";
+      kind: "ship-by-extended" | "shipped" | "delivered" | "review-request";
       /** Note */
       note: string;
       /** Skipped */
@@ -6978,7 +7056,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "shipped" | "delivered" | "review-request";
+      kind: "ship-by-extended" | "shipped" | "delivered" | "review-request";
       /** Title */
       title: string;
     };
@@ -6986,6 +7064,8 @@ export interface components {
     FollowUpsSettings: {
       delivered?: components["schemas"]["DeliveredMessage"];
       review_request?: components["schemas"]["FollowUpMessage"];
+      /** @description Off, Etsy's own note goes out with the new date. */
+      ship_by_extended?: components["schemas"]["FollowUpMessage"];
       shipped?: components["schemas"]["FollowUpMessage"];
       /**
        * Signature
@@ -8106,7 +8186,7 @@ export interface components {
       edited: boolean;
       /** Kinds */
       kinds: (
-        | ("shipped" | "delivered" | "review-request")
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
         | (
             | "proof"
             | "revised-proof"
@@ -8136,7 +8216,7 @@ export interface components {
       body: string;
       /** Kind */
       kind:
-        | ("shipped" | "delivered" | "review-request")
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
         | (
             | "proof"
             | "revised-proof"
@@ -8328,7 +8408,7 @@ export interface components {
             | "reminder"
             | "printing-notice"
           )
-        | ("shipped" | "delivered" | "review-request")
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
         | null;
       /** Receipt */
       receipt: number;
@@ -8408,7 +8488,13 @@ export interface components {
        * @enum {string}
        */
       kind:
-        "printify_approval" | "custom" | "due_message" | "reply" | "review_request" | "standing";
+        | "ship_by"
+        | "printify_approval"
+        | "custom"
+        | "due_message"
+        | "reply"
+        | "review_request"
+        | "standing";
       /**
        * Make Anyway
        * @default false
@@ -8516,7 +8602,7 @@ export interface components {
       /** Conversation Id */
       conversation_id: number | null;
       /** Due */
-      due: ("shipped" | "delivered" | "review-request") | null;
+      due: ("ship-by-extended" | "shipped" | "delivered" | "review-request") | null;
       /** Message */
       message: string | null;
       /** Reply Action */
@@ -8598,8 +8684,12 @@ export interface components {
        * @enum {string}
        */
       phase: "custom" | "follow_ups";
+      /** Printify Url */
+      printify_url: string | null;
       /** Receipt */
       receipt: number;
+      recipient: components["schemas"]["OrderRecipient"] | null;
+      ship_by: components["schemas"]["OrderShipBy"] | null;
       /** Stages */
       stages: components["schemas"]["Stage"][];
       /** Timeline */
@@ -8626,6 +8716,18 @@ export interface components {
        * @enum {string}
        */
       type: "photo" | "text" | "choice";
+    };
+    /**
+     * OrderRecipient
+     * @description Who an order goes to when that isn't the buyer.
+     */
+    OrderRecipient: {
+      /** Buyer */
+      buyer: string | null;
+      /** Gift */
+      gift: boolean;
+      /** Name */
+      name: string;
     };
     /**
      * OrderRow
@@ -8672,10 +8774,17 @@ export interface components {
       phase: "custom" | "follow_ups";
       /** Photo */
       photo: string | null;
+      /** Printify Ships At */
+      printify_ships_at: string | null;
+      /** Printify Url */
+      printify_url: string | null;
       /** Receipt */
       receipt: number;
+      recipient: components["schemas"]["OrderRecipient"] | null;
       /** Ship By */
       ship_by: string | null;
+      /** Ship By Risk */
+      ship_by_risk: string | null;
       /** Stages */
       stages: components["schemas"]["Stage"][];
       /** Status */
@@ -8781,6 +8890,29 @@ export interface components {
        * @default []
        */
       versions: string[];
+    };
+    /**
+     * OrderShipBy
+     * @description An unshipped order's dates: Etsy's, Printify's, and the ones Etsy would still take.
+     */
+    OrderShipBy: {
+      /** Can Extend */
+      can_extend: boolean;
+      /** Dates */
+      dates: string[];
+      /**
+       * Due
+       * Format: date-time
+       */
+      due: string;
+      /** Moved From */
+      moved_from: string | null;
+      /** Printify Ships At */
+      printify_ships_at: string | null;
+      /** Risk */
+      risk: string | null;
+      /** Suggested */
+      suggested: string | null;
     };
     /** OrderState */
     OrderState: {
@@ -8901,7 +9033,7 @@ export interface components {
             | "reminder"
             | "printing-notice"
           )
-        | ("shipped" | "delivered" | "review-request");
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request");
       /** Text */
       text: string;
     };
@@ -10673,7 +10805,7 @@ export interface components {
             | "reminder"
             | "printing-notice"
           )
-        | ("shipped" | "delivered" | "review-request")
+        | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
         | null;
       /** Message Id */
       message_id: string;
@@ -10798,6 +10930,22 @@ export interface components {
        * @default 0.6
        */
       opacity: number;
+    };
+    /** ShipByMove */
+    ShipByMove: {
+      /**
+       * To
+       * Format: date-time
+       */
+      to: string;
+    };
+    /** ShipByMoved */
+    ShipByMoved: {
+      /**
+       * To
+       * @description The new ship-by date in epoch seconds, as the dialog's options carry it.
+       */
+      to: number;
     };
     /**
      * ShopChanges
@@ -14090,7 +14238,7 @@ export interface operations {
               | "reminder"
               | "printing-notice"
             )
-          | ("shipped" | "delivered" | "review-request")
+          | ("ship-by-extended" | "shipped" | "delivered" | "review-request")
           | null;
       };
       header?: {
@@ -14137,6 +14285,114 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_ship_by_api_extension_orders__receipt__ship_by_get: {
+    parameters: {
+      query: {
+        to: number;
+      };
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionShipBy"];
+        };
+      };
+      /** @description No custom order or follow-up with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_ship_by_moved_api_extension_orders__receipt__ship_by_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ShipByMoved"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ShipByMoved"];
+        };
+      };
+      /** @description No custom order or follow-up with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Etsy wouldn't take that date */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
@@ -17734,6 +17990,90 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description No such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  record_ship_by_api_orders__receipt__ship_by_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ShipByMove"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Etsy wouldn't take that date */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  dismiss_ship_by_api_orders__receipt__ship_by_dismiss_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
       };
       /** @description No such order */
       404: {

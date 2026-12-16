@@ -1,5 +1,6 @@
 import { type ReactNode, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useLongPress } from "./useLongPress";
 import { useSwipeReveal } from "./useSwipeReveal";
 
 /** One round action behind a card: a button, or a link (in a new tab unless `newTab` is false,
@@ -115,7 +116,8 @@ function Heading({
 /** A phone list's card: a tinted header row (`title`, then `aside` at its end), then the body.
  * A tap anywhere opens it (`open`: a route or a handler, named `openLabel` when the title
  * doesn't say what it opens); controls in the body sit above that.
- * Swiped left it shows `actions` as round buttons, and a tap on one runs it; none, no swipe. */
+ * Swiped left it shows `actions` as round buttons, and a tap on one runs it; none, no swipe.
+ * Held, it calls `onHold` with where the finger is, for a menu. */
 export function ListCard({
   title,
   aside,
@@ -123,6 +125,7 @@ export function ListCard({
   open,
   openLabel,
   actions,
+  onHold,
   muted = false,
   children,
 }: {
@@ -132,12 +135,14 @@ export function ListCard({
   open?: string | (() => void);
   openLabel?: string;
   actions: SwipeAction[];
+  onHold?: (x: number, y: number) => void;
   muted?: boolean;
   children: ReactNode;
 }) {
   const width = actions.length === 0 ? 0 : actions.length * (SLOT + GAP) + GAP;
   const slide = useRef<HTMLDivElement>(null);
   const swipe = useSwipeReveal(slide, width);
+  const press = useLongPress(onHold);
   return (
     <li className="relative list-none">
       {swipe.offset < 0 && (
@@ -152,10 +157,11 @@ export function ListCard({
       )}
       <div
         ref={slide}
-        className={`relative select-none ${swipe.dragging ? "" : "motion-safe:[transition:transform_0.3s_ease-out]"}`}
+        className={`relative select-none [-webkit-touch-callout:none] ${swipe.dragging ? "" : "motion-safe:[transition:transform_0.3s_ease-out]"}`}
         style={{ transform: `translateX(${swipe.offset}px)` }}
         onPointerDownCapture={swipe.onPointerDownCapture}
         onClickCapture={swipe.onClickCapture}
+        {...press}
       >
         <div
           className={`relative overflow-hidden rounded-[12px] border border-divider [-webkit-tap-highlight-color:transparent] has-[a:active,button:active]:bg-[color-mix(in_srgb,var(--color-text)_4%,var(--color-surface))] ${muted ? "bg-[color-mix(in_srgb,var(--color-neutral-200)_60%,var(--color-bg))]" : "bg-surface"}`}

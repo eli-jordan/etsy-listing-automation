@@ -146,8 +146,8 @@ photo and Blocked mark their stage as a warning.
 
 One layout serves every status. On desktop:
 
-- **Head:** ← Custom orders, the receipt number, the status, then buyer ·
-  listing · variant · ship by. Under it, the stepper.
+- **Head:** ← Custom orders, the receipt number, the status, then listing ·
+  variant, and **Open in**. Under it the buyer and ship dates, then the stepper.
 - **Left column:** the current design beside its mockup on the shirt colour
   the buyer ordered, the version strip, then the buyer's photo and answers. It
   scrolls on its own when it is taller than the window.

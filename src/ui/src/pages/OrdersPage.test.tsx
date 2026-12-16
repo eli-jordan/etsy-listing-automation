@@ -11,7 +11,7 @@ import { renderAt } from "../test/router";
 import { type FakeApi, refusal } from "../test/api";
 import { must } from "../test/helpers";
 import { choiceTexts, filterChoices, pickFilter, removeFilter } from "../test/filters";
-import { onPhone, swipeCardOpen } from "../test/touch";
+import { drag, onPhone, swipeCardOpen } from "../test/touch";
 
 /** A regular order with its shipped note due. */
 /** A regular order, its shipped note due unless `overrides` say. */
@@ -180,7 +180,7 @@ describe("OrdersPage", () => {
     expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
     expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
-    expect(within(row).getByText("9 Dec")).toBeInTheDocument();
+    expect(within(row).getByText("In 7 days")).toBeInTheDocument();
     expect(within(row).getByText("Hannah · Yesterday")).toBeInTheDocument();
   });
 
@@ -530,7 +530,7 @@ describe("Orders on a phone", () => {
     expect(within(row).getAllByText("Pick a proof")).toHaveLength(1);
     expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
-    expect(within(row).getByText("Ship by 9 Dec")).toBeInTheDocument();
+    expect(within(row).getByText("In 7 days")).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
@@ -683,5 +683,192 @@ describe("Orders on a phone", () => {
     expect(within(list).getByText("Noor")).toBeInTheDocument();
     removeFilter("listing:Metal Pet Tee");
     expect(screen.getByText("Hannah")).toBeInTheDocument();
+  });
+});
+
+describe("an order's menu", () => {
+  const ORDER = orderRow();
+  const PRINTIFY = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
+
+  afterEach(() => vi.restoreAllMocks());
+
+  async function rightClick(row = ORDER) {
+    serveOrders({ ...LIST, orders: [row] });
+    renderPage();
+    const link = await screen.findByRole("link", { name: `#${row.receipt}` });
+    fireEvent.contextMenu(link, { clientX: 300, clientY: 200 });
+    return link;
+  }
+
+  it("opens the order on Etsy or in Printify from a right click", async () => {
+    await rightClick();
+
+    const etsy = screen.getByRole("menuitem", { name: "Open on Etsy" });
+    expect(etsy).toHaveFocus();
+    expect(etsy).toHaveAttribute(
+      "href",
+      `https://www.etsy.com/your/orders/sold?order_id=${ORDER.receipt}`,
+    );
+    const printify = screen.getByRole("menuitem", { name: "Open in Printify" });
+    expect(printify).toHaveAttribute("href", PRINTIFY);
+    expect(printify).toHaveAttribute("target", "_blank");
+  });
+
+  it("moves by arrow key and closes on Escape or a press outside, opening nothing", async () => {
+    const link = await rightClick();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Open in Printify" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(link);
+    fireEvent.mouseDown(must(screen.getByRole("menu").parentElement?.parentElement));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.queryByText("order page")).toBeNull();
+  });
+
+  it("says when Printify has no order yet", async () => {
+    await rightClick({ ...ORDER, printify_url: null });
+    expect(screen.getByRole("menuitem", { name: "Not in Printify yet" })).toBeDisabled();
+  });
+
+  async function hold(move = 0) {
+    onPhone();
+    serveOrders({ ...LIST, orders: [ORDER] });
+    renderPage();
+    const card = await screen.findByRole("link", { name: /^Hannah/ });
+    act(() => drag(card, [100, 100], [100, 100 + move], { lift: false }));
+    act(() => vi.advanceTimersByTime(600));
+  }
+
+  it.each([
+    ["iPhone", `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${ORDER.receipt}`],
+    ["Android", /^intent:\/\/printify\.com.*package=com\.printify\.printify/],
+  ])("opens the apps from a long press on %s", async (platform, href) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(platform);
+    await hold();
+
+    const printify = screen.getByRole("menuitem", { name: "Open in Printify" });
+    expect(printify.getAttribute("href")).toEqual(
+      typeof href === "string" ? href : expect.stringMatching(href),
+    );
+    expect(printify).not.toHaveAttribute("target");
+    expect(screen.getByRole("menuitem", { name: "Open on Etsy" })).toBeInTheDocument();
+  });
+
+  it("takes a moving finger for a scroll", async () => {
+    await hold(40);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("ship-by dates and recipients in the list", () => {
+  const LATE = orderRow({
+    receipt: 4271500001,
+    buyer_first_name: "Sarah",
+    recipient: { buyer: "Sarah Miller", name: "Dana Price", gift: true },
+    ship_by: "2026-12-21T12:00:00Z",
+    ship_by_risk: "Printify expects to ship it Sat 26 Dec",
+    printify_ships_at: "2026-12-26T12:00:00Z",
+    next: "Printify expects to ship it Sat 26 Dec",
+    next_step: { kind: "ship_by", ...nextCard({ title: "Ship-by date at risk", primary: null }) },
+  });
+
+  it("names both people, and finds the order by either", async () => {
+    serveOrders({ ...LIST, orders: [LATE, REGULAR] });
+    renderPage();
+    const row = must((await screen.findByText("Dana Price", { exact: false })).closest("tr"));
+    expect(row).toHaveTextContent("Etsy buyer Sarah Miller");
+    expect(row).toHaveTextContent("Gift for Dana Price");
+
+    for (const name of ["dana", "miller"]) {
+      await userEvent.clear(screen.getByRole("searchbox"));
+      await userEvent.type(screen.getByRole("searchbox"), name);
+      expect(screen.getByText(/Dana Price/)).toBeInTheDocument();
+      expect(screen.queryByText(/Meagan/)).toBeNull();
+    }
+  });
+
+  it("marks a date at risk beside Printify's, and opens the order to extend it", async () => {
+    serveOrders({ ...LIST, orders: [LATE] });
+    renderPage();
+    expect(
+      await screen.findByRole("img", { name: "At risk: Printify expects to ship it Sat 26 Dec" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTitle("Etsy's ship-by date: Mon 21 Dec")).toHaveTextContent("In 19 days");
+    expect(screen.getByTitle("Printify expects to ship it: Sat 26 Dec")).toHaveTextContent(
+      "In 24 days",
+    );
+    expect(screen.getByText("5 days late")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Extend ship-by date" }));
+    expect(await screen.findByText("order page")).toBeInTheDocument();
+  });
+
+  it("names both people on a phone's card", async () => {
+    onPhone();
+    serveOrders({ ...LIST, orders: [LATE] });
+    renderPage();
+    expect(await screen.findByText("Etsy buyer")).toBeInTheDocument();
+    expect(screen.getByText("Gift for")).toBeInTheDocument();
+    expect(screen.getByText("5 days late")).toBeInTheDocument();
+  });
+
+  it("shows both dates and how early it is when Printify ships in time", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [{ ...LATE, ship_by_risk: null, printify_ships_at: "2026-12-19T12:00:00Z" }],
+    });
+    renderPage();
+    expect(await screen.findByTitle("Printify expects to ship it: Sat 19 Dec")).toHaveTextContent(
+      "In 17 days",
+    );
+    expect(screen.getByText("2 days early")).toBeInTheDocument();
+    expect(screen.queryByText(/late/)).toBeNull();
+  });
+
+  it("doesn't call an order early when something else puts it at risk", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [
+        {
+          ...LATE,
+          ship_by_risk: "It's still on hold in Printify",
+          printify_ships_at: "2026-12-19T12:00:00Z",
+        },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByText("At risk")).toBeInTheDocument();
+    expect(screen.queryByText(/early/)).toBeNull();
+  });
+
+  it.each([
+    ["2026-11-29T12:00:00Z", "3 days ago"],
+    ["2026-12-01T12:00:00Z", "Yesterday"],
+    ["2026-12-02T12:00:00Z", "Today"],
+    ["2026-12-03T12:00:00Z", "Tomorrow"],
+    ["2026-12-04T12:00:00Z", "In 2 days"],
+  ])("shows %s as %s", async (ship_by, words) => {
+    serveOrders({ ...LIST, orders: [{ ...LATE, ship_by, printify_ships_at: null }] });
+    renderPage();
+    expect(await screen.findByTitle(/^Etsy's ship-by date/)).toHaveTextContent(words);
+  });
+
+  it("says when Printify gives no date, and calls someone who isn't given a gift the recipient", async () => {
+    serveOrders({
+      ...LIST,
+      orders: [
+        {
+          ...LATE,
+          recipient: { buyer: "Sarah Miller", name: "Dana Price", gift: false },
+          ship_by_risk: "Printify gives no ship date",
+          printify_ships_at: null,
+        },
+      ],
+    });
+    renderPage();
+    expect(await screen.findByText("No date")).toBeInTheDocument();
+    expect(screen.getByText("At risk")).toBeInTheDocument();
+    expect(screen.getByText("Recipient")).toBeInTheDocument();
   });
 });

@@ -130,6 +130,10 @@ def _clear(
     for path in run_files:
         _remove(path)
     _clear_conversation(workspace, order.receipt, now)
+    store.update(
+        order.receipt,
+        lambda o: o.model_copy(update={"buyer_name": None, "recipient_name": None}),
+    )
     printify_order = store.require(order.receipt).printify_order_id
     if not _delete_product(workspace, order, printify_order, orders, products):
         return

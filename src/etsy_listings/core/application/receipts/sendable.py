@@ -42,10 +42,14 @@ class Sendable:
     @property
     def could(self) -> list[PanelKind]:
         """Each message the order could send now, by its phase: the custom part's, else each
-        follow-up not yet sent."""
+        follow-up not yet sent. Etsy's note about a new ship-by date, in either phase, only once
+        the date moved: it goes out with it."""
+        unsent = [k for k in FOLLOW_UP_KINDS if not self._follow_up_sent(k)]
+        if self.found.follow_up.ship_by_change is None:
+            unsent = [k for k in unsent if k != "ship-by-extended"]
         if self.found.phase == "custom":
-            return list(self.custom)
-        return [k for k in FOLLOW_UP_KINDS if not self._follow_up_sent(k)]
+            return [*self.custom, *(k for k in unsent if k == "ship-by-extended")]
+        return [*unsent]
 
     def due(self, now: datetime) -> PanelKind | None:
         """The one message to send now, by the receipt's phase."""

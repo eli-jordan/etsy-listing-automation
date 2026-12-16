@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.orders import OrderStore
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import Order, PrintifyShip
 from etsy_listings.core.push.alerts import AlertId
 from etsy_listings.core.push.devices import Device, DeviceStore, Subscription
 from etsy_listings.core.push.needs import Reason
@@ -207,6 +207,27 @@ def test_a_custom_order_handed_to_its_follow_up_pushes_when_its_message_is_due(
     assert seeded.check() == [
         Push(title="Jo's shipped note is ready", body=ITEM, path=f"/orders/{jo}", badge=1)
     ]
+
+
+def test_a_ship_by_date_at_risk_pushes_even_when_the_order_already_needed_the_seller(
+    seeded: Shop,
+) -> None:
+    receipt = seeded.orders.add("printify_approval", "Sarah")
+    seeded.check()
+
+    def due_soon(order: Order) -> Order:
+        late = PrintifyShip(status="on-hold")
+        return order.model_copy(
+            update={"ship_by": NOW + timedelta(hours=30), "printify_ship": late}
+        )
+
+    OrderStore(seeded.workspace).update(receipt, due_soon)
+
+    [push] = seeded.check()
+    assert push.title == "Sarah's order may ship late"
+    assert push.body == "It's still on hold in Printify. Ship by 9 Dec."
+    assert push.path == f"/orders/{receipt}"
+    assert seeded.check() == []
 
 
 def test_every_push_counts_every_order_that_needs_the_seller(seeded: Shop) -> None:

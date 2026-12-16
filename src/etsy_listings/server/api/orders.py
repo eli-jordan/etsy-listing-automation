@@ -10,12 +10,14 @@ from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import Response, StreamingResponse
+from pydantic import AwareDatetime, BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import (
     design_runs,
     fulfilment,
     seller_actions,
+    ship_by,
 )
 from etsy_listings.core.application.receipts import readings, send_watch
 from etsy_listings.core.clock import utc_now
@@ -47,6 +49,11 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _MISSING: Final = {404: "No such custom order"}
 _REFUSED: Final = {409: "The order's status forbids it"}
+
+
+class ShipByMove(BaseModel):
+    to: AwareDatetime
+    """The date picked on Etsy."""
 
 
 class OrderStreamEvent(Event):
@@ -356,3 +363,22 @@ def proof_design_image(request: Request, receipt: int, version: str) -> Response
     if not design.is_file():
         raise HTTPException(status_code=404, detail=f"order {receipt} has no version {version!r}")
     return thumbnail_response(design, PROOF_DESIGN_MAX)
+
+
+@router.post(
+    "/{receipt}/ship-by",
+    responses=refusals({404: "No such order", 422: "Etsy wouldn't take that date"}),
+)
+def record_ship_by(request: Request, receipt: int, body: ShipByMove) -> OrderPage:
+    """**I changed it on Etsy**: the seller moved the ship-by date without the extension."""
+    workspace = app_state.workspace(request)
+    ship_by.record_extension(workspace, receipt, body.to, at=utc_now())
+    return order_page(workspace, receipt)
+
+
+@router.post("/{receipt}/ship-by/dismiss", responses=refusals({404: "No such order"}))
+def dismiss_ship_by(request: Request, receipt: int) -> OrderPage:
+    """No more late warnings about the order's present ship-by date."""
+    workspace = app_state.workspace(request)
+    ship_by.dismiss_risk(workspace, receipt)
+    return order_page(workspace, receipt)

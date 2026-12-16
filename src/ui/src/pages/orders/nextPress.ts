@@ -22,10 +22,11 @@ export function nextUrl(
   return null;
 }
 
-/** Where **Approve in Printify** goes: on an iPhone the OpenPrintifyOrder shortcut (with the
+/** Where an order opens in Printify: on an iPhone the OpenPrintifyOrder shortcut (with the
  * web page as `browser`), on Android Printify's app with the web page as its fallback, else the
- * web page in a new tab. The order page's button and the phone list's swipe both use it. */
-export function printifyApproval(
+ * web page in a new tab. **Approve in Printify**, the phone list's swipe and the
+ * list's menu all use it. */
+export function printifyOrderLink(
   url: string | null | undefined,
   receipt: number,
   phone: boolean,

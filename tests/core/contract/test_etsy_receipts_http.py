@@ -18,6 +18,7 @@ import pytest
 
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.receipts import (
+    AccountName,
     EtsyReceiptClient,
     HttpEtsyReceiptClient,
     Receipt,
@@ -59,6 +60,23 @@ def _stock_receipt(receipt_id: int) -> dict:
             {**transaction, "receipt_id": receipt_id, "variations": transaction["variations"][:2]}
         ],
     }
+
+
+@pytest.mark.parametrize(
+    ("account", "name"),
+    [
+        ({"first_name": "Sarah", "last_name": "Miller"}, AccountName("Sarah", "Sarah Miller")),
+        ({"first_name": "Sarah", "last_name": None}, AccountName("Sarah", "Sarah")),
+        ({"first_name": "", "last_name": ""}, AccountName(None, None)),
+    ],
+)
+def test_a_buyer_s_account_gives_the_first_and_full_name(
+    account: dict[str, str | None], name: AccountName
+) -> None:
+    seen = Recorder({"user_id": 42, **account})
+
+    assert HttpEtsyReceiptClient(etsy_transport(seen)).buyer_name(42) == name
+    assert (seen.method, seen.path) == ("GET", "/v3/application/users/42")
 
 
 def _page(*receipts: dict, count: int) -> dict:

@@ -15,6 +15,8 @@ export function fakeApp(overrides: Partial<AppClient> = {}) {
     },
     needsYou: async () => ({ orders: [] }),
     sendWatch: async () => ({ conversations: [], new_conversation: false }),
+    shipByNote: async (_receipt, to) => ({ to, note: null }),
+    shipByMoved: async (_receipt, to) => ({ to }),
     messages: async (body) => {
       calls.push(["messages", body]);
       return {

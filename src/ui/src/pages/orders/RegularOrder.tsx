@@ -7,7 +7,6 @@ import { getListing } from "../../api/listings";
 import { galleryPicture, mediaKind } from "../../media";
 import { useData } from "../../shell/query";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
-import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
 
@@ -128,17 +127,8 @@ export function OrderFacts({ page }: { page: OrderPage }) {
     <div className={BUYER_WRAP}>
       <section className={BUYER} aria-label="The order">
         <dl className={FACTS}>
-          <dt>Buyer</dt>
-          <dd>
-            {who(page)}{" "}
-            <span className="text-ink-soft">{`· placed ${monthDay(row.ordered_at)}`}</span>
-          </dd>
-          {row.ship_by && row.shipped_at === null && (
-            <>
-              <dt>Ship by</dt>
-              <dd>{monthDay(row.ship_by)}</dd>
-            </>
-          )}
+          <dt>Placed</dt>
+          <dd>{monthDay(row.ordered_at)}</dd>
           <dt>Shipped</dt>
           <dd>
             {row.shipped_at ? (

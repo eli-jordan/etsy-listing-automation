@@ -34,6 +34,17 @@ export const SEL = {
   customOrder: /create custom order/i,
   fileInput: 'input[type="file"][accept*="image"]', // single file; Etsy uploads at once
   anyChip: 'button[aria-label^="Remove "]',
+  // An order's "Update ship by date" dialog, on /your/orders/sold/new?order_id=<receipt>, from a
+  // structure-only look at the real page on 2026-12-16. The list's row and the order's drawer
+  // each have a menu; the dialog opens in #wt-portals. Its confirm button is located only to
+  // see the seller press it.
+  orderActions: 'button[aria-label="Order actions"]',
+  menuItem: '[role="menuitem"]',
+  updateShipBy: /^update ship by date$/i,
+  shipByDate: 'select[name="shipByDate"]', // options are epoch seconds
+  shipByNote: 'textarea[name="noteMessage"]',
+  shipByConfirm: 'button[type="submit"]',
+
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
 } as const;
 

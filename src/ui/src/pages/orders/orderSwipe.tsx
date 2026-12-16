@@ -10,7 +10,7 @@ import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import type { SwipeAction } from "../../phone/ListCard";
 import { etsyHandOff } from "./etsyHandOff";
-import { printifyApproval, retryOrder } from "./nextPress";
+import { printifyOrderLink, retryOrder } from "./nextPress";
 import { writeReceipt } from "./useOrderPage";
 
 /** Runs a write the card offers (`writeReceipt`), and says what went wrong. */
@@ -45,7 +45,7 @@ function nextAction(action: NextAction, row: OrderRow, { run, open }: ListActs):
       },
     ];
   if (action.does === "printify") {
-    const { href, newTab } = printifyApproval(action.url, row.receipt, true);
+    const { href, newTab } = printifyOrderLink(action.url, row.receipt, true);
     return [
       {
         label: action.label,

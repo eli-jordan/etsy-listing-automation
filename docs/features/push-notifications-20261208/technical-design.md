@@ -128,6 +128,7 @@ status label in `presentation.py` and keep the two consistent.
 
 | Reason | Title | Body | Summary noun |
 |---|---|---|---|
+| `ship_by_risk` | {name}'s order may ship late | why, such as "Printify expects to ship it on 26 Dec" | late order |
 | `question` | {name} has a question | About the {item} | question |
 | `needs_photo` | {name}'s order needs a photo | {item} | photo |
 | `awaiting_review` | {name}'s designs are ready to review | {item} | designs |

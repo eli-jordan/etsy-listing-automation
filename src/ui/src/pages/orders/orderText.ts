@@ -1,4 +1,4 @@
-import type { CustomOrderPage } from "../../api/orders";
+import type { CustomOrderPage, OrderPage } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
 type Order = CustomOrderPage["custom"]["order"];
@@ -24,6 +24,20 @@ export function timeOfDay(iso: string): string {
 
 function startOfDay(when: Date): number {
   return new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime();
+}
+
+/** How many calendar days `iso` is after `other`; negative when it is before. */
+export function daysAfter(iso: string, other: string): number {
+  return Math.round((startOfDay(new Date(iso)) - startOfDay(new Date(other))) / (24 * HOUR));
+}
+
+/** A day as it is from today: "Today", "Tomorrow", "In 3 days", "Yesterday", "3 days ago". */
+export function relativeDay(iso: string, now: number): string {
+  const days = daysAfter(iso, new Date(now).toISOString());
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return days > 0 ? `In ${days} days` : `${-days} days ago`;
 }
 
 /** "a moment ago", "14 minutes ago", "3 hours ago", "Yesterday", then "29 Nov". */
@@ -82,3 +96,8 @@ export function removedNote(order: Order): string | null {
   if (!order.buyer_data_deleted_at) return null;
   return `Removed 90 days after ${order.status === "cancelled" ? "cancellation" : "delivery"}`;
 }
+
+/** Who an order goes to when that isn't the buyer, as the list and the page both carry it. */
+export type Recipient = OrderPage["recipient"];
+
+export const UNKNOWN = "name not known yet";

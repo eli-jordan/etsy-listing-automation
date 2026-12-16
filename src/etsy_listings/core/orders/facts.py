@@ -48,6 +48,9 @@ _Found = tuple[Fact, datetime, str, str | None]
 
 def _from_fields(order: Order) -> Iterator[_Found]:
     yield "ordered", order.ordered_at, "Ordered", _items(order.items)
+    if (change := order.ship_by_change) is not None:
+        day = f"{change.to.astimezone():%b} {change.to.astimezone().day}"
+        yield "ship_by_moved", change.at, f"Ship-by date moved to {day} on Etsy", None
     yield from _parcel(order)
     yield from _follow_up(order.follow_up)
     if order.cancelled_at is not None:

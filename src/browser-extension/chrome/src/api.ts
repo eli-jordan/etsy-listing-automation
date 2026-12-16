@@ -26,6 +26,7 @@ type MessagesOp = paths["/api/extension/messages"]["post"];
 type SentOp = paths["/api/extension/sent"]["post"];
 type HealthOp = paths["/api/extension/health"]["post"];
 type AttachmentOp = paths["/api/extension/attachments"]["post"];
+type ShipByOp = paths["/api/extension/orders/{receipt}/ship-by"];
 type OrderQuery = NonNullable<OrderOp["parameters"]["query"]>;
 
 export const VERSION_HEADER = "X-Extension-Version";
@@ -38,7 +39,8 @@ export const MESSAGE_KINDS: readonly MessageKind[] = [
   "photo-request",
   "reminder",
   "printing-notice",
-  // Follow-ups, which every Etsy order gets after it ships
+  // Follow-ups, which every Etsy order can get
+  "ship-by-extended",
   "shipped",
   "delivered",
   "review-request",
@@ -72,6 +74,10 @@ export interface AppClient {
   needsYou(): Promise<Ok<NeedsYouOp>>;
   /** What to check this minute after sends the extension couldn't see (a phone's). */
   sendWatch(): Promise<Ok<SendWatchOp>>;
+  /** The note for Etsy's ship-by dialog, for the new date `to`. */
+  shipByNote(receipt: number, to: number): Promise<Ok<ShipByOp["get"]>>;
+  /** The seller moved the order's ship-by date to `to` on Etsy. */
+  shipByMoved(receipt: number, to: number): Promise<Ok<ShipByOp["post"]>>;
   messages(body: Body<MessagesOp>): Promise<Ok<MessagesOp>>;
   sent(body: Body<SentOp>): Promise<Ok<SentOp>>;
   health(body: Body<HealthOp>): Promise<Ok<HealthOp>>;
@@ -112,6 +118,9 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
     return call<T>(path, { ...init, headers: { "Content-Type": "application/json" } });
   }
 
+  const shipBy = (receipt: number) =>
+    route("/api/extension/orders/{receipt}/ship-by").replace("{receipt}", String(receipt));
+
   return {
     version: () => call(route("/api/extension/version"), {}, false),
     order: (receipt, message) =>
@@ -121,6 +130,8 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
       ),
     needsYou: () => call(route("/api/extension/needs-you")),
     sendWatch: () => call(route("/api/extension/send-watch")),
+    shipByNote: (receipt, to) => call(`${shipBy(receipt)}?to=${to}`),
+    shipByMoved: (receipt, to) => post(shipBy(receipt), { to }),
     messages: (body) => post(route("/api/extension/messages"), body),
     sent: (body) => post(route("/api/extension/sent"), body),
     health: (body) => post(route("/api/extension/health"), body),

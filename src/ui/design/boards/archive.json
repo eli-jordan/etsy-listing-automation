@@ -311,6 +311,12 @@
       },
       [
         "order-list-progress-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "order-header-directions-v1"
       ]
     ],
     "scenes": {
@@ -1114,6 +1120,28 @@
             "phone/b-icon-chain",
             "phone/c-edge-bar",
             "phone/d-stage-lanes"
+          ]
+        ]
+      },
+      "order-header-directions-v1": {
+        "rows": [
+          [
+            "desktop/a-like-the-list",
+            "desktop/b-two-sides",
+            "desktop/c-date-line",
+            "desktop/d-buyer-to-recipient"
+          ],
+          [
+            "phone/a-like-the-list",
+            "phone/b-two-sides",
+            "phone/c-date-line",
+            "phone/d-buyer-to-recipient"
+          ],
+          [
+            "orders/a-like-the-list",
+            "orders/b-two-sides",
+            "orders/c-date-line",
+            "orders/d-buyer-to-recipient"
           ]
         ]
       }
@@ -2295,6 +2323,42 @@
     },
     {
       "frame": "order-list-progress-v1/phone/d-stage-lanes"
+    },
+    {
+      "frame": "order-header-directions-v1/desktop/a-like-the-list"
+    },
+    {
+      "frame": "order-header-directions-v1/desktop/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions-v1/desktop/c-date-line"
+    },
+    {
+      "frame": "order-header-directions-v1/desktop/d-buyer-to-recipient"
+    },
+    {
+      "frame": "order-header-directions-v1/phone/a-like-the-list"
+    },
+    {
+      "frame": "order-header-directions-v1/phone/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions-v1/phone/c-date-line"
+    },
+    {
+      "frame": "order-header-directions-v1/phone/d-buyer-to-recipient"
+    },
+    {
+      "frame": "order-header-directions-v1/orders/a-like-the-list"
+    },
+    {
+      "frame": "order-header-directions-v1/orders/b-two-sides"
+    },
+    {
+      "frame": "order-header-directions-v1/orders/c-date-line"
+    },
+    {
+      "frame": "order-header-directions-v1/orders/d-buyer-to-recipient"
     }
   ]
 }

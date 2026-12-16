@@ -43,6 +43,7 @@ BUYER_MEETS: Final[tuple[PanelKind, ...]] = (
     "revised-proof",
     "extra-revised-proof",
     "printing-notice",
+    "ship-by-extended",
     "shipped",
     "delivered",
     "review-request",
@@ -53,6 +54,7 @@ the earlier."""
 PLACED: Final[tuple[Placed, ...]] = (*BUYER_MEETS, OWN_WORDS)
 
 _OTHER_LABELS: Final[dict[str, str]] = {
+    "ship-by-extended": "New ship-by date",
     "shipped": "Shipped note",
     "delivered": "Check-in",
     "review-request": "Review request",
