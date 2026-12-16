@@ -1165,3 +1165,28 @@ def test_clicks_drags_and_marquees_pass_through_a_locked_layer(page, workspace_r
     panel.get_by_role("button", name="Deselect layer").click()
     panel.get_by_role("button", name=re.compile("^Unlock")).click()
     eventually(page, lambda: _by_id(workspace_root, "cover") == cover, "the unlocked layer")
+
+
+@pytest.fixture
+def page_with_scrollbars(browser_type, calibrator_server: str):
+    """A short window whose scrollbars take room, as on Windows. Playwright hides them."""
+    browser = browser_type.browser_type.launch(ignore_default_args=["--hide-scrollbars"])
+    page = browser.new_page(viewport={"width": 1440, "height": 420})
+    page.goto(f"{calibrator_server}/templates")
+    yield page
+    browser.close()
+
+
+def test_the_strips_scrollbar_stands_beside_its_pictures(
+    page_with_scrollbars, workspace_root: Path
+) -> None:
+    open_images(page_with_scrollbars)
+    strip = _edit_from_tile(page_with_scrollbars).get_by_role("navigation", name="Images")
+
+    size = strip.evaluate(
+        "el => ({scrolls: el.scrollHeight > el.clientHeight, bar: el.offsetWidth - el.clientWidth,"
+        " room: el.clientWidth, content: el.scrollWidth})"
+    )
+    assert size["scrolls"]
+    assert size["bar"] > 0
+    assert size["room"] == size["content"] == 76

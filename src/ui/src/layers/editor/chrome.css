@@ -412,10 +412,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 76px;
+  /* A 60px picture and its padding, and beside them the scrollbar where it takes room. */
+  width: max-content;
   max-height: calc(100% - 96px);
   padding: 8px;
-  overflow-y: auto;
+  overflow: hidden auto;
+  scrollbar-width: thin;
   border-radius: 12px;
   background: white;
   box-shadow: var(--editor-shadow);
