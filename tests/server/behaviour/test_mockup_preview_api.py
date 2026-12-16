@@ -104,8 +104,8 @@ class TestComposesTheDesign:
 
 
 class TestKeyColourDesigns:
-    """The design agent's versions and a listing's style reference sit on a flat key colour;
-    fulfilment cuts them out before printing (PR 16), so the preview does the same."""
+    """A listing's style reference may sit on a flat key colour. The preview cuts it out, as the
+    app does each design before it saves it."""
 
     @staticmethod
     def _on_magenta(root: Path, ref: str) -> str:

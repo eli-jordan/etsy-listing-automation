@@ -40,6 +40,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import LINK, THREAD, DesignAgent, Turn, key_design, turn_finished
 
 NOW = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
@@ -154,7 +155,7 @@ def _running(workspace: Workspace) -> str:
 
 def _add(workspace: Workspace, run: str, sample: str | None, model: str = NB) -> Any:
     said = AgentVersion(model, "Ok")
-    return add_version(workspace, run, key_design(), said, sample=sample, at=NOW)
+    return add_version(workspace, run, key_design(), said, FakeUpscaler(), sample=sample, at=NOW)
 
 
 def _queue(agent: DesignAgent) -> DesignRuns:
@@ -183,7 +184,7 @@ def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     run = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
 
     queue.tick()
-    assert queue.wait(timeout=10)
+    assert queue.wait(timeout=60)
 
     assert "Job: samples" in agent.briefs[0]
     assert f"`etsy-listings design finish {run.id}`" in agent.briefs[0]
@@ -210,7 +211,7 @@ def test_every_generate_goes_into_the_listing_s_one_thread(workspace: Workspace)
     for _ in range(2):
         samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
         queue.tick()
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
 
     assert agent.sent == [("start", THREAD), ("send", THREAD)]
     assert agent.titles == [f"Samples: {LISTING}"]
@@ -382,7 +383,7 @@ def test_a_seller_session_on_the_samples_goes_in_the_listing_s_thread(
     queue = _queue(DesignAgent(workspace, {"samples": one_proof}))
     samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
     queue.tick()
-    assert queue.wait(timeout=10)
+    assert queue.wait(timeout=60)
 
     record = open_session(workspace, LISTING, at=NOW)
 

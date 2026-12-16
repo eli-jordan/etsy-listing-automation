@@ -425,12 +425,26 @@ def test_an_edit_sends_the_current_version_with_the_change(
     run = run_folder(tmp_path)
     current = tmp_path / "versions" / "v1.png"
     current.parent.mkdir()
-    Image.new("RGB", (1856, 2304), MAGENTA).save(current)
+    version = Image.new("RGBA", (4500, 5400), (0, 0, 0, 0))
+    version.paste((200, 30, 30, 255), (500, 150, 4000, 4800))
+    version.save(current)
+    change = run / "change.txt"
+    change.write_bytes(b"Make the collar red.")
 
-    prompt = designs.edit_prompt("Make the collar red.", "#FF00FF")
-    designs.generate(run, "nano-banana-2.1", prompt, [current], run / "out" / "edit.png")
+    designs.main(
+        [
+            "edit",
+            str(run),
+            "gpt-image-2",
+            *map(str, (current, run / "edit.png", "--change", change)),
+        ]
+    )
 
-    assert kie.tasks[0]["urls"] == ["https://kie/v1.png"]
+    assert kie.tasks[0]["urls"] == ["https://kie/v1-keyed.png"]
+    with Image.open(run / "v1-keyed.png") as sent:
+        assert (sent.mode, sent.size) == ("RGB", (1536, 2048))
+        assert sent.getpixel((8, 8)) == MAGENTA
+        assert sent.getpixel((768, 1024)) == (200, 30, 30)
     assert "Make the collar red." in kie.tasks[0]["prompt"]
     assert "#FF00FF" in kie.tasks[0]["prompt"]
 

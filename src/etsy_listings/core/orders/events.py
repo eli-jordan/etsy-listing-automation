@@ -157,7 +157,7 @@ class AppNote(EventBody):
     override: bool = False
     """**Print anyway**: the print file went to Printify without passing its checks."""
     images: list[NoteImage] | None = None
-    """What the step made, such as the upscaled design and the print file, to look at."""
+    """What the step made, such as the print file, to look at."""
 
 
 Fact = Literal["ordered", "shipped", "delivered", "review_chosen", "review", "cancelled"]

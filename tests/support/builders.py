@@ -221,9 +221,6 @@ def write_design(root: Path, size: tuple[int, int], *, name: str = FIXTURE_LISTI
     return path
 
 
-KEY_GREEN = (0, 255, 0)
-
-
 def write_sample(
     root: Path,
     sample: str,
@@ -233,12 +230,12 @@ def write_sample(
     listing: str = FIXTURE_LISTING,
 ) -> Path:
     """A custom listing's sample, as a samples run leaves it: ``proofs`` maps each proof id to
-    when it was made and the colour of the square it shows, on the green key colour."""
+    when it was made and the colour of the square it shows, cut out."""
     folder = root / "listings" / listing / "samples" / sample
     (folder / "proofs").mkdir(parents=True, exist_ok=True)
     for proof, (_, colour) in proofs.items():
-        image = Image.new("RGB", (64, 64), KEY_GREEN)
-        image.paste(colour, (16, 16, 48, 48))
+        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        image.paste((*colour, 255), (16, 16, 48, 48))
         image.save(folder / "proofs" / f"{proof}.png")
     record = {
         "id": sample,

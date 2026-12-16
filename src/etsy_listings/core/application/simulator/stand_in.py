@@ -9,8 +9,8 @@ from datetime import datetime
 
 from PIL import Image, ImageDraw
 
+from etsy_listings.core.application.orders.design_files import print_area
 from etsy_listings.core.application.simulator.shop import ShopListing
-from etsy_listings.core.imaging.checks import MAGENTA
 from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, OrderPlaced
 from etsy_listings.core.orders.model import ReceiptFields, Variant, Version
@@ -21,11 +21,12 @@ VERSION = "v1"
 NOTE = "Simulator: the design was skipped; a stand-in proof was approved without a design run."
 
 
-def stand_in_design() -> bytes:
-    """A plain shape on the key colour, as a design run saves a version: the print file
-    cuts the key colour out."""
-    image = Image.new("RGB", (928, 1152), MAGENTA)
-    ImageDraw.Draw(image).ellipse((150, 150, 780, 1000), fill=(200, 120, 40))
+def stand_in_design(size: tuple[int, int]) -> bytes:
+    """A plain shape on transparency, ready to print as a design run's version is."""
+    width, height = size
+    image = Image.new("RGBA", size)
+    box = (width // 6, height // 30, width * 5 // 6, height * 5 // 6)
+    ImageDraw.Draw(image).ellipse(box, fill=(200, 120, 40, 255))
     out = io.BytesIO()
     image.save(out, "PNG")
     return out.getvalue()
@@ -58,7 +59,9 @@ def approve_with_stand_in(  # noqa: PLR0913 -- the order as the receipt describe
     transitions.photo_checked(store, receipt, problem=None, at=now)
     folder = workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{VERSION}.png").write_bytes(stand_in_design())
+    (folder / f"{VERSION}.png").write_bytes(
+        stand_in_design(print_area(workspace, listing.name).canvas)
+    )
     version = Version(id=VERSION, model="stand-in", made_at=now)
     store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=now, current=VERSION)

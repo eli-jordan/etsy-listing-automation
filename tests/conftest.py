@@ -8,6 +8,8 @@ from typing import NoReturn
 
 import pytest
 
+from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
+
 from tests.support import scripted as scripted_prompts
 from tests.support.clients import FakeClients
 from tests.support.shards import Shard
@@ -46,6 +48,12 @@ def restic_binary(prerequisite_missing: Callable[[str], NoReturn]) -> Path:
     if not named or not Path(named).is_file():
         prerequisite_missing("restic not found: set ETSY_LISTINGS_RESTIC_BINARY to restic 0.19.1")
     return Path(named)
+
+
+@pytest.fixture(autouse=True)
+def upscaler_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Named, so a test that saves a design through a scripted host downloads nothing."""
+    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, "realesrgan-ncnn-vulkan")
 
 
 @pytest.fixture

@@ -253,7 +253,7 @@ def test_an_upscale_runs_the_pinned_binary_with_the_chosen_model_at_4x(tmp_path:
         (ProcessResult(None, "", "", timed_out=True, cancelled=False), False, "minutes"),
     ],
 )
-def test_a_failed_upscale_says_why_and_points_at_a_supplied_print_file(
+def test_a_failed_upscale_says_why_and_that_it_needs_a_gpu(
     tmp_path: Path, answer: ProcessResult, *, writes: bool, reason: str
 ) -> None:
     upscaler, _ = _upscaler(tmp_path, answer, writes=writes)
@@ -261,13 +261,13 @@ def test_a_failed_upscale_says_why_and_points_at_a_supplied_print_file(
     with pytest.raises(UpscaleError, match=reason) as failed:
         upscaler.upscale(tmp_path / "approved.png", tmp_path / "upscaled.png")
 
-    assert "design print-file" in str(failed.value)
+    assert "needs a Vulkan GPU" in str(failed.value)
     assert "%" not in str(failed.value)
 
 
 NO_GPU = (
     "This computer has no working Vulkan GPU, and realesrgan-ncnn-vulkan has no CPU mode, so "
-    "the app can't upscale any print file here."
+    "the app can't save any design here."
 )
 
 
@@ -280,8 +280,8 @@ NO_GPU = (
     ],
 )
 def test_no_working_vulkan_gpu_says_so_and_what_to_do(tmp_path: Path, stderr: str) -> None:
-    """ADR-0068 and the upscaler spike: there is no CPU path, so every print file would block
-    on such a machine until a GPU works or the print file is supplied by hand."""
+    """ADR-0068 and the upscaler spike: there is no CPU path, so no design can be saved on
+    such a machine until a GPU works."""
     upscaler, _ = _upscaler(tmp_path, finished(stderr=stderr, returncode=255), writes=False)
 
     with pytest.raises(UpscaleError) as failed:
@@ -289,7 +289,7 @@ def test_no_working_vulkan_gpu_says_so_and_what_to_do(tmp_path: Path, stderr: st
 
     reason = str(failed.value)
     assert reason.startswith(NO_GPU)
-    for step in ("graphics driver", "design print-file", "Retry now"):
+    for step in ("graphics driver", "add the design again"):
         assert step in reason
 
 

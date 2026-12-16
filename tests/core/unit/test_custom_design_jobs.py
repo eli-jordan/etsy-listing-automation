@@ -5,27 +5,22 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import pytest
-
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
-from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.orders import CustomPart, OrderStore, Parcel, Variant, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
-from tests.support.cli_host import ScriptedCliHost, finished
 from tests.support.clients import FakeClients
 from tests.support.etsy_cassettes import cassette
 from tests.support.listings import applied
 from tests.support.pipeline import a_catalog
-from tests.support.print_files import approved_order, key_design
+from tests.support.print_files import approved_order, cut_design
 from tests.support.t3 import THREAD, DesignAgent, turn_asking
 
 SHOP_ID = 67961328
@@ -103,39 +98,6 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     assert order_runs(store.workspace, 1)[0].state == "asking"
 
 
-def test_the_print_files_job_upscales_with_x4plus_through_the_app_s_cli_host(
-    workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Technical design, *Print files and fulfilment*: after approval the app makes the print
-    file. The binary is named by the override, so nothing downloads. A model an older
-    settings.yaml still names is ignored."""
-    binary = tmp_path / "tools" / "realesrgan-ncnn-vulkan"
-    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(binary))
-    upscaler = b"custom_designs:\n  upscaler:\n    model: realesrgan-x4plus-anime\n"
-    (workspace_root / "settings.yaml").write_bytes(upscaler)
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
-    workspace = Workspace.discover(root_override=workspace_root)
-    store = OrderStore(workspace)
-    approved_order(store, 1, key_design())
-
-    def upscale(argv: list[str], **_: object) -> ProcessResult:
-        source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
-        target.write_bytes(source.read_bytes())
-        return finished()
-
-    clients = FakeClients()
-    clients.cli_host = ScriptedCliHost(managed={(): upscale})
-    jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
-
-    jobs["print_files"].run()
-
-    print_dir = workspace.order_dir(1) / layout.ORDER_PRINT_DIR
-    assert (print_dir / layout.ORDER_PRINT_FILE).is_file()
-    argv = clients.cli_host.last_managed.argv
-    assert argv[0] == str(binary)
-    assert argv[argv.index("-n") + 1] == "realesrgan-x4plus"
-
-
 PRINTIFY_SHOP_ID = 28877318
 
 
@@ -153,22 +115,14 @@ def _shipping_clients(receipt: int) -> FakeClients:
     return clients
 
 
-def _copying_upscaler(argv: list[str], **_: object) -> ProcessResult:
-    source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
-    target.write_bytes(source.read_bytes())
-    return finished()
-
-
 def test_the_print_files_job_creates_the_printify_order_on_hold_through_the_app_s_clients(
-    workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    workspace_root: Path,
 ) -> None:
-    """Technical design, *Print files and fulfilment*: steps 1 to 4 follow approval."""
-    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(tmp_path / "realesrgan-ncnn-vulkan"))
+    """Technical design, *Print files and fulfilment*: its steps follow approval."""
     workspace = _shipping_workspace(workspace_root)
     store = OrderStore(workspace)
-    approved_order(store, 1, key_design())
+    approved_order(store, 1, cut_design())
     clients = _shipping_clients(1)
-    clients.cli_host = ScriptedCliHost(managed={(): _copying_upscaler})
     jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
 
     jobs["print_files"].run()
@@ -184,7 +138,7 @@ def test_the_printify_orders_job_pushes_tracking_through_the_app_s_clients(
 ) -> None:
     workspace = _shipping_workspace(workspace_root)
     store = OrderStore(workspace)
-    approved_order(store, 1, key_design())
+    approved_order(store, 1, cut_design())
     transitions.print_file_ready(store, 1, at=NOW)
     clients = _shipping_clients(1)
     printify_id = clients.printify_orders.create_order(PRINTIFY_SHOP_ID, _any_spec(external_id="1"))
@@ -206,7 +160,7 @@ def test_the_retention_job_clears_orders_delivered_90_days_ago_through_the_app_s
     Printify product is deleted."""
     workspace = _shipping_workspace(workspace_root)
     store = OrderStore(workspace)
-    approved_order(store, 1, key_design())
+    approved_order(store, 1, cut_design())
     transitions.print_file_ready(store, 1, at=NOW)
     products = FakePrintifyClient()
     clients = _shipping_clients(1)

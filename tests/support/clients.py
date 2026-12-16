@@ -28,7 +28,7 @@ from etsy_listings.core.clients.printify.fakes import (
     FakePrintifyOrderClient,
 )
 
-from tests.support.cli_host import ScriptedCliHost
+from tests.support.cli_host import ScriptedCliHost, Upscaler
 
 
 def _empty_catalog() -> CatalogClient:
@@ -50,8 +50,11 @@ class FakeClients:
     etsy_reviews: FakeEtsyReviewClient = field(default_factory=FakeEtsyReviewClient)
     uploads: dict[str, bytes] = field(default_factory=dict)
     """Buyer uploads by URL; a URL not here fails as a missing upload would."""
-    cli_host: CliHost = field(default_factory=ScriptedCliHost)
-    """Nothing installed: a test that starts a design run scripts ``t3``."""
+    cli_host: CliHost = field(
+        default_factory=lambda: ScriptedCliHost(managed={("-i",): Upscaler()})
+    )
+    """Only the upscaler, which every saved design goes through; a test that starts a design
+    run scripts ``t3``."""
     real_printify_orders: PrintifyOrderClient | None = None
     """Printify's real orders in place of ``printify_orders``: the e2e layer's opt-in order."""
 

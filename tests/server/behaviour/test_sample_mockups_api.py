@@ -1,5 +1,5 @@
 """A custom listing's mockup photos through the listings API: each gallery entry names the
-sample proof it prints, the scene preview prints that proof cut off its key colour, the
+sample proof it prints, the scene preview prints that proof, the
 Listing Images issue follows the choices, and switching to one design file keeps them."""
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -73,13 +72,6 @@ def _written_media(root: Path) -> list[Any]:
     return media
 
 
-def _cutout(root: Path, sample: str, proof: str) -> str:
-    """The proof cut off its key colour, made here from the cutout primitive."""
-    source = root / "listings" / LISTING / "samples" / sample / "proofs" / f"{proof}.png"
-    cut_out(source, root / "expected-cutout.png")
-    return "expected-cutout.png"
-
-
 def test_the_choice_is_saved_with_the_gallery_entry(
     client: TestClient, workspace_root: Path
 ) -> None:
@@ -98,7 +90,7 @@ def test_a_malformed_sample_is_a_field_error(client: TestClient) -> None:
     assert response.json()["field_errors"]
 
 
-def test_the_scene_preview_prints_the_chosen_proof_cut_out(
+def test_the_scene_preview_prints_the_chosen_proof(
     client: TestClient, workspace_root: Path
 ) -> None:
     _patch(client, {"media": [_mockup("s2")]})
@@ -108,8 +100,9 @@ def test_the_scene_preview_prints_the_chosen_proof_cut_out(
     )
 
     assert response.status_code == 200, response.text
+    proof = f"listings/{LISTING}/samples/s2/proofs/v1.png"
     assert response.content == expected_scene(
-        workspace_root, "flat-lay-01", "black", {"black": _cutout(workspace_root, "s2", "v1")}
+        workspace_root, "flat-lay-01", "black", {"black": proof}
     )
 
 

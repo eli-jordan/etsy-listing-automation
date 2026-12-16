@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
-from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
+from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, MAGENTA, key_colour
 
 CANVAS: Final = (4500, 5400)
 """The print canvas when no print area is given: the T-shirt front's."""
@@ -31,6 +31,9 @@ EDGE_THRESHOLD: Final = 150
 ERODE_ITERATIONS: Final = 2
 """Pulls the edge in past any key-coloured fringe."""
 PRINT_DPI: Final = (300, 300)
+KEYED_ART_SHARE: Final = 0.8
+"""How much of the canvas's width and height the artwork may fill on :func:`on_key`."""
+_LANCZOS: Final = Image.Resampling.LANCZOS
 
 
 def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
@@ -49,10 +52,9 @@ def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
     """255 where a pixel is far enough from the key colour to be artwork, specks removed."""
     distance = np.linalg.norm(pixels.astype(np.int32) - np.array(key), axis=2)
     mask: NDArray[np.uint8] = (distance > ART_DISTANCE).astype(np.uint8) * 255
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    for label in range(1, count):
-        if stats[label, cv2.CC_STAT_AREA] < SPECK_PIXELS:
-            mask[labels == label] = 0
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    specks = stats[:, cv2.CC_STAT_AREA] < SPECK_PIXELS
+    mask[specks[labels] & (mask > 0)] = 0
     return mask
 
 
@@ -74,7 +76,7 @@ def cut_out(raw: Path, output: Path, canvas: tuple[int, int] = CANVAS) -> None:
     top = round(canvas[1] * TOP_SHARE)
     scale = min(max_art[0] / art.shape[1], max_art[1] / art.shape[0])
     size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
-    big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
+    big = np.asarray(Image.fromarray(art).resize(size, _LANCZOS))
     alpha = _hard_edge(cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC))
     printed = np.zeros((canvas[1], canvas[0], 4), np.uint8)
     left = (canvas[0] - size[0]) // 2
@@ -99,19 +101,27 @@ def _hard_edge(mask: np.ndarray) -> np.ndarray:
     )
 
 
-def see_through(raw: Path, output: Path) -> None:
-    """``raw`` with its key colour made transparent, at its own size and place: the design as
-    a proof shows it to the buyer. Raises ``ValueError`` as :func:`cut_out` does."""
-    with Image.open(raw) as image:
-        pixels = np.asarray(image.convert("RGB"))
-    key = key_colour(pixels)
-    mask = art_mask(pixels, key)
-    if not mask.any():
-        raise ValueError("no artwork on the background")
-    shown = np.dstack([despill(pixels, key), _hard_edge(mask)])
-    shown[shown[..., 3] == 0] = 0
+def on_key(design: Path, output: Path, canvas: tuple[int, int]) -> None:
+    """:func:`cut_out` undone, for a generator that can't take transparency: ``design``'s
+    artwork on flat magenta, centred with clear margins on a ``canvas`` of (width, height)."""
+    with Image.open(design) as image:
+        rgba = image.convert("RGBA")
+    art = rgba.crop(rgba.getchannel("A").getbbox())
+    scale = min(canvas[0] * KEYED_ART_SHARE / art.width, canvas[1] * KEYED_ART_SHARE / art.height)
+    art = art.resize((round(art.width * scale), round(art.height * scale)), _LANCZOS)
+    keyed = Image.new("RGB", canvas, MAGENTA)
+    keyed.paste(art, ((canvas[0] - art.width) // 2, (canvas[1] - art.height) // 2), art)
     output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(shown).save(output, "PNG")
+    keyed.save(output, "PNG")
+
+
+def require_cut_out(design: Path) -> Path:
+    """``design``, when it has a transparent background to print with; else ``ValueError``.
+    ``OSError`` for a file that is not a readable image."""
+    with Image.open(design) as image:
+        if image.mode != "RGBA":
+            raise ValueError("its background is not cut out")
+    return design
 
 
 def made_once(path: Path, make: Callable[[Path], None]) -> Path:
@@ -132,32 +142,12 @@ def made_once(path: Path, make: Callable[[Path], None]) -> Path:
     return path
 
 
-def _cached(path: Path, cache_dir: Path, kind: str) -> Path:
-    stat = path.stat()
-    key = hashlib.sha256(f"{kind}|{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
-    return cache_dir / f"{key[:32]}.png"
-
-
-def proof_design(path: Path, cache_dir: Path) -> Path:
-    """``path`` when it has transparency of its own, else :func:`see_through` of it, kept in
-    ``cache_dir`` per file version. A design with no key colour to cut, or that isn't an
-    image this can read, is sent as it is."""
-    try:
-        with Image.open(path) as image:
-            if image.mode == "RGBA":
-                return path
-        return made_once(
-            _cached(path, cache_dir, "proof"), lambda partial: see_through(path, partial)
-        )
-    except (ValueError, OSError):
-        return path
-
-
 def printable(path: Path, cache_dir: Path) -> Path:
     """``path`` when it has transparency of its own, else its key-colour cutout, kept in
-    ``cache_dir`` per file version: the design agent's proofs sit on a flat key colour that
-    fulfilment cuts out before printing. Raises ``ValueError`` as :func:`cut_out` does, and
-    ``OSError`` for a file that is not a readable image."""
+    ``cache_dir`` per file version: a listing's style reference may sit on its key colour, and
+    previews on a mockup until the listing has a sample. Proofs are saved cut out
+    (:func:`require_cut_out`). Raises ``ValueError`` as :func:`cut_out` does, and ``OSError``
+    for a file that is not a readable image."""
     with Image.open(path) as image:
         if image.mode == "RGBA":
             return path

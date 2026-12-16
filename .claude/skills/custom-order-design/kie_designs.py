@@ -7,6 +7,7 @@
     kie_designs.py reserve RUN MODEL --provider kittl
     kie_designs.py refund RUN ENTRY
     kie_designs.py spend RUN
+    kie_designs.py keyed MODEL CURRENT OUTPUT
     kie_designs.py crop PHOTO OUTPUT --box LEFT TOP RIGHT BOTTOM   (shares, 0 to 1)
 
 `kie_designs.py` is `uv run python .claude/skills/custom-order-design/kie_designs.py`,
@@ -20,7 +21,9 @@ on Kie (a timeout) stays counted, once: the rerun that collects it keeps that re
 `generate` writes the prompt from the skill's design-prompt.md with the listing's
 look (its brief, filled with the buyer's answers) and the buyer's text, and sends the
 crop and the style reference, in that order. `edit` sends the current version with a
-change. Both save the design on its magenta key colour to OUTPUT, with the prompt beside
+change. The app keeps versions cut out, and no generator takes transparency, so `edit` puts
+the version back on the key colour in the run folder first; `keyed` does only that, for an
+edit through Kittl. Both save the design on its magenta key colour to OUTPUT, with the prompt beside
 it as OUTPUT.prompt.md. `reserve` and `refund` count a Kittl generation against the same
 budget. `spend` prints the run's totals as JSON, for the output's `spend`.
 
@@ -50,10 +53,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 from PIL import Image
 
-from etsy_listings.core.imaging.checks import key_colour
+from etsy_listings.core.imaging.cutout import on_key
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "create-mockup-template-cc1717"))
 import kie
@@ -101,6 +103,8 @@ class KieModel:
     task: kie.Model
     aspect_ratio: str
     """The closest to the print area that the model takes at 2K: GPT Image 2 refuses 4:5."""
+    size: tuple[int, int]
+    """What it answers at that ratio."""
     cost: float
     """US dollars per 2K image: 6 and 10 Kie credits, as spike 7 paid. Only a fallback: the
     app prices each allowed model in the run's ``budget.json`` (``model_costs``)."""
@@ -108,8 +112,8 @@ class KieModel:
 
 GPT_IMAGE_2 = kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None)
 MODELS = {
-    "nano-banana-2.1": KieModel(kie.NANO_BANANA, "4:5", 0.03),
-    "gpt-image-2": KieModel(GPT_IMAGE_2, "3:4", 0.05),
+    "nano-banana-2.1": KieModel(kie.NANO_BANANA, "4:5", (1856, 2304), 0.03),
+    "gpt-image-2": KieModel(GPT_IMAGE_2, "3:4", (1536, 2048), 0.05),
 }
 """The listing's model ids (``custom.proofs``) and what Kie calls them."""
 
@@ -144,12 +148,6 @@ def generate_prompt(look: str, text: str | None, *, reference: bool = True) -> s
 
 def edit_prompt(change: str, hex_code: str) -> str:
     return EDIT_PROMPT.format(change=change.strip(), hex=hex_code)
-
-
-def image_key_hex(path: Path) -> str:
-    with Image.open(path) as image:
-        colour = key_colour(np.asarray(image.convert("RGB")))
-    return "#{:02X}{:02X}{:02X}".format(*colour)
 
 
 # ---------------------------------------------------------------- ledger
@@ -490,6 +488,10 @@ def parser() -> argparse.ArgumentParser:
     give.add_argument("run", type=Path)
     give.add_argument("entry")
     commands.add_parser("spend").add_argument("run", type=Path)
+    keyed = commands.add_parser("keyed")
+    keyed.add_argument("model", choices=sorted(MODELS))
+    keyed.add_argument("current", type=Path)
+    keyed.add_argument("output", type=Path)
     cut = commands.add_parser("crop")
     cut.add_argument("photo", type=Path)
     cut.add_argument("output", type=Path)
@@ -511,8 +513,10 @@ def run_command(args: argparse.Namespace) -> None:
         say(generate(args.run, args.model, prompt, args.image, args.output))
 
     def change() -> None:
-        prompt = edit_prompt(args.change.read_text(encoding="utf-8"), image_key_hex(args.current))
-        say(generate(args.run, args.model, prompt, [args.current], args.output))
+        prompt = edit_prompt(args.change.read_text(encoding="utf-8"), KEY_HEX)
+        keyed = args.run / f"{args.current.stem}-keyed.png"
+        on_key(args.current, keyed, model_spec(args.model).size)
+        say(generate(args.run, args.model, prompt, [keyed], args.output))
 
     def order() -> None:
         at = now()
@@ -531,6 +535,7 @@ def run_command(args: argparse.Namespace) -> None:
         "reserve": lambda: say(Ledger(args.run).reserve(args.model, provider=args.provider)),
         "refund": lambda: Ledger(args.run).refund(args.entry),
         "spend": lambda: say(json.dumps(Ledger(args.run).totals().__dict__)),
+        "keyed": lambda: on_key(args.current, args.output, model_spec(args.model).size),
         "crop": lambda: crop(args.photo, args.output, tuple(args.box)),
     }
     commands[args.command]()

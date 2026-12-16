@@ -58,7 +58,7 @@ from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.follow_ups import FollowUps
 from tests.support.orders import Stage, advance_to, order_run
-from tests.support.print_files import approved_order
+from tests.support.print_files import FakeUpscaler, approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
     LINK,
@@ -542,7 +542,9 @@ def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     run = _asking(workspace, store, "generate")
-    agent_api.add_version(workspace, run.id, key_design(), agent_api.AgentVersion(MODEL, "Ok"))
+    agent_api.add_version(
+        workspace, run.id, key_design(), agent_api.AgentVersion(MODEL, "Ok"), FakeUpscaler()
+    )
 
     response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
 
@@ -788,7 +790,9 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
     assert "semi-transparent" in brief
     save_run(workspace, load_run(workspace, run["id"]).model_copy(update={"state": "running"}))
     with pytest.raises(ConflictError, match="it makes no designs"):
-        agent_api.add_version(workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""))
+        agent_api.add_version(
+            workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""), FakeUpscaler()
+        )
 
     agent_api.print_file(workspace, run["id"], _print_png())
 

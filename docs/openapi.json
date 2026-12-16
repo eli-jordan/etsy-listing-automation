@@ -19900,7 +19900,7 @@
     },
     "/api/design-runs/{run}/print-file": {
       "post": {
-        "description": "Override: a hand-made print file instead of the app's upscale and cutout.",
+        "description": "Override: a hand-made print file instead of the approved version.",
         "operationId": "supply_print_file_api_design_runs__run__print_file_post",
         "parameters": [
           {
@@ -20046,7 +20046,7 @@
     },
     "/api/design-runs/{run}/versions": {
       "post": {
-        "description": "Save a design as the order's next version, or as a proof of the ``sample`` a samples run\nnames; a check it fails joins its warning.",
+        "description": "Save a design, upscaled and cut out to print, as the order's next version, or as a proof\nof the ``sample`` a samples run names; a check it fails joins its warning.",
         "operationId": "add_version_api_design_runs__run__versions_post",
         "parameters": [
           {
@@ -20108,7 +20108,7 @@
                 }
               }
             },
-            "description": "The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted"
+            "description": "The model isn't one the listing allows, the file isn't a design the app can upscale and cut out, or the sample is missing or not wanted"
           }
         },
         "summary": "Add Version",
@@ -24818,7 +24818,7 @@
     },
     "/api/orders/{receipt}/proof-design/{version}": {
       "get": {
-        "description": "A version as a proof sends it: its key colour cut out to transparency.",
+        "description": "A version as a proof sends it: a smaller copy, not the print file itself.",
         "operationId": "proof_design_image_api_orders__receipt__proof_design__version__get",
         "parameters": [
           {

@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import (
@@ -20,7 +20,6 @@ from etsy_listings.core.application.orders import (
 from etsy_listings.core.application.receipts import readings, send_watch
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.store import ConversationStore
-from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
     Event,
     OrderMockup,
@@ -31,7 +30,7 @@ from etsy_listings.core.orders import (
 from etsy_listings.core.orders.events import Changed
 from etsy_listings.core.workspace import layout
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.files import serve_file
+from etsy_listings.server.api.files import thumbnail_response
 from etsy_listings.server.api.order_page import OrderPage, order_page
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
@@ -345,11 +344,15 @@ _IMAGES = refusals(
 )
 
 
+PROOF_DESIGN_MAX: Final = 2000
+"""Longest edge of the design a proof sends, in px."""
+
+
 @router.get("/{receipt}/proof-design/{version}", responses=_IMAGES)
-def proof_design_image(request: Request, receipt: int, version: str) -> FileResponse:
-    """A version as a proof sends it: its key colour cut out to transparency."""
+def proof_design_image(request: Request, receipt: int, version: str) -> Response:
+    """A version as a proof sends it: a smaller copy, not the print file itself."""
     workspace = app_state.workspace(request)
     design = workspace.order_image(receipt, f"{layout.ORDER_VERSIONS_DIR}/{version}.png")
     if not design.is_file():
         raise HTTPException(status_code=404, detail=f"order {receipt} has no version {version!r}")
-    return serve_file(proof_design(design, workspace.mockup_cutouts_dir()))
+    return thumbnail_response(design, PROOF_DESIGN_MAX)

@@ -39,6 +39,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -111,7 +112,7 @@ def _checked(workspace: Workspace, started: list[DesignRuns], wall: list[datetim
 
 
 def _add(workspace: Workspace, run: str, at: datetime = NOW) -> Any:
-    return add_version(workspace, run, key_design(), AgentVersion(NB, "Ok"), at=at)
+    return add_version(workspace, run, key_design(), AgentVersion(NB, "Ok"), FakeUpscaler(), at=at)
 
 
 def _agent_runs(workspace: Workspace) -> list[dict[str, Any]]:

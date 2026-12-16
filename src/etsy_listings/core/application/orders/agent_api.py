@@ -30,6 +30,7 @@ from etsy_listings.core.application.orders import (
     samples,
     seller_actions,
 )
+from etsy_listings.core.application.orders.design_files import print_ready
 from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.receipts import readings
@@ -38,6 +39,7 @@ from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
+from etsy_listings.core.imaging.realesrgan import Upscaler
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AppNote, Classification, RunProgress
 from etsy_listings.core.orders.model import CustomPart, Version, new_event
@@ -254,20 +256,27 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     run: str,
     image: bytes,
     said: AgentVersion,
+    upscaler: Upscaler,
     *,
     sample: str | None = None,
     at: datetime | None = None,
 ) -> Version:
     """Save a design to ``versions/<id>.png`` with its ``<id>.json`` and add it to the order,
-    or, for a samples run, to the sample it names. The app re-runs the checks and keeps any
-    failure in the version's warning."""
+    or, for a samples run, to the sample it names. The app re-runs the checks, keeps any
+    failure in the version's warning, and saves the design ready to print
+    (:func:`print_ready`), never on its key colour."""
     at = at or datetime.now(UTC)
     problems = design_problems(image)
-    if is_samples_run(run):
-        return _add_proof(workspace, run, image, said, sample=sample, problems=problems, at=at)
-    if sample is not None:
-        raise sample_not_named(run, samples_run=False)
+    if is_samples_run(run) == (sample is None):
+        raise sample_not_named(run, samples_run=is_samples_run(run))
     store = OrderStore(workspace)
+    record = load_run(workspace, run)
+    # Before the upscale, which holds the GPU for half a minute, and again under the lock.
+    _within_budget(record, said, problems)
+    listing = record.listing or store.require_custom(record.order_receipt).listing
+    design = print_ready(workspace, listing, image, upscaler)
+    if sample is not None:
+        return _add_proof(workspace, run, design, said, sample=sample, problems=problems, at=at)
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _designing(store, run, at)
@@ -288,7 +297,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         )
         folder = workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{version.id}.png").write_bytes(image)
+        (folder / f"{version.id}.png").write_bytes(design)
         write_json_atomic(
             folder / f"{version.id}.json", {**version.model_dump(mode="json"), "run": run}
         )
@@ -324,12 +333,10 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
     image: bytes,
     said: AgentVersion,
     *,
-    sample: str | None,
+    sample: str,
     problems: list[str],
     at: datetime,
 ) -> Version:
-    if sample is None:
-        raise sample_not_named(run, samples_run=True)
     with samples.lock(workspace, listing_of(run)):
         record = _taking_samples(workspace, run, at)
         warning = _within_budget(record, said, problems)
@@ -377,8 +384,8 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
 def print_file(
     workspace: Workspace, run: str, image: bytes, *, at: datetime | None = None
 ) -> PrintFileSaved:
-    """The override: a hand-made print file, which fulfilment uses instead of upscaling and
-    cutting out the version it was made for once that version is approved. A generate or edit
+    """The override: a hand-made print file, which fulfilment uses instead of the version it
+    was made for once that version is approved. A generate or edit
     run makes it for the order's newest version; a ``print-file`` session (**Fix with an
     agent**) for the approved one, and its checks run at once."""
     at = at or datetime.now(UTC)

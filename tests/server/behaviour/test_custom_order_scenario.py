@@ -32,7 +32,7 @@ from etsy_listings.core.clients.printify.orders import STANDARD_SHIPPING
 from etsy_listings.core.conversations import Conversation, ConversationStore
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.cutout import CANVAS
-from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
+from etsy_listings.core.imaging.realesrgan import app_upscaler
 from etsy_listings.core.orders import Event
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -42,12 +42,12 @@ from tests.support.builders import (
     set_shop_id,
     write_design,
 )
+from tests.support.cli_host import Upscaler
 from tests.support.clients import FakeClients
 from tests.support.custom_journey import (
     MODEL,
     CustomOrderApp,
     EditorListing,
-    Upscaler,
     assert_print_file,
     extension_folder,
     jpeg,
@@ -106,8 +106,7 @@ EDITOR = EditorListing(
 
 
 @pytest.fixture
-def workspace(workspace_root: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Workspace:
-    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(tmp_path / "realesrgan-ncnn-vulkan"))
+def workspace(workspace_root: Path) -> Workspace:
     set_shop_id(workspace_root, PRINTIFY_SHOP_ID)
     set_etsy_shop_id(workspace_root, ETSY_SHOP_ID)
     set_etsy_listing_defaults(
@@ -219,7 +218,13 @@ class Loop(CustomOrderApp):
     def _version(self, verdict: str, art: tuple[int, int, int]) -> Callable[[str], Turn]:
         def save(run: str) -> Turn:
             design = key_design(art=_hex(art))
-            add_version(self.workspace, run, design, AgentVersion(MODEL, verdict))
+            add_version(
+                self.workspace,
+                run,
+                design,
+                AgentVersion(MODEL, verdict),
+                app_upscaler(self.clients.cli_host),
+            )
             return turn_finished({"summary": f"One version: {verdict.lower()}."})
 
         return save
@@ -399,13 +404,11 @@ def _proofs(loop: Loop, refined: str) -> str:
     assert loop.shown() == ("proof_sent", "Proof sent")
     order = loop.store.require_custom(RECEIPT)
     assert [p.version for p in order.proofs_sent] == [refined]
-    proof = loop.workspace.order_dir(RECEIPT) / "proofs" / "1"
-    with (
-        Image.open(proof / "design.png") as kept,
-        Image.open(io.BytesIO(loop.version_file(refined))) as raw,
-    ):
-        assert (kept.mode, kept.size) == ("RGBA", raw.size)
-        assert kept.getpixel((0, 0))[3] == 0
+    assert_print_file(loop.version_file(refined), REFINED)
+    sent = loop.api.get(f"/api/orders/{RECEIPT}/proof-design/{refined}")
+    with Image.open(io.BytesIO(sent.content)) as design:
+        assert (design.mode, max(design.size)) == ("RGBA", 2000), "a copy too small to print"
+        assert design.getpixel((0, 0))[3] == 0
 
     loop.reply("13021991552", CHANGES)
     loop.read_replies()
@@ -433,8 +436,8 @@ def _proofs(loop: Loop, refined: str) -> str:
 
 
 def _finish(loop: Loop, approved: str) -> None:
-    """Step 10, the ``print_files`` job: upscale, cut out and check the approved version, then
-    upload it and create the Printify order on hold."""
+    """Step 10, the ``print_files`` job: check the approved version, which was upscaled and cut
+    out when it was saved, then upload it and create the Printify order on hold."""
     loop.jobs["print_files"].run()
     order = loop.store.require_custom(RECEIPT)
     assert order.status == "on_hold_in_printify"
@@ -444,13 +447,10 @@ def _finish(loop: Loop, approved: str) -> None:
     assert card["primary"]["url"] == (
         "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.1"
     )
-    [argv] = loop.upscaler.calls
-    print_dir = loop.workspace.order_dir(RECEIPT) / "print"
-    assert Path(argv[argv.index("-i") + 1]).name == f"{approved}.png"
-    assert Path(argv[argv.index("-o") + 1]) == print_dir / "upscaled.png"
-    assert argv[argv.index("-s") + 1] == "4"
-    assert argv[argv.index("-n") + 1] == "realesrgan-x4plus"
-    _assert_printify_order(loop, (print_dir / "print.png").read_bytes())
+    assert len(loop.upscaler.calls) == len(order.versions), "each version once, when it was saved"
+    printed = (loop.workspace.order_dir(RECEIPT) / "print" / "print.png").read_bytes()
+    assert printed == loop.version_file(approved), "the buyer approved what prints"
+    _assert_printify_order(loop, printed)
 
 
 def _assert_printify_order(loop: Loop, printed: bytes) -> None:
@@ -560,7 +560,7 @@ def _assert_history(events: list[Event]) -> None:
         ("agent_run", ("edit", "completed", THREAD)),
         (
             "app",
-            "The app upscaled and cut out the approved design; the print file passed its checks.",
+            "The approved design is the print file; it passed its checks.",
         ),
         ("app", "Uploaded the print file and created Printify order 28877318.1 on hold."),
         ("app", f"Sent tracking {UPS_MI} (UPS) to Etsy, which emailed the buyer."),

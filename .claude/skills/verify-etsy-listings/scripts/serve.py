@@ -70,6 +70,7 @@ from tests.support.ai_runs import (
 )
 from tests.support.clients import FakeClients
 from tests.support.marigold import PreparationRuntime
+from tests.support.print_files import FakeUpscaler
 from tests.support.restic import InMemoryRestic
 from tests.support.t3 import DesignAgent, Turn, key_design, turn_busy, turn_finished
 
@@ -194,7 +195,7 @@ def _design_agent(workspace: Workspace) -> DesignAgent:
             return turn_busy()
         time.sleep(AGENT_SECONDS)
         said = AgentVersion(_allowed_model(workspace, run), "Scripted")
-        add_version(workspace, run, key_design(), said)
+        add_version(workspace, run, key_design(), said, FakeUpscaler())
         return turn_finished(
             {"summary": "Scripted design agent: one version saved.", "spend": 0.03}
         )
@@ -205,7 +206,7 @@ def _design_agent(workspace: Workspace) -> DesignAgent:
         for sample in list_samples(workspace, listing):
             for model in ("nano-banana-2.1", "gpt-image-2"):
                 said = AgentVersion(model, "Scripted")
-                add_version(workspace, run, key_design(), said, sample=sample.id)
+                add_version(workspace, run, key_design(), said, FakeUpscaler(), sample=sample.id)
         return turn_finished({"summary": "Scripted design agent: sample proofs.", "spend": 0.08})
 
     def nothing(_run: str) -> Turn:
