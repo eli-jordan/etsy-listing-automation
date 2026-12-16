@@ -7,7 +7,8 @@ import { isCustomOrder, type OrderPage } from "../../api/orders";
 import { HeadMore } from "../../components/ui/HeadMore";
 import { GlassDetail, PANEL } from "../../phone/GlassDetail";
 import { mockupOf, versionFile } from "./versionUrls";
-import { etsyConversationUrl, etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
+import { etsyConversationUrl, etsyOrderUrl } from "./links";
+import { printifyOrderLink } from "./nextPress";
 import { ItemPicture } from "./RegularOrder";
 
 const PHOTO = "size-full object-cover";
@@ -41,13 +42,12 @@ function hero(page: OrderPage): { picture: ReactNode; className: string } {
   return { picture, className: CHECKER };
 }
 
-/** ⋯'s links out of the app: the order and its conversation on Etsy, the order on Printify. */
+/** ⋯'s links out of the app: the order and its conversation on Etsy, the order in Printify's
+ * app. */
 function OrderLinks({ page }: { page: OrderPage }) {
   const { simulator } = useAppConfig();
   const thread = page.conversation_id ?? (simulator ? page.receipt : null);
-  const printify = isCustomOrder(page)
-    ? PRINTIFY_ORDERS_URL
-    : (page.follow_up.printify_approval_url ?? PRINTIFY_ORDERS_URL);
+  const printify = page.printify_url && printifyOrderLink(page.printify_url, page.receipt, true);
   return (
     <>
       <a
@@ -68,9 +68,20 @@ function OrderLinks({ page }: { page: OrderPage }) {
           <ChatCircleIcon aria-hidden="true" /> Open conversation on Etsy
         </a>
       )}
-      <a className="btn-quiet action-link" href={printify} target="_blank" rel="noreferrer">
-        <PackageIcon aria-hidden="true" /> Open order on Printify
-      </a>
+      {printify ? (
+        <a
+          className="btn-quiet action-link"
+          href={printify.href}
+          target={printify.newTab ? "_blank" : undefined}
+          rel="noreferrer"
+        >
+          <PackageIcon aria-hidden="true" /> Open order on Printify
+        </a>
+      ) : (
+        <button type="button" className="btn-quiet action-link" disabled>
+          <PackageIcon aria-hidden="true" /> Not in Printify yet
+        </button>
+      )}
     </>
   );
 }

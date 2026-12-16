@@ -2,8 +2,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
 import { errorMessage } from "../errors";
@@ -14,11 +13,13 @@ import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
 import { NextCell, OrderKind } from "./orders/NextCell";
+import { type OpenOrderMenu, OrderMenu } from "./orders/OrderMenu";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { CompactStageChain, StageChain } from "./orders/StageChain";
-import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
+import { buyerName, isPhotoAnswer, since } from "./orders/orderText";
 import { TwoNames } from "./orders/people";
 import { ItemPicture } from "./orders/RegularOrder";
+import { ShipDates } from "./orders/ShipDates";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
 import { DONE, NAV_COUNT } from "./orders/ui";
 import { useOrderList } from "./orders/useOrderList";
@@ -75,47 +76,21 @@ function Thumb({ row, size }: { row: OrderRow; size: string }) {
   return <span className={`${PHOTO} ${size}`} aria-hidden="true" />;
 }
 
-/** Etsy's date over Printify's estimate; a date at risk stands out, with why on hover. */
-function ShipByCell({ row }: { row: OrderRow }) {
-  if (!row.ship_by) return null;
-  return (
-    <>
-      <span
-        className={row.ship_by_risk ? "font-semibold text-warning-ink" : ""}
-        title={row.ship_by_risk ?? undefined}
-      >
-        {monthDay(row.ship_by)}
-        {row.ship_by_risk && (
-          <WarningIcon
-            className="ml-[4px] align-[-2px]"
-            weight="fill"
-            role="img"
-            aria-label={`At risk: ${row.ship_by_risk}`}
-          />
-        )}
-      </span>
-      {row.printify_ships_at && (
-        <span className="block text-sm text-ink-soft">
-          Printify {monthDay(row.printify_ships_at)}
-        </span>
-      )}
-    </>
-  );
-}
-
 const CELL = "[overflow-wrap:anywhere]";
 const HEAD = "whitespace-nowrap";
 
-function OrderRows({ rows }: { rows: OrderRow[] }) {
+type ShowMenu = (menu: OpenOrderMenu) => void;
+
+function OrderRows({ rows, showMenu }: { rows: OrderRow[]; showMenu: ShowMenu }) {
   const navigate = useNavigate();
   const now = useNow();
   return (
     <table className="listings co-table w-full table-fixed">
       <colgroup>
-        <col style={{ width: "25%" }} />
-        <col style={{ width: "30%" }} />
+        <col style={{ width: "27%" }} />
+        <col style={{ width: "27%" }} />
         <col />
-        <col style={{ width: "104px" }} />
+        <col style={{ width: "156px" }} />
       </colgroup>
       <thead>
         <tr>
@@ -131,6 +106,10 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
             key={row.receipt}
             className="co-row cursor-pointer [&:hover>td]:bg-[color-mix(in_srgb,var(--color-surface)_55%,transparent)]"
             onClick={() => navigate(`/orders/${row.receipt}`)}
+            onContextMenu={(event) => {
+              event.preventDefault();
+              showMenu({ row, x: event.clientX, y: event.clientY });
+            }}
           >
             <td className={CELL}>
               <span className="flex items-center gap-3">
@@ -144,19 +123,19 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                     #{row.receipt}
                   </Link>{" "}
                   <OrderKind custom={row.custom} />
-                  <br />
-                  <span className="text-ink-soft text-sm">
-                    {row.recipient ? (
-                      <TwoNames
-                        recipient={row.recipient}
-                        after={` · ${since(row.ordered_at, now)}`}
-                      />
-                    ) : (
-                      `${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`
-                    )}
-                  </span>
+                  {row.recipient ? (
+                    <span className="my-[4px] block">
+                      <TwoNames recipient={row.recipient} />
+                    </span>
+                  ) : (
+                    <span className="block text-sm text-ink-soft">
+                      {buyerName(row.buyer_first_name)} · {since(row.ordered_at, now)}
+                    </span>
+                  )}
                   <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
-                    {[row.listing, row.variant].filter(Boolean).join(" · ")}
+                    {[row.listing, row.variant, row.recipient && since(row.ordered_at, now)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </span>
               </span>
@@ -170,8 +149,8 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
             <td className={`text-sm ${CELL}`}>
               <NextCell row={row} />
             </td>
-            <td className={`whitespace-nowrap [font-variant-numeric:tabular-nums] ${CELL}`}>
-              <ShipByCell row={row} />
+            <td>
+              <ShipDates row={row} />
             </td>
           </tr>
         ))}
@@ -209,8 +188,16 @@ function cardTint(row: OrderRow): CardTint {
 /** One order on the phone as a card: the stage chain and the status head it, then who, what
  * and what's next. The status, not the current stage's name: that names the step still to
  * come, so "Shipped" would head an order Printify hasn't shipped yet. Swiped, it offers what
- * its Next step can do from the list. */
-function OrderCard({ row, acts }: { row: OrderRow; acts: Omit<ListActs, "open"> }) {
+ * its Next step can do from the list; held, its menu. */
+function OrderCard({
+  row,
+  acts,
+  showMenu,
+}: {
+  row: OrderRow;
+  acts: Omit<ListActs, "open">;
+  showMenu: ShowMenu;
+}) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
   const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
@@ -222,27 +209,14 @@ function OrderCard({ row, acts }: { row: OrderRow; acts: Omit<ListActs, "open"> 
       open={`/orders/${row.receipt}`}
       openLabel={`${who}: ${row.label}`}
       actions={orderActions(row, { ...acts, open })}
+      onHold={(x, y) => showMenu({ row, x, y })}
     >
       <span className="relative flex flex-none self-start">
         <Thumb row={row} size="h-[52px] w-[52px]" />
         <KindBadge custom={row.custom} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-        <span className="flex items-baseline justify-between gap-[8px]">
-          <strong>{who}</strong>
-          {row.ship_by && (
-            <span
-              className={`flex-none text-sm font-semibold [font-variant-numeric:tabular-nums] ${row.ship_by_risk ? "text-warning-ink" : "text-ink-muted"}`}
-            >
-              Ship by {monthDay(row.ship_by)}
-            </span>
-          )}
-        </span>
-        {row.recipient && (
-          <span className="text-md text-ink-soft">
-            <TwoNames recipient={row.recipient} />
-          </span>
-        )}
+        {row.recipient ? <TwoNames recipient={row.recipient} /> : <strong>{who}</strong>}
         <span className="text-md text-ink-soft">
           {[row.listing, row.variant].filter(Boolean).join(" · ")}
         </span>
@@ -251,13 +225,26 @@ function OrderCard({ row, acts }: { row: OrderRow; acts: Omit<ListActs, "open"> 
         >
           {row.next}
         </span>
+        {row.ship_by && (
+          <span className="mt-[6px]">
+            <ShipDates row={row} across />
+          </span>
+        )}
       </span>
     </ListCard>
   );
 }
 
 /** The phone's list (interactions, *Phone*): one swipeable card per order. */
-function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
+function PhoneOrders({
+  rows,
+  label,
+  showMenu,
+}: {
+  rows: OrderRow[];
+  label: string;
+  showMenu: ShowMenu;
+}) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const run: Run = (action) => {
@@ -283,14 +270,22 @@ function PhoneOrders({ rows, label }: { rows: OrderRow[]; label: string }) {
       )}
       <ListCards label={label}>
         {rows.map((row) => (
-          <OrderCard key={row.receipt} row={row} acts={{ run, notify }} />
+          <OrderCard key={row.receipt} row={row} acts={{ run, notify }} showMenu={showMenu} />
         ))}
       </ListCards>
     </>
   );
 }
 
-function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boolean }) {
+function DesktopGroups({
+  rows,
+  searching,
+  showMenu,
+}: {
+  rows: OrderRow[];
+  searching: boolean;
+  showMenu: ShowMenu;
+}) {
   const [allDone, setAllDone] = useState(false);
   return (
     <>
@@ -309,7 +304,7 @@ function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boole
               </span>
               {hint && <span className="ml-1 text-sm text-ink-soft">{hint}</span>}
             </div>
-            <OrderRows rows={folded ? inGroup.slice(0, DONE_SHOWN) : inGroup} />
+            <OrderRows rows={folded ? inGroup.slice(0, DONE_SHOWN) : inGroup} showMenu={showMenu} />
             {folded && (
               <button type="button" className="btn btn-ghost mt-2" onClick={() => setAllDone(true)}>
                 <CaretDownIcon aria-hidden="true" />
@@ -364,6 +359,8 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
   const orders = useMemo(() => list?.orders ?? [], [list]);
   const { groups, query, setQuery, shown, filtering, label } = useOrderFilters(orders);
   const rows = orders.filter(shown);
+  const [menu, setMenu] = useState<OpenOrderMenu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   return (
     <>
@@ -403,11 +400,12 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
             total={orders.length}
           />
           {phone ? (
-            <PhoneOrders rows={rows} label={label} />
+            <PhoneOrders rows={rows} label={label} showMenu={setMenu} />
           ) : (
-            <DesktopGroups rows={rows} searching={filtering} />
+            <DesktopGroups rows={rows} searching={filtering} showMenu={setMenu} />
           )}
           {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
+          {menu && <OrderMenu menu={menu} onClose={closeMenu} />}
         </>
       )}
     </>

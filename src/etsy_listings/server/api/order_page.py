@@ -40,7 +40,7 @@ from etsy_listings.core.orders import (
     ship_by,
     transitions,
 )
-from etsy_listings.core.orders.presentation import Presentation, Tone
+from etsy_listings.core.orders.presentation import Presentation, Tone, printify_order_url
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunJob,
@@ -170,6 +170,15 @@ class OrderRecipient(BaseModel):
             return None
         account = f.buyer_name or (f.buyer_first_name if f.buyer_name_looked_up else None)
         return cls(buyer=account, name=f.recipient_name, gift=bool(f.is_gift))
+
+
+def printify_page(f: ReceiptFields, *, custom: bool) -> str | None:
+    """The order on Printify's website; ``None`` for a custom order not made there yet.
+    Printify takes a regular order from Etsy itself, so one it hasn't numbered opens its order
+    list."""
+    if custom and f.printify_order_id is None:
+        return None
+    return printify_order_url(f.printify_order_label)
 
 
 class OrderShipBy(BaseModel):
@@ -318,6 +327,8 @@ class OrderPage(BaseModel):
     custom: CustomPage | None
     """``None`` for a regular order."""
     follow_up: FollowUpRow
+    printify_url: str | None
+    """The order on Printify's website; ``None`` for a custom order not made there yet."""
     recipient: OrderRecipient | None
     """Set when the order ships to someone other than the buyer."""
     ship_by: OrderShipBy | None
@@ -340,6 +351,7 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         ended=transitions.finished(store.require(receipt)),
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),
+        printify_url=printify_page(found.follow_up, custom=found.order is not None),
         recipient=OrderRecipient.of(found.follow_up),
         ship_by=OrderShipBy.of(shown, now),
     )

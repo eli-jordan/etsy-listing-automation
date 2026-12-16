@@ -26,6 +26,20 @@ function startOfDay(when: Date): number {
   return new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime();
 }
 
+/** How many calendar days `iso` is after `other`; negative when it is before. */
+export function daysAfter(iso: string, other: string): number {
+  return Math.round((startOfDay(new Date(iso)) - startOfDay(new Date(other))) / (24 * HOUR));
+}
+
+/** A day as it is from today: "Today", "Tomorrow", "In 3 days", "Yesterday", "3 days ago". */
+export function relativeDay(iso: string, now: number): string {
+  const days = daysAfter(iso, new Date(now).toISOString());
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return days > 0 ? `In ${days} days` : `${-days} days ago`;
+}
+
 /** "a moment ago", "14 minutes ago", "3 hours ago", "Yesterday", then "29 Nov". */
 export function since(iso: string, now: number): string {
   const elapsed = Math.max(0, now - new Date(iso).getTime());

@@ -41,7 +41,7 @@ and what happened, when the record knows (*Proof 2 sent · 27 Nov*, *USPS · 5 D
 On the list the chain sits in the Status cell under the status tag and the current stage's
 name, and the item moves under the buyer in the Order cell. On a phone each order is a card:
 the chain heads it with the current stage named (a picture only, since the card is one button),
-then the buyer and ship-by date, the item, the Next sentence and the status tag; a badge on the
+then the buyer, the item, the Next sentence, the ship dates and the status tag; a badge on the
 picture says custom or regular. A message due now adds a **Send** button that opens the order,
 where it is copied and opened in Etsy. The order page's chain drops the names and says
 "Step 5 of 8 · Shipped" under it; tapping a stage there opens its card.
@@ -69,9 +69,15 @@ message as drafted when the seller marks it sent.
 
 **Etsy buyer and recipient.** When an order is a gift, or ships to a name that isn't the
 buyer's account name, the list and the order page show both people, as *Etsy buyer* and
-*Recipient*, with a *Gift* tag when Etsy marks the order as one. Searching Orders finds either
-name. "Kat" buying for "Katherine Price" counts as one person. Both full names are deleted with
-the rest of the buyer's data 90 days after delivery.
+*Recipient*, with a *Gift* tag when Etsy marks the order as one. In the list the buyer has
+Etsy's favicon and the recipient Printify's, and a gift's recipient reads *Gift for*. Searching
+Orders finds either name. "Kat" buying for "Katherine Price" counts as one person. Both full
+names are deleted with the rest of the buyer's data 90 days after delivery.
+
+**An order's menu.** Right-clicking an order in the list offers **Open on Etsy** and **Open in
+Printify**, in new tabs. On a phone, holding a finger on the card offers the same two, which open
+the Sell on Etsy and Printify apps the way **Copy & open in Etsy** and **Approve in Printify** do
+(below), as do the links in the order page's ⋯. A custom order Printify doesn't have yet says so instead.
 
 **Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
 `etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
@@ -137,7 +143,10 @@ opens All Messages so the seller can find it.
 ## Ship-by dates
 
 Until an order ships, its page shows Etsy's ship-by date beside the date Printify expects to
-ship it, and the list shows Printify's date under Etsy's.
+ship it. The list shows both too, each by its site's favicon, as days from today
+(*Tomorrow*, *In 2 days*) with the calendar date on hover. When Printify's is the later, it
+turns red with how many days late it is, however far off the ship-by date. When Printify's is the
+sooner, the list says in green how many days early it is, unless the order is at risk.
 
 **The warning.** From 36 hours before the ship-by date, an order needs the seller when Printify
 expects to ship it after that date, gives no date, reports a problem or a cancelled order, or

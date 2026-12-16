@@ -11135,6 +11135,17 @@
             "title": "Phase",
             "type": "string"
           },
+          "printify_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Url"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"
@@ -11206,6 +11217,7 @@
           "asking",
           "custom",
           "follow_up",
+          "printify_url",
           "recipient",
           "ship_by"
         ],
@@ -11390,6 +11402,17 @@
             ],
             "title": "Printify Ships At"
           },
+          "printify_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Url"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"
@@ -11508,6 +11531,7 @@
           "ship_by",
           "ship_by_risk",
           "printify_ships_at",
+          "printify_url",
           "status",
           "label",
           "tone",

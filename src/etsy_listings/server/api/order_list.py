@@ -28,7 +28,7 @@ from etsy_listings.core.orders.ship_by import waits_to_ship
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.order_page import OrderRecipient
+from etsy_listings.server.api.order_page import OrderRecipient, printify_page
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import from_object
 
@@ -70,10 +70,13 @@ class OrderRow(BaseModel):
     variant: str | None
     """Colour and size: "Ivory · L"."""
     ship_by: datetime | None
+    """Etsy's date, for an order still waiting to ship."""
     ship_by_risk: str | None
     """Why the order may miss its ship-by date, once that is near."""
     printify_ships_at: datetime | None
     """When Printify expects to ship an order still waiting to."""
+    printify_url: str | None
+    """The order on Printify's website; None for a custom order not made there yet."""
     answers: dict[str, str] = {}
     """A custom order's answers, for search by pet or name."""
     status: Status | None
@@ -179,8 +182,9 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         buyer_first_name=shared.buyer_first_name,
         recipient=OrderRecipient.of(shared),
         printify_ships_at=_expected(shared),
+        printify_url=printify_page(shared, custom=True),
         variant=f"{order.variant.colour} · {order.variant.size}",
-        ship_by=shared.due_to_ship,
+        ship_by=shared.due_to_ship if waits_to_ship(shared) else None,
         answers=order.answers,
         status=order.status,
         photo=_row_photo(workspace, order),
@@ -202,6 +206,7 @@ def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
         buyer_first_name=f.buyer_first_name,
         recipient=OrderRecipient.of(f),
         printify_ships_at=_expected(f),
+        printify_url=printify_page(f, custom=False),
         variant=first.variant if first else None,
         ship_by=f.due_to_ship if waits_to_ship(f) else None,
         status=None,

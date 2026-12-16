@@ -8684,6 +8684,8 @@ export interface components {
        * @enum {string}
        */
       phase: "custom" | "follow_ups";
+      /** Printify Url */
+      printify_url: string | null;
       /** Receipt */
       receipt: number;
       recipient: components["schemas"]["OrderRecipient"] | null;
@@ -8774,6 +8776,8 @@ export interface components {
       photo: string | null;
       /** Printify Ships At */
       printify_ships_at: string | null;
+      /** Printify Url */
+      printify_url: string | null;
       /** Receipt */
       receipt: number;
       recipient: components["schemas"]["OrderRecipient"] | null;

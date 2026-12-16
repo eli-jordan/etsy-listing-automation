@@ -1,4 +1,5 @@
 import { GiftIcon } from "@phosphor-icons/react/dist/csr/Gift";
+import { BrandIcon } from "./BrandIcon";
 import { buyerName, UNKNOWN, type Recipient } from "./orderText";
 
 export function GiftTag({ recipient }: { recipient: Recipient }) {
@@ -11,20 +12,29 @@ export function GiftTag({ recipient }: { recipient: Recipient }) {
   );
 }
 
-/** The two names on a row of the list, the buyer first. */
-export function TwoNames({ recipient, after }: { recipient: Recipient; after?: string }) {
+const PERSON = "flex items-start gap-[6px] [&>img]:mt-[1px]";
+
+/** The two names on a row of the list, the buyer first: Etsy's favicon for who bought it there,
+ * Printify's for who it ships to. */
+export function TwoNames({ recipient }: { recipient: Recipient }) {
   if (!recipient) return null;
   return (
-    <>
-      <span className="block">
-        <span className="text-ink-faint">Etsy buyer</span> {recipient.buyer ?? UNKNOWN}
-        {after}
+    <span className="flex flex-col gap-[3px] text-sm leading-[1.35]">
+      <span className={PERSON}>
+        <BrandIcon brand="etsy" />
+        <span>
+          <span className="text-ink-muted">Etsy buyer</span>{" "}
+          <b className="font-semibold text-text">{recipient.buyer ?? UNKNOWN}</b>
+        </span>
       </span>
-      <span className="block">
-        <span className="text-ink-faint">Recipient</span> {recipient.name}{" "}
-        <GiftTag recipient={recipient} />
+      <span className={PERSON}>
+        <BrandIcon brand="printify" />
+        <span>
+          <span className="text-ink-muted">{recipient.gift ? "Gift for" : "Recipient"}</span>{" "}
+          <b className="font-semibold text-text">{recipient.name}</b>
+        </span>
       </span>
-    </>
+    </span>
   );
 }
 
