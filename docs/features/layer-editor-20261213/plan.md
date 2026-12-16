@@ -756,6 +756,14 @@ Decisions:
   edited there (interactions.md, *Canvas*).
 - **The renderer's bundle changed,** so every image with layers renders once more after this merges.
 
+### PR 23 — The seller's own stickers
+
+The Sticker tool and every picture picker list the seller's own stickers, with an upload that takes SVG
+or PNG (technical design, *Stickers*). A new sticker takes its picture's shape, not a square.
+
+Decision: **the browser turns an SVG into a PNG** instead of the server refusing the SVGs the two
+engines draw differently. A list of refusals would only cover the differences found so far.
+
 ## Shared gates
 
 | Gate | Exit condition |

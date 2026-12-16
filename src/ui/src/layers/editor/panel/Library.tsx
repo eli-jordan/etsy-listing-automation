@@ -79,9 +79,9 @@ export function Library({ tool, ...props }: LibraryProps & { tool: Tool }) {
   const create = () => newLayersOn({ size, visible: visible.current, component });
   const addPicture = async (src: string) => {
     try {
-      if (tool === "sticker") return editor.add([create().sticker(src)]);
       const picture = await load(src);
-      editor.add([create().image(src, picture)]);
+      const on = create();
+      editor.add([tool === "sticker" ? on.sticker(src, picture) : on.image(src, picture)]);
     } catch {
       setError("Couldn't load that picture. Choose another or try again.");
     }

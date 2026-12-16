@@ -129,8 +129,10 @@ close; closed sections are remembered in the browser. Panel headers have a title
 - **Hidden layers** are greyed in the list and not drawn on the canvas, in thumbnails or in renders.
 - **Image values** (`06`) are one row (thumbnail, name, chevron). It opens a flyout fixed to the window,
   below the row when it fits, otherwise above, with groups This listing (sample photos, proofs, the
-  design), Common media (with Upload) and Stickers. Each choice shows its whole picture, uncropped.
-  Picking closes it. Upload offers PNG and JPEG files, the pictures the server takes.
+  design), Common media (with Upload), My stickers (with Upload SVG or PNG) and Stickers. Each choice shows its whole picture, uncropped,
+  and one too light to see on its tile gets a dark tile.
+  Picking closes it. Common media's Upload offers PNG and JPEG files, the pictures the server takes.
+  The Sticker tool's library has the same two sticker groups, and adds an upload to the image.
 - **Font values** use the font picker: a searchable list of Google fonts, each in its own face,
   featured first. The list is fixed to the window (below the button when it fits, else above) so the
   panel can't clip it, and it closes if the panel scrolls.

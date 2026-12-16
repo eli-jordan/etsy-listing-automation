@@ -4,6 +4,7 @@ import type { MediaFileSummary } from "../types";
 
 /** One Google Fonts family: family, category, popularity rank (1 is the most used), weights. */
 export type FontFamily = components["schemas"]["FontFamily"];
+export type Sticker = components["schemas"]["StickerBody"];
 export type { NameTaken };
 
 /** The TTF the renderer draws `family` with, for a `FontFace`: the browser and Node load the same
@@ -33,16 +34,40 @@ export function layerPictureUrl(
   return `/api/layer-picture?${query.toString()}`;
 }
 
+interface UploadOptions {
+  overwrite?: boolean;
+}
+
+function formOf(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  return form;
+}
+
 /** Adds `file` to the shared `common-media/`. A name holding another file is refused with a
  * `409` whose `nameTakenOf` says a free name and the listings using it, unless `overwrite`. */
 export function uploadCommonMedia(
   file: File,
-  { overwrite = false }: { overwrite?: boolean } = {},
+  { overwrite = false }: UploadOptions = {},
 ): Promise<MediaFileSummary> {
-  const form = new FormData();
-  form.append("file", file);
   return dataOf(
-    client.POST("/api/common-media", { params: { query: { overwrite } }, body: formBody(form) }),
+    client.POST("/api/common-media", {
+      params: { query: { overwrite } },
+      body: formBody(formOf(file)),
+    }),
+  );
+}
+
+/** Adds a PNG to the seller's own stickers; a taken name is refused as for common media. */
+export function uploadSticker(
+  file: File,
+  { overwrite = false }: UploadOptions = {},
+): Promise<Sticker> {
+  return dataOf(
+    client.POST("/api/stickers", {
+      params: { query: { overwrite } },
+      body: formBody(formOf(file)),
+    }),
   );
 }
 

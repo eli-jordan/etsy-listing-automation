@@ -587,6 +587,14 @@ class Workspace:
     def common_media_files(self) -> list[Path]:
         return self._media_files_in(self.common_media_dir())
 
+    stickers_dir = _at(layout.STICKERS_DIR)
+
+    def sticker_file(self, name: str) -> Path:
+        return self.stickers_dir() / _segment(name)
+
+    def sticker_files(self) -> list[Path]:
+        return sorted(p for p in _listed(self.stickers_dir(), "*.png") if p.is_file())
+
     def listing_media_file(self, listing: str, path: str) -> Path:
         return self._media_file_in(self.listing_dir(listing), path)
 

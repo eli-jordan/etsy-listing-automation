@@ -13,21 +13,25 @@ function picture(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** An SVG is drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
-export async function loadPicture(url: string): Promise<HTMLImageElement> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`Could not load ${url}`);
-  const type = answer.headers.get("Content-Type") ?? "";
-  const address = URL.createObjectURL(
-    type.startsWith("image/svg+xml")
-      ? new Blob([sizedSvg(await answer.text())], { type })
-      : await answer.blob(),
-  );
+export async function pictureOf(file: Blob): Promise<HTMLImageElement> {
+  const address = URL.createObjectURL(file);
   try {
     return await picture(address);
   } finally {
     URL.revokeObjectURL(address);
   }
+}
+
+/** An SVG is drawn at the size the Node renderer rasterises it at (P5, `sizedSvg`). */
+export async function loadPicture(url: string): Promise<HTMLImageElement> {
+  const answer = await fetch(url);
+  if (!answer.ok) throw new Error(`Could not load ${url}`);
+  const type = answer.headers.get("Content-Type") ?? "";
+  return pictureOf(
+    type.startsWith("image/svg+xml")
+      ? new Blob([sizedSvg(await answer.text())], { type })
+      : await answer.blob(),
+  );
 }
 
 /** Loads the picture values of an image of `listing`, and the scene by its address (no picture

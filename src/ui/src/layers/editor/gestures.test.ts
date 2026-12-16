@@ -251,9 +251,15 @@ describe("placing a new layer", () => {
     ],
     [
       "a sticker",
-      (on) => on.sticker("sticker:heart"),
+      (on) => on.sticker("sticker:heart", { width: 1024, height: 1024 }),
       { src: "sticker:heart", x: 1250, y: 550, width: 360, height: 360 },
       { src: "sticker:heart", x: 200, y: 100, width: 80, height: 80 },
+    ],
+    [
+      "a wide sticker",
+      (on) => on.sticker("stickers/arrow.png", WIDE),
+      { src: "stickers/arrow.png", x: 1250, y: 550, width: 360, height: 180 },
+      { src: "stickers/arrow.png", x: 200, y: 100, width: 80, height: 40 },
     ],
     [
       "a clicked shape",
@@ -292,7 +298,10 @@ describe("placing a new layer", () => {
 
   it("keeps a layer's size on a component's canvas as big as a picture's", () => {
     const large = newLayersOn({ ...PART, size: { width: 1200, height: 900 } });
-    expect(large.sticker("sticker:heart")).toMatchObject({ width: 360, height: 360 });
+    expect(large.sticker("sticker:heart", { width: 9, height: 9 })).toMatchObject({
+      width: 360,
+      height: 360,
+    });
   });
 
   it.each<[string, [number, number], number]>([

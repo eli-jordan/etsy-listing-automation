@@ -5,6 +5,9 @@ import { ApiError, client } from "../../../api/client";
 import { fakeApi, ok } from "../../../test/api";
 import { ImageSelect } from "./ImageSelect";
 import { Pictures } from "./pictures";
+import { asPng } from "../svgPng";
+
+vi.mock("../svgPng", () => ({ asPng: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 function open(onChange = vi.fn()) {
@@ -17,7 +20,10 @@ function open(onChange = vi.fn()) {
         kind: "image",
       },
     ])
-    .on("GET", "/api/stickers", () => [{ src: "sticker:fluent/crown", label: "crown" }]);
+    .on("GET", "/api/stickers", () => [
+      { src: "stickers/loop arrow.png", label: "loop arrow", uploaded: true },
+      { src: "sticker:fluent/crown", label: "crown", uploaded: false },
+    ]);
   const view = render(
     <Pictures
       value={{
@@ -125,6 +131,32 @@ it("offers to upload only the pictures the server takes", async () => {
     new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }),
   );
   expect(post).not.toHaveBeenCalled();
+});
+
+it("uploads an SVG to the seller's own stickers as a PNG and picks it", async () => {
+  const user = userEvent.setup();
+  const { onChange } = open();
+  const post = vi
+    .spyOn(client, "POST")
+    .mockResolvedValue(ok({ src: "stickers/star.png", label: "star", uploaded: true }));
+  await user.click(screen.getByRole("button", { name: "Picture: Listing design" }));
+  const mine = (await screen.findByRole("heading", { name: "My stickers" })).closest("section");
+  await within(mine as HTMLElement).findByRole("button", { name: "loop arrow" });
+  expect(within(mine as HTMLElement).queryByRole("button", { name: "Crown" })).toBeNull();
+
+  const png = new File(["png"], "star.png", { type: "image/png" });
+  vi.mocked(asPng).mockRejectedValueOnce(new Error("star.svg is not a readable SVG"));
+  vi.mocked(asPng).mockResolvedValueOnce(png);
+  const svg = new File(["<svg/>"], "star.svg", { type: "image/svg+xml" });
+  await user.upload(screen.getByLabelText("Upload sticker"), svg);
+  expect(await screen.findByText("star.svg is not a readable SVG")).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
+  await user.upload(screen.getByLabelText("Upload sticker"), svg);
+
+  expect(onChange).toHaveBeenCalledWith("stickers/star.png");
+  const [path, request] = post.mock.calls[0] as unknown as [string, { body: FormData }];
+  expect(path).toBe("/api/stickers");
+  expect(request.body.get("file")).toBe(png);
 });
 
 it("names a chosen sticker as the picker and the layers list do", () => {

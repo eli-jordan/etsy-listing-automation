@@ -249,8 +249,17 @@ registered from the given files by family name before drawing; pictures load fro
 
 `core/layers/stickers/fluent/*.svg` + `LICENSE.txt` (Fluent Emoji, MIT, the prototype's
 `public/stickers/fluent/` set), package data. `sticker:fluent/<name>` resolves there, through
-`picture_file` like any picture value; `GET /api/stickers` lists them; the README's third-party section
-credits them.
+`picture_file` like any picture value; the README's third-party section credits them.
+
+The seller's own are PNG files in the workspace's `stickers/`, and their values are ordinary workspace
+paths (`stickers/arrow.png`). They stay out of `common-media/`, whose files every gallery offers to send
+to Etsy. `GET /api/stickers` lists both kinds, the seller's own first and marked `uploaded`.
+
+**An uploaded SVG is saved as a PNG.** The browser draws it, 2048 px on its longest side, before
+sending it (`layers/editor/svgPng.ts`). The Node renderer can't be trusted with SVGs the app didn't
+choose: it ignores a `stroke-width` set in a stylesheet, as Illustrator exports one, and blend modes, so
+an arrow drawn well in the editor would reach Etsy as a hairline. A PNG is the same pixels in both. The
+cost is that the SVG itself isn't kept.
 
 ## Render stage
 
@@ -319,6 +328,7 @@ issue. An image's structural problems are reported before its references are loo
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |
 | `POST /api/common-media` | upload; `overwrite` flag; a taken name → 409 `{name, suggestion, used_by}` (gallery-overlays design, *Uploads to common-media*) |
 | `GET /api/fonts/catalogue`, `GET /api/fonts/file`, `GET /api/stickers` | above |
+| `POST /api/stickers` | upload a PNG to the seller's own stickers; a taken name as for `common-media` |
 | `GET /api/listings/{name}/scene-preview` | gains optional `entry` (the entry id): previews that entry's scene with its sample, and with layers composited when `layers=1`; layers that can't be drawn (any problem of that image's under *Validation*, or a renderer failure) → 422 with no ETag, never the bare scene. Either size of a layered picture has an ETag, known without drawing it, and the drawn picture is kept in the scene cache |
 | `GET /api/listings/{name}` | answers `picture_versions`: per gallery mockup, a token for its bare scene and one for its layered picture, for the picture's address |
 | `PATCH /api/listings/{name}?media_version=` | a `media` change made against an older gallery → 412, nothing written; `GET` answers the gallery's `media_version` |

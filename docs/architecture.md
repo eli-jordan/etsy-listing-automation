@@ -2458,7 +2458,8 @@ the layers failed.
 Font and image pickers and the + Add menus use the app's modal focus stack within the wide dialog. Their flyouts
 are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
 canvas share pending font loads and registration, with per-consumer redraws; failed loads
-retry on a later consumer. Image choices combine the layer context's pictures, common media and the
+retry on a later consumer. Image choices combine the layer context's pictures, common media, the
+seller's own stickers (`stickers/`, where an uploaded SVG is saved as the PNG the browser drew) and the
 bundled sticker catalogue. Uploads surface the server's collision suggestion and affected
 listings/components before replacement. Successful uploads advance a browser-only asset
 version so unchanged references reload their pixels in the picker and canvas;

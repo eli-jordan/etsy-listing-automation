@@ -273,7 +273,9 @@ it.each([
     .on("GET", "/api/common-media", () => [
       { name: "card.png", ref: "common-media/card.png", kind: "image" },
     ])
-    .on("GET", "/api/stickers", () => [{ src: "sticker:fluent/crown", label: "crown" }]);
+    .on("GET", "/api/stickers", () => [
+      { src: "sticker:fluent/crown", label: "crown", uploaded: false },
+    ]);
   const user = userEvent.setup();
   const { editor } = open([]);
   act(() => editor.setTool(tool));

@@ -4,6 +4,7 @@ import { envFor, evaluate, parse } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { refLabel } from "../layerList";
 import { RefIcon } from "./KindIcon";
+import { markPale } from "./pale";
 import { Pictures, useThumbnailUrl } from "./pictures";
 import { ReferenceIssues } from "./ReferenceValue";
 import type { ReferenceScope } from "./RefInput";
@@ -41,6 +42,7 @@ export function BoundValue({
           className="editor-image-thumb"
           src={thumbnailUrl(String(shown.value))}
           alt={`${label} on this image`}
+          onLoad={markPale}
         />
       ) : (
         <span className="hint">

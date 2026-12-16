@@ -18,6 +18,7 @@ from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory
 from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
+from etsy_listings.core.application.common_media import SharedNameTakenError
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -61,7 +62,7 @@ from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
-from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, StagingRefusal
+from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -248,6 +249,7 @@ def register_refusals(app: FastAPI) -> None:
     for category, status in REFUSAL_STATUS.items():
         app.add_exception_handler(category, _refusal_handler(status))
     app.add_exception_handler(StagingRefusedError, _staging_refusal)
+    app.add_exception_handler(SharedNameTakenError, _name_taken)
 
 
 def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Response]]:
@@ -262,6 +264,18 @@ async def _staging_refusal(_request: Request, exc: Exception) -> Response:
     assert isinstance(exc, StagingRefusedError)
     refusal = StagingRefusal(detail=exc.message, remedy=exc.remedy)
     return JSONResponse(status_code=422, content=refusal.model_dump())
+
+
+async def _name_taken(_request: Request, exc: Exception) -> Response:
+    assert isinstance(exc, SharedNameTakenError)
+    refusal = NameTaken(
+        detail=str(exc),
+        name=exc.name,
+        suggestion=exc.suggestion,
+        used_by=exc.used_by,
+        components=exc.components,
+    )
+    return JSONResponse(status_code=409, content=refusal.model_dump())
 
 
 _ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}

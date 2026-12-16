@@ -91,4 +91,5 @@ def test_the_sticker_list_names_each_bundled_sticker_with_its_ref(client: TestCl
     assert response.status_code == 200
     stickers = response.json()
     assert len(stickers) == 34
-    assert {"src": "sticker:fluent/red_heart", "label": "red heart"} in stickers
+    heart = {"src": "sticker:fluent/red_heart", "label": "red heart", "uploaded": False}
+    assert heart in stickers

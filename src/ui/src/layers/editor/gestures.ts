@@ -151,7 +151,7 @@ export function newLayersOn({ size, visible, component }: Surface) {
       ),
     styledText: (style: Record<string, Value>): Element => fitted(newText(style, within(visible))),
     image: (src: string, natural: Size): Element => fitted(newImage(src, within(visible), natural)),
-    sticker: (src: string): Element => fitted(newArt(src, within(visible))),
+    sticker: (src: string, natural: Size): Element => fitted(newArt(src, within(visible), natural)),
     /** Fills the box drawn for it, or takes its usual size where the pointer was pressed. */
     shape: (shape: string, pressed: Point, drawn: Box | null): Element => {
       if (!drawn || drawn.width <= 4) return fitted(newShape(shape, pressed));

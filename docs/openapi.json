@@ -2666,6 +2666,20 @@
         "title": "Body_upload_listing_design_api_listing_designs_post",
         "type": "object"
       },
+      "Body_upload_sticker_api_stickers_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_sticker_api_stickers_post",
+        "type": "object"
+      },
       "Body_upload_style_reference_api_listings__name__style_reference_put": {
         "properties": {
           "file": {
@@ -3237,46 +3251,6 @@
           "title"
         ],
         "title": "CommonCopySummary",
-        "type": "object"
-      },
-      "CommonMediaTaken": {
-        "description": "A ``409`` from an upload whose name ``common-media/`` already holds another file.",
-        "properties": {
-          "components": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Components",
-            "type": "array"
-          },
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "suggestion": {
-            "title": "Suggestion",
-            "type": "string"
-          },
-          "used_by": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Used By",
-            "type": "array"
-          }
-        },
-        "required": [
-          "detail",
-          "name",
-          "suggestion",
-          "used_by",
-          "components"
-        ],
-        "title": "CommonMediaTaken",
         "type": "object"
       },
       "ComponentBody": {
@@ -10409,6 +10383,46 @@
         "title": "MultipleTemplate",
         "type": "object"
       },
+      "NameTaken": {
+        "description": "A ``409`` from uploading a shared picture whose name already holds another file.",
+        "properties": {
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "name",
+          "suggestion",
+          "used_by",
+          "components"
+        ],
+        "title": "NameTaken",
+        "type": "object"
+      },
       "NeedsYouOrder": {
         "description": "An order waiting on the seller, for the extension popup's *Waiting on you* list.",
         "properties": {
@@ -17074,14 +17088,20 @@
             "type": "string"
           },
           "src": {
-            "description": "What a layer stores, e.g. ``sticker:fluent/red_heart``.",
+            "description": "What a layer stores: ``sticker:fluent/red_heart``, or ``stickers/arrow.png``.",
             "title": "Src",
             "type": "string"
+          },
+          "uploaded": {
+            "description": "The seller's own, not one bundled with the app.",
+            "title": "Uploaded",
+            "type": "boolean"
           }
         },
         "required": [
           "src",
-          "label"
+          "label",
+          "uploaded"
         ],
         "title": "StickerBody",
         "type": "object"
@@ -20183,7 +20203,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CommonMediaTaken"
+                  "$ref": "#/components/schemas/NameTaken"
                 }
               }
             },
@@ -28611,7 +28631,7 @@
     },
     "/api/stickers": {
       "get": {
-        "description": "Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid.",
+        "description": "The seller's own stickers, then every bundled one (Fluent Emoji, MIT).",
         "operationId": "list_stickers_api_stickers_get",
         "responses": {
           "200": {
@@ -28630,6 +28650,78 @@
           }
         },
         "summary": "List Stickers",
+        "tags": [
+          "layer-assets"
+        ]
+      },
+      "post": {
+        "description": "Adds a PNG to the seller's own stickers. A taken name is a ``409`` naming a free one and\nthe listings using it, unless ``overwrite`` replaces it.",
+        "operationId": "upload_sticker_api_stickers_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overwrite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overwrite",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_sticker_api_stickers_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StickerBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a name the workspace takes"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameTaken"
+                }
+              }
+            },
+            "description": "The name holds another file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a PNG"
+          }
+        },
+        "summary": "Upload Sticker",
         "tags": [
           "layer-assets"
         ]

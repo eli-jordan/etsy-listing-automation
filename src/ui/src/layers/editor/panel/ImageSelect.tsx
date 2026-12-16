@@ -6,6 +6,7 @@ import { EmptyState, LoadingLine } from "../../../components/ui/EmptyState";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { useData } from "../../../shell/query";
 import { UploadPicture } from "./UploadPicture";
+import { markPale } from "./pale";
 import { Picker } from "./Picker";
 import { usePicker } from "./usePicker";
 import { Pictures, useThumbnailUrl } from "./pictures";
@@ -63,7 +64,9 @@ export function ImageSelect({ label, value, onChange }: ValueProps) {
         aria-expanded={position !== null}
         onClick={toggle}
       >
-        {src && <img src={thumbnailUrl(src)} alt="" className="editor-image-thumb" />}
+        {src && (
+          <img src={thumbnailUrl(src)} alt="" className="editor-image-thumb" onLoad={markPale} />
+        )}
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <CaretDownIcon aria-hidden="true" />
       </button>
@@ -100,8 +103,10 @@ export function ImageChoices({
   const stickers = useData({
     queryKey: ["stickers"],
     queryFn: () => dataOf(client.GET("/api/stickers")),
-    staleTime: Infinity,
   });
+  const [mine, bundled] = [true, false].map((uploaded) =>
+    (stickers.data ?? []).filter((sticker) => sticker.uploaded === uploaded),
+  );
   return (
     <div className="editor-picture-groups">
       {!stickersOnly && (
@@ -129,8 +134,18 @@ export function ImageChoices({
       {stickers.isPending && <LoadingLine>Loading stickers…</LoadingLine>}
       {stickers.error && <ErrorText>{stickers.error.message}</ErrorText>}
       <PictureGroup
+        title="My stickers"
+        choices={mine ?? []}
+        empty="Upload an SVG or PNG to use it on any image."
+        stickers
+        value={value}
+        onPick={onPick}
+      />
+      <UploadPicture to="stickers" onPick={onPick} />
+      <PictureGroup
         title="Stickers"
-        choices={(stickers.data ?? []).map(({ src }) => ({ src, label: stickerName(src) }))}
+        choices={(bundled ?? []).map(({ src }) => ({ src, label: stickerName(src) }))}
+        stickers
         value={value}
         onPick={onPick}
       />
@@ -141,11 +156,15 @@ export function ImageChoices({
 function PictureGroup({
   title,
   choices,
+  empty = "No pictures yet.",
+  stickers = false,
   value,
   onPick,
 }: {
   title: string;
   choices: Picture[];
+  empty?: string;
+  stickers?: boolean;
   value: string;
   onPick: (src: string) => void;
 }) {
@@ -153,7 +172,7 @@ function PictureGroup({
   return (
     <section>
       <h3 className="editor-picture-heading">{title}</h3>
-      <div className={`editor-picture-grid${title === "Stickers" ? " editor-stickers" : ""}`}>
+      <div className={`editor-picture-grid${stickers ? " editor-stickers" : ""}`}>
         {choices.map((p) => (
           <button
             key={`${p.src}/${p.label}`}
@@ -169,11 +188,12 @@ function PictureGroup({
               alt=""
               className="size-full object-contain"
               loading="lazy"
+              onLoad={markPale}
             />
           </button>
         ))}
       </div>
-      {choices.length === 0 && <EmptyState>No pictures yet.</EmptyState>}
+      {choices.length === 0 && <EmptyState>{empty}</EmptyState>}
     </section>
   );
 }

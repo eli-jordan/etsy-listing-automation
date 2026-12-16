@@ -40,6 +40,9 @@ ships -- mixing them into ``designs/`` would put non-products in the one
 directory that is meant to hold only products."""
 MOCKUP_TEMPLATES_DIR = "mockup-templates"
 COMMON_MEDIA_DIR = "common-media"
+STICKERS_DIR = "stickers"
+"""The seller's own stickers, PNG files any image's layers can use. Apart from
+:data:`COMMON_MEDIA_DIR`, whose files a listing's gallery offers to send to Etsy."""
 COMMON_COPY_DIR = "common-copy"
 """Reusable `description` bodies, one Markdown file per shared paragraph.
 Sibling to `COMMON_MEDIA_DIR` -- both hold

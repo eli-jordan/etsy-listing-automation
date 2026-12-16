@@ -597,6 +597,74 @@ def test_image_flyout_upload_names_collisions_and_affected_uses(page, workspace_
     _replace_common_picture(page, panel, upload, common)
 
 
+_SVG = 'xmlns="http://www.w3.org/2000/svg"'
+_BAR = "M10 50H290"
+_STYLED = "<style>.a{fill:none;stroke:#f0f;stroke-width:60}</style>"
+
+
+@pytest.mark.parametrize(
+    "svg",
+    [
+        f'<svg {_SVG} viewBox="0 0 300 100">{_STYLED}<path class="a" d="{_BAR}"/></svg>',
+        f'<svg {_SVG} width="300" height="100">{_STYLED}<path class="a" d="{_BAR}"/></svg>',
+        '<!DOCTYPE svg [<!ENTITY ns "http://www.w3.org/2000/svg">]><svg xmlns="&ns;" width="75mm"'
+        f' height="25mm" viewBox="0 0 300 100">{_STYLED}<path class="a" d="{_BAR}"/></svg>',
+    ],
+    ids=["viewbox", "size-only", "illustrator"],
+)
+def test_an_uploaded_svg_becomes_a_sticker_drawn_as_the_browser_shows_it(
+    page, workspace_root: Path, svg: str
+) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Sticker (S)").click()
+    upload = dialog.get_by_label("Upload sticker")
+    broken = {"name": "bar.svg", "mimeType": "image/svg+xml", "buffer": svg[:-9].encode()}
+    upload.set_input_files(broken)
+    dialog.get_by_text("bar.svg is not a readable SVG").wait_for()
+
+    upload.set_input_files({**broken, "buffer": svg.encode()})
+
+    def added() -> dict[str, Any]:
+        return saved_layers(workspace_root)[-1]
+
+    eventually(page, lambda: added().get("src") == "stickers/bar.png", "the sticker's layer")
+    assert (added()["type"], added()["width"], added()["height"]) == ("art", 360, 120)
+    with Image.open(workspace_root / "stickers" / "bar.png") as saved:
+        assert saved.size == (2048, 683)
+        assert saved.getpixel((1024, 341 - 190)) == (255, 0, 255, 255)
+        assert saved.getpixel((1024, 5)) == (0, 0, 0, 0)
+    canvas = dialog.locator(".layer-canvas canvas")
+    eventually(page, lambda: canvas.evaluate_all(_SHOWS_MAGENTA), "the sticker on the canvas")
+
+
+def test_a_sticker_too_light_for_its_tile_gets_a_dark_one(page, workspace_root: Path) -> None:
+    (workspace_root / "stickers").mkdir()
+    for name, colour in {"white": (255, 255, 255, 255), "red": (200, 20, 20, 255)}.items():
+        sticker = Image.new("RGBA", (200, 100))
+        sticker.paste(colour, (20, 40, 180, 60))
+        sticker.save(workspace_root / "stickers" / f"{name}.png")
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    dialog.get_by_role("button", name="Sticker (S)").click()
+
+    def background(name: str) -> str:
+        picture = dialog.get_by_role("button", name=name, exact=True).locator("img")
+        return picture.evaluate("image => getComputedStyle(image).backgroundColor")
+
+    eventually(page, lambda: background("white") == "rgb(93, 90, 84)", "the white one's dark tile")
+    eventually(
+        page,
+        lambda: (
+            dialog.get_by_role("button", name="red", exact=True)
+            .locator("img")
+            .evaluate("image => image.complete && image.naturalWidth > 0")
+        ),
+        "the red one's picture",
+    )
+    assert background("red") == "rgba(0, 0, 0, 0)"
+
+
 _SHOWS_MAGENTA = """canvases => canvases.some(canvas => {
   const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < data.length; i += 4)

@@ -13,7 +13,7 @@ interface Extras {
   remedy?: string | null;
   /** On a backup repository Create refused, the destination holding its copy: connect it. */
   connectFrom?: string | null;
-  /** On a common-media upload whose name holds another file, a free name and who uses it. */
+  /** On a shared picture's upload whose name holds another file, a free name and who uses it. */
   nameTaken?: NameTaken | null;
 }
 

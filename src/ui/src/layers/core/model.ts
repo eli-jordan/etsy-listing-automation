@@ -148,20 +148,21 @@ function element(type: ElementType, at: Point, values: Record<string, Value>): E
 }
 export const newText = (style: Record<string, Value>, at: Point) =>
   element("text", at, { text: "Text", ...style });
-export function newImage(
-  src: string,
-  at: Point,
-  natural?: { width: number; height: number },
-): Element {
-  const ratio = natural ? natural.width / natural.height : 1;
-  return element("image", at, {
-    src,
-    width: ratio >= 1 ? 700 : 700 * ratio,
-    height: ratio >= 1 ? 700 / ratio : 700,
-  });
+interface Natural {
+  width: number;
+  height: number;
 }
-export const newArt = (src: string, at: Point) =>
-  element("art", at, { src, width: 360, height: 360 });
+function boxOf(longest: number, natural: Natural = { width: 1, height: 1 }) {
+  const ratio = natural.width / natural.height;
+  return {
+    width: Math.round(longest * Math.min(1, ratio)),
+    height: Math.round(longest / Math.max(1, ratio)),
+  };
+}
+export const newImage = (src: string, at: Point, natural?: Natural) =>
+  element("image", at, { src, ...boxOf(700, natural) });
+export const newArt = (src: string, at: Point, natural?: Natural) =>
+  element("art", at, { src, ...boxOf(360, natural) });
 export function newShape(
   shape: string,
   at: Point,

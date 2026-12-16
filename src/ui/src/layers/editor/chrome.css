@@ -694,6 +694,10 @@
   padding: 4px;
 }
 
+img[data-pale] {
+  background: #5d5a54;
+}
+
 .layer-editor-chrome .editor-font-current {
   justify-content: space-between;
   height: 32px;

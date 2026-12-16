@@ -66,6 +66,7 @@ sign them in.
 | `listings/` | Saved listings and per-listing deployment lockfiles |
 | `listing-templates/` | Reusable listing configurations, created when saved |
 | `common-media/`, `common-copy/` | Shared gallery assets and description bodies |
+| `stickers/` | Your own stickers for the image editor, as PNG files; uploading one there creates it |
 | `test-designs/` | Calibration artwork |
 | `prompts/` | Editable SEO, brief and market-query instructions |
 | `.cache/` | Render, research, proposal and batch data created on demand |

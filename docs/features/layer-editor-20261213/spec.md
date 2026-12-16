@@ -63,7 +63,8 @@ Everything below is in the prototype and is in scope for v1.
   - *Text:* content with inline references, Google font, weight, size, colour, alignment, curve
     (arc), letter spacing, line height, outline and outline colour, wrap width.
   - *Image:* a picture with Fill or Whole fit, focus point and corner radius.
-  - *Sticker:* emoji art from a bundled set (Fluent Emoji, MIT).
+  - *Sticker:* the seller's own, uploaded as SVG or PNG, or emoji art from a bundled set (Fluent
+    Emoji, MIT).
   - *Shape:* rectangle (corner radius), ellipse, line, triangle, star; fill, stroke, stroke width.
   - Every element: position, rotation, scale, opacity, shadow, visible.
 - **Component copies:** add from the library (L), edit each variable's value (a literal, or a
@@ -154,7 +155,7 @@ technical-design.md, *File formats*.
 | An image's layers | Their own file in the listing folder, `listings/<name>/layers/<entry id>.yaml`, named after the gallery entry's id and referenced from the entry by `layers: ./layers/<entry id>.yaml`. One file per image; two entries may not share a file (v1). |
 | Listing fields | In `listing.yaml`, under `fields:`. |
 | Uploaded pictures | The shop-wide `common-media/`, like every other upload in the app. A taken name asks before overwriting. |
-| Stickers | Bundled with the app, referenced as `sticker:fluent/<name>`. |
+| Stickers | The seller's own are PNGs in the shop-wide `stickers/`, referenced as `stickers/<name>.png`; a taken name asks before overwriting. The bundled set ships with the app, referenced as `sticker:fluent/<name>`. |
 | Fonts | Downloaded from Google Fonts on first use into the app's font cache, and re-downloaded when missing. A font file whose bytes change re-renders the images that use it. |
 | UI state | Open/closed panel sections, the last preview image and the full-screen toggle stay in the browser. |
 

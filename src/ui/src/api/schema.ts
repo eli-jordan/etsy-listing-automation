@@ -3291,11 +3291,16 @@ export interface paths {
     };
     /**
      * List Stickers
-     * @description Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid.
+     * @description The seller's own stickers, then every bundled one (Fluent Emoji, MIT).
      */
     get: operations["list_stickers_api_stickers_get"];
     put?: never;
-    post?: never;
+    /**
+     * Upload Sticker
+     * @description Adds a PNG to the seller's own stickers. A taken name is a ``409`` naming a free one and
+     *     the listings using it, unless ``overwrite`` replaces it.
+     */
+    post: operations["upload_sticker_api_stickers_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4932,6 +4937,11 @@ export interface components {
       /** File */
       file: string;
     };
+    /** Body_upload_sticker_api_stickers_post */
+    Body_upload_sticker_api_stickers_post: {
+      /** File */
+      file: string;
+    };
     /** Body_upload_style_reference_api_listings__name__style_reference_put */
     Body_upload_style_reference_api_listings__name__style_reference_put: {
       /** File */
@@ -5170,22 +5180,6 @@ export interface components {
        * @description The file's front-matter title.
        */
       title: string;
-    };
-    /**
-     * CommonMediaTaken
-     * @description A ``409`` from an upload whose name ``common-media/`` already holds another file.
-     */
-    CommonMediaTaken: {
-      /** Components */
-      components: string[];
-      /** Detail */
-      detail: string;
-      /** Name */
-      name: string;
-      /** Suggestion */
-      suggestion: string;
-      /** Used By */
-      used_by: string[];
     };
     /** ComponentBody */
     ComponentBody: {
@@ -8293,6 +8287,22 @@ export interface components {
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
     };
     /**
+     * NameTaken
+     * @description A ``409`` from uploading a shared picture whose name already holds another file.
+     */
+    NameTaken: {
+      /** Components */
+      components: string[];
+      /** Detail */
+      detail: string;
+      /** Name */
+      name: string;
+      /** Suggestion */
+      suggestion: string;
+      /** Used By */
+      used_by: string[];
+    };
+    /**
      * NeedsYouOrder
      * @description An order waiting on the seller, for the extension popup's *Waiting on you* list.
      */
@@ -11189,9 +11199,14 @@ export interface components {
       label: string;
       /**
        * Src
-       * @description What a layer stores, e.g. ``sticker:fluent/red_heart``.
+       * @description What a layer stores: ``sticker:fluent/red_heart``, or ``stickers/arrow.png``.
        */
       src: string;
+      /**
+       * Uploaded
+       * @description The seller's own, not one bundled with the app.
+       */
+      uploaded: boolean;
     };
     /** Stroke */
     Stroke: {
@@ -13111,7 +13126,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["CommonMediaTaken"];
+          "application/json": components["schemas"]["NameTaken"];
         };
       };
       /** @description Not a picture or a video */
@@ -18928,6 +18943,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StickerBody"][];
+        };
+      };
+    };
+  };
+  upload_sticker_api_stickers_post: {
+    parameters: {
+      query?: {
+        overwrite?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_sticker_api_stickers_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StickerBody"];
+        };
+      };
+      /** @description Not a name the workspace takes */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The name holds another file */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NameTaken"];
+        };
+      };
+      /** @description Not a PNG */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

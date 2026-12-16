@@ -301,7 +301,7 @@ exec bit), and `LF → CRLF` warnings from git are harmless.
 
 ## Third-party assets
 
-- **Fluent Emoji** (Microsoft, MIT licence): the image editor's stickers, bundled in
+- **Fluent Emoji** (Microsoft, MIT licence): the image editor's built-in stickers, bundled in
   `src/etsy_listings/core/layers/stickers/fluent/` with their
   [licence](src/etsy_listings/core/layers/stickers/fluent/LICENSE.txt).
 - **Google Fonts**: the fonts layers draw with are downloaded on first use into the

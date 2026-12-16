@@ -7,9 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 
+from etsy_listings.core.application.common_media import save_sticker
 from etsy_listings.core.layers import stickers
 from etsy_listings.core.layers.fonts import (
     WEIGHTS,
@@ -22,7 +23,7 @@ from etsy_listings.core.layers.fonts import (
 from etsy_listings.core.layers.pictures import MEDIA_TYPES, picture_file
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.files import thumbnail_response
-from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.refusal_status import NAME_TAKEN, refusals
 from etsy_listings.server.api.schemas import ApiModel
 
 router = APIRouter(tags=["layer-assets"])
@@ -77,14 +78,37 @@ def get_font_file(
 
 class StickerBody(ApiModel):
     src: str
-    """What a layer stores, e.g. ``sticker:fluent/red_heart``."""
+    """What a layer stores: ``sticker:fluent/red_heart``, or ``stickers/arrow.png``."""
     label: str
+    uploaded: bool
+    """The seller's own, not one bundled with the app."""
+
+    @classmethod
+    def of(cls, sticker: stickers.Sticker) -> StickerBody:
+        return cls(src=sticker.src, label=sticker.label, uploaded=sticker.uploaded)
 
 
 @router.get("/api/stickers")
-def list_stickers() -> list[StickerBody]:
-    """Every bundled sticker (Fluent Emoji, MIT), for the editor's Stickers grid."""
-    return [StickerBody(src=s.src, label=s.label) for s in stickers.stickers()]
+def list_stickers(request: Request) -> list[StickerBody]:
+    """The seller's own stickers, then every bundled one (Fluent Emoji, MIT)."""
+    return [StickerBody.of(s) for s in stickers.stickers(app_state.workspace(request))]
+
+
+@router.post(
+    "/api/stickers",
+    responses={
+        **NAME_TAKEN,
+        **refusals({400: "Not a name the workspace takes", 422: "Not a PNG"}),
+    },
+)
+async def upload_sticker(
+    request: Request, file: UploadFile, *, overwrite: Annotated[bool, Query()] = False
+) -> StickerBody:
+    """Adds a PNG to the seller's own stickers. A taken name is a ``409`` naming a free one and
+    the listings using it, unless ``overwrite`` replaces it."""
+    workspace = app_state.workspace(request)
+    path = save_sticker(workspace, file.filename or "", await file.read(), overwrite=overwrite)
+    return StickerBody.of(stickers.Sticker.of_upload(workspace, path))
 
 
 @router.get(

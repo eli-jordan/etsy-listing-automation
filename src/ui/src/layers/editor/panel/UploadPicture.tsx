@@ -1,24 +1,65 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useRef, useState } from "react";
-import { type NameTaken, nameTakenOf, uploadCommonMedia } from "../../../api/layerAssets";
+import {
+  type NameTaken,
+  nameTakenOf,
+  uploadCommonMedia,
+  uploadSticker,
+} from "../../../api/layerAssets";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { queryClient } from "../../../shell/query";
 import { assetsChanged } from "../assetVersion";
+import { asPng } from "../svgPng";
 
-export function UploadPicture({ onPick }: { onPick: (src: string) => void }) {
+interface Destination {
+  label: string;
+  button: string;
+  accept: string;
+  /** Makes the file sent from the one chosen. */
+  prepare?: (file: File) => Promise<File>;
+  /** Answers the uploaded picture's value. */
+  send: (file: File, options: { overwrite: boolean }) => Promise<string>;
+}
+
+const DESTINATIONS: Record<"common-media" | "stickers", Destination> = {
+  "common-media": {
+    label: "Upload picture",
+    button: "Upload",
+    accept: "image/png,image/jpeg",
+    send: async (file, options) => (await uploadCommonMedia(file, options)).ref,
+  },
+  stickers: {
+    label: "Upload sticker",
+    button: "Upload SVG or PNG",
+    accept: ".svg,image/svg+xml,image/png",
+    prepare: asPng,
+    send: async (file, options) => (await uploadSticker(file, options)).src,
+  },
+};
+
+export function UploadPicture({
+  onPick,
+  to = "common-media",
+}: {
+  onPick: (src: string) => void;
+  to?: keyof typeof DESTINATIONS;
+}) {
+  const { label, button, accept, prepare, send } = DESTINATIONS[to];
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [collision, setCollision] = useState<{ file: File; taken: NameTaken } | null>(null);
-  const upload = async (file: File, overwrite = false) => {
+  const upload = async (chosen: File, overwrite = false) => {
+    let file = chosen;
     setBusy(true);
     setError("");
     setCollision(null);
     try {
-      const saved = await uploadCommonMedia(file, { overwrite });
+      if (prepare) file = await prepare(chosen);
+      const src = await send(file, { overwrite });
       assetsChanged();
-      await queryClient.invalidateQueries({ queryKey: ["common-media"] });
-      onPick(saved.ref);
+      await queryClient.invalidateQueries({ queryKey: [to] });
+      onPick(src);
     } catch (exc) {
       const taken = nameTakenOf(exc);
       if (taken) setCollision({ file, taken });
@@ -32,8 +73,8 @@ export function UploadPicture({ onPick }: { onPick: (src: string) => void }) {
       <input
         ref={input}
         type="file"
-        accept="image/png,image/jpeg"
-        aria-label="Upload picture"
+        accept={accept}
+        aria-label={label}
         className="hidden"
         disabled={busy}
         onChange={(event) => {
@@ -49,7 +90,7 @@ export function UploadPicture({ onPick }: { onPick: (src: string) => void }) {
         onClick={() => input.current?.click()}
       >
         <UploadSimpleIcon aria-hidden="true" />
-        {busy ? "Uploading…" : "Upload"}
+        {busy ? "Uploading…" : button}
       </button>
       {error && <ErrorText>{error}</ErrorText>}
       {collision && (
