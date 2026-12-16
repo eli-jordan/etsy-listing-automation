@@ -59,6 +59,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.orders import assert_regular_order_untouched, order_run, seed_regular_order
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -163,7 +164,13 @@ def _photo_ok(workspace: Workspace) -> JobAnswer:
 
 def _saves_a_version(workspace: Workspace) -> JobAnswer:
     def generate(run: str) -> Turn:
-        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        add_version(
+            workspace,
+            run,
+            key_design(),
+            AgentVersion("nano-banana-2.1", "Likeness ok"),
+            FakeUpscaler(),
+        )
         return turn_finished({"summary": "One version."})
 
     return generate
@@ -194,7 +201,13 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
     workspace: Workspace, started: Started
 ) -> None:
     def generate(run: str) -> Turn:
-        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        add_version(
+            workspace,
+            run,
+            key_design(),
+            AgentVersion("nano-banana-2.1", "Likeness ok"),
+            FakeUpscaler(),
+        )
         return turn_finished({"summary": "One version; the markings match.", "spend": 0.12})
 
     agent = DesignAgent(workspace, _jobs(workspace, generate=generate))
@@ -271,9 +284,13 @@ def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
     seen: list[str] = []
 
     def generate(run: str) -> Turn:
-        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "First"))
+        add_version(
+            workspace, run, key_design(), AgentVersion("nano-banana-2.1", "First"), FakeUpscaler()
+        )
         seen.append(_status(workspace))
-        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Second"))
+        add_version(
+            workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Second"), FakeUpscaler()
+        )
         return turn_finished({"summary": "Two versions."})
 
     agent = DesignAgent(workspace, _jobs(workspace, generate=generate))
@@ -839,7 +856,9 @@ def _agent_run(workspace: Workspace, job: RunJob, state: RunState) -> str:
 
 
 def _version(model: str) -> Callable[[Workspace, str], object]:
-    return lambda w, run: add_version(w, run, key_design(), AgentVersion(model, "Likeness ok"))
+    return lambda w, run: add_version(
+        w, run, key_design(), AgentVersion(model, "Likeness ok"), FakeUpscaler()
+    )
 
 
 def _finish(receipt: int) -> Callable[[Workspace, str], object]:

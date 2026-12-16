@@ -40,6 +40,9 @@ ships -- mixing them into ``designs/`` would put non-products in the one
 directory that is meant to hold only products."""
 MOCKUP_TEMPLATES_DIR = "mockup-templates"
 COMMON_MEDIA_DIR = "common-media"
+STICKERS_DIR = "stickers"
+"""The seller's own stickers, PNG files any image's layers can use. Apart from
+:data:`COMMON_MEDIA_DIR`, whose files a listing's gallery offers to send to Etsy."""
 COMMON_COPY_DIR = "common-copy"
 """Reusable `description` bodies, one Markdown file per shared paragraph.
 Sibling to `COMMON_MEDIA_DIR` -- both hold
@@ -53,6 +56,10 @@ FOLLOW_UP_MESSAGES_DIR = f"{COMMON_COPY_DIR}/follow_up_messages"
 """The shipped note, the delivered check-in and the review request every order gets, one file
 each."""
 LISTINGS_DIR = "listings"
+LISTING_LAYERS_DIR = "layers"
+"""Inside a listing's directory: ``<entry id>.yaml``, each gallery image's layers."""
+GRAPHIC_COMPONENTS_DIR = "graphic-components"
+"""Shop-wide, one ``<id>.yaml`` per graphic component (layer editor spec, *Storage*)."""
 LISTING_TEMPLATES_DIR = "listing-templates"
 """ADR-0047: a listing's reusable production settings, one directory per listing
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what
@@ -71,15 +78,14 @@ ORDER_PROOFS_DIR = "proofs"
 ORDER_PRINT_DIR = "print"
 ORDER_SUPPLIED_PRINT_FILE = "supplied.png"
 """Inside :data:`ORDER_PRINT_DIR`: a print file the design agent supplied by hand, which
-skips the app's upscale and cutout (technical design, *Print files and fulfilment*)."""
+prints instead of the approved version (technical design, *Print files and fulfilment*)."""
 ORDER_SUPPLIED_PRINT_META = "supplied.json"
 """Beside :data:`ORDER_SUPPLIED_PRINT_FILE`: the version it was made for, so a later
 version's approval doesn't print it."""
-ORDER_UPSCALED_FILE = "upscaled.png"
-"""Inside :data:`ORDER_PRINT_DIR`: fulfilment's step 1, the approved version upscaled 4x."""
 ORDER_PRINT_FILE = "print.png"
-"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, cut out or supplied;
-the one Printify gets (plan PR 17) and the one kept for reprints."""
+"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, a copy of
+the approved version or of a supplied one; the one Printify gets (plan PR 17) and the one kept
+for reprints, after the versions are cleared."""
 ORDER_RUNS_DIR = "runs"
 
 SIMULATOR_DIR = "simulator"
@@ -176,11 +182,23 @@ by `scene_hash` under `PREVIEWS_DIR/<listing>/<template>/`. Sibling to
 `RENDERS_DIR` rather than nested inside it -- a preview is not yet an applied
 render, and either must be wipeable without the other."""
 SCENES_DIR = "scenes"
-"""Composed Marigold scenes, one PNG per scene identity, shared by every
+"""Composed scenes, bare or with an image's layers, one PNG per identity, shared by every
 listing and template (``core/preparation/scene_cache.py``). Least recently
 read go first past a byte budget, so nothing here follows a listing."""
+LAYER_RENDERS_DIR = "layer-renders"
+"""An image's layers drawn over its scene, ``LAYER_RENDERS_DIR/<listing>/<entry id>.png``. Its own
+folder rather than one inside ``RENDERS_DIR/<listing>``, whose folders are template names."""
+LAYER_PREVIEWS_DIR = "layer-previews"
+"""Like ``PREVIEWS_DIR``, content-addressed:
+``LAYER_PREVIEWS_DIR/<listing>/<entry id>-<hash>.png``."""
+LAYER_ISSUES_DIR = "layers/issues"
+"""The layer renderer's answer to ``issues`` per scene, ``<hash>.json`` (``core/layers/images.py``):
+re-asking costs a Node start, so an unchanged listing validates without one."""
+FONTS_DIR = "fonts"
+"""Font files the layers use, ``<Family-Name>-<weight>.ttf`` (``core/layers/fonts.py``)."""
 MOCKUP_CUTOUTS_DIR = "mockup-cutouts"
-"""Key-colour cutouts of the proofs mockups print, one PNG per file version; safe to wipe."""
+"""Key-colour cutouts of the style references mockup previews print, one PNG per file version;
+safe to wipe."""
 PIXEL_DIGESTS_DIR = "pixel-digests"
 """Pixel digests of photos and designs, kept across restarts for the Listing
 Images preview (``core/preparation/scene_cache.py``, ``RememberedDigests``).

@@ -45,7 +45,7 @@ from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPo
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import MediaEntry, MediaKind
+from etsy_listings.core.config.media import ListingTemplateMedia, MediaKind
 from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.config.settings import (
     AiProviderSettings,
@@ -294,6 +294,16 @@ class EditorTabFields(ApiModel):
     description_composed: str = ""
 
 
+class PictureVersions(ApiModel):
+    """Tokens for a gallery mockup's picture addresses; each changes with anything its picture
+    shows, and with nothing else."""
+
+    scene: str
+    """The bare mockup's."""
+    layered: str | None = None
+    """The mockup's with its layers; ``None`` for an image without layers."""
+
+
 class ListingDetail(EditorTabFields, Listing):
     """The full `Listing`, plus what the editor needs and nothing a listing
     itself would ever store: computed status, computed issues, and (only
@@ -330,6 +340,10 @@ class ListingDetail(EditorTabFields, Listing):
     change it (ADR-0064); always false for the unsaved draft."""
     kind_lock_reason: str | None = None
     """Why, in the seller's words, when ``kind_locked``."""
+    media_version: str = ""
+    """The gallery's version, which a PATCH of ``media`` names."""
+    picture_versions: dict[str, PictureVersions] = always_sent_dict()
+    """Each *saved* gallery mockup's, by entry id: what ``scene-preview``'s ``v`` carries."""
 
 
 class GarmentProfileSummary(ApiModel):
@@ -485,7 +499,7 @@ class ListingTemplateSummary(ApiModel):
     pricing_plan_name: str | None
     """The plan ref's filename stem; ``None`` when the template prices its
     sizes itself."""
-    media: list[MediaEntry]
+    media: list[ListingTemplateMedia]
     batch_count: int = 0
     """Batches made from this template, while their records last."""
     design_minimum: PixelSize | None = None
@@ -522,6 +536,8 @@ class ListingTemplateDetail(EditorTabFields, ListingTemplate):
     pricing_plan_name: str | None = None
     source: ListingTemplateSource | None = None
     assets: list[ListingTemplateAsset] = always_sent_list()
+    layered_images: int = 0
+    """A draft's: how many of the listing's images have layers, which a template leaves out."""
     description_composed: str = ""
     """The body alone: a template has no lead, and each listing's own is
     placed above it."""

@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import type { BatchDetail, BatchRow } from "../../api/batches";
 import { deleteListing, getListing, listingDesignPreviewUrl } from "../../api/listings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { LayeredImage } from "../../components/LayeredImage";
 import { StatusTag } from "../../components/StatusTag";
 import { HeadMore } from "../../components/ui/HeadMore";
 import { errorMessage } from "../../errors";
@@ -49,17 +50,11 @@ function MosaicPhoto({ row }: { row: BatchRow }) {
     queryFn: () => getListing(row.name),
   }).data;
   const lead = detail?.media.find((entry) => mediaKind(entry) === "image");
-  const version = detail?.modified_at ?? detail?.design_content_hash ?? "";
-  return (
-    <img
-      className={`size-full rounded-[12px] ${lead ? "object-cover" : "object-contain"}`}
-      src={
-        lead && detail
-          ? galleryPicture(detail.name, version, lead)
-          : listingDesignPreviewUrl(row.design)
-      }
-      alt=""
-    />
+  const shape = "size-full rounded-[12px]";
+  return lead && detail ? (
+    <LayeredImage className={`${shape} object-cover`} src={galleryPicture(detail, lead)} />
+  ) : (
+    <img className={`${shape} object-contain`} src={listingDesignPreviewUrl(row.design)} alt="" />
   );
 }
 

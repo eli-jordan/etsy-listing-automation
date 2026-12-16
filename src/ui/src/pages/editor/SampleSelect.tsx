@@ -1,5 +1,7 @@
 import { modelInfo } from "../../api/customListings";
 import type { Sample } from "../../api/samples";
+import type { ListingDetail } from "../../types";
+import type { Mockup } from "./imageLayers";
 import {
   type SampleChoice,
   choiceValue,
@@ -8,22 +10,43 @@ import {
   proofLabel,
 } from "./gallerySamples";
 
-/**
- * Which sample's proof one of a custom listing's mockups prints: every proof of every sample,
- * grouped by sample. A choice that names no proof any more stays shown, disabled, saying why.
- */
-export function SamplePicker({
+export interface EntrySampleProps {
+  detail: ListingDetail;
+  entry: Mockup;
+  /** A custom listing's samples; `null` until they load. */
+  samples: Sample[] | null | undefined;
+  onUpdate: (patch: Record<string, unknown>) => void;
+  onFlush: () => void;
+}
+
+/** Which sample's proof one of a custom listing's images prints, saved as it is picked. */
+export function EntrySample({ detail, entry, samples, onUpdate, onFlush }: EntrySampleProps) {
+  return (
+    <label className="inline-flex items-center gap-2 phone:flex phone:flex-col phone:[align-items:stretch] phone:font-semibold">
+      Sample
+      <SampleSelect
+        choice={entry.sample ?? null}
+        samples={samples ?? []}
+        onChoose={(choice) => {
+          onUpdate({
+            media: detail.media.map((m) => (m === entry ? { ...entry, sample: choice } : m)),
+          });
+          onFlush();
+        }}
+      />
+    </label>
+  );
+}
+
+/** Every proof of every sample, grouped by sample. A choice that names no proof any more stays
+ * shown, disabled, saying why. */
+export function SampleSelect({
   choice,
   samples,
-  scene,
-  className,
   onChoose,
 }: {
   choice: SampleChoice | null;
   samples: readonly Sample[];
-  /** The mockup's label, for the picker's accessible name. */
-  scene: string;
-  className?: string;
   onChoose: (choice: SampleChoice) => void;
 }) {
   const made = samples.filter((sample) => sample.proofs.length > 0);
@@ -33,16 +56,11 @@ export function SamplePicker({
   return (
     <select
       className={[
-        "sample-picker",
+        "sample-picker max-w-[240px]",
         placeholder !== null ? "border-danger text-danger" : "",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      aria-label={`Sample printed on ${scene}`}
+      ].join(" ")}
       value={value}
       disabled={made.length === 0}
-      draggable={false}
       onChange={(event) => {
         const picked = parseChoice(event.target.value);
         if (picked !== null) onChoose(picked);

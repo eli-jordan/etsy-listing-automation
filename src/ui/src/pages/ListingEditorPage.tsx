@@ -5,14 +5,17 @@ import {
   useEffect,
   useRef,
   useState,
+  useCallback,
 } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
+import type { Sample } from "../api/samples";
+import { useAssetVersion } from "../layers/editor/assetVersion";
 import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
-import { useAutosave } from "../hooks/useAutosave";
+import { type UseAutosave, useAutosave } from "../hooks/useAutosave";
 import { usePager } from "../phone/usePager";
 import { useIsPhone } from "../phone/usePhone";
 import type { Settled } from "../hooks/writeLoop";
@@ -39,6 +42,8 @@ import { ListingActions, ReviewButton } from "./editor/ListingActions";
 import { HeadAlertSlot } from "./editor/headAlertSlot";
 import { type Crumb, PageHead } from "../components/ui/PageHead";
 import { ImagesTab } from "./editor/ImagesTab";
+import { GalleryConflict } from "./editor/GalleryConflict";
+import { useImageEditorRoute } from "./editor/useImageEditorRoute";
 import { SaveMeta } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import type { ListingBatch } from "../api/batches";
@@ -142,9 +147,8 @@ function ListingEditorPageContent({
   onBack: () => void;
   onNamed: (name: string, fresh: ListingDetail) => void;
 }) {
-  const { detail, update, adopt, flush, commitName, save } = useAutosave(name, initial, {
-    onNamed,
-  });
+  const autosave = useAutosave(name, initial, { onNamed });
+  const { detail, update, adopt, flush, commitName, save } = autosave;
   const navigate = useNavigate();
   const fromBatch = useSearchParams()[0].get("batch");
   const [member, setMember] = useListingBatch(detail.name);
@@ -178,6 +182,7 @@ function ListingEditorPageContent({
       detail={detail}
       update={update}
       flush={flush}
+      autosave={autosave}
       onDesignChange={changeDesign}
       aiSeo={aiSeo}
       head={
@@ -343,6 +348,8 @@ type ShellProps = {
       kind?: "listing";
       onDesignChange: (next: DesignMap) => void;
       aiSeo: AiSeoMode;
+      /** Where the listing's saves stand, and how to read it again, for the image editor. */
+      autosave?: UseAutosave;
     }
   | {
       kind: "listing-template";
@@ -396,6 +403,34 @@ function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => voi
   useEffect(() => {
     if (custom && tab === "details") recheck?.();
   }, [custom, tab, recheck]);
+}
+
+/** The gallery's picture versions come with the listing, so it is read again after what changes a
+ * picture without saving the listing: its samples' proofs made again, or a picture file replaced. */
+function usePictureChanges(samples: readonly Sample[] | null, refresh: (() => void) | undefined) {
+  const proofs = samples?.flatMap((sample) =>
+    sample.proofs.map((proof) => `${sample.id}/${proof.id}/${proof.made_at}`),
+  );
+  const made = proofs?.join() ?? null;
+  const assets = useAssetVersion();
+  const seen = useRef({ made, assets });
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = { made: made ?? before.made, assets };
+    const madeAgain = made !== null && before.made !== null && made !== before.made;
+    if (madeAgain || assets !== before.assets) refresh?.();
+  }, [made, assets, refresh]);
+}
+
+/** A listing template has no image editor, and its gallery no version. */
+function autosaveOf(props: ShellProps) {
+  return props.kind === "listing-template" ? undefined : props.autosave;
+}
+
+function galleryConflictOf(autosave: UseAutosave | undefined): ReactNode {
+  if (!autosave?.galleryConflict) return null;
+  const { galleryConflict, loadGallery } = autosave;
+  return <GalleryConflict message={galleryConflict} onLoad={() => void loadGallery()} />;
 }
 
 export function ListingEditorShell(props: ShellProps) {
@@ -461,6 +496,19 @@ export function ListingEditorShell(props: ShellProps) {
     commit,
     openCustomisation: () => pickTab("customisation"),
   });
+  const autosave = autosaveOf(props);
+  usePictureChanges(perOrder.samples, autosave?.refresh);
+  const galleryConflict = galleryConflictOf(autosave);
+  const showImages = useCallback(() => setTab("images"), [setTab]);
+  const imageEditor = useImageEditorRoute({
+    detail,
+    update,
+    flush,
+    samples: perOrder.samples,
+    autosave,
+    galleryConflict,
+    showImages,
+  });
 
   return (
     <div className="editor phone:overflow-x-clip">
@@ -480,6 +528,7 @@ export function ListingEditorShell(props: ShellProps) {
           document.body,
         )}
       {head}
+      {galleryConflict}
 
       <ShellIssues
         template={template}
@@ -553,6 +602,7 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={perOrder.samples}
+            {...imageEditor.edit}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
           />
@@ -584,6 +634,7 @@ export function ListingEditorShell(props: ShellProps) {
         )}
       </TabPanel>
       {perOrder.dialog}
+      {imageEditor.dialog}
     </div>
   );
 }

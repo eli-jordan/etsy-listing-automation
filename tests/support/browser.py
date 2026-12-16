@@ -109,3 +109,27 @@ def drag(
     page.mouse.up()
     if holding is not None:
         page.keyboard.up(holding)
+
+
+_INKS = """img => {
+  if (!img.complete || img.naturalWidth === 0) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const context = canvas.getContext("2d");
+  context.drawImage(img, 0, 0);
+  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  let red = 0, blue = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i] - data[i + 2] > 80) red++;
+    if (data[i + 2] - data[i] > 80) blue++;
+  }
+  return red > 0 && blue === 0 ? "red" : blue > 0 && red === 0 ? "blue" : "neither";
+}"""
+
+
+def proof_ink(picture: Any) -> str | None:
+    """``red``, ``blue`` or ``neither``: which sample proof's ink an ``img`` locator shows, or
+    nothing while it loads."""
+    ink: str | None = picture.evaluate(_INKS)
+    return ink

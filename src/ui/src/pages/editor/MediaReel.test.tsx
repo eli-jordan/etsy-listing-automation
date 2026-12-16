@@ -383,3 +383,31 @@ describe("MediaReel on a phone", () => {
     expect(bar).not.toHaveTextContent("stays in that place");
   });
 });
+
+describe("a mockup tile's layers (interactions.md, Opening the editors)", () => {
+  const mockup = (id: string): MediaEntry => ({ id, template: "flat-lay-01", colour: id });
+
+  it("shows how many layers a mockup has, and amber when one of its images has problems", () => {
+    reel({
+      media: [mockup("black"), mockup("ivory"), "common-media/sizing.png"],
+      layerCounts: { ivory: 3 },
+      withIssues: new Set([1]),
+    });
+
+    expect(within(tile(1)).getByTitle("3 layers")).toHaveTextContent("3");
+    expect(within(tile(0)).queryByTitle(/layers?$/)).toBeNull();
+    expect(within(tile(0)).getByTitle("Has problems to fix")).toBeInTheDocument();
+    expect(within(tile(1)).queryByTitle("Has problems to fix")).toBeNull();
+  });
+
+  it("opens a mockup in the image editor from its Edit, but not a plain file", () => {
+    const onEdit = vi.fn();
+    const { onFocus } = reel({ media: [mockup("ivory"), "common-media/sizing.png"], onEdit });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit flat-lay-01 · ivory" }));
+
+    expect(onEdit).toHaveBeenCalledWith("ivory");
+    expect(onFocus).not.toHaveBeenCalled();
+    expect(within(tile(1)).queryByRole("button", { name: /^Edit/ })).toBeNull();
+  });
+});

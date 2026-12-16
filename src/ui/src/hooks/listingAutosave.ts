@@ -1,5 +1,8 @@
+import { ApiError } from "../api/client";
+import { errorMessage } from "../errors";
 import type { Issue, ListingDetail } from "../types";
 import { type Clock, type Settled, WRITTEN, WriteLoop } from "./writeLoop";
+import { Listeners } from "./listeners";
 
 export type Patch = Record<string, unknown>;
 
@@ -20,15 +23,23 @@ export interface AutosaveTransport {
   document: (detail: ListingDetail) => Patch;
   describe: ((candidate: Patch) => Promise<ListingDetail>) | null;
   create: (name: string, candidate: Patch) => Promise<SaveOutcome>;
-  /** `patch`: the edits since the last save; `candidate`: the whole document with them. */
-  save: (name: string, patch: Patch, candidate: Patch) => Promise<SaveOutcome>;
+  /** `patch`: the edits since the last save; `candidate`: the whole document with them;
+   * `gallery`: the `media_version` the page's gallery came from. A `412` refuses a patch whose
+   * `media` was made from an older one. */
+  save: (name: string, patch: Patch, candidate: Patch, gallery: string) => Promise<SaveOutcome>;
+  read: (name: string) => Promise<ListingDetail>;
   rename: (from: string, to: string) => Promise<ListingDetail>;
 }
 
 export interface AutosaveView {
   detail: ListingDetail;
   save: ListingSave;
+  /** Why the page's gallery is no longer saved: it changed elsewhere (`loadGallery`). */
+  galleryConflict: string | null;
 }
+
+const GALLERY_CONFLICT =
+  "This listing’s images changed somewhere else, so your change to them wasn’t saved. Load the saved images, then make it again. Everything else you type is still saved.";
 
 const SAVING: ListingSave = { kind: "saving" };
 
@@ -62,6 +73,10 @@ function mergePatch(base: Patch, patch: Patch): Patch {
 /** The field error no single field owns. */
 export const ROOT_FIELD_ERROR = "__root__";
 
+function withoutGallery(patch: Patch): Patch {
+  return Object.fromEntries(Object.entries(patch).filter(([key]) => key !== "media"));
+}
+
 const CREATE_ONLY: Patch = {};
 
 function refusalMessage(fieldErrors: Record<string, string>): string {
@@ -74,7 +89,7 @@ function refusalMessage(fieldErrors: Record<string, string>): string {
 
 export class ListingAutosave {
   private view: AutosaveView;
-  private listeners = new Set<() => void>();
+  private readonly listeners = new Listeners();
   private name: string | null;
   private draftName = "";
   private naming = false;
@@ -91,7 +106,11 @@ export class ListingAutosave {
   ) {
     this.name = name;
     this.transport = transport;
-    this.view = { detail: initial, save: initialSave(name, initial.modified_at) };
+    this.view = {
+      detail: initial,
+      save: initialSave(name, initial.modified_at),
+      galleryConflict: null,
+    };
     this.loop = new WriteLoop<Patch>({
       send: (patch) => this.send(patch),
       merge: mergePatch,
@@ -100,10 +119,7 @@ export class ListingAutosave {
     });
   }
 
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => void this.listeners.delete(listener);
-  };
+  subscribe = this.listeners.subscribe;
 
   snapshot = () => this.view;
 
@@ -121,9 +137,35 @@ export class ListingAutosave {
     this.show({ detail: this.merged(patch) });
   };
 
+  /** Shows the listing as the server has it once every edit so far is saved; an edit made while
+   * it reads stays. */
+  refresh = () =>
+    this.loop.afterWrite(async () => {
+      if (this.name === null) return;
+      const adoptedWhenSent = this.adoptedSinceLastSend;
+      const fresh = await this.transport.read(this.name).catch(() => null);
+      if (fresh) this.show({ detail: this.answered(fresh, { adoptedWhenSent }) });
+    });
+
+  /** Ends a gallery conflict: the saved images replace the page's. */
+  loadGallery = async () => {
+    if (this.name === null) return;
+    try {
+      const { media, media_version, picture_versions } = await this.transport.read(this.name);
+      this.adopt({ media, media_version, picture_versions });
+      this.show({ galleryConflict: null });
+    } catch (error) {
+      const galleryConflict = `${GALLERY_CONFLICT}\nCouldn’t load them: ${errorMessage(error)}`;
+      this.show({ galleryConflict });
+    }
+  };
+
   flush = async (): Promise<Settled> => {
     const settled = await this.loop.flush();
-    return settled.written && this.name === null ? NOT_ON_DISK : settled;
+    if (!settled.written) return settled;
+    if (this.view.galleryConflict !== null)
+      return { written: false, message: this.view.galleryConflict };
+    return this.name === null ? NOT_ON_DISK : settled;
   };
 
   commitName = (next: string) => {
@@ -164,12 +206,23 @@ export class ListingAutosave {
     return this.describe(patch);
   }
 
-  private async save(name: string, patch: Patch): Promise<Settled> {
+  private async save(name: string, edits: Patch): Promise<Settled> {
+    const patch = this.view.galleryConflict === null ? edits : withoutGallery(edits);
+    if (Object.keys(patch).length === 0) return WRITTEN;
+    const { save: before, detail } = this.view;
     this.show({ save: SAVING });
     const adoptedWhenSent = this.adoptedSinceLastSend;
-    const outcome = await this.transport.save(name, patch, this.candidate(patch));
+    const candidate = this.candidate(patch);
+    let outcome: SaveOutcome;
+    try {
+      outcome = await this.transport.save(name, patch, candidate, detail.media_version);
+    } catch (error) {
+      if (!("media" in patch) || !(error instanceof ApiError) || error.status !== 412) throw error;
+      this.show({ save: before, galleryConflict: GALLERY_CONFLICT });
+      return this.save(name, patch);
+    }
     if (!outcome.saved) return this.refused(outcome);
-    this.landed(outcome.detail, adoptedWhenSent);
+    this.landed(outcome.detail, adoptedWhenSent, "media" in patch);
     return WRITTEN;
   }
 
@@ -179,7 +232,7 @@ export class ListingAutosave {
     const outcome = await this.transport.create(next, this.candidate(patch));
     if (!outcome.saved) return this.refused(outcome);
     this.name = next;
-    this.landed(outcome.detail, adoptedWhenSent);
+    this.landed(outcome.detail, adoptedWhenSent, true);
     this.onNamed?.(next, outcome.detail);
     return WRITTEN;
   }
@@ -188,7 +241,7 @@ export class ListingAutosave {
     if (this.transport.describe === null) return NOT_ON_DISK;
     const adoptedWhenSent = this.adoptedSinceLastSend;
     const fresh = await this.transport.describe(this.candidate(patch));
-    this.show({ detail: this.answered(fresh, adoptedWhenSent, patch) });
+    this.show({ detail: this.answered(fresh, { adoptedWhenSent, unwritten: patch }) });
     return NOT_ON_DISK;
   }
 
@@ -196,24 +249,31 @@ export class ListingAutosave {
     return mergePatch(this.transport.document(this.view.detail), patch);
   }
 
-  private landed(fresh: ListingDetail, adoptedWhenSent: Patch | null) {
-    const detail = this.answered(fresh, adoptedWhenSent);
+  private landed(fresh: ListingDetail, adoptedWhenSent: Patch | null, gallerySent = false) {
+    const detail = this.answered(fresh, { adoptedWhenSent, gallerySent });
     this.show(this.loop.held === null ? { detail, save: saved() } : { detail });
   }
 
   private answered(
     fresh: ListingDetail,
-    adoptedWhenSent: Patch | null,
-    unwrittenPatch: Patch = {},
+    {
+      adoptedWhenSent,
+      unwritten = {},
+      gallerySent = false,
+    }: { adoptedWhenSent: Patch | null; unwritten?: Patch; gallerySent?: boolean },
   ): ListingDetail {
     if (Object.keys(fresh.field_errors ?? {}).length > 0) {
       return { ...this.view.detail, field_errors: fresh.field_errors };
     }
     if (this.adoptedSinceLastSend === adoptedWhenSent) this.adoptedSinceLastSend = null;
     const overlay = mergePatch(
-      mergePatch(this.adoptedSinceLastSend ?? {}, unwrittenPatch),
+      mergePatch(this.adoptedSinceLastSend ?? {}, unwritten),
       this.loop.held ?? {},
     );
+    // An unsaved gallery still comes from the version the page had, unless that was just saved.
+    const { media, media_version } = this.view.detail;
+    if (this.view.galleryConflict !== null) Object.assign(overlay, { media, media_version });
+    else if ("media" in overlay && !gallerySent) Object.assign(overlay, { media_version });
     if (Object.keys(overlay).length === 0) return fresh;
     return mergePatch(fresh, overlay) as ListingDetail;
   }
@@ -245,6 +305,6 @@ export class ListingAutosave {
 
   private show(next: Partial<AutosaveView>) {
     this.view = { ...this.view, ...next };
-    for (const listener of this.listeners) listener();
+    this.listeners.notify();
   }
 }

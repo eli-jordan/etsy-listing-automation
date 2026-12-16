@@ -115,7 +115,7 @@ describe("LISTING_TRANSPORT", () => {
   it("sends a PATCH of the delta alone", async () => {
     const patch = fakeListings().patchListing.mockResolvedValue(detail());
 
-    await LISTING_TRANSPORT.save("take-a-hike", { colors: ["white"] }, { colors: ["white"] });
+    await LISTING_TRANSPORT.save("take-a-hike", { colors: ["white"] }, { colors: ["white"] }, "v1");
 
     expect(patch).toHaveBeenCalledWith("take-a-hike", { colors: ["white"] });
   });
@@ -123,7 +123,7 @@ describe("LISTING_TRANSPORT", () => {
   it("calls a 200 with field errors not saved", async () => {
     fakeListings().patchListing.mockResolvedValue(refusing());
 
-    await expect(LISTING_TRANSPORT.save("take-a-hike", {}, {})).resolves.toEqual({
+    await expect(LISTING_TRANSPORT.save("take-a-hike", {}, {}, "v1")).resolves.toEqual({
       saved: false,
       issues: null,
       field_errors: { __root__: "no" },

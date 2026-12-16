@@ -18,7 +18,9 @@ import { SaveMeta } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { errorMessage } from "../errors";
 import { queryClient, useEditorDoc } from "../shell/query";
+import { Alert } from "../components/ui/Alert";
 import { LoadingLine } from "../components/ui/EmptyState";
+import { plural } from "../plural";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -44,6 +46,8 @@ function ownerOf(template: ListingTemplateDetail): MediaOwner | null {
 interface Loaded {
   detail: ListingDetail;
   owner: MediaOwner | null;
+  /** How many of the source listing's images have layers, which a template leaves out. */
+  layeredImages: number;
 }
 
 export function ListingTemplateEditorPage() {
@@ -62,7 +66,11 @@ export function ListingTemplateEditorPage() {
       const loaded = await (routeName !== null
         ? dataOf(client.GET("/api/listing-templates/{name}", templatePath(routeName)))
         : getListingTemplateDraft(source as ListingTemplateSource));
-      return { detail: templateAsListing(loaded), owner: ownerOf(loaded) };
+      return {
+        detail: templateAsListing(loaded),
+        owner: ownerOf(loaded),
+        layeredImages: loaded.layered_images,
+      };
     },
     key !== null,
   );
@@ -84,6 +92,7 @@ export function ListingTemplateEditorPage() {
         queryClient.setQueryData<Loaded>(["listing-template-editor", next], {
           detail: fresh,
           owner,
+          layeredImages: 0,
         });
         navigate(`/listing-templates/${encodeURIComponent(next)}`, { replace: true });
       }}
@@ -148,47 +157,55 @@ function ListingTemplateEditor({
         flush={flush}
         owner={owner}
         head={
-          <EditorHead
-            kind="listing-template"
-            detail={detail}
-            onBack={onBack}
-            flush={flush}
-            title={
-              <EditableName
-                value={name ?? ""}
-                onCommit={commitName}
-                error={
-                  save.kind === "name-taken"
-                    ? { name: save.name, message: "that name is already taken" }
-                    : null
-                }
-                busy={save.kind === "saving"}
-                placeholder="Name this template…"
-                label="Template name"
-              />
-            }
-            meta={<SaveMeta save={save} name={detail.name || name} subject="listing-template" />}
-            actions={
-              savedName && (
-                <>
-                  <ActionLink
-                    icon={<CopySimpleIcon aria-hidden="true" />}
-                    onClick={() => clone(savedName)}
-                  >
-                    Clone
-                  </ActionLink>
-                  <ActionLink
-                    tone="danger"
-                    icon={<TrashIcon aria-hidden="true" />}
-                    onClick={() => setDeleting(true)}
-                  >
-                    Delete
-                  </ActionLink>
-                  {actionError && <HeadAlert>{actionError}</HeadAlert>}
-                </>
-              )
-            }
-          />
+          <>
+            <EditorHead
+              kind="listing-template"
+              detail={detail}
+              onBack={onBack}
+              flush={flush}
+              title={
+                <EditableName
+                  value={name ?? ""}
+                  onCommit={commitName}
+                  error={
+                    save.kind === "name-taken"
+                      ? { name: save.name, message: "that name is already taken" }
+                      : null
+                  }
+                  busy={save.kind === "saving"}
+                  placeholder="Name this template…"
+                  label="Template name"
+                />
+              }
+              meta={<SaveMeta save={save} name={detail.name || name} subject="listing-template" />}
+              actions={
+                savedName && (
+                  <>
+                    <ActionLink
+                      icon={<CopySimpleIcon aria-hidden="true" />}
+                      onClick={() => clone(savedName)}
+                    >
+                      Clone
+                    </ActionLink>
+                    <ActionLink
+                      tone="danger"
+                      icon={<TrashIcon aria-hidden="true" />}
+                      onClick={() => setDeleting(true)}
+                    >
+                      Delete
+                    </ActionLink>
+                    {actionError && <HeadAlert>{actionError}</HeadAlert>}
+                  </>
+                )
+              }
+            />
+            {initial.layeredImages > 0 && (
+              <Alert tone="warn" className="mb-3">
+                The layers on {plural(initial.layeredImages, "image")} won’t be in this template.
+                The listing keeps them.
+              </Alert>
+            )}
+          </>
         }
       />
       {deleting && savedName && (

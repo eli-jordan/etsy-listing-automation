@@ -31,6 +31,7 @@ from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.engine.context import Event, EventSink, RunContext
 from etsy_listings.core.engine.lock import Lockfile
+from etsy_listings.core.workspace.listing_documents import with_entry_ids
 from etsy_listings.core.workspace.workspace import Workspace
 
 FIXTURE_LISTING = "take-a-hike"
@@ -107,11 +108,12 @@ def listing_file(root: Path, listing: str = FIXTURE_LISTING) -> Path:
 
 
 def edit_listing(root: Path, listing: str = FIXTURE_LISTING, **updates: Any) -> None:
-    """Replace top-level keys of a listing -- ``prices``, ``colors``, ``media``."""
+    """Replace top-level keys of a listing -- ``prices``, ``colors``, ``media``. A mockup
+    without an id gets one, as every real writer's would."""
     path = listing_file(root, listing)
     document = _read_yaml(path)
     document.update(updates)
-    _write_yaml(path, document)
+    _write_yaml(path, with_entry_ids(document))
 
 
 def garment_profile_file(root: Path, garment_profile: str) -> Path:
@@ -221,9 +223,6 @@ def write_design(root: Path, size: tuple[int, int], *, name: str = FIXTURE_LISTI
     return path
 
 
-KEY_GREEN = (0, 255, 0)
-
-
 def write_sample(
     root: Path,
     sample: str,
@@ -233,12 +232,12 @@ def write_sample(
     listing: str = FIXTURE_LISTING,
 ) -> Path:
     """A custom listing's sample, as a samples run leaves it: ``proofs`` maps each proof id to
-    when it was made and the colour of the square it shows, on the green key colour."""
+    when it was made and the colour of the square it shows, cut out."""
     folder = root / "listings" / listing / "samples" / sample
     (folder / "proofs").mkdir(parents=True, exist_ok=True)
     for proof, (_, colour) in proofs.items():
-        image = Image.new("RGB", (64, 64), KEY_GREEN)
-        image.paste(colour, (16, 16, 48, 48))
+        image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        image.paste((*colour, 255), (16, 16, 48, 48))
         image.save(folder / "proofs" / f"{proof}.png")
     record = {
         "id": sample,

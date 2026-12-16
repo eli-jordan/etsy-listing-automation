@@ -38,7 +38,7 @@ Preconditions:
 
 ## Gotchas
 
-- In a `--fake` run the proofs are magenta key-colour placeholders and the scripted `t3` makes the thread link. In a real run they are real designs from the custom-order-design skill, the link opens the real thread in the run's T3 project, and the run's spend shows in doctor; design runs stop starting at $1.00.
+- In a `--fake` run the proofs are placeholders and the scripted `t3` makes the thread link. In a real run they are real designs from the custom-order-design skill, the link opens the real thread in the run's T3 project, and the run's spend shows in doctor; design runs stop starting at $1.00.
 - `Agent session` is a plain link: it shows only once the first Generate has started the thread, and opening it starts nothing.
 - The style reference cannot be uploaded until the listing is named (`Name the listing to upload a reference.`). A failed upload or drop shows its reason as an alert under the drop zone.
 - `img "Style reference"` appears twice (on the design summary card and in the Style region), so scope it to region `Style`.

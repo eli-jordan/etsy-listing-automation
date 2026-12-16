@@ -13,7 +13,6 @@ from pydantic import with_config
 
 from etsy_listings.core.batches import archive as archive_file
 from etsy_listings.core.batches.archive import PNG_MAGIC, ArchiveRefusedError
-from etsy_listings.core.batches.naming import allocate
 from etsy_listings.core.batches.records import (
     Batch,
     BatchRow,
@@ -24,7 +23,7 @@ from etsy_listings.core.batches.records import (
 )
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing_validation import check_design_resolution
-from etsy_listings.core.config.slug import slugify
+from etsy_listings.core.config.slug import allocate, slugify
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.listing_templates import FrozenListingTemplate
 from etsy_listings.core.wire import WIRE

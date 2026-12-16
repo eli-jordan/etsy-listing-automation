@@ -18,6 +18,7 @@ from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory
 from etsy_listings.core.application.ai.t3_provider import t3_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
+from etsy_listings.core.application.common_media import SharedNameTakenError
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -47,6 +48,9 @@ from etsy_listings.server.api.extension import VERSION_HEADER
 from etsy_listings.server.api.extension import router as extension_router
 from etsy_listings.server.api.files import router as files_router
 from etsy_listings.server.api.follow_ups import router as follow_ups_router
+from etsy_listings.server.api.graphic_components import router as graphic_components_router
+from etsy_listings.server.api.layer_assets import router as layer_assets_router
+from etsy_listings.server.api.layers import router as layers_router
 from etsy_listings.server.api.listing_messages import router as listing_messages_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
@@ -58,7 +62,7 @@ from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
-from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, StagingRefusal
+from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -215,6 +219,9 @@ API_ROUTERS = (
     listing_messages_router,
     message_files_router,
     samples_router,
+    layers_router,
+    graphic_components_router,
+    layer_assets_router,
     listing_templates_router,
     batches_router,
     media_files_router,
@@ -242,6 +249,7 @@ def register_refusals(app: FastAPI) -> None:
     for category, status in REFUSAL_STATUS.items():
         app.add_exception_handler(category, _refusal_handler(status))
     app.add_exception_handler(StagingRefusedError, _staging_refusal)
+    app.add_exception_handler(SharedNameTakenError, _name_taken)
 
 
 def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Response]]:
@@ -256,6 +264,18 @@ async def _staging_refusal(_request: Request, exc: Exception) -> Response:
     assert isinstance(exc, StagingRefusedError)
     refusal = StagingRefusal(detail=exc.message, remedy=exc.remedy)
     return JSONResponse(status_code=422, content=refusal.model_dump())
+
+
+async def _name_taken(_request: Request, exc: Exception) -> Response:
+    assert isinstance(exc, SharedNameTakenError)
+    refusal = NameTaken(
+        detail=str(exc),
+        name=exc.name,
+        suggestion=exc.suggestion,
+        used_by=exc.used_by,
+        components=exc.components,
+    )
+    return JSONResponse(status_code=409, content=refusal.model_dump())
 
 
 _ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}

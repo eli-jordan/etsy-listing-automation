@@ -9,6 +9,7 @@ from pathlib import Path
 
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.listing_validation import Issue
+from etsy_listings.core.config.media import TemplateMediaEntry
 from etsy_listings.core.errors import ConflictError, UserFacingError
 from etsy_listings.core.listing_templates.check import check_listing_template_files
 from etsy_listings.core.workspace import layout
@@ -42,6 +43,8 @@ class AssetCopy:
 class ListingTemplateDraft:
     template: ListingTemplate
     assets: tuple[AssetCopy, ...]
+    layered_images: int = 0
+    """How many of the source's images have layers, which a template leaves out."""
 
     def source(self, ref: str) -> Path | None:
         return next((asset.source for asset in self.assets if asset.ref == ref), None)
@@ -75,7 +78,12 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
             "prices": source.prices,
             "pricing_plan": source.pricing_plan,
             "price_overrides": source.price_overrides,
-            "media": source.media,
+            "media": [
+                entry.model_dump(exclude={"id", "layers"})
+                if isinstance(entry, TemplateMediaEntry)
+                else entry
+                for entry in source.media
+            ],
             "etsy": {
                 "description": {"text": etsy.description.text, "ref": etsy.description.ref},
                 "renewal": etsy.renewal,
@@ -107,7 +115,14 @@ def from_listing(workspace: Workspace, listing: str) -> ListingTemplateDraft:
             else None,
         }
     )
-    return ListingTemplateDraft(template=rewritten, assets=assets)
+    return ListingTemplateDraft(
+        template=rewritten,
+        assets=assets,
+        layered_images=sum(
+            isinstance(entry, TemplateMediaEntry) and entry.layers is not None
+            for entry in source.media
+        ),
+    )
 
 
 def _resolve_listing_ref(workspace: Workspace, ref: str, listing_dir: Path) -> Path:

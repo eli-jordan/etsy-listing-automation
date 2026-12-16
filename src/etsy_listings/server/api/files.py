@@ -11,7 +11,7 @@ from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from PIL import Image
+from PIL import Image, ImageOps
 
 from etsy_listings.core.application import batch_staging, batch_workflow
 from etsy_listings.core.application.mockup_templates import template_photo
@@ -189,6 +189,7 @@ def thumbnail_response(source: Path, longest: int = THUMBNAIL_MAX) -> Response:
     """
     buffer = BytesIO()
     with Image.open(source) as img:
+        ImageOps.exif_transpose(img, in_place=True)
         small = img.convert("RGBA")
         small.thumbnail((longest, longest))
         small.save(buffer, format="PNG")

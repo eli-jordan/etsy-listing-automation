@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
@@ -21,9 +21,13 @@ from etsy_listings.core.config.artwork import (
 )
 from etsy_listings.core.config.custom_listing import PROOF_MODELS, VARIABLE, CustomListing
 from etsy_listings.core.config.garment_profile import GarmentProfile
-from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
+from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import ProbeFailure, VideoFacts
+from etsy_listings.core.config.media import (
+    MockupChoice,
+    ProbeFailure,
+    VideoFacts,
+)
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
 from etsy_listings.core.garment_shape.facts import garment_shape
@@ -285,7 +289,7 @@ def _check_template_kind_colour_match(
 ) -> list[Issue]:
     issues: list[Issue] = []
     for entry in listing.media:
-        if not isinstance(entry, TemplateMediaEntry):
+        if not isinstance(entry, MockupChoice):
             continue
         info = templates.get(entry.template)
         if info is None:
@@ -334,16 +338,14 @@ def _check_variation_images(listing: Production) -> list[Issue]:
     name = listing.etsy.variation_images
     if name is None:
         return []
-    referenced = {
-        entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)
-    }
+    referenced = {entry.template for entry in listing.media if isinstance(entry, MockupChoice)}
     if name not in referenced:
         message = f"{name!r} is set as the colour-swatch template, but nothing in media: "
         return [Issue(*_GALLERY, f"{message}references it.")]
     covered = {
         entry.colour
         for entry in listing.media
-        if isinstance(entry, TemplateMediaEntry) and entry.template == name and entry.colour
+        if isinstance(entry, MockupChoice) and entry.template == name and entry.colour
     }
     missing = [colour for colour in listing.colors if colour not in covered]
     return _issue(
@@ -390,7 +392,7 @@ def _depicted(listing: Listing, templates: Mapping[str, TemplateInfo]) -> _Depic
     colours: dict[str, None] = {}
     colourless: dict[str, None] = {}
     for entry in listing.media:
-        if not isinstance(entry, TemplateMediaEntry):
+        if not isinstance(entry, MockupChoice):
             continue
         scene = _scene_colours(entry, templates)
         if scene.single_names_none:
@@ -405,9 +407,7 @@ class _SceneColours(NamedTuple):
     single_names_none: bool
 
 
-def _scene_colours(
-    entry: TemplateMediaEntry, templates: Mapping[str, TemplateInfo]
-) -> _SceneColours:
+def _scene_colours(entry: MockupChoice, templates: Mapping[str, TemplateInfo]) -> _SceneColours:
     if entry.colour is not None:
         return _SceneColours([entry.colour], single_names_none=False)
     info = templates.get(entry.template)
@@ -450,23 +450,23 @@ NO_SAMPLES: Final[Mapping[str, SampleFacts]] = MappingProxyType({})
 _GALLERY_WHERE = "Listing Images"
 
 
-def _scene_name(entry: TemplateMediaEntry) -> str:
+def _scene_name(entry: MockupChoice) -> str:
     return entry.template if entry.colour is None else f"{entry.template} · {entry.colour}"
 
 
-def _sample_issue(entry: TemplateMediaEntry, samples: Mapping[str, SampleFacts]) -> str | None:
+def _sample_issue(entry: MockupChoice, samples: Mapping[str, SampleFacts]) -> str | None:
     """Why ``entry`` prints no sample's proof, or ``None`` when it prints one."""
     scene = _scene_name(entry)
     choice = entry.sample
     if choice is None:
-        return f"Choose a sample for {scene}"
+        return f"choose a sample for {scene}."
     found = samples.get(choice.id)
     if found is None:
-        return f"Sample {choice.id} was removed: choose another sample for {scene}"
+        return f"sample {choice.id} was removed. Choose another sample for {scene}."
     if choice.proof not in found.proofs:
         return (
-            f"{found.label}'s proof {choice.proof} is gone, made again since: choose a proof "
-            f"for {scene}"
+            f"{found.label}'s proof {choice.proof} is gone, made again since. Choose a proof "
+            f"for {scene}."
         )
     return None
 
@@ -475,8 +475,14 @@ def check_gallery_samples(
     listing: Listing, samples: Mapping[str, SampleFacts] = NO_SAMPLES
 ) -> list[Issue]:
     """A custom listing has no design file, so each mockup photo prints one of its samples'
-    proofs (interactions, *Listing Images*). Its own photos need none."""
-    mockups = [entry for entry in listing.media if isinstance(entry, TemplateMediaEntry)]
+    proofs (interactions, *Listing Images*). Its own photos need none. Each issue names its
+    entry's gallery position, since two images may show one template and colour (spec, *When
+    an image can't be made*)."""
+    mockups = [
+        (position, entry)
+        for position, entry in enumerate(listing.media, start=1)
+        if isinstance(entry, MockupChoice)
+    ]
     if not mockups:
         return []
     if not any(facts.proofs for facts in samples.values()):
@@ -494,10 +500,10 @@ def check_gallery_samples(
                 "or use your own photos.",
             )
         ]
-    problems = (_sample_issue(entry, samples) for entry in mockups)
     return [
-        Issue("block", "images", _GALLERY_WHERE, problem)
-        for problem in dict.fromkeys(problem for problem in problems if problem is not None)
+        Issue("block", "images", _GALLERY_WHERE, f"Image {position}: {problem}")
+        for position, entry in mockups
+        if (problem := _sample_issue(entry, samples)) is not None
     ]
 
 
@@ -732,9 +738,7 @@ def check_template_positions(
     *,
     name: str = "",
 ) -> list[Issue]:
-    referenced = {
-        entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)
-    }
+    referenced = {entry.template for entry in listing.media if isinstance(entry, MockupChoice)}
     problems = []
     for template_name, position in (listing.template_positions or {}).items():
         key = f"template_positions.{template_name}"
@@ -753,9 +757,7 @@ def positions_outside_limits(
     templates: Mapping[str, AnyTemplate],
     limits: TemplatePositionLimits,
 ) -> list[str]:
-    referenced = {
-        entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)
-    }
+    referenced = {entry.template for entry in listing.media if isinstance(entry, MockupChoice)}
     outside: list[str] = []
     for template_name, position in (listing.template_positions or {}).items():
         template = templates.get(template_name) if template_name in referenced else None
@@ -807,6 +809,8 @@ class CheckInputs:
     ``None`` when it does not resolve."""
     samples: Mapping[str, SampleFacts] = NO_SAMPLES
     """A custom listing's samples by id, which its mockup photos print."""
+    layer_problems: Sequence[str] = ()
+    """``LayeredImages.problems()`` (``core/layers/images.py``); each blocks deploy (P7)."""
 
 
 MAX_QUESTIONS: Final = 5
@@ -967,7 +971,7 @@ def check_listing(
     issues += _check_variation_images(listing)
     issues += _check_positions(listing, inputs)
     for name in dict.fromkeys(
-        entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)
+        entry.template for entry in listing.media if isinstance(entry, MockupChoice)
     ):
         info = templates.get(name)
         if info is not None:
@@ -975,6 +979,9 @@ def check_listing(
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
     issues += check_customisation(listing, inputs)
+    issues += [
+        Issue("block", "images", _GALLERY_WHERE, problem) for problem in inputs.layer_problems
+    ]
     if published is not None:
         issues += check_lifecycle_verb(listing.lifecycle, published=published)
     return issues

@@ -183,7 +183,7 @@ class TestVideos:
     def test_every_video_the_listing_names_is_probed_and_keyed_by_its_ref(
         self, workspace: Workspace
     ) -> None:
-        thumb = TemplateMediaEntry(template="flat-lay-01", colour="black")
+        thumb = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
         listing = _video_listing(
             workspace, [thumb, "common-media/size-guide.mp4", "./close-up.mov"]
         )
@@ -213,7 +213,7 @@ class TestVideos:
             return real(path)
 
         monkeypatch.setattr(facts_module, "probe_video", counting)
-        thumb = TemplateMediaEntry(template="flat-lay-01", colour="black")
+        thumb = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
         listing = _video_listing(workspace, [thumb, "common-media/size-guide.mp4"])
         facts = WorkspaceFacts.gather(workspace)
 
@@ -233,7 +233,7 @@ class TestVideos:
             return real(path)
 
         monkeypatch.setattr(facts_module, "probe_video", counting)
-        thumb = TemplateMediaEntry(template="flat-lay-01", colour="black")
+        thumb = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
         listing = _video_listing(workspace, [thumb, "common-media/size-guide.mp4"])
         listing_dir = workspace.listing_dir("take-a-hike")
 
@@ -250,7 +250,7 @@ class TestVideos:
         assert clip.has_audio is True
 
     def test_a_missing_clip_is_a_probe_failure(self, workspace: Workspace) -> None:
-        thumb = TemplateMediaEntry(template="flat-lay-01", colour="black")
+        thumb = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
         listing = _video_listing(workspace, [thumb, "./gone.mp4"])
         [failure] = (
             WorkspaceFacts.gather(workspace)
@@ -265,7 +265,7 @@ class TestVideos:
     ) -> None:
         """A `../` ref still loads as a string; the banner has to be
         able to say so rather than 500."""
-        thumb = TemplateMediaEntry(template="flat-lay-01", colour="black")
+        thumb = TemplateMediaEntry(id="flat-lay-01-black", template="flat-lay-01", colour="black")
         listing = _video_listing(workspace, [thumb, "../../common-media/size-guide.mp4"])
         [failure] = (
             WorkspaceFacts.gather(workspace)

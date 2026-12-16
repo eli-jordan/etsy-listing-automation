@@ -1,10 +1,10 @@
-"""`naming.allocate` (name allocation; spec *Cleaning and editing names*): the base name
+"""`slug.allocate` (name allocation; spec *Cleaning and editing names*): the base name
 when it is free, else the smallest free ``-N`` from 2, judged casefolded
 against everything a name must not collide with."""
 
 from __future__ import annotations
 
-from etsy_listings.core.batches.naming import allocate
+from etsy_listings.core.config.slug import allocate
 
 
 def test_a_free_base_name_is_kept() -> None:

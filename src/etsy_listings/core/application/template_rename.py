@@ -16,7 +16,6 @@ from etsy_listings.core.application.mockup_templates import require_template
 from etsy_listings.core.application.refusals import TemplateNameTakenError
 from etsy_listings.core.batches.records import BatchRecords
 from etsy_listings.core.config.template_refs import rename_template_refs
-from etsy_listings.core.engine.template_refs import follow_template_rename_locked
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import (
@@ -166,5 +165,4 @@ def _follow_listing_locked(
             if target.is_dir():
                 remove_tree(target)
             source.replace(target)
-    follow_template_rename_locked(workspace, listing, old, new)
     return written is not None

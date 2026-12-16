@@ -39,6 +39,15 @@ and the Etsy gallery order. Selecting a colour alone does not request a photo.
 The [gallery and path decisions](../adr/README.md) explain image/video ordering
 and reusable versus listing-local assets.
 
+A mockup entry may name its layers with `layers: ./layers/<entry id>.yaml`, and
+`fields:` holds the listing's typed values those layers read as
+`{listing.field.<name>}`. Saving an image's layers writes the file and the key;
+removing the entry deletes the file. A missing or unreadable file, any other
+path, a file two entries share, an unknown graphic component and `{var.*}`
+outside a component block deploy. See the
+[layer editor specification](../features/layer-editor-20261213/spec.md) and
+[layers.py](../../src/etsy_listings/core/config/layers.py).
+
 A requested colour that matches no catalog colour is refused. A requested
 size that no colour offers is also refused. A missing colour/size cell is
 reported and skipped, because the printer may offer a sparse matrix. See

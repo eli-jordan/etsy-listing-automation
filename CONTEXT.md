@@ -27,11 +27,28 @@ A listing's own position for artwork on one mockup template, or one placement
 within a template showing several garments. It changes the mockup only.
 _Avoid_: print placement, template calibration, per-colour position
 
+**Gallery entry**:
+One image or video in a listing's ordered `media`. Each mockup entry has a stable
+id, its own sample choice and its own layers; two entries may show the same template and colour.
+A bare file entry keeps its path as its identity.
+_Avoid_: scene (several entries can share one rendered scene)
+
 **Template state**:
 What a mockup template's saved files amount to: absent (no `template.yaml` yet),
 unreadable (one that will not load), needs repair (a calibration transaction
 stands in the way) or loaded.
 _Avoid_: calibration status, which the rail derives from a loaded config
+
+**Graphic component**:
+A shared layer composition with declared variables and a canvas size. An image
+holds a copy that follows the component and supplies its own variable values.
+Detaching a copy replaces it with grouped elements showing the same values.
+_Avoid_: preset, instance
+
+**Listing field**:
+A named, typed value that a listing's images can reference. A field can itself
+refer to listing data or another field; cycles and missing values are issues.
+_Avoid_: component variable (which belongs to a graphic component)
 
 **Label**:
 Free-form text a seller tags a mockup template with, for finding it, such as

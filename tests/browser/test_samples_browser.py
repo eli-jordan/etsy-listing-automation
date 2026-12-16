@@ -26,6 +26,7 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import (
     LINK,
     JobAnswer,
@@ -99,7 +100,9 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
             for sample in list_samples(workspace, FIXTURE_LISTING):
                 for model in ("nano-banana-2.1", "gpt-image-2"):
                     said = AgentVersion(model, "Likeness kept")
-                    add_version(workspace, run, key_design(), said, sample=sample.id)
+                    add_version(
+                        workspace, run, key_design(), said, FakeUpscaler(), sample=sample.id
+                    )
             return turn_finished({"summary": "Proofs for the sample.", "spend": 0.08})
 
         return {"samples": make_samples, "generate": nothing_saved, "photo-check": nothing_saved}

@@ -38,7 +38,7 @@ function show(stages: StagePlanDTO[], props: Partial<Omit<ViewProps, "comparison
   render(
     <ComparisonView
       comparison={buildComparison(plan(stages, etsyListingId))}
-      listing={{ name: "take-a-hike", scene: null }}
+      listing={{ name: "take-a-hike" }}
       renderSnapshot={null}
       previewsWaiting={new Set()}
       collapsed={false}
@@ -68,7 +68,7 @@ const ETSY_LISTING_SNAPSHOT: EtsyListingSnapshot = {
 
 describe("ComparisonView: an image re-rendered in place", () => {
   it("shows Etsy's image replaced beside this plan's preview of it", () => {
-    const ref = "hanging-on-fence:chambray";
+    const ref = "hanging-on-fence-chambray";
     show(
       [
         stage({ stage: "render", will_run: true, reason: "design or template changed" }),
@@ -84,14 +84,16 @@ describe("ComparisonView: an image re-rendered in place", () => {
         }),
       ],
       {
-        listing: { name: "x", scene: null },
+        listing: { name: "x" },
         etsyListingId: 1,
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
               scene: "hanging-on-fence/chambray",
               template: "hanging-on-fence",
               colour: "chambray",
+              entries: [ref],
               state: "stale",
               preview: true,
               scene_hash: "abc",
@@ -194,7 +196,7 @@ describe("ComparisonView's drifted fields", () => {
           ],
         }),
       ],
-      { listing: { name: "x", scene: null }, collapsed, etsyListingId: 1 },
+      { listing: { name: "x" }, collapsed, etsyListingId: 1 },
     );
   }
 
@@ -247,18 +249,20 @@ describe("ComparisonView's rendered scenes", () => {
         stage({
           stage: "etsy_media",
           snapshot: {
-            desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }],
+            desired: [{ rank: 1, ref: "flat-lay-black", file: "x.png" }],
             live: [],
           },
         }),
       ],
       {
         renderSnapshot: {
+          layers: [],
           scenes: [
             {
-              scene: "flat-lay:black",
+              scene: "flat-lay/black",
               template: "flat-lay",
               colour: "black",
+              entries: ["flat-lay-black"],
               state: "missing",
               preview: true,
               scene_hash: sceneHash,
@@ -275,19 +279,177 @@ describe("ComparisonView's rendered scenes", () => {
     ).not.toBeNull();
   });
 
+  it("finds each entry's own scene by its id, two samples on one template and colour", () => {
+    const first = "a".repeat(64);
+    const second = "b".repeat(64);
+    const scene = (key: string, entry: string, sceneHash: string) => ({
+      scene: key,
+      template: "flat-lay",
+      colour: "black",
+      entries: [entry],
+      state: "missing" as const,
+      preview: true,
+      scene_hash: sceneHash,
+    });
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: {
+            desired: [
+              { rank: 1, ref: "flat-lay-black", file: "x.png" },
+              { rank: 2, ref: "flat-lay-black-2", file: "y.png" },
+            ],
+            live: [],
+          },
+        }),
+      ],
+      {
+        renderSnapshot: {
+          layers: [],
+          scenes: [
+            scene("flat-lay/black/s1-p1", "flat-lay-black", first),
+            scene("flat-lay/black/s2-p1", "flat-lay-black-2", second),
+          ],
+        },
+      },
+    );
+
+    expect(screen.getByAltText("flat-lay-black")).toHaveAttribute(
+      "src",
+      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${first}`,
+    );
+    expect(screen.getByAltText("flat-lay-black-2")).toHaveAttribute(
+      "src",
+      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${second}`,
+    );
+  });
+
+  it("shows an unchanged entry's scene through its entry's own scene preview", () => {
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: { desired: [{ rank: 1, ref: "flat-lay-black-2", file: "y.png" }], live: [] },
+        }),
+      ],
+      {
+        listing: { name: "take-a-hike" },
+        renderSnapshot: {
+          layers: [],
+          scenes: [
+            {
+              scene: "flat-lay/black/s2-p1",
+              template: "flat-lay",
+              colour: "black",
+              entries: ["flat-lay-black-2"],
+              state: "cached",
+              preview: false,
+              scene_hash: "c".repeat(64),
+            },
+          ],
+        },
+      },
+    );
+
+    const src = screen.getByAltText("flat-lay-black-2").getAttribute("src") ?? "";
+    expect(src).toContain("/api/listings/take-a-hike/scene-preview?");
+    const query = new URLSearchParams(src.split("?")[1]);
+    expect(query.get("entry")).toBe("flat-lay-black-2");
+    expect(query.get("colour")).toBe("black");
+    expect(query.get("v")).toBe("c".repeat(64));
+    expect(query.get("layers")).toBeNull();
+  });
+
   it("shows a spinner for a scene whose preview the server is still rendering", () => {
     show(
       [
         stage({
           stage: "etsy_media",
-          snapshot: { desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }], live: [] },
+          snapshot: { desired: [{ rank: 1, ref: "flat-lay-black", file: "x.png" }], live: [] },
         }),
       ],
-      { previewsWaiting: new Set(["flat-lay|black"]) },
+      {
+        previewsWaiting: new Set(["flat-lay-black"]),
+        renderSnapshot: {
+          layers: [],
+          scenes: [
+            {
+              scene: "flat-lay/black",
+              template: "flat-lay",
+              colour: "black",
+              entries: ["flat-lay-black"],
+              state: "missing",
+              preview: false,
+              scene_hash: "d".repeat(64),
+            },
+          ],
+        },
+      },
     );
 
-    expect(screen.queryByAltText("flat-lay:black")).toBeNull();
+    expect(screen.queryByAltText("flat-lay-black")).toBeNull();
     expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
+  });
+});
+
+describe("ComparisonView: an image with layers", () => {
+  const ref = "flat-lay-ivory";
+  const scene = {
+    scene: "flat-lay/ivory",
+    template: "flat-lay",
+    colour: "ivory",
+    entries: [ref],
+    state: "stale" as const,
+    preview: true,
+    scene_hash: "e".repeat(64),
+  };
+  const layer = (state: "stale" | "cached") => ({
+    entry: ref,
+    scene: "flat-lay/ivory",
+    state,
+    preview: state !== "cached",
+    layers_hash: "f".repeat(64),
+  });
+
+  function showLayered(state: "stale" | "cached", waiting: string[] = []) {
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: { desired: [{ rank: 1, ref, file: "x.png" }], live: [] },
+        }),
+      ],
+      {
+        listing: { name: "take-a-hike" },
+        previewsWaiting: new Set(waiting),
+        renderSnapshot: { scenes: [scene], layers: [layer(state)] },
+      },
+    );
+  }
+
+  it("shows the plan's layer render, not the bare scene", () => {
+    showLayered("stale");
+
+    expect(screen.getByAltText(ref).getAttribute("src")).toBe(
+      `/api/listings/take-a-hike/layer-previews/${ref}?hash=${"f".repeat(64)}`,
+    );
+  });
+
+  it("waits for the layer render even when the scene's preview is ready", () => {
+    showLayered("stale", [`${ref}+layers`]);
+
+    expect(screen.queryByAltText(ref)).toBeNull();
+    expect(document.querySelector(".dv-thumb .spinner")).not.toBeNull();
+  });
+
+  it("shows an unchanged layered image with its layers drawn", () => {
+    showLayered("cached");
+
+    const src = screen.getByAltText(ref).getAttribute("src") ?? "";
+    const query = new URLSearchParams(src.split("?")[1]);
+    expect(query.get("entry")).toBe(ref);
+    expect(query.get("layers")).toBe("1");
   });
 });
 

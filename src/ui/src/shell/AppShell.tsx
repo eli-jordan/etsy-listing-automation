@@ -1,6 +1,7 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
+import { ShapesIcon } from "@phosphor-icons/react/dist/csr/Shapes";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
@@ -124,6 +125,10 @@ export function AppShell() {
           <NavLink to="/templates" className={rareClass}>
             <MockupsIcon />
             Mockup Templates
+          </NavLink>
+          <NavLink to="/graphic-components" className={rareClass}>
+            <ShapesIcon />
+            Graphic components
           </NavLink>
           {isPhone && <MoreTab warning={Boolean(warning)} />}
         </nav>

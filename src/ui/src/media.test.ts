@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  galleryPicture,
   isInMedia,
   mediaKind,
   mediaLabel,
@@ -11,6 +12,7 @@ import {
   sceneSource,
   templatePicture,
 } from "./media";
+import { listingDetail } from "./test/listings";
 import type { MediaEntry, TemplateSummary } from "./types";
 
 /**
@@ -320,7 +322,100 @@ describe("pictureFor in the listing-template editor", () => {
   });
 });
 
+describe("galleryPicture", () => {
+  const ENTRY = {
+    id: "one",
+    template: "flat-lay-01",
+    colour: "black",
+    layers: "./layers/one.yaml",
+    sample: { id: "s1", proof: "p1" },
+  };
+  const SAVED_ENTRY = listingDetail({
+    name: "pet-tee",
+    media: [ENTRY],
+    picture_versions: { one: { scene: "s1", layered: "l1" }, two: { scene: "s2" } },
+  });
+  const versions = (one: { scene: string; layered?: string }) => ({
+    ...SAVED_ENTRY,
+    picture_versions: { ...SAVED_ENTRY.picture_versions, one },
+  });
+  const ADDRESS = "/api/listings/pet-tee/scene-preview?template=flat-lay-01&colour=black";
+
+  it("draws the layers of an image that has them, at the size asked for", () => {
+    expect(galleryPicture(SAVED_ENTRY, ENTRY)).toBe(
+      `${ADDRESS}&scale=editor&v=l1&entry=one&layers=1`,
+    );
+    expect(galleryPicture(SAVED_ENTRY, ENTRY, { size: "full" })).toBe(
+      `${ADDRESS}&v=l1&entry=one&layers=1`,
+    );
+  });
+
+  it("draws the bare mockup when asked, or when the image has no layers", () => {
+    const bare = `${ADDRESS}&scale=editor&v=s1&entry=one`;
+    expect(galleryPicture(SAVED_ENTRY, ENTRY, { layers: false })).toBe(bare);
+    expect(galleryPicture(versions({ scene: "s1" }), ENTRY)).toBe(bare);
+  });
+
+  it("serves a file as it is", () => {
+    expect(galleryPicture(SAVED_ENTRY, "common-media/sizing.png")).toBe(
+      pictureFor("common-media/sizing.png", null, "full"),
+    );
+    expect(galleryPicture(SAVED_ENTRY, "./back.png")).toBe("/api/files/listings/pet-tee/back.png");
+  });
+
+  it.each([
+    ["the layers changed", versions({ scene: "s1", layered: "l2" }), true, false],
+    ["the mockup under them changed", versions({ scene: "s3", layered: "l3" }), true, true],
+    [
+      "another image changed",
+      {
+        ...SAVED_ENTRY,
+        picture_versions: { ...SAVED_ENTRY.picture_versions, two: { scene: "s9" } },
+      },
+      false,
+      false,
+    ],
+    [
+      "the listing was saved",
+      { ...SAVED_ENTRY, modified_at: "2027-01-01T00:00:00Z" },
+      false,
+      false,
+    ],
+    ["its design hash changed", { ...SAVED_ENTRY, design_content_hash: "other" }, false, false],
+  ])("has a new address only for what the picture shows: %s", (_what, saved, layered, bare) => {
+    const moved = (options?: { layers: boolean }) =>
+      galleryPicture(saved, ENTRY, options) !== galleryPicture(SAVED_ENTRY, ENTRY, options);
+    expect([moved(), moved({ layers: false })]).toEqual([layered, bare]);
+  });
+
+  it("keeps its address while the page's own edits to the entry are unsaved", () => {
+    const edited = { ...ENTRY, sample: { id: "s2", proof: "p1" } };
+    expect(galleryPicture(SAVED_ENTRY, edited)).toBe(galleryPicture(SAVED_ENTRY, ENTRY));
+  });
+
+  it("names no entry the server hasn't saved", () => {
+    const unsaved = { template: "flat-lay-01", colour: "black" };
+    expect(galleryPicture(SAVED_ENTRY, unsaved)).toBe(`${ADDRESS}&scale=editor&v=`);
+    expect(galleryPicture(SAVED_ENTRY, { ...unsaved, id: "new" })).not.toContain("entry=");
+  });
+});
+
 describe("ownedTile", () => {
+  it.each(["tile", "full"] as const)("draws each saved entry at %s size", (size) => {
+    const first = { id: "first", template: "flat-lay-01", colour: "black" };
+    const second = { ...first, id: "second" };
+    const picture_versions = { first: { scene: "a" }, second: { scene: "b" } };
+    const gallery = { name: "pet-tee", picture_versions };
+    const source = { listing: "pet-tee", version: "saved", gallery };
+    const urls = [first, second].map(
+      (entry) => new URL(pictureFor(entry, source, size), "http://localhost"),
+    );
+    expect(urls.map((url) => url.pathname)).toEqual([
+      "/api/listings/pet-tee/scene-preview",
+      "/api/listings/pet-tee/scene-preview",
+    ]);
+    expect(urls.map((url) => url.searchParams.get("entry"))).toEqual(["first", "second"]);
+  });
   /* A card's picture of one gallery entry, whoever's `./` files it names: a
      listing's while Save as listing template is still a draft, a listing
      template's own once it is saved. */

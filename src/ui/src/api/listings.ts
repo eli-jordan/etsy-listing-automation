@@ -21,8 +21,17 @@ export function getListing(name: string): Promise<ListingDetail> {
   return detail(client.GET("/api/listings/{name}", listingPath(name)));
 }
 
-export function patchListing(name: string, body: Record<string, unknown>): Promise<ListingDetail> {
-  return detail(client.PATCH("/api/listings/{name}", { ...listingPath(name), body }));
+/** `gallery`: the `media_version` that `body`'s `media` was edited from; a `412` when it is old. */
+export function patchListing(
+  name: string,
+  body: Record<string, unknown>,
+  gallery?: string,
+): Promise<ListingDetail> {
+  const params = {
+    path: { name },
+    ...(gallery && "media" in body ? { query: { media_version: gallery } } : {}),
+  };
+  return detail(client.PATCH("/api/listings/{name}", { params, body }));
 }
 
 /** `custom`: a draft with `kind: custom` and the default proofs (`?kind=custom`). */
@@ -75,11 +84,16 @@ export function listingScenePreviewUrl(
   colour: string | null,
   cacheKey: string,
   scale: "editor" | "full" = "full",
+  entry: string | null = null,
+  layers = false,
 ): string {
   const params = new URLSearchParams({ template });
   if (colour) params.set("colour", colour);
   if (scale === "editor") params.set("scale", scale);
   params.set("v", cacheKey);
+  if (entry !== null) params.set("entry", entry);
+  // The entry's layers drawn over its scene (technical design, *API*).
+  if (entry !== null && layers) params.set("layers", "1");
   return `/api/listings/${encodeURIComponent(listing)}/scene-preview?${params.toString()}`;
 }
 
@@ -92,10 +106,15 @@ export async function scenePreviewChanged(url: string): Promise<boolean> {
   const template = params.get("template");
   if (template === null) return false;
   const colour = params.get("colour");
+  const entry = params.get("entry");
   const check = client.GET("/api/listings/{name}/scene-preview/check", {
     params: {
       path: { name: decodeURIComponent(name) },
-      query: colour === null ? { template } : { template, colour },
+      query: {
+        template,
+        ...(colour === null ? {} : { colour }),
+        ...(entry === null ? {} : { entry }),
+      },
     },
   });
   return check.then(
@@ -110,10 +129,12 @@ export function listingSceneArtworkUrl(
   colour: string | null,
   placement: string | null,
   cacheKey: string,
+  entry: string | null = null,
 ): string {
   const params = new URLSearchParams({ template, v: cacheKey });
   if (colour) params.set("colour", colour);
   if (placement) params.set("placement", placement);
+  if (entry !== null) params.set("entry", entry);
   return `/api/listings/${encodeURIComponent(listing)}/scene-artwork?${params.toString()}`;
 }
 

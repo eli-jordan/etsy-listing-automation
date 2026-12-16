@@ -38,7 +38,6 @@ from etsy_listings.core.render.config import (
     scene_layers,
 )
 from etsy_listings.core.render.pipeline import Layer, render_scene
-from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
 from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
@@ -530,16 +529,3 @@ def scaled(cfg: RenderConfig, scale: float) -> RenderConfig:
             "displace": cfg.displace.model_copy(update={"strength": cfg.displace.strength * scale}),
         }
     )
-
-
-def template_swatch(
-    workspace: Workspace, name: str, colour: str, *, photo: Callable[[Path], RGB]
-) -> str:
-    config = _load_config(workspace, name)
-    if not isinstance(config, ColourMatrixTemplate):
-        raise MissingError(f"{name!r} is not a colour-matrix template")
-    scene = workspace.scene_photo(name, colour)
-    if not scene.path.is_file():
-        raise MissingError(f"no photo for {name!r} colour {colour!r}")
-    red, green, blue = sample_swatch(photo(scene.path), config.bounding_box)
-    return f"#{red:02x}{green:02x}{blue:02x}"

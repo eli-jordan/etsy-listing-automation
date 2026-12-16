@@ -151,3 +151,29 @@ class TestByPlanHash:
         )
 
         assert response.status_code == 404
+
+
+class TestLayerPreview:
+    """``GET /api/listings/{name}/layer-previews/{entry}?hash=``: the reviewed plan's
+    layer render for one gallery entry (the deploy review, plan PR 5a)."""
+
+    def test_serves_the_plans_layer_preview(self, workspace_root: Path) -> None:
+        workspace = Workspace.discover(root_override=workspace_root)
+        path = workspace.layer_preview_file(LISTING, "flat-lay-01-ivory", "a" * 64)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\x89PNG layered")
+
+        response = _client(workspace_root).get(
+            f"/api/listings/{LISTING}/layer-previews/flat-lay-01-ivory", params={"hash": "a" * 64}
+        )
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.content == b"\x89PNG layered"
+
+    def test_a_hash_with_no_layer_preview_is_404(self, workspace_root: Path) -> None:
+        response = _client(workspace_root).get(
+            f"/api/listings/{LISTING}/layer-previews/flat-lay-01-ivory", params={"hash": "0" * 64}
+        )
+
+        assert response.status_code == 404

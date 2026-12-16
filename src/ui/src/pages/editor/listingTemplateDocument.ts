@@ -19,8 +19,11 @@ export function templateAsListing(template: ListingTemplateDetail): ListingDetai
     pricing_plan: template.pricing_plan ?? null,
     price_overrides: template.price_overrides,
     media: template.media,
+    media_version: "",
+    picture_versions: {},
     design: {},
     printify_placement: {},
+    fields: {},
     brief: "",
     kind: "stock",
     kind_locked: false,
@@ -88,6 +91,10 @@ export function listingTemplateTransport(source: ListingTemplateSource | null): 
     save: async (name, _patch, body) =>
       outcome(
         await dataOf(client.PUT("/api/listing-templates/{name}", { ...templatePath(name), body })),
+      ),
+    read: async (name) =>
+      templateAsListing(
+        await dataOf(client.GET("/api/listing-templates/{name}", templatePath(name))),
       ),
     rename: async (from, to) => {
       const body = { new_name: to };

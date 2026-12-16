@@ -475,6 +475,9 @@ class PreviewRenderedEvent(BaseModel):
     listing: str
     template: str
     colour: str | None
+    entries: tuple[str, ...] = ()
+    """Empty in events stored before PR 5a: the fold reads them as the scene's entries."""
+    layers: bool = False
 
 
 class StageApplyingEvent(BaseModel):

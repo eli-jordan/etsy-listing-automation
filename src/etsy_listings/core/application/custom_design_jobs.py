@@ -15,8 +15,6 @@ from etsy_listings.core.application.orders.retention import clear_finished_order
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
-from etsy_listings.core.config.custom_designs import UPSCALER_MODEL
-from etsy_listings.core.imaging.realesrgan import RealEsrganBinaries, RealEsrganUpscaler
 from etsy_listings.core.workspace.workspace import Workspace
 
 HOUR = timedelta(hours=1)
@@ -35,7 +33,6 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
             workspace, receipts, fetch_photo=clients.etsy_upload, now=lambda: datetime.now(UTC)
         )
 
-    binaries = RealEsrganBinaries()
     printify_orders = clients.printify_orders(workspace)
     products = clients.printify(workspace)
     printify = PrintifyFulfilment(
@@ -46,10 +43,9 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
     )
 
     def print_files() -> None:
-        """Fulfilment steps 1 to 4 for approved orders, and the Printify orders cancelled
-        orders left."""
-        upscaler = RealEsrganUpscaler(clients.cli_host, model=UPSCALER_MODEL, binaries=binaries)
-        fulfil_orders(workspace, upscaler, printify, now=datetime.now(UTC))
+        """Fulfilment's steps for approved orders, and the Printify orders cancelled orders
+        left."""
+        fulfil_orders(workspace, printify, now=datetime.now(UTC))
 
     def printify_status() -> None:
         """Printify order status (approved, in production, shipped); the tracking push."""

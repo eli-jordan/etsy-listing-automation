@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -22,6 +23,7 @@ from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
+from etsy_listings.core.application.layer_previews import layered_scene
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
 from etsy_listings.core.application.listing_edits import edit_listing
@@ -66,17 +68,22 @@ from etsy_listings.core.config.listing_validation import Issue as ValidationIssu
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.engine.preview import lookup_preview
 from etsy_listings.core.engine.status import deploy_change
+from etsy_listings.core.layers.images import ImageLayers, LayeredImages, NoLayers
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
-from etsy_listings.core.workspace.listing_documents import ListingDocuments
+from etsy_listings.core.workspace.listing_documents import ListingDocuments, gallery_version
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
 from etsy_listings.server.api.etsystate import etsy_states
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.scene_responses import ScenePreviewQuery, scene_response
+from etsy_listings.server.api.scene_responses import (
+    ScenePreviewQuery,
+    layered_response,
+    scene_response,
+)
 from etsy_listings.server.api.schemas import (
     ApiModel,
     CommonCopySummary,
@@ -208,6 +215,10 @@ def _project(workspace: Workspace, view: ListingView) -> ListingDetail:
             "design_content_hash": view.design_content_hash,
             "kind_locked": view.kind_lock is not None,
             "kind_lock_reason": view.kind_lock,
+            "media_version": gallery_version(view.listing),
+            "picture_versions": {
+                entry: dataclasses.asdict(versions) for entry, versions in view.pictures.items()
+            },
         },
         context={"currency": workspace.defaults.etsy.currency},
     )
@@ -252,20 +263,33 @@ def get_listing(target: Annotated[Target, Depends(target)], request: Request) ->
     return _detail(request, target.name)
 
 
-@router.patch("/{name}", response_model=ListingDetail)
+@router.patch(
+    "/{name}",
+    response_model=ListingDetail,
+    responses=refusals({412: "The gallery changed since `media_version`; nothing was written"}),
+)
 def patch_listing(
     target: Annotated[Target, Depends(target)],
     body: dict[str, Any],
     request: Request,
     background: BackgroundTasks,
+    media_version: Annotated[str | None, Query()] = None,
 ) -> ListingDetail:
     """Merge the editor's slice into ``listing.yaml``. A merged document
     that will not validate writes nothing and answers 200 with
     ``field_errors`` beside the listing as it still is. Saved positions
     queue any Marigold coverage inference they need after the response, since
-    finding the installed worker can take seconds (ADR-0058)."""
+    finding the installed worker can take seconds (ADR-0058).
+
+    ``media_version`` is the version of the gallery that ``media`` was edited from."""
     workspace, name = target.workspace, target.name
-    refused = edit_listing(workspace, name, body, batches=app_state.services(request).batch_store)
+    refused = edit_listing(
+        workspace,
+        name,
+        body,
+        batches=app_state.services(request).batch_store,
+        media_from=media_version,
+    )
     if refused is None:
         _warm_scenes(request, name)
         if "template_positions" in body:
@@ -415,7 +439,27 @@ def listing_preview_coloured(
     return _preview_response(request, target, template, colour, content_hash)
 
 
-@router.get("/{name}/scene-preview")
+@router.get(
+    "/{name}/layer-previews/{entry}",
+    responses=refusals({404: "No layer preview rendered yet for this image"}),
+)
+def listing_layer_preview(
+    target: Annotated[Target, Depends(target)],
+    entry: str,
+    content_hash: Annotated[str, Query(alias="hash")],
+) -> Response:
+    """One gallery entry's layers drawn over its scene, as the reviewed plan's
+    ``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile)."""
+    path = target.workspace.layer_preview_file(target.name, entry, content_hash)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="no layer preview rendered yet for this image")
+    return _png(path)
+
+
+@router.get(
+    "/{name}/scene-preview",
+    responses=refusals({422: "The entry's layers, asked for, can't be drawn"}),
+)
 def scene_preview(
     target: Annotated[Target, Depends(target)],
     template: str,
@@ -429,7 +473,7 @@ def scene_preview(
     the editor shows the file Printify prints.
 
     A layer that resolves to nothing is left bare rather than failing the
-    picture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).
+    picture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).
     Each layer prints at the listing's *saved* position where it holds one
     (ADR-0058), so a landed position save is the composite the render writes.
     ``v`` is ignored; the editor sends a signature of the saved design so a
@@ -438,15 +482,25 @@ def scene_preview(
     A full-size scene may be found under pixel digests remembered from before
     a restart, which saves seconds of decoding; the editor then asks
     :func:`check_scene_preview` whether that was the right one.
+
+    With ``layers`` the entry's layers are drawn over the scene. Either size of such a picture
+    has an ETag, known without drawing it, and an unchanged one is drawn once.
     """
-    layers = _scene_layers(target, template, query.colour)
+    workspace = target.workspace
+    if_none_match = request.headers.get("if-none-match")
+    layers = _scene_layers(target, template, query.colour, query.entry)
+    scene = partial(saved_scene, workspace, template, layers, images=PREVIEW_IMAGES)
+    image: ImageLayers = NoLayers()
+    if query.layers and query.entry is not None:
+        image = LayeredImages(workspace, target.name).image(query.entry)
+    if not isinstance(image, NoLayers):
+        layered = layered_scene(workspace, image, partial(scene, size="full"))
+        return layered_response(layered, query.scale, if_none_match=if_none_match)
     if query.scale == "full":
-        picture = remembered_scene(target.workspace, template, layers, images=PREVIEW_IMAGES)
+        picture = remembered_scene(workspace, template, layers, images=PREVIEW_IMAGES)
     else:
-        picture = saved_scene(
-            target.workspace, template, layers, size=query.scale, images=PREVIEW_IMAGES
-        )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
+        picture = scene(size=query.scale)
+    return scene_response(picture, if_none_match=if_none_match)
 
 
 @router.get("/{name}/scene-preview/check", response_model=SceneCheckResponse)
@@ -458,12 +512,14 @@ def check_scene_preview(
     """Whether :func:`scene_preview` showed a scene found under a remembered
     digest that no longer names its file's pixels, so the editor should
     fetch the picture again. Computes the digests, which corrects them."""
-    layers = _scene_layers(target, template, query.colour)
+    layers = _scene_layers(target, template, query.colour, query.entry)
     changed = remembered_scene_was_wrong(target.workspace, template, layers, images=PREVIEW_IMAGES)
     return SceneCheckResponse(changed=changed)
 
 
-def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLayers:
+def _scene_layers(
+    target: Target, template: str, colour: str | None, entry: str | None
+) -> SceneLayers:
     """What ``template``'s scene paints for the *saved* listing."""
     try:
         listing = listing_scenes(target.workspace, target.name)
@@ -471,7 +527,13 @@ def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLay
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    return SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template))
+    selected = next((e for e in listing.entries if e.id == entry), None)
+    if entry is not None and selected is None:
+        raise HTTPException(status_code=404, detail=f"no gallery entry {entry!r}")
+    if selected is not None and (selected.template, selected.colour) != (template, colour):
+        raise HTTPException(status_code=422, detail="entry does not match template and colour")
+    sample = selected.sample if selected is not None else None
+    return SceneLayers(colour, listing.artwork(sample), listing.boxes(template))
 
 
 @router.get(
@@ -483,20 +545,15 @@ def scene_artwork_picture(
     template: str,
     colour: str | None = None,
     placement: str | None = None,
+    entry: str | None = None,
 ) -> Response:
     """The file one layer of this listing's scene prints, as the editor's live
     Position mode draws it: downscaled and with its transparency, unlike a list
     thumbnail. Resolved here for the reason :func:`scene_preview` is, so the
     picture under a drag and the render that replaces it print the same file."""
     workspace = target.workspace
-    try:
-        listing = listing_scenes(workspace, target.name)
-    except ConfigLoadError as exc:
-        raise HTTPException(
-            status_code=404, detail=f"listing {target.name!r} does not load"
-        ) from exc
     path = layer_artwork(
-        workspace, template, SceneLayers(colour, listing.artwork(template, colour)), placement
+        workspace, template, _scene_layers(target, template, colour, entry), placement
     )
     if path is None:
         raise HTTPException(status_code=404, detail="this layer prints nothing")

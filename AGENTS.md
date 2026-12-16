@@ -23,6 +23,9 @@ src/etsy_listings/
     clients/ printify/ and etsy/ — transport, models, fakes
     garment_shape/ a custom listing's garment on Etsy: facts.py (pure data, which blanks have a shape), cells.py (listing cells), offerings.py (written and read back)
     ai/ SEO/brief tasks (run as T3 Code threads by application/ai/t3_provider.py), prompts, proposals
+    layers/ an image's layers: images.py (LayeredImages) is the only way to check or draw a listing's layered
+      images; files.py (LayerFiles) is the only way to read, save or search layer files, components.py owns the
+      graphic components, renderer.py is the Node worker
     market/ market-informed SEO research
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation

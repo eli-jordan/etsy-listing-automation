@@ -3,19 +3,20 @@ from __future__ import annotations
 import os
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
-from typing import Literal, override
+from typing import ClassVar, Literal, override
 
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_validation import NO_SAMPLES
-from etsy_listings.core.config.media import SampleChoice, chosen_sample
+from etsy_listings.core.config.media import SampleChoice, SceneId, entry_scene, layered_entries
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.engine.change import Action, Verdict
@@ -39,6 +40,8 @@ from etsy_listings.core.engine.stages.gates import (
     check_template_positions,
     resolved_design,
 )
+from etsy_listings.core.layers.images import DrawableLayers, LayeredImages
+from etsy_listings.core.layers.renderer import LayerRenderError
 from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
@@ -148,9 +151,15 @@ SceneRender = PhotoWarpRender | PreparedRender
 """How one scene's pixels are made: the template's renderer, resolved."""
 
 
+Draw = Callable[[Path], None]
+"""Writes an image's picture to a path, whole or not at all."""
+
+
 @dataclass(frozen=True)
 class SceneWork:
-    key: str  # "template/colour" for colour-matrix, "template" otherwise
+    at_once: ClassVar[int] = PREVIEW_WORKERS
+    scene: ClassVar[None] = None
+    key: str
     template: str
     colour: str | None
     kind: str
@@ -162,6 +171,12 @@ class SceneWork:
     layers: tuple[ResolvedLayer, ...]
     output: Path
     render: SceneRender
+    template_hash: str
+    """:func:`_template_hash` of its ``template.yaml``."""
+    base_hash: str
+    """sha256 of its photo: a colour-matrix template has one per colour."""
+    entries: tuple[str, ...] = ()
+    """The ids of the ``media:`` entries that show this scene; enters no hash."""
 
     def recipe(self) -> dict[str, object]:
         """No path enters: the template's and photo's bytes are hashed
@@ -204,6 +219,107 @@ class SceneWork:
             designs.setdefault(relative(layer.design), None)
         return (*designs, relative(self.config_file), relative(self.base_image))
 
+    @cached_property
+    def current_hash(self) -> str:
+        match self.render:
+            case PreparedRender(identity=identity):
+                return identity
+            case PhotoWarpRender():
+                return canonical_hash(
+                    {
+                        "template": self.template,
+                        "template_hash": self.template_hash,
+                        "base_hash": self.base_hash,
+                        "recipe": self.recipe(),
+                    }
+                )
+
+    def preview_path(self, workspace: Workspace, listing: str) -> Path:
+        return workspace.preview_file(
+            listing, self.template, self.colour, _hash_token(self.current_hash)
+        )
+
+    @contextmanager
+    def drawing(self, bench: _Bench) -> Iterator[Draw]:
+        match self.render:
+            case PhotoWarpRender() as photo_warp:
+                yield partial(bench.draw_photo_warp, self, photo_warp)
+            case PreparedRender() as prepared:
+                try:
+                    with self._leased(prepared, bench.workspace) as draw:
+                        yield draw
+                except ArtifactError as exc:
+                    raise StageBlockedError(str(exc)) from exc
+
+    @contextmanager
+    def _leased(self, render: PreparedRender, workspace: Workspace) -> Iterator[Draw]:
+        composition = Composition(
+            base=load_template_base(self.base_image),
+            layers=_prepared_layers(self.layers, load_design),
+            appearance=render.appearance,
+            boxes=render.boxes,
+        )
+        with lease_scene(workspace, self.template, composition, expected=render.inputs) as scene:
+            if scene.identity != render.identity:
+                raise ArtifactError("Render inputs changed; plan the listing again")
+            # Keyed by the identity lease_scene computed from the decoded pixels.
+            yield lambda target: write_atomic(target, scene.encoded(SceneCache(workspace)))
+
+    def swatches(self, bench: _Bench) -> tuple[Swatch, ...]:
+        photo = bench.photo(self.base_image)
+        return tuple(sample_swatch(photo, layer.bounding_box) for layer in self.layers)
+
+
+@dataclass(frozen=True)
+class LayerWork:
+    """One gallery entry's layers drawn over its scene (technical design, *Render stage*):
+    what Etsy gets for that image in place of the scene."""
+
+    at_once: ClassVar[int] = 1
+    key: str
+    """``layers/<entry id>``."""
+    entry_id: str
+    scene: SceneWork
+    """The scene it draws over."""
+    layers: DrawableLayers
+    drawn: dict[str, object]
+    """``layers.drawn()`` as the stage resolved it; every hash comes from this one."""
+    output: Path
+
+    def inputs(self, relative: Callable[[Path], str]) -> tuple[str, ...]:
+        files = dict.fromkeys(map(relative, self.layers.files()))
+        return (*self.scene.inputs(relative), *files)
+
+    @cached_property
+    def current_hash(self) -> str:
+        return canonical_hash({"scene_hash": self.scene.current_hash, **self.drawn})
+
+    def preview_path(self, workspace: Workspace, listing: str) -> Path:
+        return workspace.layer_preview_file(listing, self.entry_id, _hash_token(self.current_hash))
+
+    @contextmanager
+    def drawing(self, bench: _Bench) -> Iterator[Draw]:
+        try:
+            yield partial(self.layers.draw, bench.picture(self.scene))
+        except LayerRenderError as exc:
+            raise StageBlockedError(f"Image {self.layers.position}: {exc}") from exc
+
+    def swatches(self, bench: _Bench) -> tuple[Swatch, ...]:
+        del bench
+        return ()
+
+
+ImageWork = SceneWork | LayerWork
+"""One picture to render. Both kinds answer the same questions, so every loop runs over both:
+``key``, ``output``, ``inputs``, ``current_hash`` and ``preview_path`` (named by that hash);
+``scene``, the one it is drawn over, whose picture must be ready first; ``at_once``, how many
+previews may be drawn together; and ``drawing``, which checks what it draws from is still what
+was planned, then yields how to draw it."""
+
+
+def _layer_key(entry_id: str) -> str:
+    return f"layers/{entry_id}"
+
 
 @dataclass(frozen=True)
 class RenderDesired:
@@ -211,58 +327,36 @@ class RenderDesired:
     root: Path
     """Machine-specific, so it never enters a hash."""
     works: tuple[SceneWork, ...]  # first-seen media order, deduped
-    template_hash: dict[str, str]  # template name -> _template_hash of its template.yaml
-    base_hash: dict[str, str]  # scene key -> sha256 of that scene's photo
-    preview_exists: dict[str, bool] = field(default_factory=dict)
-    """Scene key -> whether a preview at its current :func:`scene_hash`
-    exists, checked once by ``desired()``."""
+    previewed: frozenset[Path] = frozenset()
+    """The outputs with a preview at their current hash, checked once by ``desired()``."""
+    layers: tuple[LayerWork, ...] = ()
+    """Entries with layers, in media order. Empty for a listing without layers, whose
+    hashes and lockfile are then exactly what they were before layers existed (P3)."""
+
+    @property
+    def images(self) -> tuple[ImageWork, ...]:
+        """Each scene before the layers drawn over it."""
+        return (*self.works, *self.layers)
 
     @property
     def scenes(self) -> tuple[str, ...]:
         return tuple(work.key for work in self.works)
 
+    @property
+    def layer_keys(self) -> tuple[str, ...]:
+        return tuple(work.key for work in self.layers)
+
     def relative(self, path: Path) -> str:
         return to_workspace_relative_posix(self.root, path)
 
 
-def _scene_payload(
-    work: SceneWork,
-    *,
-    template_hash: Mapping[str, str],
-    base_hash: Mapping[str, str],
-) -> dict[str, object]:
-    return {
-        "template": work.template,
-        "template_hash": template_hash[work.template],
-        "base_hash": base_hash[work.key],
-        "recipe": work.recipe(),
-    }
-
-
-def scene_hash(desired: RenderDesired, work: SceneWork) -> str:
-    match work.render:
-        case PreparedRender(identity=identity):
-            return identity
-        case PhotoWarpRender():
-            return canonical_hash(
-                _scene_payload(
-                    work,
-                    template_hash=desired.template_hash,
-                    base_hash=desired.base_hash,
-                )
-            )
-
-
 def _hash_token(digest: str) -> str:
+    """A colon is not a valid Windows filename character."""
     return digest.removeprefix(HASH_PREFIX)
 
 
-def preview_path(workspace: Workspace, desired: RenderDesired, work: SceneWork) -> Path:
-    """Where ``work``'s preview at its current :func:`scene_hash` lives. The hash
-    loses its ``sha256:`` prefix: a colon is not a valid Windows filename character."""
-    return workspace.preview_file(
-        desired.listing, work.template, work.colour, _hash_token(scene_hash(desired, work))
-    )
+def _hashes(images: Sequence[ImageWork]) -> dict[str, str]:
+    return {image.key: image.current_hash for image in images}
 
 
 RenderSceneState = Literal["cached", "stale", "missing"]
@@ -286,11 +380,27 @@ class RenderSceneSnapshot(BaseModel):
     scene: str
     template: str
     colour: str | None
+    entries: tuple[str, ...] = ()
+    """The ``media:`` entry ids (Etsy manifest refs) that show this scene."""
     state: RenderSceneState
     preview: bool
     scene_hash: str
     """The scene hash this plan computed, without its ``sha256:`` prefix: the
     name of this plan's preview file."""
+
+
+class RenderLayerSnapshot(BaseModel):
+    """One entry's layers, with a scene's ``state`` and ``preview`` meanings."""
+
+    model_config = ConfigDict(frozen=True, use_attribute_docstrings=True)
+
+    entry: str
+    scene: str
+    """The key of the scene it draws over."""
+    state: RenderSceneState
+    preview: bool
+    layers_hash: str
+    """Without its ``sha256:`` prefix: the name of this plan's preview file."""
 
 
 class RenderSnapshot(BaseModel):
@@ -300,6 +410,7 @@ class RenderSnapshot(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     scenes: tuple[RenderSceneSnapshot, ...]
+    layers: tuple[RenderLayerSnapshot, ...] = ()
 
 
 class RenderApplied(BaseModel):
@@ -308,32 +419,53 @@ class RenderApplied(BaseModel):
     input_hash: str
     scenes: tuple[str, ...]
     scene_hashes: dict[str, str] = {}
-    """Scene key -> :func:`scene_hash` at the last apply. Defaulted so a
+    """Scene key -> its hash at the last apply. Defaulted so a
     lockfile without it decodes as having no record to compare against."""
+    layers: tuple[str, ...] = ()
+    layer_hashes: dict[str, str] = {}
+    """Layer key -> its hash at the last apply; written only for a listing with
+    layers, so other lockfiles keep their shape (P3)."""
 
 
 @dataclass(frozen=True)
 class RenderLive:
-    outputs_present: dict[str, bool]  # scene key -> its render file exists
-    scene_hashes: dict[str, str] = field(default_factory=dict)
-    """``applied.scene_hashes``, carried because ``snapshot`` is not handed
-    ``applied``."""
+    rendered: dict[Path, str | None]
+    """Each output of the last apply that is still on disk, and its hash then. By file, not by
+    key: a template named ``layers`` shares its keys with entries' layers."""
 
 
-def _scene_key(template: str, colour: str | None) -> str:
-    return f"{template}/{colour}" if colour is not None else template
+def _state(live: RenderLive | None, image: ImageWork) -> RenderSceneState:
+    if live is None or image.output not in live.rendered:
+        return "missing"
+    return "cached" if live.rendered[image.output] == image.current_hash else "stale"
 
 
-def _split_scene_key(scene: str) -> tuple[str, str | None]:
-    if "/" in scene:
-        template, colour = scene.split("/", 1)
-        return template, colour
-    return scene, None
+def _to_render(desired: RenderDesired, live: RenderLive | None) -> list[ImageWork]:
+    return [image for image in desired.images if _state(live, image) != "cached"]
+
+
+def _scene_key(template: str, colour: str | None, sample: SampleChoice | None) -> str:
+    # P3: stock keys are persisted lockfile identities; changing them re-renders the listing.
+    if sample is None:
+        return f"{template}/{colour}" if colour is not None else template
+    return f"{template}/{colour or 'scene'}/{sample.id}-{sample.proof}"
 
 
 def _render_path(workspace: Workspace, listing: str, scene: str) -> Path:
-    template, colour = _split_scene_key(scene)
-    return workspace.render_file(listing, template, colour)
+    template, *rest = scene.split("/")
+    colour = rest[0] if rest else None
+    sample = rest[1] if len(rest) > 1 else None
+    return workspace.render_file(listing, template, colour, sample)
+
+
+def entry_image(
+    workspace: Workspace, listing: str, listing_cfg: Listing, entry: TemplateMediaEntry
+) -> Path:
+    """What Etsy gets for ``entry``: its layers over its scene when it has layers, else the
+    scene."""
+    if entry.layers is not None:
+        return workspace.layer_render_file(listing, entry.id)
+    return _render_path(workspace, listing, _scene_key(*entry_scene(entry, listing_cfg.kind)))
 
 
 DesignFor = Callable[[str | None, str], tuple[Path, str] | Blocked]
@@ -364,6 +496,7 @@ def _prepared_layers(
 class _SceneRef:
     template_name: str
     template_cfg: AnyTemplate
+    template_hash: str
     colour: str | None
     boxes: LayerBoxes
     """The listing's saved position for this template (ADR-0058); empty
@@ -426,6 +559,7 @@ def _resolve_scene(
     listing: str,
     design_for: DesignFor,
     ref: _SceneRef,
+    key: str,
 ) -> SceneWork | Blocked:
     template_name, colour = ref.template_name, ref.colour
     kind = ref.template_cfg.kind
@@ -445,7 +579,7 @@ def _resolve_scene(
     if isinstance(render, Blocked):
         return render
     return SceneWork(
-        key=_scene_key(template_name, colour),
+        key=key,
         template=template_name,
         colour=colour,
         kind=kind,
@@ -453,16 +587,18 @@ def _resolve_scene(
         base_image=photo.path,
         map_key=photo.map_key,
         layers=tuple(layers),
-        output=workspace.render_file(listing, template_name, colour),
+        output=_render_path(workspace, listing, key),
         render=render,
+        template_hash=ref.template_hash,
+        base_hash=hash_file(photo.path),
     )
 
 
-def _referenced_scenes(listing_cfg: Listing) -> list[tuple[str, str | None]]:
-    referenced: dict[tuple[str, str | None], None] = {}
+def _referenced_scenes(listing_cfg: Listing) -> list[SceneId]:
+    referenced: dict[SceneId, None] = {}
     for entry in listing_cfg.media:
         if isinstance(entry, TemplateMediaEntry):
-            referenced.setdefault((entry.template, entry.colour), None)
+            referenced.setdefault(entry_scene(entry, listing_cfg.kind), None)
     return list(referenced)
 
 
@@ -488,11 +624,9 @@ def _load_template(workspace: Workspace, template_name: str) -> tuple[AnyTemplat
     return state.config, digest
 
 
-def _load_templates(
-    workspace: Workspace, referenced: list[tuple[str, str | None]]
-) -> _Templates | Blocked:
+def _load_templates(workspace: Workspace, referenced: list[SceneId]) -> _Templates | Blocked:
     templates = _Templates(configs={}, hashes={})
-    for template_name, _ in referenced:
+    for template_name, _, _ in referenced:
         if template_name in templates.configs:
             continue
         loaded = _load_template(workspace, template_name)
@@ -547,18 +681,16 @@ class _DesignFiles:
 
 
 class _SampleProofs:
-    """A custom listing's designs: each gallery scene prints, on every layer, the sample proof
-    its entry chose, cut off its key colour."""
+    """A custom listing's designs: each gallery scene prints, on every layer, its sample's
+    proof, cut off its key colour."""
 
-    def __init__(self, workspace: Workspace, listing: str, listing_cfg: Listing) -> None:
+    def __init__(self, workspace: Workspace, listing: str) -> None:
         self._workspace = workspace
         self._listing = listing
-        self._media = listing_cfg.media
         self._files: dict[SampleChoice, tuple[Path, str] | Blocked] = {}
 
-    def __call__(self, template: str, colour: str | None) -> DesignFor:
-        choice = chosen_sample(self._media, template, colour)
-        printed = self._printed(choice, _scene_key(template, colour))
+    def __call__(self, scene: str, sample: SampleChoice | None) -> DesignFor:
+        printed = self._printed(sample, scene)
         return lambda _layer_colour, _template: printed
 
     def _printed(self, choice: SampleChoice | None, scene: str) -> tuple[Path, str] | Blocked:
@@ -574,17 +706,25 @@ class _SampleProofs:
         return self._files[choice]
 
 
-SceneDesigns = Callable[[str, str | None], DesignFor]
-"""``(template, colour) -> what that gallery scene's layers print``."""
+SceneDesigns = Callable[[str, SampleChoice | None], DesignFor]
+"""``(scene key, sample) -> what that gallery scene's layers print``."""
 
 
 def _scene_designs(
     workspace: Workspace, listing: str, listing_cfg: Listing, profile: GarmentProfile
 ) -> SceneDesigns:
     if listing_cfg.kind == "custom":
-        return _SampleProofs(workspace, listing, listing_cfg)
+        return _SampleProofs(workspace, listing)
     design_for = _DesignFiles(workspace, listing_cfg, profile, workspace.listing_dir(listing))
-    return lambda _template, _colour: design_for
+    return lambda _scene, _sample: design_for
+
+
+def _scene_entries(listing_cfg: Listing, scene: SceneId) -> tuple[str, ...]:
+    return tuple(
+        entry.id
+        for entry in listing_cfg.media
+        if isinstance(entry, TemplateMediaEntry) and entry_scene(entry, listing_cfg.kind) == scene
+    )
 
 
 def _resolve_scenes(
@@ -593,132 +733,116 @@ def _resolve_scenes(
     listing_cfg: Listing,
     designs: SceneDesigns,
     templates: _Templates,
-) -> tuple[list[SceneWork], dict[str, str]] | Blocked:
-    base_hash: dict[str, str] = {}
+) -> list[SceneWork] | Blocked:
     works: list[SceneWork] = []
-    for template_name, colour in _referenced_scenes(listing_cfg):
+    for template_name, colour, sample in _referenced_scenes(listing_cfg):
+        key = _scene_key(template_name, colour, sample)
         work = _resolve_scene(
             workspace=workspace,
             listing=listing,
-            design_for=designs(template_name, colour),
+            design_for=designs(key, sample),
             ref=_SceneRef(
                 template_name,
                 templates.configs[template_name],
+                templates.hashes[template_name],
                 colour,
                 layer_boxes(listing_cfg.template_positions, template_name),
             ),
+            key=key,
         )
         if isinstance(work, Blocked):
             return work
-        works.append(work)
-
-        # Per scene, not per template: a colour-matrix set has one photo per colour.
-        base_hash[work.key] = hash_file(work.base_image)
-    return works, base_hash
-
-
-PreviewRenderer = Callable[[Workspace, SceneWork, Path], None]
+        works.append(
+            replace(work, entries=_scene_entries(listing_cfg, (template_name, colour, sample)))
+        )
+    return works
 
 
-class _PreviewSubmitter:
-    def __init__(
-        self,
-        pool: ThreadPoolExecutor,
-        jobs: Iterator[tuple[SceneWork, Path]],
-        should_stop: Callable[[], bool],
-        render: Callable[[SceneWork, Path], None],
-    ) -> None:
-        self._pool = pool
-        self._jobs = jobs
-        self._should_stop = should_stop
-        self._render = render
-        self.futures: dict[Future[None], SceneWork] = {}
-
-    def submit(self, count: int) -> None:
-        for _ in range(count):
-            if not self._submit_one():
-                return
-
-    def _submit_one(self) -> bool:
-        if self._should_stop():
-            return False
-        try:
-            work, target = next(self._jobs)
-        except StopIteration:
-            return False
-        self.futures[self._pool.submit(self._render, work, target)] = work
-        return True
-
-
-@dataclass
-class _PreviewBatch:
-    workspace: Workspace
-    desired: RenderDesired
-    should_stop: Callable[[], bool]
-    on_ready: Callable[[SceneWork], None] | None
-    ready: list[SceneWork] = field(default_factory=list)
-
-    def _mark_ready(self, work: SceneWork) -> None:
-        self.ready.append(work)
-        if self.on_ready is not None:
-            self.on_ready(work)
-
-    def collect(self, needed: set[str]) -> list[tuple[SceneWork, Path]]:
-        pending: list[tuple[SceneWork, Path]] = []
-        for work in self.desired.works:
-            if work.key not in needed:
-                continue
-            if self.should_stop():
-                break
-            target = preview_path(self.workspace, self.desired, work)
-            if target.is_file():
-                self._mark_ready(work)
-            else:
-                pending.append((work, target))
-        return pending
-
-    def render(self, pending: list[tuple[SceneWork, Path]], renderer: PreviewRenderer) -> None:
-        workers = min(PREVIEW_WORKERS, len(pending))
-        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="render-preview") as pool:
-            submitter = _PreviewSubmitter(
-                pool, iter(pending), self.should_stop, partial(renderer, self.workspace)
+def _resolve_layer_works(
+    workspace: Workspace, listing: str, listing_cfg: Listing, works: Sequence[SceneWork]
+) -> list[LayerWork] | Blocked:
+    """``lifecycle.walk`` has already refused a listing whose layers have a problem, so one here
+    came from an edit made since."""
+    scenes = {work.key: work for work in works}
+    images = LayeredImages(workspace, listing, listing_cfg)
+    layer_works = []
+    for position, entry in layered_entries(listing_cfg.media):
+        layers = images.image(entry.id)
+        if not isinstance(layers, DrawableLayers):
+            return Blocked(f"Image {position}: its layers just changed. Plan again.")
+        layer_works.append(
+            LayerWork(
+                key=_layer_key(entry.id),
+                entry_id=entry.id,
+                scene=scenes[_scene_key(*entry_scene(entry, listing_cfg.kind))],
+                layers=layers,
+                drawn=layers.drawn(),
+                output=workspace.layer_render_file(listing, entry.id),
             )
-            submitter.submit(workers)
-            while submitter.futures:
-                finished, _ = wait(submitter.futures, return_when=FIRST_COMPLETED)
-                for future in finished:
-                    work = submitter.futures.pop(future)
-                    future.result()
-                    self._mark_ready(work)
-                submitter.submit(len(finished))
+        )
+    return layer_works
+
+
+def _resolve_works(
+    workspace: Workspace,
+    listing: str,
+    listing_cfg: Listing,
+    designs: SceneDesigns,
+    templates: _Templates,
+) -> tuple[list[SceneWork], list[LayerWork]] | Blocked:
+    works = _resolve_scenes(workspace, listing, listing_cfg, designs, templates)
+    if isinstance(works, Blocked):
+        return works
+    layer_works = _resolve_layer_works(workspace, listing, listing_cfg, works)
+    if isinstance(layer_works, Blocked):
+        return layer_works
+    return works, layer_works
 
 
 @dataclass
-class _PhotoWarpWriter:
-    """Writes Photo warp scenes for one preview job or one whole apply.
-    ``designs`` memoises decoded artwork and its pixel identity across the
-    scenes it writes; the identity is computed from the arrays composed."""
+class _Bench:
+    """What one preview job or one whole apply draws with. ``designs`` memoises decoded artwork
+    and its pixel identity, computed from the arrays composed."""
 
     workspace: Workspace
+    listing: str
+    previewing: bool
     designs: dict[Path, tuple[RGBA, str]] = field(default_factory=dict)
+    _last_photo: tuple[Path, RGB] | None = None
 
-    def write(self, work: SceneWork, render: PhotoWarpRender, target: Path, base: RGB) -> None:
-        designs = self.designs
-        for layer in work.layers:
-            if layer.design not in designs:
-                pixels = load_design(layer.design)
-                designs[layer.design] = (pixels, artwork_identity(pixels))
-        layers = list(zip(work.layers, render.configs, strict=True))
+    def picture(self, scene: SceneWork) -> Path:
+        """What layers are drawn over: the render apply has just written, or a preview's scene
+        preview, which a scene whose render is current may not have."""
+        preview = scene.preview_path(self.workspace, self.listing)
+        return preview if self.previewing and preview.is_file() else scene.output
+
+    def photo(self, path: Path) -> RGB:
+        """Keeps only the last photo: each is a full-size array."""
+        if self._last_photo is None or self._last_photo[0] != path:
+            self._last_photo = (path, load_template_base(path))
+        return self._last_photo[1]
+
+    def _design(self, path: Path) -> tuple[RGBA, str]:
+        if path not in self.designs:
+            pixels = load_design(path)
+            self.designs[path] = (pixels, artwork_identity(pixels))
+        return self.designs[path]
+
+    def draw_photo_warp(self, work: SceneWork, render: PhotoWarpRender, target: Path) -> None:
+        base = self.photo(work.base_image)
+        layers = [
+            (cfg, *self._design(layer.design))
+            for layer, cfg in zip(work.layers, render.configs, strict=True)
+        ]
         identity = photo_warp_scene_identity(
-            photo_pixels=photo_digest(base),
-            layers=[(cfg, designs[layer.design][1]) for layer, cfg in layers],
+            photo_pixels=photo_digest(base), layers=[(cfg, digest) for cfg, _, digest in layers]
         )
 
         def compose() -> bytes:
             map_cache = DerivedMapCache(self.workspace.template_derived_dir(work.template))
             image = render_scene(
                 base,
-                [Layer(design=designs[layer.design][0], cfg=cfg) for layer, cfg in layers],
+                [Layer(design=design, cfg=cfg) for cfg, design, _ in layers],
                 height=map_cache.height(work.map_key, base) if render.wants_height else None,
                 luminance=(
                     map_cache.luminance(work.map_key, base) if render.wants_luminance else None
@@ -727,6 +851,85 @@ class _PhotoWarpWriter:
             return encode_png(image, compression=PHOTO_WARP_PNG_COMPRESSION)
 
         write_atomic(target, SceneCache(self.workspace).get_or_compose(identity, compose))
+
+
+def _draw_preview(image: ImageWork, bench: _Bench, target: Path) -> None:
+    with image.drawing(bench) as draw:
+        draw(target)
+
+
+def _write_output(image: ImageWork, bench: _Bench) -> None:
+    """Promotes the preview when there is one (ADR-0040), once ``drawing`` has made its checks."""
+    preview = image.preview_path(bench.workspace, bench.listing)
+    with image.drawing(bench) as draw:
+        if preview.is_file():
+            _copy_preview(preview, image.output)
+        else:
+            draw(image.output)
+
+
+@dataclass
+class _Previews:
+    """Makes ``waiting``'s previews, each as soon as the scene it is drawn over is ready.
+    ``on_ready`` and ``should_stop`` run on the caller's thread."""
+
+    workspace: Workspace
+    listing: str
+    waiting: list[ImageWork]
+    should_stop: Callable[[], bool]
+    on_ready: Callable[[ImageWork], None]
+    ready: list[ImageWork] = field(default_factory=list)
+    _drawing: dict[Future[None], ImageWork] = field(default_factory=dict)
+    _failure: BaseException | None = None
+
+    def make(self) -> tuple[ImageWork, ...]:
+        most = SceneWork.at_once + LayerWork.at_once
+        with ThreadPoolExecutor(max_workers=most, thread_name_prefix="render-preview") as pool:
+            self._start(pool)
+            while self._drawing:
+                finished, _ = wait(self._drawing, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    self._finish(self._drawing.pop(future), future.exception())
+                self._start(pool)
+        if self._failure is not None:
+            raise self._failure
+        return tuple(self.ready)
+
+    def _start(self, pool: ThreadPoolExecutor) -> None:
+        for image in tuple(self.waiting):
+            target = image.preview_path(self.workspace, self.listing)
+            drawn = target.is_file()
+            if not drawn and not self._can_draw(image):
+                continue
+            if self.should_stop():
+                self.waiting.clear()
+                return
+            self.waiting.remove(image)
+            if drawn:
+                self._announce(image)
+            else:
+                bench = _Bench(self.workspace, self.listing, previewing=True)
+                self._drawing[pool.submit(_draw_preview, image, bench, target)] = image
+
+    def _can_draw(self, image: ImageWork) -> bool:
+        drawing = self._drawing.values()
+        if image.scene in (*self.waiting, *drawing):
+            return False
+        return sum(type(other) is type(image) for other in drawing) < image.at_once
+
+    def _finish(self, image: ImageWork, failure: BaseException | None) -> None:
+        """Layers that fail wait for the scenes to finish, whose previews don't need them."""
+        if failure is None:
+            self._announce(image)
+        elif isinstance(image, SceneWork):
+            raise failure
+        else:
+            self._failure = failure
+            self.waiting = [other for other in self.waiting if isinstance(other, SceneWork)]
+
+    def _announce(self, image: ImageWork) -> None:
+        self.ready.append(image)
+        self.on_ready(image)
 
 
 class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
@@ -769,23 +972,21 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
             return blocked
 
         designs = _scene_designs(workspace, listing, listing_cfg, profile)
-        scenes = _resolve_scenes(workspace, listing, listing_cfg, designs, templates)
-        if isinstance(scenes, Blocked):
-            return scenes
-        works, base_hash = scenes
+        resolved = _resolve_works(workspace, listing, listing_cfg, designs, templates)
+        if isinstance(resolved, Blocked):
+            return resolved
+        works, layer_works = resolved
 
         desired = RenderDesired(
-            listing=listing,
-            root=workspace.root,
-            works=tuple(works),
-            template_hash=templates.hashes,
-            base_hash=base_hash,
+            listing=listing, root=workspace.root, works=tuple(works), layers=tuple(layer_works)
         )
         # ADR-0040: checked here because `snapshot()` has no workspace to ask.
-        preview_exists = {
-            work.key: preview_path(workspace, desired, work).is_file() for work in desired.works
-        }
-        return replace(desired, preview_exists=preview_exists)
+        previewed = frozenset(
+            image.output
+            for image in desired.images
+            if image.preview_path(workspace, listing).is_file()
+        )
+        return replace(desired, previewed=previewed)
 
     @override
     def read_live(
@@ -796,97 +997,101 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         del lock
         if applied is None:
             return None
-        return RenderLive(
-            outputs_present={
-                scene: _render_path(ctx.workspace, listing, scene).is_file()
-                for scene in applied.scenes
-            },
-            scene_hashes=dict(applied.scene_hashes),
-        )
+        recorded = {
+            _render_path(ctx.workspace, listing, scene): applied.scene_hashes.get(scene)
+            for scene in applied.scenes
+        } | {
+            ctx.workspace.layer_render_file(listing, key.partition("/")[2]): (
+                applied.layer_hashes.get(key)
+            )
+            for key in applied.layers
+        }
+        return RenderLive({out: digest for out, digest in recorded.items() if out.is_file()})
 
     @override
     def plan(
         self, desired: RenderDesired, applied: RenderApplied | None, live: RenderLive | None
     ) -> Verdict:
-        if applied is None:
-            return self._will_run(desired, "no previous render", missing=())
-        if applied.input_hash != self._input_hash(desired):
-            return self._will_run(desired, "design or template changed", missing=())
-        if applied.scenes != desired.scenes:
-            return self._will_run(desired, "referenced scenes changed", missing=())
+        changed = self._changed(desired, applied)
+        if changed is not None:
+            return Verdict.work(changed, actions=self._actions(desired, missing=()))
+        assert applied is not None
 
-        missing = tuple(
-            scene
-            for scene in desired.scenes
-            if live is not None and not live.outputs_present.get(scene, False)
-        )
+        missing = [
+            work.output
+            for work in desired.images
+            if live is not None and work.output not in live.rendered
+        ]
         if missing:
             noun = "file" if len(missing) == 1 else "files"
-            return self._will_run(
-                desired, f"{len(missing)} rendered {noun} missing from the cache", missing=missing
+            return Verdict.work(
+                f"{len(missing)} rendered {noun} missing from the cache",
+                actions=self._actions(desired, missing),
             )
         return Verdict.no_work()
 
-    def _will_run(
-        self, desired: RenderDesired, reason: str, *, missing: tuple[str, ...]
-    ) -> Verdict:
-        return Verdict.work(reason, actions=self._actions(desired, missing))
+    def _changed(self, desired: RenderDesired, applied: RenderApplied | None) -> str | None:
+        if applied is None:
+            return "no previous render"
+        if applied.input_hash != self._input_hash(desired):
+            return "design or template changed"
+        if applied.scenes != desired.scenes:
+            return "referenced scenes changed"
+        if applied.layers != desired.layer_keys:
+            return "images with layers changed"
+        return None
 
-    def _actions(self, desired: RenderDesired, missing: tuple[str, ...]) -> tuple[Action, ...]:
-        missing_set = set(missing)
+    def _actions(self, desired: RenderDesired, missing: Sequence[Path]) -> tuple[Action, ...]:
         relative = desired.relative
         return tuple(
             Action(
                 description=f"render {work.key}",
                 inputs=work.inputs(relative),
                 outputs=(relative(work.output),),
-                missing_outputs=(relative(work.output),) if work.key in missing_set else (),
+                missing_outputs=(relative(work.output),) if work.output in missing else (),
             )
-            for work in desired.works
+            for work in desired.images
         )
 
     @override
     def snapshot(self, desired: RenderDesired, live: RenderLive | None) -> RenderSnapshot:
-        scenes = []
-        for work in desired.works:
-            exists = live.outputs_present.get(work.key, False) if live is not None else False
-            previous = live.scene_hashes.get(work.key) if live is not None else None
-            state: RenderSceneState
-            if not exists:
-                state = "missing"
-            elif previous == scene_hash(desired, work):
-                state = "cached"
-            else:
-                state = "stale"
-            scenes.append(
+        return RenderSnapshot(
+            scenes=tuple(
                 RenderSceneSnapshot(
                     scene=work.key,
                     template=work.template,
                     colour=work.colour,
-                    state=state,
-                    preview=desired.preview_exists.get(work.key, False),
-                    scene_hash=_hash_token(scene_hash(desired, work)),
+                    entries=work.entries,
+                    state=_state(live, work),
+                    preview=work.output in desired.previewed,
+                    scene_hash=_hash_token(work.current_hash),
                 )
-            )
-        return RenderSnapshot(scenes=tuple(scenes))
+                for work in desired.works
+            ),
+            layers=tuple(
+                RenderLayerSnapshot(
+                    entry=work.entry_id,
+                    scene=work.scene.key,
+                    state=_state(live, work),
+                    preview=work.output in desired.previewed,
+                    layers_hash=_hash_token(work.current_hash),
+                )
+                for work in desired.layers
+            ),
+        )
 
     @override
     def rewrites(
         self, ctx: RunContext, desired: RenderDesired, live: RenderLive | None
     ) -> dict[Path, Path | None]:
-        """A ``cached`` scene is left out: apply rewrites it with the bytes
+        """A ``cached`` image is left out: apply rewrites it with the bytes
         already on disk. The preview is the exact file apply copies
         (ADR-0040)."""
-        changing = {
-            scene.scene for scene in self.snapshot(desired, live).scenes if scene.state != "cached"
+        previews = {
+            image.output: image.preview_path(ctx.workspace, desired.listing)
+            for image in _to_render(desired, live)
         }
-        rewrites: dict[Path, Path | None] = {}
-        for work in desired.works:
-            if work.key not in changing:
-                continue
-            preview = preview_path(ctx.workspace, desired, work)
-            rewrites[work.output] = preview if preview.is_file() else None
-        return rewrites
+        return {out: preview if preview.is_file() else None for out, preview in previews.items()}
 
     def preview(
         self,
@@ -895,92 +1100,18 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         live: RenderLive | None,
         *,
         should_stop: Callable[[], bool] = lambda: False,
-        on_ready: Callable[[SceneWork], None] | None = None,
-    ) -> tuple[SceneWork, ...]:
-        """``should_stop`` is checked before each submission; work in flight
+        on_ready: Callable[[ImageWork], None] = lambda _image: None,
+    ) -> tuple[ImageWork, ...]:
+        """``should_stop`` is checked before each image starts; work in flight
         finishes, leaving no half-written file. ``on_ready`` fires on this
         thread as each file becomes available."""
-        workspace = ctx.workspace
-        snapshot = self.snapshot(desired, live)
-        needed = {s.scene for s in snapshot.scenes if s.state in ("stale", "missing")}
-        batch = _PreviewBatch(workspace, desired, should_stop, on_ready)
-        pending = batch.collect(needed)
-        if pending:
-            batch.render(pending, self._render_preview)
-        self._prune_previews(workspace, desired)
-        return tuple(batch.ready)
-
-    @staticmethod
-    def _render_preview(workspace: Workspace, work: SceneWork, target: Path) -> None:
-        match work.render:
-            case PreparedRender() as prepared:
-                RenderStage._render_prepared(workspace, work, prepared, target)
-            case PhotoWarpRender() as photo_warp:
-                _PhotoWarpWriter(workspace).write(
-                    work, photo_warp, target, load_template_base(work.base_image)
-                )
-
-    @staticmethod
-    def _write_scene(
-        work: SceneWork, preview: Path, base: RGB, photo_warp: _PhotoWarpWriter
-    ) -> None:
-        match work.render:
-            case PreparedRender() as prepared:
-                RenderStage._render_prepared(
-                    photo_warp.workspace, work, prepared, work.output, preview=preview
-                )
-            case PhotoWarpRender() if preview.is_file():
-                _copy_preview(preview, work.output)
-            case PhotoWarpRender() as render:
-                photo_warp.write(work, render, work.output, base)
-
-    @staticmethod
-    def _render_prepared(
-        workspace: Workspace,
-        work: SceneWork,
-        render: PreparedRender,
-        target: Path,
-        *,
-        preview: Path | None = None,
-    ) -> None:
-        try:
-            RenderStage._write_prepared(workspace, work, render, target, preview)
-        except ArtifactError as exc:
-            raise StageBlockedError(str(exc)) from exc
-
-    @staticmethod
-    def _write_prepared(
-        workspace: Workspace,
-        work: SceneWork,
-        render: PreparedRender,
-        target: Path,
-        preview: Path | None,
-    ) -> None:
-        with lease_scene(
-            workspace,
-            work.template,
-            Composition(
-                base=load_template_base(work.base_image),
-                layers=_prepared_layers(work.layers, load_design),
-                appearance=render.appearance,
-                boxes=render.boxes,
-            ),
-            expected=render.inputs,
-        ) as scene:
-            if scene.identity != render.identity:
-                raise ArtifactError("Render inputs changed; plan the listing again")
-            if preview is not None and preview.is_file():
-                _copy_preview(preview, target)
-                return
-            # Keyed by the identity lease_scene computed from the decoded pixels.
-            write_atomic(target, scene.encoded(SceneCache(workspace)))
-
-    def _prune_previews(self, workspace: Workspace, desired: RenderDesired) -> None:
-        valid: dict[str, set[str]] = {}
-        for work in desired.works:
-            name = preview_path(workspace, desired, work).name
-            valid.setdefault(work.template, set()).add(name)
-        workspace.prune_previews(desired.listing, valid)
+        waiting = _to_render(desired, live)
+        ready = _Previews(ctx.workspace, desired.listing, waiting, should_stop, on_ready).make()
+        ctx.workspace.prune_previews(
+            desired.listing,
+            {image.preview_path(ctx.workspace, desired.listing) for image in desired.images},
+        )
+        return ready
 
     @override
     def apply(
@@ -991,27 +1122,25 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
         live: RenderLive | None = None,
         lock: Lockfile | None = None,
     ) -> StageApplyResult:
-        workspace = ctx.workspace
-        photo_warp = _PhotoWarpWriter(workspace)
+        bench = _Bench(ctx.workspace, desired.listing, previewing=False)
         outputs: dict[str, str] = {}
+        for image in desired.images:
+            _write_output(image, bench)
+            outputs[desired.relative(image.output)] = hash_file(image.output)
+            ctx.emit(f"rendered {image.key}", swatches=image.swatches(bench))
+        return StageApplyResult(applied=self._applied(desired), outputs=outputs)
 
-        for work in desired.works:
-            base = load_template_base(work.base_image)
-            self._write_scene(work, preview_path(workspace, desired, work), base, photo_warp)
-            outputs[desired.relative(work.output)] = hash_file(work.output)
-
-            swatches: tuple[Swatch, ...] = tuple(
-                sample_swatch(base, layer.bounding_box) for layer in work.layers
-            )
-            ctx.emit(f"rendered {work.key}", swatches=swatches)
-
-        document = {
+    def _applied(self, desired: RenderDesired) -> dict[str, object]:
+        document: dict[str, object] = {
             "input_hash": self._input_hash(desired),
             "scene_config": {work.key: work.recipe() for work in desired.works},
             "scenes": list(desired.scenes),
-            "scene_hashes": {work.key: scene_hash(desired, work) for work in desired.works},
+            "scene_hashes": _hashes(desired.works),
         }
-        return StageApplyResult(applied=document, outputs=outputs)
+        if desired.layers:
+            document["layers"] = list(desired.layer_keys)
+            document["layer_hashes"] = _hashes(desired.layers)
+        return document
 
     @override
     def review_hash(self, desired: RenderDesired) -> str:
@@ -1019,13 +1148,17 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
 
     @staticmethod
     def _input_hash(desired: RenderDesired) -> str:
-        if any(isinstance(work.render, PreparedRender) for work in desired.works):
-            return canonical_hash(
-                {"scenes": {work.key: scene_hash(desired, work) for work in desired.works}}
-            )
-        payload: dict[str, object] = {
-            "template_hash": desired.template_hash,
-            "base_hash": desired.base_hash,
-            "scene_config": {work.key: work.recipe() for work in desired.works},
-        }
+        works = desired.works
+        payload: dict[str, object]
+        if any(isinstance(work.render, PreparedRender) for work in works):
+            payload = {"scenes": _hashes(works)}
+        else:
+            payload = {
+                "template_hash": {work.template: work.template_hash for work in works},
+                "base_hash": {work.key: work.base_hash for work in works},
+                "scene_config": {work.key: work.recipe() for work in works},
+            }
+        if desired.layers:
+            # Only then: a listing without layers keeps the hash it had before layers (P3).
+            payload["layers"] = _hashes(desired.layers)
         return canonical_hash(payload)

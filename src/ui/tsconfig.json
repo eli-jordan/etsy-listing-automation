@@ -1,5 +1,5 @@
 {
   "exclude": ["design"],
   "files": [],
-  "references": [{ "path": "./tsconfig.app.json" }]
+  "references": [{ "path": "./tsconfig.app.json" }, { "path": "./tsconfig.renderer.json" }]
 }

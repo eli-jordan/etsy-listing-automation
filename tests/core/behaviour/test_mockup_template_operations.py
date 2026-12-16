@@ -33,7 +33,6 @@ from etsy_listings.core.application.mockup_templates import (
     saved_preview,
     scaled,
     template_photo,
-    template_swatch,
     unsaved_preview,
 )
 from etsy_listings.core.application.refusals import (
@@ -53,6 +52,7 @@ from etsy_listings.core.render.config import (
 from etsy_listings.core.render.io import load_design, load_template_base
 from etsy_listings.core.workspace.calibration import CalibrationStore
 from etsy_listings.core.workspace.template_state import TemplateConfigMissingError
+from etsy_listings.core.workspace.template_swatch import template_swatch
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
 from tests.support.marigold import marigold_template

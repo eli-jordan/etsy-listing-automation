@@ -23,7 +23,6 @@ from etsy_listings.core.engine.stages import STAGES
 from etsy_listings.core.engine.stages.render import (
     PREVIEW_WORKERS,
     RenderStage,
-    preview_path,
 )
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -56,7 +55,7 @@ def ctx(workspace_root: Path) -> RunContext:
 
 
 def _preview_path(ctx, desired, work) -> Path:
-    return preview_path(ctx.workspace, desired, work)
+    return work.preview_path(ctx.workspace, desired.listing)
 
 
 def test_preview_renders_every_scene_on_a_first_plan(ctx: RunContext) -> None:
@@ -144,7 +143,10 @@ def test_prune_removes_a_dropped_templates_whole_directory(workspace_root: Path)
 
     listing_path = workspace_root / "listings" / LISTING / "listing.yaml"
     text = listing_path.read_text(encoding="utf-8")
-    media_block = text.split("media:\n", 1)[0] + "media:\n  - { template: colour-chart-01 }\n"
+    media_block = (
+        text.split("media:\n", 1)[0]
+        + "media:\n  - { id: colour-chart-01, template: colour-chart-01 }\n"
+    )
     listing_path.write_text(media_block, encoding="utf-8")
 
     second = _render_state(ctx)

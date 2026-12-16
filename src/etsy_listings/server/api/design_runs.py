@@ -18,6 +18,7 @@ from etsy_listings.core.application.orders.agent_api import (
     RunContext,
 )
 from etsy_listings.core.application.orders.design_runs import TurnEnd
+from etsy_listings.core.imaging.realesrgan import app_upscaler
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.orders.runs import RunLogLine
 from etsy_listings.server.api import app_state
@@ -116,8 +117,8 @@ def check_design(request: Request, run: str, image: UploadFile) -> DesignCheck:
         | {
             409: "The run has ended, or has added the versions its budget allows",
             404: "No such design run, or no such sample",
-            422: "The model isn't one the listing allows, the file isn't an image, or the "
-            "sample is missing or not wanted",
+            422: "The model isn't one the listing allows, the file isn't a design the app can "
+            "upscale and cut out, or the sample is missing or not wanted",
         }
     ),
 )
@@ -131,11 +132,12 @@ def add_version(  # noqa: PLR0913 -- the form's fields
     warning: Annotated[str | None, Form()] = None,
     sample: Annotated[str | None, Form()] = None,
 ) -> Version:
-    """Save a design as the order's next version, or as a proof of the ``sample`` a samples run
-    names; a check it fails joins its warning."""
+    """Save a design, upscaled and cut out to print, as the order's next version, or as a proof
+    of the ``sample`` a samples run names; a check it fails joins its warning."""
     said = AgentVersion(model=model, verdict=verdict, warning=warning)
     workspace = app_state.workspace(request)
-    return agent_api.add_version(workspace, run, image.file.read(), said, sample=sample)
+    upscaler = app_upscaler(app_state.services(request).clients.cli_host)
+    return agent_api.add_version(workspace, run, image.file.read(), said, upscaler, sample=sample)
 
 
 @router.post("/{run}/log", status_code=201, responses=refusals(_MISSING | _ENDED))
@@ -147,7 +149,7 @@ def add_log_line(request: Request, run: str, body: DesignRunLogRequest) -> RunLo
     "/{run}/print-file", status_code=201, responses=refusals(_MISSING | _ENDED | _UNREADABLE)
 )
 def supply_print_file(request: Request, run: str, image: UploadFile) -> PrintFileSaved:
-    """Override: a hand-made print file instead of the app's upscale and cutout."""
+    """Override: a hand-made print file instead of the approved version."""
     return agent_api.print_file(app_state.workspace(request), run, image.file.read())
 
 

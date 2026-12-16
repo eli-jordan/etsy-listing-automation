@@ -16,6 +16,7 @@ export function listingDocument(detail: ListingDetail): Record<string, unknown> 
     etsy: detail.etsy,
     media: detail.media,
     template_positions: detail.template_positions,
+    fields: detail.fields,
     // Only a listing that designs per order, or did and kept its setup, writes these, so
     // any other stock listing's file is unchanged.
     ...(detail.kind === "custom" || detail.custom != null

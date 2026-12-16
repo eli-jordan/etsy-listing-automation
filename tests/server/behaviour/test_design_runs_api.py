@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.design_runs import request_run
@@ -102,7 +103,9 @@ def test_add_version_saves_the_design_and_records_it_on_the_run(
 
     assert response.status_code == 201
     assert (response.json()["id"], response.json()["warning"]) == ("v1", None)
-    assert (workspace.order_dir(RECEIPT) / "versions" / "v1.png").read_bytes() == key_design()
+    with Image.open(workspace.order_dir(RECEIPT) / "versions" / "v1.png") as saved:
+        assert (saved.mode, saved.size) == ("RGBA", (4500, 5400)), "cut out, ready to print"
+        assert saved.getpixel((0, 0))[3] == 0
     assert load_run(workspace, run.id).versions == ["v1"]
 
 

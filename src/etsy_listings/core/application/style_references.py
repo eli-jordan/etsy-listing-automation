@@ -3,12 +3,10 @@ own folder, and finding the file a listing names (customizable designs plan, PR 
 
 from __future__ import annotations
 
-from io import BytesIO
 from pathlib import Path
 from typing import Final
 
-from PIL import Image, UnidentifiedImageError
-
+from etsy_listings.core.application.uploads import picture_format
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
@@ -24,12 +22,7 @@ def save_style_reference(workspace: Workspace, listing: str, payload: bytes) -> 
     """Write ``payload`` as ``style-reference.png`` or ``.jpg`` beside ``listing.yaml``,
     replacing the last upload, and answer the ref ``custom.style_reference`` takes. The
     listing document is the editor's to save, as with every other field."""
-    try:
-        with Image.open(BytesIO(payload)) as probe:
-            kind = probe.format
-            probe.verify()
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise RefusedError("that file is not a readable image") from exc
+    kind = picture_format(payload)
     suffix = _SUFFIXES.get(kind or "")
     if suffix is None:
         raise RefusedError(

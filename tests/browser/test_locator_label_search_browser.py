@@ -101,7 +101,8 @@ def test_a_listings_filter_outlasts_pricing_a_refresh_and_the_files_half(
     page.keyboard.press("Enter")
     _add_moss_through_the_filter(page)
     listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
-    wait_until(lambda: MOSS in _media(listing), "the colour reaching listing.yaml")
+    saved = {"id": "flat-lay-01-moss", **MOSS}
+    wait_until(lambda: saved in _media(listing), "the colour reaching listing.yaml")
     _box(page).fill("flat")
 
     _pricing_and_back_then_refresh(page)

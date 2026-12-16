@@ -38,6 +38,7 @@ function template(over: Partial<ListingTemplateDetail> = {}): ListingTemplateDet
     assets: [],
     resolved_prices: [{ size: "S", amount: "349 NOK" }],
     garment_materials: ["cotton"],
+    layered_images: 0,
     description_composed: "Cotton.",
     ...over,
   };
@@ -135,6 +136,31 @@ describe("ListingTemplateEditorPage, unsaved (UI doc §1)", () => {
     expect(document).toMatchObject({ etsy: { description: { text: "Linen.", ref: null } } });
     expect(document).not.toHaveProperty("design");
     expect(document).not.toHaveProperty("brief");
+  });
+
+  it.each([
+    [1, "The layers on 1 image won’t be in this template. The listing keeps them."],
+    [2, "The layers on 2 images won’t be in this template. The listing keeps them."],
+  ])("says the layers on %i of the listing's images stay behind", async (images, words) => {
+    vi.spyOn(templatesApi, "getListingTemplateDraft").mockResolvedValue({
+      ...draft(),
+      layered_images: images,
+    });
+    renderAt("/listing-templates/new?from_listing=take-a-hike");
+
+    expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it("says nothing of layers when the listing has none, or once the template is saved", async () => {
+    vi.spyOn(templatesApi, "getListingTemplateDraft").mockResolvedValue(draft());
+    fakeListingTemplates().getListingTemplate.mockResolvedValue(template());
+    const { router } = renderAt("/listing-templates/new?from_listing=take-a-hike");
+    await screen.findByLabelText("Template name");
+    expect(screen.queryByText(/The layers on/)).toBeNull();
+
+    await act(() => router.navigate("/listing-templates/heavyweight-tee"));
+    await screen.findByRole("button", { name: "Clone" });
+    expect(screen.queryByText(/The layers on/)).toBeNull();
   });
 
   it("offers no Clone or Delete before the template is saved", async () => {

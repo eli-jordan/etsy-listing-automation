@@ -9,6 +9,7 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useState } from "react";
 import type { MarketSnapshot, PhraseScore, ScoredListing, ProposalChoices } from "../../../types";
+import { plural } from "../../../plural";
 import { useNow } from "../../../hooks/useNow";
 import { timeAgo } from "../../../components/ui/timeAgo";
 import { Segmented } from "../../../components/ui/Segmented";
@@ -28,10 +29,6 @@ function compact(n: number): string {
 /** Whole numbers from 10 up, where tenths are noise. */
 function perDay(n: number): string {
   return n >= 10 ? String(Math.round(n)) : n.toFixed(1);
-}
-
-function plural(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
 }
 
 /** A reason as a sentence, so "Nothing changed." can follow it. */

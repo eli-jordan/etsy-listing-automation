@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useCheckedPicture } from "../hooks/useCheckedPicture";
+import { LAYERS_FAILED, useLayersShown } from "../hooks/useLayersShown";
 import { useCarousel } from "../phone/useCarousel";
 import { useIsPhone } from "../phone/usePhone";
 import { useSheetDrag } from "../phone/useSheetDrag";
+import { ErrorText } from "./ui/ErrorText";
 
 /** Has a 1:1 view: at fit-to-screen the browser's downsampling hides the
  * resampling artefacts calibration looks for. */
@@ -174,7 +176,7 @@ function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
 }
 
 function Picture({ item }: { item: LightboxItem }) {
-  const url = useCheckedPicture(item.url);
+  const { src, failed } = useLayersShown(useCheckedPicture(item.url));
   return item.kind === "video" ? (
     <video
       src={item.url}
@@ -185,11 +187,18 @@ function Picture({ item }: { item: LightboxItem }) {
       preload="metadata"
     />
   ) : (
-    <img
-      src={url}
-      alt={item.label}
-      className="lightbox__image max-w-full max-h-full object-contain"
-    />
+    <>
+      <img
+        src={src}
+        alt={item.label}
+        className="lightbox__image max-w-full max-h-full object-contain"
+      />
+      {failed && (
+        <ErrorText className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-sm bg-bg px-3 py-2">
+          {LAYERS_FAILED}
+        </ErrorText>
+      )}
+    </>
   );
 }
 

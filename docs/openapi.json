@@ -2624,6 +2624,20 @@
         "title": "Body_supply_print_file_api_orders__receipt__print_file_post",
         "type": "object"
       },
+      "Body_upload_common_media_api_common_media_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_common_media_api_common_media_post",
+        "type": "object"
+      },
       "Body_upload_design_api_designs_post": {
         "properties": {
           "file": {
@@ -2650,6 +2664,20 @@
           "file"
         ],
         "title": "Body_upload_listing_design_api_listing_designs_post",
+        "type": "object"
+      },
+      "Body_upload_sticker_api_stickers_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_sticker_api_stickers_post",
         "type": "object"
       },
       "Body_upload_style_reference_api_listings__name__style_reference_put": {
@@ -3223,6 +3251,227 @@
           "title"
         ],
         "title": "CommonCopySummary",
+        "type": "object"
+      },
+      "ComponentBody": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/GraphicComponent"
+          },
+          "version": {
+            "description": "The file's content hash: what the next save names.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component",
+          "version"
+        ],
+        "title": "ComponentBody",
+        "type": "object"
+      },
+      "ComponentCopy": {
+        "additionalProperties": false,
+        "description": "A graphic component placed on an image: the prototype's ``instance``. It holds only the\nvariable values that differ from the component's defaults.",
+        "properties": {
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupid"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "rotation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "default": 0,
+            "title": "Rotation"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "default": 1,
+            "title": "Scale"
+          },
+          "type": {
+            "const": "component",
+            "title": "Type",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Values",
+            "type": "object"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "component",
+          "x",
+          "y"
+        ],
+        "title": "ComponentCopy",
+        "type": "object"
+      },
+      "ComponentDelete": {
+        "properties": {
+          "files": {
+            "description": "Every image that uses the component, rewritten; empty for an unused one.",
+            "items": {
+              "$ref": "#/components/schemas/RewrittenLayerFile"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "ComponentDelete",
+        "type": "object"
+      },
+      "ComponentSave": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/GraphicComponent",
+            "description": "Its ``id`` must be the one in the path: an id never changes."
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component",
+          "version"
+        ],
+        "title": "ComponentSave",
+        "type": "object"
+      },
+      "ComponentSummaryBody": {
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/GraphicComponent"
+          },
+          "usage_count": {
+            "description": "Images with a copy of it, each counted once.",
+            "title": "Usage Count",
+            "type": "integer"
+          },
+          "variable_count": {
+            "title": "Variable Count",
+            "type": "integer"
+          },
+          "version": {
+            "description": "The file's content hash: what the next save names.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component",
+          "version",
+          "variable_count",
+          "usage_count"
+        ],
+        "title": "ComponentSummaryBody",
+        "type": "object"
+      },
+      "ComponentUsage": {
+        "properties": {
+          "entry": {
+            "description": "The gallery entry's id.",
+            "title": "Entry",
+            "type": "string"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing",
+          "entry"
+        ],
+        "title": "ComponentUsage",
         "type": "object"
       },
       "ConnectionRow": {
@@ -5117,6 +5366,49 @@
           "cost"
         ],
         "title": "EditorModel",
+        "type": "object"
+      },
+      "Element": {
+        "additionalProperties": true,
+        "description": "A text, image, art (sticker) or shape. Its drawing attributes are the extra keys.",
+        "properties": {
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupid"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "image",
+              "art",
+              "shape"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "Element",
         "type": "object"
       },
       "EntryPhoto": {
@@ -7139,6 +7431,42 @@
         "title": "FollowUpsSettings",
         "type": "object"
       },
+      "FontFamily": {
+        "description": "One Google Fonts family, trimmed to what the font picker shows.",
+        "properties": {
+          "c": {
+            "description": "Category, e.g. ``Handwriting``.",
+            "title": "C",
+            "type": "string"
+          },
+          "f": {
+            "description": "Family, e.g. ``Pacifico``.",
+            "title": "F",
+            "type": "string"
+          },
+          "p": {
+            "description": "Popularity rank: 1 is the most used.",
+            "title": "P",
+            "type": "integer"
+          },
+          "w": {
+            "description": "Its numeric weights; the renderer draws 400 and 700.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "W",
+            "type": "array"
+          }
+        },
+        "required": [
+          "f",
+          "c",
+          "p",
+          "w"
+        ],
+        "title": "FontFamily",
+        "type": "object"
+      },
       "GarmentProfileSummary": {
         "properties": {
           "colors": {
@@ -7196,6 +7524,62 @@
           "colors"
         ],
         "title": "GarmentProfileSummary",
+        "type": "object"
+      },
+      "GraphicComponent": {
+        "additionalProperties": false,
+        "description": "``graphic-components/<id>.yaml``; the id is the file's stem and never changes.",
+        "properties": {
+          "elements": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Element"
+            },
+            "title": "Elements",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "maximum": 2048.0,
+                "minimum": 50.0,
+                "type": "integer"
+              },
+              {
+                "maximum": 2048.0,
+                "minimum": 50.0,
+                "type": "integer"
+              }
+            ],
+            "title": "Size",
+            "type": "array"
+          },
+          "variables": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "title": "Variables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size"
+        ],
+        "title": "GraphicComponent",
         "type": "object"
       },
       "GroupCounts": {
@@ -7415,6 +7799,101 @@
           "remaining"
         ],
         "title": "KittlBalance",
+        "type": "object"
+      },
+      "LayerContextBody": {
+        "properties": {
+          "context": {
+            "additionalProperties": true,
+            "description": "The core's ``Context`` (``src/ui/src/layers/core/types.ts``); pictures are the values\n``GET /api/layer-picture`` takes.",
+            "title": "Context",
+            "type": "object"
+          }
+        },
+        "required": [
+          "context"
+        ],
+        "title": "LayerContextBody",
+        "type": "object"
+      },
+      "LayerFileBody": {
+        "properties": {
+          "layers": {
+            "description": "Bottom first; attributes equal to their defaults are left out.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "art": "#/components/schemas/Element",
+                  "component": "#/components/schemas/ComponentCopy",
+                  "image": "#/components/schemas/Element",
+                  "shape": "#/components/schemas/Element",
+                  "text": "#/components/schemas/Element"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Element"
+                },
+                {
+                  "$ref": "#/components/schemas/ComponentCopy"
+                }
+              ]
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "version": {
+            "description": "The file's content hash, or ``absent`` while it has none: what the next save names.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layers",
+          "version"
+        ],
+        "title": "LayerFileBody",
+        "type": "object"
+      },
+      "LayerFileSave": {
+        "properties": {
+          "layers": {
+            "description": "An empty list deletes the file and the entry's ``layers:``.",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "art": "#/components/schemas/Element",
+                  "component": "#/components/schemas/ComponentCopy",
+                  "image": "#/components/schemas/Element",
+                  "shape": "#/components/schemas/Element",
+                  "text": "#/components/schemas/Element"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Element"
+                },
+                {
+                  "$ref": "#/components/schemas/ComponentCopy"
+                }
+              ]
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "version": {
+            "description": "The version this edit was made from.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layers",
+          "version"
+        ],
+        "title": "LayerFileSave",
         "type": "object"
       },
       "ListChangeDTO": {
@@ -7682,6 +8161,16 @@
             "title": "Field Errors",
             "type": "object"
           },
+          "fields": {
+            "default": {},
+            "patternProperties": {
+              "^[A-Za-z0-9_-]+$": {
+                "$ref": "#/components/schemas/ListingField"
+              }
+            },
+            "title": "Fields",
+            "type": "object"
+          },
           "garment_brand": {
             "anyOf": [
               {
@@ -7814,6 +8303,12 @@
             "title": "Media",
             "type": "array"
           },
+          "media_version": {
+            "default": "",
+            "description": "The gallery's version, which a PATCH of ``media`` names.",
+            "title": "Media Version",
+            "type": "string"
+          },
           "modified_at": {
             "anyOf": [
               {
@@ -7830,6 +8325,15 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "picture_versions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PictureVersions"
+            },
+            "default": {},
+            "description": "Each *saved* gallery mockup's, by entry id: what ``scene-preview``'s ``v`` carries.",
+            "title": "Picture Versions",
+            "type": "object"
           },
           "price_overrides": {
             "additionalProperties": {
@@ -7953,6 +8457,54 @@
           "issues"
         ],
         "title": "ListingDetail",
+        "type": "object"
+      },
+      "ListingField": {
+        "additionalProperties": false,
+        "description": "One of ``listing.yaml``'s ``fields:``, keyed there by its name.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "text",
+              "number",
+              "colour",
+              "image",
+              "font",
+              "visible"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "label",
+          "kind"
+        ],
+        "title": "ListingField",
         "type": "object"
       },
       "ListingMessage": {
@@ -8539,11 +9091,17 @@
             "title": "Issues",
             "type": "array"
           },
+          "layered_images": {
+            "default": 0,
+            "description": "A draft's: how many of the listing's images have layers, which a template leaves out.",
+            "title": "Layered Images",
+            "type": "integer"
+          },
           "media": {
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -8741,7 +9299,7 @@
             "items": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TemplateMediaEntry"
+                  "$ref": "#/components/schemas/MockupChoice"
                 },
                 {
                   "type": "string"
@@ -9646,6 +10204,42 @@
         "title": "MessageSource",
         "type": "object"
       },
+      "MockupChoice": {
+        "additionalProperties": false,
+        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "MockupChoice",
+        "type": "object"
+      },
       "MultiplePreviewRequest": {
         "additionalProperties": false,
         "properties": {
@@ -9787,6 +10381,46 @@
           "renderer"
         ],
         "title": "MultipleTemplate",
+        "type": "object"
+      },
+      "NameTaken": {
+        "description": "A ``409`` from uploading a shared picture whose name already holds another file.",
+        "properties": {
+          "components": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "name",
+          "suggestion",
+          "used_by",
+          "components"
+        ],
+        "title": "NameTaken",
         "type": "object"
       },
       "NeedsYouOrder": {
@@ -11445,6 +12079,33 @@
           "version"
         ],
         "title": "PickVersionRequest",
+        "type": "object"
+      },
+      "PictureVersions": {
+        "description": "Tokens for a gallery mockup's picture addresses; each changes with anything its picture\nshows, and with nothing else.",
+        "properties": {
+          "layered": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mockup's with its layers; ``None`` for an image without layers.",
+            "title": "Layered"
+          },
+          "scene": {
+            "description": "The bare mockup's.",
+            "title": "Scene",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene"
+        ],
+        "title": "PictureVersions",
         "type": "object"
       },
       "PixelSize": {
@@ -13257,6 +13918,47 @@
         "title": "RenameListingRequest",
         "type": "object"
       },
+      "RenderLayerSnapshot": {
+        "description": "One entry's layers, with a scene's ``state`` and ``preview`` meanings.",
+        "properties": {
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "layers_hash": {
+            "description": "Without its ``sha256:`` prefix: the name of this plan's preview file.",
+            "title": "Layers Hash",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "boolean"
+          },
+          "scene": {
+            "description": "The key of the scene it draws over.",
+            "title": "Scene",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "cached",
+              "stale",
+              "missing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "scene",
+          "state",
+          "preview",
+          "layers_hash"
+        ],
+        "title": "RenderLayerSnapshot",
+        "type": "object"
+      },
       "RenderSceneSnapshot": {
         "description": "One scene's domain facts for the before/after review.\n\n``state`` answers \"would this scene's rendered output change, and is it\neven there\" -- ``cached`` when neither is true, ``stale`` when the scene's\nown hash has moved since the last apply, ``missing`` when the file itself\nis absent (which wins over a hash comparison: a hash proves nothing about\na file that was deleted). ``preview`` answers a different question --\nwhether a full-size preview is already sitting in the cache for the\n*current* state, which is what tells a caller whether ``preview()`` has\nanything left to do for this scene.",
         "properties": {
@@ -13270,6 +13972,15 @@
               }
             ],
             "title": "Colour"
+          },
+          "entries": {
+            "default": [],
+            "description": "The ``media:`` entry ids (Etsy manifest refs) that show this scene.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Entries",
+            "type": "array"
           },
           "preview": {
             "title": "Preview",
@@ -13312,6 +14023,14 @@
       "RenderSnapshot": {
         "description": "Every referenced scene, in media order -- what the before/after review\nneeds and a ``Plan`` (changes only) cannot supply.",
         "properties": {
+          "layers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RenderLayerSnapshot"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
           "scenes": {
             "items": {
               "$ref": "#/components/schemas/RenderSceneSnapshot"
@@ -13735,6 +14454,56 @@
           "reviewed"
         ],
         "title": "ReviewedRequest",
+        "type": "object"
+      },
+      "RewrittenLayerFile": {
+        "properties": {
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "layers": {
+            "description": "The file with every copy of the component detached (``ops.deleteComponent``).",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "art": "#/components/schemas/Element",
+                  "component": "#/components/schemas/ComponentCopy",
+                  "image": "#/components/schemas/Element",
+                  "shape": "#/components/schemas/Element",
+                  "text": "#/components/schemas/Element"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Element"
+                },
+                {
+                  "$ref": "#/components/schemas/ComponentCopy"
+                }
+              ]
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version of the file the client rewrote.",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing",
+          "entry",
+          "layers",
+          "version"
+        ],
+        "title": "RewrittenLayerFile",
         "type": "object"
       },
       "RowReview": {
@@ -16312,6 +17081,31 @@
         "title": "StartSamplesRunRequest",
         "type": "object"
       },
+      "StickerBody": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "src": {
+            "description": "What a layer stores: ``sticker:fluent/red_heart``, or ``stickers/arrow.png``.",
+            "title": "Src",
+            "type": "string"
+          },
+          "uploaded": {
+            "description": "The seller's own, not one bundled with the app.",
+            "title": "Uploaded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "src",
+          "label",
+          "uploaded"
+        ],
+        "title": "StickerBody",
+        "type": "object"
+      },
       "Stroke": {
         "additionalProperties": false,
         "properties": {
@@ -16587,7 +17381,6 @@
       },
       "TemplateMediaEntry": {
         "additionalProperties": false,
-        "description": "Always-explicit template reference -- there is no bare-colour\nshorthand. ``colour`` is required when the referenced template is\n``colour-matrix`` kind (which colour's photo) and must be omitted for\n``multiple``/``single`` kind (exactly one output each, nothing to\ndisambiguate).",
         "properties": {
           "colour": {
             "anyOf": [
@@ -16599,6 +17392,22 @@
               }
             ],
             "title": "Colour"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "layers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Layers"
           },
           "sample": {
             "anyOf": [
@@ -16616,7 +17425,8 @@
           }
         },
         "required": [
-          "template"
+          "template",
+          "id"
         ],
         "title": "TemplateMediaEntry",
         "type": "object"
@@ -17112,6 +17922,59 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Variable": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "number",
+              "colour",
+              "image",
+              "font",
+              "visible"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label",
+          "kind"
+        ],
+        "title": "Variable",
         "type": "object"
       },
       "Variant": {
@@ -19289,6 +20152,78 @@
         "tags": [
           "media-files"
         ]
+      },
+      "post": {
+        "description": "Adds a file to the shared ``common-media/`` (the image editor's Upload). A taken name is a\n``409`` naming a free one and the listings using it, unless ``overwrite`` replaces it.",
+        "operationId": "upload_common_media_api_common_media_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overwrite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overwrite",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_common_media_api_common_media_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaFileSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a name the workspace takes"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameTaken"
+                }
+              }
+            },
+            "description": "The name holds another file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a picture or a video"
+          }
+        },
+        "summary": "Upload Common Media",
+        "tags": [
+          "media-files"
+        ]
       }
     },
     "/api/design-runs/sessions": {
@@ -19900,7 +20835,7 @@
     },
     "/api/design-runs/{run}/print-file": {
       "post": {
-        "description": "Override: a hand-made print file instead of the app's upscale and cutout.",
+        "description": "Override: a hand-made print file instead of the approved version.",
         "operationId": "supply_print_file_api_design_runs__run__print_file_post",
         "parameters": [
           {
@@ -20046,7 +20981,7 @@
     },
     "/api/design-runs/{run}/versions": {
       "post": {
-        "description": "Save a design as the order's next version, or as a proof of the ``sample`` a samples run\nnames; a check it fails joins its warning.",
+        "description": "Save a design, upscaled and cut out to print, as the order's next version, or as a proof\nof the ``sample`` a samples run names; a check it fails joins its warning.",
         "operationId": "add_version_api_design_runs__run__versions_post",
         "parameters": [
           {
@@ -20108,7 +21043,7 @@
                 }
               }
             },
-            "description": "The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted"
+            "description": "The model isn't one the listing allows, the file isn't a design the app can upscale and cut out, or the sample is missing or not wanted"
           }
         },
         "summary": "Add Version",
@@ -21323,6 +22258,110 @@
         ]
       }
     },
+    "/api/fonts/catalogue": {
+      "get": {
+        "description": "Most popular first; cached in the workspace for a week.",
+        "operationId": "get_font_catalogue_api_fonts_catalogue_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FontFamily"
+                  },
+                  "title": "Response Get Font Catalogue Api Fonts Catalogue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts couldn't be reached and nothing is cached"
+          }
+        },
+        "summary": "Get Font Catalogue",
+        "tags": [
+          "layer-assets"
+        ]
+      }
+    },
+    "/api/fonts/file": {
+      "get": {
+        "description": "The family's TTF at ``weight``, fetched from Google Fonts once into the font cache.",
+        "operationId": "get_font_file_api_fonts_file_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "family",
+            "required": true,
+            "schema": {
+              "title": "Family",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "weight",
+            "required": true,
+            "schema": {
+              "title": "Weight",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "font/ttf": {}
+            },
+            "description": "The TrueType file"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts has no such family"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not 400 or 700"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Google Fonts couldn't be reached and nothing is cached"
+          }
+        },
+        "summary": "Get Font File",
+        "tags": [
+          "layer-assets"
+        ]
+      }
+    },
     "/api/garment-profiles": {
       "get": {
         "operationId": "list_garment_profiles_api_garment_profiles_get",
@@ -21348,6 +22387,295 @@
         ]
       }
     },
+    "/api/graphic-components": {
+      "get": {
+        "operationId": "list_graphic_components_api_graphic_components_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComponentSummaryBody"
+                  },
+                  "title": "Response List Graphic Components Api Graphic Components Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Graphic Components",
+        "tags": [
+          "graphic-components"
+        ]
+      },
+      "post": {
+        "description": "An empty 800 x 600 ``New component N``.",
+        "operationId": "create_graphic_component_api_graphic_components_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Graphic Component",
+        "tags": [
+          "graphic-components"
+        ]
+      }
+    },
+    "/api/graphic-components/{component_id}": {
+      "get": {
+        "operationId": "get_graphic_component_api_graphic_components__component_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such graphic component"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file can't be read"
+          }
+        },
+        "summary": "Get Graphic Component",
+        "tags": [
+          "graphic-components"
+        ]
+      },
+      "put": {
+        "operationId": "put_graphic_component_api_graphic_components__component_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such graphic component"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed since `version`; nothing was written"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A component the schema refuses"
+          }
+        },
+        "summary": "Put Graphic Component",
+        "tags": [
+          "graphic-components"
+        ]
+      }
+    },
+    "/api/graphic-components/{component_id}/delete": {
+      "post": {
+        "description": "Saves the rewritten layer files, then deletes the component; all or nothing.",
+        "operationId": "delete_graphic_component_api_graphic_components__component_id__delete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such graphic component"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Another image uses the component now; nothing was written"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A layer file changed since the client read it; nothing was written"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A rewritten file still uses the component, an image that may use it can't be read, or the schema refuses a layer; nothing was written"
+          }
+        },
+        "summary": "Delete Graphic Component",
+        "tags": [
+          "graphic-components"
+        ]
+      }
+    },
+    "/api/graphic-components/{component_id}/usages": {
+      "get": {
+        "operationId": "graphic_component_usages_api_graphic_components__component_id__usages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ComponentUsage"
+                  },
+                  "title": "Response Graphic Component Usages Api Graphic Components  Component Id  Usages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Graphic Component Usages",
+        "tags": [
+          "graphic-components"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -21368,6 +22696,94 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/layer-picture": {
+      "get": {
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.",
+        "operationId": "get_layer_picture_api_layer_picture_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "src",
+            "required": true,
+            "schema": {
+              "title": "Src",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "listing",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Listing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thumbnail",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Thumbnail",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {}
+            },
+            "description": "The picture file"
+          },
+          "304": {
+            "description": "The browser's copy is current"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a listing's name"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No picture layers can draw"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Layer Picture",
+        "tags": [
+          "layer-assets"
+        ]
       }
     },
     "/api/listing-designs": {
@@ -22143,7 +23559,7 @@
         ]
       },
       "patch": {
-        "description": "Merge the editor's slice into ``listing.yaml``. A merged document\nthat will not validate writes nothing and answers 200 with\n``field_errors`` beside the listing as it still is. Saved positions\nqueue any Marigold coverage inference they need after the response, since\nfinding the installed worker can take seconds (ADR-0058).",
+        "description": "Merge the editor's slice into ``listing.yaml``. A merged document\nthat will not validate writes nothing and answers 200 with\n``field_errors`` beside the listing as it still is. Saved positions\nqueue any Marigold coverage inference they need after the response, since\nfinding the installed worker can take seconds (ADR-0058).\n\n``media_version`` is the version of the gallery that ``media`` was edited from.",
         "operationId": "patch_listing_api_listings__name__patch",
         "parameters": [
           {
@@ -22153,6 +23569,22 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "media_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Media Version"
             }
           }
         ],
@@ -22178,6 +23610,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The gallery changed since `media_version`; nothing was written"
           },
           "422": {
             "content": {
@@ -22466,6 +23908,277 @@
         "summary": "Relink Deleted Listing",
         "tags": [
           "listings"
+        ]
+      }
+    },
+    "/api/listings/{name}/layer-previews/{entry}": {
+      "get": {
+        "description": "One gallery entry's layers drawn over its scene, as the reviewed plan's\n``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile).",
+        "operationId": "listing_layer_preview_api_listings__name__layer_previews__entry__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "title": "Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No layer preview rendered yet for this image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Listing Layer Preview",
+        "tags": [
+          "listings"
+        ]
+      }
+    },
+    "/api/listings/{name}/layers/{entry}": {
+      "get": {
+        "operationId": "get_layers_api_listings__name__layers__entry__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing, or no gallery image with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The layer file on disk can't be read"
+          }
+        },
+        "summary": "Get Layers",
+        "tags": [
+          "layers"
+        ]
+      },
+      "put": {
+        "operationId": "put_layers_api_listings__name__layers__entry__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayerFileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing, or no gallery image with that id"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The layer file changed since `version`; nothing was written"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A layer the schema refuses"
+          }
+        },
+        "summary": "Put Layers",
+        "tags": [
+          "layers"
+        ]
+      }
+    },
+    "/api/listings/{name}/layers/{entry}/context": {
+      "get": {
+        "description": "The data the image's references read, as the editor feeds it to the core.",
+        "operationId": "get_layer_context_api_listings__name__layers__entry__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "title": "Entry",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayerContextBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing, or no gallery image with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Layer Context",
+        "tags": [
+          "layers"
         ]
       }
     },
@@ -23215,6 +24928,22 @@
               ],
               "title": "Placement"
             }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
+            }
           }
         ],
         "responses": {
@@ -23255,7 +24984,7 @@
     },
     "/api/listings/{name}/scene-preview": {
       "get": {
-        "description": "One of this listing's scenes, each layer printing the file its depicted\ncolour resolves to in the *saved* listing -- the Variants stage and\nevery Listing Images picture, multi-colour scenes included (spec:\n*Previews*). Resolved here rather than from a design name in the URL, so\nthe editor shows the file Printify prints.\n\nA layer that resolves to nothing is left bare rather than failing the\npicture (:func:`~etsy_listings.core.application.listing_reads.scene_artwork`).\nEach layer prints at the listing's *saved* position where it holds one\n(ADR-0058), so a landed position save is the composite the render writes.\n``v`` is ignored; the editor sends a signature of the saved design so a\nlanded save is a new URL and the browser fetches it again.\n\nA full-size scene may be found under pixel digests remembered from before\na restart, which saves seconds of decoding; the editor then asks\n:func:`check_scene_preview` whether that was the right one.",
+        "description": "One of this listing's scenes, each layer printing the file its depicted\ncolour resolves to in the *saved* listing -- the Variants stage and\nevery Listing Images picture, multi-colour scenes included (spec:\n*Previews*). Resolved here rather than from a design name in the URL, so\nthe editor shows the file Printify prints.\n\nA layer that resolves to nothing is left bare rather than failing the\npicture (:func:`~etsy_listings.core.application.listing_reads.listing_scenes`).\nEach layer prints at the listing's *saved* position where it holds one\n(ADR-0058), so a landed position save is the composite the render writes.\n``v`` is ignored; the editor sends a signature of the saved design so a\nlanded save is a new URL and the browser fetches it again.\n\nA full-size scene may be found under pixel digests remembered from before\na restart, which saves seconds of decoding; the editor then asks\n:func:`check_scene_preview` whether that was the right one.\n\nWith ``layers`` the entry's layers are drawn over the scene. Either size of such a picture\nhas an ETag, known without drawing it, and an unchanged one is drawn once.",
         "operationId": "scene_preview_api_listings__name__scene_preview_get",
         "parameters": [
           {
@@ -23321,6 +25050,32 @@
               ],
               "title": "V"
             }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layers",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Layers",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -23336,11 +25091,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The entry's layers, asked for, can't be drawn"
           }
         },
         "summary": "Scene Preview",
@@ -23416,6 +25171,32 @@
                 }
               ],
               "title": "V"
+            }
+          },
+          {
+            "in": "query",
+            "name": "entry",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entry"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layers",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Layers",
+              "type": "boolean"
             }
           }
         ],
@@ -24818,7 +26599,7 @@
     },
     "/api/orders/{receipt}/proof-design/{version}": {
       "get": {
-        "description": "A version as a proof sends it: its key colour cut out to transparency.",
+        "description": "A version as a proof sends it: a smaller copy, not the print file itself.",
         "operationId": "proof_design_image_api_orders__receipt__proof_design__version__get",
         "parameters": [
           {
@@ -26845,6 +28626,104 @@
         "summary": "Confirm Staging",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/stickers": {
+      "get": {
+        "description": "The seller's own stickers, then every bundled one (Fluent Emoji, MIT).",
+        "operationId": "list_stickers_api_stickers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StickerBody"
+                  },
+                  "title": "Response List Stickers Api Stickers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Stickers",
+        "tags": [
+          "layer-assets"
+        ]
+      },
+      "post": {
+        "description": "Adds a PNG to the seller's own stickers. A taken name is a ``409`` naming a free one and\nthe listings using it, unless ``overwrite`` replaces it.",
+        "operationId": "upload_sticker_api_stickers_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overwrite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overwrite",
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_sticker_api_stickers_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StickerBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a name the workspace takes"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameTaken"
+                }
+              }
+            },
+            "description": "The name holds another file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a PNG"
+          }
+        },
+        "summary": "Upload Sticker",
+        "tags": [
+          "layer-assets"
         ]
       }
     },

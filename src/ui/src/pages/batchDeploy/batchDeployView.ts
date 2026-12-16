@@ -154,6 +154,7 @@ export function batchFooterMessage(facts: FooterFacts): string {
     if (facts.previewsReady) return APPLY_RUNS_THE_PLAN;
     return `Preview images before applying (${facts.readyPreviews} of ${facts.requiredPreviews})…`;
   }
+  if (facts.result.blocked > 0) return "Resolve the blocked listings, then plan again.";
   return facts.nothingToDo
     ? "No remote changes were found."
     : "Apply unlocks once the reviewed previews are ready.";

@@ -1,6 +1,6 @@
 """A custom listing's Listing Images through the built SPA: a new mockup prints the newest
-sample proof, each tile's picker switches the sample it prints, and the deploy-blocking
-issue clears once every mockup prints one."""
+sample proof, the image editor's Sample select switches the sample a mockup prints, and the
+deploy-blocking issue clears once every mockup prints one."""
 
 from __future__ import annotations
 
@@ -11,9 +11,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from tests.support.browser import eventually, listing_yaml, open_listing
+from tests.support.browser import eventually, listing_yaml, open_listing, proof_ink
 from tests.support.builders import edit_listing, write_sample
-from tests.support.mobile import assert_mobile_page_fits
 
 pytestmark = pytest.mark.browser
 
@@ -64,36 +63,24 @@ def _open_images(page) -> None:
     page.locator(".reel").wait_for(state="visible")
 
 
-def _tile_picker(page, scene: str):
-    return page.locator(".rtile").get_by_role("combobox", name=f"Sample printed on {scene}")
-
-
-_INKS = """img => {
-  if (!img.complete || img.naturalWidth === 0) return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const context = canvas.getContext("2d");
-  context.drawImage(img, 0, 0);
-  const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  let red = 0, blue = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i] - data[i + 2] > 80) red++;
-    if (data[i + 2] - data[i] > 80) blue++;
-  }
-  return red > 0 && blue === 0 ? "red" : blue > 0 && red === 0 ? "blue" : "neither";
-}"""
-"""Which proof's ink the preview shows: Frenchie's are red and orange, Golden's blue."""
+def _choose_sample(page, scene: str, choice: str) -> None:
+    """Opens the mockup in the image editor, picks its sample in the top bar, and closes."""
+    tile = page.locator(".rtile").filter(has=page.get_by_role("img", name=scene))
+    tile.hover()
+    tile.get_by_role("button", name=f"Edit {scene}").click()
+    dialog = page.get_by_role("dialog", name="Image editor")
+    dialog.get_by_role("combobox", name="Sample").select_option(choice)
+    dialog.get_by_role("button", name="Close").click()
+    dialog.wait_for(state="hidden")
 
 
 def _preview_ink(page) -> str | None:
-    ink: str | None = page.locator(".preview-stage__open img").evaluate(_INKS)
-    return ink
+    return proof_ink(page.locator(".preview-stage__open img"))
 
 
-def _preview_version(page) -> str:
+def _preview_entry(page) -> str:
     src = page.locator(".preview-stage__open img").get_attribute("src") or ""
-    return parse_qs(urlparse(src).query)["v"][0]
+    return parse_qs(urlparse(src).query).get("entry", [""])[0]
 
 
 def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> None:
@@ -105,46 +92,39 @@ def test_a_new_mockup_prints_the_newest_proof(page, workspace_root: Path) -> Non
 
     _eventually(page, lambda: len(_media(workspace_root)) == 1)
     assert _media(workspace_root) == [
-        {"template": "flat-lay-01", "colour": "moss", "sample": {"id": "s2", "proof": "v1"}}
+        {
+            "id": "flat-lay-01-moss",
+            "template": "flat-lay-01",
+            "colour": "moss",
+            "sample": {"id": "s2", "proof": "v1"},
+        }
     ]
     page.locator(".rtile__face").first.click()
-    _eventually(page, lambda: "s2/v1" in _preview_version(page))
+    _eventually(page, lambda: _preview_entry(page) == "flat-lay-01-moss")
     _eventually(page, lambda: _preview_ink(page) == "blue")
 
 
-def test_a_tile_switches_its_sample_and_the_blocking_issue_clears_once_every_mockup_prints_one(
+def test_the_editor_switches_a_mockups_sample_and_the_issue_clears_once_every_mockup_has_one(
     page, workspace_root: Path
 ) -> None:
     _open_images(page)
     issues = page.locator(".issues")
-    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="visible")
-    issues.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="visible")
-    page.locator(".rtile__face").first.click()
-
-    _tile_picker(page, "flat-lay-01 · black").select_option("s1/v2")
+    issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(
+        state="visible"
+    )
+    issues.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(
+        state="visible"
+    )
+    _choose_sample(page, "flat-lay-01 · black", "s1/v2")
+    page.locator(".rtile__face").first.click(position={"x": 8, "y": 60})
 
     _eventually(page, lambda: _media(workspace_root)[0].get("sample") is not None)
     assert _media(workspace_root)[0]["sample"] == {"id": "s1", "proof": "v2"}
     assert "sample" not in _media(workspace_root)[1]
-    _eventually(page, lambda: "s1/v2" in _preview_version(page))
+    _eventually(page, lambda: _preview_entry(page) == "flat-lay-01-black")
     _eventually(page, lambda: _preview_ink(page) == "red")
-    issues.get_by_text("Choose a sample for flat-lay-01 · black").wait_for(state="hidden")
+    issues.get_by_text("Image 1: choose a sample for flat-lay-01 · black.").wait_for(state="hidden")
 
-    _tile_picker(page, "flat-lay-01 · ivory").select_option("s1/v1")
-    page.get_by_text("Choose a sample for flat-lay-01 · ivory").wait_for(state="hidden")
-    assert page.get_by_text("Choose a sample for").count() == 0
-
-
-def test_the_picker_works_on_a_phone(phone_page, workspace_root: Path) -> None:
-    page = phone_page
-    _open_images(page)
-
-    picker = _tile_picker(page, "flat-lay-01 · ivory")
-    box = picker.bounding_box()
-    assert box is not None
-    assert box["height"] >= 36
-    picker.select_option("s2/v1")
-
-    _eventually(page, lambda: _media(workspace_root)[1].get("sample") is not None)
-    assert _media(workspace_root)[1]["sample"] == {"id": "s2", "proof": "v1"}
-    assert_mobile_page_fits(page)
+    _choose_sample(page, "flat-lay-01 · ivory", "s1/v1")
+    page.get_by_text("Image 2: choose a sample for flat-lay-01 · ivory.").wait_for(state="hidden")
+    assert page.get_by_text("choose a sample for").count() == 0

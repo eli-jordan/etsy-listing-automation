@@ -1,0 +1,166 @@
+{
+ "review_hash": "sha256:ca0a667a49ef75b6286540ec8e0fd26705d458ed7714396efdc9210f002a468b",
+ "snapshot": {
+  "scenes": [
+   {
+    "scene": "shirt",
+    "template": "shirt",
+    "colour": null,
+    "entries": [
+     "shirt"
+    ],
+    "state": "missing",
+    "preview": false,
+    "scene_hash": "732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419"
+   },
+   {
+    "scene": "flat-lay-01/black",
+    "template": "flat-lay-01",
+    "colour": "black",
+    "entries": [
+     "one"
+    ],
+    "state": "missing",
+    "preview": false,
+    "scene_hash": "bcab3e98f28de0b793058bebe9d0ab997c8b910002492166b7fd6d7f46412cfd"
+   }
+  ],
+  "layers": [
+   {
+    "entry": "shirt",
+    "scene": "shirt",
+    "state": "missing",
+    "preview": false,
+    "layers_hash": "1d916b7ce1f2f511aa058621f9810da1d35ae96f63b16b1b4ece53936cb2654e"
+   }
+  ]
+ },
+ "actions": [
+  {
+   "description": "render shirt",
+   "inputs": [
+    "designs/take-a-hike.png",
+    "mockup-templates/shirt/template.yaml",
+    "mockup-templates/shirt/scene.png"
+   ],
+   "outputs": [
+    ".cache/renders/take-a-hike/shirt/scene.png"
+   ]
+  },
+  {
+   "description": "render flat-lay-01/black",
+   "inputs": [
+    "designs/take-a-hike.png",
+    "mockup-templates/flat-lay-01/template.yaml",
+    "mockup-templates/flat-lay-01/black.png"
+   ],
+   "outputs": [
+    ".cache/renders/take-a-hike/flat-lay-01/black.png"
+   ]
+  },
+  {
+   "description": "render layers/shirt",
+   "inputs": [
+    "designs/take-a-hike.png",
+    "mockup-templates/shirt/template.yaml",
+    "mockup-templates/shirt/scene.png",
+    "listings/take-a-hike/layers/shirt.yaml",
+    "common-media/paw.png",
+    ".cache/fonts/Caveat-400.ttf"
+   ],
+   "outputs": [
+    ".cache/layer-renders/take-a-hike/shirt.png"
+   ]
+  }
+ ],
+ "rewrites": [
+  ".cache/renders/take-a-hike/shirt/scene.png",
+  ".cache/renders/take-a-hike/flat-lay-01/black.png",
+  ".cache/layer-renders/take-a-hike/shirt.png"
+ ],
+ "applied": {
+  "input_hash": "sha256:ca0a667a49ef75b6286540ec8e0fd26705d458ed7714396efdc9210f002a468b",
+  "scene_config": {
+   "shirt": {
+    "template": "shirt",
+    "kind": "single",
+    "renderer": "marigold",
+    "map_content": "ec1b48c1891dbf04c1e52dccaab9a3b21316c072e05479e6afbe8c7a78c916e7",
+    "appearance": {
+     "lighting_source": "estimated",
+     "lighting_strength": 1.0,
+     "fabric_texture": 0.25,
+     "print_shine": 0.0
+    },
+    "layers": [
+     {
+      "placement_id": null,
+      "design_hash": "sha256:9dabb904cf78846f6019f67624069a54cbaa7f5873fb93ecec02af656baf2894",
+      "colour": null
+     }
+    ]
+   },
+   "flat-lay-01/black": {
+    "template": "flat-lay-01",
+    "kind": "colour-matrix",
+    "layers": [
+     {
+      "colour": "black",
+      "design_hash": "sha256:9dabb904cf78846f6019f67624069a54cbaa7f5873fb93ecec02af656baf2894",
+      "render_config": "{\"bounding_box\":[{\"x\":144.0,\"y\":126.72},{\"x\":345.59999999999997,\"y\":115.2},{\"x\":355.2,\"y\":391.68},{\"x\":134.4,\"y\":403.2}],\"displace\":{\"enabled\":false,\"strength\":0.0},\"shade\":{\"blend\":\"soft-light\",\"enabled\":true,\"opacity\":0.6}}"
+     }
+    ]
+   }
+  },
+  "scenes": [
+   "shirt",
+   "flat-lay-01/black"
+  ],
+  "scene_hashes": {
+   "shirt": "sha256:732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419",
+   "flat-lay-01/black": "sha256:bcab3e98f28de0b793058bebe9d0ab997c8b910002492166b7fd6d7f46412cfd"
+  },
+  "layers": [
+   "layers/shirt"
+  ],
+  "layer_hashes": {
+   "layers/shirt": "sha256:1d916b7ce1f2f511aa058621f9810da1d35ae96f63b16b1b4ece53936cb2654e"
+  }
+ },
+ "outputs": [
+  ".cache/renders/take-a-hike/shirt/scene.png",
+  ".cache/renders/take-a-hike/flat-lay-01/black.png",
+  ".cache/layer-renders/take-a-hike/shirt.png"
+ ],
+ "events": [
+  [
+   "rendered shirt",
+   [
+    [
+     0,
+     0,
+     128
+    ]
+   ]
+  ],
+  [
+   "rendered flat-lay-01/black",
+   [
+    [
+     34,
+     34,
+     37
+    ]
+   ]
+  ],
+  [
+   "rendered layers/shirt",
+   []
+  ]
+ ],
+ "previews": [
+  ".cache/layer-previews/take-a-hike/shirt-1d916b7ce1f2f511aa058621f9810da1d35ae96f63b16b1b4ece53936cb2654e.png",
+  ".cache/previews/take-a-hike/flat-lay-01/black-bcab3e98f28de0b793058bebe9d0ab997c8b910002492166b7fd6d7f46412cfd.png",
+  ".cache/previews/take-a-hike/shirt/scene-732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419.png"
+ ]
+}

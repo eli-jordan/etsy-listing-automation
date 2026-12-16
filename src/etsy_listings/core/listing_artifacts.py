@@ -58,6 +58,8 @@ _KEYED_PATHS: tuple[Callable[[Workspace, str], Path], ...] = (
     Workspace.listing_dir,
     Workspace.renders_dir,
     Workspace.preview_dir,
+    Workspace.layer_renders_dir,
+    Workspace.layer_previews_dir,
     Workspace.market_snapshot_file,
 )
 """The listing's own paths. The proposal is not one: its record names its

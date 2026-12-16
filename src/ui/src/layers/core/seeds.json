@@ -1,0 +1,349 @@
+[
+  {
+    "id": "polaroid",
+    "name": "Polaroid",
+    "size": [580, 700],
+    "variables": [
+      {
+        "name": "photo",
+        "label": "Photo",
+        "kind": "image",
+        "default": "{listing.sample.first_image}"
+      },
+      { "name": "caption", "label": "Caption", "kind": "text", "default": "your photo" },
+      { "name": "card_colour", "label": "Card colour", "kind": "colour", "default": "#fbfaf6" }
+    ],
+    "elements": [
+      {
+        "id": "card",
+        "type": "shape",
+        "cornerRadius": 6,
+        "shadow": 0.7,
+        "x": 290,
+        "y": 350,
+        "width": 580,
+        "height": 700,
+        "fill": "{var.card_colour}"
+      },
+      {
+        "id": "photo",
+        "type": "image",
+        "x": 290,
+        "y": 290,
+        "width": 520,
+        "height": 520,
+        "src": "{var.photo}",
+        "focusY": 0.4
+      },
+      {
+        "id": "caption",
+        "type": "text",
+        "lineHeight": 1.1,
+        "x": 290,
+        "y": 627,
+        "width": 520,
+        "text": "{var.caption}",
+        "fontFamily": "Gochi Hand",
+        "fontSize": 62,
+        "fill": "#2b2622"
+      }
+    ]
+  },
+  {
+    "id": "polaroid-design",
+    "name": "Polaroid · design",
+    "size": [580, 700],
+    "variables": [
+      { "name": "picture", "label": "Picture", "kind": "image", "default": "{listing.design}" },
+      { "name": "caption", "label": "Caption", "kind": "text", "default": "the design" },
+      { "name": "card_colour", "label": "Card colour", "kind": "colour", "default": "#fbfaf6" },
+      { "name": "backdrop", "label": "Backdrop", "kind": "colour", "default": "#ece7dc" }
+    ],
+    "elements": [
+      {
+        "id": "card",
+        "type": "shape",
+        "cornerRadius": 6,
+        "shadow": 0.7,
+        "x": 290,
+        "y": 350,
+        "width": 580,
+        "height": 700,
+        "fill": "{var.card_colour}"
+      },
+      {
+        "id": "well",
+        "type": "shape",
+        "x": 290,
+        "y": 290,
+        "width": 520,
+        "height": 520,
+        "fill": "{var.backdrop}"
+      },
+      {
+        "id": "photo",
+        "type": "image",
+        "x": 290,
+        "y": 290,
+        "width": 480,
+        "height": 480,
+        "src": "{var.picture}",
+        "fit": "contain"
+      },
+      {
+        "id": "caption",
+        "type": "text",
+        "lineHeight": 1.1,
+        "x": 290,
+        "y": 627,
+        "width": 520,
+        "text": "{var.caption}",
+        "fontFamily": "Gochi Hand",
+        "fontSize": 62,
+        "fill": "#2b2622"
+      }
+    ]
+  },
+  {
+    "id": "round-badge",
+    "name": "Round badge",
+    "size": [520, 520],
+    "variables": [
+      { "name": "top", "label": "Top line", "kind": "text", "default": "Made for" },
+      { "name": "bottom", "label": "Bottom line", "kind": "text", "default": "dog people" },
+      { "name": "badge_colour", "label": "Badge colour", "kind": "colour", "default": "#f2b84b" },
+      { "name": "ink", "label": "Ink", "kind": "colour", "default": "#3a2312" },
+      { "name": "font", "label": "Font", "kind": "font", "default": "Bebas Neue" },
+      { "name": "icon", "label": "Icon", "kind": "image", "default": "sticker:fluent/paw_prints" },
+      { "name": "tilt", "label": "Icon tilt", "kind": "number", "default": 0 },
+      { "name": "show_icon", "label": "Show icon", "kind": "visible", "default": true }
+    ],
+    "elements": [
+      {
+        "id": "disc",
+        "type": "shape",
+        "strokeWidth": 16,
+        "shadow": 0.5,
+        "shape": "ellipse",
+        "x": 260,
+        "y": 260,
+        "width": 500,
+        "height": 500,
+        "fill": "{var.badge_colour}"
+      },
+      {
+        "id": "top",
+        "type": "text",
+        "lineHeight": 1.1,
+        "letterSpacing": 4,
+        "arc": 140,
+        "x": 260,
+        "y": 150,
+        "width": 330,
+        "text": "{var.top}",
+        "fontFamily": "{var.font}",
+        "fontSize": 76,
+        "fill": "{var.ink}"
+      },
+      {
+        "id": "icon",
+        "type": "art",
+        "rotation": "{var.tilt}",
+        "visible": "{var.show_icon}",
+        "x": 260,
+        "y": 285,
+        "width": 190,
+        "height": 190,
+        "src": "{var.icon}"
+      },
+      {
+        "id": "bottom",
+        "type": "text",
+        "lineHeight": 1.1,
+        "letterSpacing": 4,
+        "arc": -110,
+        "x": 260,
+        "y": 415,
+        "width": 260,
+        "text": "{var.bottom}",
+        "fontFamily": "{var.font}",
+        "fontSize": 64,
+        "fill": "{var.ink}"
+      }
+    ]
+  },
+  {
+    "id": "name-tag",
+    "name": "Name tag",
+    "size": [640, 440],
+    "variables": [
+      { "name": "name", "label": "Name", "kind": "text", "default": "Rocky" },
+      { "name": "tag_colour", "label": "Tag colour", "kind": "colour", "default": "#d93a3a" }
+    ],
+    "elements": [
+      {
+        "id": "tag",
+        "type": "shape",
+        "cornerRadius": 36,
+        "shadow": 0.5,
+        "x": 320,
+        "y": 220,
+        "width": 620,
+        "height": 420,
+        "fill": "{var.tag_colour}"
+      },
+      {
+        "id": "hello",
+        "type": "text",
+        "lineHeight": 1.1,
+        "letterSpacing": 6,
+        "x": 320,
+        "y": 70,
+        "width": 560,
+        "text": "HELLO",
+        "fontFamily": "Archivo Black",
+        "fontSize": 76,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "my-name",
+        "type": "text",
+        "fontWeight": 700,
+        "lineHeight": 1.1,
+        "letterSpacing": 2,
+        "x": 320,
+        "y": 132,
+        "width": 560,
+        "text": "my name is",
+        "fontSize": 34,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "panel",
+        "type": "shape",
+        "cornerRadius": 12,
+        "x": 320,
+        "y": 290,
+        "width": 560,
+        "height": 190,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "name",
+        "type": "text",
+        "lineHeight": 1.1,
+        "x": 320,
+        "y": 290,
+        "width": 520,
+        "text": "{var.name}",
+        "fontFamily": "Permanent Marker",
+        "fontSize": 96
+      }
+    ]
+  },
+  {
+    "id": "ribbon",
+    "name": "Ribbon banner",
+    "size": [980, 260],
+    "variables": [
+      { "name": "label", "label": "Label", "kind": "text", "default": "Made for you" },
+      { "name": "ribbon_colour", "label": "Ribbon colour", "kind": "colour", "default": "#2f8577" },
+      { "name": "tail_colour", "label": "Tail colour", "kind": "colour", "default": "#1f5a52" }
+    ],
+    "elements": [
+      {
+        "id": "tail-l",
+        "type": "shape",
+        "x": 120,
+        "y": 160,
+        "width": 220,
+        "height": 150,
+        "fill": "{var.tail_colour}"
+      },
+      {
+        "id": "tail-r",
+        "type": "shape",
+        "x": 860,
+        "y": 160,
+        "width": 220,
+        "height": 150,
+        "fill": "{var.tail_colour}"
+      },
+      {
+        "id": "band",
+        "type": "shape",
+        "cornerRadius": 8,
+        "shadow": 0.45,
+        "x": 490,
+        "y": 115,
+        "width": 820,
+        "height": 170,
+        "fill": "{var.ribbon_colour}"
+      },
+      {
+        "id": "label",
+        "type": "text",
+        "lineHeight": 1.1,
+        "letterSpacing": 3,
+        "x": 490,
+        "y": 115,
+        "width": 760,
+        "text": "{var.label}",
+        "fontFamily": "Anton",
+        "fontSize": 92,
+        "fill": "#ffffff"
+      }
+    ]
+  },
+  {
+    "id": "speech",
+    "name": "Speech bubble",
+    "size": [640, 470],
+    "variables": [{ "name": "says", "label": "Says", "kind": "text", "default": "Woof!" }],
+    "elements": [
+      {
+        "id": "tail",
+        "type": "shape",
+        "rotation": 30,
+        "shadow": 0.35,
+        "x": 170,
+        "y": 370,
+        "width": 120,
+        "height": 120,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "bubble",
+        "type": "shape",
+        "shadow": 0.35,
+        "shape": "ellipse",
+        "x": 320,
+        "y": 205,
+        "width": 620,
+        "height": 380,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "tail-cover",
+        "type": "shape",
+        "rotation": 30,
+        "x": 190,
+        "y": 335,
+        "width": 110,
+        "height": 70,
+        "fill": "#ffffff"
+      },
+      {
+        "id": "says",
+        "type": "text",
+        "lineHeight": 1.1,
+        "x": 320,
+        "y": 205,
+        "width": 500,
+        "text": "{var.says}",
+        "fontFamily": "Permanent Marker",
+        "fontSize": 92
+      }
+    ]
+  }
+]

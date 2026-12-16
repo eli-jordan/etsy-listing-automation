@@ -13,7 +13,8 @@ hashes over hand-built inputs instead.
 """
 
 from etsy_listings.core.engine import Event
-from etsy_listings.core.engine.stages.render import RenderStage, scene_hash
+from etsy_listings.core.engine.stages.render import RenderStage
+from etsy_listings.core.workspace.listing_documents import ListingDocuments
 
 from tests.support.builders import FIXTURE_LISTING, a_context
 from tests.support.marigold import listing_with_marigold
@@ -28,6 +29,7 @@ FLAT_LAY_CONFIG = (
 
 
 def test_photo_warp_recipe_is_unchanged(workspace_root):
+    _keep_a_sample(a_context(workspace_root).workspace)
     desired = RenderStage().desired(a_context(workspace_root), FIXTURE_LISTING, None)
 
     assert [work.recipe() for work in desired.works] == [
@@ -43,7 +45,8 @@ def test_photo_warp_recipe_is_unchanged(workspace_root):
 
 
 def test_marigold_recipe_scene_hash_and_input_hash_are_unchanged(workspace_root):
-    listing_with_marigold(workspace_root, prepare=True)
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    _keep_a_sample(workspace)
     stage = RenderStage()
     desired = stage.desired(a_context(workspace_root), FIXTURE_LISTING, None)
     (work,) = desired.works
@@ -61,7 +64,7 @@ def test_marigold_recipe_scene_hash_and_input_hash_are_unchanged(workspace_root)
         },
         "layers": [{"placement_id": None, "design_hash": DESIGN_HASH, "colour": None}],
     }
-    assert scene_hash(desired, work) == (
+    assert work.current_hash == (
         "sha256:732995475346757e7806088a3fa6fe448761ceba8cae0f3dad5375213a388419"
     )
     assert stage.review_hash(desired) == (
@@ -82,3 +85,15 @@ def test_marigold_swatches_sample_the_template_geometry(workspace_root):
     assert [(event.message, event.swatches) for event in events] == [
         ("rendered shirt", ((0, 0, 128),))
     ]
+
+
+def _keep_a_sample(workspace) -> None:
+    ListingDocuments(workspace).edit(
+        FIXTURE_LISTING,
+        lambda document: {
+            **document,
+            "media": [
+                {**entry, "sample": {"id": "s1", "proof": "v1"}} for entry in document["media"]
+            ],
+        },
+    )

@@ -30,6 +30,7 @@ from etsy_listings.core.clients.printify import PrintifyAuthError
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.clients.printify.protocol import PrintifyClient
 from etsy_listings.core.config.secrets import PRINTIFY_TOKEN_VAR
+from etsy_listings.core.layers.runtime import NODE_VERSION, LayerRuntime, LayerRuntimeError
 from etsy_listings.core.workspace import layout
 
 ClientFactory = Callable[[str], PrintifyClient]
@@ -218,13 +219,27 @@ def _stored_etsy_access(root: Path) -> EtsyAccess | None:
     return shop_discovery.etsy_access(root, connections.etsy_shop_client)
 
 
+def _install_layer_renderer(runtime: LayerRuntime | None) -> None:
+    """Never fatal: a render refuses later with the same message (spec, *Rendering*)."""
+    if runtime is None:
+        return
+    try:
+        runtime.install()
+    except LayerRuntimeError as exc:
+        typer.echo(f"  warning: the layer renderer could not be installed: {exc}")
+        return
+    typer.echo(f"  layer renderer: Node {NODE_VERSION} and the renderer packages are installed")
+
+
 def run_setup(
     root: Path,
     *,
     client_factory: ClientFactory | None = None,
     etsy_access: EtsyAccessFactory | None = None,
     replace_prompts: bool = False,
+    layer_runtime: LayerRuntime | None = None,
 ) -> None:
+    """``layer_runtime`` is installed when given; the ``setup`` command gives the user's own."""
     factory = client_factory or connections.printify_client_for
     access_factory = etsy_access or _stored_etsy_access
     root.mkdir(parents=True, exist_ok=True)
@@ -242,6 +257,10 @@ def run_setup(
         typer.echo(f"  copied the default buyer message to {copied}")
     for copied in write_missing_defaults(FOLLOW_UP_MESSAGES, root):
         typer.echo(f"  copied the default follow-up message to {copied}")
+    starter = workspace_setup.add_starter_component(root)
+    if starter is not None:
+        typer.echo(f"  added the Polaroid graphic component as {starter.relative_to(root)}")
+    _install_layer_renderer(layer_runtime)
 
     token, shops = _verified_token(root, factory)
     shop = _pick_shop(shops)

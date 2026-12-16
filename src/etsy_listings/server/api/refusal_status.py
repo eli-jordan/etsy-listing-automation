@@ -75,6 +75,23 @@ class StagingRefusal(Refusal):
     remedy: str
 
 
+class NameTaken(Refusal):
+    """A ``409`` from uploading a shared picture whose name already holds another file."""
+
+    name: str
+    suggestion: str
+    """A free name to upload it under instead."""
+    used_by: list[str]
+    """The listings using the file a replace would change."""
+    components: list[str]
+    """The graphic components using it: a replace changes them and every image using them."""
+
+
+NAME_TAKEN: dict[int | str, dict[str, Any]] = {
+    409: {"model": NameTaken, "description": "The name holds another file"}
+}
+
+
 class SaveRefusal(Refusal):
     """Why a document save wrote nothing: a ``412`` when the file changed since
     the page read it (reload), a ``422`` for an edit it refuses."""

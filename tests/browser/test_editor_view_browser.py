@@ -93,7 +93,7 @@ def test_a_reload_keeps_the_tab_the_picture_the_scroll_and_the_lightbox(page) ->
     wait_for_decoded(page, ".preview-stage__open img")
     # The reel agrees with the stage, so it is the same picture and not only
     # the same words.
-    assert page.locator(".rtile").nth(2).get_attribute("class") == "rtile rtile--selected"
+    assert "rtile--selected" in (page.locator(".rtile").nth(2).get_attribute("class") or "").split()
     page.wait_for_function("() => window.scrollY === 500")
 
     page.locator(".rtile__face").first.click()

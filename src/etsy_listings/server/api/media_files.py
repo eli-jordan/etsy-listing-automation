@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
 
+from etsy_listings.core.application.common_media import save_common_media
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.refusal_status import NAME_TAKEN, refusals
 from etsy_listings.server.api.schemas import MediaFileSummary
 
 router = APIRouter(tags=["media-files"])
@@ -26,6 +28,25 @@ def list_common_media(request: Request) -> list[MediaFileSummary]:
     workspace = app_state.workspace(request)
     files = workspace.common_media_files()
     return _rows(workspace, workspace.common_media_dir(), files, local=False)
+
+
+@router.post(
+    "/api/common-media",
+    response_model=MediaFileSummary,
+    responses={
+        **NAME_TAKEN,
+        **refusals({400: "Not a name the workspace takes", 422: "Not a picture or a video"}),
+    },
+)
+async def upload_common_media(
+    request: Request, file: UploadFile, *, overwrite: Annotated[bool, Query()] = False
+) -> MediaFileSummary:
+    """Adds a file to the shared ``common-media/`` (the image editor's Upload). A taken name is a
+    ``409`` naming a free one and the listings using it, unless ``overwrite`` replaces it."""
+    workspace = app_state.workspace(request)
+    payload = await file.read()
+    path = save_common_media(workspace, file.filename or "", payload, overwrite=overwrite)
+    return _summary(workspace, workspace.common_media_dir(), path, local=False)
 
 
 @router.get(

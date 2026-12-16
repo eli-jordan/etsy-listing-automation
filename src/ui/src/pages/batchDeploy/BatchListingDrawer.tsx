@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { stageBlocked, type PlanDTO, type RenderSnapshot } from "../../types";
-import { sceneSource } from "../../media";
 import { Callouts, type Relink } from "../deploy/Callouts";
 import { ComparisonView } from "../deploy/ComparisonView";
 import { buildComparison, type Comparison, type DriftedField } from "../deploy/comparison";
@@ -144,12 +143,7 @@ function DrawerPlan({
       />
       <ComparisonView
         comparison={comparison}
-        listing={{
-          name,
-          // The server resolves every layer from the saved listing;
-          // nothing is edited here, so no version to key by.
-          scene: sceneSource(name, ""),
-        }}
+        listing={{ name }}
         renderSnapshot={renderSnapshot}
         previewsWaiting={listing?.previewsWaiting ?? NO_PREVIEWS}
         collapsed={collapsed}

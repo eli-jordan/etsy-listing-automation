@@ -10,6 +10,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 SKILL = Path(__file__).parents[1] / ".claude/skills/verify-etsy-listings"
 sys.path.insert(0, str(SKILL / "scripts"))
@@ -247,7 +248,8 @@ def test_the_seed_has_two_orders_blocked_on_their_print_file(tmp_path: Path) -> 
         receipt = seed.RECEIPTS[f"Blocked on its print file ({status})"]
         order = store.require_custom(receipt)
         assert (order.status, order.blocked_reason.cause) == ("blocked", "print_file")
-        assert (workspace.order_dir(receipt) / "print" / "cut.png").is_file()
+        with Image.open(workspace.order_dir(receipt) / "versions" / "v1.png") as design:
+            assert design.getchannel("A").getextrema() == (0, 120), "see-through, so it fails"
 
 
 @pytest.mark.parametrize(

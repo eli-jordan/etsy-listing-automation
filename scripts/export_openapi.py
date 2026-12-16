@@ -31,10 +31,8 @@ def build_schema() -> dict[str, Any]:
 
 
 def render_schema() -> bytes:
-    """docs/openapi.json's bytes, with CRLF endings on every OS so an export
-    from Linux matches the committed file."""
     text = json.dumps(build_schema(), indent=2, sort_keys=True) + "\n"
-    return text.replace("\n", "\r\n").encode("utf-8")
+    return text.encode("utf-8")
 
 
 def main() -> None:

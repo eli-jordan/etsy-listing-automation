@@ -64,6 +64,7 @@ class ListingTemplateView:
     modified_at: datetime | None = None
     source: TemplateSource | None = None
     assets: tuple[AssetCopy, ...] = ()
+    layered_images: int = 0
 
     @property
     def garment(self) -> str | None:
@@ -155,6 +156,7 @@ def draft_listing_template(workspace: Workspace, origin: DraftOrigin) -> Listing
             ),
             source=source,
             assets=draft.assets,
+            layered_images=draft.layered_images,
         ),
     )
 
@@ -311,6 +313,7 @@ class _TemplateContext:
     modified_at: datetime | None = None
     source: TemplateSource | None = None
     assets: tuple[AssetCopy, ...] = ()
+    layered_images: int = 0
 
 
 def _view(
@@ -333,4 +336,5 @@ def _view(
         modified_at=context.modified_at,
         source=context.source,
         assets=context.assets,
+        layered_images=context.layered_images,
     )

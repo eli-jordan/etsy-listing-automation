@@ -12,11 +12,12 @@ from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.plan import PlannedRun
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages.render import (
+    ImageWork,
     RenderApplied,
+    RenderLayerSnapshot,
+    RenderSceneSnapshot,
     RenderSnapshot,
     RenderStage,
-    SceneWork,
-    preview_path,
 )
 
 
@@ -31,9 +32,11 @@ def needs_preview(planned: PlannedRun) -> bool:
     snapshot = render_state.stage_plan.snapshot
     if not isinstance(snapshot, RenderSnapshot):
         return False
-    return any(
-        scene.state in ("stale", "missing") and not scene.preview for scene in snapshot.scenes
+    items: tuple[RenderSceneSnapshot | RenderLayerSnapshot, ...] = (
+        *snapshot.scenes,
+        *snapshot.layers,
     )
+    return any(item.state in ("stale", "missing") and not item.preview for item in items)
 
 
 def render_pending(
@@ -41,14 +44,14 @@ def render_pending(
     planned: PlannedRun,
     *,
     should_stop: Callable[[], bool] = _never_stop,
-    on_ready: Callable[[SceneWork], None] | None = None,
-) -> tuple[SceneWork, ...]:
+    on_ready: Callable[[ImageWork], None],
+) -> None:
     render_state = next((s for s in planned.states if s.stage.name == RenderStage.name), None)
     if render_state is None or isinstance(render_state.desired, Blocked):
-        return ()
+        return
     if not isinstance(render_state.stage, RenderStage):
-        return ()
-    return render_state.stage.preview(
+        return
+    render_state.stage.preview(
         ctx,
         render_state.desired,
         render_state.live,
@@ -76,7 +79,7 @@ def lookup_preview(
     work = next((w for w in desired.works if w.template == template and w.colour == colour), None)
     if work is None:
         return PreviewLookup(miss="no_scene")
-    path = preview_path(ctx.workspace, desired, work)
+    path = work.preview_path(ctx.workspace, listing)
     if not path.is_file():
         return PreviewLookup(path=path, miss="missing_file")
     return PreviewLookup(path=path)

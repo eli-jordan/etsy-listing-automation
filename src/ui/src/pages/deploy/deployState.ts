@@ -117,7 +117,3 @@ export function listingRunState(view: ListingRunView = EMPTY_LISTING): ListingRu
     previewsWaiting: new Set(view.previews_waiting),
   };
 }
-
-export function previewKey(template: string, colour: string | null): string {
-  return `${template}|${colour ?? ""}`;
-}

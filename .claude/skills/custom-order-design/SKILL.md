@@ -60,7 +60,7 @@ Done when every proof has a version added, or the budget refused the next genera
 Change the current version as the notes say. The current version is `<paths.versions>/<order.current_version>.png`.
 
 1. Write the change to `RUN/change.txt`: the notes, as one instruction to the model.
-2. `kie_designs.py edit RUN MODEL CURRENT RUN/edit-<n>.png --change RUN/change.txt`, with the model that made the current version when the listing still allows it.
+2. `kie_designs.py edit RUN MODEL CURRENT RUN/edit-<n>.png --change RUN/change.txt`, with the model that made the current version when the listing still allows it. Versions are saved cut out, and the helper puts the version back on the key colour before it sends it. For an edit through Kittl, upload what `kie_designs.py keyed MODEL CURRENT RUN/current.png` writes, not the version.
 3. Inspect and add it.
 
 A misspelled word is fixed by generating the design again (the generate steps), not by an edit: an edit leaves a ghost of the removed word.
@@ -77,7 +77,7 @@ Done when every sample has a proof for each entry in `custom.proofs`, or the bud
 
 ### print-file
 
-The seller pressed **Fix with an agent** on an approved order whose print file failed its checks; the brief says which. The buyer approved `order.current_version`, `<paths.versions>/<order.current_version>.png`, and that design must not change: add no versions. Make a print file from it that passes (for example, cut it out of its magenta key colour with hard edges so nothing is semi-transparent, at least the garment's print area in pixels), then `etsy-listings design print-file RUN IMAGE`. The app checks it at once: when it passes, the Printify order follows; when it fails, the order stays blocked with the checks it failed, and you can try again.
+The seller pressed **Fix with an agent** on an approved order whose print file failed its checks; the brief says which. The buyer approved `order.current_version`, `<paths.versions>/<order.current_version>.png`, and that design must not change: add no versions. It is already cut out at the garment's print size. Make a print file from it that passes (for example, harden its edges so nothing is semi-transparent, keeping at least the garment's print area in pixels), then `etsy-listings design print-file RUN IMAGE`. The app checks it at once: when it passes, the Printify order follows; when it fails, the order stays blocked with the checks it failed, and you can try again.
 
 Done when a supplied print file passes, or you can't make one that does; say which when you finish.
 
@@ -96,7 +96,7 @@ A failure is generated again within the budget. When the budget runs out, the be
 
 ## Adding a version
 
-`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"] [--sample ID]`, with `--sample` only on a listing's samples. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It answers the saved version as JSON. The app trusts these saved versions, not what you say of them.
+`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"] [--sample ID]`, with `--sample` only on a listing's samples. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It then upscales the design, cuts it off its key colour and saves only that, at the garment's print size, so pass IMAGE as it was generated, magenta included, and add one version at a time: each takes about half a minute. It refuses a design with no key colour left to cut. It answers the saved version as JSON. The app trusts these saved versions, not what you say of them.
 
 ## Ending a turn
 
@@ -129,7 +129,7 @@ etsy-listings design finish RUN --summary "Proofs for both samples. The tabby sa
 `print-file`:
 
 ```sh
-etsy-listings design finish RUN --summary "Cut the approved design out with hard edges; the supplied print file passed."
+etsy-listings design finish RUN --summary "Hardened the approved design's edges; the supplied print file passed."
 ```
 
 A photo check that fails the photo still ends with `finish`; the sentence it saved with `photo-crop --problem` is what the app applies.

@@ -119,9 +119,7 @@ media:                  # the Listing Images gallery, as for any listing
 - **A mockup's `sample`** names the sample proof it prints
   (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
   (seller, 2026-12-03). The render stage, the editor's scene previews and so the
-  deploy's uploaded gallery images all print it, cut off its key colour like the
-  samples' own mockups (`core/imaging/cutout.printable`, cached under
-  `.cache/mockup-cutouts/`), at the mockup's saved position. It is optional:
+  deploy's uploaded gallery images all print it at the mockup's saved position. It is optional:
   a stock listing ignores it, and a listing switched back to one design file
   keeps it unused. A sample's new proof from a model replaces its proof from the
   same model under the same id (`s1/v1`), so a mockup that prints it follows
@@ -273,9 +271,9 @@ orders/<receipt_id>/
   order.json          # current state (the snapshot)
   events.jsonl        # append-only history; the timeline reads it
   photo/              # buyer uploads as downloaded, and the crop
-  versions/<id>.png   # designs the agent added, with <id>.json metadata
-  proofs/<n>/         # what each sent proof contained: design + mockup
-  print/              # the approved print file and its upscaled source
+  versions/<id>.png   # designs the agent added, cut out to print, with <id>.json metadata
+  proofs/<n>/         # what each sent proof contained: its version and mockup
+  print/              # the approved print file
   runs/<run_id>/      # brief, budget ledger and output of each design run
 ```
 
@@ -586,7 +584,7 @@ running server, so the server stays the only writer (locks are per process):
 |---|---|
 | `etsy-listings design context <run>` | Prints the order or listing, answers, the buyer's messages (the checkout note first), notes, brief, style reference, allowed models, budget and the paths to read |
 | `etsy-listings design check <run> <image>` | Runs the app's mechanical checks (key colour left, print area, resolution) so the app and the agent agree on them |
-| `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Saves a version, re-runs the checks server-side, refuses past the version cap or a model the listing doesn't allow |
+| `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Re-runs the checks server-side, then upscales the design, cuts it out and saves only that (*One picture per proof*). Refuses past the version cap, a model the listing doesn't allow, or a design it can't cut out |
 | `etsy-listings design log <run> <text>` | Adds a line to the run's timeline step |
 | `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's; from a seller session on an order blocked on its print file, for the approved version, checked at once |
 | `etsy-listings design finish <run> --summary … [--spend …] [--photo-problem …]` | Ends the app's turn: the run's end, its timeline entry and the order's next step |
@@ -690,40 +688,57 @@ See [ADR-0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md).
 
 ## Print files and fulfilment
 
-After approval (`approved` → `finishing`), app code makes the print file:
+### One picture per proof
 
-1. **Upscale** the approved version with **realesrgan-ncnn-vulkan**, the
-   Vulkan build of Real-ESRGAN that Upscayl wraps, run through `CliHost`. It is
+A design arrives from the generator at about 2K on its key colour. Before the app
+saves it, as an order's version or a sample's proof, `print_ready`
+(`core/application/orders/design_files.py`) makes it the print file:
+
+1. **Upscale** it with **realesrgan-ncnn-vulkan**, the Vulkan build of
+   Real-ESRGAN that Upscayl wraps, run through `CliHost`. It is
    provisioned like restic: a pinned release with a SHA-256 per platform,
    installed into the user directory, overridable with an environment variable.
    The model comes from a short spike over the spike-7 designs
    (`realesrgan-x4plus`, `x4plus-anime`, Upscayl's `digital-art-4x`). See
    [ADR-0068](../../adr/0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md).
 2. **Cut out** the key colour into a canvas the size of the garment profile's
-   `print_area`, with the despill and cutout code moved from
-   `generate_designs.py` into `core/imaging/`.
-3. **Check** with the existing print gates (resolution against the garment
+   `print_area` (`core/imaging/cutout.py`).
+
+Only that file is kept. The mockups, the order page, the buyer's proof and the print
+all read it, so what the buyer approves is what prints. The buyer gets a smaller copy
+(2000 px), made when the proof is sent. An edit run puts the version back on
+the key colour in its run folder, because the generators take no transparency.
+A design that can't be upscaled or cut out isn't saved: `add-version` refuses it
+with the reason.
+
+Proofs saved before 2026-12-16 are on their key colour, and mockups refuse them.
+`scripts/cut_out_proofs.py <workspace>` converts them in place.
+
+### After approval
+
+After approval (`approved` → `finishing`), app code takes the approved version and:
+
+1. **Checks** it with the existing print gates (resolution against the garment
    profile's print area, as `check_design_resolution` measures it, and RGBA),
    plus the semi-transparency share from the skill script, with a tolerance for
    engraving styles.
-4. **Upload** to Printify, then create the order on hold with
+2. **Uploads** it to Printify, then creates the order on hold with
    `external_id` = receipt id, the garment profile's blueprint and provider,
    and the receipt's address. Never `send_to_production`.
 
 A failed step blocks the order with its reason. A print file supplied through
-`design print-file` skips steps 1 and 2. When the file fails its checks, the
+`design print-file` is checked instead of the approved version. When the file fails its checks, the
 blocked order keeps the failed checks (`BlockedReason.problems`) and offers:
 
 | Action | Route | Does |
 |---|---|---|
-| Supply a print file | `POST /api/orders/{receipt}/print-file` | Saves the PNG for the approved version and runs step 3 at once; step 4 follows when it passes |
+| Supply a print file | `POST /api/orders/{receipt}/print-file` | Saves the PNG for the approved version and runs step 1 at once; step 2 follows when it passes |
 | Fix with an agent | `POST /api/orders/{receipt}/print-file-run` | Queues a `print-file` job into the order's thread, allowed after the design is settled for this cause only. It can supply a print file and nothing else, and its file is checked at once |
-| Print anyway | `POST /api/orders/{receipt}/print-anyway` | Sends the failing file to step 4 as it is; the timeline records the override with the checks it failed |
+| Print anyway | `POST /api/orders/{receipt}/print-anyway` | Sends the failing file to step 2 as it is; the timeline records the override with the checks it failed |
 
 The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
-Vulkan GPU every print file blocks with a reason that says so and names the two
-ways on, a working GPU or a supplied print file. **Launch checklist:** confirm
-the seller's machine upscales one real print file. Its RTX 3070 does, in about
+Vulkan GPU no design can be saved, and `add-version` says so. **Launch checklist:** confirm
+the seller's machine upscales one real design. Its RTX 3070 does, in about
 20 s per design.
 
 The `printify_orders` job follows the order to `in_production` and

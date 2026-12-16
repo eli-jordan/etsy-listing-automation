@@ -11,10 +11,11 @@ function nextFocus(at: number, count: number, backwards: boolean): number {
   return (at + (backwards ? -1 : 1) + count) % count;
 }
 
-/** A modal's keys: Escape calls `onClose` (none while it is null) and Tab stays inside `box`.
+/** A modal's keys: Escape calls `onClose` (none while it is null) and Tab stays inside `box`,
+ * or is left alone without one.
  * The phone's back button, scroll lock and drag-to-dismiss come with `SheetGrabber`. */
 export function useModal(
-  box: RefObject<HTMLElement | null>,
+  box: RefObject<HTMLElement | null> | null,
   onClose: (() => void) | null,
   enabled = true,
 ) {
@@ -32,7 +33,7 @@ export function useModal(
         close();
         return;
       }
-      if (event.key !== "Tab" || !box.current) return;
+      if (event.key !== "Tab" || !box?.current) return;
       const focusable = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
         (el) => !el.hasAttribute("disabled"),
       );

@@ -299,6 +299,14 @@ PowerShell or Git Bash: Git Bash mangles POSIX path arguments and puts its own
 from any shell. `core.fileMode` is deliberately `false` (Windows can't hold the
 exec bit), and `LF → CRLF` warnings from git are harmless.
 
+## Third-party assets
+
+- **Fluent Emoji** (Microsoft, MIT licence): the image editor's built-in stickers, bundled in
+  `src/etsy_listings/core/layers/stickers/fluent/` with their
+  [licence](src/etsy_listings/core/layers/stickers/fluent/LICENSE.txt).
+- **Google Fonts**: the fonts layers draw with are downloaded on first use into the
+  workspace's `.cache/fonts/`, each under its own licence; none ship with the app.
+
 ## Contributing with AI agents
 
 [AGENTS.md](AGENTS.md) holds the working rules for coding agents.

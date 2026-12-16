@@ -41,6 +41,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
 from tests.support.orders import Stage, advance_to
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import DesignAgent, Turn, key_design, turn_finished
 
 RECEIPT = 4270811257
@@ -275,7 +276,9 @@ def _agent(workspace: Workspace, briefs: list[str]) -> DesignRuns:
     """The custom-order-design skill as a scripted ``t3``: an edit saves one version."""
 
     def edit(run: str) -> Turn:
-        add_version(workspace, run, key_design(), AgentVersion(MODEL, "Collar now red"))
+        add_version(
+            workspace, run, key_design(), AgentVersion(MODEL, "Collar now red"), FakeUpscaler()
+        )
         return turn_finished({"summary": "Collar recoloured."})
 
     agent = DesignAgent(workspace, {"edit": edit}, briefs)
@@ -493,8 +496,7 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
     assert order.deadlines.reminder.isoformat() == "2026-12-03T06:30:00+00:00"
     assert order.deadlines.print_anyway.isoformat() == "2026-12-04T00:30:00+00:00"
     proof = workspace.order_dir(RECEIPT) / "proofs" / "1"
-    versions = workspace.order_dir(RECEIPT) / "versions"
-    assert (proof / "design.png").read_bytes() == (versions / "v1.png").read_bytes()
+    assert [path.name for path in proof.iterdir()] == ["proof.json"], "v1.png is its only picture"
     recorded = json.loads((proof / "proof.json").read_bytes())
     assert (recorded["version"], recorded["message_id"], recorded["colour"]) == (
         "v1",

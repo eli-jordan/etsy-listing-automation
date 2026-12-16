@@ -23,6 +23,7 @@ from etsy_listings.core.workspace.listing_documents import (
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
 from tests.support.builders import FIXTURE_LISTING as NAME
+from tests.support.builders import edit_listing
 from tests.support.refusals import refuse_reads
 from tests.support.source_files import crlf, identity
 
@@ -208,12 +209,138 @@ class TestCreate:
 
 
 class TestWrite:
+    def test_refuses_duplicate_entry_ids(self, documents: ListingDocuments) -> None:
+        entry = {"id": "same", "template": "flat-lay-01", "colour": "black"}
+        with pytest.raises(ValidationError, match="gallery positions 1 and 2"):
+            documents.write(NAME, a_document(media=[entry, entry]))
+
+    def test_assigns_stable_distinct_ids_to_mockups(self, documents: ListingDocuments) -> None:
+        entry = {"template": "flat-lay-01", "colour": "black"}
+        documents.write(
+            NAME,
+            a_document(media=[entry, entry, "common-media/care.png"]),
+        )
+        saved = documents.read(NAME)
+        assert [entry["id"] for entry in saved["media"][:2]] == [
+            "flat-lay-01-black",
+            "flat-lay-01-black-2",
+        ]
+        documents.edit(NAME, lambda raw: raw)
+        assert documents.read(NAME) == saved
+
     def test_replaces_a_document_already_there(
         self, workspace: Workspace, documents: ListingDocuments
     ) -> None:
         documents.write(NAME, a_document(brief="Rewritten."))
 
         assert _on_disk(workspace)["brief"] == "Rewritten."
+
+
+LAYERED = {
+    "id": "flat-lay-01-black",
+    "template": "flat-lay-01",
+    "colour": "black",
+    "layers": "./layers/flat-lay-01-black.yaml",
+}
+
+
+class TestLayerFileLifecycle:
+    """Spec, *Lifecycle*: removing an image from the gallery deletes its layer file in the same
+    save, whichever writer removes it."""
+
+    @pytest.fixture
+    def layer_file(self, workspace: Workspace, documents: ListingDocuments) -> Path:
+        documents.write(NAME, a_document(media=[LAYERED]))
+        documents.edit(NAME, lambda raw: raw, layers={LAYERED["id"]: LAYERED["layers"]})
+        path = workspace.layer_file(NAME, "flat-lay-01-black")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"layers: []\n")
+        return path
+
+    def test_a_write_without_the_entry_deletes_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.write(NAME, a_document(media=[]))
+
+        assert not layer_file.exists()
+
+    def test_an_edit_that_drops_the_entry_deletes_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.edit(NAME, lambda raw: {**raw, "media": []})
+
+        assert not layer_file.exists()
+
+    def test_a_write_that_keeps_the_entry_keeps_its_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.write(NAME, a_document(media=[LAYERED], brief="Rewritten."))
+
+        assert layer_file.read_bytes() == b"layers: []\n"
+
+    def test_a_write_whose_entry_omits_layers_keeps_the_key_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        """Only the layer-file routes set or clear ``layers:``: a gallery saved from a page
+        loaded before the first layer save does not know the key, and must not lose it."""
+        stale = {key: value for key, value in LAYERED.items() if key != "layers"}
+
+        documents.write(NAME, a_document(media=[stale], brief="Rewritten."))
+
+        assert documents.read(NAME)["media"][0]["layers"] == LAYERED["layers"]
+        assert layer_file.exists()
+
+    def test_an_edit_that_drops_only_the_key_keeps_it_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        def drop_key(raw: Document) -> Document:
+            raw["media"][0].pop("layers")
+            return raw
+
+        documents.edit(NAME, drop_key)
+
+        assert documents.read(NAME)["media"][0]["layers"] == LAYERED["layers"]
+        assert layer_file.exists()
+
+    def test_a_write_cannot_set_or_change_layers_itself(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        other = {**LAYERED, "id": "other", "layers": "./x.yaml"}
+
+        documents.write(NAME, a_document(media=[{**LAYERED, "layers": "./y.yaml"}, other]))
+
+        assert [entry.get("layers") for entry in documents.read(NAME)["media"]] == [
+            LAYERED["layers"],
+            None,
+        ]
+
+    def test_clearing_the_layers_drops_the_key_and_the_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        documents.edit(NAME, lambda raw: raw, layers={LAYERED["id"]: None})
+
+        assert "layers" not in documents.read(NAME)["media"][0]
+        assert not layer_file.exists()
+
+    def test_a_refused_write_keeps_the_layer_file(
+        self, documents: ListingDocuments, layer_file: Path
+    ) -> None:
+        with pytest.raises(ValidationError):
+            documents.write(NAME, a_document(media=[], colors="not a list"))
+
+        assert layer_file.exists()
+
+    def test_a_layers_path_outside_the_listing_is_never_deleted(
+        self, workspace: Workspace, documents: ListingDocuments
+    ) -> None:
+        """A hand-edited path is a validation issue, not something to delete."""
+        outside = workspace.root / "designs" / "take-a-hike.png"
+        edit_listing(workspace.root, NAME, media=[{**LAYERED, "layers": "designs/take-a-hike.png"}])
+
+        documents.write(NAME, a_document(media=[]))
+
+        assert documents.read(NAME)["media"] == []
+        assert outside.exists()
 
 
 class TestLock:
@@ -244,7 +371,7 @@ etsy:
   title: 'Take A Hike'
   tags: []
 media:
-  - { template: flat-lay-01, colour: black }
+  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }
 """
 
 
@@ -321,8 +448,8 @@ class TestSourcePreservation:
         documents.write(NAME, document)
 
         expected = HAND_EDITED.replace(
-            "  - { template: flat-lay-01, colour: black }\n",
-            "  - { template: flat-lay-01, colour: black }\n"
-            "  - template: flat-lay-01\n    colour: ivory\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n",
+            "  - { id: flat-lay-01-black, template: flat-lay-01, colour: black }\n"
+            "  - id: flat-lay-01-ivory\n    template: flat-lay-01\n    colour: ivory\n",
         )
         assert hand_edited.read_bytes() == crlf(expected).encode("utf-8")

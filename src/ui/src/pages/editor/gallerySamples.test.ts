@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Sample } from "../../api/samples";
 import type { MediaEntry } from "../../types";
-import {
-  chooseSample,
-  defaultSample,
-  imagesUsing,
-  missingChoice,
-  parseChoice,
-  sampleSignatures,
-} from "./gallerySamples";
+import { defaultSample, imagesUsing, missingChoice, parseChoice } from "./gallerySamples";
 
 const AT = "2026-12-01T10:00:00Z";
 const LATER = "2026-12-02T09:00:00Z";
@@ -50,19 +43,6 @@ describe("defaultSample", () => {
   });
 });
 
-describe("chooseSample", () => {
-  it("replaces the chosen entry's sample and leaves the rest", () => {
-    expect(chooseSample(MEDIA, 2, { id: "s2", proof: "v1" })).toEqual({
-      media: [MEDIA[0], MEDIA[1], { ...(MEDIA[2] as object), sample: { id: "s2", proof: "v1" } }],
-    });
-  });
-
-  it("changes nothing for the same choice or a file", () => {
-    expect(chooseSample(MEDIA, 0, { id: "s1", proof: "v2" })).toBeNull();
-    expect(chooseSample(MEDIA, 1, { id: "s1", proof: "v2" })).toBeNull();
-  });
-});
-
 describe("missingChoice", () => {
   const samples = [sample("s1", "Frenchie")];
 
@@ -84,14 +64,5 @@ describe("imagesUsing", () => {
   it("lists the gallery images that print a sample", () => {
     expect(imagesUsing(MEDIA, "s1")).toEqual(["flat-lay-01 · black"]);
     expect(imagesUsing(MEDIA, "s2")).toEqual([]);
-  });
-});
-
-describe("sampleSignatures", () => {
-  it("changes with the proof and when it was made", () => {
-    const before = sampleSignatures(MEDIA, [sample("s1", "Frenchie")]);
-    const after = sampleSignatures(MEDIA, [sample("s1", "Frenchie", [AT, LATER])]);
-    expect(before["flat-lay-01/ivory"]).toBe("none");
-    expect(before["flat-lay-01/black"]).not.toBe(after["flat-lay-01/black"]);
   });
 });

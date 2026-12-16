@@ -39,8 +39,15 @@ Versions here describe this checkout, not the latest vendor releases.
 | Videos | PyAV (`av>=15`, locked 18.1.0) probes streams, dimensions and duration; the tool uploads original video bytes rather than encoding them |
 | Web server | FastAPI (0.141.1), python-multipart and uvicorn; `ui` runs the application under uvicorn in the foreground and the user opens the printed URL in any browser |
 | Frontend | React/React DOM 19, React Router 7, Phosphor icons and openapi-fetch; TypeScript 5 and Vite 8 build the SPA; openapi-typescript generates `src/ui/src/api/schema.ts` from `docs/openapi.json` (ADR-0011) |
+| Layer descriptions | `src/ui/src/layers/core/` owns references, resolution, document operations, seed components and drawing descriptions; its imperative builder accepts Konva 10.14.0 from the caller |
+| Layer renderer | Node 24.24.0 (pinned, installed per user) runs `src/ui/renderer/main.ts`, built to `dist-renderer/render.mjs`, on Konva 10.14.0 and @napi-rs/canvas 1.2.1; Pillow encodes its PNGs |
 | Development | uv/hatchling, ruff, strict mypy, Import Linter, pytest/pytest-cov, Playwright; frontend ESLint, Prettier, Vitest, Testing Library and V8 coverage; marver is a design dependency |
 | AI processes | A running T3 Code and its `t3` CLI, invoked behind `AiProvider`: each AI task is a T3 thread on a provider and model T3 Code offers |
+
+`npm run build` also generates `core/layers/layers-schema.json` from the TypeScript attribute model.
+The JSON ships as Python package data; the schema freshness test compares it with the source model.
+The shared core has no React or DOM imports. Drawing takes an injected Konva API and image loader,
+so the browser and a Node backend can interpret the same description.
 
 There is no native window or GUI toolkit: the module-structure specification
 removed pywebview and the `--browser`/`--debug` flags, and that removal is the
@@ -407,6 +414,13 @@ image pending — instead of the render about to be replaced. A plan run plans
 each previewed listing again once its previews exist; that later plan is the
 one reviewed, and it reports a re-rendered image as changed only when its
 bytes differ.
+
+The stage renders two kinds of image, a scene (`SceneWork`) and one gallery entry's layers over its
+scene (`LayerWork`), through one set of loops over `ImageWork`. Previews have one dependency: a
+layered image waits for its own scene's picture and for nothing else. At most `PREVIEW_WORKERS`
+scenes render at once, since each holds full-size arrays, and one layer drawing runs beside them.
+Every event is sent from the run's own thread, in the order the previews finish, which readers must
+not rely on.
 
 "Real renderer" is structural rather than a claim maintained by hand. Both
 paths ask `Workspace.scene_photo()` which photo a scene composites over and
@@ -1144,7 +1158,13 @@ one place a run's work (its first version, its photo check, a seller session's
 accepted photo, a supplied print file, its end) moves the order through the
 transition table, and which says whether a run is still wanted (ADR-0065). `add-version` refuses a model outside the run's `budget.json` and a
 run past its version cap, and runs `core/imaging/checks.py` (key colour left,
-clear of the edge, 2K), keeping a failure in the version's warning. A run that
+clear of the edge, 2K), keeping a failure in the version's warning. It then makes the
+design print-ready (`core/application/orders/design_files.py`, ADR-0068): upscaled 4x
+with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`), one design at a time, and cut
+off its key colour at the garment's print area (`core/imaging/cutout.py`, which the
+etsy-research-design skill's `generate_designs.py` imports). **That file is the only
+picture a proof has**: mockups, proofs sent to the buyer and the print file all come from
+it, and a design on its key colour is never saved. A run that
 stopped to ask still takes writes, since the seller answers in its thread; the
 first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
@@ -1159,17 +1179,14 @@ version, a session's included, moves an order in `generating` to
 
 **Print files**. The `print_files` job runs
 `core/application/orders/fulfilment.py` each minute on every `approved` order
-(technical design, *Print files and fulfilment*, steps 1 to 3). It upscales the
-approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
-ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
-etsy-research-design skill's `generate_designs.py` imports) and checks the
-result with `checks.print_gate_problems`: the print-file checks plus a
+(technical design, *Print files and fulfilment*, step 1). It checks the
+approved version with `checks.print_gate_problems`: the print-file checks plus a
 semi-transparency share under `custom_designs.print_files.semi_transparent_limit`
 (2.5%, which lets engraving hatching through). A passing file becomes
 `print/print.png` and the order moves to `finishing`; a failed step blocks it
 as `print_file` with the step's sentence, and **Retry now** returns it to
 `approved` for the next tick. A `print/supplied.png` from `design print-file`
-skips the upscale and cutout. The binary is provisioned like restic (below):
+is checked instead of the version. The upscaler's binary is provisioned like restic (below):
 xinntao's v0.2.5.0 release pinned by SHA-256 for Windows, macOS and Linux, each
 model file checked against its own digest, installed under
 `<home>/.etsy-listings/realesrgan-ncnn-vulkan/` on first use, or named by
@@ -1177,7 +1194,7 @@ model file checked against its own digest, installed under
 the `CliHost` and needs a Vulkan GPU: it has no CPU path
 (`docs/features/customizable-designs-20261201/upscaler-spike.md`).
 
-**Printify orders and shipping**. The same tick then runs step 4
+**Printify orders and shipping**. The same tick then runs step 2
 (`core/application/orders/printify_orders.py`) on every `finishing` order: it
 reads the receipt's address with `getShopReceipt`, uploads `print/print.png`,
 and creates the Printify order with `external_id` = receipt id, the garment
@@ -1486,8 +1503,9 @@ later. Each traces to a decision.
 - **A mockup template's name is a reference, so a rename moves every holder.**
   `core/application/template_rename.py` owns the list: the directory, frozen
   batch documents, listing templates, garment profiles, listings, their render
-  and preview caches, the preparation queue's records and the Etsy image refs
-  in each lockfile. A new place that stores a template's name joins that list.
+  and preview caches and the preparation queue's records. Etsy image refs are
+  stable gallery entry ids and hold no template name. A new place that stores
+  a template's name joins that list.
 - **Only the lockfile merges a lockfile.** `Lockfile.fold()` owns the
   replace-versus-merge rules for all four axes, `applied_for()` owns the
   per-stage lookup and `parse_applied_for()` owns the decode. A stage returns
@@ -1580,6 +1598,15 @@ later. Each traces to a decision.
   library-upgrade case described above.
 
 ### Rendering
+
+A mockup gallery entry has a stable id assigned by `ListingDocuments` on every
+write; listing templates omit ids until materialized. Etsy image manifests and
+colour swatches use that id, so changing an entry's sample replaces its image in
+place. Custom scenes include the entry's sample in their key
+(`template/colour/sample-proof`); identical scenes share a render. Stock keys and
+render hashes stay unchanged, including when an entry retains a sample choice.
+Listing previews look up the saved entry by its id; the Images tab keeps each
+entry's sample choice and saved preview signature separate.
 
 - **A listing's template position is absolute mockup geometry.**
   `config.template_positions` reuses `render.config.BoundingBox`; a single or
@@ -2267,6 +2294,179 @@ first copy that opens and passes a check) instead of creating, and the
 coordinator holds the `connect` slot meanwhile. The answer's `connected` names
 the destination and the snapshot count.
 
+## Node layer renderer
+
+The [layer editor](features/layer-editor-20261213/technical-design.md) draws an image's layers in
+Node with the same shared core the browser uses (*The Node renderer*). Three pieces:
+
+- `src/ui/renderer/`: its own `package.json` and lockfile (Konva, @napi-rs/canvas), `protocol.ts`
+  and two entries. `main.ts` reads JSON lines on stdin and answers each on stdout: `render` (writes
+  raw RGBA to `out`, answers the core's issues and, on request, the Konva tree), `issues` (no
+  drawing) and `version` (the bundle's SHA-256, Konva's and the canvas's versions). It draws with
+  `konva/napi-backend`, which matched Chrome on every spike scene. `parity.ts` is the same
+  protocol on Konva's browser build, for the parity test only. `npm run build` writes both to
+  `src/ui/dist-renderer/`; the wheel carries `render.mjs` and the package files in
+  `core/layers/renderer/`.
+- `core/layers/runtime.py`'s `LayerRuntime` installs Node 24.24.0, pinned by the SHA-256 of each
+  OS's archive, into `<home>/.etsy-listings/node/<version>/` through `core/pinned_release.py`. It runs
+  that Node's `npm ci --omit=dev` of the renderer lockfile into
+  `<home>/.etsy-listings/layer-renderer/<lockfile hash>/` and copies the bundle beside it as
+  `render-<bundle hash>.mjs`, so Node resolves the packages from the bundle's folder and a new bundle
+  needs no reinstall. `etsy-listings setup` installs both; `ensure()` installs lazily. A failure
+  names `etsy-listings setup`.
+- `core/layers/renderer.py`'s `LayerRenderer` keeps one warm worker per render run, started on
+  first use. Pillow encodes the PNG from the raw pixels (napi-rs's own PNG encoding was ~870 ms
+  of a ~900 ms render). A refused request leaves the worker up. A crash or a timeout stops it with a
+  `LayerRenderError`, and the next call starts a new one.
+
+`core/layers/files.py`'s `LayerFiles` is the one reader and writer of layer files. A save takes the
+listings' locks, checks every version before writing, and keeps each entry's `layers:` in step with its
+file; deleting a graphic component is one such save of every file that uses it, then the component's
+deletion, with the component's lock taken after the listings'. It also answers which images use a
+component or a picture. A file no entry names never counts there, and one that can't be read counts as
+possibly using what its text names
+([*Layer files*](features/layer-editor-20261213/technical-design.md)).
+
+`core/layers/images.py` is the one way from a listing to its drawn layers. `LayeredImages` opens a
+listing once: it reads `listing.yaml`, each layer file and each graphic component at most once.
+`image(entry_id)` answers `NoLayers`, `BrokenLayers` with the messages that say why, or
+`DrawableLayers`. They are three types so that a broken image can't be taken for one without layers.
+`DrawableLayers.drawn()` is the only description of what the layers add to a scene: the render
+stage's hash for the layered image and the preview's ETag are both made from it. `draw(base, target)` is the only
+drawing recipe. Validation and deploy ask `problems()`, the render stage and `scene-preview?layers=1`
+ask `image()`, and only `DrawableLayers` can draw.
+
+`application/layer_previews.py` names a layered preview before drawing it: its identity is a digest
+of the scene's own identity and `drawn()`. Both sizes' ETags are made from that identity, so a
+browser holding the picture gets a 304 and Node isn't started. The full-size picture is kept under
+the identity in the scene cache (*Durable Marigold maps and CPU composition*), and the editor size is
+shrunk from it. Another screen, a reload or a restarted server therefore reads what was drawn the
+first time. `drawn()` is taken again after drawing: if a picture or font was replaced meanwhile, the
+drawing is refused, not kept.
+
+`GET /api/listings/{name}` answers `picture_versions`: for each gallery mockup, a token for its bare
+`scene` and one for its `layered` picture, null without layers (`application/picture_versions.py`).
+The scene's is made from the `file_version` stamps of the template, its current map, its photo and
+the files it prints, with the listing's own positions; the layered one adds `drawn()`. Nothing is
+decoded or drawn for them. A token may change when the pixels don't, as when a file is written again
+with the same bytes; the ETag then still answers 304.
+
+`galleryPicture` in `src/ui/src/media.ts` is the one address of a saved gallery entry's picture. It
+puts the entry's token in `v`. The tokens arrive with the saved gallery they describe, so a page
+can't ask for a picture before the save it shows has landed. The Images tab, the image editor's
+strip, the phone's Values sheet, listing cards' slideshows and batch covers show layers; cards and
+covers load lazily and fall back to the plain mockup when the layers can't be drawn. The image
+editor's background is bare, since the canvas draws the layers, and so are an order's pictures.
+
+`core/layers/pictures.py`'s `picture_file` is the one lookup from a layer's picture value to its file.
+`LayeredImages` hands the renderer its path and `GET /api/layer-picture` serves the same file to the
+editor, whose address is made from the value and the listing's name. The value comes from a URL, so
+the lookup is a path-safety boundary: it answers only a bundled sticker, or a picture file whose
+resolved path is inside the workspace and in no hidden folder.
+
+Tests marked `layers_node` run the real renderer installed under
+`ETSY_LISTINGS_LAYER_RENDERER_HOME` (`scripts/install_layer_renderer.py <home>`, which CI runs on
+every python leg and the browser job, cached on Node's version and the lockfile). Locally they skip
+when it is unset. The parity test (browser layer) holds the browser and Node to identical Konva trees
+and edge-only pixel differences. Its Chromium runs with `--font-render-hinting=none`: Linux
+Chromium otherwise hints fonts, rounding glyph advances that napi-skia and Chrome on Windows and macOS
+leave fractional, so a browser on a Linux desktop can place letter-spaced and curved text a pixel
+or two away from the deploy render. The goldens in `tests/core/golden/layers/` pin the Node output on
+Windows and ubuntu. Everything else uses `tests/support/fake_layer_worker.py`, which replays recorded
+answers.
+
+## Image editor tools and assets
+
+The shared editor chrome preserves the prototype's neutral canvas, white islands, Inter
+typography and blue active states (user amendment, 2026-12-14; layer-editor plan P5).
+Appearance is scoped to the editor root and its popovers, supporting both image and
+component editors without changing the app theme. The Organic shell and title/Sample bar
+retain their own typography and palette. Loading the chrome's Inter face does not change
+artwork font choices or renderer inputs.
+
+The image editor's `LayerEditor` owns selection, active tool, inline text target and document
+history. Libraries create layers through the shared core's constructors; the canvas writes
+positions, transforms and completed text edits back through the same editor. Which handles a
+selection gets, what a gesture changes and where a new layer lands are decided in
+`layers/editor/gestures.ts`, which has no Konva, so Vitest's `node` project covers them. Snapping uses
+screen-pixel tolerance against image edges and centres and other layer centres. Component
+library previews use the same description and `SpecNode` as the canvas.
+
+Reference inputs use the core's catalogue, parser, scope checks and evaluator. Text combines literal
+parts and labelled chips; typed controls replace a literal with one fitting reference. The same
+issues colour the chips, explain the affected controls and mark their layer rows. Listing validation
+continues to own gallery badges, listing issues and deployment refusal.
+
+What the document is saved to sits behind one seam, `SavedDocument`
+(`layers/editor/savedDocument.ts`), with two adapters: `ImageDocument` (an image's layer file, the
+listing's fields and the other layer files a field rename touches) and `ComponentDocument` (a graphic
+component and the values its copies on images hold). An adapter owns its versions, the order of its
+writes and what a failed save left undone; `LayerEditor` only decides when to save and what the
+seller chose in a conflict. `save` replaces nothing that changed since it was read. `rebase` (Keep
+mine) accepts those changes, so the next save replaces them, and `reload` (Use theirs) answers
+the document as it is on disk.
+
+The editor's document history includes listing fields and the other image files a field rename
+touches. A rename reads those files, rewrites them through `ops.renameField`, saves against each
+file's version, then patches `fields` through the listing route. These are sequential writes, not a
+multi-file transaction: a stale refusal holds the local document for Keep mine or Use theirs.
+Rename starts from freshly read fields so unrelated external field edits survive. Keep mine
+reloads file versions and finishes the pending document; already saved matching files are skipped.
+Use theirs reloads the actual persisted files, fields and listing issues, keeping any earlier writes
+visible even when they leave references missing. It does not roll those writes back.
+Removing a used field leaves its references to surface a missing-value issue. Context refreshes keep
+the previous answer visible until the next arrives, preserving selection and history across saves.
+
+The component editor is the same `LayerEditor` with a component as its document
+(`pages/components/`). A variable's identity can change under images that use it, so each save
+writes the component, then brings every image's copies along: `ComponentDocument` compares the
+variables last followed with those just saved and rewrites each using image from a fresh read through
+`ops.followVariables`, retrying a file that changed in between. The component is written first so a
+refused save touches no image. Copies' values are never in the component's undo history; undo
+follows the variables back the same way. Variable identities don't survive a reload, so Keep mine
+compares the variables last read with those on disk: exactly one gone and one new of the same type is
+a rename, and the copies' values come back under the seller's name. Anything else is a guess, so
+values held under names given elsewhere stay as they are. A copy that can't be written leaves the
+save failed, and Retry goes on from that image. Deleting sends every using image's detached layers with
+the delete, and the server refuses the whole request if any of them changed.
+The Preview on choice supplies only the context references resolve against.
+
+A phone has no canvas. `useImageEditorRoute` opens `ImageValuesSheet` there instead: the same
+`LayerEditor` (`useImageEditor`) and value controls, for the copies' variables and the listing
+fields the image uses (`fieldsUsed`), plus a custom listing's Sample. The `Pictures` context's
+`readOnlyReferences` makes values that hold references read-only.
+
+No edit is lost without the seller being told. `LayerEditor.leave` saves and answers whether the
+editor may go: edits that can't be saved hold it once, and asking again about the same edits
+discards them. `useLeaving` puts every address change out of an editor through it with the router's
+blocker, so it covers Close, the strip, Back and links alike, and asks before the page unloads. The
+phone's sheet, whose closing changes no address, also calls `leave` itself and reopens when held.
+
+Each image opens its own `LayerEditor`; the dialog keeps every image's history and the clipboard
+between them (`KeptEdits`). A kept history is used again only if the image's layer file still has the
+version it was left at. Steps up to the last field rename are dropped, since a rename also rewrote
+the other images' files.
+
+A gallery change carries the `media_version` it was made against, and the server refuses a stale one
+(412) without writing any of it. `ListingAutosave` then holds the gallery back, keeps saving
+everything else, and offers the saved images.
+
+A preview whose layers can't be drawn is refused (422), never answered with the bare scene under the
+layered picture's address or ETag. The page then shows the plain scene from its own address and says
+the layers failed.
+
+Font and image pickers and the + Add menus use the app's modal focus stack within the wide dialog. Their flyouts
+are fixed to the window and dismiss on surrounding scroll or resize. Font previews and the
+canvas share pending font loads and registration, with per-consumer redraws; failed loads
+retry on a later consumer. Image choices combine the layer context's pictures, common media, the
+seller's own stickers (`stickers/`, where an uploaded SVG is saved as the PNG the browser drew) and the
+bundled sticker catalogue. Uploads surface the server's collision suggestion and affected
+listings/components before replacement. Successful uploads advance a browser-only asset
+version so unchanged references reload their pixels in the picker and canvas;
+the version never changes the layer document or its save precondition. The listing page also reads
+the listing again after an upload, or when a sample's proofs were made again, for the new
+`picture_versions`.
+
 ## Durable Marigold maps and CPU composition
 
 `preparation.numerics` ports crop planning, mask proposal, robust normals/depth
@@ -2379,7 +2579,7 @@ existing byte hashes and composition pipeline.
 Each planned scene carries its renderer as one tagged value: `PhotoWarpRender`
 holds the per-layer frozen `RenderConfig`s, and `PreparedRender` holds the
 leased preparation inputs, appearance, scene identity and map content. The
-recipe, scene hash, preview and apply each match on it once. Neither shape has
+recipe, scene hash and drawing each match on it once. Neither shape has
 optional fields that only matter for the other renderer, so a scene cannot
 half-describe both renderers. A prepared scene takes only placement geometry
 from the template, for its swatches, and never builds a Photo warp configuration.
@@ -2420,7 +2620,8 @@ Every full-size scene of either renderer, previewed or applied, is kept in
 `preparation.scene_cache.SceneCache` (`.cache/scenes/`), named by its pixel
 identity (`prepared_scene_identity`, or `photo_warp_scene_identity`: photo
 pixels plus each layer's render config and artwork pixels) and evicted least
-recently read first past 2 GiB. It is separate from the per-listing
+recently read first past 2 GiB. Layered previews share the folder and the
+budget, each under its own identity. It is separate from the per-listing
 `.cache/previews/`, which deploy review keeps and prunes. Every entry is
 written under an identity computed from the very arrays composed, so apply and
 previews share entries without trusting anything but that identity. A preview

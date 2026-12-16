@@ -1,33 +1,17 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { store, stored } from "../stored";
 import { usePush } from "../push/usePush";
 import { Alert } from "../components/ui/Alert";
 
 const DISMISSED = "push-card-dismissed";
-
-function wasDismissed(): boolean {
-  try {
-    return localStorage.getItem(DISMISSED) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** A storage failure just shows the card again next time. */
-function rememberDismissed(): void {
-  try {
-    localStorage.setItem(DISMISSED, "1");
-  } catch {
-    // Admin still has the switch.
-  }
-}
 
 /** The Dashboard's one-time card: only in the Home Screen app, with push, while this device
  * has no subscription the server knows, until Not now (interactions, *The one-time card*). */
 export function TurnOnCard() {
   const push = usePush({ devices: false });
   const navigate = useNavigate();
-  const [dismissed, setDismissed] = useState(wasDismissed);
+  const [dismissed, setDismissed] = useState(() => stored(DISMISSED) === "1");
   if (dismissed || push.state !== "off") return null;
   const turnOn = async () => {
     if (await push.turnOn()) navigate("/admin?section=notifications");
@@ -57,7 +41,7 @@ export function TurnOnCard() {
           type="button"
           className="btn btn-ghost"
           onClick={() => {
-            rememberDismissed();
+            store(DISMISSED, "1");
             setDismissed(true);
           }}
         >

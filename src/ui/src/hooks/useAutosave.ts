@@ -1,8 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { createListing, describeListingDraft, patchListing, renameListing } from "../api/listings";
+import {
+  createListing,
+  describeListingDraft,
+  getListing,
+  patchListing,
+  renameListing,
+} from "../api/listings";
 import { listingDocument } from "../pages/editor/listingDocument";
 import type { ListingDetail } from "../types";
-import { type AutosaveTransport, ListingAutosave, type ListingSave } from "./listingAutosave";
+import { type AutosaveTransport, type AutosaveView, ListingAutosave } from "./listingAutosave";
 
 export const LISTING_TRANSPORT: AutosaveTransport = {
   document: (detail) => listingDocument(detail),
@@ -12,20 +18,24 @@ export const LISTING_TRANSPORT: AutosaveTransport = {
     if (fresh.name === "") return { saved: false, issues: null, field_errors: fresh.field_errors };
     return { saved: true, detail: fresh };
   },
-  save: async (name, patch) => {
-    const fresh = await patchListing(name, patch);
+  save: async (name, patch, _candidate, gallery) => {
+    const fresh = await patchListing(name, patch, gallery);
     if (Object.keys(fresh.field_errors ?? {}).length > 0) {
       return { saved: false, issues: null, field_errors: fresh.field_errors };
     }
     return { saved: true, detail: fresh };
   },
+  read: getListing,
   rename: (from, to) => renameListing(from, to),
 };
 
-interface UseAutosave extends Pick<ListingAutosave, "update" | "adopt" | "flush" | "commitName"> {
-  detail: ListingDetail;
-  save: ListingSave;
-}
+export interface UseAutosave
+  extends
+    AutosaveView,
+    Pick<
+      ListingAutosave,
+      "update" | "adopt" | "refresh" | "loadGallery" | "flush" | "commitName"
+    > {}
 
 export function useAutosave(
   name: string | null,
@@ -38,17 +48,18 @@ export function useAutosave(
   const [autosave] = useState(
     () => new ListingAutosave(name, initial, options.transport ?? LISTING_TRANSPORT),
   );
-  const { detail, save } = useSyncExternalStore(autosave.subscribe, autosave.snapshot);
+  const view = useSyncExternalStore(autosave.subscribe, autosave.snapshot);
   const { onNamed } = options;
 
   useEffect(() => autosave.connect(onNamed), [autosave, onNamed]);
   useEffect(() => () => void autosave.flush(), [autosave]);
 
   return {
-    detail,
-    save,
+    ...view,
     update: autosave.update,
     adopt: autosave.adopt,
+    refresh: autosave.refresh,
+    loadGallery: autosave.loadGallery,
     flush: autosave.flush,
     commitName: autosave.commitName,
   };

@@ -106,7 +106,10 @@ jobs:
         id: spa
         uses: actions/cache@v6
         with:
-          path: src/ui/dist
+          # dist-renderer holds the layer renderer's bundle, built by the same `npm run build`.
+          path: |
+            src/ui/dist
+            src/ui/dist-renderer
           key: spa-${{ runner.os }}-${{ hashFiles('src/ui/**') }}
 
       # Restored after the SPA, whose key must hash src/ui without it. The
@@ -151,6 +154,20 @@ jobs:
       - name: install the pinned restic
         shell: bash
         run: echo "ETSY_LISTINGS_RESTIC_BINARY=$(uv run python scripts/install_restic.py "$RUNNER_TEMP/restic-home")" >> "$GITHUB_ENV"
+
+      # Tests marked `layers_node` run the real layer renderer (layer-editor plan, P6): the
+      # goldens here, the parity test in the browser layer. The app's own installer fetches
+      # the pinned Node (digests in core/layers/runtime.py) and runs its npm ci of the
+      # renderer lockfile; the cache follows both. It needs the bundle the SPA build wrote.
+      - name: restore the layer renderer
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/layer-renderer-home
+          key: layer-renderer-${{ runner.os }}-node24.24.0-${{ hashFiles('src/ui/renderer/package-lock.json') }}
+
+      - name: install the layer renderer
+        shell: bash
+        run: echo "ETSY_LISTINGS_LAYER_RENDERER_HOME=$(uv run python scripts/install_layer_renderer.py "$RUNNER_TEMP/layer-renderer-home")" >> "$GITHUB_ENV"
 
       # `poe test-ci`: unit, golden, behaviour and contract; browser and e2e
       # excluded. The 85% branch floor comes from `fail_under` in
@@ -279,7 +296,10 @@ jobs:
         id: spa
         uses: actions/cache@v6
         with:
-          path: src/ui/dist
+          # dist-renderer holds the layer renderer's bundle, built by the same `npm run build`.
+          path: |
+            src/ui/dist
+            src/ui/dist-renderer
           key: spa-${{ runner.os }}-${{ hashFiles('src/ui/**') }}
 
       # The browser layer serves the built SPA, so dist/ is a hard requirement
@@ -321,6 +341,20 @@ jobs:
         shell: bash
         run: echo "ETSY_LISTINGS_RESTIC_BINARY=$(uv run python scripts/install_restic.py "$RUNNER_TEMP/restic-home")" >> "$GITHUB_ENV"
 
+      # Tests marked `layers_node` run the real layer renderer (layer-editor plan, P6): the
+      # goldens here, the parity test in the browser layer. The app's own installer fetches
+      # the pinned Node (digests in core/layers/runtime.py) and runs its npm ci of the
+      # renderer lockfile; the cache follows both. It needs the bundle the SPA build wrote.
+      - name: restore the layer renderer
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/layer-renderer-home
+          key: layer-renderer-${{ runner.os }}-node24.24.0-${{ hashFiles('src/ui/renderer/package-lock.json') }}
+
+      - name: install the layer renderer
+        shell: bash
+        run: echo "ETSY_LISTINGS_LAYER_RENDERER_HOME=$(uv run python scripts/install_layer_renderer.py "$RUNNER_TEMP/layer-renderer-home")" >> "$GITHUB_ENV"
+
       # The layer skips itself when a prerequisite is missing -- chromium, a
       # built SPA -- and a layer that runs nothing still reports green.
       # ETSY_LISTINGS_REQUIRE_EVERY_LAYER makes that a failure naming the
@@ -330,4 +364,14 @@ jobs:
       - name: pytest -m browser (poe test-browser)
         env:
           ETSY_LISTINGS_REQUIRE_EVERY_LAYER: "1"
+          ETSY_LISTINGS_LAYER_PARITY_ARTIFACTS: ${{ runner.temp }}/layer-parity
         run: uv run poe test-browser
+
+      # A failing layer parity scene leaves its Node, Chrome and difference PNGs here.
+      - name: upload layer parity differences
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: layer-parity-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/layer-parity
+          if-no-files-found: ignore

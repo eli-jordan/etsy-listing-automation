@@ -49,6 +49,64 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("ImagesTab on a custom listing", () => {
+  it("asks for a layered picture only once the save it shows has landed", async () => {
+    const entry = {
+      id: "first",
+      template: "flat-lay-01",
+      colour: "black",
+      layers: "./layers/first.yaml",
+      sample: { id: "s1", proof: "v1" },
+    };
+    const first = custom({
+      media: [entry],
+      picture_versions: { first: { scene: "bare-1", layered: "drawn-1" } },
+    });
+    const tab = (detail: ListingDetail) => (
+      <ImagesTab detail={detail} onUpdate={vi.fn()} samples={SAMPLES} />
+    );
+    const view = render(tab(first));
+    const image = await screen.findByAltText("flat-lay-01 · black");
+    expect(image.getAttribute("src")).toContain("v=drawn-1&entry=first&layers=1");
+    const before = image.getAttribute("src");
+
+    const unsaved = { ...first, media: [{ ...entry, sample: { id: "s2", proof: "v1" } }] };
+    view.rerender(tab(unsaved));
+    expect(image.getAttribute("src")).toBe(before);
+
+    const picture_versions = { first: { scene: "bare-2", layered: "drawn-2" } };
+    view.rerender(tab({ ...unsaved, modified_at: LATER, picture_versions }));
+    expect(image.getAttribute("src")).toContain("v=drawn-2&entry=first&layers=1");
+  });
+
+  it("previews the selected entry when two mockups share a colour", async () => {
+    const onUpdate = vi.fn();
+    const first = {
+      id: "first",
+      template: "flat-lay-01",
+      colour: "black",
+      sample: { id: "s1", proof: "v1" },
+    };
+    const second = { ...first, id: "second", sample: { id: "s2", proof: "v1" } };
+    const { container } = render(
+      <ImagesTab
+        detail={custom({
+          media: [first, second],
+          picture_versions: { first: { scene: "a" }, second: { scene: "b" } },
+        })}
+        onUpdate={onUpdate}
+        samples={SAMPLES}
+      />,
+    );
+    const tiles = await screen.findAllByAltText("flat-lay-01 · black");
+    const secondTile = tiles.find((tile) => tile.getAttribute("src")?.includes("entry=second"));
+    if (secondTile === undefined) throw new Error("second entry has no tile");
+    fireEvent.click(secondTile);
+    await waitFor(() =>
+      expect(container.querySelector(".preview-stage__open img")?.getAttribute("src")).toContain(
+        "entry=second",
+      ),
+    );
+  });
   it("adds a mockup printing the newest proof across the samples", async () => {
     const onUpdate = vi.fn();
     render(<ImagesTab detail={custom()} onUpdate={onUpdate} samples={SAMPLES} />);
@@ -73,38 +131,16 @@ describe("ImagesTab on a custom listing", () => {
     });
   });
 
-  it("switches a tile to another sample's proof", async () => {
-    const onUpdate = vi.fn();
-    const media = [{ template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } }];
-    render(<ImagesTab detail={custom({ media })} onUpdate={onUpdate} samples={SAMPLES} />);
-
-    const [picker] = await screen.findAllByRole("combobox", {
-      name: "Sample printed on flat-lay-01 · black",
-    });
-    if (picker === undefined) throw new Error("no picker on the tile");
-    expect(picker).toHaveValue("s2/v1");
-    fireEvent.change(picker, { target: { value: "s1/v2" } });
-
-    expect(onUpdate).toHaveBeenCalledWith({
-      media: [{ template: "flat-lay-01", colour: "black", sample: { id: "s1", proof: "v2" } }],
-    });
-  });
-
-  it("says why a mockup prints nothing", async () => {
+  it("previews each mockup at the version of its saved picture", async () => {
     const media = [
-      { template: "flat-lay-01", colour: "black", sample: { id: "s9", proof: "v1" } },
-      { template: "flat-lay-01", colour: "white" },
+      { id: "black", template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } },
     ];
-    render(<ImagesTab detail={custom({ media })} onUpdate={vi.fn()} samples={SAMPLES} />);
-
-    expect(await screen.findByRole("option", { name: "s9 was removed" })).toBeDisabled();
-    expect(screen.getByRole("option", { name: "Choose a sample" })).toBeDisabled();
-  });
-
-  it("previews each mockup with a URL that changes with its sample", async () => {
-    const media = [{ template: "flat-lay-01", colour: "black", sample: { id: "s2", proof: "v1" } }];
     const { container } = render(
-      <ImagesTab detail={custom({ media })} onUpdate={vi.fn()} samples={SAMPLES} />,
+      <ImagesTab
+        detail={custom({ media, picture_versions: { black: { scene: "bare-1" } } })}
+        onUpdate={vi.fn()}
+        samples={SAMPLES}
+      />,
     );
 
     const [tile] = await screen.findAllByAltText("flat-lay-01 · black");
@@ -114,18 +150,9 @@ describe("ImagesTab on a custom listing", () => {
     await waitFor(() =>
       expect(container.querySelector(".preview-stage__open img")).toHaveAttribute(
         "src",
-        `/api/listings/pet-tee/scene-preview?template=flat-lay-01&colour=black&v=${encodeURIComponent(
-          `per-order.s2/v1@${LATER}`,
-        )}`,
+        "/api/listings/pet-tee/scene-preview?template=flat-lay-01&colour=black" +
+          "&v=bare-1&entry=black",
       ),
     );
-  });
-
-  it("shows no picker on a stock listing", async () => {
-    const media = [{ template: "flat-lay-01", colour: "black" }];
-    render(<ImagesTab detail={listingDetail({ media })} onUpdate={vi.fn()} />);
-
-    await screen.findAllByAltText("flat-lay-01 · black");
-    expect(screen.queryByRole("combobox", { name: /Sample printed on/ })).toBeNull();
   });
 });

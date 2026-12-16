@@ -1,6 +1,6 @@
-"""realesrgan-ncnn-vulkan, the upscaler of print files (technical design, *Print files and
-fulfilment*, step 1; ADR-0068). A pinned release is installed into the user directory like
-restic, overridable with :data:`REALESRGAN_BINARY_ENV_VAR`, and run through the ``CliHost``.
+"""realesrgan-ncnn-vulkan, the upscaler of every design before it is saved (ADR-0068). A pinned
+release is installed into the user directory like restic, overridable with
+:data:`REALESRGAN_BINARY_ENV_VAR`, and run through the ``CliHost``.
 
 The release and model checksums are the upscaler spike's (upscaler-spike.md): GitHub
 publishes no digests for these assets, so they were taken from downloads on 2026-12-03.
@@ -12,6 +12,7 @@ import os
 import platform
 import shutil
 import sys
+import threading
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +21,7 @@ from typing import Final, Protocol
 from etsy_listings.core.ai.host import CliHost
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import CliProcessError
-from etsy_listings.core.config.custom_designs import UpscalerModel
+from etsy_listings.core.config.custom_designs import UPSCALER_MODEL, UpscalerModel
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.pinned_release import (
     Fetch,
@@ -44,16 +45,11 @@ RELEASE_URL: Final = f"https://github.com/xinntao/Real-ESRGAN/releases/download/
 SCALE: Final = "4"
 UPSCALE_SECONDS: Final = 600.0
 """18 to 23 s per design on an RTX 3070 in the spike; a slow GPU gets ample room."""
-_SUPPLY_ONE: Final = (
-    "Print files need a Vulkan-capable GPU (ADR-0068); supply one with "
-    "`etsy-listings design print-file` instead."
-)
+_NEEDS_GPU: Final = "The app upscales each design before saving it, which needs a Vulkan GPU."
 _NO_GPU: Final = (
     "This computer has no working Vulkan GPU, and realesrgan-ncnn-vulkan has no CPU mode, so "
-    "the app can't upscale any print file here. Update the graphics driver or run the app on a "
-    "machine with a Vulkan GPU, then press Retry now; or have the design agent supply this "
-    "order's print file with `etsy-listings design print-file` (*Work on this with an agent*), "
-    "then press Retry now."
+    "the app can't save any design here. Update the graphics driver or run the app on a machine "
+    "with a Vulkan GPU, then add the design again."
 )
 """ADR-0068, upscaler-spike.md finding 7: ``-g -1`` is refused, so there is no fallback."""
 _GPU_FAILURES: Final = ("invalid gpu device", "vkcreateinstance", "vkenumeratephysicaldevices")
@@ -65,7 +61,7 @@ class UpscalerInstallError(UserFacingError):
 
 
 class UpscaleError(Exception):
-    """Upscaling failed, in a sentence the seller reads on the blocked order."""
+    """Upscaling failed, in a sentence the design agent and the seller read."""
 
 
 @dataclass(frozen=True)
@@ -211,6 +207,10 @@ def _unpack(archive: Path, asset: ReleaseAsset, staging: Path, binary: str) -> N
         (staging / binary).chmod(0o755)
 
 
+_ONE_AT_A_TIME = threading.Lock()
+"""Two designs saved at once would share the GPU's memory."""
+
+
 class Upscaler(Protocol):
     def upscale(self, source: Path, target: Path) -> None:
         """Write ``source`` upscaled to ``target`` as PNG, or raise :class:`UpscaleError`."""
@@ -233,28 +233,33 @@ class RealEsrganUpscaler:
         try:
             binary = self.binaries.ensure()
         except UpscalerInstallError as exc:
-            raise UpscaleError(f"{exc} {_SUPPLY_ONE}") from exc
+            raise UpscaleError(f"{exc} {_NEEDS_GPU}") from exc
         argv = [
             *(str(binary), "-i", str(source), "-o", str(target)),
             *("-n", self._model, "-s", SCALE, "-f", "png", "-m", str(binary.parent / "models")),
         ]
         try:
-            result = self._host.run_managed(
-                argv,
-                cwd=target.parent,
-                input_text="",
-                deadline=Deadline.starting_now(seconds=UPSCALE_SECONDS),
-            )
+            with _ONE_AT_A_TIME:
+                result = self._host.run_managed(
+                    argv,
+                    cwd=target.parent,
+                    input_text="",
+                    deadline=Deadline.starting_now(seconds=UPSCALE_SECONDS),
+                )
         except CliProcessError as exc:
-            raise UpscaleError(f"Upscaling could not start: {exc}. {_SUPPLY_ONE}") from exc
+            raise UpscaleError(f"Upscaling could not start: {exc}. {_NEEDS_GPU}") from exc
         if result.timed_out:
             minutes = round(UPSCALE_SECONDS / 60)
-            raise UpscaleError(f"Upscaling took longer than {minutes} minutes. {_SUPPLY_ONE}")
+            raise UpscaleError(f"Upscaling took longer than {minutes} minutes. {_NEEDS_GPU}")
         if result.returncode != 0 or not target.is_file():
             if any(failure in result.stderr.lower() for failure in _GPU_FAILURES):
                 raise UpscaleError(_NO_GPU)
             why = _last_message(result.stderr) or "it wrote no output"
-            raise UpscaleError(f"Upscaling failed ({why}). {_SUPPLY_ONE}")
+            raise UpscaleError(f"Upscaling failed ({why}). {_NEEDS_GPU}")
+
+
+def app_upscaler(host: CliHost) -> Upscaler:
+    return RealEsrganUpscaler(host, model=UPSCALER_MODEL)
 
 
 def _last_message(stderr: str) -> str | None:

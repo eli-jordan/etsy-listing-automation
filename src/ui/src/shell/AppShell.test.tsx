@@ -101,7 +101,7 @@ describe("AppShell", () => {
     expect(screen.getByText("editor content")).toBeInTheDocument();
   });
 
-  it("puts Batches after Listings, then Listing Templates and Mockup Templates", () => {
+  it("puts Batches after Listings, then the two template pages and Graphic components", () => {
     renderAt("/");
     const names = screen.getAllByRole("link").map((link) => link.textContent);
     expect(names).toEqual([
@@ -111,6 +111,7 @@ describe("AppShell", () => {
       "Batches",
       "Listing Templates",
       "Mockup Templates",
+      "Graphic components",
       "Admin",
     ]);
   });

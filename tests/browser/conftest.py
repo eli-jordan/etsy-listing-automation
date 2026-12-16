@@ -11,9 +11,12 @@ from typing import Any
 
 import pytest
 
+from etsy_listings.core.layers.fonts import using_font_client
+from etsy_listings.core.layers.renderer import using_renderer
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import FRONTEND_DIST, create_app
 
+from tests.support.google_fonts import PACIFICO, FakeGoogleFonts, metadata_family
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
 from tests.support.server import serve
 
@@ -100,6 +103,28 @@ def calibrator_server(
     workspace = Workspace.discover(root_override=workspace_root)
     with serve(create_app(workspace, **app_options), name="calibrator server") as url:
         yield url
+
+
+EDITOR_FONTS = ["Montserrat", "Caveat", "Pacifico", "Anton", "Permanent Marker", "Playfair Display"]
+
+
+@pytest.fixture
+def editor_fonts(no_font_downloads) -> Iterator[None]:
+    """The layer editor's starting fonts, each drawn with Pacifico."""
+    weights = ["400", "700"]
+    fake = FakeGoogleFonts(
+        files={(f, int(w)): PACIFICO.read_bytes() for f in EDITOR_FONTS for w in weights},
+        metadata=[metadata_family(f, i, weights) for i, f in enumerate(EDITOR_FONTS)],
+    )
+    with fake.client() as client, using_font_client(client):
+        yield
+
+
+@pytest.fixture
+def real_layers(layer_renderer) -> Iterator[None]:
+    """The server draws layers with the Node renderer, not the fake."""
+    with using_renderer(layer_renderer):
+        yield
 
 
 DEFAULT_TIMEOUT_MS = 60_000

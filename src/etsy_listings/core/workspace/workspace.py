@@ -9,7 +9,7 @@ import hashlib
 import json
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import Literal, NamedTuple
@@ -312,6 +312,21 @@ class Workspace:
     def listing_dir(self, listing: str) -> Path:
         return self.root / layout.LISTINGS_DIR / _segment(listing)
 
+    def layer_file(self, listing: str, entry_id: str) -> Path:
+        """Where entry ``entry_id``'s layers are, whether or not they exist yet."""
+        return self.listing_dir(listing) / layout.LISTING_LAYERS_DIR / f"{_segment(entry_id)}.yaml"
+
+    def layer_files(self, listing: str) -> list[Path]:
+        return _listed(self.listing_dir(listing) / layout.LISTING_LAYERS_DIR, "*.yaml")
+
+    graphic_components_dir = _at(layout.GRAPHIC_COMPONENTS_DIR)
+
+    def graphic_component_file(self, component_id: str) -> Path:
+        return self.graphic_components_dir() / f"{_segment(component_id)}.yaml"
+
+    def graphic_component_ids(self) -> list[str]:
+        return sorted(p.stem for p in _listed(self.graphic_components_dir(), "*.yaml"))
+
     def draft_listing_dir(self) -> Path:
         return self.root / layout.LISTINGS_DIR / "_"
 
@@ -427,7 +442,7 @@ class Workspace:
 
     def order_image(self, receipt: int, path: str) -> Path:
         """A picture the order page shows: the buyer's photo and its crop under ``photo/``, a
-        version under ``versions/``, or the upscaled design and print file under ``print/``.
+        version under ``versions/``, or its print file under ``print/``.
         Nothing else in the order folder, and nothing outside it, is one; a missing file is
         the caller's 404."""
         directory = self.order_dir(receipt)
@@ -571,6 +586,14 @@ class Workspace:
 
     def common_media_files(self) -> list[Path]:
         return self._media_files_in(self.common_media_dir())
+
+    stickers_dir = _at(layout.STICKERS_DIR)
+
+    def sticker_file(self, name: str) -> Path:
+        return self.stickers_dir() / _segment(name)
+
+    def sticker_files(self) -> list[Path]:
+        return sorted(p for p in _listed(self.stickers_dir(), "*.png") if p.is_file())
 
     def listing_media_file(self, listing: str, path: str) -> Path:
         return self._media_file_in(self.listing_dir(listing), path)
@@ -826,9 +849,36 @@ class Workspace:
     def renders_dir(self, listing: str) -> Path:
         return self.cache(layout.RENDERS_DIR, _segment(listing))
 
-    def render_file(self, listing: str, template: str, colour: str | None = None) -> Path:
-        filename = f"{_segment(colour)}.png" if colour is not None else "scene.png"
-        return self.renders_dir(listing) / _segment(template) / filename
+    def render_file(
+        self, listing: str, template: str, colour: str | None = None, sample: str | None = None
+    ) -> Path:
+        """``sample`` is a custom listing's ``<id>-<proof>``: one scene per sample, in a folder
+        named as the scene without one would be."""
+        stem = _segment(colour) if colour is not None else "scene"
+        directory = self.renders_dir(listing) / _segment(template)
+        if sample is None:
+            return directory / f"{stem}.png"
+        return directory / stem / f"{_segment(sample)}.png"
+
+    def layer_renders_dir(self, listing: str) -> Path:
+        return self.cache(layout.LAYER_RENDERS_DIR, _segment(listing))
+
+    def layer_render_file(self, listing: str, entry_id: str) -> Path:
+        """Entry ``entry_id``'s layers drawn over its scene: what Etsy gets for that image."""
+        return self.layer_renders_dir(listing) / f"{_segment(entry_id)}.png"
+
+    def layer_previews_dir(self, listing: str) -> Path:
+        return self.cache(layout.LAYER_PREVIEWS_DIR, _segment(listing))
+
+    def layer_preview_file(self, listing: str, entry_id: str, layers_hash: str) -> Path:
+        """Content-addressed by the layer work's hash, like :meth:`preview_file`."""
+        filename = f"{_segment(entry_id)}-{_segment(layers_hash)}.png"
+        return self.layer_previews_dir(listing) / filename
+
+    def layer_issues_file(self, key: str) -> Path:
+        return self.cache(*layout.LAYER_ISSUES_DIR.split("/"), f"{_segment(key)}.json")
+
+    font_cache_dir = _at(layout.CACHE_DIR, layout.FONTS_DIR)
 
     def listing_template_caches(self, listing: str, template: str) -> TemplateCaches:
         return TemplateCaches(
@@ -860,10 +910,15 @@ class Workspace:
     def relative_path(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
-    def prune_previews(self, listing: str, valid: dict[str, set[str]]) -> None:
-        for directory in _listed(self.preview_dir(listing)):
-            if directory.is_dir():
-                _prune_template_previews(directory, valid.get(directory.name))
+    def prune_previews(self, listing: str, keep: Collection[Path]) -> None:
+        """Removes the listing's previews, with and without layers, that aren't in ``keep``, and
+        each folder that keeps none."""
+        kept = {file.parent for file in keep}
+        for directory in (*_listed(self.preview_dir(listing)), self.layer_previews_dir(listing)):
+            if directory in kept:
+                _prune_files(directory, keep)
+            elif directory.is_dir():
+                remove_tree(directory)
 
     def preview_file(
         self, listing: str, template: str, colour: str | None, scene_hash: str
@@ -908,10 +963,7 @@ class Workspace:
         return load_exceptions(self.exceptions_file())
 
 
-def _prune_template_previews(directory: Path, keep: set[str] | None) -> None:
-    if keep is None:
-        remove_tree(directory)
-        return
-    for file in directory.glob("*.png"):
-        if file.name not in keep:
-            file.unlink()
+def _prune_files(directory: Path, keep: Collection[Path]) -> None:
+    for file in _listed(directory, "*.png"):
+        if file not in keep:
+            file.unlink(missing_ok=True)

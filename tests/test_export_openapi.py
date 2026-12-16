@@ -3,6 +3,7 @@ app exports, whether or not this checkout has a built SPA."""
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -34,3 +35,28 @@ def test_the_committed_contract_is_the_current_export() -> None:
         "docs/openapi.json is stale: run `uv run python scripts/export_openapi.py`, "
         "then `npm run gen:api` in src/ui"
     )
+
+
+def test_the_export_uses_lf_on_every_platform() -> None:
+    exported = render_schema()
+
+    assert exported.endswith(b"\n")
+    assert b"\r" not in exported
+
+
+@pytest.mark.parametrize("autocrlf", ["true", "false"])
+def test_a_fresh_checkout_preserves_the_lf_contract(autocrlf: str) -> None:
+    checked_out = subprocess.check_output(
+        [
+            "git",
+            "-c",
+            f"core.autocrlf={autocrlf}",
+            "cat-file",
+            "--filters",
+            "--path=docs/openapi.json",
+            "HEAD:docs/openapi.json",
+        ],
+        cwd=CONTRACT.parent.parent,
+    )
+
+    assert b"\r" not in checked_out

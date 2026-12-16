@@ -47,6 +47,7 @@ from etsy_listings.core.engine.run import RunReport, apply_listings, plan_listin
 from etsy_listings.core.engine.stages import STAGES, publishing_pipeline
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.layers.runtime import LayerRuntime
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.core.workspace.workspace import Workspace
@@ -179,14 +180,15 @@ def setup(
 
     Writes the folders and shop.yaml, and stores the Printify token once
     Printify accepts it, taking the shop id from that answer. Safe to re-run: existing answers and
-    edited prompts are kept, and an edited prompt is named in a warning. With
+    edited prompts are kept, and an edited prompt is named in a warning. It installs
+    the layer renderer (a pinned Node and its packages) into ~/.etsy-listings. With
     Etsy credentials stored (`auth etsy`), it also looks up the Etsy shop and
     its return policy.
     """
 
     target = to_native_path(root) if root else Path.cwd()
     with _wizard():
-        run_setup(target, replace_prompts=replace_prompts)
+        run_setup(target, replace_prompts=replace_prompts, layer_runtime=LayerRuntime())
 
 
 auth_app = typer.Typer(

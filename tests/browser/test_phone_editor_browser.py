@@ -285,6 +285,10 @@ def test_the_tabs_and_their_issue_counts_fit_a_320px_screen(
         page = context.new_page()
         page.goto(f"{calibrator_server}/listings/new")
         page.locator(".tabs .tab-badge").first.wait_for(state="visible")
+        # Figtree comes from Google Fonts and swaps in late; until then Linux
+        # Chromium lays the labels out in DejaVu Sans, wider by a few px a tab.
+        # Measure the face the seller sees (as test_ai_seo_browser.py does).
+        page.evaluate("async () => { await document.fonts.ready }")
         layout = page.evaluate(
             """() => [...document.querySelectorAll('.tabs .line-tab')].map((tab) => {
               const range = document.createRange();

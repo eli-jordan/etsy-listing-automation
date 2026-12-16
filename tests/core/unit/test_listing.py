@@ -23,7 +23,7 @@ BASE: dict[str, object] = {
     "colors": ["black"],
     "brief": "test brief",
     "prices": {"S": "349 NOK"},
-    "media": [{"template": "flat-lay-01", "colour": "black"}],
+    "media": [{"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}],
 }
 
 
@@ -154,11 +154,19 @@ def test_rejects_price_override_currency_mismatch() -> None:
 
 def test_rejects_media_referencing_unlisted_colour() -> None:
     with pytest.raises(ValidationError, match="not-a-listed-colour"):
-        _load(media=[{"template": "flat-lay-01", "colour": "not-a-listed-colour"}])
+        _load(
+            media=[
+                {
+                    "id": "flat-lay-01-not-a-listed-colour",
+                    "template": "flat-lay-01",
+                    "colour": "not-a-listed-colour",
+                }
+            ]
+        )
 
 
 def test_media_entry_without_colour_is_valid_for_non_colour_matrix_templates() -> None:
-    listing = _load(media=[{"template": "colour-chart-01"}])
+    listing = _load(media=[{"id": "colour-chart-01", "template": "colour-chart-01"}])
     entry = listing.media[0]
     assert isinstance(entry, TemplateMediaEntry)
     assert entry.colour is None
@@ -176,7 +184,7 @@ def test_rejects_more_than_twenty_images() -> None:
 
 # ------------------------------------------------ the gallery's rules
 
-THUMB = {"template": "flat-lay-01", "colour": "black"}
+THUMB = {"id": "flat-lay-01-black", "template": "flat-lay-01", "colour": "black"}
 FEATURED = "common-media/size-guide.mp4"
 SECOND = "./close-up.mov"
 
@@ -398,7 +406,10 @@ def test_the_empty_document_validates_as_an_ordinary_listing() -> None:
 @pytest.mark.parametrize(
     ("over", "expected_in_message"),
     [
-        ({"media": [{"template": "flat-lay-01", "colour": "ivory"}]}, "ivory"),
+        (
+            {"media": [{"id": "flat-lay-01-ivory", "template": "flat-lay-01", "colour": "ivory"}]},
+            "ivory",
+        ),
         ({"price_overrides": {"ivory": {"S": "349 NOK"}}}, "ivory"),
         ({"design": {"default": "designs/x.png", "ivory": "designs/y.png"}}, "ivory"),
         ({"prices": {"S": "349 USD"}}, "NOK"),
@@ -437,3 +448,34 @@ def test_a_printify_placement_for_no_design_is_refused() -> None:
 def test_a_printify_placement_needs_a_positive_scale() -> None:
     with pytest.raises(ValidationError, match="scale"):
         _load(printify_placement={"default": {"x": 0.5, "y": 0.4, "scale": 0}})
+
+
+# ------------------------------------------------ layers and listing fields
+
+
+def test_a_mockup_entry_may_name_its_layer_file_and_omits_none() -> None:
+    entry = {**THUMB, "layers": "./layers/flat-lay-01-black.yaml"}
+    listing = _load(media=[entry])
+
+    assert isinstance(listing.media[0], TemplateMediaEntry)
+    assert listing.media[0].layers == "./layers/flat-lay-01-black.yaml"
+    assert "layers" not in _load().model_dump()["media"][0]
+
+
+def test_listing_fields_are_kept_in_order_by_name() -> None:
+    fields = {
+        "tagline": {"label": "Tagline", "kind": "text", "value": "Long live {listing.name}"},
+        "accent": {"label": "Accent", "kind": "colour", "value": "#7a4fd6"},
+    }
+
+    listing = _load(fields=fields)
+
+    assert list(listing.fields) == ["tagline", "accent"]
+    assert listing.fields["accent"].kind == "colour"
+    assert _load().fields == {}
+
+
+def test_a_field_name_with_a_dot_is_refused() -> None:
+    """``{listing.field.a.b}`` could not tell the name from a path."""
+    with pytest.raises(ValidationError, match="fields"):
+        _load(fields={"a.b": {"label": "A", "kind": "text", "value": ""}})

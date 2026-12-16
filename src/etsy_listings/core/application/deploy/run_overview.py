@@ -11,9 +11,11 @@ from pydantic import BaseModel, Field
 from etsy_listings.core.application.deploy.events import (
     TERMINAL_PHASES,
     PlanDTO,
+    PreviewRenderedEvent,
     RenderStagePlanDTO,
     StagePlanDTO,
 )
+from etsy_listings.core.engine.stages.render import RenderSceneSnapshot, RenderSnapshot
 from etsy_listings.core.wire import WIRE
 
 if TYPE_CHECKING:
@@ -159,21 +161,52 @@ def listing_status(view: ListingRunView) -> str:
     return "Blocked" if any(_is_blocked(s) for s in plan.stage_plans) else "No changes"
 
 
-def _required_previews(view: ListingRunView) -> list[str]:
+def _render_snapshot(view: ListingRunView) -> RenderSnapshot | None:
     plan = shown_plan(view)
     renders = [s for s in plan.stage_plans if isinstance(s, RenderStagePlanDTO)] if plan else []
-    snapshot = renders[0].snapshot if renders else None
+    return renders[0].snapshot if renders else None
+
+
+def _scene_keys(scene: RenderSceneSnapshot) -> tuple[str, ...]:
+    """A scene that names no entry (a plan from before entry ids) waits as ``template|colour``."""
+    return scene.entries or (f"{scene.template}|{scene.colour or ''}",)
+
+
+def _layers_key(entry: str) -> str:
+    return f"{entry}+layers"
+
+
+def _required_previews(view: ListingRunView) -> list[str]:
+    snapshot = _render_snapshot(view)
     if snapshot is None:
         return []
+    layered = {layer.entry for layer in snapshot.layers}
+    scenes = [s for s in snapshot.scenes if s.state != "cached" and not s.preview]
+    layers = [x for x in snapshot.layers if x.state != "cached" and not x.preview]
     return [
-        f"{scene.template}|{scene.colour or ''}"
-        for scene in snapshot.scenes
-        if scene.state != "cached" and not scene.preview
+        *(key for scene in scenes for key in _scene_keys(scene) if key not in layered),
+        *(_layers_key(layer.entry) for layer in layers),
     ]
 
 
+def preview_keys(view: ListingRunView, event: PreviewRenderedEvent) -> tuple[str, ...]:
+    """What a ``preview_rendered`` event readies, in :func:`previews_waiting`'s keys. An event
+    stored before PR 5a names no entries: it readies every entry of its scene."""
+    if event.layers:
+        return tuple(_layers_key(entry) for entry in event.entries)
+    if event.entries:
+        return tuple(event.entries)
+    snapshot = _render_snapshot(view)
+    scenes = snapshot.scenes if snapshot is not None else ()
+    matching = [s for s in scenes if (s.template, s.colour) == (event.template, event.colour)]
+    return tuple(key for scene in matching for key in _scene_keys(scene)) or (
+        f"{event.template}|{event.colour or ''}",
+    )
+
+
 def previews_waiting(view: ListingRunView) -> tuple[str, ...]:
-    """``template|colour`` of each scene the shown plan re-renders with no preview yet."""
+    """Each gallery entry the shown plan re-renders with no preview yet: its id, or
+    ``<id>+layers`` for an entry whose layers are drawn over its scene."""
     return tuple(key for key in _required_previews(view) if key not in view.previews_rendered)
 
 
@@ -287,7 +320,13 @@ def _work(view: RunView, plans: list[PlanDTO], *, publishing: bool) -> Work:
         for listing in view.listings.values()
     )
     return Work(
-        listings=changing, nothing_to_do=view.phase == "ready" and not failed and not changing
+        listings=changing,
+        nothing_to_do=(
+            view.phase == "ready"
+            and not failed
+            and not changing
+            and all(_is_clean(plan) for plan in plans)
+        ),
     )
 
 

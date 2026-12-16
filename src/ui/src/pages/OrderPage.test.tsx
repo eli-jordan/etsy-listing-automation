@@ -534,12 +534,8 @@ describe("the timeline", () => {
       timelineEntry(
         "app",
         {
-          title:
-            "The app upscaled and cut out the approved design; the print file passed its checks.",
-          photos: [
-            { path: "print/upscaled.png", alt: "The upscaled design" },
-            { path: "print/print.png", alt: "The print file" },
-          ],
+          title: "The approved design is the print file; it passed its checks.",
+          photos: [{ path: "print/print.png", alt: "The print file" }],
         },
         "2026-12-02T15:00:00Z",
       ),
@@ -547,13 +543,13 @@ describe("the timeline", () => {
     renderOrderPage(orderPage({}, { entries }));
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "View The upscaled design full size" }),
+      await screen.findByRole("button", { name: "View The print file full size" }),
     );
 
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("The upscaled design")).toBeInTheDocument();
+    expect(within(dialog).getByText("The print file")).toBeInTheDocument();
     const shown = within(dialog).getAllByRole("img")[0];
-    expect(shown?.getAttribute("src")).toMatch(/print%2Fupscaled.png$/);
+    expect(shown?.getAttribute("src")).toMatch(/print%2Fprint.png$/);
   });
 
   it("shows messages and the app's steps by day", async () => {

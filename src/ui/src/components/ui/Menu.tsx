@@ -22,10 +22,12 @@ export function Menu({
 export function MenuItem({
   onClick,
   danger = false,
+  disabled = false,
   children,
 }: {
   onClick: () => void;
   danger?: boolean;
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +35,7 @@ export function MenuItem({
       type="button"
       role="menuitem"
       className={danger ? "menu__item menu__item--danger" : "menu__item"}
+      disabled={disabled}
       onClick={onClick}
     >
       {children}

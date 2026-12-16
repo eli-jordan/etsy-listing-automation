@@ -230,14 +230,13 @@ PRINT_PROBLEM = "31.0% of it is semi-transparent."
 
 
 def _blocked_on_print_file(store: OrderStore, status: str, at: datetime) -> None:
-    """Approved, then its print file failed the checks; ``print/cut.png`` is that failed file,
-    which Print anyway sends as it is."""
+    """Approved, then failed the print file checks: a see-through design, which Print anyway
+    sends as it is."""
     receipt = _approved(store, status, at)
-    folder = store.workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = store.workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
     image = Image.new("RGBA", (2400, 2880), (0, 0, 0, 0))
     ImageDraw.Draw(image).ellipse((300, 300, 2100, 2580), fill=(40, 90, 160, 120))
-    image.save(folder / "cut.png")
+    image.save(folder / "v1.png")
     transitions.blocked(
         store,
         receipt,

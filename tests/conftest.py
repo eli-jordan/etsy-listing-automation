@@ -2,14 +2,21 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NoReturn
 
 import pytest
 
+from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
+from etsy_listings.core.layers.fonts import using_font_client
+from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
+from etsy_listings.core.layers.runtime import LayerRuntime
+
 from tests.support import scripted as scripted_prompts
 from tests.support.clients import FakeClients
+from tests.support.google_fonts import refusing_client
+from tests.support.layer_doubles import fake_renderer
 from tests.support.shards import Shard
 from tests.support.worker_budget import budget as worker_budget
 
@@ -46,6 +53,49 @@ def restic_binary(prerequisite_missing: Callable[[str], NoReturn]) -> Path:
     if not named or not Path(named).is_file():
         prerequisite_missing("restic not found: set ETSY_LISTINGS_RESTIC_BINARY to restic 0.19.1")
     return Path(named)
+
+
+LAYER_RENDERER_HOME_ENV_VAR = "ETSY_LISTINGS_LAYER_RENDERER_HOME"
+
+
+@pytest.fixture(scope="session")
+def layer_renderer(prerequisite_missing: Callable[[str], NoReturn]) -> Iterator[LayerRenderer]:
+    """The real Node layer renderer for tests marked ``layers_node`` (P6), installed under
+    ``ETSY_LISTINGS_LAYER_RENDERER_HOME`` by ``scripts/install_layer_renderer.py``; skipped when
+    that is unset. A bundle rebuilt since is copied in beside the installed packages."""
+    named = os.environ.get(LAYER_RENDERER_HOME_ENV_VAR)
+    if not named:
+        prerequisite_missing(
+            f"no layer renderer: run scripts/install_layer_renderer.py <home> and set "
+            f"{LAYER_RENDERER_HOME_ENV_VAR} to that home"
+        )
+    runtime = LayerRuntime(home=Path(named))
+    with LayerRenderer(lambda: runtime.ensure().command()) as renderer:
+        yield renderer
+
+
+@pytest.fixture(autouse=True)
+def fake_layers(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
+    """Every test's shared layer renderer is the fake worker (P6), started only if a layered
+    listing asks; the folder holds its answers (``tests/support/layer_doubles.py``). A test
+    marked ``layers_node`` swaps in the real one with ``using_renderer``."""
+    folder = tmp_path_factory.mktemp("layer-renderer")
+    with fake_renderer(folder) as renderer, using_renderer(renderer):
+        yield folder
+
+
+@pytest.fixture(autouse=True)
+def no_font_downloads() -> Iterator[None]:
+    """No test reaches Google Fonts: every font download is refused unless a test swaps in
+    ``tests/support/google_fonts.py``'s fake with ``using_font_client``."""
+    with refusing_client() as client, using_font_client(client):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def upscaler_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Named, so a test that saves a design through a scripted host downloads nothing."""
+    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, "realesrgan-ncnn-vulkan")
 
 
 @pytest.fixture

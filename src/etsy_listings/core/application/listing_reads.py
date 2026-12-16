@@ -5,12 +5,18 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import ValidationError
 
 from etsy_listings.core.application.dependencies import EtsyStates
+from etsy_listings.core.application.picture_versions import (
+    PictureInputs,
+    PictureVersions,
+    picture_versions,
+)
 from etsy_listings.core.application.refusals import ListingMissingError, field_errors_of
 from etsy_listings.core.config.artwork import Resolved, resolve
 from etsy_listings.core.config.custom_listing import ListingKind
@@ -24,7 +30,7 @@ from etsy_listings.core.config.listing_validation import (
     check_listing,
     check_listing_yaml_present,
 )
-from etsy_listings.core.config.media import SampleChoice, chosen_sample
+from etsy_listings.core.config.media import SampleChoice, TemplateMediaEntry
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
@@ -39,7 +45,8 @@ from etsy_listings.core.engine.status import (
     remote_ids,
     workspace_listing_status,
 )
-from etsy_listings.core.orders.samples import printed_proof, sample_facts
+from etsy_listings.core.layers.images import LayeredImages
+from etsy_listings.core.orders.samples import printed_proof, proof_file, sample_facts
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
@@ -83,6 +90,8 @@ class ListingView:
     field_errors: dict[str, str] = field(default_factory=dict)
     kind_lock: str | None = None
     """Why ``kind`` can no longer change, once the listing deployed as that kind."""
+    pictures: dict[str, PictureVersions] = field(default_factory=dict)
+    """Each gallery mockup's, by entry id; none for the unnamed draft, which saved no picture."""
 
 
 @dataclass(frozen=True)
@@ -150,35 +159,27 @@ LayerArtwork = Callable[[str | None], Path | None]
 
 @dataclass(frozen=True)
 class ListingScenes:
-    artwork: Callable[[str, str | None], LayerArtwork]
-    """``(template, colour) -> what that gallery scene's layers print``."""
+    artwork: Callable[[SampleChoice | None], LayerArtwork]
     positions: TemplatePositions | None
+    entries: tuple[TemplateMediaEntry, ...]
 
     def boxes(self, template: str) -> LayerBoxes:
         return layer_boxes(self.positions, template)
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
-    """A custom listing has no design file: each of its mockups prints the sample proof its
-    gallery entry chose, on every layer."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
+    entries = tuple(e for e in listing.media if isinstance(e, TemplateMediaEntry))
     if listing.kind == "custom":
         return ListingScenes(
-            lambda template, colour: _proof_artwork(
-                workspace, name, chosen_sample(listing.media, template, colour)
-            ),
+            lambda sample: _proof_artwork(workspace, name, sample),
             listing.template_positions,
+            entries,
         )
     stock = _artwork(workspace, name, listing)
-    return ListingScenes(lambda _template, _colour: stock, listing.template_positions)
-
-
-def scene_artwork(
-    workspace: Workspace, name: str, template: str, colour: str | None
-) -> LayerArtwork:
-    return listing_scenes(workspace, name).artwork(template, colour)
+    return ListingScenes(lambda _sample: stock, listing.template_positions, entries)
 
 
 def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:
@@ -214,7 +215,7 @@ def describe_draft(workspace: Workspace, document: Mapping[str, Any]) -> Listing
     currency = workspace.defaults.etsy.currency
     field_errors: dict[str, str] = {}
     try:
-        listing = Listing.model_validate(dict(document), context={"currency": currency})
+        listing = ListingDocuments(workspace).validated(document)
     except ValidationError as exc:
         listing = Listing.empty_draft(currency=currency)
         field_errors = field_errors_of(exc)
@@ -304,6 +305,7 @@ def listing_row(
     with timer.phase("inputs"):
         inputs = _check_inputs(facts, listing, listing_dir, description, name=name)
     with timer.phase("checks"):
+        inputs = replace(inputs, layer_problems=LayeredImages(workspace, name, listing).problems())
         issues = _business_issues(workspace, listing_dir, listing, inputs, published=published)
     return ListingRow(
         name=name,
@@ -373,13 +375,14 @@ def _describe(
 ) -> ListingView:
     listing_dir = context.listing_dir
     description = workspace.resolve_description(listing.etsy.description)
-    issues = _business_issues(
-        workspace,
-        listing_dir,
-        listing,
-        _check_inputs(facts, listing, listing_dir, description, name=context.name),
-        published=context.published,
-    )
+    inputs = _check_inputs(facts, listing, listing_dir, description, name=context.name)
+    pictures: dict[str, PictureVersions] = {}
+    # The unnamed draft has no layers yet: they are saved under a listing's name.
+    if context.name:
+        layers = LayeredImages(workspace, context.name, listing)
+        inputs = replace(inputs, layer_problems=layers.problems())
+        pictures = _pictures(workspace, facts, listing, context.name, layers)
+    issues = _business_issues(workspace, listing_dir, listing, inputs, published=context.published)
     plan_name, resolved_prices = pricing_summary(
         workspace,
         facts,
@@ -401,6 +404,25 @@ def _describe(
         etsy_listing_id=context.etsy_listing_id,
         printify_product_id=context.printify_product_id,
         field_errors=context.field_errors or {},
+        pictures=pictures,
+    )
+
+
+def _pictures(
+    workspace: Workspace, facts: WorkspaceFacts, listing: Listing, name: str, layers: LayeredImages
+) -> dict[str, PictureVersions]:
+    artwork = _artwork(workspace, name, listing)
+
+    def printed(entry: TemplateMediaEntry, colour: str | None) -> Path | None:
+        if listing.kind != "custom":
+            return artwork(colour)
+        return None if entry.sample is None else proof_file(workspace, name, entry.sample)
+
+    return picture_versions(
+        workspace,
+        [entry for entry in listing.media if isinstance(entry, TemplateMediaEntry)],
+        PictureInputs(facts.templates, printed, partial(layer_boxes, listing.template_positions)),
+        layers,
     )
 
 

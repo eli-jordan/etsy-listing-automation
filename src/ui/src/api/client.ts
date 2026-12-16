@@ -13,6 +13,17 @@ interface Extras {
   remedy?: string | null;
   /** On a backup repository Create refused, the destination holding its copy: connect it. */
   connectFrom?: string | null;
+  /** On a shared picture's upload whose name holds another file, a free name and who uses it. */
+  nameTaken?: NameTaken | null;
+}
+
+/** A taken upload name: a free name to use instead, and the listings and graphic components
+ * using the taken file (a replace changes those components and every image using them). */
+export interface NameTaken {
+  name: string;
+  suggestion: string;
+  usedBy: string[];
+  components: string[];
 }
 
 /** Why a call to the server failed: its status, the server's sentence for the seller
@@ -22,6 +33,7 @@ export class ApiError extends Error {
   readonly activeRun: string | null;
   readonly remedy: string | null;
   readonly connectFrom: string | null;
+  readonly nameTaken: NameTaken | null;
 
   constructor(
     readonly status: number,
@@ -34,6 +46,7 @@ export class ApiError extends Error {
     this.activeRun = extras.activeRun ?? null;
     this.remedy = extras.remedy ?? null;
     this.connectFrom = extras.connectFrom ?? null;
+    this.nameTaken = extras.nameTaken ?? null;
   }
 
   /** The failure a response with a failing status stands for. */
@@ -48,9 +61,22 @@ export class ApiError extends Error {
         activeRun: text("active_run"),
         remedy: text("remedy"),
         connectFrom: text("connect_from"),
+        nameTaken: nameTakenIn(body),
       },
     );
   }
+}
+
+function nameTakenIn(body: Record<string, unknown> | null): NameTaken | null {
+  const { name, suggestion, used_by: usedBy, components } = body ?? {};
+  if (typeof name !== "string" || typeof suggestion !== "string" || !Array.isArray(usedBy)) {
+    return null;
+  }
+  return { name, suggestion, usedBy: strings(usedBy), components: strings(components) };
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
 function parsed(text: string): Record<string, unknown> | null {
