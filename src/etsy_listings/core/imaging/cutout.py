@@ -115,12 +115,18 @@ def on_key(design: Path, output: Path, canvas: tuple[int, int]) -> None:
     keyed.save(output, "PNG")
 
 
-def require_cut_out(design: Path) -> Path:
-    """``design``, when it has a transparent background to print with; else ``ValueError``.
-    ``OSError`` for a file that is not a readable image."""
+def is_cut_out(design: Path) -> bool:
+    """Whether ``design`` has a transparent background. An alpha channel alone isn't one: some
+    generators return their key colour as opaque RGBA. ``OSError`` for a file that is not a
+    readable image."""
     with Image.open(design) as image:
-        if image.mode != "RGBA":
-            raise ValueError("its background is not cut out")
+        return image.mode == "RGBA" and bool(image.getchannel("A").getextrema()[0] == 0)
+
+
+def require_cut_out(design: Path) -> Path:
+    """``design``, when it :func:`is_cut_out`; else ``ValueError``."""
+    if not is_cut_out(design):
+        raise ValueError("its background is not cut out")
     return design
 
 

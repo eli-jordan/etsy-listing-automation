@@ -11,11 +11,10 @@ import argparse
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from PIL import Image
-
 from etsy_listings.core.ai.host import LOCAL_CLI_HOST
 from etsy_listings.core.application.orders.design_files import print_ready
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.imaging.cutout import is_cut_out
 from etsy_listings.core.imaging.realesrgan import Upscaler, app_upscaler
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.samples import PROOFS_DIR
@@ -43,8 +42,7 @@ def cut_out_proofs(workspace: Workspace, upscaler: Upscaler, *, dry_run: bool) -
     for listing, path in saved_designs(workspace):
         shown = path.relative_to(workspace.root).as_posix()
         try:
-            with Image.open(path) as image:
-                done = image.mode == "RGBA"
+            done = is_cut_out(path)
             if not done and not dry_run:
                 write_bytes_atomic(
                     path, print_ready(workspace, listing, path.read_bytes(), upscaler)
