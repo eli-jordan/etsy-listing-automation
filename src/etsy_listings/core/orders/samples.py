@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.listing_validation import SampleFacts
 from etsy_listings.core.config.media import SampleChoice
-from etsy_listings.core.imaging.cutout import printable
+from etsy_listings.core.imaging.cutout import require_cut_out
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_model
@@ -51,24 +51,18 @@ def proof_file(workspace: Workspace, listing: str, choice: SampleChoice) -> Path
     return workspace.listing_samples_dir(listing) / choice.id / PROOFS_DIR / f"{choice.proof}.png"
 
 
-def is_proof(workspace: Workspace, listing: str, path: Path) -> bool:
-    """Whether the resolved ``path`` is where one of ``listing``'s samples keeps a proof."""
-    samples = workspace.listing_samples_dir(listing).resolve()
-    return path.parent.name == PROOFS_DIR and path.parent.parent.parent == samples
-
-
 class ProofGoneError(FileNotFoundError):
     def __init__(self, choice: SampleChoice) -> None:
         super().__init__(f"sample {choice.id} has no proof {choice.proof}")
 
 
 def printed_proof(workspace: Workspace, listing: str, choice: SampleChoice) -> Path:
-    """The file a mockup prints for ``choice``: its proof cut off the key colour. Raises
-    :class:`ProofGoneError`, or what :func:`printable` raises for a proof it cannot cut out."""
+    """The file a mockup prints for ``choice``: its proof. Raises :class:`ProofGoneError`,
+    or what :func:`require_cut_out` raises for a proof that still has its background."""
     source = proof_file(workspace, listing, choice)
     if not source.is_file():
         raise ProofGoneError(choice)
-    return printable(source, workspace.mockup_cutouts_dir())
+    return require_cut_out(source)
 
 
 def sample_facts(workspace: Workspace, listing: str) -> dict[str, SampleFacts]:

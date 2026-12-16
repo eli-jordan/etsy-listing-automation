@@ -67,7 +67,7 @@ from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY, T_SHIRT
-from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
+from etsy_listings.core.imaging.realesrgan import app_upscaler
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.conftest import FIXTURE_WORKSPACE
@@ -78,13 +78,13 @@ from tests.support.builders import (
     set_shop_id,
     write_design,
 )
+from tests.support.cli_host import ScriptedCliHost, Upscaler
 from tests.support.clients import FakeClients
 from tests.support.custom_journey import (
     BUYER_TEXT,
     MODEL,
     CustomOrderApp,
     EditorListing,
-    Upscaler,
     assert_print_file,
     extension_folder,
     jpeg,
@@ -494,7 +494,6 @@ def workspace(
 ) -> Workspace:
     root = tmp_path_factory.mktemp("custom-e2e") / "workspace"
     shutil.copytree(FIXTURE_WORKSPACE, root)
-    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(root.parent / "realesrgan-ncnn-vulkan"))
     set_shop_id(root, credentials_workspace.defaults.printify.require_shop_id())
     set_etsy_shop_id(root, credentials_workspace.defaults.etsy.require_shop_id())
     set_etsy_listing_defaults(root, **_shop_defaults(reference))
@@ -528,15 +527,18 @@ class Shops:
     upscaler: Upscaler
 
 
-def _agent(workspace: Workspace) -> DesignAgent:
+def _agent(workspace: Workspace, upscaler: Upscaler) -> DesignAgent:
+    host = ScriptedCliHost(managed={(): upscaler})
+
     def photo_check(run: str) -> Any:
         """The skill crops the buyer's photo to the dog: an order with no crop is blocked."""
         photo_crop(workspace, run, jpeg(), None)
         return turn_finished({"summary": "One dog, sharp."})
 
     def generate(run: str) -> Any:
-        art = "#{:02x}{:02x}{:02x}".format(*ART)
-        add_version(workspace, run, key_design(art=art), AgentVersion(MODEL, "Likeness ok"))
+        design = key_design(art="#{:02x}{:02x}{:02x}".format(*ART))
+        said = AgentVersion(MODEL, "Likeness ok")
+        add_version(workspace, run, design, said, app_upscaler(host))
         return turn_finished({"summary": "One version."})
 
     return DesignAgent(
@@ -561,7 +563,7 @@ def shops(
         printify=printify,
         printify_orders=orders,
         catalog=HttpCatalogClient(PrintifyTransport(printify_token)),
-        cli_host=_agent(workspace).host(managed={(): upscaler}),
+        cli_host=_agent(workspace, upscaler).host(),
     )
     if _real_order():
         clients.real_printify_orders = HttpPrintifyOrderClient(PrintifyTransport(printify_token))
@@ -867,8 +869,8 @@ def _real_order_product(
 
 
 def _finish(shops: Shops, leftovers: Leftovers, garment: Garment, prices: dict[str, str]) -> None:
-    """The ``print_files`` job: the upscaler (faked), the real cutout and checks, the real
-    upload, and the order (real only when asked)."""
+    """The ``print_files`` job: the real checks on the approved version (its upscale faked, its
+    cutout real), the real upload, and the order (real only when asked)."""
     app = shops.app
     app.jobs["print_files"].run()
     order = app.store.require_custom(app.receipt)

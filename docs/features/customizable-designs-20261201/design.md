@@ -35,7 +35,7 @@ and each listing's SEO can target its own style niche.
 | Reply | The extension captures the buyer's reply; a turn in the order's T3 Code thread reads it as approval, changes or question | Extension, app |
 | Revise | On changes, a design agent run edits the sent proof with the buyer's notes and queues it for review. Regenerating from scratch is also offered, and text fixes always regenerate or use a masked edit. The free revisions (a shop setting, 2 by default) are included, and the first change request past them is still made: its proof says it comes at no additional cost, but further revisions will cost extra. A later change request waits on the seller, who replies with the price and makes it once the buyer has paid (see *Revision limits*) | App, design agent, seller |
 | Silence | The proof asks for a reply within the stated time (default 24 hours). When it passes, the app drafts a reminder. At the print-anyway time (default 48 hours) the latest proof counts as approved and goes to print, and the app drafts a printing notice. Both times are shop settings, and the listing description states the policy (see *Buyer messages*) | App, seller sends reminder and notice |
-| Post-approval | Upscale, cutout and print-area gate run automatically, then the app uploads the print file to Printify and creates an on-hold order | App |
+| Post-approval | The print-area gate runs automatically on the approved design, then the app uploads the print file to Printify and creates an on-hold order | App |
 | Production | The seller approves the order in Printify, as for every other order | Seller |
 | Ship | When a Printify shipment reaches Ready to ship, the hourly poll pushes its tracking to Etsy with `createReceiptShipment`, once per distinct tracking number | App |
 | Close | Etsy shows pre-transit, in transit and delivered from the carrier and completes the order | Etsy |
@@ -193,7 +193,7 @@ The two default candidates complement each other: GPT Image 2 keeps the pet's
 likeness better (ear shape, brindle, merle, eye colour), and Nano Banana 2.1
 follows the reference style more closely, especially for metal. A two-candidate
 order costs about $0.08 and takes about 70 seconds. Both outputs are about 2K,
-so the approved design is upscaled.
+so each design is upscaled and cut out before it is saved.
 
 The print-area gate needs a tolerance for engraving styles, whose fine hatching
 reads as 1 to 2 percent semi-transparent after resizing without being a bad

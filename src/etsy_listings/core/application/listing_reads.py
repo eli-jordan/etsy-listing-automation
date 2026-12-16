@@ -416,7 +416,6 @@ def _pictures(
     def printed(entry: TemplateMediaEntry, colour: str | None) -> Path | None:
         if listing.kind != "custom":
             return artwork(colour)
-        # The proof as it was made: its cutout is costly, and changes only with it.
         return None if entry.sample is None else proof_file(workspace, name, entry.sample)
 
     return picture_versions(

@@ -16,6 +16,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from tests.support import orders
 from tests.support.clients import FakeClients
 from tests.support.orders import seed_custom_orders
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import (
     LINK,
     JobAnswer,
@@ -53,7 +54,13 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
     def jobs(workspace: Workspace) -> dict[str, JobAnswer]:
         def edit(run: str) -> Turn:
             agent_may_finish.wait(AGENT_WAIT_SECONDS)
-            add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Greener"))
+            add_version(
+                workspace,
+                run,
+                key_design(),
+                AgentVersion("nano-banana-2.1", "Greener"),
+                FakeUpscaler(),
+            )
             return turn_finished({"summary": "Eyes greener; the rest kept.", "spend": 0.03})
 
         return {"edit": edit, "generate": nothing_saved}

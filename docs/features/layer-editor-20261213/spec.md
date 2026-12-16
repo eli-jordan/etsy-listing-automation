@@ -198,8 +198,8 @@ ADR-0073 retired one-off migration commands, so the migration is a script in `sc
 the workspaces are migrated.
 
 1. **The stack merges.**
-2. **Deploy**, with the seller's OK: stop the service, back up, run the script on the live and sim
-   workspaces, install the layer renderer, restart (*Guide for the seller*,
+2. **Deploy**, with the seller's OK: stop the service, back up, run the script and
+   `scripts/cut_out_proofs.py` on the live and sim workspaces, install the layer renderer, restart (*Guide for the seller*,
    below). The script:
    1. gives every mockup entry an id, and renames each lockfile's Etsy image refs from
       `template:colour` to that id, so nothing is re-uploaded;
@@ -212,7 +212,7 @@ the workspaces are migrated.
 ### Guide for the seller
 
 Run everything in one Windows PowerShell window, in the main checkout, after the stack has merged and
-before the script is deleted. Stop at any step whose output isn't what this guide says: until step 8
+before the script is deleted. Stop at any step whose output isn't what this guide says: until step 9
 nothing on Etsy has changed.
 
 1. **Note the version you are on, and stop the app.**
@@ -263,7 +263,7 @@ nothing on Etsy has changed.
    - the ivory shirt, `taco-ivory-with-photo.png`;
    - the butter shirt, `salem-butter-with-photo.png`.
 
-   Note the three image numbers for steps 7 and 8. A line saying `left alone` gives the reason, and that
+   Note the three image numbers for steps 8 and 9. A line saying `left alone` gives the reason, and that
    image will stay as it is.
 
 5. **Run the migration.**
@@ -275,7 +275,18 @@ nothing on Etsy has changed.
    You see the same lines without `[dry run]`. Running it again is safe: every line then says the work
    is already done.
 
-6. **Install the layer renderer.**
+6. **Cut out the saved proofs.**
+
+   ```powershell
+   uv run python scripts\cut_out_proofs.py $workspace
+   ```
+
+   Each proof now has one picture, upscaled and without its magenta background, and this gives the
+   proofs you already have the same. It takes about half a minute each, around 15 minutes in all,
+   and needs the graphics card. Every line ends with `cut out`. If one says `left alone`, it gives
+   the reason; run the command again, and it skips the ones already done.
+
+7. **Install the layer renderer.**
 
    ```powershell
    uv run python scripts\install_layer_renderer.py $env:USERPROFILE
@@ -286,7 +297,7 @@ nothing on Etsy has changed.
    ends with `Could not install the layer renderer: …` instead, run it again; images with layers can't
    be deployed without it. *Undo:* none needed, since the old version ignores it.
 
-7. **Start the app and review the three images.**
+8. **Start the app and review the three images.**
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\restart_server.ps1
@@ -301,14 +312,14 @@ nothing on Etsy has changed.
    with its old line, for example `- ./gallery/tank-mustard-with-photo.png`. The old pictures are
    still in `gallery\`.
 
-8. **Deploy `custom-metal-guitar-pet`.** Press **Deploy changes** and read the review. It shows three new
+9. **Deploy `custom-metal-guitar-pet`.** Press **Deploy changes** and read the review. It shows three new
    images, at the numbers from step 4, and the three old ones removed. Apply it. Other listings show no image
-   changes from the migration. To undo one image after deploying, use step 7's undo and deploy again.
+   changes from the migration. To undo one image after deploying, use step 8's undo and deploy again.
 
-The simulator's workspace is a copy. Stop the simulator and run steps 4 and 5 with `$workspace` set to
+The simulator's workspace is a copy. Stop the simulator and run steps 4 to 6 with `$workspace` set to
 its folder, or start it once with `--reset` to copy the migrated workspace afresh.
 
-**Going back to the old version** undoes everything up to step 7, including anything edited in the app
+**Going back to the old version** undoes everything up to step 8, including anything edited in the app
 since the backup. In the same window, with the id from step 2 in place of `<id>`:
 
 ```powershell

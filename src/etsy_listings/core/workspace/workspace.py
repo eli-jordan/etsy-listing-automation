@@ -442,7 +442,7 @@ class Workspace:
 
     def order_image(self, receipt: int, path: str) -> Path:
         """A picture the order page shows: the buyer's photo and its crop under ``photo/``, a
-        version under ``versions/``, or the upscaled design and print file under ``print/``.
+        version under ``versions/``, or its print file under ``print/``.
         Nothing else in the order folder, and nothing outside it, is one; a missing file is
         the caller's 404."""
         directory = self.order_dir(receipt)

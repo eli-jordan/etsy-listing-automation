@@ -75,15 +75,14 @@ ORDER_PROOFS_DIR = "proofs"
 ORDER_PRINT_DIR = "print"
 ORDER_SUPPLIED_PRINT_FILE = "supplied.png"
 """Inside :data:`ORDER_PRINT_DIR`: a print file the design agent supplied by hand, which
-skips the app's upscale and cutout (technical design, *Print files and fulfilment*)."""
+prints instead of the approved version (technical design, *Print files and fulfilment*)."""
 ORDER_SUPPLIED_PRINT_META = "supplied.json"
 """Beside :data:`ORDER_SUPPLIED_PRINT_FILE`: the version it was made for, so a later
 version's approval doesn't print it."""
-ORDER_UPSCALED_FILE = "upscaled.png"
-"""Inside :data:`ORDER_PRINT_DIR`: fulfilment's step 1, the approved version upscaled 4x."""
 ORDER_PRINT_FILE = "print.png"
-"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, cut out or supplied;
-the one Printify gets (plan PR 17) and the one kept for reprints."""
+"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, a copy of
+the approved version or of a supplied one; the one Printify gets (plan PR 17) and the one kept
+for reprints, after the versions are cleared."""
 ORDER_RUNS_DIR = "runs"
 
 SIMULATOR_DIR = "simulator"
@@ -195,7 +194,8 @@ re-asking costs a Node start, so an unchanged listing validates without one."""
 FONTS_DIR = "fonts"
 """Font files the layers use, ``<Family-Name>-<weight>.ttf`` (``core/layers/fonts.py``)."""
 MOCKUP_CUTOUTS_DIR = "mockup-cutouts"
-"""Key-colour cutouts of the proofs mockups print, one PNG per file version; safe to wipe."""
+"""Key-colour cutouts of the style references mockup previews print, one PNG per file version;
+safe to wipe."""
 PIXEL_DIGESTS_DIR = "pixel-digests"
 """Pixel digests of photos and designs, kept across restarts for the Listing
 Images preview (``core/preparation/scene_cache.py``, ``RememberedDigests``).

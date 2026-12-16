@@ -4,7 +4,6 @@ transition table says, and the message and its send go into the receipt's conver
 
 from __future__ import annotations
 
-import shutil
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -15,7 +14,6 @@ from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.conversations.model import Message, SentHow, aware
 from etsy_listings.core.conversations.model import Sent as SendEntry
 from etsy_listings.core.conversations.store import ConversationStore
-from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Warned
 from etsy_listings.core.orders.model import CustomPart, Status, new_event
@@ -138,16 +136,13 @@ def proof_mockup(workspace: Workspace, order: CustomPart) -> ProofMockup | None:
 
 
 def _keep_proof(workspace: Workspace, order: CustomPart, sent: SentMessage, at: datetime) -> int:
-    """``proofs/<n>/``: the design the buyer saw (its key colour cut out, as sent), and the
-    mockup it was shown on (template, position and colour, which re-render it)."""
+    """``proofs/<n>/proof.json``: the version the buyer saw, and the mockup it was shown on
+    (template, position and colour, which re-render it)."""
     n = len(order.proofs_sent)
     version = order.proofs_sent[-1].version
     order_dir = workspace.order_dir(order.receipt)
     folder = order_dir / layout.ORDER_PROOFS_DIR / str(n)
     folder.mkdir(parents=True, exist_ok=True)
-    design = order_dir / layout.ORDER_VERSIONS_DIR / f"{version}.png"
-    if design.is_file():
-        shutil.copyfile(proof_design(design, workspace.mockup_cutouts_dir()), folder / "design.png")
     mockup = proof_mockup(workspace, order)
     write_json_atomic(
         folder / "proof.json",

@@ -1,15 +1,20 @@
-"""An approved custom order with its design on the key colour, for fulfilment's print file
-(plan PR 16)."""
+"""An approved custom order with its design cut out to print, for fulfilment's print file
+(plan PR 16), and the upscaler double that saves one."""
 
 from __future__ import annotations
 
 import io
+import tempfile
 from datetime import UTC, datetime, timedelta
+from functools import cache
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.imaging.checks import MAGENTA
+from etsy_listings.core.imaging.cutout import cut_out
+from etsy_listings.core.imaging.realesrgan import UpscaleError
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.workspace import layout
 
@@ -31,6 +36,31 @@ def key_design(*, hatched: bool = False, background: tuple[int, int, int] = MAGE
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     return buffer.getvalue()
+
+
+@cache
+def cut_design(*, hatched: bool = False, canvas: tuple[int, int] = (4500, 5400)) -> bytes:
+    """:func:`key_design` as the app saves a version: cut out at the print area's size."""
+    with tempfile.TemporaryDirectory() as folder:
+        raw, cut = Path(folder) / "raw.png", Path(folder) / "cut.png"
+        raw.write_bytes(key_design(hatched=hatched))
+        cut_out(raw, cut, canvas)
+        return cut.read_bytes()
+
+
+class FakeUpscaler:
+    """Copies the design at its own size, or fails as the real one does. A real 4x of a 2K
+    design takes the cutout seconds and gigabytes."""
+
+    def __init__(self, failure: str | None = None) -> None:
+        self.failure = failure
+        self.calls = 0
+
+    def upscale(self, source: Path, target: Path) -> None:
+        self.calls += 1
+        if self.failure is not None:
+            raise UpscaleError(self.failure)
+        target.write_bytes(source.read_bytes())
 
 
 def approved_order(store: OrderStore, receipt: int, design: bytes) -> None:

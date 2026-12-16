@@ -23,7 +23,6 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.receipts.readings import send_readings
@@ -42,7 +41,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import write_sample
-from tests.support.cli_host import finished
 from tests.support.clients import FakeClients
 from tests.support.etsy_cassettes import cassette
 
@@ -154,20 +152,6 @@ class EditorListing:
     """A custom listing's mockups each print a sample's proof: :data:`GALLERY_SAMPLE`."""
     etsy: dict[str, Any] = field(default_factory=dict)
     """More of the Etsy tab's fields, such as ``section``."""
-
-
-class Upscaler:
-    """The upscaler binary, faked: it copies the version to the output at its own size, since a
-    real 4x of a 2K design takes the cutout seconds and gigabytes. Every call's ``argv``."""
-
-    def __init__(self) -> None:
-        self.calls: list[list[str]] = []
-
-    def __call__(self, argv: list[str], **_: object) -> ProcessResult:
-        self.calls.append(argv)
-        source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
-        target.write_bytes(source.read_bytes())
-        return finished()
 
 
 class CustomOrderApp:

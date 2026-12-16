@@ -8,6 +8,7 @@ from typing import NoReturn
 
 import pytest
 
+from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
 from etsy_listings.core.layers.runtime import LayerRuntime
@@ -89,6 +90,12 @@ def no_font_downloads() -> Iterator[None]:
     ``tests/support/google_fonts.py``'s fake with ``using_font_client``."""
     with refusing_client() as client, using_font_client(client):
         yield
+
+
+@pytest.fixture(autouse=True)
+def upscaler_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Named, so a test that saves a design through a scripted host downloads nothing."""
+    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, "realesrgan-ncnn-vulkan")
 
 
 @pytest.fixture

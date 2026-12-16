@@ -19,7 +19,8 @@ from etsy_listings.core.workspace.userpath import to_native_path
 SERVER_ENV_VAR: Final = "ETSY_LISTINGS_SERVER"
 DEFAULT_SERVER: Final = "http://localhost:8000"
 """Where ``etsy-listings ui`` listens by default, and the service runs."""
-_TIMEOUT_SECONDS: Final = 120.0
+_TIMEOUT_SECONDS: Final = 900.0
+"""``add-version`` waits for its upscale, and for any design ahead of it."""
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -80,8 +81,8 @@ def add_version(  # noqa: PLR0913 -- the version's fields
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """Save a design as the order's next version, or a samples run's proof for --sample. The
-    app re-runs its checks, and refuses a model the listing doesn't allow or a run past its
-    version cap."""
+    app re-runs its checks, then upscales it and cuts it off its key colour, about half a
+    minute. It refuses a model the listing doesn't allow or a run past its version cap."""
     fields = {"model": model, "verdict": verdict}
     fields |= {"warning": warning} if warning else {}
     fields |= {"sample": sample} if sample else {}

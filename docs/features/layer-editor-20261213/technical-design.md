@@ -195,9 +195,8 @@ The panel's pickers and previews ask for `&thumbnail=true`: a PNG at most 160 px
 transparency, made per request like the app's other thumbnails, with an ETag of its own that follows
 the file. A sticker is sent whole. The canvas and the renderer always use the full file.
 
-A sample's proof sits on a flat key colour. Wherever a layer shows one, as the image's design or as a
-named sample's proof, it is drawn with that colour removed, at the proof's own size
-(`core/imaging/cutout.py`'s `proof_design`), and that file is what `picture_file` answers.
+A sample's proof is saved upscaled and cut out to the garment's print area (ADR-0068), so a layer
+draws the same file the mockups and the print use.
 
 - `GET /api/listings/{name}/layers/{entry}/context` returns the context; the editor feeds it to the
   core exactly where the prototype's `ctxFor` was.

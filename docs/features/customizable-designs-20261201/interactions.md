@@ -360,8 +360,8 @@ mockups.
     one, changes the sample and proof it prints. Its options are every proof,
     grouped by sample ("Frenchie · Proof 2 · Nano Banana");
   - the choice is saved with the gallery entry in `listing.yaml`, and the
-    previews, the plan and the deploy's gallery images all print it, cut off
-    its key colour, at the mockup's own position;
+    previews, the plan and the deploy's gallery images all print it at the
+    mockup's own position;
   - a mockup with no sample, or one whose sample or proof has gone, blocks the
     deploy on the Listing Images tab ("Choose a sample for flat-lay-01 ·
     black", "Sample s2 was removed: …"), and its picker says so in red. With

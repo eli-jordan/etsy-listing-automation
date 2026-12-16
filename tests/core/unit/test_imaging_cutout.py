@@ -13,7 +13,13 @@ import pytest
 from PIL import Image, ImageDraw
 
 from etsy_listings.core.imaging.checks import GREEN, MAGENTA, key_colour
-from etsy_listings.core.imaging.cutout import art_mask, cut_out, despill, proof_design
+from etsy_listings.core.imaging.cutout import (
+    art_mask,
+    cut_out,
+    despill,
+    on_key,
+    require_cut_out,
+)
 
 RED = (200, 30, 30)
 
@@ -87,35 +93,49 @@ def test_a_green_tint_is_taken_off_the_artwork() -> None:
     assert despill(tinted, GREEN).tolist() == [[[180, 180, 60]]]
 
 
-@pytest.mark.parametrize("key", [MAGENTA, GREEN], ids=["magenta", "green"])
-def test_a_proof_shows_the_design_on_transparency_at_its_own_size(
-    tmp_path: Path, key: tuple[int, int, int]
-) -> None:
-    raw = tmp_path / "v1.png"
-    _soft(key).save(raw)
+def test_fine_lines_survive_the_cutout(tmp_path: Path) -> None:
+    """Hatching three pixels wide is still lines, not dots: the edge is trimmed at the print's
+    size, where two pixels are less than one of the design's."""
+    raw = Image.new("RGB", (1600, 2000), MAGENTA)
+    draw = ImageDraw.Draw(raw)
+    for x in range(200, 1400, 12):
+        draw.line((x, 200, x, 1800), fill=(20, 20, 20), width=3)
+    raw.save(tmp_path / "raw.png")
 
-    shown = proof_design(raw, tmp_path / "cache")
+    cut_out(tmp_path / "raw.png", tmp_path / "cut.png")
 
-    assert shown != raw
-    with Image.open(shown) as image:
-        assert image.mode == "RGBA"
-        assert image.size == (600, 700)
+    with Image.open(tmp_path / "cut.png") as image:
+        alpha = np.asarray(image)[..., 3] > 0
+    rows = np.nonzero(alpha.any(axis=1))[0]
+    middle = alpha[rows.min() + 10 : rows.max() - 10]
+    starts = np.diff(middle.astype(int), axis=1) == 1
+    assert (starts.sum(axis=1) == len(range(200, 1400, 12))).all(), "every line, at every height"
+
+
+def test_a_cut_out_design_goes_back_on_the_key_colour_for_an_edit(tmp_path: Path) -> None:
+    _block(MAGENTA).save(tmp_path / "raw.png")
+    cut_out(tmp_path / "raw.png", tmp_path / "v1.png")
+
+    on_key(tmp_path / "v1.png", tmp_path / "keyed.png", (1856, 2304))
+
+    with Image.open(tmp_path / "keyed.png") as image:
+        assert (image.size, image.mode) == ((1856, 2304), "RGB")
         pixels = np.asarray(image)
-    assert pixels[0, 0, 3] == 0
-    assert pixels[-1, -1, 3] == 0
-    assert pixels[350, 300, 3] == 255
-    keyed = (pixels[..., 3] > 0) & (np.linalg.norm(pixels[..., :3].astype(int) - key, axis=2) < 60)
-    assert not keyed.any()
-    assert proof_design(raw, tmp_path / "cache") == shown
+    assert key_colour(pixels) == MAGENTA
+    assert pixels[1152, 928].tolist() == list(RED)
+    art = np.nonzero(art_mask(pixels, MAGENTA))
+    assert art[0].min() > 200
+    assert art[1].min() > 150
 
 
-def test_a_proof_sends_a_transparent_or_unkeyed_design_as_it_is(tmp_path: Path) -> None:
-    transparent = tmp_path / "cut.png"
+def test_only_a_cut_out_design_prints(tmp_path: Path) -> None:
+    transparent, raw, broken = (tmp_path / f"{name}.png" for name in ("cut", "raw", "broken"))
     Image.new("RGBA", (40, 40), (0, 0, 0, 0)).save(transparent)
-    white = tmp_path / "white.png"
-    Image.new("RGB", (40, 40), (255, 255, 255)).save(white)
-    broken = tmp_path / "broken.png"
+    _block(MAGENTA).save(raw)
     broken.write_bytes(b"not an image")
 
-    for design in (transparent, white, broken):
-        assert proof_design(design, tmp_path / "cache") == design
+    assert require_cut_out(transparent) == transparent
+    with pytest.raises(ValueError, match="background is not cut out"):
+        require_cut_out(raw)
+    with pytest.raises(OSError, match="cannot identify"):
+        require_cut_out(broken)

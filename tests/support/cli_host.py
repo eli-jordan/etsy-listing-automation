@@ -154,6 +154,20 @@ def _answer[T](table: Mapping[tuple[str, ...], T], argv: Sequence[str], kind: st
     return table[max(keys, key=len)]
 
 
+class Upscaler:
+    """The upscaler binary, faked: it copies the design to the output at its own size, since a
+    real 4x of a 2K design takes the cutout seconds and gigabytes. Every call's ``argv``."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv: list[str], **_: object) -> ProcessResult:
+        self.calls.append(argv)
+        source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
+        target.write_bytes(source.read_bytes())
+        return finished()
+
+
 def never_launched(argv: list[str], **_: object) -> ProcessResult:
     """A ``managed`` answer for a command the code must refuse to start."""
     raise AssertionError(f"{argv[0]} must not be launched")

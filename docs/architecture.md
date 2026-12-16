@@ -1158,7 +1158,13 @@ one place a run's work (its first version, its photo check, a seller session's
 accepted photo, a supplied print file, its end) moves the order through the
 transition table, and which says whether a run is still wanted (ADR-0065). `add-version` refuses a model outside the run's `budget.json` and a
 run past its version cap, and runs `core/imaging/checks.py` (key colour left,
-clear of the edge, 2K), keeping a failure in the version's warning. A run that
+clear of the edge, 2K), keeping a failure in the version's warning. It then makes the
+design print-ready (`core/application/orders/design_files.py`, ADR-0068): upscaled 4x
+with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`), one design at a time, and cut
+off its key colour at the garment's print area (`core/imaging/cutout.py`, which the
+etsy-research-design skill's `generate_designs.py` imports). **That file is the only
+picture a proof has**: mockups, proofs sent to the buyer and the print file all come from
+it, and a design on its key colour is never saved. A run that
 stopped to ask still takes writes, since the seller answers in its thread; the
 first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
@@ -1173,17 +1179,14 @@ version, a session's included, moves an order in `generating` to
 
 **Print files**. The `print_files` job runs
 `core/application/orders/fulfilment.py` each minute on every `approved` order
-(technical design, *Print files and fulfilment*, steps 1 to 3). It upscales the
-approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
-ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
-etsy-research-design skill's `generate_designs.py` imports) and checks the
-result with `checks.print_gate_problems`: the print-file checks plus a
+(technical design, *Print files and fulfilment*, step 1). It checks the
+approved version with `checks.print_gate_problems`: the print-file checks plus a
 semi-transparency share under `custom_designs.print_files.semi_transparent_limit`
 (2.5%, which lets engraving hatching through). A passing file becomes
 `print/print.png` and the order moves to `finishing`; a failed step blocks it
 as `print_file` with the step's sentence, and **Retry now** returns it to
 `approved` for the next tick. A `print/supplied.png` from `design print-file`
-skips the upscale and cutout. The binary is provisioned like restic (below):
+is checked instead of the version. The upscaler's binary is provisioned like restic (below):
 xinntao's v0.2.5.0 release pinned by SHA-256 for Windows, macOS and Linux, each
 model file checked against its own digest, installed under
 `<home>/.etsy-listings/realesrgan-ncnn-vulkan/` on first use, or named by
@@ -1191,7 +1194,7 @@ model file checked against its own digest, installed under
 the `CliHost` and needs a Vulkan GPU: it has no CPU path
 (`docs/features/customizable-designs-20261201/upscaler-spike.md`).
 
-**Printify orders and shipping**. The same tick then runs step 4
+**Printify orders and shipping**. The same tick then runs step 2
 (`core/application/orders/printify_orders.py`) on every `finishing` order: it
 reads the receipt's address with `getShopReceipt`, uploads `print/print.png`,
 and creates the Printify order with `external_id` = receipt id, the garment

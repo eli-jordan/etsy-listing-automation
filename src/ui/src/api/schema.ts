@@ -902,7 +902,7 @@ export interface paths {
     put?: never;
     /**
      * Supply Print File
-     * @description Override: a hand-made print file instead of the app's upscale and cutout.
+     * @description Override: a hand-made print file instead of the approved version.
      */
     post: operations["supply_print_file_api_design_runs__run__print_file_post"];
     delete?: never;
@@ -942,8 +942,8 @@ export interface paths {
     put?: never;
     /**
      * Add Version
-     * @description Save a design as the order's next version, or as a proof of the ``sample`` a samples run
-     *     names; a check it fails joins its warning.
+     * @description Save a design, upscaled and cut out to print, as the order's next version, or as a proof
+     *     of the ``sample`` a samples run names; a check it fails joins its warning.
      */
     post: operations["add_version_api_design_runs__run__versions_post"];
     delete?: never;
@@ -2630,7 +2630,7 @@ export interface paths {
     };
     /**
      * Proof Design Image
-     * @description A version as a proof sends it: its key colour cut out to transparency.
+     * @description A version as a proof sends it: a smaller copy, not the print file itself.
      */
     get: operations["proof_design_image_api_orders__receipt__proof_design__version__get"];
     put?: never;
@@ -13724,7 +13724,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted */
+      /** @description The model isn't one the listing allows, the file isn't a design the app can upscale and cut out, or the sample is missing or not wanted */
       422: {
         headers: {
           [name: string]: unknown;

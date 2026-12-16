@@ -8,9 +8,7 @@ from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.errors import MissingError
-from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.layers import stickers
-from etsy_listings.core.orders.samples import is_proof
 from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
 
 MEDIA_TYPES: Final[Mapping[str, str]] = {
@@ -30,8 +28,8 @@ class PictureMissingError(MissingError): ...
 
 
 def picture_file(workspace: Workspace, src: str, listing: str | None = None) -> Path:
-    """``listing`` is whose image the value is on: its ``./`` files, and its proofs with their
-    background removed. Raises :class:`PictureMissingError`.
+    """``listing`` is whose image the value is on, for its ``./`` files. Raises
+    :class:`PictureMissingError`.
 
     ``src`` may come from a URL, so this is a security boundary: the answer is a bundled sticker
     or a picture inside the workspace and outside its hidden folders (``.state``, ``.auth``)."""
@@ -45,8 +43,6 @@ def picture_file(workspace: Workspace, src: str, listing: str | None = None) -> 
         raise PictureMissingError(f"the picture {src} isn't in the workspace")
     if not _is_visible_picture(workspace, path):
         raise PictureMissingError(f"the picture {src} isn't a picture file layers can draw")
-    if listing is not None and is_proof(workspace, listing, path):
-        return proof_design(path, workspace.mockup_cutouts_dir())
     return path
 
 

@@ -26,6 +26,7 @@ from tests.support.orders import (
     TEMPLATE,
     seed_custom_orders,
 )
+from tests.support.print_files import FakeUpscaler
 from tests.support.t3 import (
     JobAnswer,
     Turn,
@@ -87,7 +88,13 @@ def app_options() -> dict[str, Any]:
 
     def jobs(workspace: Workspace) -> dict[str, JobAnswer]:
         def edit(run: str) -> Turn:
-            add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Greener"))
+            add_version(
+                workspace,
+                run,
+                key_design(),
+                AgentVersion("nano-banana-2.1", "Greener"),
+                FakeUpscaler(),
+            )
             return turn_finished({"summary": "Eyes greener; the rest kept.", "spend": 0.03})
 
         return {"edit": edit, "generate": nothing_saved, "photo-check": nothing_saved}

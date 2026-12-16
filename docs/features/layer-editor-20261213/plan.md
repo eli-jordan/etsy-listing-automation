@@ -622,7 +622,7 @@ Fixes:
   than the lockfile are read further. Measured on 200 deployed listings, 50 of them with five layer files,
   and 12 components: 86 ms before, 140 ms with nothing edited, 513 ms when an unused component is newer
   than every lockfile.
-- **Layers draw a custom listing's designs and proofs with their background removed,** as the mockup
+- **Layers draw a custom listing's designs and proofs without a background,** as the mockup
   prints them, in the editor, plan, preview and deploy alike.
 - **Reordering a component's variables is saved.** Comments inside the `variables:` block are lost then;
   the rest of the file keeps its own.
