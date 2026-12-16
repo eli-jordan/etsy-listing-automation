@@ -12,9 +12,9 @@ interface PictureData extends LayerContext {
 
 export const Pictures = createContext<PictureData>({ context: {} });
 
-/** The address of any picture value on the image these `Pictures` are of. */
-export function usePictureUrl(): (src: string) => string {
+/** The address of a small copy of any picture value on the image these `Pictures` are of. */
+export function useThumbnailUrl(): (src: string) => string {
   const { listing } = use(Pictures).context;
   const version = useAssetVersion();
-  return (src) => layerPictureUrl(src, listing?.name, version);
+  return (src) => layerPictureUrl(src, listing?.name, version, { thumbnail: true });
 }

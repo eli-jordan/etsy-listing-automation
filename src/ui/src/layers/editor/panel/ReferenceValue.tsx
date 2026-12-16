@@ -6,7 +6,7 @@ import { IconButton } from "../../../components/ui/IconButton";
 import { Tip } from "../../../components/ui/Tip";
 import { describeRef, envFor, evaluate, markOf, refOf, singleRef } from "../../core/refs";
 import type { Env, Issue, Kind } from "../../core/types";
-import { Pictures, usePictureUrl } from "./pictures";
+import { Pictures, useThumbnailUrl } from "./pictures";
 import { Picker } from "./Picker";
 import { usePicker } from "./usePicker";
 import { ReferenceList } from "./ReferenceList";
@@ -30,7 +30,7 @@ export function ReferenceIssues({ issues }: { issues: Issue[] }) {
 }
 
 export function ReferenceTip({ path, env, rect }: { path: string; env: Env; rect: DOMRect }) {
-  const pictureUrl = usePictureUrl();
+  const thumbnailUrl = useThumbnailUrl();
   const meta = describeRef(path, env.ctx, env.vars);
   const result = evaluate(refOf(path), meta?.type ?? "text", env);
   return createPortal(
@@ -46,7 +46,7 @@ export function ReferenceTip({ path, env, rect }: { path: string; env: Env; rect
         <b>{refLabel(path, env.ctx, env.vars)}</b>
         <code>{path}</code>
         {meta?.type === "image" && result.value ? (
-          <img src={pictureUrl(String(result.value))} alt={`${meta.label} on this image`} />
+          <img src={thumbnailUrl(String(result.value))} alt={`${meta.label} on this image`} />
         ) : (
           <span>{String(result.value ?? "No value")}</span>
         )}

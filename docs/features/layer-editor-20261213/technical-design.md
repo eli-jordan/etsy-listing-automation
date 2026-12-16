@@ -191,6 +191,10 @@ ETag, and the editor adds the browser's asset version to each address, so a repl
 new picture and an unchanged one isn't sent again. The editor sizes an SVG by the answer's content
 type.
 
+The panel's pickers and previews ask for `&thumbnail=true`: a PNG at most 160 px long that keeps its
+transparency, made per request like the app's other thumbnails, with an ETag of its own that follows
+the file. A sticker is sent whole. The canvas and the renderer always use the full file.
+
 A sample's proof sits on a flat key colour. Wherever a layer shows one, as the image's design or as a
 named sample's proof, it is drawn with that colour removed, at the proof's own size
 (`core/imaging/cutout.py`'s `proof_design`), and that file is what `picture_file` answers.
@@ -310,7 +314,7 @@ issue. An image's structural problems are reported before its references are loo
 | `GET /api/listings/{name}/layers/{entry}` | the layer file (empty list if none), with a version |
 | `PUT /api/listings/{name}/layers/{entry}` | writes it; creates the file and sets the entry's `layers:` on first write; an empty list deletes the file and the key; stale version → 412, the app's `stale` refusal (the editor shows SaveState `conflict`) |
 | `GET /api/listings/{name}/layers/{entry}/context` | the layer context |
-| `GET /api/layer-picture?src=&listing=` | the picture file a value names, as the renderer draws it |
+| `GET /api/layer-picture?src=&listing=` | the picture file a value names, as the renderer draws it; `thumbnail=true` answers a small copy |
 | `GET/POST /api/graphic-components`, `GET/PUT /api/graphic-components/{id}` | list (with variable count and usage count), create (`New component N`, 800 × 600), read, write (stale version → 412) |
 | `POST /api/graphic-components/{id}/delete` | body: the rewritten layer files the client computed with `ops.deleteComponent`; the server checks each matches what's on disk by version (stale → 412; an image using it left out → 409; a file still using it, or an unreadable one that may → 422), writes them all under the listings' locks, then deletes the component |
 | `GET /api/graphic-components/{id}/usages` | `[{listing, entry}]` |

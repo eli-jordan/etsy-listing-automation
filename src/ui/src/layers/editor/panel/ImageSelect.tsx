@@ -8,7 +8,7 @@ import { useData } from "../../../shell/query";
 import { UploadPicture } from "./UploadPicture";
 import { Picker } from "./Picker";
 import { usePicker } from "./usePicker";
-import { Pictures, usePictureUrl } from "./pictures";
+import { Pictures, useThumbnailUrl } from "./pictures";
 import type { ValueProps } from "./ValueField";
 import { stickerName } from "../layerList";
 
@@ -47,7 +47,7 @@ function pictureName(src: string, choices: Picture[]): string {
 
 export function ImageSelect({ label, value, onChange }: ValueProps) {
   const data = useContext(Pictures);
-  const pictureUrl = usePictureUrl();
+  const thumbnailUrl = useThumbnailUrl();
   const { root, anchor, position, close, toggle } = usePicker(472, 300);
   const src = String(value ?? "");
   const choices = data.restricted ? [] : listingPictures(data);
@@ -63,7 +63,7 @@ export function ImageSelect({ label, value, onChange }: ValueProps) {
         aria-expanded={position !== null}
         onClick={toggle}
       >
-        {src && <img src={pictureUrl(src)} alt="" className="editor-image-thumb" />}
+        {src && <img src={thumbnailUrl(src)} alt="" className="editor-image-thumb" />}
         <span className="min-w-0 flex-1 truncate">{name}</span>
         <CaretDownIcon aria-hidden="true" />
       </button>
@@ -149,7 +149,7 @@ function PictureGroup({
   value: string;
   onPick: (src: string) => void;
 }) {
-  const pictureUrl = usePictureUrl();
+  const thumbnailUrl = useThumbnailUrl();
   return (
     <section>
       <h3 className="editor-picture-heading">{title}</h3>
@@ -165,7 +165,7 @@ function PictureGroup({
             onClick={() => onPick(p.src)}
           >
             <img
-              src={pictureUrl(p.src)}
+              src={thumbnailUrl(p.src)}
               alt=""
               className="size-full object-contain"
               loading="lazy"

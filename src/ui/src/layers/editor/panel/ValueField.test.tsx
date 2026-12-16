@@ -78,7 +78,7 @@ it("shows the resolved image in a chip's hover preview", async () => {
   const tip = screen.getByRole("tooltip");
   expect(within(tip).getByRole("img", { name: "Design on this image" })).toHaveAttribute(
     "src",
-    "/api/layer-picture?src=designs%2Fdog.png&listing=dog-shirt",
+    "/api/layer-picture?src=designs%2Fdog.png&listing=dog-shirt&thumbnail=true",
   );
   await user.unhover(chip);
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();

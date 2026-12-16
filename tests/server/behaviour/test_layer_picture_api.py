@@ -218,3 +218,59 @@ def test_an_unchanged_picture_is_not_sent_again_and_a_replaced_one_is(
     assert (again.status_code, again.content) == (304, b"")
     assert again.headers["etag"] == first.headers["etag"]
     assert replaced.content == (root / DESIGN).read_bytes()
+
+
+def _thumbnail(client: TestClient, src: str, **headers: str) -> Any:
+    params = {"src": src, "listing": LISTING, "thumbnail": True}
+    return client.get("/api/layer-picture", params=params, headers=headers)
+
+
+def test_a_thumbnail_is_a_small_copy_that_keeps_its_transparency(
+    client: TestClient, root: Path
+) -> None:
+    cut_out = Image.new("RGBA", (1600, 800), (0, 0, 0, 0))
+    cut_out.paste((200, 30, 30, 255), (800, 0, 1600, 800))
+    cut_out.save(root / DESIGN)
+
+    with Image.open(BytesIO(_thumbnail(client, DESIGN).content)) as small:
+        assert small.size == (160, 80)
+        assert small.getpixel((10, 40)) == (0, 0, 0, 0)
+        assert small.getpixel((150, 40)) == (200, 30, 30, 255)
+    assert _picture(client, DESIGN).content == (root / DESIGN).read_bytes()
+
+
+def test_a_thumbnail_is_sent_again_only_once_its_file_is_replaced(
+    client: TestClient, root: Path
+) -> None:
+    full, first = _picture(client, DESIGN), _thumbnail(client, DESIGN)
+    held = {"If-None-Match": first.headers["etag"]}
+
+    again = _thumbnail(client, DESIGN, **held)
+    _save_picture(root / DESIGN, "purple")
+    replaced = _thumbnail(client, DESIGN, **held)
+
+    assert first.headers["etag"] != full.headers["etag"]
+    assert first.headers["cache-control"] == "no-cache"
+    assert (again.status_code, again.content) == (304, b"")
+    assert (replaced.status_code, replaced.content != first.content) == (200, True)
+
+
+@pytest.mark.parametrize("src", ["sticker:fluent/red_heart", "common-media/broken.png"])
+def test_a_picture_that_cant_be_made_small_is_sent_as_it_is(
+    client: TestClient, root: Path, src: str
+) -> None:
+    (root / "common-media" / "broken.png").write_bytes(b"not a picture")
+
+    small, full = _thumbnail(client, src), _picture(client, src)
+
+    assert small.content == full.content
+    assert small.headers["content-type"] == full.headers["content-type"]
+
+
+def test_a_thumbnail_of_a_turned_phone_photo_stands_upright(client: TestClient, root: Path) -> None:
+    turned = Image.Exif()
+    turned[0x0112] = 6
+    Image.new("RGB", (400, 200), "red").save(root / "common-media" / "phone.jpg", exif=turned)
+
+    with Image.open(BytesIO(_thumbnail(client, "common-media/phone.jpg").content)) as small:
+        assert small.size == (80, 160)

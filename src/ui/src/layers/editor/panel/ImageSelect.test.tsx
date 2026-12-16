@@ -141,6 +141,6 @@ it("shows a design the listing has stopped printing, from the server's own looku
   );
   expect(container.querySelector("img")).toHaveAttribute(
     "src",
-    "/api/layer-picture?src=designs%2Fdog.png&listing=shirt",
+    "/api/layer-picture?src=designs%2Fdog.png&listing=shirt&thumbnail=true",
   );
 });

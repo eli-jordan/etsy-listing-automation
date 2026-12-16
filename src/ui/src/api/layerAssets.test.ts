@@ -21,6 +21,10 @@ describe("pictures", () => {
       layerPictureUrl("common-media/a.png", "shirt", 2),
       "src=common-media%2Fa.png&listing=shirt&v=2",
     ],
+    [
+      layerPictureUrl("common-media/a.png", undefined, 2, { thumbnail: true }),
+      "src=common-media%2Fa.png&thumbnail=true&v=2",
+    ],
   ])("asks the server for the value itself: %s", (url, query) => {
     expect(url).toBe(`/api/layer-picture?${query}`);
   });

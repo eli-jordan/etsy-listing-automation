@@ -15,10 +15,20 @@ export function fontFileUrl(family: string, weight: 400 | 700): string {
 type PictureQuery = paths["/api/layer-picture"]["get"]["parameters"]["query"];
 
 /** The picture a layer's value names on an image of `listing`: the server finds the file, the
- * one the renderer draws. `version` changes the address, so a replaced file loads again. */
-export function layerPictureUrl(src: string, listing?: string, version = 0): string {
-  const named: PictureQuery = listing ? { src, listing } : { src };
-  const query = new URLSearchParams(named as Record<string, string>);
+ * one the renderer draws. `version` changes the address, so a replaced file loads again.
+ * `thumbnail` asks for a small copy, for a picker. */
+export function layerPictureUrl(
+  src: string,
+  listing?: string,
+  version = 0,
+  { thumbnail = false }: { thumbnail?: boolean } = {},
+): string {
+  const named = {
+    src,
+    ...(listing ? { listing } : {}),
+    ...(thumbnail ? { thumbnail: "true" } : {}),
+  } satisfies Partial<Record<keyof PictureQuery, string>>;
+  const query = new URLSearchParams(named);
   if (version) query.set("v", String(version));
   return `/api/layer-picture?${query.toString()}`;
 }

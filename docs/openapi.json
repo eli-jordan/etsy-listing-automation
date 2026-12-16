@@ -22680,7 +22680,7 @@
     },
     "/api/layer-picture": {
       "get": {
-        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out.",
+        "description": "The file a layer's picture value (``src``) names, as the renderer draws it on an image of\n``listing``: a sample's proof has its background removed. A graphic component shown without a\nlisting leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.",
         "operationId": "get_layer_picture_api_layer_picture_get",
         "parameters": [
           {
@@ -22706,6 +22706,16 @@
                 }
               ],
               "title": "Listing"
+            }
+          },
+          {
+            "in": "query",
+            "name": "thumbnail",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Thumbnail",
+              "type": "boolean"
             }
           }
         ],

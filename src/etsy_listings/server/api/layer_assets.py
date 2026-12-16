@@ -4,6 +4,7 @@ image can't look different in the editor and on Etsy."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -20,6 +21,7 @@ from etsy_listings.core.layers.fonts import (
 )
 from etsy_listings.core.layers.pictures import MEDIA_TYPES, picture_file
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.files import thumbnail_response
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import ApiModel
 
@@ -95,16 +97,35 @@ def list_stickers() -> list[StickerBody]:
     },
 )
 def get_layer_picture(
-    request: Request, src: Annotated[str, Query()], listing: Annotated[str | None, Query()] = None
+    request: Request,
+    src: Annotated[str, Query()],
+    listing: Annotated[str | None, Query()] = None,
+    *,
+    thumbnail: bool = False,
 ) -> Response:
     """The file a layer's picture value (``src``) names, as the renderer draws it on an image of
     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-    listing leaves ``listing`` out."""
+    listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers."""
     path = picture_file(app_state.workspace(request), src, listing)
     headers = {"Cache-Control": "no-cache"}
     media_type = MEDIA_TYPES[path.suffix.lower()]
-    picture = FileResponse(path, media_type=media_type, headers=headers, stat_result=path.stat())
+    picture: Response = FileResponse(
+        path, media_type=media_type, headers=headers, stat_result=path.stat()
+    )
     etag = picture.headers["etag"]
+    if thumbnail:
+        etag = f'{etag[:-1]}-thumbnail"'
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers={**headers, "ETag": etag})
+    if thumbnail:
+        picture = _small(path) or picture
+        picture.headers["etag"] = etag
     return picture
+
+
+def _small(path: Path) -> Response | None:
+    """None for a file Pillow can't read, such as a sticker's SVG, which is small already."""
+    try:
+        return thumbnail_response(path)
+    except (OSError, ValueError):
+        return None

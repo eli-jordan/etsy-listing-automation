@@ -1514,7 +1514,7 @@ export interface paths {
      * Get Layer Picture
      * @description The file a layer's picture value (``src``) names, as the renderer draws it on an image of
      *     ``listing``: a sample's proof has its background removed. A graphic component shown without a
-     *     listing leaves ``listing`` out.
+     *     listing leaves ``listing`` out. With ``thumbnail``, a small copy for the editor's pickers.
      */
     get: operations["get_layer_picture_api_layer_picture_get"];
     put?: never;
@@ -14921,6 +14921,7 @@ export interface operations {
       query: {
         src: string;
         listing?: string | null;
+        thumbnail?: boolean;
       };
       header?: never;
       path?: never;

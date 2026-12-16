@@ -4,7 +4,7 @@ import { envFor, evaluate, parse } from "../../core/refs";
 import type { Kind, Value } from "../../core/types";
 import { refLabel } from "../layerList";
 import { RefIcon } from "./KindIcon";
-import { Pictures, usePictureUrl } from "./pictures";
+import { Pictures, useThumbnailUrl } from "./pictures";
 import { ReferenceIssues } from "./ReferenceValue";
 import type { ReferenceScope } from "./RefInput";
 
@@ -19,7 +19,7 @@ export function BoundValue({
   vars = [],
 }: ReferenceScope & { label: string; value: Value; kind: Kind }) {
   const { context } = use(Pictures);
-  const pictureUrl = usePictureUrl();
+  const thumbnailUrl = useThumbnailUrl();
   const env = envFor(context, { where: previewWhere, vars });
   const shown = evaluate(value, kind, env);
   return (
@@ -39,7 +39,7 @@ export function BoundValue({
       {kind === "image" && shown.value ? (
         <img
           className="editor-image-thumb"
-          src={pictureUrl(String(shown.value))}
+          src={thumbnailUrl(String(shown.value))}
           alt={`${label} on this image`}
         />
       ) : (
