@@ -55,6 +55,7 @@ from etsy_listings.core.clients.etsy.personalization import (
     PersonalizationRefusedError,
 )
 from etsy_listings.core.clients.etsy.receipts import (
+    AccountName,
     EtsyReceiptClient,
     Receipt,
     ReceiptShipment,
@@ -717,7 +718,7 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
         self._receipts: dict[tuple[int, int], Receipt] = {}
         self._next_shipment_id = 1538062933000
         self.shipments_sent: list[tuple[int, ShipmentRequest]] = []
-        self._first_names: dict[int, str] = {}
+        self._names: dict[int, AccountName] = {}
         self.users_asked: list[int] = []
         self.refuse_users = False
         """Answer a buyer's name with the 403 a token without ``email_r`` gets."""
@@ -725,8 +726,9 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
     def seed_receipt(self, shop_id: int, receipt: Receipt) -> None:
         self._receipts[(shop_id, receipt.receipt_id)] = receipt
 
-    def seed_user(self, user_id: int, *, first_name: str) -> None:
-        self._first_names[user_id] = first_name
+    def seed_user(self, user_id: int, *, first_name: str, last_name: str = "") -> None:
+        full = f"{first_name} {last_name}".strip()
+        self._names[user_id] = AccountName(first=first_name, full=full)
 
     def receipt(self, shop_id: int, receipt_id: int) -> Receipt:
         return self._receipts[(shop_id, receipt_id)]
@@ -749,11 +751,11 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
         return receipt
 
     @override
-    def buyer_first_name(self, user_id: int) -> str | None:
+    def buyer_name(self, user_id: int) -> AccountName:
         if self.refuse_users:
             raise EtsyApiError(403, error="Missing required scope: email_r")
         self.users_asked.append(user_id)
-        return self._first_names.get(user_id)
+        return self._names.get(user_id, AccountName(first=None, full=None))
 
     @override
     def create_receipt_shipment(

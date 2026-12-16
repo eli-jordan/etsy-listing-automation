@@ -18,6 +18,7 @@ uv run python scripts/extension_dev_server.py --receipt <id>   # the app on :876
 | `src/api.ts` | The app's `/api/extension/*` endpoints, typed from the generated schema |
 | `src/etsy/selectors.ts` | Every dependency on Etsy's markup (spike 6) |
 | `src/etsy/page.ts` | Reading the inbox and threads, inserting a proof, marking unread |
+| `src/etsy/ship-by.ts` | Filling Etsy's *Update ship by date* dialog, and seeing the seller confirm it |
 | `src/etsy/fixtures/` | Synthetic Etsy pages for the tests (see its README) |
 | `src/background/` | The service worker: captures and sends, version reloads, the hourly check |
 | `src/background/send-flow.ts` | Per receipt: hand-off, insert, send, undo and their expiry; every capture goes through it |

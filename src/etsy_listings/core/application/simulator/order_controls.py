@@ -23,6 +23,7 @@ from etsy_listings.core.config.follow_ups import DELIVERY_WAIT, REPLY_WAIT, Foll
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp, on_follow_up
 from etsy_listings.core.follow_ups.progress import check_in_at
+from etsy_listings.core.orders.model import ShipByChange
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -312,6 +313,7 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
         update={
             "ordered_at": f.ordered_at - by,
             "ship_by": back(f.ship_by),
+            "ship_by_change": _change_earlier(f.ship_by_change, by),
             "shipped_at": back(f.shipped_at),
             "delivered_at": back(f.delivered_at),
             "parcels": [p.model_copy(update={"pushed_at": back(p.pushed_at)}) for p in f.parcels],
@@ -319,6 +321,12 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
             "messages": messages,
         }
     )
+
+
+def _change_earlier(change: ShipByChange | None, by: timedelta) -> ShipByChange | None:
+    if change is None:
+        return None
+    return ShipByChange(original=change.original - by, to=change.to - by, at=change.at - by)
 
 
 def skip_wait(workspace: Workspace, receipt: int, *, now: datetime) -> str:

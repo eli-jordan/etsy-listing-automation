@@ -20,6 +20,7 @@ from etsy_listings.core.clients.etsy.fakes import (
     shipped_receipt,
 )
 from etsy_listings.core.clients.etsy.receipts import (
+    AccountName,
     EtsyReceiptClient,
     Receipt,
     ShipmentRequest,
@@ -68,10 +69,10 @@ class StoredReceiptClient(EtsyReceiptClient):
         return Receipt.model_validate(found)
 
     @override
-    def buyer_first_name(self, user_id: int) -> str | None:
+    def buyer_name(self, user_id: int) -> AccountName:
         """The simulator's buyers have no accounts: the ship-to name is theirs."""
         del user_id
-        return None
+        return AccountName(first=None, full=None)
 
     @override
     def create_receipt_shipment(

@@ -170,9 +170,12 @@ def _rollup(
 
 def _joined(before: NotifiedState, need: Need) -> bool:
     """New to Needs you, or back in it for the other kind of reason: a custom order's decision
-    that became a due follow-up message pushes again."""
+    that became a due follow-up message pushes again. So does an order already there whose
+    ship-by date is now at risk: that can't wait for the roll-up."""
     seen = before.orders.get(need.receipt)
-    return seen is None or kind_of(seen.reason) != need.kind
+    if seen is None or kind_of(seen.reason) != need.kind:
+        return True
+    return need.reason == "ship_by_risk" and seen.reason != "ship_by_risk"
 
 
 def _on(settings: NotificationsSettings, need: Need) -> bool:

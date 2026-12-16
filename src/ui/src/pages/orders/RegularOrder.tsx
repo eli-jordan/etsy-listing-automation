@@ -9,6 +9,8 @@ import { useData } from "../../shell/query";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
+import { PeopleFacts } from "./people";
+import { ShipByFacts } from "./ShipBy";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
 
 function useListingGallery(listing: string | null) {
@@ -128,17 +130,12 @@ export function OrderFacts({ page }: { page: OrderPage }) {
     <div className={BUYER_WRAP}>
       <section className={BUYER} aria-label="The order">
         <dl className={FACTS}>
-          <dt>Buyer</dt>
-          <dd>
-            {who(page)}{" "}
-            <span className="text-ink-soft">{`· placed ${monthDay(row.ordered_at)}`}</span>
-          </dd>
-          {row.ship_by && row.shipped_at === null && (
-            <>
-              <dt>Ship by</dt>
-              <dd>{monthDay(row.ship_by)}</dd>
-            </>
-          )}
+          <PeopleFacts
+            recipient={page.recipient}
+            buyer={who(page)}
+            placed={monthDay(row.ordered_at)}
+          />
+          <ShipByFacts page={page} />
           <dt>Shipped</dt>
           <dd>
             {row.shipped_at ? (

@@ -15,7 +15,13 @@ from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, Item, SentOrSkipped
 from etsy_listings.core.orders import CustomPart, OrderStore, ReceiptFields, Variant, transitions
-from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, Order, ReplyTurn, Status
+from etsy_listings.core.orders.model import (
+    MAX_READ_ATTEMPTS,
+    Order,
+    PrintifyShip,
+    ReplyTurn,
+    Status,
+)
 from etsy_listings.core.push.alerts import AlertId
 from etsy_listings.core.push.needs import Reason
 from etsy_listings.core.workspace.atomic import write_json_atomic
@@ -38,6 +44,7 @@ CUSTOM_REASONS: dict[Reason, Status] = {
 }
 """A custom order's needs-you statuses, which are their own reasons."""
 FOLLOW_UP_REASONS: tuple[Reason, ...] = (
+    "ship_by_risk",
     "printify_approval",
     "reply_to_read",
     "asking",
@@ -73,6 +80,7 @@ class Orders:
         if (status := CUSTOM_REASONS.get(reason)) is not None:
             return self.custom(status, name)
         made: dict[Reason, Callable[[str | None], int]] = {
+            "ship_by_risk": self.late,
             "printify_approval": self._printify_approval,
             "reply_to_read": self._reply_to_read,
             "asking": self._asking,
@@ -128,6 +136,16 @@ class Orders:
         """Shipped with its shipped note sent: on the way, nothing to do."""
         shipped = self.now - timedelta(days=1)
         return self.follow_up(shipped_at=shipped, messages={"shipped": _sent(shipped)})
+
+    def late(self, name: str | None = "Sarah") -> int:
+        """Due tomorrow, with Printify's estimate a week off."""
+        return self.follow_up(
+            name,
+            ship_by=self.now + timedelta(days=1),
+            printify_ship=PrintifyShip(
+                status="in-production", ships_at=self.now + timedelta(days=7)
+            ),
+        )
 
     def _printify_approval(self, name: str | None) -> int:
         return self.follow_up(name, printify_approval_url="https://printify.example/o/1")

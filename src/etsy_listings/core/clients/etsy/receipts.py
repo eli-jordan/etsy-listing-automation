@@ -55,6 +55,10 @@ class TransactionVariation(BaseModel):
         return None
 
 
+def _text(value: object) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _null_is_empty(value: object) -> object:
     return () if value is None else value
 
@@ -108,6 +112,8 @@ class Receipt(BaseModel):
     buyer_email: str | None = None
     """Always null for this app (spike 1)."""
     name: str = ""
+    """Who it ships to, as the address names them: on a gift, the recipient."""
+    is_gift: bool | None = None
     first_line: str = ""
     second_line: str | None = None
     city: str = ""
@@ -148,6 +154,12 @@ class ShipmentRequest:
         return body
 
 
+@dataclass(frozen=True)
+class AccountName:
+    first: str | None
+    full: str | None
+
+
 class EtsyReceiptClient(Protocol):
     def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]: ...
 
@@ -161,9 +173,9 @@ class EtsyReceiptClient(Protocol):
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
     ) -> Receipt: ...
 
-    def buyer_first_name(self, user_id: int) -> str | None:
-        """The first name on a buyer's Etsy account, which may differ from the receipt's
-        ship-to name (a gift). ``None`` when the account has none. Needs ``email_r``."""
+    def buyer_name(self, user_id: int) -> AccountName:
+        """The name on a buyer's Etsy account, which may differ from the receipt's ship-to
+        name (a gift). Needs ``email_r``."""
         ...
 
 
@@ -198,10 +210,11 @@ class HttpEtsyReceiptClient:
         response = self._transport.get(f"/v3/application/shops/{shop_id}/receipts/{receipt_id}")
         return Receipt.model_validate(response.json())
 
-    def buyer_first_name(self, user_id: int) -> str | None:
+    def buyer_name(self, user_id: int) -> AccountName:
         body: Any = self._transport.get(f"/v3/application/users/{user_id}").json()
-        name = body.get("first_name") if isinstance(body, dict) else None
-        return name.strip() or None if isinstance(name, str) else None
+        account = body if isinstance(body, dict) else {}
+        first, last = (_text(account.get(key)) for key in ("first_name", "last_name"))
+        return AccountName(first=first or None, full=f"{first} {last}".strip() or None)
 
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest

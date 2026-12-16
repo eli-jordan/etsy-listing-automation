@@ -24,6 +24,9 @@ export interface Replies {
   insertStarted: { ok: true; report: Report } | Failure;
   insertEnded: { ok: true };
   undone: { ok: true };
+  /** The note for Etsy's ship-by dialog; null leaves Etsy's own. */
+  shipByNote: { ok: true; note: string | null } | Failure;
+  shipByMoved: { ok: true } | Failure;
   status: Status;
   checkNow: HourlyResult;
   setAppUrl: Status;
@@ -40,6 +43,9 @@ export type Request =
   | { type: "insertStarted"; receipt: number; messages: CapturedMessage[] }
   | { type: "insertEnded"; receipt: number; kind: MessageKind | null; ok: boolean }
   | { type: "undone"; receipt: number }
+  // A new ship-by date, in the epoch seconds Etsy's dialog uses
+  | { type: "shipByNote"; receipt: number; to: number }
+  | { type: "shipByMoved"; receipt: number; to: number }
   | { type: "status" }
   | { type: "checkNow" }
   | { type: "setAppUrl"; url: string }

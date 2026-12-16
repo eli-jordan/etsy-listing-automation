@@ -2,7 +2,9 @@ import { Link } from "react-router-dom";
 import { orderImageUrl, type CustomOrderPage } from "../../api/orders";
 import { ZoomImage } from "../../components/ZoomImage";
 import { useNow } from "../../hooks/useNow";
-import { buyerName, buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
+import { buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
+import { PeopleFacts } from "./people";
+import { ShipByFacts } from "./ShipBy";
 import { BUYER, FACTS, LINK } from "./ui";
 
 /** What the buyer gave: their photo and each answer under the listing's question. */
@@ -33,11 +35,11 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
         </ZoomImage>
       )}
       <dl className={FACTS}>
-        <dt>Buyer</dt>
-        <dd>
-          {buyerName(order.buyer_first_name)}{" "}
-          <span className="text-ink-soft">{`· placed ${placed === "Yesterday" ? "yesterday" : placed}`}</span>
-        </dd>
+        <PeopleFacts
+          recipient={page.recipient}
+          buyer={order.buyer_first_name ?? null}
+          placed={placed === "Yesterday" ? "yesterday" : placed}
+        />
         {texts.map((question) => (
           <AnswerFact
             key={question.id}
@@ -53,6 +55,7 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
             {order.listing}
           </Link>
         </dd>
+        <ShipByFacts page={page} />
       </dl>
     </section>
   );

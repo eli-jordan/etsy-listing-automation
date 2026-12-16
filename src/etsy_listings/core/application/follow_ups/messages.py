@@ -4,6 +4,7 @@ placeholder is empty is left out (``buyer_messages.fill_segments``)."""
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.application.buyer_messages import (
@@ -28,6 +29,7 @@ REVIEW_URL: Final = "https://www.etsy.com/your/purchases"
 SAMPLE: Final[dict[str, Value]] = {
     "buyer_first_name": "Sam",
     "product": "Debugging Duck Tee",
+    "new_ship_by": "Monday, December 28",
     "tracking_url": "https://www.ups.com/track?tracknum=1Z999AA10123456784",
     "tracking_number": "1Z999AA10123456784",
     "carrier": "UPS",
@@ -48,6 +50,7 @@ def values_for(workspace: Workspace, f: FollowUp, settings: FollowUpsSettings) -
     return {
         "buyer_first_name": f.buyer_first_name,
         "product": product_name(f),
+        "new_ship_by": _day(f.due_to_ship),
         "tracking_url": parcel.url if parcel else None,
         "tracking_number": parcel.number if parcel else None,
         "carrier": parcel.carrier if parcel else None,
@@ -55,6 +58,14 @@ def values_for(workspace: Workspace, f: FollowUp, settings: FollowUpsSettings) -
         "shop_name": workspace.defaults.etsy.shop_name,
         "signature": settings.signature,
     }
+
+
+def _day(at: datetime | None) -> str | None:
+    """As Etsy's US buyers read it: "Monday, December 28"."""
+    if at is None:
+        return None
+    local = at.astimezone()
+    return f"{local:%A, %B} {local.day}"
 
 
 def preview(workspace: Workspace, text: str) -> Filled:

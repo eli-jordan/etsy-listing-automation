@@ -11,12 +11,14 @@ from typing import Final, Literal, get_args
 from etsy_listings.core.application.follow_ups.messages import short_title
 from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.shown import ReceiptShown
+from etsy_listings.core.orders.ship_by import day_text, local_day
 from etsy_listings.core.workspace.workspace import Workspace
 
 Kind = Literal["orders", "follow_ups"]
 """Which Admin switch mutes the push: *Orders that need you* or *Follow-ups due*."""
 
 Reason = Literal[
+    "ship_by_risk",
     "question",
     "needs_photo",
     "awaiting_review",
@@ -32,8 +34,9 @@ Reason = Literal[
     "delivered",
     "review-request",
 ]
-"""A custom order's needs-you status, a follow-up's needs-you standing, a seller message the app
-couldn't place, or the follow-up message that is due."""
+"""An order that may miss its ship-by date, a custom order's needs-you status, a follow-up's
+needs-you standing, a seller message the app couldn't place, or the follow-up message that is
+due."""
 
 REASONS: Final[frozenset[Reason]] = frozenset(get_args(Reason))
 _REASON_OF: Final[dict[str, Reason]] = {reason: reason for reason in REASONS}
@@ -49,6 +52,8 @@ class Need:
     """The first item's lead title phrase, at most :data:`ITEM_LENGTH` characters."""
     reason: Reason
     kind: Kind
+    detail: str = ""
+    """Why, for a reason that has more to say than its name."""
 
 
 def kind_of(reason: Reason) -> Kind:
@@ -68,13 +73,17 @@ def _need(shown: ReceiptShown) -> Need:
         item=_item(shown),
         reason=reason,
         kind=kind_of(reason),
+        detail=_late_detail(shown) if reason == "ship_by_risk" else "",
     )
 
 
 def _reason(shown: ReceiptShown) -> Reason:
-    """In the order ``ReceiptShown.group`` decides it: an unplaced seller message first, then
-    the phase's own record."""
+    """A ship-by date at risk first, whatever else the order needs, because it can't wait; then
+    as ``ReceiptShown.group`` decides it: an unplaced seller message, then the phase's own
+    record."""
     found = shown.receipt
+    if shown.ship_by_risk is not None:
+        return "ship_by_risk"
     if found.asking is not None:
         return "asking"
     followed = shown.followed
@@ -87,6 +96,12 @@ def _reason(shown: ReceiptShown) -> Reason:
     reason = _REASON_OF.get(status)
     assert reason is not None, f"{status!r} needs the seller but has no push reason"
     return reason
+
+
+def _late_detail(shown: ReceiptShown) -> str:
+    due = shown.receipt.follow_up.due_to_ship
+    by = f" Ship by {day_text(local_day(due))}." if due is not None else ""
+    return f"{shown.ship_by_risk}.{by}"
 
 
 def _item(shown: ReceiptShown) -> str:

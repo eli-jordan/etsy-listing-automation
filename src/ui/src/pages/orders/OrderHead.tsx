@@ -6,13 +6,14 @@ import { StageChain } from "./StageChain";
 import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
-import { buyerName, monthDay } from "./orderText";
+import { buyerName, monthDay, peopleFacts } from "./orderText";
+
 import { LINK } from "./ui";
 
 export function OrderHead({ page }: { page: CustomOrderPage }) {
   const { order } = page.custom;
   const facts = [
-    buyerName(order.buyer_first_name),
+    ...peopleFacts(page.recipient, buyerName(order.buyer_first_name)),
     order.listing,
     order.variant.colour,
     order.variant.size,

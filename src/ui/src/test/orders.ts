@@ -33,8 +33,11 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     listing: "Western Pet Portrait Tee",
     ordered_at: "2026-12-01T10:00:00Z",
     buyer_first_name: "Hannah",
+    recipient: null,
     variant: "Ivory · L",
     ship_by: "2026-12-09T12:00:00Z",
+    ship_by_risk: null,
+    printify_ships_at: null,
     answers: { photo: "photo/1.jpg", name: "Biscuit" },
     status: "proof_ready",
     label: "Pick a proof",
@@ -170,9 +173,12 @@ const SHARED: readonly (keyof Shared)[] = [
   "ended",
   "entries",
   "asking",
+  "recipient",
+  "ship_by",
 ];
 
 const DUE_TITLES: Record<NonNullable<FollowUpRow["due"]>, string> = {
+  "ship-by-extended": "Tell {name} the new ship-by date",
   shipped: "Send {name} the shipped note",
   delivered: "Check in with {name}",
   "review-request": "Ask {name} for a review",
@@ -285,7 +291,9 @@ export function followUpRow(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
 
 /** A regular order's page; `overrides` names the page's fields and its follow-up's flat. */
 export function regularPage(
-  overrides: Partial<Shared> & Partial<FollowUpRow> & { next_step?: NextStep } = {},
+  // `ship_by` is the page's here: the follow-up row has a plain date of the same name.
+  overrides: Partial<Shared> &
+    Partial<Omit<FollowUpRow, "ship_by">> & { next_step?: NextStep } = {},
 ): OrderPage {
   const { next_step: nextStep, ...flat } = overrides;
   const [shared, row] = parted(flat);
@@ -298,9 +306,11 @@ export function regularPage(
     ended: false,
     entries: [],
     asking: null,
+    recipient: null,
+    ship_by: null,
     ...shared,
     custom: null,
-    follow_up: followUpRow(row),
+    follow_up: followUpRow(row as Partial<FollowUpRow>),
   };
   return { ...page, ...shown(page, nextStep ? { next_step: nextStep } : {}) };
 }
@@ -331,6 +341,8 @@ export function orderPage(
     ended: false,
     entries: [],
     asking: null,
+    recipient: null,
+    ship_by: null,
     ...shared,
     custom: {
       order: {

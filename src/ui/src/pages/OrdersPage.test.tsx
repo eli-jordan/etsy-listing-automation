@@ -685,3 +685,50 @@ describe("Orders on a phone", () => {
     expect(screen.getByText("Hannah")).toBeInTheDocument();
   });
 });
+
+describe("ship-by dates and recipients in the list", () => {
+  const LATE = orderRow({
+    receipt: 4271500001,
+    buyer_first_name: "Sarah",
+    recipient: { buyer: "Sarah Miller", name: "Dana Price", gift: true },
+    ship_by: "2026-12-21T12:00:00Z",
+    ship_by_risk: "Printify expects to ship it Sat 26 Dec",
+    printify_ships_at: "2026-12-26T12:00:00Z",
+    next: "Printify expects to ship it Sat 26 Dec",
+    next_step: { kind: "ship_by", ...nextCard({ title: "Ship-by date at risk", primary: null }) },
+  });
+
+  it("names both people, and finds the order by either", async () => {
+    serveOrders({ ...LIST, orders: [LATE, REGULAR] });
+    renderPage();
+    const row = must((await screen.findByText("Dana Price", { exact: false })).closest("tr"));
+    expect(row).toHaveTextContent("Etsy buyer Sarah Miller");
+    expect(row).toHaveTextContent("Recipient Dana Price Gift");
+
+    for (const name of ["dana", "miller"]) {
+      await userEvent.clear(screen.getByRole("searchbox"));
+      await userEvent.type(screen.getByRole("searchbox"), name);
+      expect(screen.getByText(/Dana Price/)).toBeInTheDocument();
+      expect(screen.queryByText(/Meagan/)).toBeNull();
+    }
+  });
+
+  it("marks a date at risk beside Printify's, and opens the order to extend it", async () => {
+    serveOrders({ ...LIST, orders: [LATE] });
+    renderPage();
+    expect(
+      await screen.findByRole("img", { name: "At risk: Printify expects to ship it Sat 26 Dec" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Printify 26 Dec")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Extend ship-by date" }));
+    expect(await screen.findByText("order page")).toBeInTheDocument();
+  });
+
+  it("names both people on a phone's card", async () => {
+    onPhone();
+    serveOrders({ ...LIST, orders: [LATE] });
+    renderPage();
+    expect(await screen.findByText("Etsy buyer")).toBeInTheDocument();
+    expect(screen.getByText("Recipient")).toBeInTheDocument();
+  });
+});

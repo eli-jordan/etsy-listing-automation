@@ -11,6 +11,9 @@ import { NextCard } from "./orders/NextCard";
 import { OrderHead, OrderHeadRow, OrderStages } from "./orders/OrderHead";
 import { ItemStage, OrderFacts } from "./orders/RegularOrder";
 import { OrderGlass } from "./orders/OrderGlass";
+
+import { peopleFacts } from "./orders/orderText";
+import { ShipByCard } from "./orders/ShipBy";
 import { Timeline } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
 import type { Tool } from "./orders/tools";
@@ -39,9 +42,11 @@ function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => 
 /** The head and stepper, with the receipt's status as the server shows it. */
 function OrderTop({ page }: { page: OrderPage }) {
   const row = page.follow_up;
-  const facts = [who(page), row.product, row.items[0]?.variant].filter((fact): fact is string =>
-    Boolean(fact),
-  );
+  const facts = [
+    ...peopleFacts(page.recipient, who(page)),
+    row.product,
+    row.items[0]?.variant,
+  ].filter((fact): fact is string => Boolean(fact));
   return (
     <>
       {isCustomOrder(page) ? (
@@ -79,13 +84,12 @@ function OrderView({ receipt }: { receipt: number }) {
     ) : (
       <FollowUpNext page={page} />
     );
-  const next = page.asking ? (
+  const next = (
     <>
-      <AskingCard asking={page.asking} receipt={receipt} />
-      {card}
+      {page.asking && <AskingCard asking={page.asking} receipt={receipt} />}
+      <ShipByCard page={page} />
+      {page.next_step.kind !== "ship_by" && card}
     </>
-  ) : (
-    card
   );
   const timeline = (
     <Timeline

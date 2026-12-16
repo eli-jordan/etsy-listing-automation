@@ -71,6 +71,16 @@ export function supplyPrintFile(receipt: number, file: File): OrderAnswer {
   });
 }
 
+/** **I changed it on Etsy**: the ship-by date the seller moved to without the extension. */
+export function recordShipBy(receipt: number, to: string): OrderAnswer {
+  return client.POST("/api/orders/{receipt}/ship-by", { ...orderPath(receipt), body: { to } });
+}
+
+/** No more late warnings about the order's present ship-by date. */
+export function dismissShipBy(receipt: number): OrderAnswer {
+  return client.POST("/api/orders/{receipt}/ship-by/dismiss", orderPath(receipt));
+}
+
 export function orderEventsUrl(receipt: number): string {
   return `/api/orders/${encodeURIComponent(String(receipt))}/events`;
 }

@@ -8,12 +8,15 @@ type ConversationHandoff = { receipt: number; kind: MessageKind };
 export type Route =
   | { page: "conversation"; conversationId: string; mode: Mode; handoff?: ConversationHandoff }
   | { page: "inbox"; mode: Mode }
-  | { page: "order"; receipt: number; handoff?: MessageKind; mode: Mode }
+  | { page: "order"; receipt: number; handoff?: MessageKind; shipBy?: number; mode: Mode }
   | { page: "other"; mode: Mode };
 
 /** The hashes the service worker's hourly tab carries, so the content script knows its job. */
 export const REFRESH_HASH = "#studio-assist-refresh";
 export const RESTORE_HASH = "#studio-assist-restore";
+
+/** The app's hand-off of a new ship-by date, in the epoch seconds Etsy's dialog uses. */
+const SHIP_BY_PARAM = "studio-assist-ship-by";
 
 function handoffKind(params: URLSearchParams): MessageKind | undefined {
   const kind = params.get("studio-assist") as MessageKind | null;
@@ -42,7 +45,8 @@ export function route(url: URL): Route {
   if (url.pathname.startsWith("/your/orders/sold") && receipt > 0) {
     const kind = handoffKind(params);
     const handoff = kind ? { handoff: kind } : {};
-    return { page: "order", receipt, ...handoff, mode };
+    const to = Number(params.get(SHIP_BY_PARAM));
+    return { page: "order", receipt, ...handoff, ...(to > 0 && { shipBy: to }), mode };
   }
   return { page: "other", mode };
 }
@@ -329,7 +333,7 @@ const attachThroughInput: Attach = (input, file) => {
 };
 
 /** Etsy's reply box is Preact: the native setter and an `input` event reach its state. */
-function fill(box: HTMLTextAreaElement, value: string) {
+export function fill(box: HTMLTextAreaElement, value: string) {
   Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, value);
   box.dispatchEvent(new Event("input", { bubbles: true }));
   box.focus();
@@ -419,7 +423,7 @@ const isUnread = (row: Element | null) =>
   );
 
 /** Etsy ignores a bare element.click() on its bulk actions; a real click's events work. */
-function press(el: HTMLElement) {
+export function press(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
   const point = { ...init, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };

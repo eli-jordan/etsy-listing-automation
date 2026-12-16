@@ -26,6 +26,7 @@ import { ask } from "../messages";
 import css from "../panel.css?inline";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, isSimulatorPage, simulatorApp } from "../simulator";
 import { Assist } from "./Assist";
+import { ShipByNotice } from "./ShipByNotice";
 
 const HOST_ID = "studio-assist";
 const CHIP_ID = "studio-assist-chip";
@@ -66,17 +67,45 @@ async function mount(receipt: number) {
   root.render(<Assist receipt={receipt} chipRoot={chipRoot} />);
 }
 
+/** The order whose ship-by dialog is being filled: Etsy rewrites the page's address while it
+ * opens the order, and that must not start it again. */
+let extending: number | null = null;
+
+/** Drops the hand-off from the address, so a reload doesn't fill the dialog again. */
+function clearHash() {
+  history.replaceState(history.state, "", location.pathname + location.search);
+}
+
+function onOrder(receipt: number): boolean {
+  const r = route(new URL(location.href));
+  return Boolean(chrome.runtime?.id) && r.page === "order" && r.receipt === receipt;
+}
+
+function extendShipBy(receipt: number, to: number) {
+  extending = receipt;
+  let container: HTMLElement;
+  [host, container] = shadowHost(HOST_ID);
+  place();
+  root = createRoot(container);
+  root.render(
+    <ShipByNotice receipt={receipt} to={to} stillHere={() => onOrder(receipt)} onFilled={clearHash} />,
+  );
+}
+
 function unmount() {
   root?.unmount();
   root = null;
   host = null;
   chipHost = null;
+  extending = null;
   // Also what the build before a reload left behind.
   for (const id of [HOST_ID, CHIP_ID]) document.getElementById(id)?.remove();
 }
 
 async function show(r: Route) {
-  if (r.page === "order" && r.handoff) {
+  if (r.page === "order" && r.shipBy) {
+    extendShipBy(r.receipt, r.shipBy);
+  } else if (r.page === "order" && r.handoff) {
     await ask({ type: "handoff", receipt: r.receipt, kind: r.handoff });
   } else if (r.page === "conversation") {
     const href = location.href;
@@ -114,6 +143,7 @@ function follow() {
   if ((host && !host.isConnected) || (chipHost && !chipHost.isConnected)) place(); // Etsy re-rendered the box
   if (location.href === shownFor) return;
   shownFor = location.href;
+  if (extending !== null && onOrder(extending)) return;
   unmount();
   void show(route(new URL(location.href)));
 }

@@ -69,6 +69,7 @@ _PLACES: Final[dict[Standing, tuple[Group, Tone]]] = {
 }
 
 SEND_LABELS: Final[dict[FollowUpKind, str]] = {
+    "ship-by-extended": "Send new ship-by date",
     "shipped": "Send shipped note",
     "delivered": "Send check-in",
     "review-request": "Ask for a review",
@@ -322,7 +323,7 @@ def _before_shipping(f: FollowUp) -> _Shown:
             "Approve this order to start production.",
             NextAction(label=label, does="printify", url=f.printify_approval_url),
         )
-    ship_by = f" by {_day(f.ship_by)}" if f.ship_by else ""
+    ship_by = f" by {_day(f.due_to_ship)}" if f.due_to_ship else ""
     return _Shown("waiting_to_ship", "Waiting to ship", f"Printify ships it{ship_by}")
 
 

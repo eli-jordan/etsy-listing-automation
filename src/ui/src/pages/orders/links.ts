@@ -13,6 +13,12 @@ export function etsyOrderUrl(receipt: number, message?: MessageKind | null): str
   return message ? `${url}#studio-assist=${message}` : url;
 }
 
+/** The receipt on Etsy with the new ship-by date in the fragment, in the epoch seconds Etsy's
+ * own dialog uses, for the extension to fill in. */
+export function etsyShipByUrl(receipt: number, to: string): string {
+  return `${etsyOrderUrl(receipt)}#studio-assist-ship-by=${Date.parse(to) / 1000}`;
+}
+
 export function etsyConversationUrl(conversation: number): string {
   return `${currentEtsyUrl()}/messages/${conversation}`;
 }

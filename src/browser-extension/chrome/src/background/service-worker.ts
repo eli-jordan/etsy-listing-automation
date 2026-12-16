@@ -212,6 +212,22 @@ const handlers: Handlers = {
     void update(sender); // a reload the insert held back
     return OK;
   },
+  async shipByNote({ receipt, to }, sender) {
+    try {
+      await update(sender);
+      return { ok: true, note: (await (await app(sender)).shipByNote(receipt, to)).note };
+    } catch (error) {
+      return { ok: false, error: describe(error) };
+    }
+  },
+  async shipByMoved({ receipt, to }, sender) {
+    try {
+      await (await app(sender)).shipByMoved(receipt, to);
+      return OK;
+    } catch (error) {
+      return { ok: false, error: describe(error) };
+    }
+  },
   undone: async ({ receipt }, sender) => done((await flow(sender)).undone(receipt)),
   status,
   checkNow: (_request, sender) => hourly(simulatorApp(sender.tab?.url)),

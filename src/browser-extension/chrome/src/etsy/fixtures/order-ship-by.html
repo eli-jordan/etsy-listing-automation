@@ -1,0 +1,51 @@
+<main id="content">
+  <section aria-label="Orders">
+    <div class="order-row">
+      <a href="/your/orders/sold?order_id=4271093399">#4271093399</a>
+      <button type="button" aria-label="Order actions" data-order="other"></button>
+      <div role="menu"><div aria-hidden="true">
+        <button type="button" role="menuitem" data-clg-id="WtMenuItem" data-order="other">Update ship by date</button>
+      </div></div>
+    </div>
+    <div class="order-row">
+      <a href="/your/orders/sold?order_id=4271093384">#4271093384</a>
+      <button type="button" aria-label="Order actions" data-order="row"></button>
+      <div role="menu"><div aria-hidden="true">
+        <button type="button" role="menuitem" data-clg-id="WtMenuItem" data-order="row">Update ship by date</button>
+      </div></div>
+    </div>
+  </section>
+  <aside class="order-drawer">
+    <h2>Order from Hannah</h2>
+    <a href="/your/orders/sold?order_id=4271093384">#4271093384</a>
+    <button type="button" aria-label="Order actions" data-order="drawer"></button>
+    <div role="menu" id="drawer-menu"></div>
+  </aside>
+</main>
+<div id="wt-portals"></div>
+<template id="drawer-items">
+  <div aria-hidden="false">
+    <button type="button" role="menuitem" data-clg-id="WtMenuItem">Print</button>
+    <button type="button" role="menuitem" data-clg-id="WtMenuItem" data-order="drawer">Update ship by date</button>
+    <button type="button" role="menuitem" data-clg-id="WtMenuItem">Cancel order</button>
+  </div>
+</template>
+<template id="dialog">
+  <div role="dialog" aria-modal="true" aria-labelledby="update-ship-by-date-overlay__header-title">
+    <button type="button" aria-label="Close"></button>
+    <h2 id="update-ship-by-date-overlay__header-title">Update ship by date</h2>
+    <form class="wt-form">
+      <label for="shipByDate">New ship by date Required</label>
+      <select id="shipByDate" name="shipByDate">
+        <option value="1797461940">-5 days - Wed, Dec 16</option>
+        <option value="1797893940">Original ship by date - Mon, Dec 21</option>
+        <option value="1798498740">+7 days - Mon, Dec 28</option>
+        <option value="1799708340">+21 days - Mon, Jan 11</option>
+      </select>
+      <label for="noteMessage">Note to buyer Required</label>
+      <textarea id="noteMessage" name="noteMessage" class="wt-textarea">Etsy's own note.</textarea>
+      <button type="button">Cancel</button>
+      <button type="submit">Update and message buyer</button>
+    </form>
+  </div>
+</template>

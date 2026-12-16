@@ -1,4 +1,4 @@
-import type { CustomOrderPage } from "../../api/orders";
+import type { CustomOrderPage, OrderPage } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
 type Order = CustomOrderPage["custom"]["order"];
@@ -81,4 +81,15 @@ export function buyerPhoto(order: Order): string | null {
 export function removedNote(order: Order): string | null {
   if (!order.buyer_data_deleted_at) return null;
   return `Removed 90 days after ${order.status === "cancelled" ? "cancellation" : "delivery"}`;
+}
+
+/** Who an order goes to when that isn't the buyer, as the list and the page both carry it. */
+export type Recipient = OrderPage["recipient"];
+
+export const UNKNOWN = "name not known yet";
+
+/** The people in an order's head: the buyer alone, or both by what they are to the order. */
+export function peopleFacts(recipient: Recipient, buyer: string): string[] {
+  if (!recipient) return [buyer];
+  return [`Etsy buyer ${recipient.buyer ?? UNKNOWN}`, `Recipient ${recipient.name}`];
 }

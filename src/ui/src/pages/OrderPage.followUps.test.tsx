@@ -652,7 +652,7 @@ describe("a custom order", () => {
         "2026-12-05T09:00:00Z",
       ),
     ];
-    const shipped = (row: Partial<FollowUpRow> = {}, more: typeof entries = []) =>
+    const shipped = (row: Overrides = {}, more: typeof entries = []) =>
       orderPage(
         { receipt: RECEIPT, status: "shipped" },
         {

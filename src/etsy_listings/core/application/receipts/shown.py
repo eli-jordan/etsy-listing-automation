@@ -23,6 +23,7 @@ from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, open_reply, progress
 from etsy_listings.core.follow_ups.replies import Reply, replies
+from etsy_listings.core.orders import ship_by
 from etsy_listings.core.orders.presentation import (
     Group,
     NextAction,
@@ -41,7 +42,7 @@ _DELIVERED: Final = 2
 """Where a custom order's stages hand over to the follow-up's: Ordered and Shipped are its own."""
 
 NextKind = Literal[
-    "printify_approval", "custom", "due_message", "reply", "review_request", "standing"
+    "ship_by", "printify_approval", "custom", "due_message", "reply", "review_request", "standing"
 ]
 """Which step a receipt's Next is, so a page or a list knows which buttons go with it."""
 
@@ -54,6 +55,9 @@ class NextStep(NextCard):
 
 
 _SEND_ON_ETSY: Final = NextAction(label="Send on Etsy", does="etsy")
+
+
+LATE: Final = "Ship-by date at risk"
 
 
 @dataclass(frozen=True)
@@ -105,15 +109,32 @@ class ReceiptShown:
         custom = self._custom_now
         return custom.next if custom else None
 
+    @cached_property
+    def ship_by_risk(self) -> str | None:
+        """Why the order may miss its ship-by date, whatever else it needs."""
+        return ship_by.risk(self.receipt.follow_up, self._context.now)
+
+    @property
+    def late_leads(self) -> bool:
+        """The late warning is the order's Next only when nothing else needs the seller: what
+        does, such as approving it in Printify, may be what gets it shipped in time."""
+        return self.ship_by_risk is not None and self._own_group != "needs_you"
+
     @property
     def group(self) -> Group:
-        if self.receipt.asking:
+        if self.receipt.asking or self.ship_by_risk is not None:
             return "needs_you"
+        return self._own_group
+
+    @property
+    def _own_group(self) -> Group:
         custom = self._custom_now
         return custom.group if custom else self.follow_up.progress.group
 
     @property
     def tone(self) -> Tone:
+        if self.late_leads:
+            return "warn"
         custom = self._custom_now
         return custom.tone if custom else self.follow_up.progress.tone
 
@@ -121,12 +142,16 @@ class ReceiptShown:
     def label(self) -> str:
         if self.receipt.asking:
             return ASKING
+        if self.late_leads:
+            return LATE
         custom = self._custom_now
         return custom.label if custom else self.follow_up.progress.label
 
     @property
     def next(self) -> str:
         """The Next card's title, or the follow-up's Next sentence."""
+        if self.late_leads and self.ship_by_risk is not None:
+            return self.ship_by_risk
         custom = self._custom_now
         return custom.next.title if custom else self.follow_up.progress.next
 
@@ -137,9 +162,9 @@ class ReceiptShown:
 
     @cached_property
     def next_step(self) -> NextStep:
-        """The first that applies of: approving the order in Printify, the custom part's Next
-        card, the message due, a reply to read, a review request to prepare, and where the
-        follow-ups stand."""
+        """The first that applies of: a ship-by date at risk while nothing else needs the
+        seller, approving the order in Printify, the custom part's Next card, the message due, a
+        reply to read, a review request to prepare, and where the follow-ups stand."""
         for step in _NEXT_STEPS:
             found = step(self)
             if found is not None:
@@ -233,6 +258,12 @@ def _from_card(kind: NextKind, card: NextCard) -> NextStep:
     return NextStep(kind=kind, **card.model_dump())
 
 
+def _ship_by(shown: ReceiptShown) -> NextStep | None:
+    if not shown.late_leads or shown.ship_by_risk is None:
+        return None
+    return NextStep(kind="ship_by", title=LATE, body=f"{shown.ship_by_risk}.")
+
+
 def _printify_approval(shown: ReceiptShown) -> NextStep | None:
     card = shown.card
     if card is not None and card.primary is not None and card.primary.does == "printify":
@@ -254,6 +285,7 @@ def _custom(shown: ReceiptShown) -> NextStep | None:
 
 
 _DUE_TITLES: Final[dict[FollowUpKind, str]] = {
+    "ship-by-extended": "Tell {name} the new ship-by date",
     "shipped": "Send {name} the shipped note",
     "delivered": "Check in with {name}",
     "review-request": "Ask {name} for a review",
@@ -289,6 +321,7 @@ def _standing(shown: ReceiptShown) -> NextStep:
 
 
 _NEXT_STEPS: Final[tuple[Callable[[ReceiptShown], NextStep | None], ...]] = (
+    _ship_by,
     _printify_approval,
     _custom,
     _due_message,

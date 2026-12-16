@@ -2,6 +2,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
@@ -16,6 +17,7 @@ import { NextCell, OrderKind } from "./orders/NextCell";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { CompactStageChain, StageChain } from "./orders/StageChain";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
+import { TwoNames } from "./orders/people";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
 import { DONE, NAV_COUNT } from "./orders/ui";
@@ -34,11 +36,16 @@ const GROUPS = [
 /** Done shows the latest few until the seller asks for the rest, or searches. */
 const DONE_SHOWN = 8;
 
+const names = (row: OrderRow) =>
+  [row.buyer_first_name, row.recipient?.buyer, row.recipient?.name].filter((name): name is string =>
+    Boolean(name),
+  );
+
 function matches(row: OrderRow, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (needle === "") return true;
   const answers = Object.values(row.answers ?? {}).filter((answer) => !isPhotoAnswer(answer));
-  return [String(row.receipt), row.buyer_first_name ?? "", row.listing, ...answers].some((text) =>
+  return [String(row.receipt), ...names(row), row.listing, ...answers].some((text) =>
     text.toLowerCase().includes(needle),
   );
 }
@@ -68,6 +75,34 @@ function Thumb({ row, size }: { row: OrderRow; size: string }) {
   return <span className={`${PHOTO} ${size}`} aria-hidden="true" />;
 }
 
+/** Etsy's date over Printify's estimate; a date at risk stands out, with why on hover. */
+function ShipByCell({ row }: { row: OrderRow }) {
+  if (!row.ship_by) return null;
+  return (
+    <>
+      <span
+        className={row.ship_by_risk ? "font-semibold text-warning-ink" : ""}
+        title={row.ship_by_risk ?? undefined}
+      >
+        {monthDay(row.ship_by)}
+        {row.ship_by_risk && (
+          <WarningIcon
+            className="ml-[4px] align-[-2px]"
+            weight="fill"
+            role="img"
+            aria-label={`At risk: ${row.ship_by_risk}`}
+          />
+        )}
+      </span>
+      {row.printify_ships_at && (
+        <span className="block text-sm text-ink-soft">
+          Printify {monthDay(row.printify_ships_at)}
+        </span>
+      )}
+    </>
+  );
+}
+
 const CELL = "[overflow-wrap:anywhere]";
 const HEAD = "whitespace-nowrap";
 
@@ -80,7 +115,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
         <col style={{ width: "25%" }} />
         <col style={{ width: "30%" }} />
         <col />
-        <col style={{ width: "72px" }} />
+        <col style={{ width: "104px" }} />
       </colgroup>
       <thead>
         <tr>
@@ -111,7 +146,14 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                   <OrderKind custom={row.custom} />
                   <br />
                   <span className="text-ink-soft text-sm">
-                    {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
+                    {row.recipient ? (
+                      <TwoNames
+                        recipient={row.recipient}
+                        after={` · ${since(row.ordered_at, now)}`}
+                      />
+                    ) : (
+                      `${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`
+                    )}
                   </span>
                   <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
                     {[row.listing, row.variant].filter(Boolean).join(" · ")}
@@ -129,7 +171,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
               <NextCell row={row} />
             </td>
             <td className={`whitespace-nowrap [font-variant-numeric:tabular-nums] ${CELL}`}>
-              {row.ship_by ? monthDay(row.ship_by) : ""}
+              <ShipByCell row={row} />
             </td>
           </tr>
         ))}
@@ -189,11 +231,18 @@ function OrderCard({ row, acts }: { row: OrderRow; acts: Omit<ListActs, "open"> 
         <span className="flex items-baseline justify-between gap-[8px]">
           <strong>{who}</strong>
           {row.ship_by && (
-            <span className="flex-none text-sm font-semibold text-ink-muted [font-variant-numeric:tabular-nums]">
+            <span
+              className={`flex-none text-sm font-semibold [font-variant-numeric:tabular-nums] ${row.ship_by_risk ? "text-warning-ink" : "text-ink-muted"}`}
+            >
               Ship by {monthDay(row.ship_by)}
             </span>
           )}
         </span>
+        {row.recipient && (
+          <span className="text-md text-ink-soft">
+            <TwoNames recipient={row.recipient} />
+          </span>
+        )}
         <span className="text-md text-ink-soft">
           {[row.listing, row.variant].filter(Boolean).join(" · ")}
         </span>

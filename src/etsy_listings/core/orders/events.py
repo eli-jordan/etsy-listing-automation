@@ -160,7 +160,9 @@ class AppNote(EventBody):
     """What the step made, such as the print file, to look at."""
 
 
-Fact = Literal["ordered", "shipped", "delivered", "review_chosen", "review", "cancelled"]
+Fact = Literal[
+    "ordered", "ship_by_moved", "shipped", "delivered", "review_chosen", "review", "cancelled"
+]
 
 
 class FollowUpFact(EventBody):
