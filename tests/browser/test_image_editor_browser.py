@@ -1190,3 +1190,39 @@ def test_the_strips_scrollbar_stands_beside_its_pictures(
     assert size["scrolls"]
     assert size["bar"] > 0
     assert size["room"] == size["content"] == 76
+
+
+@pytest.mark.parametrize(("held", "lands"), [(None, 240), ("Control", 235)])
+def test_a_drag_snaps_unless_control_is_held(
+    page, workspace_root: Path, held: str | None, lands: int
+) -> None:
+    write_layers(workspace_root, [{**TEXT, "x": 200}])
+    open_images(page)
+    dialog = _edit_from_tile(page)
+
+    if held:
+        page.keyboard.down(held)
+    _drag(page, _screen(dialog, 200, 150), _screen(dialog, 235, 150))
+
+    eventually(page, lambda: _by_id(workspace_root, "el_text")["x"] != 200, "the move")
+    assert _by_id(workspace_root, "el_text")["x"] == pytest.approx(lands, abs=1)
+
+
+def test_arrows_nudge_a_copy_and_a_first_paste_on_another_image_lands_on_the_same_spot(
+    page, workspace_root: Path
+) -> None:
+    open_images(page)
+    dialog = _edit_from_tile(page)
+    page.mouse.click(*_screen(dialog, 240, 400))
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Shift+ArrowDown")
+    nudged = {**COPY, "x": 241, "y": 410}
+    eventually(page, lambda: _by_id(workspace_root, "inst_1") == nudged, "the nudge")
+
+    page.keyboard.press("Control+c")
+    _switch(page, dialog, "flat-lay-01 · moss")
+    page.keyboard.press("Control+v")
+
+    eventually(page, lambda: saved_layers(workspace_root, "flat-lay-01-moss"), "the paste")
+    (pasted,) = saved_layers(workspace_root, "flat-lay-01-moss")
+    assert {**pasted, "id": "inst_1"} == nudged
