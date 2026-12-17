@@ -16,7 +16,7 @@ import { NextCell, OrderKind } from "./orders/NextCell";
 import { type OpenOrderMenu, OrderMenu } from "./orders/OrderMenu";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { CompactStageChain, StageChain } from "./orders/StageChain";
-import { buyerName, isPhotoAnswer, since } from "./orders/orderText";
+import { buyerName, isPhotoAnswer, nextLine, since } from "./orders/orderText";
 import { TwoNames } from "./orders/people";
 import { ItemPicture } from "./orders/RegularOrder";
 import { ShipDates } from "./orders/ShipDates";
@@ -195,6 +195,7 @@ function OrderCard({
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
   const who = buyerName(row.buyer_first_name) || `#${row.receipt}`;
+  const next = nextLine(row);
   return (
     <ListCard
       title={<CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />}
@@ -214,14 +215,14 @@ function OrderCard({
         <span className="text-md text-ink-soft">
           {[row.listing, row.variant].filter(Boolean).join(" · ")}
         </span>
-        {row.next && (
+        {next && (
           <span
             className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
           >
-            {row.next}
+            {next}
           </span>
         )}
-        {row.ship_by && (
+        {(row.ship_by || row.shipped_at) && (
           <span className="mt-[6px]">
             <ShipDates row={row} across />
           </span>

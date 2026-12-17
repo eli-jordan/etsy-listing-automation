@@ -11438,6 +11438,18 @@
             ],
             "title": "Ship By Risk"
           },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/Stage"
@@ -11517,6 +11529,7 @@
           "people",
           "variant",
           "ship_by",
+          "shipped_at",
           "ship_by_risk",
           "printify_ships_at",
           "printify_url",

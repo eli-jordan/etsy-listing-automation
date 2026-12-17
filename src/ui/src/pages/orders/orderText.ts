@@ -1,4 +1,4 @@
-import type { CustomOrderPage, OrderPage } from "../../api/orders";
+import type { CustomOrderPage, OrderPage, OrderRow } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
 type Order = CustomOrderPage["custom"]["order"];
@@ -58,6 +58,14 @@ export function since(iso: string, now: number): string {
 
 export function buyerName(first: string | null | undefined): string {
   return first ?? "The buyer";
+}
+
+/** What's next on a row of the list, less the day it shipped, which the Ship by column shows:
+ * "Shipped 2 Dec with UPS" is "With UPS" there. */
+export function nextLine({ next, shipped_at: at }: OrderRow): string {
+  const said = at ? `Shipped ${monthDay(at)}` : null;
+  if (said === null || !next.startsWith(said)) return next;
+  return next.slice(said.length).trim().replace(/^w/, "W");
 }
 
 /** A photo answer is stored as its path in the order folder. */

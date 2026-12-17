@@ -8783,6 +8783,8 @@ export interface components {
       ship_by: string | null;
       /** Ship By Risk */
       ship_by_risk: string | null;
+      /** Shipped At */
+      shipped_at: string | null;
       /** Stages */
       stages: components["schemas"]["Stage"][];
       /** Status */

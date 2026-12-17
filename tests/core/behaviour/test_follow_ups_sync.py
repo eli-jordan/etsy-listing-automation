@@ -562,6 +562,24 @@ def test_a_date_moved_on_etsy_is_found_near_the_ship_by_date(
     assert (found.ship_by_change.original, found.ship_by_change.to) == (first, later)
 
 
+def test_shipping_keeps_the_ship_by_date_etsy_replaces(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    due, shipped = NOW + timedelta(days=3), NOW + timedelta(days=1)
+    receipts.seed_receipt(ETSY_SHOP, _receipt(transactions=_due(due)))
+    _sync(workspace, receipts, sources, now=NOW)
+    receipts.seed_receipt(
+        ETSY_SHOP,
+        _receipt(transactions=_due(shipped), is_shipped=True, updated_timestamp=_epoch(shipped)),
+    )
+
+    for hours in (1, 2):
+        _sync(workspace, receipts, sources, now=shipped + timedelta(hours=hours))
+
+    found = FollowUps(workspace).require(RECEIPT)
+    assert (found.shipped_at, found.ship_by, found.ship_by_change) == (shipped, due, None)
+
+
 def test_the_last_unshipped_item_says_when_printify_ships_the_order(
     workspace: Workspace,
     receipts: FakeEtsyReceiptClient,

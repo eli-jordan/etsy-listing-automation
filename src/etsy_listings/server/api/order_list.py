@@ -24,7 +24,7 @@ from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import CustomPart, ReceiptFields, Status
 from etsy_listings.core.orders.presentation import Group, Tone
-from etsy_listings.core.orders.ship_by import waits_to_ship
+from etsy_listings.core.orders.ship_by import ship_by_shown, waits_to_ship
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -69,7 +69,9 @@ class OrderRow(BaseModel):
     variant: str | None
     """Colour and size: "Ivory · L"."""
     ship_by: datetime | None
-    """Etsy's date, for an order still waiting to ship."""
+    """The date Etsy gave to ship by; None when it isn't known for an order that shipped, and
+    for one cancelled before it did."""
+    shipped_at: datetime | None
     ship_by_risk: str | None
     """Why the order may miss its ship-by date, once that is near."""
     printify_ships_at: datetime | None
@@ -184,7 +186,8 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         printify_ships_at=_expected(shared),
         printify_url=printify_page(shared, custom=True),
         variant=f"{order.variant.colour} · {order.variant.size}",
-        ship_by=shared.due_to_ship if waits_to_ship(shared) else None,
+        ship_by=ship_by_shown(shared),
+        shipped_at=shared.shipped_at,
         answers=order.answers,
         status=order.status,
         photo=_row_photo(workspace, order),
@@ -208,7 +211,8 @@ def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
         printify_ships_at=_expected(f),
         printify_url=printify_page(f, custom=False),
         variant=first.variant if first else None,
-        ship_by=f.due_to_ship if waits_to_ship(f) else None,
+        ship_by=ship_by_shown(f),
+        shipped_at=f.shipped_at,
         status=None,
         photo=None,
         design=first.listing if first else None,

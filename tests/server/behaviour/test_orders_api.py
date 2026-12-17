@@ -189,7 +189,7 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
     return stopped
 
 
-def test_a_shipped_custom_order_has_no_ship_by_date_in_the_list(
+def test_a_shipped_custom_order_keeps_its_ship_by_date_in_the_list(
     store: OrderStore, client: TestClient
 ) -> None:
     _order(store, "awaiting_review")
@@ -199,7 +199,8 @@ def test_a_shipped_custom_order_has_no_ship_by_date_in_the_list(
 
     [row] = client.get("/api/orders").json()["orders"]
 
-    assert row["ship_by"] is None
+    assert datetime.fromisoformat(row["ship_by"]) == NOW + timedelta(days=5)
+    assert datetime.fromisoformat(row["shipped_at"]) == NOW
 
 
 def test_the_list_and_page_link_a_custom_order_to_printify_once_it_is_made_there(

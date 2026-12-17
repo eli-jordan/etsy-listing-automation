@@ -57,6 +57,15 @@ def waits_to_ship(f: ReceiptFields) -> bool:
     return f.shipped_at is None and f.cancelled_at is None
 
 
+def ship_by_shown(f: ReceiptFields) -> datetime | None:
+    """The ship-by date an order is, or was, to ship by. ``None`` for one cancelled before it
+    shipped, and where the date isn't known: Etsy answers a shipped order's with the moment it
+    shipped, which older records took for the date."""
+    if f.shipped_at is None:
+        return None if f.cancelled_at is not None else f.due_to_ship
+    return None if f.ship_by == f.shipped_at else f.due_to_ship
+
+
 def _late(printify: PrintifyShip, due: datetime) -> str | None:
     status, ships_at = printify.status, printify.ships_at
     if status == _SHIPPED:

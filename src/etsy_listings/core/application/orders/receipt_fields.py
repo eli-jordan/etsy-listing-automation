@@ -69,14 +69,17 @@ def _who(f: FollowUp, receipt: Receipt) -> dict[str, object]:
 
 
 def _ship_by(f: FollowUp, receipt: Receipt, now: datetime) -> dict[str, object]:
-    """Etsy's date, and the change to it when the seller moved it on Etsy themselves."""
+    """Etsy's date, and the change to it when the seller moved it on Etsy themselves. Not read
+    from a shipped order, whose date Etsy replaces with the moment it shipped."""
+    if receipt.is_shipped or not waits_to_ship(f):
+        return {}
     stamps = [s for t in receipt.transactions if (s := t.expected_ship_date)]
     ship_by = _epoch(min(stamps, default=None))
     if ship_by is None:
         return {}
     update: dict[str, object] = {"ship_by": ship_by}
     later = f.ship_by is not None and ship_by - f.ship_by > _MOVED
-    if later and f.ship_by_change is None and waits_to_ship(f):
+    if later and f.ship_by_change is None:
         update["ship_by_change"] = moved(f, ship_by, now)
     return update
 

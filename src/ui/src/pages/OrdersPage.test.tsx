@@ -883,6 +883,44 @@ describe("ship-by dates and recipients in the list", () => {
     expect(await screen.findByTitle(/^Etsy's ship-by date/)).toHaveTextContent(words);
   });
 
+  it.each([
+    ["2026-12-20T12:00:00Z", "1 day early"],
+    ["2026-12-21T12:00:00Z", "On time"],
+    ["2026-12-23T12:00:00Z", "2 days late"],
+  ])("shows an order shipped %s as %s", async (shipped_at, words) => {
+    serveOrders({
+      ...LIST,
+      orders: [{ ...LATE, shipped_at, ship_by_risk: null, printify_ships_at: null }],
+    });
+    renderPage();
+    expect(await screen.findByTitle(/^Shipped: /)).toHaveTextContent(
+      `Shipped ${Number(shipped_at.slice(8, 10))} Dec`,
+    );
+    expect(screen.getByTitle("Etsy's ship-by date: Mon 21 Dec")).toHaveTextContent(words);
+    expect(screen.queryByRole("link", { name: words })).toBeNull();
+  });
+
+  it("says who carries a shipped order without repeating the day", async () => {
+    const shipped_at = "2026-12-20T12:00:00Z";
+    onPhone();
+    serveOrders({
+      ...LIST,
+      orders: [{ ...LATE, shipped_at, ship_by_risk: null, next: "Shipped 20 Dec with UPS" }],
+    });
+    renderPage();
+    expect(await screen.findByText("With UPS")).toBeInTheDocument();
+    expect(screen.queryByText(/^Shipped 20 Dec with/)).toBeNull();
+  });
+
+  it("shows only when an order shipped if its ship-by date isn't known", async () => {
+    const shipped = { shipped_at: "2026-12-20T12:00:00Z", ship_by: null, ship_by_risk: null };
+    onPhone();
+    serveOrders({ ...LIST, orders: [{ ...LATE, ...shipped }] });
+    renderPage();
+    expect(await screen.findByTitle("Shipped: Sun 20 Dec")).toBeInTheDocument();
+    expect(screen.queryByText(/early|late$|On time/)).toBeNull();
+  });
+
   it("says when Printify gives no date", async () => {
     serveOrders({
       ...LIST,
