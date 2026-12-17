@@ -5,6 +5,7 @@ import json
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import partial
@@ -310,6 +311,9 @@ _LOCK_IDS: BoundedCache[tuple[str, FileStamp], tuple[int | None, str | None]] = 
 _ROW_CACHE: BoundedCache[tuple[str, str], _CachedRow] = BoundedCache(512)
 _LAST_NAMES: BoundedCache[str, frozenset[str]] = BoundedCache(64)
 _FACTS_KEYS: WeakKeyDictionary[WorkspaceFacts, str] = WeakKeyDictionary()
+_LEAD_COLLECTOR: ContextVar[dict[str, LeadPicture | None] | None] = ContextVar(
+    "_LEAD_COLLECTOR", default=None
+)
 
 
 def _opt_file_version(path: Path) -> FileStamp:
@@ -717,6 +721,25 @@ def _try_persisted_row(
     )
 
 
+def _compute_row_and_lead(
+    workspace: Workspace, name: str, etsy_state: str | None, batch: _ListBatch
+) -> tuple[ListingRow, LeadPicture | None]:
+    collected: dict[str, LeadPicture | None] = {}
+    token = _LEAD_COLLECTOR.set(collected)
+    try:
+        row = listing_row(
+            workspace, name, etsy_state=etsy_state, facts=batch.facts, timer=batch.timer
+        )
+    finally:
+        _LEAD_COLLECTOR.reset(token)
+    lead = (
+        collected[name]
+        if name in collected
+        else _lead_picture_for_listing(workspace, batch.facts, name, row.listing)
+    )
+    return row, lead
+
+
 def _cached_listing_row(
     workspace: Workspace,
     name: str,
@@ -737,8 +760,7 @@ def _cached_listing_row(
     if persisted is not None:
         _ROW_CACHE.put(cache_key, persisted)
         return _refresh_pending_backdrop(workspace, persisted, batch)
-    row = listing_row(workspace, name, etsy_state=etsy_state, facts=batch.facts, timer=batch.timer)
-    lead = _lead_picture_for_listing(workspace, batch.facts, name, row.listing)
+    row, lead = _compute_row_and_lead(workspace, name, etsy_state, batch)
     file_deps, dir_deps = _row_deps(workspace, name, row.listing, batch.template_versions)
     _ROW_CACHE.put(
         cache_key,
@@ -798,8 +820,12 @@ def listing_row(
     with timer.phase("inputs"):
         inputs = _check_inputs(facts, listing, listing_dir, description, name=name)
     with timer.phase("checks"):
-        inputs = replace(inputs, layer_problems=LayeredImages(workspace, name, listing).problems())
+        layers = LayeredImages(workspace, name, listing)
+        inputs = replace(inputs, layer_problems=layers.problems())
         issues = _business_issues(workspace, listing_dir, listing, inputs, published=published)
+    collector = _LEAD_COLLECTOR.get()
+    if collector is not None:
+        collector[name] = _lead_picture_for_listing(workspace, facts, name, listing, layers=layers)
     return ListingRow(
         name=name,
         listing=listing,
@@ -911,7 +937,12 @@ class _LeadLookup:
 
 
 def _lead_picture_for_listing(
-    workspace: Workspace, facts: WorkspaceFacts, name: str, listing: Listing | None
+    workspace: Workspace,
+    facts: WorkspaceFacts,
+    name: str,
+    listing: Listing | None,
+    *,
+    layers: LayeredImages | None = None,
 ) -> LeadPicture | None:
     if listing is None:
         return None
@@ -920,8 +951,8 @@ def _lead_picture_for_listing(
         return None
     if isinstance(lead, str):
         return LeadPicture(entry=lead)
-    layers = LayeredImages(workspace, name, listing)
-    versions = _pictures(workspace, facts, listing, name, layers, entries=[lead])
+    resolved_layers = layers if layers is not None else LayeredImages(workspace, name, listing)
+    versions = _pictures(workspace, facts, listing, name, resolved_layers, entries=[lead])
     return LeadPicture(entry=lead, versions=versions.get(lead.id) if lead.id is not None else None)
 
 
