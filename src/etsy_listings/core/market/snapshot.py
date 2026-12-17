@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import sqlite3
 from datetime import datetime
 
@@ -10,8 +11,13 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.market.block import market_block
 from etsy_listings.core.market.models import MarketResult, PhraseScore, ScoredListing
+from etsy_listings.core.workspace.atomic import read_model
 from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
+
+_log = logging.getLogger(__name__)
+
+_ADOPTED_SUFFIX = "-imported"
 
 
 class MarketSnapshot(BaseModel):
@@ -100,3 +106,32 @@ def remove(workspace: Workspace, name: str) -> None:
 
     with contextlib.suppress(OSError, sqlite3.Error):
         cache_db(workspace).write_with_recovery(persist)
+
+
+def adopt_files(workspace: Workspace) -> int:
+    """Store the snapshots an app from before ``cache.db`` kept as files, and set their folder
+    aside as ``snapshots-imported``. Unlike the other caches, nothing fetches these again until
+    the seller asks for research. A listing researched since keeps its newer one."""
+    folder = workspace.market_snapshots_dir()
+    rows: list[tuple[str, str, str]] = []
+    for path in sorted(folder.glob("*.json")):
+        saved = read_model(path, MarketSnapshot, None)
+        if saved is not None:
+            rows.append((path.stem, saved.searched_at.isoformat(), saved.model_dump_json()))
+
+    def persist(conn: sqlite3.Connection) -> int:
+        before = conn.total_changes
+        conn.executemany(
+            "INSERT OR IGNORE INTO market_snapshots (listing_name, updated_at, payload_json) "
+            "VALUES (?, ?, ?)",
+            rows,
+        )
+        return conn.total_changes - before
+
+    stored = cache_db(workspace).write_with_recovery(persist) if rows else 0
+    if folder.is_dir():
+        try:
+            folder.replace(folder.with_name(folder.name + _ADOPTED_SUFFIX))
+        except OSError as exc:
+            _log.warning("%s: can't set it aside yet: %s", folder, exc)
+    return stored

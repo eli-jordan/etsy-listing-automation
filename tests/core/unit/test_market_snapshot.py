@@ -185,3 +185,45 @@ def test_wiping_cache_db_returns_none_for_snapshots(workspace: Workspace) -> Non
     assert snapshot.load(workspace, "take-a-hike") is None
     snapshot.save(workspace, "take-a-hike", taken)
     assert snapshot.load(workspace, "take-a-hike") == taken
+
+
+def _file(workspace: Workspace, name: str, text: str) -> None:
+    path = workspace.market_snapshot_file(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_snapshots_saved_as_files_are_kept_once(workspace: Workspace) -> None:
+    """The top listings panel keeps the research a listing had before ``cache.db``."""
+    old = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    newer = MarketSnapshot.of(_empty(), searched_at=datetime(2026, 9, 25, tzinfo=UTC))
+    _file(workspace, "take-a-hike", old.model_dump_json(indent=2))
+    _file(workspace, "hike-away", old.model_dump_json(indent=2))
+    _file(workspace, "broken", "{truncated")
+    snapshot.save(workspace, "hike-away", newer)
+
+    assert snapshot.adopt_files(workspace) == 1
+
+    assert snapshot.load(workspace, "take-a-hike") == old
+    assert snapshot.load(workspace, "hike-away") == newer
+    assert snapshot.load(workspace, "broken") is None
+    # Set aside, so a listing deleted since can't get its research back.
+    snapshot.remove(workspace, "take-a-hike")
+    assert snapshot.adopt_files(workspace) == 0
+    assert snapshot.load(workspace, "take-a-hike") is None
+    assert not workspace.market_snapshots_dir().exists()
+
+
+def test_snapshot_files_that_will_not_move_are_still_kept(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    _file(workspace, "take-a-hike", old.model_dump_json(indent=2))
+
+    def refuse(*_args: object) -> None:
+        raise OSError("in use")
+
+    monkeypatch.setattr("pathlib.Path.replace", refuse)
+
+    assert snapshot.adopt_files(workspace) == 1
+    assert snapshot.load(workspace, "take-a-hike") == old

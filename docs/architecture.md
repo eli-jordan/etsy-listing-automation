@@ -1466,6 +1466,9 @@ record in one `BEGIN IMMEDIATE` transaction and moves the legacy files into
 `.state/legacy-backup/<UTC-timestamp>/` only after commit, leaving binary folders
 (`.state/orders/<receipt>/{photo,versions,proofs,print,runs}/`, `.state/batches/<id>/`) in place.
 Subsequent startups take the `meta['legacy_imported']` fast path without scanning the filesystem.
+Each start also stores the market research an older app saved in `.cache/market/snapshots/`, because
+nothing fetches it again until the seller asks, and renames that folder `snapshots-imported`. The
+other caches start empty and refill.
 A file is archived only when every complete record in it was stored. One that won't parse, or whose
 rows `state.db` already holds, stays in place, and `meta['legacy_import_kept']` makes every start
 log it as an error. A file or folder that can't be read aborts the import, so the next start

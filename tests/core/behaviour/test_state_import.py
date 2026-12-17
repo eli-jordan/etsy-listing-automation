@@ -55,6 +55,9 @@ from etsy_listings.core.conversations.model import (
     ThreadOrder,
 )
 from etsy_listings.core.conversations.store import ConversationStore
+from etsy_listings.core.market import MarketResult
+from etsy_listings.core.market import snapshot as market_snapshot
+from etsy_listings.core.market.snapshot import MarketSnapshot
 from etsy_listings.core.orders.events import OrderPlaced, StatusChanged
 from etsy_listings.core.orders.model import CustomPart, Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
@@ -524,6 +527,27 @@ def test_populated_legacy_workspace_imports_archives_keeps_binaries_and_reruns_a
     assert second.imported is False
     assert second.backup_dir is None
     assert second.files_archived == 0
+
+
+def test_market_research_saved_as_files_still_shows_after_the_start(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    taken = MarketSnapshot.of(
+        MarketResult(
+            queries=("hiking shirt",),
+            found=0,
+            scored=0,
+            listings=(),
+            phrases=(),
+            relaxed=True,
+            empty=True,
+        ),
+        searched_at=NOW,
+    )
+    _write_json(workspace.market_snapshot_file("take-a-hike"), taken.model_dump(mode="json"))
+
+    ensure_state_imported(workspace, clock=lambda: NOW)
+
+    assert market_snapshot.load(workspace, "take-a-hike") == taken
 
 
 def test_mid_transaction_crash_rolls_back_db_leaves_legacy_files_and_retries_cleanly(

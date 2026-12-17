@@ -917,10 +917,10 @@ class Workspace:
     market_search_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_SEARCH_DIR)
     market_stats_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_STATS_DIR)
 
+    market_snapshots_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR)
+
     def market_snapshot_file(self, listing: str) -> Path:
-        return self.cache(
-            layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR, f"{_segment(listing)}.json"
-        )
+        return self.market_snapshots_dir() / f"{_segment(listing)}.json"
 
     proposals_dir = _at(layout.STATE_DIR, layout.PROPOSALS_DIR)
 

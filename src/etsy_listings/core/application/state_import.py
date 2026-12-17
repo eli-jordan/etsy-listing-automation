@@ -26,6 +26,7 @@ from etsy_listings.core.batches.records import SCHEMA as BATCH_SCHEMA
 from etsy_listings.core.batches.records import Batch, batch_status
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.conversations.model import ENTRY, Message, Sent
+from etsy_listings.core.market import snapshot as market_snapshot
 from etsy_listings.core.orders.model import SCHEMA as ORDER_SCHEMA
 from etsy_listings.core.orders.model import Event, Order
 from etsy_listings.core.push.devices import DEVICES_FILE, Device
@@ -135,6 +136,7 @@ def ensure_state_imported(
         except sqlite3.OperationalError as exc:
             if not _is_busy(exc) or time.monotonic() >= deadline:
                 raise
+    _adopt_market_snapshots(workspace)
     meta = _read_meta(workspace)
     backup_dir, archived = _finish_archive(workspace, meta.get(META_ARCHIVE_PENDING))
     kept: dict[str, str] = json.loads(meta.get(META_KEPT, "{}"))
@@ -145,6 +147,14 @@ def ensure_state_imported(
     if imported:
         logger.info("imported legacy .state; archived %d file(s) in %s", archived, backup_dir)
     return StateImportResult(imported, backup_dir, archived, tuple(kept))
+
+
+def _adopt_market_snapshots(workspace: Workspace) -> None:
+    """Research evidence, not a record, so failing to keep it never stops a start."""
+    try:
+        market_snapshot.adopt_files(workspace)
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("saved market research can't be kept yet: %s", exc)
 
 
 def _is_busy(exc: sqlite3.OperationalError) -> bool:
