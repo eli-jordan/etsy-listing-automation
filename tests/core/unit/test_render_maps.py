@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -101,3 +102,25 @@ def test_derived_map_cache_invalidates_on_kernel_change(tmp_path: Path) -> None:
 
     assert wider[c, c + 1] == pytest.approx(_gaussian_neighbour_ratio(13), rel=1e-4)
     assert len(list((tmp_path / "_derived").glob("*.npy"))) == 2
+
+
+def test_derived_map_cache_makes_a_cut_short_map_again(tmp_path: Path) -> None:
+    derived = tmp_path / "_derived"
+    expected = DerivedMapCache(derived).luminance("black", GRADIENT_RGB)
+    (stored,) = derived.glob("*.npy")
+    whole = stored.read_bytes()
+
+    for kept in (0, 40, len(whole) // 2):
+        stored.write_bytes(whole[:kept])
+        assert np.array_equal(DerivedMapCache(derived).luminance("black", GRADIENT_RGB), expected)
+        assert stored.read_bytes() == whole
+
+
+def test_derived_map_cache_never_shows_a_map_still_being_written(tmp_path: Path) -> None:
+    """Pictures load in parallel, so one request reads the map another is storing."""
+    expected = luminance_map(GRADIENT_RGB)
+    with ThreadPoolExecutor(8) as pool:
+        for attempt in range(100):
+            cache = DerivedMapCache(tmp_path / str(attempt))
+            shown = [pool.submit(cache.luminance, "black", GRADIENT_RGB) for _ in range(32)]
+            assert all(np.array_equal(one.result(), expected) for one in shown)
