@@ -34,6 +34,7 @@ from etsy_listings.core.application.preparation.dependencies import PreparationR
 from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.config.media import SampleChoice
@@ -151,6 +152,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        await run_in_threadpool(ensure_state_imported, workspace)
         await run_in_threadpool(preparations.start)
         staging_store.sweep(now=datetime.now(UTC))
         deployments.start()
