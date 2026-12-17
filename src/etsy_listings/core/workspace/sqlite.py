@@ -410,9 +410,38 @@ def _migrate_cache_v2(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
+_CACHE_V3_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS listing_index (
+        listing_name TEXT PRIMARY KEY,
+        facts_key TEXT NOT NULL,
+        etsy_state TEXT,
+        row_json TEXT NOT NULL,
+        lead_picture_json TEXT,
+        updated_at REAL NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS listing_index_deps (
+        listing_name TEXT NOT NULL REFERENCES listing_index(listing_name) ON DELETE CASCADE,
+        dep_kind TEXT NOT NULL,
+        dep_path TEXT NOT NULL,
+        stamp_json TEXT NOT NULL,
+        PRIMARY KEY (listing_name, dep_kind, dep_path)
+    )
+    """,
+)
+
+
+def _migrate_cache_v3(conn: sqlite3.Connection) -> None:
+    for statement in _CACHE_V3_TABLES:
+        conn.execute(statement)
+
+
 CACHE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_cache_v1),
     (2, _migrate_cache_v2),
+    (3, _migrate_cache_v3),
 )
 
 

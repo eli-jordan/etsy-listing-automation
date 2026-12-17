@@ -62,7 +62,7 @@ def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -
     assert sync == 0  # OFF
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == 2
+    assert version == 3
     assert {
         "design_backdrops",
         "template_swatches",
@@ -72,6 +72,8 @@ def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -
         "market_search",
         "market_stats",
         "market_snapshots",
+        "listing_index",
+        "listing_index_deps",
     } <= tables
 
 
@@ -388,9 +390,62 @@ def test_cache_db_migrates_v1_database_to_v2(tmp_path: Path) -> None:
             "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
         ).fetchone()
 
-    assert version == 2
-    assert {"printify_catalog", "market_search", "market_stats", "market_snapshots"} <= tables
+    assert version == 3
+    assert {
+        "printify_catalog",
+        "market_search",
+        "market_stats",
+        "market_snapshots",
+        "listing_index",
+        "listing_index_deps",
+    } <= tables
     assert backdrop == ("light",)
+
+
+def test_cache_db_migrates_v2_database_to_v3_with_cascade_delete(tmp_path: Path) -> None:
+    path = tmp_path / "cache.db"
+    v2_db = WorkspaceDb(
+        path,
+        role="cache",
+        synchronous="OFF",
+        migrations=CACHE_MIGRATIONS[:2],
+        recover_on_corrupt=True,
+    )
+    with v2_db.write() as conn:
+        conn.execute(
+            "INSERT INTO market_snapshots (listing_name, updated_at, payload_json) "
+            "VALUES (?, ?, ?)",
+            ("trail-tee", "2026-12-17T00:00:00Z", "{}"),
+        )
+    close_all_dbs()
+
+    upgraded = cache_db_at(path)
+    with upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO listing_index "
+            "(listing_name, facts_key, etsy_state, row_json, lead_picture_json, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            ("trail-tee", "fk-1", "draft", "{}", None, 1.0),
+        )
+        conn.execute(
+            "INSERT INTO listing_index_deps (listing_name, dep_kind, dep_path, stamp_json) "
+            "VALUES (?, ?, ?, ?)",
+            ("trail-tee", "file", "listings/trail-tee/listing.yaml", "[1, 2]"),
+        )
+        conn.execute("DELETE FROM listing_index WHERE listing_name = ?", ("trail-tee",))
+        remaining_deps = conn.execute(
+            "SELECT COUNT(*) FROM listing_index_deps WHERE listing_name = ?",
+            ("trail-tee",),
+        ).fetchone()[0]
+        snapshot = conn.execute(
+            "SELECT payload_json FROM market_snapshots WHERE listing_name = ?",
+            ("trail-tee",),
+        ).fetchone()
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+
+    assert version == 3
+    assert remaining_deps == 0
+    assert snapshot == ("{}",)
 
 
 def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> None:
