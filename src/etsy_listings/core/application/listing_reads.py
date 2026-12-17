@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
@@ -9,11 +10,26 @@ from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
+from weakref import WeakKeyDictionary
 
 from pydantic import ValidationError
 
+from etsy_listings.core.application import listing_index
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
+from etsy_listings.core.application.listing_index import (
+    INDEX_SCHEMA,
+    DirDep,
+    FileDep,
+    FileStamp,
+    IndexChanges,
+    IndexWrite,
+    PersistedIndexEntry,
+    SerializedIssue,
+    SerializedLeadPicture,
+    SerializedPictureVersions,
+    SerializedRow,
+)
 from etsy_listings.core.application.picture_versions import (
     PictureInputs,
     PictureVersions,
@@ -56,7 +72,13 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.file_version import TreeVersion, file_version, tree_version
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
-from etsy_listings.core.workspace.workspace import DescriptionResolution, InvalidRefError, Workspace
+from etsy_listings.core.workspace.workspace import (
+    DescriptionResolution,
+    InvalidNameError,
+    InvalidRefError,
+    PathEscapesWorkspaceError,
+    Workspace,
+)
 
 
 @dataclass(frozen=True)
@@ -271,77 +293,186 @@ class PhaseTimer:
             self.seconds[name] = self.seconds.get(name, 0.0) + self._clock() - start
 
 
-_FileStamp = tuple[int | str, ...] | None
+_TEMPLATE_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
 
 
 @dataclass(frozen=True)
 class _CachedRow:
-    facts_key: tuple[object, ...]
+    facts_key: str
     etsy_state: str | None
-    file_deps: tuple[tuple[Path, _FileStamp], ...]
-    dir_deps: tuple[tuple[Path, TreeVersion | None], ...]
-    row: ListingRow
+    file_deps: tuple[FileDep, ...]
+    dir_deps: tuple[DirDep, ...]
+    row: ListingRow | None
+    lead_picture: LeadPicture | None
 
 
-_LOCK_IDS: BoundedCache[tuple[str, _FileStamp], tuple[int | None, str | None]] = BoundedCache(512)
+_LOCK_IDS: BoundedCache[tuple[str, FileStamp], tuple[int | None, str | None]] = BoundedCache(512)
 _ROW_CACHE: BoundedCache[tuple[str, str], _CachedRow] = BoundedCache(512)
+_LAST_NAMES: BoundedCache[str, frozenset[str]] = BoundedCache(64)
+_FACTS_KEYS: WeakKeyDictionary[WorkspaceFacts, str] = WeakKeyDictionary()
 
 
-def _opt_file_version(path: Path) -> _FileStamp:
+def _opt_file_version(path: Path) -> FileStamp:
     try:
         return file_version(path)
     except OSError:
         return None
 
 
-def _opt_tree_version(path: Path) -> TreeVersion | None:
-    return tree_version(path) if path.is_dir() else None
+def _opt_tree_version(path: Path, *, skip_dirs: frozenset[str] = frozenset()) -> TreeVersion | None:
+    return tree_version(path, skip_dirs=skip_dirs) if path.is_dir() else None
 
 
-def _facts_key(workspace: Workspace, facts: WorkspaceFacts) -> tuple[object, ...]:
-    return (
-        str(workspace.root).casefold(),
-        workspace.defaults.etsy.currency,
-        facts.templates_token,
-        _opt_tree_version(workspace.root / layout.GARMENT_PROFILES_DIR),
-        _opt_tree_version(workspace.common_copy_dir()),
-        _opt_tree_version(workspace.graphic_components_dir()),
-        _opt_tree_version(workspace.common_media_dir()),
-        _opt_tree_version(workspace.stickers_dir()),
-        _opt_file_version(workspace.settings_file()),
+def _facts_key(workspace: Workspace) -> str:
+    payload = {
+        "schema": INDEX_SCHEMA,
+        "root": str(workspace.root).casefold(),
+        "currency": workspace.defaults.etsy.currency,
+        "shop": _opt_file_version(workspace.root / layout.SHOP_FILE),
+        "garment_profiles": _opt_tree_version(workspace.root / layout.GARMENT_PROFILES_DIR),
+        "graphic_components": _opt_tree_version(workspace.graphic_components_dir()),
+        "common_media": _opt_tree_version(workspace.common_media_dir()),
+        "stickers": _opt_tree_version(workspace.stickers_dir()),
+        "settings": _opt_file_version(workspace.settings_file()),
+    }
+    encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _facts_key_for(workspace: Workspace, facts: WorkspaceFacts) -> str:
+    cached = _FACTS_KEYS.get(facts)
+    if cached is not None:
+        return cached
+    key = _facts_key(workspace)
+    _FACTS_KEYS[facts] = key
+    return key
+
+
+def _template_versions(workspace: Workspace, facts: WorkspaceFacts) -> dict[Path, TreeVersion]:
+    return {workspace.template_dir(name): version for name, version in facts.templates_token}
+
+
+def _serialize_row(row: ListingRow) -> str:
+    return SerializedRow(
+        name=row.name,
+        listing=row.listing,
+        status=row.status,
+        issues=[
+            SerializedIssue(
+                severity=issue.severity,
+                tab=issue.tab,
+                where=issue.where,
+                message=issue.message,
+            )
+            for issue in row.issues
+        ],
+        gestures=row.gestures,
+        etsy_listing_id=row.etsy_listing_id,
+        printify_product_id=row.printify_product_id,
+        design_backdrop=row.design_backdrop,
+        design_version=row.design_version,
+    ).model_dump_json()
+
+
+def _row_from_serialized(model: SerializedRow) -> ListingRow:
+    return ListingRow(
+        name=model.name,
+        listing=model.listing,
+        status=model.status,
+        issues=[
+            Issue(issue.severity, issue.tab, issue.where, issue.message) for issue in model.issues
+        ],
+        gestures=model.gestures,
+        etsy_listing_id=model.etsy_listing_id,
+        printify_product_id=model.printify_product_id,
+        design_backdrop=model.design_backdrop,
+        design_version=model.design_version,
     )
 
 
-def _remote_ids_cached(
-    workspace: Workspace,
-    name: str,
-    stamps: dict[Path, _FileStamp],
-) -> tuple[int | None, str | None]:
-    path = workspace.lock_file(name)
-    stamp = _memo_file_version(path, stamps)
-    if stamp is None:
-        return None, None
-    key = (str(path).casefold(), stamp)
-    return _LOCK_IDS.get_or_compute(key, lambda: remote_ids_from(Lockfile.read(path)))
+def _serialize_lead_picture(lead: LeadPicture | None) -> str | None:
+    if lead is None:
+        return None
+    versions = (
+        SerializedPictureVersions(scene=lead.versions.scene, layered=lead.versions.layered)
+        if lead.versions is not None
+        else None
+    )
+    return SerializedLeadPicture(entry=lead.entry, versions=versions).model_dump_json()
 
 
-def _memo_file_version(path: Path, stamps: dict[Path, _FileStamp]) -> _FileStamp:
+def _lead_from_serialized(model: SerializedLeadPicture | None) -> LeadPicture | None:
+    if model is None:
+        return None
+    versions = (
+        PictureVersions(scene=model.versions.scene, layered=model.versions.layered)
+        if model.versions is not None
+        else None
+    )
+    return LeadPicture(entry=model.entry, versions=versions)
+
+
+def _memo_file_version(path: Path, stamps: dict[Path, FileStamp]) -> FileStamp:
     if path not in stamps:
         stamps[path] = _opt_file_version(path)
     return stamps[path]
 
 
-def _deps_match(cached: _CachedRow, stamps: dict[Path, _FileStamp]) -> bool:
-    return all(
-        _memo_file_version(path, stamps) == stamp for path, stamp in cached.file_deps
-    ) and all(_opt_tree_version(directory) == version for directory, version in cached.dir_deps)
+def _dir_stamp(
+    workspace: Workspace,
+    directory: Path,
+    template_versions: Mapping[Path, TreeVersion],
+) -> TreeVersion | None:
+    if directory in template_versions:
+        return template_versions[directory]
+    if directory.parent == workspace.templates_dir():
+        return _opt_tree_version(directory, skip_dirs=_TEMPLATE_SKIP_DIRS)
+    return _opt_tree_version(directory)
 
 
-def _extra_file_paths(workspace: Workspace, listing: Listing, listing_dir: Path) -> list[Path]:
+def _memo_dir_version(
+    workspace: Workspace, directory: Path, batch: _ListBatch
+) -> TreeVersion | None:
+    if directory not in batch.dir_stamps:
+        batch.dir_stamps[directory] = _dir_stamp(workspace, directory, batch.template_versions)
+    return batch.dir_stamps[directory]
+
+
+def _deps_match(
+    workspace: Workspace,
+    file_deps: Sequence[FileDep],
+    dir_deps: Sequence[DirDep],
+    batch: _ListBatch,
+) -> bool:
+    return all(_memo_file_version(path, batch.stamps) == stamp for path, stamp in file_deps) and (
+        all(_memo_dir_version(workspace, path, batch) == version for path, version in dir_deps)
+    )
+
+
+def _referenced_templates(listing: Listing) -> list[str]:
+    names = [entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)]
+    if listing.template_positions:
+        names.extend(listing.template_positions)
+    if listing.etsy.variation_images is not None:
+        names.append(listing.etsy.variation_images)
+    if listing.custom is not None and listing.custom.proof_mockup is not None:
+        names.append(listing.custom.proof_mockup.template)
+    return list(dict.fromkeys(names))
+
+
+def _extra_file_paths(
+    workspace: Workspace, listing: Listing, listing_dir: Path, templates: Sequence[str]
+) -> list[Path]:
     paths: list[Path] = list(_resolve_design_paths(workspace, listing, listing_dir).values())
     style_ref = _resolve_style_reference(workspace, listing, listing_dir)
     if style_ref is not None:
         paths.append(style_ref)
+    if listing.etsy.description.ref is not None:
+        with suppress(PathEscapesWorkspaceError):
+            paths.append(workspace.common_copy_file(listing.etsy.description.ref))
+    for template_name in templates:
+        with suppress(InvalidNameError):
+            paths.append(workspace.template_config_file(template_name))
     for entry in listing.media:
         if isinstance(entry, str) and media_kind(entry) == "video":
             with suppress(InvalidRefError):
@@ -349,50 +480,149 @@ def _extra_file_paths(workspace: Workspace, listing: Listing, listing_dir: Path)
     return list(dict.fromkeys(paths))
 
 
+def _extra_dir_paths(
+    workspace: Workspace, name: str, listing: Listing, templates: Sequence[str]
+) -> list[Path]:
+    dirs: list[Path] = []
+    for template_name in templates:
+        with suppress(InvalidNameError):
+            dirs.append(workspace.template_dir(template_name))
+    if listing.kind == "custom":
+        dirs.append(workspace.listing_samples_dir(name))
+    if any(isinstance(e, TemplateMediaEntry) and e.layers for e in listing.media):
+        dirs.append(workspace.listing_dir(name))
+    return dirs
+
+
 def _row_deps(
-    workspace: Workspace, name: str, listing: Listing | None
-) -> tuple[tuple[tuple[Path, _FileStamp], ...], tuple[tuple[Path, TreeVersion | None], ...]]:
+    workspace: Workspace,
+    name: str,
+    listing: Listing | None,
+    template_versions: Mapping[Path, TreeVersion],
+) -> tuple[tuple[FileDep, ...], tuple[DirDep, ...]]:
     files: list[Path] = [workspace.listing_file(name), workspace.lock_file(name)]
     dirs: list[Path] = [workspace.listing_dir(name) / layout.LISTING_LAYERS_DIR]
     if listing is not None:
         listing_dir = workspace.listing_dir(name)
-        files.extend(_extra_file_paths(workspace, listing, listing_dir))
-        if listing.kind == "custom":
-            dirs.append(workspace.listing_samples_dir(name))
-        if any(isinstance(e, TemplateMediaEntry) and e.layers for e in listing.media):
-            dirs.append(listing_dir)
+        templates = _referenced_templates(listing)
+        files.extend(_extra_file_paths(workspace, listing, listing_dir, templates))
+        dirs.extend(_extra_dir_paths(workspace, name, listing, templates))
     file_deps = tuple((path, _opt_file_version(path)) for path in dict.fromkeys(files))
-    dir_deps = tuple((path, _opt_tree_version(path)) for path in dict.fromkeys(dirs))
+    dir_deps = tuple(
+        (path, _dir_stamp(workspace, path, template_versions)) for path in dict.fromkeys(dirs)
+    )
     return file_deps, dir_deps
 
 
-@dataclass(frozen=True)
+@dataclass
 class _ListBatch:
     facts: WorkspaceFacts
-    facts_key: tuple[object, ...]
+    facts_key: str
     timer: PhaseTimer
-    stamps: dict[Path, _FileStamp]
+    stamps: dict[Path, FileStamp]
+    dir_stamps: dict[Path, TreeVersion | None]
+    template_versions: Mapping[Path, TreeVersion]
+    persisted: Mapping[str, PersistedIndexEntry]
+    decoded_rows: dict[str, ListingRow]
+    writes: list[IndexWrite]
+    backdrop_updates: list[tuple[str, str]]
+
+
+def _needs_index_load(workspace: Workspace, names: Sequence[str], facts_key: str) -> bool:
+    root_key = str(workspace.root).casefold()
+    if _LAST_NAMES.get(root_key) != frozenset(names):
+        return True
+    for name in names:
+        cached = _ROW_CACHE.get((root_key, name))
+        if cached is None or cached.row is None or cached.facts_key != facts_key:
+            return True
+    return False
+
+
+def _decoded_persisted_row(
+    workspace: Workspace,
+    entry: PersistedIndexEntry,
+    decoded_rows: dict[str, ListingRow],
+) -> ListingRow | None:
+    if entry.listing_name in decoded_rows:
+        return decoded_rows[entry.listing_name]
+    model = listing_index.decode_row(entry.row_json, currency=workspace.defaults.etsy.currency)
+    if model is None:
+        return None
+    row = _row_from_serialized(model)
+    decoded_rows[entry.listing_name] = row
+    return row
+
+
+def _remote_ids_from_persisted(
+    workspace: Workspace,
+    name: str,
+    lock_path: Path,
+    stamp: FileStamp,
+    batch: _ListBatch,
+) -> tuple[int | None, str | None] | None:
+    entry = batch.persisted.get(name)
+    if entry is None or not entry.row_json:
+        return None
+    found, saved_stamp = entry.file_stamp_for(lock_path)
+    if not found or saved_stamp != stamp:
+        return None
+    row = _decoded_persisted_row(workspace, entry, batch.decoded_rows)
+    if row is None:
+        return None
+    return row.etsy_listing_id, row.printify_product_id
+
+
+def _remote_ids_cached(
+    workspace: Workspace,
+    name: str,
+    batch: _ListBatch,
+) -> tuple[int | None, str | None]:
+    path = workspace.lock_file(name)
+    stamp = _memo_file_version(path, batch.stamps)
+    if stamp is None:
+        return None, None
+    key = (str(path).casefold(), stamp)
+    cached = _LOCK_IDS.get(key)
+    if cached is not None:
+        return cached
+    persisted_ids = _remote_ids_from_persisted(workspace, name, path, stamp, batch)
+    if persisted_ids is not None:
+        _LOCK_IDS.put(key, persisted_ids)
+        return persisted_ids
+    return _LOCK_IDS.get_or_compute(key, lambda: remote_ids_from(Lockfile.read(path)))
 
 
 def list_listings(
     workspace: Workspace, *, etsy_states: EtsyStates, timer: PhaseTimer | None = None
 ) -> list[ListingRow]:
     timer = timer if timer is not None else PhaseTimer()
-    stamps: dict[Path, _FileStamp] = {}
     with timer.phase("catalogue"):
         facts = WorkspaceFacts.gather(workspace)
+        facts_key = _facts_key_for(workspace, facts)
+        names = workspace.listing_names()
+        persisted = (
+            listing_index.load_all(workspace)
+            if _needs_index_load(workspace, names, facts_key)
+            else {}
+        )
         batch = _ListBatch(
             facts=facts,
-            facts_key=_facts_key(workspace, facts),
+            facts_key=facts_key,
             timer=timer,
-            stamps=stamps,
+            stamps={},
+            dir_stamps={},
+            template_versions=_template_versions(workspace, facts),
+            persisted=persisted,
+            decoded_rows={},
+            writes=[],
+            backdrop_updates=[],
         )
     with timer.phase("ids"):
-        names = workspace.listing_names()
-        ids = {name: _remote_ids_cached(workspace, name, stamps)[0] for name in names}
+        ids = {name: _remote_ids_cached(workspace, name, batch)[0] for name in names}
     with timer.phase("etsy"):
         states = etsy_states([i for i in ids.values() if i is not None])
-    return [
+    rows = [
         _cached_listing_row(
             workspace,
             name,
@@ -401,6 +631,18 @@ def list_listings(
         )
         for name in names
     ]
+    name_set = frozenset(names)
+    orphans = [name for name in persisted if name not in name_set]
+    listing_index.save_batch(
+        workspace,
+        IndexChanges(
+            writes=batch.writes,
+            backdrop_updates=batch.backdrop_updates,
+            prune_names=orphans,
+        ),
+    )
+    _LAST_NAMES.put(str(workspace.root).casefold(), name_set)
+    return rows
 
 
 def design_file_version(path: Path) -> str | None:
@@ -432,14 +674,47 @@ def _row_design_version(workspace: Workspace, name: str, listing: Listing | None
     return None if path is None else design_file_version(path)
 
 
-def _refresh_pending_backdrop(workspace: Workspace, cached: _CachedRow) -> ListingRow:
+def _refresh_pending_backdrop(
+    workspace: Workspace, cached: _CachedRow, batch: _ListBatch
+) -> ListingRow:
+    assert cached.row is not None
     row = cached.row
     if row.design_backdrop is None and row.listing is not None:
         backdrop = _row_backdrop(workspace, row.name, row.listing)
         if backdrop is not None:
             row = replace(row, design_backdrop=backdrop)
             _ROW_CACHE.put((str(workspace.root).casefold(), row.name), replace(cached, row=row))
+            batch.backdrop_updates.append((row.name, _serialize_row(row)))
     return replace(row, issues=list(row.issues))
+
+
+def _try_persisted_row(
+    workspace: Workspace,
+    name: str,
+    etsy_state: str | None,
+    batch: _ListBatch,
+) -> _CachedRow | None:
+    entry = batch.persisted.get(name)
+    if (
+        entry is None
+        or not entry.row_json
+        or entry.facts_key != batch.facts_key
+        or entry.etsy_state != etsy_state
+        or not _deps_match(workspace, entry.file_deps, entry.dir_deps, batch)
+    ):
+        return None
+    row = _decoded_persisted_row(workspace, entry, batch.decoded_rows)
+    lead_ok, lead_model = listing_index.decode_lead_picture(entry.lead_picture_json)
+    if row is None or not lead_ok:
+        return None
+    return _CachedRow(
+        entry.facts_key,
+        entry.etsy_state,
+        entry.file_deps,
+        entry.dir_deps,
+        row,
+        _lead_from_serialized(lead_model),
+    )
 
 
 def _cached_listing_row(
@@ -452,15 +727,35 @@ def _cached_listing_row(
     cached = _ROW_CACHE.get(cache_key)
     if (
         cached is not None
+        and cached.row is not None
         and cached.facts_key == batch.facts_key
         and cached.etsy_state == etsy_state
-        and _deps_match(cached, batch.stamps)
+        and _deps_match(workspace, cached.file_deps, cached.dir_deps, batch)
     ):
-        return _refresh_pending_backdrop(workspace, cached)
+        return _refresh_pending_backdrop(workspace, cached, batch)
+    persisted = _try_persisted_row(workspace, name, etsy_state, batch)
+    if persisted is not None:
+        _ROW_CACHE.put(cache_key, persisted)
+        return _refresh_pending_backdrop(workspace, persisted, batch)
     row = listing_row(workspace, name, etsy_state=etsy_state, facts=batch.facts, timer=batch.timer)
-    file_deps, dir_deps = _row_deps(workspace, name, row.listing)
-    _ROW_CACHE.put(cache_key, _CachedRow(batch.facts_key, etsy_state, file_deps, dir_deps, row))
-    return row
+    lead = _lead_picture_for_listing(workspace, batch.facts, name, row.listing)
+    file_deps, dir_deps = _row_deps(workspace, name, row.listing, batch.template_versions)
+    _ROW_CACHE.put(
+        cache_key,
+        _CachedRow(batch.facts_key, etsy_state, file_deps, dir_deps, row, lead),
+    )
+    batch.writes.append(
+        IndexWrite(
+            listing_name=name,
+            facts_key=batch.facts_key,
+            etsy_state=etsy_state,
+            row_json=_serialize_row(row),
+            lead_picture_json=_serialize_lead_picture(lead),
+            file_deps=file_deps,
+            dir_deps=dir_deps,
+        )
+    )
+    return replace(row, issues=list(row.issues))
 
 
 def listing_row(
@@ -608,13 +903,17 @@ def _describe(
     )
 
 
-def listing_lead_picture(
-    workspace: Workspace, facts: WorkspaceFacts, name: str
+@dataclass(frozen=True)
+class _LeadLookup:
+    facts: WorkspaceFacts
+    facts_key: str
+    template_versions: Mapping[Path, TreeVersion]
+
+
+def _lead_picture_for_listing(
+    workspace: Workspace, facts: WorkspaceFacts, name: str, listing: Listing | None
 ) -> LeadPicture | None:
-    """First non-video gallery entry for ``name``, or ``None`` if absent or unreadable."""
-    try:
-        listing = workspace.load_listing(name)
-    except (ConfigLoadError, ListingMissingError, OSError):
+    if listing is None:
         return None
     lead = next((entry for entry in listing.media if media_kind(entry) == "image"), None)
     if lead is None:
@@ -624,6 +923,106 @@ def listing_lead_picture(
     layers = LayeredImages(workspace, name, listing)
     versions = _pictures(workspace, facts, listing, name, layers, entries=[lead])
     return LeadPicture(entry=lead, versions=versions.get(lead.id) if lead.id is not None else None)
+
+
+def _lead_deps_match(
+    workspace: Workspace,
+    name: str,
+    file_deps: Sequence[FileDep],
+    dir_deps: Sequence[DirDep],
+    template_versions: Mapping[Path, TreeVersion],
+) -> bool:
+    lock_key = str(workspace.lock_file(name)).casefold()
+    files_ok = all(
+        _opt_file_version(path) == stamp
+        for path, stamp in file_deps
+        if str(path).casefold() != lock_key
+    )
+    return files_ok and all(
+        _dir_stamp(workspace, path, template_versions) == version for path, version in dir_deps
+    )
+
+
+def _persisted_lead_picture(
+    workspace: Workspace, name: str, lookup: _LeadLookup
+) -> tuple[LeadPicture | None, PersistedIndexEntry] | None:
+    entry = listing_index.load_one(workspace, name)
+    if (
+        entry is None
+        or entry.facts_key != lookup.facts_key
+        or not _lead_deps_match(
+            workspace, name, entry.file_deps, entry.dir_deps, lookup.template_versions
+        )
+    ):
+        return None
+    lead_ok, lead_model = listing_index.decode_lead_picture(entry.lead_picture_json)
+    if not lead_ok:
+        return None
+    return _lead_from_serialized(lead_model), entry
+
+
+def _compute_and_store_lead(
+    workspace: Workspace, name: str, lookup: _LeadLookup
+) -> LeadPicture | None:
+    try:
+        listing = workspace.load_listing(name)
+    except (ConfigLoadError, ListingMissingError, OSError):
+        return None
+    lead = _lead_picture_for_listing(workspace, lookup.facts, name, listing)
+    file_deps, dir_deps = _row_deps(workspace, name, listing, lookup.template_versions)
+    _ROW_CACHE.put(
+        (str(workspace.root).casefold(), name),
+        _CachedRow(lookup.facts_key, None, file_deps, dir_deps, None, lead),
+    )
+    listing_index.save_batch(
+        workspace,
+        IndexChanges(
+            writes=(
+                IndexWrite(
+                    listing_name=name,
+                    facts_key=lookup.facts_key,
+                    etsy_state=None,
+                    row_json="",
+                    lead_picture_json=_serialize_lead_picture(lead),
+                    file_deps=file_deps,
+                    dir_deps=dir_deps,
+                ),
+            )
+        ),
+    )
+    return lead
+
+
+def listing_lead_picture(
+    workspace: Workspace, facts: WorkspaceFacts, name: str
+) -> LeadPicture | None:
+    """First non-video gallery entry for ``name``, or ``None`` if absent or unreadable."""
+    lookup = _LeadLookup(
+        facts=facts,
+        facts_key=_facts_key_for(workspace, facts),
+        template_versions=_template_versions(workspace, facts),
+    )
+    cache_key = (str(workspace.root).casefold(), name)
+    cached = _ROW_CACHE.get(cache_key)
+    if (
+        cached is not None
+        and cached.facts_key == lookup.facts_key
+        and _lead_deps_match(
+            workspace, name, cached.file_deps, cached.dir_deps, lookup.template_versions
+        )
+    ):
+        return cached.lead_picture
+    persisted = _persisted_lead_picture(workspace, name, lookup)
+    if persisted is not None:
+        lead, entry = persisted
+        _ROW_CACHE.put(
+            cache_key,
+            _CachedRow(
+                entry.facts_key, entry.etsy_state, entry.file_deps, entry.dir_deps, None, lead
+            ),
+        )
+        return lead
+    return _compute_and_store_lead(workspace, name, lookup)
 
 
 def _pictures(  # noqa: PLR0913 -- optional entry slice avoids computing unused gallery versions
