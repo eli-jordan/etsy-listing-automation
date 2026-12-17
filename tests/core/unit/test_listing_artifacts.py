@@ -20,7 +20,7 @@ from etsy_listings.core.workspace.listing_documents import (
     ListingMissingError,
     ListingNameTakenError,
 )
-from etsy_listings.core.workspace.sqlite import cache_db
+from etsy_listings.core.workspace.sqlite import cache_db, state_db
 
 from tests.support.ai_runs import has_proposal, seed_proposal, seed_snapshot
 from tests.support.builders import FIXTURE_LISTING as NAME
@@ -98,6 +98,12 @@ class TestMove:
         assert set(_keyed_by(workspace, NAME).values()) == {False}
         assert _has_listing_index(workspace, NAME) == (False, False)
         assert _has_listing_index(workspace, "hike-away") == (False, False)
+        assert not workspace.proposals_dir().exists()
+        with state_db(workspace).read() as conn:
+            names = [
+                row[0] for row in conn.execute("SELECT listing_name FROM proposals").fetchall()
+            ]
+        assert names == ["hike-away"]
 
     def test_leftover_caches_at_the_new_name_are_replaced(self, workspace: Workspace) -> None:
         """A free name's caches belong to no listing. They must not block the
@@ -108,6 +114,7 @@ class TestMove:
         stale.parent.mkdir(parents=True)
         stale.write_bytes(b"stale")
         seed_snapshot(workspace.root, "hike-away", scored=0)
+        seed_proposal(workspace.root, "hike-away")
         _seed_listing_index(workspace, "hike-away")
 
         move_listing(workspace, NAME, "hike-away")
@@ -116,9 +123,12 @@ class TestMove:
         assert workspace.preview_file("hike-away", "flat-lay-01", "black", "deadbeef").is_file()
         assert market_snapshot.load(workspace, "hike-away") == original_snapshot
         assert market_snapshot.load(workspace, NAME) is None
+        assert has_proposal(workspace.root, "hike-away")
+        assert not has_proposal(workspace.root, NAME)
         assert _has_listing_index(workspace, NAME) == (False, False)
         assert _has_listing_index(workspace, "hike-away") == (False, False)
         assert not workspace.cache(layout.MARKET_DIR).exists()
+        assert not workspace.proposals_dir().exists()
 
     def test_refuses_a_missing_listing(self, workspace: Workspace) -> None:
         with pytest.raises(ListingMissingError):

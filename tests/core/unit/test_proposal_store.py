@@ -1,33 +1,33 @@
-"""One latest proposal per listing, in ``.state/proposals/`` (ADR-0049, ADR-0071).
+"""One latest proposal per listing, in ``state.db``'s ``proposals`` table (ADR-0049, ADR-0076).
 
 The store is the only reader and writer of those records: a proposal saved
 is the proposal loaded, a newer one replaces it with every section open
 again, a section's resolution sticks, and rename and delete carry the record
 with the listing. A record this code cannot read -- a schema it does
-not know, a file that is not JSON -- is no record, because it is cache.
+not know, a payload that is not JSON -- is no record.
 """
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from pydantic import BaseModel
 
 from etsy_listings.core.ai import proposals
 from etsy_listings.core.ai.proposals import (
     ProposalChoices,
+    ProposalRecord,
     ProposalReplacedError,
     ProposalStore,
     SeoProposalSnapshot,
 )
 from etsy_listings.core.listing_artifacts import remove_listing
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
-
-from tests.support.refusals import refuse_reads
 
 GENERATED = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 LATER = datetime(2026, 9, 25, 9, 30, tzinfo=UTC)
@@ -94,29 +94,6 @@ def test_a_saved_proposal_loads_back_with_every_section_pending(store: ProposalS
 
 
 def test_no_proposal_is_none(store: ProposalStore) -> None:
-    assert store.load("take-a-hike") is None
-
-
-def test_a_proposal_read_while_it_is_replaced_is_still_there(
-    store: ProposalStore, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Windows refuses to open a record mid-replace; a read that lands there
-    waits the save out rather than finding no proposal."""
-    _put(store)
-    refuse_reads(monkeypatch, 3)
-
-    record = store.load("take-a-hike")
-
-    assert record is not None
-    assert record.proposal == _choices()
-
-
-def test_a_proposal_that_stays_unreadable_is_no_proposal(
-    store: ProposalStore, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _put(store)
-    refuse_reads(monkeypatch, 1000)
-
     assert store.load("take-a-hike") is None
 
 
@@ -222,25 +199,33 @@ def test_a_record_is_read_back_only_under_the_name_that_wrote_it(
 def test_an_unreadable_record_is_no_record(
     workspace: Workspace, store: ProposalStore, content: str
 ) -> None:
-    path = workspace.proposal_file("take-a-hike")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+    with state_db(workspace).write() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO proposals (listing_name, updated_at, payload_json) "
+            "VALUES (?, ?, ?)",
+            ("take-a-hike", GENERATED.isoformat(), content),
+        )
 
     assert store.load("take-a-hike") is None
 
 
-def test_the_record_is_schema_versioned_json_under_the_exact_name(
+def test_the_record_is_schema_versioned_json_in_state_db_under_the_exact_name(
     workspace: Workspace, store: ProposalStore
 ) -> None:
-    """ADR-0003's layout, moved by ADR-0071: ``.state/proposals/<listing>.json``. Not the
-    casefold, which gave two listings differing only in case one file."""
+    """ADR-0076: proposals live in ``state.db`` keyed by exact ``listing_name`` with zero JSON
+    files written under ``.state/proposals/``."""
     _put(store, "Take-A-Hike")
 
-    raw = json.loads(workspace.proposal_file("Take-A-Hike").read_text(encoding="utf-8"))
-
-    assert workspace.proposal_file("Take-A-Hike").name == "Take-A-Hike.json"
-    # Names, not paths: a WindowsPath compares case-insensitively.
-    assert workspace.proposal_file("take-a-hike").name == "take-a-hike.json"
+    assert workspace.state_db_file().is_file()
+    assert not workspace.proposals_dir().exists()
+    with state_db(workspace).read() as conn:
+        row = conn.execute(
+            "SELECT listing_name, payload_json FROM proposals WHERE listing_name = ?",
+            ("Take-A-Hike",),
+        ).fetchone()
+    assert row is not None
+    raw = json.loads(str(row[1]))
+    assert row[0] == "Take-A-Hike"
     assert raw["schema"] == 1
     assert raw["listing"] == "Take-A-Hike"
 
@@ -298,17 +283,17 @@ def test_a_resolution_cannot_bring_back_a_proposal_another_store_removed(
     _put(store)
     engine_store = ProposalStore(workspace)
     removing = threading.Thread(target=engine_store.remove, args=("take-a-hike",))
-    real_write = proposals.write_model
+    real_write = proposals._upsert_proposal
     hooked = {"fired": False}
 
-    def write_after_starting_the_remove(path: Path, record: BaseModel, *, by_alias: bool) -> None:
+    def write_after_starting_the_remove(conn: sqlite3.Connection, record: ProposalRecord) -> None:
         if not hooked["fired"]:
             hooked["fired"] = True
             removing.start()
             removing.join(timeout=0.5)  # time to finish, if nothing holds it back
-        real_write(path, record, by_alias=by_alias)
+        real_write(conn, record)
 
-    monkeypatch.setattr(proposals, "write_model", write_after_starting_the_remove)
+    monkeypatch.setattr(proposals, "_upsert_proposal", write_after_starting_the_remove)
 
     store.resolve("take-a-hike", generated_at=GENERATED, title="accepted")
     removing.join(timeout=10)

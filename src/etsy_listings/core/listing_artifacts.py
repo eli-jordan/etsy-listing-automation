@@ -82,4 +82,4 @@ _KEYED_PATHS: tuple[Callable[[Workspace, str], Path], ...] = (
     Workspace.layer_previews_dir,
 )
 """The listing's own directories. Market snapshots live in ``cache.db`` and proposals in
-:class:`ProposalStore`, which move and delete them by listing name."""
+``state.db`` via :class:`ProposalStore`, which move and delete them by listing name."""
