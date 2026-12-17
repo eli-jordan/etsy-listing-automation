@@ -71,7 +71,7 @@ export function TemplateRow({
     <div className={classes.filter(Boolean).join(" ")}>
       <div className="loc-tmpl__head" onClick={onToggleOpen} onMouseEnter={onHover}>
         <span className="size-[30px] flex-none rounded-sm bg-neutral-200 overflow-hidden [&_img]:w-full [&_img]:h-full [&_img]:object-cover [&_img]:block [.loc-tmpl--dimmed_&]:[&_img]:opacity-[0.45]">
-          <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" />
+          <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" decoding="async" />
         </span>
         <span className="flex-1 min-w-0">
           <span className="loc-tmpl__name">{template.name}</span>

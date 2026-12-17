@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
@@ -15,7 +16,6 @@ from etsy_listings.core.application.backup_repository import (
     ensure_workspace_id,
     seller_today,
 )
-from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.destinations import (
@@ -47,6 +47,7 @@ from etsy_listings.core.backup.state import (
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.settings import BackupSettings
 from etsy_listings.core.errors import ConflictError, MissingError, UserFacingError
+from etsy_listings.core.workspace.sqlite import backup_sqlite
 from etsy_listings.core.workspace.workspace import Workspace
 
 Clock = Callable[[], datetime]
@@ -87,6 +88,12 @@ EXCLUDES: tuple[str, ...] = (
     ".cache/staging/*/uploads/incoming.png",
     ".cache/staging/*/upload.zip",
     ".cache/telemetry",
+    ".cache/cache.db",
+    ".cache/cache.db-wal",
+    ".cache/cache.db-shm",
+    ".state/state.db",
+    ".state/state.db-wal",
+    ".state/state.db-shm",
     "_renderer/maps/staging",
     "_renderer/calibration-transaction",
 )
@@ -133,7 +140,7 @@ class BackupRunner:
             run.stopped, run.failure = True, str(exc)
         except UserFacingError as exc:
             run.failure = str(exc)
-        except OSError as exc:
+        except (OSError, sqlite3.Error) as exc:
             run.failure = str(exc)
         record = run.record(self.now())
         BackupStateStore(self.home).append_run(record)
@@ -163,7 +170,6 @@ class BackupRunner:
         repository.forget(
             backup.settings.retention, workspace_id=backup.workspace_id, cancel=cancel
         )
-        self._rewrite(repository, cancel)
         state = backup.state()
         prune = self._prune_due(state)
         if prune:
@@ -175,16 +181,6 @@ class BackupRunner:
             run.enter("checking")
             run.failure = self._check(repository, backup.store, cancel=cancel).message
 
-    def _rewrite(self, repository: Repository, cancel: threading.Event | None) -> None:
-        """Deleted buyer data out of every snapshot before any prune, so the prune removes it
-        (ADR-0063). After forget, which leaves fewer snapshots to rewrite; reported as part of
-        forgetting, since both take old data out of the backups."""
-        rewrites = BackupRewrites(self.workspace)
-        excludes = rewrites.pending()
-        if excludes:
-            repository.rewrite(excludes, cancel=cancel)
-            rewrites.done(excludes)
-
     def _back_up(
         self,
         repository: Repository,
@@ -192,6 +188,9 @@ class BackupRunner:
         run: _Run,
         cancel: threading.Event | None,
     ) -> None:
+        state_db_file = self.workspace.state_db_file()
+        if (cancel is None or not cancel.is_set()) and state_db_file.is_file():
+            backup_sqlite(state_db_file, self.workspace.state_snapshot_file())
         summary = repository.back_up(
             self.workspace.root,
             workspace_id=backup.workspace_id,

@@ -70,6 +70,16 @@ export function fakeCalibrator(): FakeCalibrator {
     .on("GET", "/api/templates/{name}/swatch", async ({ params, query }) => {
       const hex = await calibrator.getTemplateSwatch(params.name ?? "", query.get("colour") ?? "");
       return hex instanceof Response ? hex : { hex };
+    })
+    .on("GET", "/api/templates/{name}/swatches", async ({ params, query }) => {
+      const colours = (query.get("colours") ?? "").split(",").filter(Boolean);
+      const pairs = await Promise.all(
+        colours.map(async (colour) => {
+          const hex = await calibrator.getTemplateSwatch(params.name ?? "", colour);
+          return typeof hex === "string" ? ([colour, hex] as const) : null;
+        }),
+      );
+      return Object.fromEntries(pairs.filter((pair) => pair !== null));
     });
   made = { server, calibrator };
   return calibrator;

@@ -24,6 +24,7 @@ from etsy_listings.cli.render import format_blocked, format_plan
 from etsy_listings.cli.setup import run_setup
 from etsy_listings.cli.ui import simulator, ui
 from etsy_listings.core import connections
+from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
 from etsy_listings.core.clients.printify import (
     PrintifyAuthError,
@@ -329,6 +330,7 @@ def apply(
     reported as blocked and skipped. New listings stay Etsy drafts unless you
     pass --publish; `plan --publish` shows which it would publish."""
     workspace = open_workspace(root)
+    ensure_state_imported(workspace)
 
     def announce(event: EngineRunEvent) -> None:
         if isinstance(event, EngineListingPlanned):

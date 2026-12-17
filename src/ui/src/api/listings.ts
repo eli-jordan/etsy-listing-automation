@@ -83,13 +83,13 @@ export function listingScenePreviewUrl(
   template: string,
   colour: string | null,
   cacheKey: string,
-  scale: "editor" | "full" = "full",
+  scale: "tile" | "editor" | "full" = "full",
   entry: string | null = null,
   layers = false,
 ): string {
   const params = new URLSearchParams({ template });
   if (colour) params.set("colour", colour);
-  if (scale === "editor") params.set("scale", scale);
+  if (scale !== "full") params.set("scale", scale);
   params.set("v", cacheKey);
   if (entry !== null) params.set("entry", entry);
   // The entry's layers drawn over its scene (technical design, *API*).
@@ -138,10 +138,16 @@ export function listingSceneArtworkUrl(
   return `/api/listings/${encodeURIComponent(listing)}/scene-artwork?${params.toString()}`;
 }
 
-export function listingDesignThumbnailUrl(name: string): string {
-  return fileUrl("designs", SHOP, name, { thumbnail: true });
+export function listingDesignThumbnailUrl(name: string, version?: string | null): string {
+  return fileUrl("designs", SHOP, name, {
+    thumbnail: true,
+    ...(version ? { version } : {}),
+  });
 }
 
-export function listingDesignPreviewUrl(name: string): string {
-  return fileUrl("designs", SHOP, name, { preview: true });
+export function listingDesignPreviewUrl(name: string, version?: string | null): string {
+  return fileUrl("designs", SHOP, name, {
+    preview: true,
+    ...(version ? { version } : {}),
+  });
 }

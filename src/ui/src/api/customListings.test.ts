@@ -52,6 +52,12 @@ describe("styleReferenceUrl", () => {
     expect(styleReferenceUrl("pet tee", "./style-reference.png")).toBe(
       "/api/files/style-references/pet%20tee/.%2Fstyle-reference.png",
     );
+    expect(styleReferenceUrl("pet tee", "./style-reference.png", 2, "thumbnail")).toBe(
+      "/api/files/style-references/pet%20tee/.%2Fstyle-reference.png?thumbnail=1&v=2",
+    );
+    expect(styleReferenceUrl("pet tee", "", 0, "editor")).toBe(
+      "/api/files/style-references/pet%20tee/?editor=1",
+    );
   });
 });
 

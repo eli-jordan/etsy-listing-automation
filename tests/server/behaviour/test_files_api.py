@@ -91,6 +91,82 @@ def test_a_preview_is_bigger_than_a_thumbnail_but_capped(
         assert img.size == (1000, 1200)
 
 
+def test_editor_serves_a_cached_webp_preview_and_304_on_matching_etag(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """Lightbox fit-to-screen asks for `?editor=1` on large common-media PNGs: a 900px WebP
+    replaces multi-megabyte raw PNG transfers while `1:1` keeps fetching the untouched file."""
+    source = workspace.common_media_dir() / "info-card.png"
+    _picture(source, size=(2048, 2048))
+
+    first = client.get(f"{FILES}/common-media/shop/info-card.png", params={"editor": 1})
+    assert (first.status_code, first.headers["content-type"]) == (200, "image/webp")
+    assert first.headers["cache-control"] == "no-cache"
+    assert "etag" in first.headers
+    with Image.open(BytesIO(first.content)) as img:
+        assert max(img.size) == 900
+
+    revalidated = client.get(
+        f"{FILES}/common-media/shop/info-card.png",
+        params={"editor": 1},
+        headers={"If-None-Match": first.headers["etag"]},
+    )
+    assert revalidated.status_code == 304
+    assert revalidated.content == b""
+
+
+def test_editor_refuses_a_video(client: TestClient, workspace: Workspace) -> None:
+    _video(workspace.common_media_dir() / "intro.mp4")
+
+    assert (
+        client.get(f"{FILES}/common-media/shop/intro.mp4", params={"editor": 1}).status_code == 415
+    )
+
+
+def test_versioned_resized_preview_is_cached_immutably(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """When the caller supplies a file-version token ``v``, browsers serve repeat views of the
+    thumbnail from cache with no ``304`` round trip."""
+    _picture(workspace.root / "designs" / "owl.png")
+
+    unversioned = client.get(f"{FILES}/designs/shop/owl", params={"thumbnail": 1})
+    versioned = client.get(f"{FILES}/designs/shop/owl", params={"thumbnail": 1, "v": "abc123"})
+
+    assert unversioned.headers["cache-control"] == "no-cache"
+    assert versioned.headers["cache-control"] == "private, max-age=31536000, immutable"
+
+
+def test_raw_file_answers_304_on_matching_etag(client: TestClient, workspace: Workspace) -> None:
+    _picture(workspace.common_media_dir() / "info-card.png")
+
+    first = client.get(f"{FILES}/common-media/shop/info-card.png")
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "no-cache"
+    assert "etag" in first.headers
+
+    second = client.get(
+        f"{FILES}/common-media/shop/info-card.png",
+        headers={"If-None-Match": first.headers["etag"]},
+    )
+    assert second.status_code == 304
+    assert second.content == b""
+
+
+def test_style_reference_with_counter_version_stays_no_cache(
+    client: TestClient, workspace: Workspace
+) -> None:
+    listing_dir = workspace.listing_dir("take-a-hike")
+    _picture(listing_dir / "ref.png")
+
+    response = client.get(
+        f"{FILES}/style-references/take-a-hike/.%2Fref.png",
+        params={"thumbnail": 1, "v": "1"},
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
 @pytest.mark.parametrize(
     ("name", "media_type"),
     [
@@ -212,3 +288,43 @@ def test_a_symlink_out_of_its_folder_is_neither_listed_nor_served(
 
     assert client.get("/api/listings/take-a-hike/media-files").json() == []
     assert client.get(f"{FILES}/listings/take-a-hike/shop.png").status_code == 400
+
+
+def test_concurrent_cold_thumbnail_requests_render_once(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from etsy_listings.server.api import files as files_api
+
+    source = workspace.root / "designs" / "burst.png"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (400, 400), (10, 120, 200, 255)).save(source)
+
+    calls = 0
+    started = threading.Event()
+    release = threading.Event()
+    real_render = files_api._render_thumbnail
+
+    def slow_render(path: Path, longest: int) -> bytes:
+        nonlocal calls
+        calls += 1
+        started.set()
+        release.wait(timeout=5)
+        return real_render(path, longest)
+
+    monkeypatch.setattr(files_api, "_render_thumbnail", slow_render)
+    cache_dir = workspace.cache("thumbnails")
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(files_api.thumbnail_response, source, cache_dir=cache_dir)
+        assert started.wait(timeout=5)
+        second = pool.submit(files_api.thumbnail_response, source, cache_dir=cache_dir)
+        third = pool.submit(files_api.thumbnail_response, source, cache_dir=cache_dir)
+        release.set()
+        results = [f.result() for f in (first, second, third)]
+
+    assert calls == 1
+    assert all(r.status_code == 200 for r in results)
+    assert results[0].body == results[1].body == results[2].body

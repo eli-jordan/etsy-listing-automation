@@ -1228,9 +1228,12 @@ export interface paths {
     /**
      * Workspace File
      * @description The file as it is on disk -- exactly what Etsy would receive -- or with
-     *     ``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big
-     *     enough for a phone page's hero. A video answers ``415`` to either, because the page draws
-     *     its own poster with ``<video>``.
+     *     ``thumbnail`` a picture small enough to pick it out of a list, with ``preview`` a PNG
+     *     big enough for a phone page's hero, or with ``editor`` a 900px WebP for lightbox review.
+     *     ``v`` is a version token supplied by the caller; when set on a resized preview, the
+     *     response is marked ``immutable`` so repeat visits paint from cache with no ``304`` round
+     *     trip. A video answers ``415`` to any resized preview, because the page draws its own
+     *     poster with ``<video>``.
      */
     get: operations["workspace_file_api_files__scope___owner___path__get"];
     put?: never;
@@ -3683,10 +3686,31 @@ export interface paths {
     /**
      * Swatch
      * @description This colour's real garment shade, for a quick-glance dot next to its
-     *     name -- sampled off the colour's own photo, decoded through the preview
-     *     memo. Any kind but colour-matrix 404s, as a photo-less colour does.
+     *     name -- sampled off the colour's own photo, memoised by file version.
+     *     Any kind but colour-matrix 404s, as a photo-less colour does.
      */
     get: operations["swatch_api_templates__name__swatch_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/templates/{name}/swatches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Swatches
+     * @description Garment shade hex strings for every requested colour (comma-separated, or every photo
+     *     in the template when omitted) in one request. Missing colours are left out.
+     */
+    get: operations["swatches_api_templates__name__swatches_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4748,10 +4772,24 @@ export interface components {
       deployable: boolean;
       /** Design */
       design: string;
+      /**
+       * Design Backdrop
+       * @description The backdrop ``design`` reads against in a batch card, available before the listings
+       *     list loads.
+       */
+      design_backdrop: ("light" | "dark") | null;
+      /**
+       * Design Version
+       * @description File-stat cache token for ``design`` when open, so the batch view shares the listings
+       *     table's immutable thumbnail URL.
+       */
+      design_version: string | null;
       /** Error */
       error: string | null;
       /** Id */
       id: string;
+      /** @description The listing's first gallery image when open, or ``None`` if it has none. */
+      lead_picture: components["schemas"]["LeadPicture"] | null;
       /** Name */
       name: string;
       /**
@@ -7216,7 +7254,7 @@ export interface components {
     };
     /**
      * Health
-     * @description ``.state/extension-health.json``: the last report and the alert it raised.
+     * @description ``state.db``'s ``extension_health``: the last report and the alert it raised.
      */
     Health: {
       /** Alert */
@@ -7330,6 +7368,20 @@ export interface components {
        * @description The version this edit was made from.
        */
       version: string;
+    };
+    /**
+     * LeadPicture
+     * @description A listing's first gallery image, carried on a batch row so a mobile hero fetches its
+     *     mockup directly without waiting for a per-listing ``GET /api/listings/{name}`` round trip.
+     */
+    LeadPicture: {
+      /**
+       * Entry
+       * @description The first non-video entry of ``listing.media``.
+       */
+      entry: components["schemas"]["TemplateMediaEntry"] | string;
+      /** @description Its scene/layered cache tokens when ``entry`` is a template mockup. */
+      versions?: components["schemas"]["PictureVersions"] | null;
     };
     /** ListChangeDTO */
     ListChangeDTO: {
@@ -7766,6 +7818,11 @@ export interface components {
        *     ``None`` with no readable design.
        */
       design_backdrop?: ("light" | "dark") | null;
+      /**
+       * Design Version
+       * @description File-stat cache token for ``design``, so its thumbnail URL can be cached immutably.
+       */
+      design_version?: string | null;
       /** Etsy Listing Id */
       etsy_listing_id?: number | null;
       /** Garment Profile */
@@ -8616,7 +8673,7 @@ export interface components {
     };
     /**
      * OrderEvent
-     * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
+     * @description A timeline entry: one row of ``order_events``. Named apart from the preparation
      *     job's ``Event`` in the contract.
      */
     OrderEvent: {
@@ -14568,6 +14625,8 @@ export interface operations {
       query?: {
         thumbnail?: boolean;
         preview?: boolean;
+        editor?: boolean;
+        v?: string | null;
       };
       header?: never;
       path: {
@@ -16112,6 +16171,7 @@ export interface operations {
     parameters: {
       query: {
         hash: string;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -16329,6 +16389,7 @@ export interface operations {
     parameters: {
       query?: {
         hash?: string | null;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -16363,6 +16424,7 @@ export interface operations {
     parameters: {
       query?: {
         hash?: string | null;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -16816,7 +16878,7 @@ export interface operations {
       query: {
         template: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
         v?: string | null;
         entry?: string | null;
         layers?: boolean;
@@ -16854,7 +16916,7 @@ export interface operations {
       query: {
         template: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
         v?: string | null;
         entry?: string | null;
         layers?: boolean;
@@ -17069,8 +17131,9 @@ export interface operations {
         template: string;
         design: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
         position?: string | null;
+        v?: string | null;
       };
       header?: never;
       path?: never;
@@ -17152,7 +17215,7 @@ export interface operations {
       query: {
         template: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path?: never;
@@ -19617,7 +19680,7 @@ export interface operations {
         design?: string | null;
         test_design?: string | null;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -19999,6 +20062,41 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SwatchResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  swatches_api_templates__name__swatches_get: {
+    parameters: {
+      query?: {
+        colours?: string | null;
+      };
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: string;
+          };
         };
       };
       /** @description Validation Error */

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 import threading
 import time
 from collections import Counter
@@ -51,6 +52,7 @@ from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.calibration import CalibrationStore, json_bytes
 from etsy_listings.core.workspace.file_version import file_version
 from etsy_listings.core.workspace.locks import keyed_lock
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.template_state import template_state
 
 _RECORD = "fit.json"
@@ -99,11 +101,15 @@ class PositionFit:
 
 
 def scene_map_content(content_digest: str, fits: Mapping[str | None, PositionFit]) -> str:
-    if not fits:
+    return scene_map_content_digests(content_digest, {key: fit.digest for key, fit in fits.items()})
+
+
+def scene_map_content_digests(content_digest: str, fit_digests: Mapping[str | None, str]) -> str:
+    if not fit_digests:
         return content_digest
     document = {
         "generation": content_digest,
-        "fits": {placement_key(key): fit.digest for key, fit in fits.items()},
+        "fits": {placement_key(key): digest for key, digest in fit_digests.items()},
     }
     return hashlib.sha256(json_bytes(document)).hexdigest()
 
@@ -153,6 +159,7 @@ _FITS: BoundedCache[tuple[Any, ...], PositionFit] = BoundedCache(
     256 * 1024 * 1024,
     size=lambda fit: sum(a.nbytes for a in arrays_of(fit.maps).values()),
 )
+_FIT_DIGESTS: BoundedCache[tuple[Any, ...], str] = BoundedCache(1024)
 
 
 class PositionFits:
@@ -216,26 +223,50 @@ class PositionFits:
                     if _LEASED[key] <= 0:
                         del _LEASED[key]
 
-    def read(self, request: FitRequest) -> PositionFit | None:
-        key = request.key
-        directory = self.workspace.position_fit(key)
+    def _fit_signature(self, request: FitRequest) -> tuple[Any, ...] | None:
+        directory = self.workspace.position_fit(request.key)
         try:
-            signature = (
+            return (
                 str(directory).casefold(),
                 *file_version(directory / _RECORD),
                 *file_version(directory / _ARCHIVE),
             )
         except OSError:
             return None
+
+    def read(self, request: FitRequest) -> PositionFit | None:
+        signature = self._fit_signature(request)
+        if signature is None:
+            return None
         cached = _FITS.get(signature)
         if cached is not None:
             return cached
+        directory = self.workspace.position_fit(request.key)
         try:
             fit = self._load(directory, request.inputs)
         except (OSError, ValueError):
             return None
         _FITS.put(signature, fit)
+        _FIT_DIGESTS.put(signature, fit.digest)
+        _save_fit_digest(self.workspace, request.key, repr(signature), fit.digest)
         return fit
+
+    def ensure_digest(self, request: FitRequest) -> str:
+        """The validated numerical digest of ``request``'s fit without pinning its float32 maps."""
+        signature = self._fit_signature(request)
+        if signature is not None:
+            cached = _FIT_DIGESTS.get(signature)
+            if cached is not None:
+                return cached
+            saved = _load_fit_digest(self.workspace, request.key, repr(signature))
+            if saved is not None:
+                _FIT_DIGESTS.put(signature, saved)
+                return saved
+        fit = self.ensure(request)
+        if (refreshed := self._fit_signature(request)) is not None:
+            _FIT_DIGESTS.put(refreshed, fit.digest)
+            _save_fit_digest(self.workspace, request.key, repr(refreshed), fit.digest)
+        return fit.digest
 
     def ensure(self, request: FitRequest) -> PositionFit:
         key = request.key
@@ -332,6 +363,7 @@ class PositionFits:
             if name in keep or busy or self._modified_since(name, since):
                 continue
             self.workspace.remove_position_fit(name)
+            _delete_fit_digest(self.workspace, name)
             removed.append(name)
         return removed
 
@@ -342,6 +374,38 @@ class PositionFits:
             return self.workspace.position_fit(name).stat().st_mtime >= since
         except OSError:
             return True
+
+
+def _load_fit_digest(workspace: Workspace, fit_key: str, fit_stamp: str) -> str | None:
+    def query(conn: sqlite3.Connection) -> str | None:
+        row = conn.execute(
+            "SELECT digest FROM fit_digests WHERE fit_key = ? AND fit_stamp = ?",
+            (fit_key, fit_stamp),
+        ).fetchone()
+        return row[0] if row is not None and isinstance(row[0], str) else None
+
+    with suppress(OSError, sqlite3.Error):
+        return cache_db(workspace).read_with_recovery(query)
+    return None
+
+
+def _save_fit_digest(workspace: Workspace, fit_key: str, fit_stamp: str, digest: str) -> None:
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO fit_digests (fit_key, fit_stamp, digest) VALUES (?, ?, ?)",
+            (fit_key, fit_stamp, digest),
+        )
+
+    with suppress(OSError, sqlite3.Error):
+        cache_db(workspace).write_with_recovery(persist)
+
+
+def _delete_fit_digest(workspace: Workspace, fit_key: str) -> None:
+    def remove(conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM fit_digests WHERE fit_key = ?", (fit_key,))
+
+    with suppress(OSError, sqlite3.Error):
+        cache_db(workspace).write_with_recovery(remove)
 
 
 def scan_started() -> float:

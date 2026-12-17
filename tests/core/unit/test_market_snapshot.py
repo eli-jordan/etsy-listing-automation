@@ -4,7 +4,7 @@ survives a reload (features/market-seo-20260924/spec.md, *Cache*; implementation
 from __future__ import annotations
 
 import json
-import os
+import sqlite3
 from datetime import UTC, datetime
 
 import pytest
@@ -17,7 +17,8 @@ from etsy_listings.core.market import (
     snapshot,
 )
 from etsy_listings.core.market.snapshot import MarketSnapshot
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace.sqlite import cache_db, close_workspace_dbs
 
 SEARCHED_AT = datetime(2026, 9, 24, 12, 30, tzinfo=UTC)
 
@@ -97,7 +98,9 @@ def test_a_saved_snapshot_loads_back_equal(workspace: Workspace) -> None:
     snapshot.save(workspace, "take-a-hike", taken)
 
     assert snapshot.load(workspace, "take-a-hike") == taken
-    assert workspace.market_snapshot_file("take-a-hike").is_file()
+    assert workspace.cache_db_file().is_file()
+    assert not workspace.market_snapshot_file("take-a-hike").exists()
+    assert not workspace.cache(layout.MARKET_DIR).exists()
 
 
 def test_saving_again_replaces_the_previous_snapshot(workspace: Workspace) -> None:
@@ -119,31 +122,108 @@ def test_a_listing_with_no_snapshot_loads_none(workspace: Workspace) -> None:
     ids=["empty", "not-json", "not-an-object", "wrong-shape"],
 )
 def test_a_corrupt_snapshot_loads_none(workspace: Workspace, text: str) -> None:
-    path = workspace.market_snapshot_file("take-a-hike")
-    path.parent.mkdir(parents=True)
-    path.write_text(text, encoding="utf-8")
+    with cache_db(workspace).write() as conn:
+        conn.execute(
+            "INSERT INTO market_snapshots (listing_name, updated_at, payload_json) "
+            "VALUES (?, ?, ?)",
+            ("take-a-hike", SEARCHED_AT.isoformat(), text),
+        )
 
     assert snapshot.load(workspace, "take-a-hike") is None
 
 
-def test_a_failed_write_leaves_the_previous_snapshot_whole(
-    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Atomic: the new snapshot is written beside the old one and swapped in,
-    so a crash mid-write never leaves a half file where the panel reads."""
+def test_a_failed_write_leaves_the_previous_snapshot_whole(workspace: Workspace) -> None:
+    """Atomic: a failed SQLite write rolls back, leaving the previous row intact."""
     before = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
     snapshot.save(workspace, "take-a-hike", before)
 
-    def crash(source: object, destination: object) -> None:
-        raise OSError("disk full")
+    with cache_db(workspace).write() as conn:
+        conn.execute(
+            "CREATE TRIGGER abort_snapshot_write BEFORE INSERT ON market_snapshots "
+            "BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+        )
 
-    monkeypatch.setattr(os, "replace", crash)
-    with pytest.raises(OSError, match="disk full"):
+    with pytest.raises(sqlite3.Error, match="disk full"):
         snapshot.save(
             workspace, "take-a-hike", MarketSnapshot.of(_empty(), searched_at=SEARCHED_AT)
         )
-    monkeypatch.undo()
 
     assert snapshot.load(workspace, "take-a-hike") == before
-    siblings = list(workspace.market_snapshot_file("take-a-hike").parent.iterdir())
-    assert [p.name for p in siblings] == ["take-a-hike.json"]
+
+
+def test_moving_a_snapshot_renames_the_row_and_replaces_stale_target(workspace: Workspace) -> None:
+    original = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    stale = MarketSnapshot.of(_empty(), searched_at=datetime(2026, 9, 25, tzinfo=UTC))
+    snapshot.save(workspace, "take-a-hike", original)
+    snapshot.save(workspace, "hike-away", stale)
+
+    snapshot.move(workspace, "take-a-hike", "hike-away")
+
+    assert snapshot.load(workspace, "hike-away") == original
+    assert snapshot.load(workspace, "take-a-hike") is None
+
+
+def test_removing_a_snapshot_deletes_only_that_listing(workspace: Workspace) -> None:
+    first = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    other = MarketSnapshot.of(_empty(), searched_at=SEARCHED_AT)
+    snapshot.save(workspace, "take-a-hike", first)
+    snapshot.save(workspace, "other-listing", other)
+
+    snapshot.remove(workspace, "take-a-hike")
+
+    assert snapshot.load(workspace, "take-a-hike") is None
+    assert snapshot.load(workspace, "other-listing") == other
+
+
+def test_wiping_cache_db_returns_none_for_snapshots(workspace: Workspace) -> None:
+    taken = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    snapshot.save(workspace, "take-a-hike", taken)
+
+    close_workspace_dbs(workspace.root)
+    workspace.cache_db_file().unlink()
+
+    assert snapshot.load(workspace, "take-a-hike") is None
+    snapshot.save(workspace, "take-a-hike", taken)
+    assert snapshot.load(workspace, "take-a-hike") == taken
+
+
+def _file(workspace: Workspace, name: str, text: str) -> None:
+    path = workspace.market_snapshot_file(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_snapshots_saved_as_files_are_kept_once(workspace: Workspace) -> None:
+    """The top listings panel keeps the research a listing had before ``cache.db``."""
+    old = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    newer = MarketSnapshot.of(_empty(), searched_at=datetime(2026, 9, 25, tzinfo=UTC))
+    _file(workspace, "take-a-hike", old.model_dump_json(indent=2))
+    _file(workspace, "hike-away", old.model_dump_json(indent=2))
+    _file(workspace, "broken", "{truncated")
+    snapshot.save(workspace, "hike-away", newer)
+
+    assert snapshot.adopt_files(workspace) == 1
+
+    assert snapshot.load(workspace, "take-a-hike") == old
+    assert snapshot.load(workspace, "hike-away") == newer
+    assert snapshot.load(workspace, "broken") is None
+    # Set aside, so a listing deleted since can't get its research back.
+    snapshot.remove(workspace, "take-a-hike")
+    assert snapshot.adopt_files(workspace) == 0
+    assert snapshot.load(workspace, "take-a-hike") is None
+    assert not workspace.market_snapshots_dir().exists()
+
+
+def test_snapshot_files_that_will_not_move_are_still_kept(
+    workspace: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = MarketSnapshot.of(_result(), searched_at=SEARCHED_AT)
+    _file(workspace, "take-a-hike", old.model_dump_json(indent=2))
+
+    def refuse(*_args: object) -> None:
+        raise OSError("in use")
+
+    monkeypatch.setattr("pathlib.Path.replace", refuse)
+
+    assert snapshot.adopt_files(workspace) == 1
+    assert snapshot.load(workspace, "take-a-hike") == old

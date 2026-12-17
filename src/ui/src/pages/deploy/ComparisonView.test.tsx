@@ -109,7 +109,7 @@ describe("ComparisonView: an image re-rendered in place", () => {
     expect(before).toHaveAttribute("src", "https://etsy.cdn/1.jpg");
     expect(after).toHaveAttribute(
       "src",
-      "/api/listings/x/previews/hanging-on-fence/chambray?hash=abc",
+      "/api/listings/x/previews/hanging-on-fence/chambray?hash=abc&scale=tile",
     );
   });
 });
@@ -165,7 +165,9 @@ describe("ComparisonView", () => {
     ]);
 
     expect(
-      document.querySelector('img[src="/api/files/listings/take-a-hike/shots%2Fback.png"]'),
+      document.querySelector(
+        'img[src="/api/files/listings/take-a-hike/shots%2Fback.png?thumbnail=1"]',
+      ),
     ).not.toBeNull();
   });
 });
@@ -274,7 +276,7 @@ describe("ComparisonView's rendered scenes", () => {
 
     expect(
       document.querySelector(
-        `img[src="/api/listings/take-a-hike/previews/flat-lay/black?hash=${sceneHash}"]`,
+        `img[src="/api/listings/take-a-hike/previews/flat-lay/black?hash=${sceneHash}&scale=tile"]`,
       ),
     ).not.toBeNull();
   });
@@ -317,11 +319,11 @@ describe("ComparisonView's rendered scenes", () => {
 
     expect(screen.getByAltText("flat-lay-black")).toHaveAttribute(
       "src",
-      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${first}`,
+      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${first}&scale=tile`,
     );
     expect(screen.getByAltText("flat-lay-black-2")).toHaveAttribute(
       "src",
-      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${second}`,
+      `/api/listings/take-a-hike/previews/flat-lay/black?hash=${second}&scale=tile`,
     );
   });
 
@@ -432,7 +434,7 @@ describe("ComparisonView: an image with layers", () => {
     showLayered("stale");
 
     expect(screen.getByAltText(ref).getAttribute("src")).toBe(
-      `/api/listings/take-a-hike/layer-previews/${ref}?hash=${"f".repeat(64)}`,
+      `/api/listings/take-a-hike/layer-previews/${ref}?hash=${"f".repeat(64)}&scale=tile`,
     );
   });
 

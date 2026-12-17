@@ -10,7 +10,6 @@ rejected as unknown options rather than accepted and ignored.
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -23,7 +22,6 @@ from typer.testing import CliRunner
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.push_jobs import PUSH_JOB
 from etsy_listings.core.push.sender import WebPushSender
-from etsy_listings.core.workspace.atomic import read_bytes_retrying
 
 from tests.support.ai_runs import wait_for
 
@@ -86,14 +84,10 @@ def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
 ) -> None:
     seen = _capture_uvicorn(monkeypatch)
     runner.invoke(app, ["ui", "--root", str(workspace_root)])
-    schedule = workspace_root / ".state" / "schedule.json"
+    scheduler = seen["app"].state.services.scheduler
 
     def completed() -> set[str]:
-        return (
-            set(json.loads(read_bytes_retrying(schedule))["last_completed"])
-            if schedule.is_file()
-            else set()
-        )
+        return {name for name in scheduler.job_names if scheduler.last_completed(name) is not None}
 
     with TestClient(seen["app"]):
         wait_for(lambda: len(completed()) == 10)
@@ -109,6 +103,7 @@ def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
         "follow_up_replies",
         PUSH_JOB,
     }
+    assert not (workspace_root / ".state" / "schedule.json").exists()
 
 
 @pytest.mark.parametrize("flag", ["--browser", "--debug"])

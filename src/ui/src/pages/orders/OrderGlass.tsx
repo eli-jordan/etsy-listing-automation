@@ -38,7 +38,7 @@ function hero(page: OrderPage): { picture: ReactNode; className: string } {
   const mockup = current ? mockupOf(page, current) : null;
   if (mockup) return { picture: <img className={PHOTO} src={mockup} alt="" />, className: "" };
   if (!current) return { picture: null, className: "bg-surface" };
-  const picture = <img className={ART} src={versionFile(order, current)} alt="" />;
+  const picture = <img className={ART} src={versionFile(order, current, "editor")} alt="" />;
   return { picture, className: CHECKER };
 }
 

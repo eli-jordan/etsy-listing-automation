@@ -228,7 +228,7 @@ class EtsyListingStage(Stage[EtsyListingDesired, AppliedEtsyListing, EtsyListing
         listing_id = etsy_listing_id(lock)
         if listing_id is None:
             return None
-        return ctx.require_etsy().get_listing(listing_id)
+        return ctx.read_etsy_listing(listing_id)
 
     @override
     def plan(

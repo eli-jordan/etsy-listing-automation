@@ -25,6 +25,8 @@ from etsy_listings.core.clients.printify.resolve import (
     resolve_blueprint,
     resolve_print_provider,
 )
+from etsy_listings.core.workspace import Workspace
+from etsy_listings.core.workspace.sqlite import cache_db, cache_db_at, close_workspace_dbs
 
 BLUEPRINTS = [
     # Titles as Printify really returns them: generic, and shared between
@@ -248,8 +250,8 @@ def test_cached_catalog_client_serves_from_cache_without_hitting_inner(tmp_path:
             calls.append("blueprints")
             return super().blueprints()
 
-    cache_dir = tmp_path / "catalog"
-    cached = CachedCatalogClient(CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), cache_dir)
+    db = cache_db_at(tmp_path / "cache.db")
+    cached = CachedCatalogClient(CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), db)
 
     first = cached.blueprints()
     second = cached.blueprints()
@@ -260,9 +262,9 @@ def test_cached_catalog_client_serves_from_cache_without_hitting_inner(tmp_path:
 
 def test_cached_catalog_client_refetches_after_ttl_expiry(tmp_path: Path) -> None:
     clock = {"t": 1000.0}
-    cache_dir = tmp_path / "catalog"
+    db = cache_db_at(tmp_path / "cache.db")
     cached = CachedCatalogClient(
-        make_fake(), cache_dir, ttl=timedelta(seconds=10), clock=lambda: clock["t"]
+        make_fake(), db, ttl=timedelta(seconds=10), clock=lambda: clock["t"]
     )
     cached.blueprints()
     clock["t"] += 20
@@ -277,27 +279,22 @@ def test_an_entry_from_an_older_schema_is_ignored_not_decoded(tmp_path: Path) ->
     one under the fixed models still yields none -- the bug would look unfixed
     until the TTL expired. The cache is derivable, so a stale generation of it
     is discarded rather than trusted."""
-    cache_dir = tmp_path / "catalog"
-    cache_dir.mkdir(parents=True)
-    (cache_dir / "6-29.json").write_text(
-        json.dumps(
-            {
-                "fetched_at": 1e12,  # far in the future: not a TTL miss
-                "data": {"variants": [], "placeholders": []},
-            }
-        ),
-        encoding="utf-8",
-    )
+    db = cache_db_at(tmp_path / "cache.db")
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO printify_catalog (cache_key, fetched_at, payload_json) VALUES (?, ?, ?)",
+            ("variants:6:29", 1e12, json.dumps({"data": {"variants": [], "placeholders": []}})),
+        )
 
-    variant_set = CachedCatalogClient(make_fake(), cache_dir).variants(6, 29)
+    variant_set = CachedCatalogClient(make_fake(), db).variants(6, 29)
 
-    assert variant_set == VARIANTS[(6, 29)]  # refetched, not served from disk
+    assert variant_set == VARIANTS[(6, 29)]  # refetched, not served from cache
     assert variant_set.placeholder("front") is not None
 
 
 def test_an_entry_this_build_wrote_is_served_back(tmp_path: Path) -> None:
-    cache_dir = tmp_path / "catalog"
-    cached = CachedCatalogClient(make_fake(), cache_dir)
+    db = cache_db_at(tmp_path / "cache.db")
+    cached = CachedCatalogClient(make_fake(), db)
     assert cached.variants(6, 29) == cached.variants(6, 29) == VARIANTS[(6, 29)]
     assert cached.variants(6, 29).placeholder("front") is not None
 
@@ -310,10 +307,8 @@ def test_cached_shipping_serves_from_cache_without_hitting_inner(tmp_path: Path)
             calls.append("shipping")
             return super().shipping(blueprint_id, provider_id)
 
-    cache_dir = tmp_path / "catalog"
-    cached = CachedCatalogClient(
-        CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS, SHIPPING), cache_dir
-    )
+    db = cache_db_at(tmp_path / "cache.db")
+    cached = CachedCatalogClient(CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS, SHIPPING), db)
 
     first = cached.shipping(6, 29)
     second = cached.shipping(6, 29)
@@ -324,9 +319,9 @@ def test_cached_shipping_serves_from_cache_without_hitting_inner(tmp_path: Path)
 
 def test_cached_shipping_refetches_after_ttl_expiry(tmp_path: Path) -> None:
     clock = {"t": 1000.0}
-    cache_dir = tmp_path / "catalog"
+    db = cache_db_at(tmp_path / "cache.db")
     cached = CachedCatalogClient(
-        make_fake(), cache_dir, ttl=timedelta(seconds=10), clock=lambda: clock["t"]
+        make_fake(), db, ttl=timedelta(seconds=10), clock=lambda: clock["t"]
     )
     cached.shipping(6, 29)
     clock["t"] += 20
@@ -365,7 +360,99 @@ def test_the_catalog_wide_provider_list_is_cached_like_the_rest(tmp_path: Path) 
             calls.append("all")
             return super().all_print_providers()
 
-    cached = CachedCatalogClient(CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), tmp_path)
+    cached = CachedCatalogClient(
+        CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), cache_db_at(tmp_path / "cache.db")
+    )
 
     assert cached.all_print_providers() == cached.all_print_providers()
     assert calls == ["all"]
+
+
+def test_in_workspace_stores_catalog_in_cache_db_without_json_files(workspace: Workspace) -> None:
+    calls: list[str] = []
+
+    class CountingCatalog(FakeCatalogClient):
+        def blueprints(self) -> list[Blueprint]:
+            calls.append("blueprints")
+            return super().blueprints()
+
+        def print_providers(self, blueprint_id: int) -> list[PrintProvider]:
+            calls.append(f"providers:{blueprint_id}")
+            return super().print_providers(blueprint_id)
+
+        def all_print_providers(self) -> list[PrintProvider]:
+            calls.append("all")
+            return super().all_print_providers()
+
+        def variants(self, blueprint_id: int, provider_id: int) -> VariantSet:
+            calls.append(f"variants:{blueprint_id}:{provider_id}")
+            return super().variants(blueprint_id, provider_id)
+
+        def shipping(self, blueprint_id: int, provider_id: int) -> ShippingRates:
+            calls.append(f"shipping:{blueprint_id}:{provider_id}")
+            return super().shipping(blueprint_id, provider_id)
+
+    inner = CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS, SHIPPING)
+    first = CachedCatalogClient(inner, cache_db(workspace))
+    assert first.blueprints() == BLUEPRINTS
+    assert first.print_providers(6) == PROVIDERS[6]
+    assert first.all_print_providers() == PROVIDERS[6]
+    assert first.variants(6, 29) == VARIANTS[(6, 29)]
+    assert first.shipping(6, 29) == SHIPPING[(6, 29)]
+
+    second = CachedCatalogClient(inner, cache_db(workspace))
+    assert second.blueprints() == BLUEPRINTS
+    assert second.print_providers(6) == PROVIDERS[6]
+    assert second.all_print_providers() == PROVIDERS[6]
+    assert second.variants(6, 29) == VARIANTS[(6, 29)]
+    assert second.shipping(6, 29) == SHIPPING[(6, 29)]
+
+    assert calls == ["blueprints", "providers:6", "all", "variants:6:29", "shipping:6:29"]
+    assert workspace.cache_db_file().is_file()
+    assert not workspace.catalog_cache_dir().exists()
+
+
+def test_wiping_cache_db_falls_back_to_catalog_cache_miss(workspace: Workspace) -> None:
+    calls: list[str] = []
+
+    class CountingCatalog(FakeCatalogClient):
+        def blueprints(self) -> list[Blueprint]:
+            calls.append("blueprints")
+            return super().blueprints()
+
+    cached = CachedCatalogClient(
+        CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), cache_db(workspace)
+    )
+    assert cached.blueprints() == BLUEPRINTS
+    close_workspace_dbs(workspace.root)
+    workspace.cache_db_file().unlink()
+
+    assert cached.blueprints() == BLUEPRINTS
+    assert cached.blueprints() == BLUEPRINTS
+    assert calls == ["blueprints", "blueprints"]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    ["{not json", json.dumps({"schema": 2, "data": [{"bad": "shape"}]})],
+    ids=["invalid-json", "wrong-shape"],
+)
+def test_corrupt_catalog_payload_is_a_miss_not_an_error(tmp_path: Path, payload: str) -> None:
+    calls: list[str] = []
+
+    class CountingCatalog(FakeCatalogClient):
+        def blueprints(self) -> list[Blueprint]:
+            calls.append("blueprints")
+            return super().blueprints()
+
+    db = cache_db_at(tmp_path / "cache.db")
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO printify_catalog (cache_key, fetched_at, payload_json) VALUES (?, ?, ?)",
+            ("blueprints", 1e12, payload),
+        )
+    cached = CachedCatalogClient(CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), db)
+
+    assert cached.blueprints() == BLUEPRINTS
+    assert cached.blueprints() == BLUEPRINTS
+    assert calls == ["blueprints"]

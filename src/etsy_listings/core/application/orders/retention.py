@@ -1,20 +1,19 @@
 """The ``retention`` job: 90 days after delivery, a custom order's buyer data goes (customizable
-designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063).
+designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063; ADR-0078).
 
 The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
 files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
 Printify made when the app created the order (spike 3). The receipt's conversation keeps who
-wrote when and how each reply read, with every word emptied (ADR-0069). ``order.json``,
-``events.jsonl``, each run's record, budget and ledger, and ``print/`` stay, so the approved
-print file is there for a reprint. The backup is asked to rewrite the deleted paths and the
-conversation out of every snapshot before its next prune.
+wrote when and how each reply read, with every word emptied (ADR-0069). The order's
+row, its events, each run's record, budget and ledger, and ``print/`` stay, so the approved
+print file is there for a reprint. Older backup snapshots age out on restic's normal retention
+schedule without history rewrites (ADR-0078).
 
 A cancelled order never delivers, so its clock starts at cancellation; design.md keeps no buyer
 data for good. Its Printify product goes only once fulfilment has cancelled the Printify order.
 
-Each step can run again: the rewrite is asked for before the folders go, only while one is still
-there, and the order is marked done once its product is gone too. A Printify failure leaves the
-product for the next day's run; the buyer's files never wait on it.
+Each step can run again: the order is marked done once its product is gone too. A Printify
+failure leaves the product for the next day's run; the buyer's files never wait on it.
 """
 
 from __future__ import annotations
@@ -24,7 +23,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
-from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
@@ -120,16 +118,15 @@ def _clear(
 ) -> None:
     workspace = store.workspace
     folder = workspace.order_dir(order.receipt)
-    present = [folder / name for name in BUYER_DATA_DIRS if (folder / name).exists()]
-    run_files = _run_buyer_files(folder / layout.ORDER_RUNS_DIR)
-    if present or run_files:
-        paths = [*present, *run_files]
-        BackupRewrites(workspace).request(record_name(workspace, path) for path in paths)
-    for path in present:
-        remove_tree(path)
-    for path in run_files:
+    for name in BUYER_DATA_DIRS:
+        path = folder / name
+        if path.exists():
+            remove_tree(path)
+    for path in _run_buyer_files(folder / layout.ORDER_RUNS_DIR):
         _remove(path)
     _clear_conversation(workspace, order.receipt, now)
+    for copy in legacy_copies(workspace, order.receipt):
+        copy.unlink()
     store.update(
         order.receipt,
         lambda o: o.model_copy(update={"buyer_name": None, "recipient_name": None}),
@@ -148,17 +145,8 @@ def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> No
     store = ConversationStore(workspace)
     copies = migration_copies(workspace, receipt)
     with store.lock(receipt):
-        entries = store.load(receipt).entries
-        # The live order.json stays, so its snapshots stay too; only the migration's copy goes.
-        live = workspace.order_file(receipt)
-        paths = sorted({source for source, _ in copies if source != live})
-        if entries and entries[-1].type != "redacted":
-            paths.append(workspace.conversation_file(receipt))
-        if paths:
-            # Restic matches a relative path at any depth, including its migration copies.
-            BackupRewrites(workspace).request(record_name(workspace, p) for p in paths)
-            store.redact(receipt, at=now)
-        for _, copy in copies:
+        store.redact(receipt, at=now)
+        for copy in copies:
             copy.unlink()
 
 
@@ -230,16 +218,15 @@ def _printify_orders(
 
 def record_name(workspace: Workspace, path: Path) -> str:
     """A path under ``.state/`` named from ``.state/``, any other from the workspace root: how
-    backup rewrites and the retired migrations' copies name an order's or conversation's file,
-    so one name matches it on either side of the 2026-12-08 move (restic matches a relative
-    pattern at any depth)."""
+    the retired migrations' copies name an order's or conversation's file on either side of the
+    2026-12-08 move."""
     state = workspace.root / layout.STATE_DIR
     return path.relative_to(state if path.is_relative_to(state) else workspace.root).as_posix()
 
 
-def migration_copies(workspace: Workspace, receipt: int) -> list[tuple[Path, Path]]:
+def migration_copies(workspace: Workspace, receipt: int) -> list[Path]:
     """Each copy the retired conversations and orders migrations kept of this receipt's files
-    (ADR-0069, ADR-0070, ADR-0073), with the file it copied."""
+    (ADR-0069, ADR-0070, ADR-0073)."""
     originals = (
         workspace.order_file(receipt),
         workspace.order_events_file(receipt),
@@ -249,9 +236,27 @@ def migration_copies(workspace: Workspace, receipt: int) -> list[tuple[Path, Pat
     migrations = workspace.migrations_dir()
     folders = sorted([*migrations.glob("conversations-*"), *migrations.glob("orders-*")])
     return [
-        (source, copy)
+        copy
         for source in originals
         for folder in folders
         if (copy := folder / record_name(workspace, source)).is_file()
         and copy.resolve().is_relative_to(migrations)
+    ]
+
+
+def legacy_copies(workspace: Workspace, receipt: int) -> list[Path]:
+    """This receipt's files from before ``state.db``: the archived ones, and any the import
+    (``state_import.py``) could not read and left in place."""
+    originals = (
+        workspace.order_file(receipt),
+        workspace.order_events_file(receipt),
+        workspace.conversation_file(receipt),
+    )
+    archives = workspace.legacy_backup_dir().glob("*")
+    folders = [workspace.state_dir(), *sorted(archives)]
+    return [
+        copy
+        for folder in folders
+        for source in originals
+        if (copy := folder / record_name(workspace, source)).is_file()
     ]

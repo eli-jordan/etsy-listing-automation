@@ -372,7 +372,7 @@ describe("Proof mockup", () => {
       expect(within(mockup()).getByText("folded")).toBeInTheDocument();
       expect(within(mockup()).getByRole("img", { name: "folded mockup" })).toHaveAttribute(
         "src",
-        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
+        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory&scale=tile",
       );
       expect(mockup()).toHaveTextContent("default position");
       expect(screen.queryByTestId("picker")).toBeNull();
@@ -463,7 +463,7 @@ describe("Proof mockup", () => {
     await waitFor(() =>
       expect(img).toHaveAttribute(
         "src",
-        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fsamples%2Fs2%2Fproofs%2Fv3.png&template=folded&colour=ivory&v=2026-12-04T10%3A00%3A00Z",
+        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fsamples%2Fs2%2Fproofs%2Fv3.png&template=folded&colour=ivory&scale=tile&v=2026-12-04T10%3A00%3A00Z",
       ),
     );
     expect(mockup()).toHaveTextContent("Shown on Goldie's proof");

@@ -55,7 +55,8 @@ from etsy_listings.core.orders.ship_by import waits_to_ship
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.sqlite import KV_INTAKE_HEALTH, KV_RECEIPTS_SYNC
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -151,6 +152,9 @@ class _Health(BaseModel):
     error: str | None = None
 
 
+_HEALTH_STORE = KvStore(KV_INTAKE_HEALTH, _Health)
+
+
 def intake_alert(workspace: Workspace) -> str | None:
     """The banner while the last :data:`INTAKE_ALERT_AFTER` or more syncs all failed."""
     health = _health(workspace)
@@ -163,13 +167,18 @@ def intake_alert(workspace: Workspace) -> str | None:
 
 
 def _health(workspace: Workspace) -> _Health:
-    return read_model(workspace.intake_health_file(), _Health, _Health())
+    return _HEALTH_STORE.read(workspace, _Health())
 
 
 def _record_sync(workspace: Workspace, error: str | None) -> None:
-    failures = 0 if error is None else _health(workspace).failures + 1
-    health = _Health(failures=failures, error=error)
-    write_model(workspace.intake_health_file(), health)
+    _HEALTH_STORE.update(
+        workspace,
+        _Health,
+        lambda current: _Health(
+            failures=0 if error is None else current.failures + 1,
+            error=error,
+        ),
+    )
 
 
 def _take_in_receipts(
@@ -282,6 +291,9 @@ class _Record(BaseModel):
     """Epoch seconds, as ``min_last_modified`` takes them."""
 
 
+_WATERMARK_STORE = KvStore(KV_RECEIPTS_SYNC, _Record)
+
+
 @dataclass(frozen=True)
 class _Watermark:
     workspace: Workspace
@@ -297,16 +309,16 @@ class _Watermark:
         return read_at - _OVERLAP
 
     def _read_at(self) -> int | None:
-        record = read_model(self._path, _Record, None)
+        record = _WATERMARK_STORE.read_or_none(self.workspace)
         return None if record is None else record.read_at
-
-    @property
-    def _path(self) -> Path:
-        return self.workspace.receipts_file()
 
     def advance(self, started: datetime, failed: list[int]) -> None:
         """To the run's start, or back to the earliest receipt that failed."""
-        write_model(self._path, _Record(read_at=min([int(started.timestamp()), *failed])))
+        _WATERMARK_STORE.write(
+            self.workspace,
+            _Record(read_at=min([int(started.timestamp()), *failed])),
+            updated_at=started,
+        )
 
 
 _Item = tuple[Transaction, CustomListing]
@@ -393,7 +405,7 @@ class _Intake:
         ConversationStore(self.store.workspace).append(receipt.receipt_id, note)
 
     def _repair(self, order: CustomPart, items: Sequence[_Item]) -> None:
-        """A crash between ``order.json`` and its events left the order without them: they
+        """A crash between saving the order and its events left it without them: they
         are made again from the receipt, with the photos already saved."""
         events = self.store.events(order.receipt)
         if any(event.kind == "order" for event in events):

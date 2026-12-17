@@ -6,6 +6,7 @@ render stage asks again before it acts."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -23,6 +24,7 @@ from etsy_listings.core.render.config import (
     MultipleTemplate,
 )
 from etsy_listings.core.telemetry import timed
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.file_version import TreeVersion, file_version, tree_version
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.video import probe_video
@@ -34,6 +36,9 @@ _TEMPLATE_INFO: BoundedCache[tuple[str, str, TreeVersion], tuple[TemplateInfo | 
 """(workspace root, template, its directory's version) -> its entry, or
 ``None`` for one that will not load. Boxed in a tuple because the cache reads
 a bare ``None`` as a miss."""
+
+_TEMPLATE_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
+_GATHER_WORKERS = 8
 
 _PROBES: BoundedCache[tuple[str, tuple[int | str, ...]], VideoFacts | ProbeFailure] = BoundedCache(
     512
@@ -48,10 +53,12 @@ class WorkspaceFacts:
         *,
         garment_profile_names: tuple[str, ...],
         templates: Mapping[str, TemplateInfo],
+        templates_token: tuple[tuple[str, TreeVersion], ...] = (),
     ) -> None:
         self._workspace = workspace
         self.garment_profile_names = garment_profile_names
         self.templates = templates
+        self.templates_token = templates_token
         self._profiles: dict[str, GarmentProfile | None] = {}
         self._probes: dict[Path, VideoFacts | ProbeFailure] = {}
         self._settings: Settings | SettingsProblem | None = None
@@ -64,10 +71,12 @@ class WorkspaceFacts:
     @classmethod
     @timed("facts.gather")
     def gather(cls, workspace: Workspace) -> WorkspaceFacts:
+        templates, token = _template_info_map(workspace)
         return cls(
             workspace,
             garment_profile_names=tuple(workspace.garment_profile_names()),
-            templates=_template_info_map(workspace),
+            templates=templates,
+            templates_token=token,
         )
 
     @classmethod
@@ -107,17 +116,48 @@ class WorkspaceFacts:
             return None
 
 
-def _template_info_map(workspace: Workspace) -> dict[str, TemplateInfo]:
+def _template_info_map(
+    workspace: Workspace,
+) -> tuple[dict[str, TemplateInfo], tuple[tuple[str, TreeVersion], ...]]:
     """Calibrated templates only: an uncalibrated, renamed or deleted one has no kind to compare and
     is skipped."""
-    result: dict[str, TemplateInfo] = {}
     root = str(workspace.root).casefold()
-    for name in workspace.template_names():
-        key = (root, name, tree_version(workspace.template_dir(name)))
+    versions = [
+        (name, tree_version(workspace.template_dir(name), skip_dirs=_TEMPLATE_SKIP_DIRS))
+        for name in workspace.template_names()
+    ]
+    found: dict[str, TemplateInfo | None] = {}
+    misses: list[tuple[str, tuple[str, str, TreeVersion]]] = []
+    for name, version in versions:
+        key = (root, name, version)
+        cached = _TEMPLATE_INFO.get(key)
+        if cached is not None:
+            found[name] = cached[0]
+        else:
+            misses.append((name, key))
+    if len(misses) > 1:
+        _fill_parallel(workspace, misses, found)
+    elif misses:
+        name, key = misses[0]
+        (found[name],) = _TEMPLATE_INFO.get_or_compute(
+            key, partial(_read_template_info, workspace, name)
+        )
+    result = {name: info for name, _ in versions if (info := found.get(name)) is not None}
+    return result, tuple(versions)
+
+
+def _fill_parallel(
+    workspace: Workspace,
+    misses: list[tuple[str, tuple[str, str, TreeVersion]]],
+    found: dict[str, TemplateInfo | None],
+) -> None:
+    def load(item: tuple[str, tuple[str, str, TreeVersion]]) -> tuple[str, TemplateInfo | None]:
+        name, key = item
         (info,) = _TEMPLATE_INFO.get_or_compute(key, partial(_read_template_info, workspace, name))
-        if info is not None:
-            result[name] = info
-    return result
+        return name, info
+
+    with ThreadPoolExecutor(max_workers=min(_GATHER_WORKERS, len(misses))) as pool:
+        found.update(pool.map(load, misses))
 
 
 def _read_template_info(workspace: Workspace, name: str) -> tuple[TemplateInfo | None]:

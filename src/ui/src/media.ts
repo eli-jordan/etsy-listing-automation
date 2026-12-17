@@ -6,7 +6,7 @@ import type { ListingDetail, MediaEntry, TemplateMediaEntry, TemplateSummary } f
 /** The domain questions about a `media:` entry (its name, kind, picture and
  * source file), layered over the api modules' one-per-endpoint URL builders. */
 
-export type PictureSize = "tile" | "full";
+export type PictureSize = "tile" | "editor" | "full";
 
 export function refName(ref: string): string {
   const file = ref.split("/").pop() ?? ref;
@@ -107,12 +107,14 @@ function ownerOf(owner: MediaOwner | string | null): MediaOwner | null {
 }
 
 function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): string {
-  const thumbnail = size === "tile" && mediaKind(ref) === "image";
+  const isImage = mediaKind(ref) === "image";
+  const thumbnail = size === "tile" && isImage;
+  const editor = size === "editor" && isImage;
   if (!isListingLocal(ref))
-    return fileUrl("common-media", SHOP, commonMediaPath(ref), { thumbnail });
+    return fileUrl("common-media", SHOP, commonMediaPath(ref), { thumbnail, editor });
   if (owner === null) return "";
   const scope = owner.kind === "listing" ? "listings" : "listing-templates";
-  return fileUrl(scope, owner.name, (owner.copies?.[ref] ?? ref).slice(2), { thumbnail });
+  return fileUrl(scope, owner.name, (owner.copies?.[ref] ?? ref).slice(2), { thumbnail, editor });
 }
 
 /** The picture of one entry of a saved listing's gallery, with its layers unless `layers` is
@@ -120,9 +122,9 @@ function filePicture(ref: string, size: PictureSize, owner: MediaOwner | null): 
 export function galleryPicture(
   saved: SavedGallery,
   entry: MediaEntry,
-  { size = "editor", layers = true }: { size?: "editor" | "full"; layers?: boolean } = {},
+  { size = "editor", layers = true }: { size?: "tile" | "editor" | "full"; layers?: boolean } = {},
 ): string {
-  if (typeof entry === "string") return pictureFor(entry, null, "full", saved.name);
+  if (typeof entry === "string") return pictureFor(entry, null, size, saved.name);
   const versions = entry.id === undefined ? undefined : saved.picture_versions[entry.id];
   const layered = layers ? versions?.layered : null;
   return listingScenePreviewUrl(
@@ -150,12 +152,24 @@ export function templatePicture(
 ): string {
   const gallery = isSceneSource(artwork) ? artwork.gallery : undefined;
   if (gallery !== undefined && entry?.id !== undefined && entry.id in gallery.picture_versions)
-    return galleryPicture(gallery, entry, { size: size === "tile" ? "editor" : "full" });
+    return galleryPicture(gallery, entry, { size });
   if (size === "tile") return templateThumbnailUrl(template, colour);
   if (artwork === null) return templatePhotoUrl(template, colour);
-  if (!isSceneSource(artwork)) return templateDesignPreviewUrl(template, artwork, colour);
+  if (!isSceneSource(artwork))
+    return templateDesignPreviewUrl(
+      template,
+      artwork,
+      colour,
+      size === "editor" ? "editor" : "full",
+    );
   const version = [artwork.version, artwork.positions?.[template]].filter(Boolean).join(".");
-  return listingScenePreviewUrl(artwork.listing, template, colour, version);
+  return listingScenePreviewUrl(
+    artwork.listing,
+    template,
+    colour,
+    version,
+    size === "editor" ? "editor" : "full",
+  );
 }
 
 function isSceneSource(artwork: Artwork | null): artwork is SceneSource {

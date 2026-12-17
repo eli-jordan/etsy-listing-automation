@@ -6,6 +6,7 @@ under ``tmp_path`` throughout (plan, P2).
 
 from __future__ import annotations
 
+import sqlite3
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -29,6 +30,7 @@ from etsy_listings.core.backup.state import (
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
@@ -453,3 +455,73 @@ def test_stopping_while_copying_records_the_run_as_stopped(
     assert (record.outcome, record.failed_step) == ("stopped", "copying")
     assert [copy.outcome for copy in record.copies] == ["stopped"]
     assert not (nas / "config").exists()
+
+
+def test_backup_snapshots_state_db_during_pause_even_with_open_read_transaction(
+    workspace: Workspace, home: Path
+) -> None:
+    db = state_db(workspace)
+    with db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('first', 'before-reader')")
+
+    # Hold an active read transaction so subsequent writes stay in state.db-wal.
+    reader = sqlite3.connect(str(workspace.state_db_file()), isolation_level=None)
+    try:
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT value FROM meta WHERE key = 'first'").fetchone() == (
+            "before-reader",
+        )
+        with db.write() as conn:
+            conn.execute("INSERT INTO meta (key, value) VALUES ('second', 'in-wal')")
+
+        gate = JobGate()
+        restic = _restic()
+        snapshot_before_backup: list[tuple[bool, bool]] = []
+
+        def observe(operation: str) -> None:
+            if operation == "back_up":
+                snapshot_before_backup.append(
+                    (gate.paused, workspace.state_snapshot_file().is_file())
+                )
+
+        restic.on_start = observe
+        record = _run(workspace, home, restic, gate=gate)
+    finally:
+        reader.execute("ROLLBACK")
+        reader.close()
+
+    snapshot = workspace.state_snapshot_file()
+    assert record.outcome == "succeeded"
+    assert snapshot_before_backup == [(True, True)]
+    assert not snapshot.with_name(f"{snapshot.name}-wal").exists()
+    assert not snapshot.with_name(f"{snapshot.name}-shm").exists()
+
+    check_conn = sqlite3.connect(str(snapshot))
+    try:
+        rows = dict(check_conn.execute("SELECT key, value FROM meta").fetchall())
+    finally:
+        check_conn.close()
+    assert rows == {"first": "before-reader", "second": "in-wal"}
+
+
+def test_backup_without_state_db_creates_no_snapshot_file(workspace: Workspace, home: Path) -> None:
+    record = _run(workspace, home, _restic())
+
+    assert record.outcome == "succeeded"
+    assert not workspace.state_snapshot_file().exists()
+
+
+def test_corrupt_state_db_fails_backup_run_and_resumes_jobs(
+    workspace: Workspace, home: Path
+) -> None:
+    db_file = workspace.state_db_file()
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+    db_file.write_bytes(b"corrupt state database")
+    gate = JobGate()
+    restic = _restic()
+
+    record = _run(workspace, home, restic, gate=gate)
+
+    assert not gate.paused
+    assert (record.outcome, record.failed_step) == ("failed", "backing_up")
+    assert restic.operations == []

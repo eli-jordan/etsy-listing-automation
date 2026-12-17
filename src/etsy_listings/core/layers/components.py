@@ -19,6 +19,8 @@ from dataclasses import dataclass
 import yaml
 from pydantic import ValidationError
 
+from etsy_listings.core.bounded_cache import BoundedCache
+from etsy_listings.core.config.errors import safe_load_yaml
 from etsy_listings.core.config.layers import (
     GraphicComponent,
     component_document,
@@ -92,11 +94,23 @@ def _component_lock(workspace: Workspace, component_id: str) -> Iterator[None]:
         yield
 
 
-def _parse(component_id: str, data: bytes) -> GraphicComponent:
+_MAX_CACHED_BYTES = 64 * 1024
+_COMPONENT_CACHE: BoundedCache[tuple[str, bytes], GraphicComponent] = BoundedCache(256)
+
+
+def _parse_bytes(component_id: str, data: bytes) -> GraphicComponent:
     try:
-        return parse_component(component_id, yaml.safe_load(data))
+        return parse_component(component_id, safe_load_yaml(data))
     except (yaml.YAMLError, ValidationError) as exc:
         raise UnreadableComponentError(component_id, str(exc).splitlines()[0]) from exc
+
+
+def _parse(component_id: str, data: bytes) -> GraphicComponent:
+    if len(data) > _MAX_CACHED_BYTES:
+        return _parse_bytes(component_id, data)
+    return _COMPONENT_CACHE.get_or_compute(
+        (component_id, data), lambda: _parse_bytes(component_id, data)
+    ).model_copy(deep=True)
 
 
 def read_component(workspace: Workspace, component_id: str) -> Versioned[GraphicComponent]:
@@ -123,7 +137,7 @@ def list_components(workspace: Workspace) -> list[ComponentSummary]:
 def _component_bytes(current: bytes, component: GraphicComponent) -> bytes:
     document = component_document(component)
     data = yaml_bytes(current, document)
-    if list(yaml.safe_load(data).get("variables") or {}) == [v.name for v in component.variables]:
+    if list(safe_load_yaml(data).get("variables") or {}) == [v.name for v in component.variables]:
         return data
     # An in-place edit never moves a key, so reordered variables are taken out and written anew.
     unordered = {key: value for key, value in document.items() if key != "variables"}

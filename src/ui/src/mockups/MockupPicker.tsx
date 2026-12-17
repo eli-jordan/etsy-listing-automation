@@ -318,7 +318,9 @@ function ChoicePreview({
   const positions: Positions | null =
     choice?.position == null ? null : { [choice.template]: choice.position };
   const picture =
-    name === null ? "" : mockupPreviewUrl(design, name, colour, choice?.position ?? null);
+    name === null
+      ? ""
+      : mockupPreviewUrl(design, name, colour, choice?.position ?? null, { scale: "editor" });
   const positioning = usePositioning({
     positions,
     appliesTo: () => null,

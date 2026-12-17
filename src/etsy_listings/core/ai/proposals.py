@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+import sqlite3
 from collections import Counter
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from etsy_listings.core.ai.models import RationaleField, RationaleIntent, SeoProposal, WarningKind
-from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 SCHEMA = 1
@@ -109,29 +110,51 @@ class ProposalRecord(BaseModel):
 class ProposalReplacedError(Exception): ...
 
 
+def _parse_record(raw: str, listing: str) -> ProposalRecord | None:
+    try:
+        record = ProposalRecord.model_validate_json(raw)
+    except (ValidationError, ValueError):
+        return None
+    if record.schema_version != SCHEMA or record.listing != listing:
+        return None
+    return record
+
+
+def _read_proposal(conn: sqlite3.Connection, listing: str) -> ProposalRecord | None:
+    row = conn.execute(
+        "SELECT payload_json FROM proposals WHERE listing_name = ?",
+        (listing,),
+    ).fetchone()
+    return None if row is None else _parse_record(str(row[0]), listing)
+
+
+def _upsert_proposal(conn: sqlite3.Connection, record: ProposalRecord) -> None:
+    conn.execute(
+        "INSERT INTO proposals (listing_name, updated_at, payload_json) VALUES (?, ?, ?) "
+        "ON CONFLICT(listing_name) DO UPDATE SET "
+        "updated_at = excluded.updated_at, payload_json = excluded.payload_json",
+        (
+            record.listing,
+            datetime.now(UTC).isoformat(),
+            record.model_dump_json(by_alias=True),
+        ),
+    )
+
+
 class ProposalStore:
-    """The one reader and writer of proposal records. Every mutation is a
-    read-modify-write under the process-wide listing lock, so stores are
-    cheap to make and never interleave with each other's writes."""
+    """The one reader and writer of proposal records in ``state.db`` (ADR-0078, P5). Every
+    mutation runs under the process-wide listing lock and a ``BEGIN IMMEDIATE`` transaction."""
 
     def __init__(self, workspace: Workspace) -> None:
         self._workspace = workspace
+        self._db = state_db(workspace)
         self._lock = ListingDocuments(workspace).lock
 
     def load(self, listing: str) -> ProposalRecord | None:
         """``listing``'s proposal, or ``None`` for none, an unreadable one, or
         one another spelling of the name wrote."""
-        try:
-            path = self._workspace.proposal_file(listing)
-        except ValueError:
-            return None
-        record = read_model(path, ProposalRecord, None)
-        if record is None or record.schema_version != SCHEMA:
-            return None
-        return record if record.listing == listing else None
-
-    def _save(self, record: ProposalRecord) -> None:
-        write_model(self._workspace.proposal_file(record.listing), record, by_alias=True)
+        with self._db.read() as conn:
+            return _read_proposal(conn, listing)
 
     def put(
         self,
@@ -149,8 +172,8 @@ class ProposalStore:
             generated_at=generated_at,
             origin=origin,
         )
-        with self._lock(listing):
-            self._save(record)
+        with self._lock(listing), self._db.write() as conn:
+            _upsert_proposal(conn, record)
         return record
 
     def resolve(
@@ -165,8 +188,8 @@ class ProposalStore:
         """Record sections as resolved (or reopened) on the proposal
         generated at ``generated_at``. ``None`` when there is no proposal;
         :class:`ProposalReplacedError` when it is no longer that one."""
-        with self._lock(listing):
-            record = self.load(listing)
+        with self._lock(listing), self._db.write() as conn:
+            record = _read_proposal(conn, listing)
             if record is None:
                 return None
             if record.generated_at != generated_at:
@@ -178,22 +201,23 @@ class ProposalStore:
             }
             resolution = record.resolution.model_copy(update=changed)
             record = record.model_copy(update={"resolution": resolution})
-            self._save(record)
+            _upsert_proposal(conn, record)
             return record
 
     def move(self, old: str, new: str) -> None:
-        with self._lock(old, new):
-            record = self.load(old)
+        if old == new:
+            return
+        with self._lock(old, new), self._db.write() as conn:
+            record = _read_proposal(conn, old)
+            conn.execute("DELETE FROM proposals WHERE listing_name = ?", (new,))
             if record is None:
                 return
-            # Unlink first: a case-only rename's paths can be one file.
-            self._workspace.proposal_file(old).unlink(missing_ok=True)
-            self._save(record.model_copy(update={"listing": new}))
+            conn.execute("DELETE FROM proposals WHERE listing_name = ?", (old,))
+            _upsert_proposal(conn, record.model_copy(update={"listing": new}))
 
     def remove(self, listing: str) -> None:
-        with self._lock(listing):
-            if self.load(listing) is not None:
-                self._workspace.proposal_file(listing).unlink(missing_ok=True)
+        with self._lock(listing), self._db.write() as conn:
+            conn.execute("DELETE FROM proposals WHERE listing_name = ?", (listing,))
 
 
 class ProposalStaleness(BaseModel):

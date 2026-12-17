@@ -657,6 +657,8 @@ function ListingArtwork({
         <CustomSummary
           styleReference={perOrder.styleReference}
           styleUrl={perOrder.styleUrl}
+          stylePreviewUrl={perOrder.stylePreviewUrl}
+          styleFullUrl={perOrder.styleFullUrl}
           counts={perOrder.counts}
           onOpen={perOrder.openCustomisation}
         />

@@ -56,7 +56,7 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         check_deadlines(workspace, now=datetime.now(UTC))
 
     def retention() -> None:
-        """The 90-day sweep of delivered orders, and the rewrite of the backups it asks for."""
+        """The 90-day sweep of delivered and cancelled custom orders."""
         clear_finished_orders(workspace, printify_orders, products, now=datetime.now(UTC))
 
     return (

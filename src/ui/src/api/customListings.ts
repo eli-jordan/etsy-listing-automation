@@ -53,6 +53,15 @@ export async function uploadStyleReference(listing: string, file: File): Promise
 /** The image `ref` names, the listing's style reference: the server reads `ref` itself, so a
  * fresh upload shows before the listing saves it. With no `ref`, the one the listing saved;
  * `version` makes a replaced file load again. */
-export function styleReferenceUrl(listing: string, ref = "", version = 0): string {
-  return fileUrl("style-references", listing, ref, version > 0 ? { version: String(version) } : {});
+export function styleReferenceUrl(
+  listing: string,
+  ref = "",
+  version = 0,
+  size: "file" | "thumbnail" | "editor" = "file",
+): string {
+  return fileUrl("style-references", listing, ref, {
+    thumbnail: size === "thumbnail",
+    editor: size === "editor",
+    ...(version > 0 ? { version: String(version) } : {}),
+  });
 }

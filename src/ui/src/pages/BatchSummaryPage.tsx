@@ -13,15 +13,15 @@ import {
   type BatchRow,
 } from "../api/batches";
 import { client, dataOf } from "../api/client";
-import { listingDesignThumbnailUrl, patchListing } from "../api/listings";
+import { patchListing } from "../api/listings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { StatusTag } from "../components/StatusTag";
 import type { EtsySectionSummary, EtsySectionsResponse, ListingSummary } from "../types";
 
-import { etsySectionsQuery } from "../api/queries";
+import { etsySectionsQuery, listingsQuery } from "../api/queries";
 import { EditableName } from "../components/EditableName";
-import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
+import { loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
 import { BackLink } from "../components/ui/PageHead";
 import { BatchGlass } from "./batches/BatchGlass";
@@ -101,30 +101,20 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
 
 const NO_SUMMARIES = new Map<string, ListingSummary>();
 
-/** Every listing's summary by name; none when the read fails. */
-const loadSummaries = () =>
-  dataOf(client.GET("/api/listings"))
-    .then((all) => new Map(all.map((summary) => [summary.name, summary])))
-    .catch(() => NO_SUMMARIES);
-
+/** Every listing's summary by name, sharing the app's `listingsQuery` cache. */
 function useListingSummaries(
   names: string[],
 ): [Map<string, ListingSummary>, (name: string, section: string | null) => void, () => void] {
-  const key = [...names].sort().join("\n");
-  const queryKey = ["listing-summaries", key];
   const { data: summaries = NO_SUMMARIES } = useData({
-    queryKey,
-    queryFn: loadSummaries,
-    enabled: key !== "",
-    placeholderData: keepWhile(["listing-summaries"]),
+    ...listingsQuery,
+    enabled: names.length > 0,
+    select: (all) => new Map(all.map((summary) => [summary.name, summary])),
   });
   const setSection = (name: string, section: string | null) =>
-    queryClient.setQueryData(queryKey, (current: Map<string, ListingSummary> = NO_SUMMARIES) => {
-      const listing = current.get(name);
-      if (!listing) return current;
-      return new Map(current).set(name, { ...listing, section });
-    });
-  const reload = () => void queryClient.invalidateQueries({ queryKey: ["listing-summaries"] });
+    queryClient.setQueryData<ListingSummary[]>(listingsQuery.queryKey, (current) =>
+      current?.map((listing) => (listing.name === name ? { ...listing, section } : listing)),
+    );
+  const reload = () => void queryClient.invalidateQueries({ queryKey: listingsQuery.queryKey });
   return [summaries, setSection, reload];
 }
 
@@ -390,20 +380,22 @@ export function BatchSummaryPage() {
                         {open ? (
                           <ListingHover
                             listing={summaries.get(row.name) ?? null}
-                            thumb={
-                              <img
-                                className="listing-thumb"
-                                src={listingDesignThumbnailUrl(row.design)}
-                                alt=""
-                              />
-                            }
+                            design={row.design}
+                            designVersion={row.design_version}
+                            eager={index < 20}
                           >
                             <Link className="listing-row__link" to={editorUrl(id, row)}>
                               {row.name}
                             </Link>
                           </ListingHover>
                         ) : (
-                          <img className="listing-thumb" src={rowThumbnail(id, row)} alt="" />
+                          <img
+                            className="listing-thumb"
+                            src={rowThumbnail(id, row)}
+                            alt=""
+                            loading={index < 20 ? "eager" : "lazy"}
+                            decoding={index < 20 ? "sync" : "async"}
+                          />
                         )}
                         {!open && (
                           <span

@@ -618,6 +618,18 @@ describe("ImagesTab's full-size carousel", () => {
     expect(previewImage(container).getAttribute("src")).toContain("colour=white");
   });
 
+  it("keeps the stage <img> mounted when switching between tiles to avoid a blank flash", async () => {
+    const { container } = renderReel();
+    fireEvent.click(await tile("flat-lay-01 · black"));
+    const firstImg = previewImage(container);
+
+    fireEvent.click(await tile("flat-lay-01 · white"));
+    const secondImg = previewImage(container);
+
+    expect(secondImg).toBe(firstImg);
+    expect(secondImg.getAttribute("src")).toContain("colour=white");
+  });
+
   it("leaves the preview alone when a tile is only hovered", async () => {
     const { container } = renderReel();
     fireEvent.click(await tile("flat-lay-01 · black"));
@@ -641,7 +653,7 @@ describe("ImagesTab's full-size carousel", () => {
     expect(screen.getByRole("dialog")).toHaveAccessibleName("flat-lay-01 · white, preview 2 of 3");
   });
 
-  it("shows a shared asset at its own size in the carousel too", async () => {
+  it("shows a shared asset as a lightweight editor preview in fit-to-screen and raw at 1:1", async () => {
     fakeListings().listCommonMedia.mockResolvedValue([sharedFile("size-guide.png")]);
     const { container } = renderReel();
     // The tile previews only once the shared list says the file is there.
@@ -654,7 +666,13 @@ describe("ImagesTab's full-size carousel", () => {
 
     expect(screen.getByRole("dialog")).toHaveAccessibleName("size-guide, preview 3 of 3");
     const stage = screen.getByRole("dialog").querySelector(".lightbox__image");
-    expect(stage).toHaveAttribute("src", "/api/files/common-media/shop/size-guide.png");
+    expect(stage).toHaveAttribute("src", "/api/files/common-media/shop/size-guide.png?editor=1");
+
+    fireEvent.click(screen.getByRole("button", { name: "1:1" }));
+    expect(screen.getByRole("dialog").querySelector(".lightbox__image")).toHaveAttribute(
+      "src",
+      "/api/files/common-media/shop/size-guide.png",
+    );
   });
 
   it("removing a tile does not also open the one that slides into its place", async () => {

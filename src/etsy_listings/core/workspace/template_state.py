@@ -11,7 +11,11 @@ from typing import TYPE_CHECKING, NoReturn
 import yaml
 from pydantic import ValidationError
 
-from etsy_listings.core.config.errors import ConfigLoadError, format_validation_error
+from etsy_listings.core.config.errors import (
+    ConfigLoadError,
+    format_validation_error,
+    safe_load_yaml,
+)
 from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.render.config import AnyTemplate, load_template_config
 from etsy_listings.core.workspace import locks
@@ -100,7 +104,7 @@ def _read(path: Path) -> AnyTemplate:
     try:
         text = path.read_text(encoding="utf-8")
         if len(text.encode("utf-8")) > _LARGE_TEMPLATE_BYTES:
-            return load_template_config(yaml.safe_load(text))
+            return load_template_config(safe_load_yaml(text))
         # A copy: frozen models still hold mutable placement lists.
         return _parsed(text).model_copy(deep=True)
     except yaml.YAMLError as exc:
@@ -113,4 +117,4 @@ def _read(path: Path) -> AnyTemplate:
 
 @lru_cache(maxsize=64)
 def _parsed(text: str) -> AnyTemplate:
-    return load_template_config(yaml.safe_load(text))
+    return load_template_config(safe_load_yaml(text))

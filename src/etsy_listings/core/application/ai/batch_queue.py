@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -167,7 +168,7 @@ class BatchQueue(Worker):
         try:
             _replace(batch, row.model_copy(update={"ai": "running", "ai_error": None}))
             self._batches.save(batch)
-        except OSError:
+        except (OSError, sqlite3.Error):
             run.finish("failed", "The batch row could not be saved.")
             raise
 

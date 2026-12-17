@@ -143,8 +143,13 @@ function NoDesign({ order }: { order: Order }) {
       <figure className={FIGURE}>
         <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-neutral-200 [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:object-cover">
           {photo && (
-            <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo" fill>
-              <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />
+            <ZoomImage
+              full={orderImageUrl(order.receipt, photo)}
+              preview={orderImageUrl(order.receipt, photo, "editor")}
+              label="the buyer's photo"
+              fill
+            >
+              <img src={orderImageUrl(order.receipt, photo, "editor")} alt="The buyer's photo" />
             </ZoomImage>
           )}
         </div>
@@ -209,11 +214,26 @@ export function DesignStage({
   const label = labels[current.id] ?? current.id;
   const pills = onTool !== undefined && page.custom.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
-  const mockup = mockupOf(page, current);
+  const designPreview = versionFile(order, current, "editor");
+  const mockup = mockupOf(page, current, "editor");
+  const fullMockup = mockupOf(page, current, "full");
   const items: LightboxItem[] = [
-    { id: "design", label: `${label} · design`, url: versionFile(order, current) },
+    {
+      id: "design",
+      label: `${label} · design`,
+      url: designPreview,
+      fullUrl: versionFile(order, current),
+      placeholderUrl: versionFile(order, current, "thumbnail"),
+    },
     ...(mockup
-      ? [{ id: "mockup", label: `${label} · ${order.variant.colour} mockup`, url: mockup }]
+      ? [
+          {
+            id: "mockup",
+            label: `${label} · ${order.variant.colour} mockup`,
+            url: mockup,
+            fullUrl: fullMockup ?? mockup,
+          },
+        ]
       : []),
   ];
   return (
@@ -228,7 +248,7 @@ export function DesignStage({
             {pills && <EditPill label="Edit design" onClick={() => pills("design")} />}
             <Zoom label={label} onOpen={() => setOpen(0)}>
               <img
-                src={versionFile(order, current)}
+                src={designPreview}
                 alt={label}
                 className={working ? "opacity-[0.3]" : undefined}
               />

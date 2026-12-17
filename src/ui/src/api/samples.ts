@@ -49,8 +49,11 @@ export function sampleFileUrl(
   sample: string,
   file: string,
   version: string,
-  size: "file" | "thumbnail" = "file",
+  size: "file" | "thumbnail" | "editor" = "file",
 ): string {
-  const thumbnail = size === "thumbnail";
-  return fileUrl("listings", listing, `samples/${sample}/${file}`, { thumbnail, version });
+  return fileUrl("listings", listing, `samples/${sample}/${file}`, {
+    thumbnail: size === "thumbnail",
+    editor: size === "editor",
+    version,
+  });
 }

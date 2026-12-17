@@ -11,7 +11,8 @@ from typing import Final
 from pydantic import BaseModel
 
 from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.sqlite import KV_SEND_WATCH
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 WATCH_FOR: Final = timedelta(minutes=10)
@@ -26,6 +27,9 @@ class _Watches(BaseModel):
     watches: list[_Watch] = []
 
 
+_WATCH_STORE = KvStore(KV_SEND_WATCH, _Watches, warn="no sends are watched")
+
+
 @dataclass(frozen=True)
 class Watching:
     conversations: list[int]
@@ -36,11 +40,12 @@ class Watching:
 
 def watch_send(workspace: Workspace, receipt: int, *, now: datetime) -> None:
     """Watch the order's conversation from ``now``; a second press restarts the window."""
-    live = [w for w in _live(workspace, now) if w.receipt != receipt]
-    write_model(
-        workspace.send_watch_file(),
-        _Watches(watches=[*live, _Watch(receipt=receipt, until=now + WATCH_FOR)]),
-    )
+
+    def _add(record: _Watches) -> _Watches:
+        live = [w for w in record.watches if w.until > now and w.receipt != receipt]
+        return _Watches(watches=[*live, _Watch(receipt=receipt, until=now + WATCH_FOR)])
+
+    _WATCH_STORE.update(workspace, _Watches, _add, updated_at=now)
 
 
 def watching(workspace: Workspace, *, now: datetime) -> Watching:
@@ -59,6 +64,5 @@ def watching(workspace: Workspace, *, now: datetime) -> Watching:
 
 
 def _live(workspace: Workspace, now: datetime) -> list[_Watch]:
-    path = workspace.send_watch_file()
-    record = read_model(path, _Watches, _Watches(), warn="no sends are watched")
+    record = _WATCH_STORE.read(workspace, _Watches())
     return [w for w in record.watches if w.until > now]

@@ -1,18 +1,16 @@
-"""The devices that turned notifications on, kept in ``.state/push/devices.json``.
+"""The devices that turned notifications on, kept in ``state.db`` (ADR-0078).
 
 A subscription's endpoint is a secret capability URL: log its host and the device's id, never
 the endpoint itself."""
 
 from __future__ import annotations
 
-import json
 import secrets
-import threading
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 DEVICES_FILE = "devices.json"
@@ -47,25 +45,30 @@ class Device(BaseModel):
     """When the push service last accepted a push for it."""
 
 
-_DEVICES = TypeAdapter(list[Device])
-
-
 class DeviceStore:
-    """One per app: the lock is in process."""
+    """Persists subscribed push devices in ``state.db`` under ``BEGIN IMMEDIATE`` (ADR-0078)."""
 
     def __init__(self, workspace: Workspace) -> None:
-        self._path = workspace.push_dir() / DEVICES_FILE
-        self._lock = threading.Lock()
+        self._db = state_db(workspace)
 
     def all(self) -> list[Device]:
-        with self._lock:
-            return self._read()
+        with self._db.read() as conn:
+            rows = conn.execute("SELECT payload_json FROM push_devices ORDER BY rowid").fetchall()
+        return [Device.model_validate_json(str(row[0])) for row in rows]
 
     def find(self, device_id: str) -> Device | None:
-        return next((d for d in self.all() if d.id == device_id), None)
+        with self._db.read() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM push_devices WHERE id = ?", (device_id,)
+            ).fetchone()
+        return None if row is None else Device.model_validate_json(str(row[0]))
 
     def by_endpoint(self, endpoint: str) -> Device | None:
-        return next((d for d in self.all() if d.subscription.endpoint == endpoint), None)
+        with self._db.read() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM push_devices WHERE endpoint = ?", (endpoint,)
+            ).fetchone()
+        return None if row is None else Device.model_validate_json(str(row[0]))
 
     def add(self, subscription: Subscription, *, name: str, origin: str, now: datetime) -> Device:
         """A subscription with a device's endpoint replaces that device rather than adding a
@@ -77,35 +80,30 @@ class DeviceStore:
             origin=origin,
             created_at=now,
         )
-        with self._lock:
-            kept = [d for d in self._read() if d.subscription.endpoint != subscription.endpoint]
-            self._write([*kept, device])
+        with self._db.write() as conn:
+            conn.execute("DELETE FROM push_devices WHERE endpoint = ?", (subscription.endpoint,))
+            conn.execute(
+                "INSERT INTO push_devices (id, endpoint, payload_json) VALUES (?, ?, ?)",
+                (device.id, subscription.endpoint, device.model_dump_json()),
+            )
         return device
 
     def remove(self, device_id: str) -> bool:
-        with self._lock:
-            devices = self._read()
-            kept = [d for d in devices if d.id != device_id]
-            if len(kept) == len(devices):
-                return False
-            self._write(kept)
-            return True
+        with self._db.write() as conn:
+            cursor = conn.execute("DELETE FROM push_devices WHERE id = ?", (device_id,))
+        return cursor.rowcount > 0
 
     def reached(self, device_id: str, *, now: datetime) -> None:
-        with self._lock:
-            self._write(
-                [
-                    d.model_copy(update={"last_reached_at": now}) if d.id == device_id else d
-                    for d in self._read()
-                ]
+        with self._db.write() as conn:
+            row = conn.execute(
+                "SELECT payload_json FROM push_devices WHERE id = ?", (device_id,)
+            ).fetchone()
+            if row is None:
+                return
+            updated = Device.model_validate_json(str(row[0])).model_copy(
+                update={"last_reached_at": now}
             )
-
-    def _read(self) -> list[Device]:
-        try:
-            raw = read_bytes_retrying(self._path)
-        except FileNotFoundError:
-            return []
-        return _DEVICES.validate_python(json.loads(raw))
-
-    def _write(self, devices: list[Device]) -> None:
-        write_json_atomic(self._path, _DEVICES.dump_python(devices, mode="json"))
+            conn.execute(
+                "UPDATE push_devices SET payload_json = ? WHERE id = ?",
+                (updated.model_dump_json(), device_id),
+            )

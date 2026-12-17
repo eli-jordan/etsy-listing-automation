@@ -132,13 +132,15 @@ class _Response:
             self._request.finish()
 
     def _started(self, message: Message) -> None:
-        request, elapsed = self._request, round(self._request.elapsed_ms(), 1)
+        request, elapsed = self._request, round(self._request.elapsed_ms(), 3)
         request.name = _name(self._scope)
         request.attributes |= {"status": message["status"], "first_byte_ms": elapsed}
         if (name := self._scope.get("path_params", {}).get("name")) is not None:
             request.attributes["subject"] = name
         headers = MutableHeaders(scope=message)
-        headers.append("Server-Timing", f'app;dur={elapsed}, trace;desc="{request.trace_id}"')
+        headers.append(
+            "Server-Timing", f'app;dur={round(elapsed, 1)}, trace;desc="{request.trace_id}"'
+        )
         if headers.get("content-type", "").startswith(EVENT_STREAM):
             # An event stream lasts as long as its page: what counts is how soon it opened.
             request.attributes["stream"] = 1

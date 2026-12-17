@@ -25,6 +25,7 @@ from etsy_listings.core.clients.etsy.transport import BASE_URL as ETSY_BASE_URL
 from etsy_listings.core.clients.printify import Blueprint, CachedCatalogClient, FakeCatalogClient
 from etsy_listings.core.config.secrets import MissingCredentialError
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 KEY_PAIR = "ETSY_KEYSTRING=test-keystring\nETSY_SHARED_SECRET=test-secret\n"
@@ -129,9 +130,8 @@ def test_a_run_can_borrow_credentials_without_borrowing_the_workspace_cache(
         brand="Comfort Colors",
         model="1717",
     )
-    CachedCatalogClient(
-        FakeCatalogClient([expected], {}, {}), workspace.catalog_cache_dir()
-    ).blueprints()
+    CachedCatalogClient(FakeCatalogClient([expected], {}, {}), cache_db(workspace)).blueprints()
+    assert not workspace.catalog_cache_dir().exists()
     credentials_root = tmp_path / "credentials"
     credentials_root.mkdir()
     _env(credentials_root, KEY_PAIR)

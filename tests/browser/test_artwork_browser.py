@@ -17,6 +17,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -122,15 +123,28 @@ def test_an_empty_pair_survives_a_reload(page: Any, workspace_root: Path) -> Non
 MOSS_SPECIAL = "designs/moss-special.png"
 
 
-def _shown(page: Any, image: Any) -> bytes:
-    """The picture ``image`` shows, once the browser has decoded it -- fetched
-    again by its URL, so it can be compared with the render it should be."""
+def _assert_shows_scene(page: Any, image: Any, expected_png: bytes) -> None:
+    """Verify the decoded stage image matches ``expected_png`` visually (``scale=editor``
+    serves lossy WebP) and that its ``scale=full`` URL matches byte-for-byte."""
     page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=image)
     src = image.get_attribute("src")
     assert src is not None
     response = page.request.get(origin(page) + src)
     assert response.ok, response.status
-    return bytes(response.body())
+    with (
+        Image.open(BytesIO(bytes(response.body()))) as shown_img,
+        Image.open(BytesIO(expected_png)) as expected_img,
+    ):
+        actual = shown_img.convert("RGB")
+        expected = expected_img.convert("RGB")
+        if expected.size != actual.size:
+            expected = expected.resize(actual.size, Image.Resampling.LANCZOS)
+        diff = np.abs(np.asarray(actual, dtype=np.int16) - np.asarray(expected, dtype=np.int16))
+        assert float(diff.mean()) < 3.0
+    full_src = src.replace("scale=editor", "scale=full")
+    full = page.request.get(origin(page) + full_src)
+    assert full.ok, full.status
+    assert bytes(full.body()) == expected_png
 
 
 def _stage_once_saved(page: Any, template: str, before: str) -> Any:
@@ -177,15 +191,21 @@ def test_give_moss_its_own_design_and_return_it_to_automatic(
 
     row = page.locator(".color-row", has=page.get_by_text("moss", exact=True))
     assert row.get_by_text("own design").is_visible()
-    shown = _shown(page, _stage_once_saved(page, "flat-lay-01", before))
-    assert shown == expected_scene(workspace_root, "flat-lay-01", "moss", {"moss": MOSS_SPECIAL})
+    _assert_shows_scene(
+        page,
+        _stage_once_saved(page, "flat-lay-01", before),
+        expected_scene(workspace_root, "flat-lay-01", "moss", {"moss": MOSS_SPECIAL}),
+    )
     own = _signature(page)
 
     page.get_by_text("Listing Images", exact=True).click()
     page.locator(".rtile img[alt*='colour-chart-01']").click()
-    shown = _shown(page, _stage_once_saved(page, "colour-chart-01", before))
-    assert shown == expected_scene(
-        workspace_root, "colour-chart-01", None, {"black": HIKE, "moss": MOSS_SPECIAL}
+    _assert_shows_scene(
+        page,
+        _stage_once_saved(page, "colour-chart-01", before),
+        expected_scene(
+            workspace_root, "colour-chart-01", None, {"black": HIKE, "moss": MOSS_SPECIAL}
+        ),
     )
 
     # The strip names Moss; pressing it previews Moss back on Variants.
@@ -196,8 +216,11 @@ def test_give_moss_its_own_design_and_return_it_to_automatic(
     _wait_for_design(page, workspace_root, {"default": HIKE})
 
     assert row.get_by_text("own design").count() == 0
-    shown = _shown(page, _stage_once_saved(page, "flat-lay-01", own))
-    assert shown == expected_scene(workspace_root, "flat-lay-01", "moss", {"moss": HIKE})
+    _assert_shows_scene(
+        page,
+        _stage_once_saved(page, "flat-lay-01", own),
+        expected_scene(workspace_root, "flat-lay-01", "moss", {"moss": HIKE}),
+    )
 
 
 def _drop_png(page: Any, selector: str, filename: str, payload: bytes) -> None:

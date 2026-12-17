@@ -356,11 +356,19 @@ describe("galleryPicture", () => {
     expect(galleryPicture(versions({ scene: "s1" }), ENTRY)).toBe(bare);
   });
 
-  it("serves a file as it is", () => {
+  it("serves a file as an editor preview by default and as-is at full size", () => {
     expect(galleryPicture(SAVED_ENTRY, "common-media/sizing.png")).toBe(
+      "/api/files/common-media/shop/sizing.png?editor=1",
+    );
+    expect(galleryPicture(SAVED_ENTRY, "common-media/sizing.png", { size: "full" })).toBe(
       pictureFor("common-media/sizing.png", null, "full"),
     );
-    expect(galleryPicture(SAVED_ENTRY, "./back.png")).toBe("/api/files/listings/pet-tee/back.png");
+    expect(galleryPicture(SAVED_ENTRY, "./back.png")).toBe(
+      "/api/files/listings/pet-tee/back.png?editor=1",
+    );
+    expect(galleryPicture(SAVED_ENTRY, "./back.png", { size: "full" })).toBe(
+      "/api/files/listings/pet-tee/back.png",
+    );
   });
 
   it.each([

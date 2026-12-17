@@ -9,8 +9,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
+from starlette.middleware.gzip import GZipResponder, IdentityResponder
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from etsy_listings.core import connections
 from etsy_listings.core.ai.proposals import ProposalStore
@@ -26,16 +29,20 @@ from etsy_listings.core.application.dependencies import (
     TimedJobFactory,
 )
 from etsy_listings.core.application.deploy.deployments import Deployments
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
-from etsy_listings.core.application.scene_warming import SceneWarmer
+from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
+from etsy_listings.core.workspace.sqlite import close_all_dbs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.app_state import Services
@@ -64,9 +71,10 @@ from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
-from etsy_listings.server.api.request_timing import RequestTiming, UnclaimedRequests
+from etsy_listings.server.api.request_timing import EVENT_STREAM, RequestTiming, UnclaimedRequests
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
+from etsy_listings.server.api.scene_responses import warm_rendered_webp
 from etsy_listings.server.api.seo import router as seo_router
 from etsy_listings.server.api.shop import router as shop_router
 from etsy_listings.server.api.simulator import SimulatorMode, add_pages
@@ -87,6 +95,18 @@ def _frontend_dist() -> Path:
 
 FRONTEND_DIST = _frontend_dist()
 SIMULATOR_PAGE = FRONTEND_DIST / "simulator.html"
+
+
+def _warm_scene_with_webp(
+    workspace: Workspace,
+    name: str,
+    template: str,
+    colour: str | None,
+    sample: SampleChoice | None,
+) -> None:
+    rendered = warm_scene(workspace, name, template, colour, sample)
+    if rendered is not None:
+        warm_rendered_webp(rendered, workspace.cache("scene-previews"))
 
 
 def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
@@ -122,7 +142,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         gate=job_gate,
     )
     deployments = Deployments(workspace, context_factory, ai=ai, gate=job_gate)
-    scene_warmer = SceneWarmer(workspace, gate=job_gate)
+    scene_warmer = SceneWarmer(workspace, warm=_warm_scene_with_webp, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     push_devices = DeviceStore(workspace)
     sender = NoSender() if push_sender is None else push_sender
@@ -136,6 +156,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        await run_in_threadpool(ensure_state_imported, workspace)
         await run_in_threadpool(preparations.start)
         staging_store.sweep(now=datetime.now(UTC))
         deployments.start()
@@ -153,6 +174,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             ai.stop()
             deployments.stop()
             await run_in_threadpool(preparations.close)
+            await run_in_threadpool(wait_for_measuring)
+            close_all_dbs()
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
     unclaimed_requests = UnclaimedRequests()
@@ -178,6 +201,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     )
 
     register_refusals(app)
+    app.add_middleware(_GZipResponses, minimum_size=1024, compresslevel=5)
     # ADR-0066: only the pinned extension calls from another origin (the SPA is same-origin).
     app.add_middleware(
         CORSMiddleware,
@@ -311,3 +335,48 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
                 root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix), headers=headers
             )
         return FileResponse(dist / "index.html")
+
+
+def _is_event_stream(message: Message) -> bool:
+    media_type = Headers(raw=message["headers"]).get("content-type", "").partition(";")[0]
+    return media_type.strip().lower() == EVENT_STREAM
+
+
+class _GZipResponses:
+    """Compresses eligible HTTP responses without holding ``text/event-stream`` headers.
+
+    Starlette's ``GZipMiddleware`` buffers ``http.response.start`` until the first body
+    chunk even for excluded media types, which stalls SSE streams and keeps
+    ``RequestTiming`` counting an open stream as an active request."""
+
+    def __init__(self, app: ASGIApp, *, minimum_size: int = 1024, compresslevel: int = 5) -> None:
+        self._app = app
+        self._minimum_size = minimum_size
+        self._compresslevel = compresslevel
+
+    def _responder(self, scope: Scope, send: Send) -> IdentityResponder:
+        headers = Headers(scope=scope)
+        responder = (
+            GZipResponder(self._app, self._minimum_size, compresslevel=self._compresslevel)
+            if "gzip" in headers.get("Accept-Encoding", "")
+            else IdentityResponder(self._app, self._minimum_size)
+        )
+        responder.send = send
+        return responder
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        responder: IdentityResponder | None = None
+
+        async def _send(message: Message) -> None:
+            nonlocal responder
+            if message["type"] == "http.response.start" and not _is_event_stream(message):
+                responder = self._responder(scope, send)
+            if responder is None:
+                await send(message)
+                return
+            await responder.send_with_compression(message)
+
+        await self._app(scope, receive, _send)

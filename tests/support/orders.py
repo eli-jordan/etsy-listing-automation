@@ -36,6 +36,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.runs import RunCaps, RunJob, RunRecord, RunState, new_run
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -64,10 +65,10 @@ REGULAR_ORDER = 4270999001
 """A regular order: no custom listing on it, so no custom part (ADR-0070)."""
 
 
-def seed_regular_order(workspace: Workspace, *, at: datetime) -> dict[str, bytes]:
+def seed_regular_order(workspace: Workspace, *, at: datetime) -> tuple[str, list[tuple[int, str]]]:
     """A regular order shipped, delivered and cancelled long before ``at``: every sweep over
-    custom orders would act on it if it read it as one. Its folder's files as written: its
-    ``order.json`` and the log of its facts (ADR-0070)."""
+    custom orders would act on it if it read it as one. Its snapshot and events in ``state.db``
+    as written (ADR-0070, ADR-0078)."""
     long_ago = at - timedelta(days=365)
     FollowUps(workspace).save(
         FollowUp(
@@ -81,16 +82,28 @@ def seed_regular_order(workspace: Workspace, *, at: datetime) -> dict[str, bytes
             cancelled_at=long_ago,
         )
     )
-    return _files(workspace)
+    return _regular_snapshot(workspace)
 
 
-def assert_regular_order_untouched(workspace: Workspace, before: dict[str, bytes]) -> None:
-    assert sorted(before) == ["events.jsonl", "order.json"]
-    assert _files(workspace) == before
+def assert_regular_order_untouched(
+    workspace: Workspace, before: tuple[str, list[tuple[int, str]]]
+) -> None:
+    assert not workspace.order_dir(REGULAR_ORDER).exists()
+    assert before[1]
+    assert _regular_snapshot(workspace) == before
 
 
-def _files(workspace: Workspace) -> dict[str, bytes]:
-    return {p.name: p.read_bytes() for p in workspace.order_dir(REGULAR_ORDER).iterdir()}
+def _regular_snapshot(workspace: Workspace) -> tuple[str, list[tuple[int, str]]]:
+    with state_db(workspace).read() as conn:
+        order_row = conn.execute(
+            "SELECT payload_json FROM orders WHERE receipt = ?", (REGULAR_ORDER,)
+        ).fetchone()
+        assert order_row is not None
+        event_rows = conn.execute(
+            "SELECT seq, payload_json FROM order_events WHERE receipt = ? ORDER BY seq",
+            (REGULAR_ORDER,),
+        ).fetchall()
+    return str(order_row[0]), [(int(seq), str(payload)) for seq, payload in event_rows]
 
 
 @dataclass(frozen=True)

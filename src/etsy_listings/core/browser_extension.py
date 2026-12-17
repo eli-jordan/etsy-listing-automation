@@ -17,7 +17,8 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from etsy_listings.core.user_directory import user_directory
-from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.sqlite import KV_EXTENSION_HEALTH
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 EXTENSION_ID: Final = "gldimlijihppolajjcnaokplbapnimfj"
@@ -56,12 +57,15 @@ class CaptureReport(BaseModel):
 
 
 class Health(BaseModel):
-    """``.state/extension-health.json``: the last report and the alert it raised."""
+    """``state.db``'s ``extension_health``: the last report and the alert it raised."""
 
     report: CaptureReport
     version: str | None
     at: datetime
     alert: str | None
+
+
+_HEALTH_STORE = KvStore(KV_EXTENSION_HEALTH, Health)
 
 
 def report_health(
@@ -71,16 +75,14 @@ def report_health(
     labels and a CSS class, so reading nothing from a page Etsy filled means its markup
     changed (design.md, *Proofs and the Chrome extension*)."""
     health = Health(report=report, version=version, at=at, alert=_alert(report))
-    write_json_atomic(workspace.extension_health_file(), health.model_dump(mode="json"))
+    _HEALTH_STORE.write(workspace, health, updated_at=at)
     return health
 
 
 def capture_alert(workspace: Workspace) -> str | None:
     """The alert the last capture report raised; a later capture that read again clears it."""
-    try:
-        return Health.model_validate_json(workspace.extension_health_file().read_bytes()).alert
-    except (OSError, ValueError):
-        return None
+    health = _HEALTH_STORE.read_or_none(workspace)
+    return None if health is None else health.alert
 
 
 def _alert(report: CaptureReport) -> str | None:

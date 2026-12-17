@@ -550,5 +550,6 @@ def test_a_sent_check_in_captured_later_is_one_message_neither_record_holds(
     assert (captured.recorded, captured.duplicates) == ([], ["e7"])
     said = _conversation(workspace)
     assert ([m.message_id for m in said.messages()], len(said.sends())) == (["e7"], 1)
-    assert words.encode() not in workspace.order_file(RECEIPT).read_bytes()
+    assert words not in orders.require(RECEIPT).model_dump_json(by_alias=True)
+    assert not workspace.order_file(RECEIPT).exists()
     assert not [e for e in orders.events(RECEIPT) if words in e.model_dump_json()]

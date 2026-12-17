@@ -104,27 +104,30 @@ export function VariantsTab({
   const tones: Record<string, Tone> = profile?.colors ?? {};
 
   usePreloadedPictures(
-    template === null || perOrder !== undefined
-      ? []
-      : colourNames.map((colour) => templatePicture(template, colour, scene)),
+    variantPreloadUrls(
+      template,
+      perOrder !== undefined,
+      colourNames,
+      detail.colors,
+      shown,
+      phone,
+      scene,
+    ),
   );
 
   const swatches =
     useData({
       queryKey: ["swatches", template, colourNames],
-      queryFn: async () => {
-        const fetches = colourNames.map((colour) =>
-          dataOf(
-            client.GET("/api/templates/{name}/swatch", {
-              params: { path: { name: template ?? "" }, query: { colour } },
-            }),
-          )
-            .then(({ hex }) => [colour, hex] as const)
-            .catch(() => null),
-        );
-        return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));
-      },
-      enabled: template !== null,
+      queryFn: () =>
+        dataOf(
+          client.GET("/api/templates/{name}/swatches", {
+            params: {
+              path: { name: template ?? "" },
+              query: { colours: colourNames.join(",") },
+            },
+          }),
+        ).catch(() => NO_SWATCHES),
+      enabled: template !== null && colourNames.length > 0,
       placeholderData: keepWhile(["swatches", template]),
     }).data ?? NO_SWATCHES;
 
@@ -380,7 +383,37 @@ function Stage({
       <PerOrderStage listing={listing} preview={perOrder} template={template} colour={colour} />
     );
   }
-  return <img src={templatePicture(template, colour, scene)} alt={`${colour} on ${template}`} />;
+  return (
+    <img
+      src={templatePicture(template, colour, scene, "editor")}
+      alt={`${colour} on ${template}`}
+      decoding="async"
+    />
+  );
+}
+
+/** Preloads enabled colours first (omitting the active colour, which `<img>` fetches itself),
+ * and skips disabled colours on phones to avoid saturating mobile bandwidth. */
+function variantPreloadUrls(
+  template: string | null,
+  isPerOrder: boolean,
+  colourNames: readonly string[],
+  enabledColours: readonly string[],
+  shown: string | null,
+  phone: boolean,
+  scene: Artwork | null,
+): string[] {
+  if (template === null || isPerOrder) return [];
+  const enabled = new Set(enabledColours);
+  const ordered = phone
+    ? colourNames.filter((colour) => enabled.has(colour))
+    : [
+        ...colourNames.filter((colour) => enabled.has(colour)),
+        ...colourNames.filter((colour) => !enabled.has(colour)),
+      ];
+  return ordered
+    .filter((colour) => colour !== shown)
+    .map((colour) => templatePicture(template, colour, scene, "editor"));
 }
 
 /** The newest sample proof on `colour`, or, before any proof, where each order prints. */

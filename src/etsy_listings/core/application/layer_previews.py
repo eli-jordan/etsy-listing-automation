@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from etsy_listings.core.application.scene_previews import RenderedScene, ScenePicture
+from etsy_listings.core.application.scene_previews import CachedScene, RenderedScene, ScenePicture
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.layers.images import BrokenLayers, DrawableLayers, digest
 from etsy_listings.core.layers.renderer import LayerRenderError
@@ -48,18 +48,37 @@ def layered_scene(
     workspace: Workspace,
     layers: BrokenLayers | DrawableLayers,
     full_scene: Callable[[], ScenePicture],
+    *,
+    cached_base: CachedScene | None = None,
 ) -> LayeredScene:
     """``layers`` over their full-size scene. An image that can't be drawn is refused before its
     scene is made."""
     if isinstance(layers, BrokenLayers):
         raise LayersNotDrawnError(" ".join(layers.problems))
-    scene = full_scene()
-    assert isinstance(scene, RenderedScene), "a full-size scene is always a rendered one"
+    if cached_base is not None:
+        base_identity = cached_base.render_identity
+
+        def base_bytes() -> bytes:
+            data = cached_base.png()
+            if data is not None:
+                return data
+            scene = full_scene()
+            assert isinstance(scene, RenderedScene), "a full-size scene is always a rendered one"
+            return scene.png
+    else:
+        scene = full_scene()
+        assert isinstance(scene, RenderedScene), "a full-size scene is always a rendered one"
+        base_identity = scene.render_identity
+        png = scene.png
+
+        def base_bytes() -> bytes:
+            return png
+
     drawn = layers.drawn()
     return LayeredScene(
-        identity=f"sha256:{digest({'scene': scene.render_identity, **drawn})}",
+        identity=f"sha256:{digest({'scene': base_identity, **drawn})}",
         _cache=SceneCache(workspace),
-        _draw=lambda: _draw(scene.png, layers, drawn),
+        _draw=lambda: _draw(base_bytes(), layers, drawn),
     )
 
 

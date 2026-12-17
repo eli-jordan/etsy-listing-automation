@@ -606,4 +606,27 @@ describe("custom listings on the Listings page", () => {
       await screen.findByText("orders page ?listing=Western+Pet+Portrait+Tee"),
     ).toBeInTheDocument();
   });
+
+  it("prefetches a listing on hover pause and cancels when the pointer leaves early", async () => {
+    const get = fakeListings().getListing.mockResolvedValue({
+      name: "Camp Coffee Tee",
+    } as ListingDetail);
+    renderPage();
+    const rowLink = await findRowLink("Camp Coffee Tee");
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.mouseEnter(rowLink);
+      await vi.advanceTimersByTimeAsync(20);
+      fireEvent.mouseLeave(rowLink);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(get).not.toHaveBeenCalled();
+
+      fireEvent.mouseEnter(rowLink);
+      await vi.advanceTimersByTimeAsync(80);
+      expect(get).toHaveBeenCalledWith("Camp Coffee Tee");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

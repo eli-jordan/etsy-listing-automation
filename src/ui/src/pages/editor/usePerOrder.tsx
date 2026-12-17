@@ -14,6 +14,8 @@ export interface PerOrder {
   counts: SetupCounts;
   styleReference: string | null;
   styleUrl: string | null;
+  stylePreviewUrl: string | null;
+  styleFullUrl: string | null;
   openCustomisation: () => void;
   /** The listing's samples while it designs per order, which its mockups print; `null`
    * otherwise and until they load. */
@@ -72,12 +74,15 @@ export function usePerOrder({
     else setKept(setup);
   }
 
+  const hasStyle = ref !== null && detail.name !== "";
   return {
     pickKind,
     lockReason: detail.kind_locked ? (detail.kind_lock_reason ?? "") : null,
     counts: { questions: detail.custom?.questions.length ?? 0, samples: samples?.length ?? null },
     styleReference: ref,
-    styleUrl: ref !== null && detail.name !== "" ? styleReferenceUrl(detail.name, ref) : null,
+    styleUrl: hasStyle ? styleReferenceUrl(detail.name, ref, 0, "thumbnail") : null,
+    stylePreviewUrl: hasStyle ? styleReferenceUrl(detail.name, ref, 0, "editor") : null,
+    styleFullUrl: hasStyle ? styleReferenceUrl(detail.name, ref) : null,
     openCustomisation,
     samples,
     variants: custom

@@ -7,9 +7,11 @@ endpoint it exists to guard.
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.run import preview_listing
@@ -75,6 +77,8 @@ class TestServesTheCurrentPreview:
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"
+        assert response.headers["cache-control"] == "no-cache"
+        assert "etag" in response.headers
         workspace = Workspace.discover(root_override=workspace_root)
         expected = next(
             p for p in (workspace.preview_dir(LISTING) / "flat-lay-01").glob("black-*.png")
@@ -144,6 +148,30 @@ class TestByPlanHash:
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"
+        assert "immutable" in response.headers["cache-control"]
+        assert "etag" in response.headers
+
+    def test_hash_addressed_tile_preview_is_immutable_webp_and_answers_304(
+        self, workspace_root: Path
+    ) -> None:
+        _render_previews(workspace_root)
+        scene_hash = self._scene_hash(workspace_root)
+        client = _client(workspace_root)
+        url = f"/api/listings/{LISTING}/previews/flat-lay-01/black"
+
+        first = client.get(url, params={"hash": scene_hash, "scale": "tile"})
+        assert first.status_code == 200
+        assert first.headers["content-type"] == "image/webp"
+        assert "immutable" in first.headers["cache-control"]
+        with Image.open(BytesIO(first.content)) as tile:
+            assert max(tile.size) <= 360
+
+        second = client.get(
+            url,
+            params={"hash": scene_hash, "scale": "tile"},
+            headers={"If-None-Match": first.headers["etag"]},
+        )
+        assert second.status_code == 304
 
     def test_a_hash_with_no_preview_is_404(self, workspace_root: Path) -> None:
         response = _client(workspace_root).get(
@@ -169,6 +197,8 @@ class TestLayerPreview:
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/png"
+        assert "immutable" in response.headers["cache-control"]
+        assert "etag" in response.headers
         assert response.content == b"\x89PNG layered"
 
     def test_a_hash_with_no_layer_preview_is_404(self, workspace_root: Path) -> None:
@@ -177,3 +207,27 @@ class TestLayerPreview:
         )
 
         assert response.status_code == 404
+
+    def test_layer_preview_tile_is_immutable_webp_and_answers_304(
+        self, workspace_root: Path
+    ) -> None:
+        workspace = Workspace.discover(root_override=workspace_root)
+        path = workspace.layer_preview_file(LISTING, "flat-lay-01-ivory", "b" * 64)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (800, 800), (40, 120, 200, 255)).save(path, format="PNG")
+        client = _client(workspace_root)
+        url = f"/api/listings/{LISTING}/layer-previews/flat-lay-01-ivory"
+
+        first = client.get(url, params={"hash": "b" * 64, "scale": "tile"})
+        assert first.status_code == 200
+        assert first.headers["content-type"] == "image/webp"
+        assert "immutable" in first.headers["cache-control"]
+        with Image.open(BytesIO(first.content)) as tile:
+            assert max(tile.size) <= 360
+
+        second = client.get(
+            url,
+            params={"hash": "b" * 64, "scale": "tile"},
+            headers={"If-None-Match": first.headers["etag"]},
+        )
+        assert second.status_code == 304

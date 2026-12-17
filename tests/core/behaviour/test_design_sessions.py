@@ -167,7 +167,8 @@ def test_the_app_s_next_job_closes_the_session_with_its_cost(
     request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Bigger")
     queue.tick()
     for _ in range(500):
-        if load_run(workspace, record.id).state != "interactive":
+        # The entry lands after the run's own record, so the record alone is too early.
+        if any(e["run"] == record.id for e in _agent_runs(workspace)):
             break
         threading.Event().wait(0.01)
 

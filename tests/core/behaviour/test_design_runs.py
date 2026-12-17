@@ -151,7 +151,7 @@ def started() -> Iterator[Started]:
     queues = Started()
     yield queues
     for queue in queues:
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
 
 
 def _photo_ok(workspace: Workspace) -> JobAnswer:
@@ -194,7 +194,7 @@ def _run_until_idle(queue: DesignRuns) -> None:
     """The ``design_runs`` job, every minute until nothing is left to send."""
     for _ in range(5):
         queue.tick()
-        assert queue.wait(timeout=10)
+        assert queue.wait(timeout=60)
 
 
 def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(

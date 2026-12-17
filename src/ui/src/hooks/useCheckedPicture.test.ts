@@ -74,4 +74,16 @@ describe("useCheckedPicture", () => {
     await waitFor(() => expect(result.current).not.toBe(SCENE));
     expect(result.current.startsWith(SCENE)).toBe(true);
   });
+
+  it("skips the check while disabled and runs it once enabled", async () => {
+    const { check } = answer(false);
+
+    const { rerender } = renderHook(({ enabled }) => useCheckedPicture(SCENE, enabled), {
+      initialProps: { enabled: false },
+    });
+    expect(check).not.toHaveBeenCalled();
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+  });
 });

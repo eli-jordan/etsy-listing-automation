@@ -33,8 +33,12 @@ function useListingDetail(name: string, enabled: boolean, version: string) {
 }
 
 function slide(detail: ListingDetail, entry: MediaEntry, index: number) {
-  const url = galleryPicture(detail, entry);
-  return { id: `${mediaLabel(entry)}-${index}`, label: mediaLabel(entry), url };
+  return {
+    id: `${mediaLabel(entry)}-${index}`,
+    label: mediaLabel(entry),
+    url: galleryPicture(detail, entry),
+    fullUrl: galleryPicture(detail, entry, { size: "full" }),
+  };
 }
 
 function Slideshow({ name, onClose }: { name: string; onClose: () => void }) {
@@ -65,6 +69,7 @@ export function DesignPicture({
   backdrop,
   name,
   large = false,
+  eager = false,
 }: {
   /** The design's thumbnail; none, an empty backdrop. */
   src: string | null;
@@ -72,6 +77,8 @@ export function DesignPicture({
   name: string | null;
   /** A batch card's 104px picture instead of a list card's 52px one. */
   large?: boolean;
+  /** Above-the-fold cards decode synchronously from cache to avoid a blank first frame. */
+  eager?: boolean;
 }) {
   const [showing, setShowing] = useState(false);
   const face = (
@@ -82,7 +89,8 @@ export function DesignPicture({
         <img
           src={src}
           alt=""
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
+          decoding={eager ? "sync" : "async"}
           draggable={false}
           className="max-h-full max-w-full object-contain"
         />
@@ -256,10 +264,12 @@ export function ListingCard({
   row,
   count,
   onGesture,
+  eager = false,
 }: {
   row: ListingSummary;
   count: OrderCount | undefined;
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
+  eager?: boolean;
 }) {
   return (
     <ListCard
@@ -270,9 +280,10 @@ export function ListingCard({
       actions={listingActions(row, onGesture)}
     >
       <DesignPicture
-        src={row.design === null ? null : listingDesignThumbnailUrl(row.design)}
+        src={row.design === null ? null : listingDesignThumbnailUrl(row.design, row.design_version)}
         backdrop={row.design_backdrop}
         name={row.name}
+        eager={eager}
       />
       <div className={CARD_TEXT}>
         <StatusTag status={row.status} />

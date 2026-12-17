@@ -4,6 +4,10 @@ Status: accepted. First recorded 2026-12-02. Amended by ADR-0069: the buyer's me
 their readings moved out of `events.jsonl` into the receipt's conversation record.
 Amended 2026-12-08 by ADR-0070: the order folder is `.state/orders/<receipt_id>/`, under the
 app's own records, not at the workspace's top level.
+Amended 2026-12-17 by [ADR-0078](0078-store-workspace-state-and-caches-in-sqlite.md): order
+snapshots and event logs move into `.state/state.db` while binary order files (`photo/`,
+`versions/`, `proofs/`, `print/`, `runs/`) stay under `.state/orders/<receipt_id>/`; 90-day
+retention keeps live cleanup and drops `restic rewrite` history scrubbing.
 
 A custom order lives for days, across server restarts, and its history (each
 buyer message, how it was read, each design run) is what the order page shows.

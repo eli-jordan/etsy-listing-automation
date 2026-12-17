@@ -20,6 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.ai.proposals import ProposalStore
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
 from etsy_listings.core.engine.run import plan_listings
 from etsy_listings.core.engine.stages import STAGES
@@ -280,6 +281,7 @@ def test_clearing_the_cache_keeps_the_batches_and_the_workspace(
     assert accepted.status_code == 200, accepted.text
     assert client.app.state.services.scene_warmer.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
     assert client.app.state.services.ai.queue.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
+    wait_for_measuring()
 
     remove_tree(workspace.cache())
 
@@ -307,4 +309,20 @@ def test_a_listing_removed_outside_the_app_does_not_break_its_batch_summary(
     summary = _summary(client, batch_id)
 
     assert summary["rows"][0]["proposal"] is None
+    assert summary["rows"][0]["lead_picture"] is None
     assert store.load(row["name"]) == cached
+
+
+def test_batch_detail_includes_lead_picture_for_open_rows(
+    client: TestClient,
+) -> None:
+    batch_id = _batch(client, "night-hike-club")
+    summary = _drafted(client, batch_id)
+    row = summary["rows"][0]
+    detail = client.get(f"/api/listings/{row['name']}").json()
+
+    lead = row["lead_picture"]
+    assert lead is not None
+    assert lead["entry"] == detail["media"][0]
+    entry_id = lead["entry"]["id"]
+    assert lead["versions"] == detail["picture_versions"][entry_id]

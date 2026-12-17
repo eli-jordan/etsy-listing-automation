@@ -455,7 +455,7 @@ def test_a_row_running_when_the_server_stops_reruns_after_a_restart(
         wait_for(lambda: client.get(f"/api/batches/{batch_id}").json()["rows"][0]["ai"] == "done")
 
     assert [n for n in workspace.listing_names() if n != "take-a-hike"] == ["night-hike-club"]
-    assert workspace.batch_ids() == [batch_id]
+    assert [b.id for b in BatchStore(workspace).all()] == [batch_id]
     record = ProposalStore(workspace).load("night-hike-club")
     assert record is None
     assert workspace.load_listing("night-hike-club").brief.strip()

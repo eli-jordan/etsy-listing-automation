@@ -1,5 +1,5 @@
 """The minute check that decides what to push (technical design, *The notifier*; ADR-0072): what
-needs the seller now, compared with what it last pushed about in ``.state/push/notified.json``.
+needs the seller now, compared with what it last pushed about in ``state.db`` (ADR-0078).
 
 There is no event bus for orders, so comparing is also how it catches what the clock changes on
 its own, what changed on the desktop and what changed while the server was down (spec,
@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable, Sequence
 from datetime import date, datetime, time
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.application.backup_overview import BackupOverview
 from etsy_listings.core.clock import utc_now
@@ -21,7 +21,7 @@ from etsy_listings.core.push.devices import Device, DeviceStore
 from etsy_listings.core.push.needs import Need, Reason, kind_of, needs_you
 from etsy_listings.core.push.sender import Push, PushSender, deliver
 from etsy_listings.core.push.wording import alert_push, needs_you_push, rollup, summary
-from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 _log = logging.getLogger(__name__)
@@ -66,7 +66,7 @@ class Notifier:
         self._sender = sender
         self._backup = backup
         self._clock = clock
-        self._file = workspace.push_dir() / STATE_FILE
+        self._db = state_db(workspace)
 
     def check(self) -> None:
         now = self._clock()
@@ -102,10 +102,23 @@ class Notifier:
             _log.info("pushed %d notification(s) to %d device(s)", len(pushes), len(devices))
 
     def _read(self) -> NotifiedState | None:
-        return read_model(self._file, NotifiedState, None, warn="the next check starts afresh")
+        with self._db.read() as conn:
+            row = conn.execute("SELECT payload_json FROM push_notified WHERE id = 1").fetchone()
+        if row is None:
+            return None
+        try:
+            return NotifiedState.model_validate_json(str(row[0]))
+        except ValidationError as exc:
+            _log.warning("push_notified is unreadable; the next check starts afresh: %s", exc)
+            return None
 
     def _write(self, state: NotifiedState) -> None:
-        write_model(self._file, state)
+        with self._db.write() as conn:
+            conn.execute(
+                "INSERT INTO push_notified (id, payload_json) VALUES (1, ?) "
+                "ON CONFLICT(id) DO UPDATE SET payload_json = excluded.payload_json",
+                (state.model_dump_json(),),
+            )
 
 
 def _pushes(

@@ -1,10 +1,9 @@
-"""`OrderStore`: every receipt's order as a workspace record (ADR-0063, ADR-0070; technical
-design, *Orders › Where they live* and *Model*).
+"""`OrderStore`: every receipt's order in ``.state/state.db`` (ADR-0063, ADR-0070, ADR-0078).
 
-Each order is ``orders/<receipt>/`` with ``order.json`` (the snapshot, written
-atomically under a per-order lock) and ``events.jsonl`` (append-only, read
-back even when the last line was torn by a crash mid-write). A custom order's design state is
-the snapshot's ``custom`` part; the follow-up's state is its ``follow_up`` part.
+Each order's snapshot lives in the ``orders`` table and its append-only log in ``order_events``
+with monotonic 1-based ``seq`` assigned inside ``BEGIN IMMEDIATE``. Binary attachment folders
+remain under ``.state/orders/<receipt>/``. A custom order's design state is the snapshot's
+``custom`` part; the follow-up's state is its ``follow_up`` part.
 """
 
 from __future__ import annotations
@@ -20,14 +19,17 @@ from etsy_listings.core.follow_ups.model import FollowUp, Item, SentOrSkipped
 from etsy_listings.core.orders import (
     CustomPart,
     Event,
+    Order,
     OrderNotFoundError,
     OrderStore,
     ReceiptFields,
     StatusWriteError,
+    UnreadableOrderError,
     Variant,
     new_event,
 )
 from etsy_listings.core.orders.runs import load_run, run_dir
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.follow_ups import FollowUps
@@ -74,7 +76,15 @@ def test_a_created_order_loads_back_with_its_schema_version(
     order = _placed(store)
 
     assert store.load_custom(RECEIPT) == order
-    written = json.loads((workspace.order_dir(RECEIPT) / "order.json").read_text("utf-8"))
+    assert not workspace.order_file(RECEIPT).exists()
+    assert not workspace.order_events_file(RECEIPT).exists()
+    with state_db(workspace).read() as conn:
+        row = conn.execute(
+            "SELECT has_custom, payload_json FROM orders WHERE receipt = ?", (RECEIPT,)
+        ).fetchone()
+    assert row is not None
+    assert row[0] == 1
+    written = json.loads(row[1])
     assert written["schema"] == 2
     assert written["receipt"] == RECEIPT
     assert written["custom"]["status"] == "paid"
@@ -107,9 +117,29 @@ def test_a_missing_order_or_another_schema_does_not_load(
         store.require_custom(RECEIPT)
 
     _placed(store)
-    file = workspace.order_dir(RECEIPT) / "order.json"
-    file.write_bytes(file.read_bytes().replace(b'"schema": 2', b'"schema": 99'))
+    with state_db(workspace).write() as conn:
+        payload = conn.execute(
+            "SELECT payload_json FROM orders WHERE receipt = ?", (RECEIPT,)
+        ).fetchone()[0]
+        rewritten = json.loads(payload)
+        rewritten["schema"] = 99
+        conn.execute(
+            "UPDATE orders SET payload_json = ? WHERE receipt = ?",
+            (json.dumps(rewritten), RECEIPT),
+        )
+
     assert store.load_custom(RECEIPT) is None
+    with pytest.raises(UnreadableOrderError):
+        store.upsert(
+            RECEIPT,
+            lambda: Order(receipt=RECEIPT, ordered_at=ORDERED),
+            lambda order: order,
+        )
+    with pytest.raises(UnreadableOrderError):
+        store.update_custom(RECEIPT, lambda order: order)
+    assert not store.create_custom(
+        _order(), new_event("status", ORDERED, to="paid", trigger="intake")
+    )
 
 
 def test_receipts_lists_every_order_folder(store: OrderStore) -> None:
@@ -148,22 +178,24 @@ def test_concurrent_appends_under_the_lock_keep_every_event(store: OrderStore) -
 
     titles = [str(event.payload["title"]) for event in store.events(RECEIPT) if event.kind == "app"]
     assert sorted(titles) == sorted(f"{t}-{n}" for t in range(threads_count) for n in range(each))
+    sequenced = store.events_after(RECEIPT, 0)
+    assert [seq for seq, _ in sequenced] == list(range(1, threads_count * each + 2))
 
 
-def test_a_torn_last_line_is_skipped_and_the_next_append_replaces_it(
+def test_events_after_replays_only_events_past_the_given_seq(
     store: OrderStore, workspace: Workspace
 ) -> None:
     _placed(store)
-    events_file = workspace.order_dir(RECEIPT) / "events.jsonl"
-    with events_file.open("ab") as stream:
-        stream.write(b'{"id": "torn", "at": "2026-12-01T14:13:00Z", "kind": "ap')
+    second = new_event("app", ORDERED + timedelta(minutes=1), title="Photo checked")
+    third = new_event("app", ORDERED + timedelta(minutes=2), title="Proof built")
+    store.append(RECEIPT, second, third)
 
-    assert [event.kind for event in store.events(RECEIPT)] == ["status"]
-
-    store.append(RECEIPT, new_event("app", ORDERED, title="Photo checked"))
-    assert [event.kind for event in store.events(RECEIPT)] == ["status", "app"]
-    assert b"torn" not in events_file.read_bytes()
-    assert events_file.read_bytes().endswith(b"\n")
+    assert not workspace.order_events_file(RECEIPT).exists()
+    assert [(seq, event.id) for seq, event in store.events_after(RECEIPT, 1)] == [
+        (2, second.id),
+        (3, third.id),
+    ]
+    assert store.events_after(RECEIPT, 3) == []
 
 
 def test_an_update_writes_the_snapshot_but_never_the_status(store: OrderStore) -> None:
@@ -212,7 +244,8 @@ def test_an_unreadable_order_is_logged_not_silently_dropped(
     store: OrderStore, workspace: Workspace, caplog: pytest.LogCaptureFixture
 ) -> None:
     _placed(store)
-    workspace.order_file(RECEIPT).write_bytes(b"{torn")
+    with state_db(workspace).write() as conn:
+        conn.execute("UPDATE orders SET payload_json = ? WHERE receipt = ?", ("{torn", RECEIPT))
 
     assert store.load_custom(RECEIPT) is None
     assert str(RECEIPT) in caplog.text
@@ -234,7 +267,15 @@ def test_a_regular_order_is_an_order_with_no_custom_part(
     FollowUps(workspace).save(_follow_up(4269902218))
     _placed(store, RECEIPT)
 
-    written = json.loads(workspace.order_file(4269902218).read_bytes())
+    assert not workspace.order_file(4269902218).exists()
+    assert not workspace.order_events_file(4269902218).exists()
+    with state_db(workspace).read() as conn:
+        row = conn.execute(
+            "SELECT has_custom, payload_json FROM orders WHERE receipt = ?", (4269902218,)
+        ).fetchone()
+    assert row is not None
+    assert row[0] == 0
+    written = json.loads(row[1])
     assert written["schema"] == 2
     assert written["custom"] is None
     assert written["shipped_at"] is not None
@@ -242,6 +283,42 @@ def test_a_regular_order_is_an_order_with_no_custom_part(
     assert store.load_custom(4269902218) is None
     assert [order.receipt for order in store.all_custom()] == [RECEIPT]
     assert [order.receipt for order in store.all()] == [4269902218, RECEIPT]
+
+
+def test_all_custom_queries_has_custom_index_without_scanning_regular_orders(
+    store: OrderStore,
+    workspace: Workspace,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    FollowUps(workspace).save(_follow_up(4269902218))
+    _placed(store, RECEIPT)
+    with state_db(workspace).write() as conn:
+        # An unreadable regular order proves all_custom never reads or parses has_custom = 0 rows.
+        conn.execute(
+            "UPDATE orders SET payload_json = ? WHERE receipt = ?",
+            ("{corrupt-regular", 4269902218),
+        )
+        plan = conn.execute(
+            "EXPLAIN QUERY PLAN SELECT receipt, payload_json FROM orders "
+            "WHERE has_custom = 1 ORDER BY receipt"
+        ).fetchall()
+
+    assert any("idx_orders_custom" in str(row) for row in plan)
+
+    validated: list[object] = []
+    real_validate = Order.model_validate
+
+    def spy_validate(raw: object) -> Order:
+        validated.append(raw)
+        return real_validate(raw)
+
+    monkeypatch.setattr(Order, "model_validate", spy_validate)
+    custom_orders = store.all_custom()
+
+    assert [order.receipt for order in custom_orders] == [RECEIPT]
+    assert len(validated) == 1
+    assert caplog.text == ""
 
 
 def test_a_custom_order_and_its_follow_up_share_one_snapshot(

@@ -23,7 +23,12 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
     <section className={BUYER} aria-label="From the buyer">
       {removed && <p className="text-ink-soft">{`Photo ${removed.toLowerCase()}`}</p>}
       {photo && (
-        <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
+        <ZoomImage
+          full={orderImageUrl(order.receipt, photo)}
+          preview={orderImageUrl(order.receipt, photo, "editor")}
+          placeholder={orderImageUrl(order.receipt, photo, "thumbnail")}
+          label="the buyer's photo"
+        >
           <img
             className="aspect-square w-[72px] flex-none rounded-sm object-cover"
             src={orderImageUrl(order.receipt, photo, "thumbnail")}

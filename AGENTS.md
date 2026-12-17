@@ -14,7 +14,8 @@ src/etsy_listings/
     workspace/ root discovery, path resolution, the only code that knows the directory layout;
       locks.py the process-wide keyed locks (listing, mockup-template, listing-template);
       listing_documents.py is the only way to read/edit/write listing.yaml, and takes each listing's lock;
-      template_state.py is the only way to read template.yaml (absent, unreadable, needs repair, loaded)
+      template_state.py is the only way to read template.yaml (absent, unreadable, needs repair, loaded);
+      sqlite.py (ADR-0078) the shared WAL SQLite layer for .cache/cache.db and .state/state.db (with .state/state.snapshot.db promotion and handle teardown); state_kv.py typed kv_state persistence
     config/ pydantic models, Money, slugs, listing_validation.py (every local refusal),
       artwork.py (ADR-0053: which file each garment colour prints; every reader asks it)
     engine/ Stage protocol, Change vocabulary, lockfile, plan/apply/run, lifecycle, stages/
@@ -34,7 +35,7 @@ src/etsy_listings/
     application/ operations shared by server and CLI, one module per workflow, no re-exports: listing reads, edits,
       creation, rename/delete, pricing plans; calibrator (mockup_templates, template_rename), listing-template library, batch staging
       and workflow; the wizards' credentials, workspace_setup, shop_discovery, garment_profiles;
-      deploy/ (Deployments) and ai/ (AiCoordinator) run coordinators; dependencies.py host seams; refusals.py
+      deploy/ (Deployments) and ai/ (AiCoordinator) run coordinators; state_import.py (one-time transactional legacy .state/ import into state.db); dependencies.py host seams; refusals.py
     listing_artifacts.py moves/removes everything keyed by a listing name (dir, renders, previews, snapshot, proposal)
     connections.py errors.py client wiring, UserFacingError
   cli/ Typer app; auth.py setup.py new.py sequence the wizards, credentials.py pickers.py their terminal side,
@@ -51,7 +52,7 @@ scripts/ agent_lint.py (lint hook) + agent_lint_gate.py and agent_lint_rules.txt
 
 Each package's `__all__` lists its exports, and its `__init__.py` docstring states its purpose and anything it withholds that the Import Linter contracts in `pyproject.toml` do not already enforce. Read both, and those contracts, before reaching into a submodule.
 
-The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.state/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Never write user data into this repo or assume cwd is the workspace.
+The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.state/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Derived metadata and the listing index live in `.cache/cache.db` (disposable, excluded from restic); operational records live in `.state/state.db` (snapshotted via `sqlite3.backup()` to `.state/state.snapshot.db` before backup, promoted on restore/open, `ADR-0078`). Never write user data into this repo or assume cwd is the workspace.
 
 <important if="you need to run commands to build, test, lint, or generate code">
 

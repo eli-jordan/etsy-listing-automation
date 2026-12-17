@@ -15,7 +15,8 @@ from pydantic import BaseModel
 from etsy_listings.core import telemetry
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.clock import utc_now
-from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.sqlite import KV_SCHEDULE
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,9 @@ class _Record(BaseModel):
     last_completed: dict[str, datetime] = {}
 
 
+_SCHEDULE_STORE = KvStore(KV_SCHEDULE, _Record, warn="every timed job runs as if it never had")
+
+
 class Scheduler:
     def __init__(
         self,
@@ -45,11 +49,10 @@ class Scheduler:
         gate: JobGate,
         clock: Clock = utc_now,
     ) -> None:
-        self._file = workspace.schedule_file()
+        self._workspace = workspace
         self._jobs = tuple(jobs)
         self._gate = gate
         self._clock = clock
-        self._record_lock = threading.Lock()
         self._job_locks = {job.name: threading.Lock() for job in self._jobs}
         # APScheduler skips a run more than a second late by default; a job
         # late because the machine slept or the gate held it still runs, once.
@@ -118,11 +121,15 @@ class Scheduler:
             return True
 
     def _completed(self, name: str) -> None:
-        with self._record_lock:
-            record = self._read()
-            record.last_completed[name] = self._clock()
-            write_model(self._file, record)
+        now = self._clock()
+        _SCHEDULE_STORE.update(
+            self._workspace,
+            _Record,
+            lambda record: record.model_copy(
+                update={"last_completed": {**record.last_completed, name: now}}
+            ),
+            updated_at=now,
+        )
 
     def _read(self) -> _Record:
-        warn = "every timed job runs as if it never had"
-        return read_model(self._file, _Record, _Record(), warn=warn)
+        return _SCHEDULE_STORE.read(self._workspace, _Record())

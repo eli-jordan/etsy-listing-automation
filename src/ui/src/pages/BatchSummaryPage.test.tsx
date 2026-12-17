@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { type FakeRuns, fakeRuns } from "../test/runs";
 import { runSummary } from "../test/helpers";
-import { listingDetail, listingSummary, fakeListings } from "../test/listings";
+import { listingSummary, fakeListings } from "../test/listings";
 import { onPhone, swipeCardOpen } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingDetail, ListingSummary, WorkflowStep } from "../types";
@@ -35,6 +35,9 @@ function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
     reviewable: true,
     deleted: false,
     deployable: false,
+    lead_picture: null,
+    design_backdrop: null,
+    design_version: null,
     ...over,
   };
 }
@@ -598,15 +601,15 @@ describe("BatchSummaryPage on a phone", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("fans out each listing's first image with its layers, plain when they can't be drawn", async () => {
-    fakeListings().getListing.mockImplementation(async (name) =>
-      listingDetail({
-        name,
-        media: [{ id: "lead", template: "flat-lay-01", colour: "black" }],
-        picture_versions: { lead: { scene: "bare-1", layered: "drawn-1" } },
+  it("fans out each listing's first image from lead_picture without fetching listing detail, plain when layers can't be drawn", async () => {
+    await loadedOnPhone([
+      row("night-hike-club", {
+        lead_picture: {
+          entry: { id: "lead", template: "flat-lay-01", colour: "black" },
+          versions: { scene: "bare-1", layered: "drawn-1" },
+        },
       }),
-    );
-    await loadedOnPhone([row("night-hike-club")]);
+    ]);
 
     const cover = await waitFor(() => {
       const found = document.querySelector<HTMLImageElement>('img[src*="scene-preview"]');
@@ -615,12 +618,22 @@ describe("BatchSummaryPage on a phone", () => {
     });
     const layered =
       "/api/listings/night-hike-club/scene-preview" +
-      "?template=flat-lay-01&colour=black&scale=editor&v=drawn-1&entry=lead&layers=1";
+      "?template=flat-lay-01&colour=black&scale=tile&v=drawn-1&entry=lead&layers=1";
     expect(cover).toHaveAttribute("src", layered);
-    expect(cover).toHaveAttribute("loading", "lazy");
+    expect(cover).toHaveAttribute("loading", "eager");
+    expect(fakeListings().getListing).not.toHaveBeenCalled();
 
     fireEvent.error(cover);
     expect(cover).toHaveAttribute("src", layered.replace("&layers=1", ""));
+  });
+
+  it("falls back to the design preview only when the listing has no gallery image", async () => {
+    await loadedOnPhone([row("night-hike-club", { lead_picture: null })]);
+
+    const fallback = document.querySelector<HTMLImageElement>('img[src*="/api/files/designs/"]');
+    expect(fallback).not.toBeNull();
+    expect(fallback).toHaveAttribute("src", "/api/files/designs/shop/night-hike-club?preview=1");
+    expect(fakeListings().getListing).not.toHaveBeenCalled();
   });
 
   it("approves a listing from its card's swipe", async () => {
@@ -670,5 +683,20 @@ describe("BatchSummaryPage on a phone", () => {
 
     fireEvent.change(picker, { target: { value: "Outdoors" } });
     await waitFor(() => expect(batches.setSection).toHaveBeenCalledWith("b1", "Outdoors"));
+  });
+
+  it("renders batch card thumbnails eagerly with versioned immutable URLs and immediate backdrop", async () => {
+    const list = await loadedOnPhone([
+      row("night-hike-club", { design_backdrop: "light", design_version: "ver1" }),
+    ]);
+    const card = cardFor(list, "night-hike-club");
+    const img = card.querySelector("img");
+    expect(img).toHaveAttribute(
+      "src",
+      "/api/files/designs/shop/night-hike-club?thumbnail=1&v=ver1",
+    );
+    expect(img).toHaveAttribute("loading", "eager");
+    expect(img).toHaveAttribute("decoding", "sync");
+    expect(img?.parentElement?.className).toContain("bg-[#f1ede6]");
   });
 });

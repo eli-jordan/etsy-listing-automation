@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Lightbox, type LightboxItem } from "./Lightbox";
 
@@ -107,6 +107,26 @@ describe("Lightbox", () => {
     expect(screen.getByRole("button", { name: "1:1" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("shows the lighter url at fit-to-screen and switches to fullUrl at 1:1", () => {
+    const paired: LightboxItem[] = [
+      { id: "one", label: "one", url: "/scene?scale=editor", fullUrl: "/scene" },
+    ];
+    const { rerender } = setup({ items: paired, index: 0, actualSize: false });
+    expect(screen.getByAltText("one")).toHaveAttribute("src", "/scene?scale=editor");
+
+    rerender(
+      <Lightbox
+        items={paired}
+        index={0}
+        actualSize={true}
+        onActualSizeChange={vi.fn()}
+        onIndexChange={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByAltText("one")).toHaveAttribute("src", "/scene");
+  });
+
   it("the buttons step the set and close it too", () => {
     const { onIndexChange, onClose } = setup();
     fireEvent.click(screen.getByLabelText("Previous preview"));
@@ -136,6 +156,62 @@ describe("Lightbox's preloading", () => {
       expect(preloads.sort()).toEqual(["blob:ivory", "blob:moss"]);
     } finally {
       src.mockRestore();
+    }
+  });
+
+  it("reveals the image only after it finishes loading and hides its placeholder", async () => {
+    const paired: LightboxItem[] = [
+      { id: "p", label: "p", url: "blob:unloaded-editor", placeholderUrl: "blob:cached-tile" },
+    ];
+    const { container } = setup({ items: paired, index: 0 });
+    const img = screen.getByAltText("p");
+    expect(img.className).toContain("opacity-0");
+    expect(container.querySelector(".lightbox__placeholder")).toHaveAttribute(
+      "src",
+      "blob:cached-tile",
+    );
+
+    fireEvent.load(img);
+    await waitFor(() => expect(img.className).toContain("opacity-100"));
+    expect(container.querySelector(".lightbox__placeholder")).toBeNull();
+  });
+
+  it("on phone, avoids wrap-around at slide 0 and looks ahead past mounted slides once current loads", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      onchange: null,
+    }));
+    const src = vi.spyOn(HTMLImageElement.prototype, "src", "set");
+    try {
+      const five: LightboxItem[] = [
+        { id: "s0", label: "s0", url: "blob:phone-0" },
+        { id: "s1", label: "s1", url: "blob:phone-1" },
+        { id: "s2", label: "s2", url: "blob:phone-2" },
+        { id: "s3", label: "s3", url: "blob:phone-3" },
+        { id: "s4", label: "s4", url: "blob:phone-4" },
+      ];
+      setup({ items: five, index: 0 });
+      const beforeLoad = src.mock.calls.map(([url]) => url);
+      expect(beforeLoad).not.toContain("blob:phone-4");
+      expect(beforeLoad).not.toContain("blob:phone-2");
+
+      fireEvent.load(screen.getByAltText("s0"));
+      await waitFor(() => {
+        const afterLoad = src.mock.calls.map(([url]) => url);
+        expect(afterLoad).toContain("blob:phone-2");
+        expect(afterLoad).toContain("blob:phone-3");
+        expect(afterLoad).not.toContain("blob:phone-4");
+      });
+    } finally {
+      src.mockRestore();
+      window.matchMedia = originalMatchMedia;
     }
   });
 });

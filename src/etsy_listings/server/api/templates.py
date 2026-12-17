@@ -25,7 +25,6 @@ from etsy_listings.core.application.scene_previews import (
     SceneDraft,
     SceneLayers,
     draft_scene,
-    saved_scene,
 )
 from etsy_listings.core.application.template_rename import RenameHosts
 from etsy_listings.core.application.template_rename import rename_template as rename
@@ -33,6 +32,7 @@ from etsy_listings.core.batches.records import BatchRecords
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.preparation.readiness import NOT_REQUIRED, maps_required
 from etsy_listings.core.render.config import AnyTemplate, TemplateConfig
+from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
     TemplateConfigUnreadableError,
@@ -47,6 +47,7 @@ from etsy_listings.server.api.scene_responses import (
     PreviewQuery,
     PreviewScale,
     scene_response,
+    serve_saved_scene,
 )
 from etsy_listings.server.api.schemas import (
     AssignKindRequest,
@@ -306,14 +307,14 @@ def design_preview(
     """
     workspace, colour, scale = template.workspace, query.colour, query.scale
     design_resolved_once = cache(_preview_design(workspace, design, test_design))
-    picture = saved_scene(
+    return serve_saved_scene(
         workspace,
         template.name,
         SceneLayers(colour, lambda _colour: design_resolved_once()),
-        size=scale,
-        images=PREVIEW_IMAGES,
+        scale=scale,
+        if_none_match=request.headers.get("if-none-match"),
+        remembered=True,
     )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
 
 
 @router.get("/{name}/positioned-listings", response_model=list[PositionedListingResponse])
@@ -331,12 +332,37 @@ def get_positioned_listings(
 @router.get("/{name}/swatch", response_model=SwatchResponse)
 def swatch(template: Annotated[Target, Depends(target)], colour: str) -> SwatchResponse:
     """This colour's real garment shade, for a quick-glance dot next to its
-    name -- sampled off the colour's own photo, decoded through the preview
-    memo. Any kind but colour-matrix 404s, as a photo-less colour does."""
+    name -- sampled off the colour's own photo, memoised by file version.
+    Any kind but colour-matrix 404s, as a photo-less colour does."""
     hex_colour = template_swatch(
         template.workspace,
         template.name,
         colour,
-        photo=lambda path: PREVIEW_IMAGES.base(path).image,
+        photo=load_template_base,
     )
     return SwatchResponse(hex=hex_colour)
+
+
+@router.get("/{name}/swatches", response_model=dict[str, str])
+def swatches(
+    template: Annotated[Target, Depends(target)],
+    colours: str | None = None,
+) -> dict[str, str]:
+    """Garment shade hex strings for every requested colour (comma-separated, or every photo
+    in the template when omitted) in one request. Missing colours are left out."""
+    workspace, name = template.workspace, template.name
+    wanted = (
+        [c.strip() for c in colours.split(",") if c.strip()]
+        if colours is not None
+        else workspace.template_colours(name)
+    )
+    found: dict[str, str] = {}
+    for colour in wanted:
+        with suppress(UserFacingError, OSError, ValueError):
+            found[colour] = template_swatch(
+                workspace,
+                name,
+                colour,
+                photo=load_template_base,
+            )
+    return found

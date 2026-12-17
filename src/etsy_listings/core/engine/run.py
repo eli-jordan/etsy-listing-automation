@@ -117,9 +117,11 @@ def plan_listings(
     *,
     hooks: RunHooks = RunHooks(),
 ) -> RunReport:
+    run_ctx = ctx.with_run_caches()
+
     def work(listing: str) -> PlannedRun:
         planned = build_plan(
-            ctx, listing, _read_lock(ctx, listing), stages, on_event=hooks.on_event
+            run_ctx, listing, _read_lock(run_ctx, listing), stages, on_event=hooks.on_event
         )
         hooks.on_event(EngineListingPlanned(listing, planned.plan))
         return planned

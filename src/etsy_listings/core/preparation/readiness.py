@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 
-from PIL import Image
-
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.preparation.artifacts import (
     ArtifactError,
@@ -18,6 +16,7 @@ from etsy_listings.core.render.config import (
     PhotoWarpRenderer,
 )
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskPhotoMismatchError
+from etsy_listings.core.workspace.file_version import image_size
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -97,12 +96,21 @@ def _map_readiness(
     )
 
 
+def check_colour_photo_sizes(
+    workspace: Workspace, name: str, config: AnyTemplate, inputs: PreparationInputs
+) -> None:
+    """Raises :class:`IncompatibleDimensionsError` when a colour photo's size differs from the
+    main photo's."""
+    if isinstance(config, ColourMatrixTemplate) and _any_photo_differs(workspace, name, inputs):
+        raise IncompatibleDimensionsError(
+            "Shared colour photo dimensions differ from the main photo. "
+            "Use matching photos or separate templates."
+        )
+
+
 def _any_photo_differs(workspace: Workspace, name: str, inputs: PreparationInputs) -> bool:
-    for photo in workspace.template_photos(name):
-        with Image.open(photo) as image:
-            if image.size != (inputs.photo.width, inputs.photo.height):
-                return True
-    return False
+    expected = (inputs.photo.width, inputs.photo.height)
+    return any(image_size(photo) != expected for photo in workspace.template_photos(name))
 
 
 def _failure_reason(exc: Exception) -> ReadinessReason:

@@ -42,7 +42,8 @@ from etsy_listings.core.orders.model import Order, PrintifyShip
 from etsy_listings.core.orders.presentation import printify_order_url
 from etsy_listings.core.orders.ship_by import needs_fixing
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.workspace.atomic import read_model, write_model
+from etsy_listings.core.workspace.sqlite import KV_FOLLOW_UPS_SYNC
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -67,8 +68,11 @@ class SyncState(BaseModel):
     listing_images: dict[int, str] = {}
 
 
+_SYNC_STORE = KvStore(KV_FOLLOW_UPS_SYNC, SyncState)
+
+
 def sync_state(workspace: Workspace) -> SyncState:
-    return read_model(workspace.follow_ups_sync_file(), SyncState, SyncState())
+    return _SYNC_STORE.read(workspace, SyncState())
 
 
 def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime) -> SyncState:
@@ -98,7 +102,7 @@ def _step[T](errors: list[str], name: str, run: Callable[[], T]) -> T | None:
 
 def _record(workspace: Workspace, state: SyncState, now: datetime, errors: list[str]) -> SyncState:
     recorded = state.model_copy(update={"synced_at": now, "error": "; ".join(errors) or None})
-    write_model(workspace.follow_ups_sync_file(), recorded)
+    _SYNC_STORE.write(workspace, recorded, updated_at=now)
     return recorded
 
 

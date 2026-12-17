@@ -39,6 +39,7 @@ from etsy_listings.core.workspace.common_copy import (
     parse_common_copy,
     require_target,
 )
+from etsy_listings.core.workspace.file_version import file_sha256
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.core.workspace.yaml_source import UNSET
@@ -95,9 +96,30 @@ def _segment(name: str) -> str:
     return name
 
 
+def _simple_suffix(pattern: str) -> str | None:
+    if pattern == "*":
+        return ""
+    if pattern.startswith("*.") and "/" not in pattern and "*" not in pattern[1:]:
+        return pattern[1:].lower() if os.name == "nt" else pattern[1:]
+    return None
+
+
+def _matches_suffix(name: str, suffix: str) -> bool:
+    if not suffix:
+        return True
+    return (name.lower() if os.name == "nt" else name).endswith(suffix)
+
+
 def _listed(directory: Path, pattern: str = "*") -> list[Path]:
     """``directory``'s entries matching ``pattern``; none when it is not a folder."""
-    return list(directory.glob(pattern)) if directory.is_dir() else []
+    suffix = _simple_suffix(pattern)
+    if suffix is None:
+        return list(directory.glob(pattern)) if directory.is_dir() else []
+    try:
+        with os.scandir(directory) as entries:
+            return [Path(e.path) for e in entries if _matches_suffix(e.name, suffix)]
+    except OSError:
+        return []
 
 
 def _entries(parent: Path, *, directories: bool) -> list[str]:
@@ -298,6 +320,8 @@ class Workspace:
     def cache(self, *parts: str) -> Path:
         return self.root.joinpath(layout.CACHE_DIR, *parts)
 
+    cache_db_file = _at(layout.CACHE_DIR, layout.CACHE_DB_FILE)
+
     def listing_names(self) -> list[str]:
         return sorted(
             path.name
@@ -480,7 +504,11 @@ class Workspace:
     def conversation_file(self, receipt: int | str) -> Path:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
 
+    state_dir = _at(layout.STATE_DIR)
     migrations_dir = _at(layout.STATE_DIR, layout.MIGRATIONS_DIR)
+    legacy_backup_dir = _at(layout.STATE_DIR, layout.LEGACY_BACKUP_DIR)
+    state_db_file = _at(layout.STATE_DIR, layout.STATE_DB_FILE)
+    state_snapshot_file = _at(layout.STATE_DIR, layout.STATE_SNAPSHOT_FILE)
     push_dir = _at(layout.STATE_DIR, layout.PUSH_DIR)
     follow_ups_sync_file = _at(layout.STATE_DIR, layout.FOLLOW_UPS_SYNC_FILE)
     schedule_file = _at(layout.STATE_DIR, layout.SCHEDULE_FILE)
@@ -488,7 +516,6 @@ class Workspace:
     intake_health_file = _at(layout.STATE_DIR, layout.INTAKE_HEALTH_FILE)
     extension_health_file = _at(layout.STATE_DIR, layout.EXTENSION_HEALTH_FILE)
     send_watch_file = _at(layout.STATE_DIR, layout.SEND_WATCH_FILE)
-    backup_rewrites_file = _at(layout.STATE_DIR, layout.BACKUP_REWRITES_FILE)
 
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         return _entries(self.cache(directory), directories=directories)
@@ -558,13 +585,9 @@ class Workspace:
     def _readable_hash(self, ref: str, listing_dir: Path) -> str | None:
         try:
             path = self.resolve_ref(ref, listing_dir=listing_dir)
-            file_digest = hashlib.sha256()
-            with path.open("rb") as source:
-                for chunk in iter(lambda: source.read(1024 * 1024), b""):
-                    file_digest.update(chunk)
+            return file_sha256(path)
         except (OSError, InvalidRefError):
             return None
-        return file_digest.hexdigest()
 
     def lock_file(self, listing: str) -> Path:
         return self.listing_dir(listing) / layout.LOCK_FILE
@@ -717,9 +740,9 @@ class Workspace:
         return self.template_dir(template).is_dir()
 
     def template_photos(self, template: str) -> list[Path]:
-        return sorted(
-            p for p in _listed(self.template_dir(template), "*.png") if p.stem != _SCENE_STEM
-        )
+        photos = [p for p in _listed(self.template_dir(template), "*.png") if p.stem != _SCENE_STEM]
+        photos.sort(key=lambda p: p.name)
+        return photos
 
     def template_colours(self, template: str) -> list[str]:
         return [photo.stem for photo in self.template_photos(template)]
@@ -894,10 +917,10 @@ class Workspace:
     market_search_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_SEARCH_DIR)
     market_stats_cache_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_STATS_DIR)
 
+    market_snapshots_dir = _at(layout.CACHE_DIR, layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR)
+
     def market_snapshot_file(self, listing: str) -> Path:
-        return self.cache(
-            layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR, f"{_segment(listing)}.json"
-        )
+        return self.market_snapshots_dir() / f"{_segment(listing)}.json"
 
     proposals_dir = _at(layout.STATE_DIR, layout.PROPOSALS_DIR)
 

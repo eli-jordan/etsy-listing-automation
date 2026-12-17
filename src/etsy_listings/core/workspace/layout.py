@@ -67,9 +67,10 @@ keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
 # Per order, inside STATE_DIR/ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
-"""The snapshot, written atomically under the order's lock."""
+"""Legacy, like :data:`ORDER_EVENTS_FILE`: orders live in :data:`STATE_DB_FILE` (ADR-0078). Only
+``state_import`` reads either, and retention deletes a cleared order's."""
 ORDER_EVENTS_FILE = "events.jsonl"
-"""Append-only history, one JSON event per line; the order page's timeline reads it."""
+"""Legacy: the order's history, one JSON event per line."""
 ORDER_PHOTO_DIR = "photo"
 ORDER_CROP_FILE = "crop.png"
 """Inside :data:`ORDER_PHOTO_DIR`: the photo check's crop to the subject."""
@@ -100,6 +101,16 @@ SIMULATOR_UPLOADS_DIR = "uploads"
 STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
+STATE_DB_FILE = "state.db"
+"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0078)."""
+STATE_SNAPSHOT_FILE = "state.snapshot.db"
+"""Consistent single-file snapshot of :data:`STATE_DB_FILE` written before restic runs
+(ADR-0078)."""
+LEGACY_BACKUP_DIR = "legacy-backup"
+"""Inside :data:`STATE_DIR`: untouched copies of legacy JSON/JSONL records archived after import
+into :data:`STATE_DB_FILE` (ADR-0078)."""
+# This file and the five below are legacy: the records live in STATE_DB_FILE's ``kv_state`` and only
+# ``state_import`` reads the files (ADR-0078).
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
 RECEIPTS_FILE = "receipts-sync.json"
@@ -116,31 +127,29 @@ EXTENSION_HEALTH_FILE = "extension-health.json"
 SEND_WATCH_FILE = "send-watch.json"
 """Inside :data:`STATE_DIR`: the orders whose conversations the extension checks every minute
 after a send it can't see (a phone's)."""
-BACKUP_REWRITES_FILE = "backup-rewrites.json"
-"""Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
-out of every snapshot (ADR-0063)."""
 ORDERS_DIR = "orders"
 """Inside :data:`STATE_DIR` (ADR-0063, ADR-0070): one folder per Etsy receipt,
 ``.state/orders/<receipt_id>/``. Not cache: an order is the seller's real state and lasts
 days, so ``.state`` is backed up. At the workspace's top level before 2026-12-08."""
 CONVERSATIONS_DIR = "conversations"
-"""Inside :data:`STATE_DIR` (ADR-0069): one append-only ``<receipt_id>.jsonl`` per Etsy receipt
-the app has heard the buyer's conversation of, custom or regular: each Etsy message once, each
-send the app recorded and each reading of a reply. The buyer's words. At the workspace's top
-level before 2026-12-08."""
+"""Inside :data:`STATE_DIR` (ADR-0069): legacy, one ``<receipt_id>.jsonl`` of the buyer's words per
+Etsy receipt. Conversations live in :data:`STATE_DB_FILE` (ADR-0078): only ``state_import`` reads
+these files, and retention deletes a cleared order's."""
 BATCHES_DIR = "batches"
-"""Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. ``<id>.json`` is the record, and
-``<id>/`` beside it keeps the frozen listing template for Retry, plus the upload of any row
-whose creation failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
+"""Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. The record is in
+:data:`STATE_DB_FILE`; ``<id>.json`` is legacy, read only by ``state_import`` (ADR-0078).
+``<id>/`` keeps the frozen listing template for Retry, plus the upload of any row whose creation
+failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
 PROPOSALS_DIR = "proposals"
-"""Inside :data:`STATE_DIR` (ADR-0071): the latest AI SEO proposal per listing,
+"""Inside :data:`STATE_DIR` (ADR-0071): legacy, read only by ``state_import``: proposals live
+in :data:`STATE_DB_FILE` (ADR-0078). The latest AI SEO proposal per listing,
 ``<listing>.json``, with the seller's accept or dismiss choice per section until it is
 applied (ADR-0049). The exact name, like the market snapshot, so two listings that differ
 only in case -- possible on a case-sensitive filesystem -- never share a record. Moves and
 goes with the listing. In ``.cache/`` before 2026-12-08."""
 PUSH_DIR = "push"
-"""Inside :data:`STATE_DIR` (ADR-0072): the server's VAPID key, the devices that receive push
-notifications, and what was last pushed."""
+"""Inside :data:`STATE_DIR` (ADR-0072): legacy, read only by ``state_import``: the server's VAPID
+key, the devices that receive push notifications, and what was last pushed (ADR-0078)."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a retired one-off migration rewrote, one folder
 per run (ADR-0073); retention still clears a buyer's files from them."""
@@ -235,7 +244,8 @@ document's ``./`` refs resolve (spec, *Frozen staging*)."""
 AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""
-RUNS_DB = "runs.db"
+CACHE_DB_FILE = "cache.db"
+"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0078)."""
 FX_CACHE_FILE = "fx.json"
 
 ROOT_ENV_VAR = "ETSY_LISTINGS_ROOT"

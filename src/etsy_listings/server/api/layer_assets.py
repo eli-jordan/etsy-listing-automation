@@ -142,14 +142,14 @@ def get_layer_picture(
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers={**headers, "ETag": etag})
     if thumbnail:
-        picture = _small(path) or picture
+        picture = _small(path, app_state.workspace(request).cache("thumbnails")) or picture
         picture.headers["etag"] = etag
     return picture
 
 
-def _small(path: Path) -> Response | None:
+def _small(path: Path, cache_dir: Path) -> Response | None:
     """None for a file Pillow can't read, such as a sticker's SVG, which is small already."""
     try:
-        return thumbnail_response(path)
+        return thumbnail_response(path, cache_dir=cache_dir)
     except (OSError, ValueError):
         return None

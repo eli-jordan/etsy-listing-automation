@@ -219,7 +219,7 @@ class EtsyMediaStage(Stage[EtsyMediaDesired, AppliedEtsyMedia, EtsyMediaLive]):
         listing_id = etsy_listing_id(lock)
         if listing_id is None:
             return None
-        live = ctx.require_etsy().get_listing(listing_id, include_images=True)
+        live = ctx.read_etsy_listing(listing_id, include_images=True)
         if live is None:
             return None
         live_ids = frozenset(image.listing_image_id for image in live.images)

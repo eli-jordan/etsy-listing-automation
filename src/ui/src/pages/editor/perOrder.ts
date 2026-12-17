@@ -69,6 +69,8 @@ export function sampleMockupUrl(
   colour: string | null,
 ): string {
   const design = listingDesign(listing, `samples/${sample.id}/${proofFile(proof)}`);
-  const url = mockupPreviewUrl(design, template, colour, null);
-  return `${url}&scale=editor&v=${encodeURIComponent(proof.made_at)}`;
+  return mockupPreviewUrl(design, template, colour, null, {
+    scale: "editor",
+    version: proof.made_at,
+  });
 }

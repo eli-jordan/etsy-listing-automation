@@ -20,6 +20,11 @@ from pydantic import BaseModel
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.sqlite import (
+    backup_sqlite,
+    close_workspace_dbs,
+    export_state_tables,
+)
 from etsy_listings.core.workspace.trees import remove_tree
 
 LEFT_OUT: Final = frozenset(
@@ -34,6 +39,14 @@ LEFT_OUT: Final = frozenset(
 nothing in it can rotate the live shop's refresh token."""
 
 DROPPED_SECRETS: Final = frozenset({"ETSY_LISTINGS_BACKUP_PASSWORD"})
+_LIVE_CACHE_DB_FILES: Final = frozenset(
+    {
+        layout.CACHE_DB_FILE,
+        f"{layout.CACHE_DB_FILE}-wal",
+        f"{layout.CACHE_DB_FILE}-shm",
+    }
+)
+_KEPT_STATE_TABLES: Final[tuple[str, ...]] = ("batches", "batch_rows", "proposals")
 SUFFIX: Final = "-sim"
 
 
@@ -82,10 +95,12 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
             )
         if not reset:
             return Prepared(copy, record, copied=False)
+        close_workspace_dbs(copy)
         remove_tree(copy)
     if not (live / layout.SHOP_FILE).is_file():
         raise RefusedError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
-    shutil.copytree(live, copy, ignore=_top_level(live))
+    shutil.copytree(live, copy, ignore=_ignored(live))
+    _copy_cache_db(live, copy)
     _copy_kept_records(live, copy)
     _drop_backups(copy / layout.SETTINGS_FILE)
     _drop_secrets(copy / layout.ENV_FILE)
@@ -94,16 +109,43 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
     return Prepared(copy, record, copied=True)
 
 
+def _copy_cache_db(live: Path, copy: Path) -> None:
+    source = live / layout.CACHE_DIR / layout.CACHE_DB_FILE
+    if source.is_file():
+        backup_sqlite(source, copy / layout.CACHE_DIR / layout.CACHE_DB_FILE)
+
+
 def _copy_kept_records(live: Path, copy: Path) -> None:
-    for kept in (layout.BATCHES_DIR, layout.PROPOSALS_DIR):
-        records = Path(layout.STATE_DIR, kept)
-        if (live / records).is_dir():
-            shutil.copytree(live / records, copy / records)
+    """Keep batch asset folders and non-buyer SQLite tables (batches, batch_rows, proposals)
+    while leaving out orders, conversations, push records, watermarks and legacy JSON (ADR-0078)."""
+    batches_dir = live / layout.STATE_DIR / layout.BATCHES_DIR
+    if batches_dir.is_dir():
+        for entry in batches_dir.iterdir():
+            if entry.is_dir():
+                shutil.copytree(
+                    entry,
+                    copy / layout.STATE_DIR / layout.BATCHES_DIR / entry.name,
+                )
+    source_db = live / layout.STATE_DIR / layout.STATE_DB_FILE
+    if source_db.is_file():
+        export_state_tables(
+            source_db,
+            copy / layout.STATE_DIR / layout.STATE_DB_FILE,
+            _KEPT_STATE_TABLES,
+            meta={"legacy_imported": "1"},
+        )
 
 
-def _top_level(live: Path) -> Callable[[str, list[str]], set[str]]:
+def _ignored(live: Path) -> Callable[[str, list[str]], set[str]]:
+    live_cache = live / layout.CACHE_DIR
+
     def ignore(folder: str, names: list[str]) -> set[str]:
-        return set(names) & LEFT_OUT if Path(folder) == live else set()
+        current = Path(folder)
+        if current == live:
+            return set(names) & LEFT_OUT
+        if current == live_cache:
+            return set(names) & _LIVE_CACHE_DB_FILES
+        return set()
 
     return ignore
 

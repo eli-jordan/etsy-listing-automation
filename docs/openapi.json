@@ -2026,6 +2026,34 @@
             "title": "Design",
             "type": "string"
           },
+          "design_backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "light",
+                  "dark"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The backdrop ``design`` reads against in a batch card, available before the listings\nlist loads.",
+            "title": "Design Backdrop"
+          },
+          "design_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File-stat cache token for ``design`` when open, so the batch view shares the listings\ntable's immutable thumbnail URL.",
+            "title": "Design Version"
+          },
           "error": {
             "anyOf": [
               {
@@ -2040,6 +2068,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "lead_picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeadPicture"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing's first gallery image when open, or ``None`` if it has none."
           },
           "name": {
             "title": "Name",
@@ -2123,7 +2162,10 @@
           "proposal",
           "stale_reasons",
           "reviewable",
-          "deployable"
+          "deployable",
+          "lead_picture",
+          "design_backdrop",
+          "design_version"
         ],
         "title": "BatchRowDetail",
         "type": "object"
@@ -7769,7 +7811,7 @@
         "type": "object"
       },
       "Health": {
-        "description": "``.state/extension-health.json``: the last report and the alert it raised.",
+        "description": "``state.db``'s ``extension_health``: the last report and the alert it raised.",
         "properties": {
           "alert": {
             "anyOf": [
@@ -8041,6 +8083,39 @@
           "version"
         ],
         "title": "LayerFileSave",
+        "type": "object"
+      },
+      "LeadPicture": {
+        "description": "A listing's first gallery image, carried on a batch row so a mobile hero fetches its\nmockup directly without waiting for a per-listing ``GET /api/listings/{name}`` round trip.",
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplateMediaEntry"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The first non-video entry of ``listing.media``.",
+            "title": "Entry"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PictureVersions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its scene/layered cache tokens when ``entry`` is a template mockup."
+          }
+        },
+        "required": [
+          "entry"
+        ],
+        "title": "LeadPicture",
         "type": "object"
       },
       "ListChangeDTO": {
@@ -9020,6 +9095,18 @@
             ],
             "description": "The backdrop ``design`` reads against in a list: ``light`` behind a dark design;\n``None`` with no readable design.",
             "title": "Design Backdrop"
+          },
+          "design_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File-stat cache token for ``design``, so its thumbnail URL can be cached immutably.",
+            "title": "Design Version"
           },
           "etsy_listing_id": {
             "anyOf": [
@@ -10944,7 +11031,7 @@
       },
       "OrderEvent": {
         "additionalProperties": false,
-        "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
+        "description": "A timeline entry: one row of ``order_events``. Named apart from the preparation\njob's ``Event`` in the contract.",
         "properties": {
           "at": {
             "format": "date-time",
@@ -22349,7 +22436,7 @@
     },
     "/api/files/{scope}/{owner}/{path}": {
       "get": {
-        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list, or with ``preview`` one big\nenough for a phone page's hero. A video answers ``415`` to either, because the page draws\nits own poster with ``<video>``.",
+        "description": "The file as it is on disk -- exactly what Etsy would receive -- or with\n``thumbnail`` a picture small enough to pick it out of a list, with ``preview`` a PNG\nbig enough for a phone page's hero, or with ``editor`` a 900px WebP for lightbox review.\n``v`` is a version token supplied by the caller; when set on a resized preview, the\nresponse is marked ``immutable`` so repeat visits paint from cache with no ``304`` round\ntrip. A video answers ``415`` to any resized preview, because the page draws its own\nposter with ``<video>``.",
         "operationId": "workspace_file_api_files__scope___owner___path__get",
         "parameters": [
           {
@@ -22396,6 +22483,32 @@
               "default": false,
               "title": "Preview",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "editor",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Editor",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
             }
           }
         ],
@@ -24506,6 +24619,21 @@
               "title": "Hash",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24830,6 +24958,21 @@
               ],
               "title": "Hash"
             }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24904,6 +25047,21 @@
                 }
               ],
               "title": "Hash"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
             }
           }
         ],
@@ -25592,6 +25750,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -25714,6 +25873,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -26115,6 +26275,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -26136,6 +26297,22 @@
                 }
               ],
               "title": "Position"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
             }
           }
         ],
@@ -26263,6 +26440,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -29814,6 +29992,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -30380,7 +30559,7 @@
     },
     "/api/templates/{name}/swatch": {
       "get": {
-        "description": "This colour's real garment shade, for a quick-glance dot next to its\nname -- sampled off the colour's own photo, decoded through the preview\nmemo. Any kind but colour-matrix 404s, as a photo-less colour does.",
+        "description": "This colour's real garment shade, for a quick-glance dot next to its\nname -- sampled off the colour's own photo, memoised by file version.\nAny kind but colour-matrix 404s, as a photo-less colour does.",
         "operationId": "swatch_api_templates__name__swatch_get",
         "parameters": [
           {
@@ -30425,6 +30604,69 @@
           }
         },
         "summary": "Swatch",
+        "tags": [
+          "templates"
+        ]
+      }
+    },
+    "/api/templates/{name}/swatches": {
+      "get": {
+        "description": "Garment shade hex strings for every requested colour (comma-separated, or every photo\nin the template when omitted) in one request. Missing colours are left out.",
+        "operationId": "swatches_api_templates__name__swatches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colours",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Colours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Swatches Api Templates  Name  Swatches Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Swatches",
         "tags": [
           "templates"
         ]

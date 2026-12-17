@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import itertools
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -24,6 +25,7 @@ from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.receipts import send_watch
 from etsy_listings.core.application.receipts.readings import send_readings
+from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
@@ -34,6 +36,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.runs import order_runs
+from etsy_listings.core.workspace.sqlite import KV_EXTENSION_HEALTH, kv_get, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -210,9 +213,14 @@ def test_a_capture_that_found_nothing_raises_an_alert(
     assert fine["alert"] is None
     assert "found no messages" in empty["alert"]
     assert "showed no conversations" in inbox["alert"]
-    saved = json.loads((workspace.root / ".state" / "extension-health.json").read_bytes())
+    assert capture_alert(workspace) == inbox["alert"]
+    with state_db(workspace).read() as conn:
+        raw = kv_get(conn, KV_EXTENSION_HEALTH)
+    assert raw is not None
+    saved = json.loads(raw)
     assert saved["alert"] == inbox["alert"]
     assert saved["version"] == BUILD
+    assert not workspace.extension_health_file().exists()
 
 
 REPLY = "Love it! Could his collar be red instead of blue?"
@@ -409,17 +417,18 @@ def test_make_it_anyway_is_refused_without_an_extra_revision_request(
     assert order_runs(store.workspace, RECEIPT) == []
 
 
-def _events_file(store: OrderStore) -> Path:
-    return store.workspace.order_dir(RECEIPT) / "events.jsonl"
+def _event_rows(store: OrderStore) -> list[tuple[int, str]]:
+    return [(seq, event.model_dump_json()) for seq, event in store.events_after(RECEIPT, 0)]
 
 
-def _message_lines(store: OrderStore) -> list[bytes]:
-    conversation = store.workspace.conversation_file(RECEIPT)
-    return [
-        line
-        for line in conversation.read_bytes().splitlines(keepends=True)
-        if json.loads(line)["type"] == "message"
-    ]
+def _message_lines(store: OrderStore) -> list[tuple[int, str]]:
+    with state_db(store.workspace).read() as conn:
+        rows = conn.execute(
+            "SELECT seq, payload_json FROM conversations "
+            "WHERE receipt = ? AND entry_kind = 'message' ORDER BY seq",
+            (RECEIPT,),
+        ).fetchall()
+    return [(int(seq), str(payload)) for seq, payload in rows]
 
 
 def test_no_revision_path_changes_a_message_already_on_the_order(
@@ -430,22 +439,24 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     _revised(store, 2)
     _version_files(store)
     _sent(client, None, "13021990020", text="Here is revision 2.")
-    before = _events_file(store).read_bytes()
+    before = _event_rows(store)
     messages = _message_lines(store)
 
     _reply_and_classify(client, workspace, "changes", message="13021991560")
-    after_revision = _events_file(store).read_bytes()
+    after_revision = _event_rows(store)
     _sent(client, "extra-revised-proof", "13021990021")
     _reply_and_classify(client, workspace, "changes", message="13021991561")
     _sent(client, "extra-revision-price", "13021990022")
-    after_price = _events_file(store).read_bytes()
+    after_price = _event_rows(store)
     assert _make_it_anyway(client).status_code == 201
-    after_making = _events_file(store).read_bytes()
+    after_making = _event_rows(store)
 
-    assert after_revision.startswith(before)
-    assert after_price.startswith(after_revision)
-    assert after_making.startswith(after_price)
+    assert after_revision[: len(before)] == before
+    assert after_price[: len(after_revision)] == after_revision
+    assert after_making[: len(after_price)] == after_price
     assert _message_lines(store)[: len(messages)] == messages
+    assert not workspace.order_events_file(RECEIPT).exists()
+    assert not workspace.conversation_file(RECEIPT).exists()
     assert store.require_custom(RECEIPT).status == "generating"
 
 
@@ -638,6 +649,28 @@ def test_a_send_watch_ends_ten_minutes_after_the_press(workspace: Workspace) -> 
 
     assert send_watch.watching(workspace, now=NOW + timedelta(minutes=9)).new_conversation
     assert not send_watch.watching(workspace, now=NOW + timedelta(minutes=10)).new_conversation
+    assert workspace.state_db_file().is_file()
+    assert not workspace.send_watch_file().exists()
+
+
+def test_concurrent_send_watches_preserve_every_watched_conversation(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    receipts = [RECEIPT + idx for idx in range(6)]
+    for idx, receipt_id in enumerate(receipts):
+        _order(store, "proof_sent", receipt=receipt_id)
+        store.update(
+            receipt_id,
+            lambda order, cid=2000 + idx: order.model_copy(update={"conversation_id": cid}),
+        )
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(lambda rid: send_watch.watch_send(workspace, rid, now=NOW), receipts))
+
+    watched = send_watch.watching(workspace, now=NOW + timedelta(minutes=1))
+    assert sorted(watched.conversations) == [2000 + idx for idx in range(6)]
+    assert not watched.new_conversation
+    assert not workspace.send_watch_file().exists()
 
 
 def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_again(

@@ -159,12 +159,17 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
     if (patch !== null) onUpdate(patch);
   }
 
-  const lightboxItems: LightboxItem[] = detail.media.map((entry, index) => ({
-    id: `${mediaLabel(entry)}-${index}`,
-    label: mediaLabel(entry),
-    url: pictureFor(entry, scene, "full", listing),
-    kind: mediaKind(entry),
-  }));
+  const lightboxItems: LightboxItem[] = detail.media.map((entry, index) => {
+    const kind = mediaKind(entry);
+    return {
+      id: `${mediaLabel(entry)}-${index}`,
+      label: mediaLabel(entry),
+      url: pictureFor(entry, scene, "editor", listing),
+      fullUrl: pictureFor(entry, scene, "full", listing),
+      ...(kind === "image" ? { placeholderUrl: pictureFor(entry, scene, "tile", listing) } : {}),
+      kind,
+    };
+  });
 
   const files = directory === null ? shared : [...local, ...shared];
   const phone = useIsPhone();
@@ -218,6 +223,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
   const pane = (
     <PreviewPane
       view={view}
+      placeholder={panePlaceholderFor(detail.media, selectedIndex, scene, listing)}
       positioning={positioning}
       source={liveSource(detail, focus, selectedIndex)}
       opener={reelOpener(view, setLightboxIndex)}
@@ -306,6 +312,19 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples, 
       )}
     </div>
   );
+}
+
+/** The tile preview already in the reel's cache, shown behind the stage while the full image loads. */
+function panePlaceholderFor(
+  media: readonly MediaEntry[],
+  selectedIndex: number | null,
+  scene: Artwork | null,
+  listing: MediaOwner | null,
+): string | null {
+  const entry = selectedIndex === null ? undefined : media[selectedIndex];
+  return entry !== undefined && mediaKind(entry) === "image"
+    ? pictureFor(entry, scene, "tile", listing)
+    : null;
 }
 
 /** `view` with its picture checked behind it: a scene the server found under

@@ -3,13 +3,13 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { Link, useNavigate } from "react-router-dom";
 import { FilterSearch } from "../components/FilterSearch";
 import { useAddressFilters } from "../hooks/useAddressFilters";
-import type { BatchIndexEntry } from "../api/batches";
+import { type BatchIndexEntry, batchQuery } from "../api/batches";
 import { $api, apiQuery } from "../api/client";
 import { useIsPhone } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { LIST, ROW, ROW_MAIN, ROW_NAME, ROW_SUB, ROW_TEXT } from "./phoneLists/styles";
-import { useData } from "../shell/query";
+import { queryClient, useData } from "../shell/query";
 import { EmptyState } from "../components/ui/EmptyState";
 import { usePageUsable } from "../telemetry/usable";
 
@@ -80,6 +80,10 @@ function RowAction({ entry }: { entry: BatchIndexEntry }) {
   );
 }
 
+function prefetchBatch(entry: BatchIndexEntry): void {
+  if (entry.kind === "batch") void queryClient.prefetchQuery(batchQuery(entry.id));
+}
+
 function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
   const navigate = useNavigate();
   return (
@@ -99,6 +103,7 @@ function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
           <tr
             key={`${entry.kind}-${entry.id}`}
             className="cursor-pointer [&:hover>td]:bg-ink-4"
+            onMouseEnter={() => prefetchBatch(entry)}
             onClick={() => navigate(destination(entry))}
           >
             <td style={{ whiteSpace: "nowrap" }}>
@@ -142,7 +147,11 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
     <ul className={LIST} aria-label="Batches">
       {rows.map((entry) => (
         <li key={`${entry.kind}-${entry.id}`} className={ROW}>
-          <Link className={`${ROW_MAIN} after:chevron`} to={destination(entry)}>
+          <Link
+            className={`${ROW_MAIN} after:chevron`}
+            to={destination(entry)}
+            onPointerDown={() => prefetchBatch(entry)}
+          >
             <span className={ROW_TEXT}>
               <span className="flex items-start justify-between gap-2">
                 <span className={ROW_NAME}>{entry.label}</span>

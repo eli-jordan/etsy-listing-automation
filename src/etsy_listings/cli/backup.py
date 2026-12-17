@@ -30,6 +30,7 @@ from etsy_listings.core.application.backup_repository import (
 )
 from etsy_listings.core.application.backup_restore import prepare_restore
 from etsy_listings.core.application.backup_run import BackupProgress, BackupRunner
+from etsy_listings.core.application.state_import import ensure_state_imported
 from etsy_listings.core.backup.binary import RESTIC_VERSION, ResticBinaries
 from etsy_listings.core.backup.repository import RestoreProgress, Snapshot
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
@@ -149,6 +150,7 @@ def run(root: RootOption = None) -> None:
     is stopped: it does not pause a running server's jobs."""
     workspace = open_workspace(root)
     with _reported():
+        ensure_state_imported(workspace)
         record = BackupRunner(workspace, ResticBinaries()).run(progress=_ProgressLines())
     for warning in record.warnings:
         typer.echo(f"Not backed up: {warning}", err=True)

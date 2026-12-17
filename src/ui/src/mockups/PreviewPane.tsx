@@ -22,6 +22,7 @@ export interface PaneOpener {
  */
 export function PreviewPane({
   view,
+  placeholder = null,
   positioning,
   source,
   opener,
@@ -31,6 +32,8 @@ export function PreviewPane({
   actions,
 }: {
   view: PaneView | null;
+  /** Already-cached tile preview shown behind the full-res image until it finishes decoding. */
+  placeholder?: string | null;
   positioning: Positioning | null;
   source: LiveSource | null;
   opener: PaneOpener;
@@ -42,7 +45,20 @@ export function PreviewPane({
   /** The foot's own buttons, hidden while adjusting. */
   actions: ReactNode;
 }) {
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const adjusting = positioning?.on === true ? positioning : null;
+  const stageBackdrop =
+    placeholder !== null &&
+    placeholder.includes("/scene-preview?") &&
+    view?.kind === "image" &&
+    loadedSrc !== view.picture
+      ? {
+          backgroundImage: `url("${placeholder}")`,
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+          backgroundSize: "contain",
+        }
+      : undefined;
   return (
     <div className="preview-pane phone:[.adjust-screen_&]:flex-1 phone:[.adjust-screen_&]:min-h-0 phone:[.adjust-screen_&]:flex phone:[.adjust-screen_&]:flex-col phone:[.adjust-screen_&]:gap-3">
       <div className="preview-stage preview-stage--large phone:min-h-[280px] phone:[.images-tab_&]:h-auto phone:[.images-tab_&]:min-h-0 phone:[.images-tab_&]:aspect-[1] phone:[.images-tab_&:has(>.image-placeholder)]:aspect-auto phone:[.images-tab_&:has(>.image-placeholder)]:min-h-[96px] phone:[.images-tab_&_img]:max-h-full phone:[.images-tab_&_video]:max-h-full phone:[.adjust-screen_&]:flex-[1_1_0] phone:[.adjust-screen_&]:min-h-0 phone:[.adjust-screen_&]:h-auto phone:[.adjust-screen_&]:p-0 phone:[.adjust-screen_&]:[background:transparent] phone:[.adjust-screen_&]:[box-shadow:none] phone-landscape:[.images-tab_&]:flex-[0_1_auto] phone-landscape:[.images-tab_&]:h-[320px] phone-landscape:[.images-tab_&]:min-h-[140px] phone-landscape:[.images-tab_&]:aspect-auto phone-landscape:[.images-tab_&:has(>.image-placeholder)]:min-h-[140px]">
@@ -76,6 +92,7 @@ export function PreviewPane({
           <button
             type="button"
             className="preview-stage__open phone:[.adjust-screen_.preview-stage--large>&]:absolute phone:[.adjust-screen_.preview-stage--large>&]:top-2 phone:[.adjust-screen_.preview-stage--large>&]:left-2 phone:[.adjust-screen_.preview-stage--large>&]:w-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:h-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:max-w-none phone:[.adjust-screen_&]:flex phone:[.adjust-screen_&]:items-center phone:[.adjust-screen_&]:justify-center phone:[.adjust-screen_&_img]:max-w-full phone:[.adjust-screen_&_img]:max-h-full phone:[.adjust-screen_&_img]:object-contain"
+            style={stageBackdrop}
             title={opener.title}
             onClick={opener.onOpen}
           >
@@ -84,6 +101,7 @@ export function PreviewPane({
               path={view.path}
               alt={view.title}
               positioning={positioning}
+              onLoaded={setLoadedSrc}
             />
           </button>
         )}
@@ -137,13 +155,15 @@ function StagePicture({
   path,
   alt,
   positioning,
+  onLoaded,
 }: {
   src: string;
   path: string;
   alt: string;
   positioning: Positioning | null;
+  onLoaded: (loaded: string) => void;
 }) {
-  const onLoaded = usePictureWait(src, path);
+  const onPictureLoaded = usePictureWait(src, path);
   const [failed, setFailed] = useState<string | null>(null);
   const attempt = `${positioning?.attempt ?? 0}:${src}`;
   if (failed === attempt) {
@@ -157,10 +177,14 @@ function StagePicture({
   }
   return (
     <img
-      key={attempt}
+      key={positioning?.attempt ?? 0}
       src={src}
       alt={alt}
-      onLoad={onLoaded}
+      decoding="async"
+      onLoad={() => {
+        onPictureLoaded();
+        onLoaded(src);
+      }}
       onError={() => {
         setFailed(attempt);
         positioning?.recheck();
