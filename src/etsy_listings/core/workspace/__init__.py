@@ -1,7 +1,7 @@
 """The user's data tree, and the only code that knows its layout.
 
 Withheld, and imported from their own modules: ``template_state``,
-``listing_documents``, ``locks``, ``atomic``, ``sqlite``, and ``calibration``'s
+``listing_documents``, ``locks``, ``atomic``, ``sqlite``, ``state_kv``, and ``calibration``'s
 ``CalibrationStore`` and edit models."""
 
 from etsy_listings.core.workspace import layout

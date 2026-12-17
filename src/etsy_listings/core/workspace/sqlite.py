@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
@@ -507,7 +507,81 @@ def _migrate_state_v1(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
-STATE_MIGRATIONS: tuple[Migration, ...] = ((1, _migrate_state_v1),)
+_STATE_V2_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS kv_state (
+        key TEXT PRIMARY KEY,
+        updated_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS push_keys (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS push_devices (
+        id TEXT PRIMARY KEY,
+        endpoint TEXT NOT NULL UNIQUE,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS push_notified (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        payload_json TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _migrate_state_v2(conn: sqlite3.Connection) -> None:
+    for statement in _STATE_V2_TABLES:
+        conn.execute(statement)
+
+
+STATE_MIGRATIONS: tuple[Migration, ...] = (
+    (1, _migrate_state_v1),
+    (2, _migrate_state_v2),
+)
+
+KV_SCHEDULE = "schedule"
+KV_RECEIPTS_SYNC = "receipts_sync"
+KV_INTAKE_HEALTH = "intake_health"
+KV_FOLLOW_UPS_SYNC = "follow_ups_sync"
+KV_EXTENSION_HEALTH = "extension_health"
+KV_SEND_WATCH = "send_watch"
+
+
+def kv_get(conn: sqlite3.Connection, key: str) -> str | None:
+    """Return ``key``'s JSON payload from ``kv_state``, or ``None`` when absent."""
+    row = conn.execute("SELECT payload_json FROM kv_state WHERE key = ?", (key,)).fetchone()
+    return None if row is None else str(row[0])
+
+
+def kv_set(
+    conn: sqlite3.Connection,
+    key: str,
+    payload_json: str,
+    *,
+    updated_at: str | None = None,
+) -> None:
+    """Insert or replace ``key``'s JSON payload in ``kv_state``."""
+    stamp = updated_at if updated_at is not None else datetime.now(UTC).isoformat()
+    conn.execute(
+        "INSERT INTO kv_state (key, updated_at, payload_json) VALUES (?, ?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET "
+        "updated_at = excluded.updated_at, payload_json = excluded.payload_json",
+        (key, stamp, payload_json),
+    )
+
+
+def kv_delete(conn: sqlite3.Connection, key: str) -> bool:
+    """Remove ``key`` from ``kv_state``; True when a row existed."""
+    cursor = conn.execute("DELETE FROM kv_state WHERE key = ?", (key,))
+    return cursor.rowcount > 0
 
 
 class _StateWorkspaceDb(WorkspaceDb):

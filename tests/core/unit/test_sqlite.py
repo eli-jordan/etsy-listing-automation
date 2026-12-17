@@ -3,16 +3,26 @@ corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0076, P3
 
 from __future__ import annotations
 
+import json
+import logging
 import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel
 
 from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.sqlite import (
     CACHE_MIGRATIONS,
+    KV_EXTENSION_HEALTH,
+    KV_FOLLOW_UPS_SYNC,
+    KV_INTAKE_HEALTH,
+    KV_RECEIPTS_SYNC,
+    KV_SCHEDULE,
+    KV_SEND_WATCH,
     STATE_MIGRATIONS,
     WorkspaceDb,
     backup_sqlite,
@@ -20,9 +30,14 @@ from etsy_listings.core.workspace.sqlite import (
     cache_db_at,
     close_all_dbs,
     close_workspace_dbs,
+    kv_delete,
+    kv_get,
+    kv_set,
     promote_state_snapshot,
     state_db,
+    state_db_at,
 )
+from etsy_listings.core.workspace.state_kv import KvStore
 from etsy_listings.core.workspace.trees import remove_tree
 
 
@@ -504,14 +519,21 @@ def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: P
         temp = conn.execute("PRAGMA temp_store").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         row = conn.execute("SELECT value FROM meta WHERE key = ?", ("schema_origin",)).fetchone()
+        tables = {
+            name[0]
+            for name in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
 
     assert journal.lower() == "wal"
     assert busy == 5000
     assert sync == 2  # FULL
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == len(STATE_MIGRATIONS) == 1
+    assert version == len(STATE_MIGRATIONS) == 2
     assert row == ("pr4",)
+    assert {"meta", "kv_state", "push_keys", "push_devices", "push_notified"} <= tables
 
 
 def test_corrupt_state_db_raises_backup_restore_guidance_without_deleting_file(
@@ -587,3 +609,132 @@ def test_state_db_keeps_existing_database_when_snapshot_also_exists(workspace_ro
 
     assert row == ("after-backup",)
     assert workspace.state_snapshot_file().is_file()
+
+
+def test_state_db_migrates_v1_database_to_v2_and_enforces_constraints(tmp_path: Path) -> None:
+    path = tmp_path / "state.db"
+    v1_db = WorkspaceDb(
+        path,
+        role="state",
+        synchronous="FULL",
+        migrations=(STATE_MIGRATIONS[0],),
+        recover_on_corrupt=False,
+    )
+    with v1_db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('kept', 'v1')")
+    close_all_dbs()
+
+    upgraded = state_db_at(path)
+    with upgraded.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone() == ("v1",)
+
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute("INSERT INTO push_keys (id, payload_json) VALUES (2, '{}')")
+
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute("INSERT INTO push_notified (id, payload_json) VALUES (2, '{}')")
+
+    with upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO push_devices (id, endpoint, payload_json) VALUES (?, ?, ?)",
+            ("d1", "https://web.push.apple.com/one", "{}"),
+        )
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO push_devices (id, endpoint, payload_json) VALUES (?, ?, ?)",
+            ("d2", "https://web.push.apple.com/one", "{}"),
+        )
+
+
+def test_kv_state_helpers_round_trip_overwrite_and_delete(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = state_db(workspace)
+    assert {
+        KV_SCHEDULE,
+        KV_RECEIPTS_SYNC,
+        KV_INTAKE_HEALTH,
+        KV_FOLLOW_UPS_SYNC,
+        KV_EXTENSION_HEALTH,
+        KV_SEND_WATCH,
+    } == {
+        "schedule",
+        "receipts_sync",
+        "intake_health",
+        "follow_ups_sync",
+        "extension_health",
+        "send_watch",
+    }
+
+    with db.read() as conn:
+        assert kv_get(conn, KV_SCHEDULE) is None
+    with db.write() as conn:
+        kv_set(conn, KV_SCHEDULE, json.dumps({"n": 1}), updated_at="2026-12-17T00:00:00+00:00")
+        assert kv_get(conn, KV_SCHEDULE) == '{"n": 1}'
+        kv_set(conn, KV_SCHEDULE, json.dumps({"n": 2}))
+        assert kv_get(conn, KV_SCHEDULE) == '{"n": 2}'
+        assert kv_delete(conn, KV_SCHEDULE) is True
+        assert kv_delete(conn, KV_SCHEDULE) is False
+        assert kv_get(conn, KV_SCHEDULE) is None
+
+
+class _CounterState(BaseModel):
+    seen: list[str] = []
+
+
+def test_kv_store_reads_writes_updates_and_logs_on_unreadable_json(
+    workspace_root: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    store = KvStore(KV_SCHEDULE, _CounterState, warn="starting empty")
+    stamp = datetime(2026, 12, 17, 10, 0, tzinfo=UTC)
+
+    assert store.read_or_none(workspace) is None
+    assert store.read(workspace, _CounterState()) == _CounterState()
+
+    store.write(workspace, _CounterState(seen=["a"]), updated_at=stamp)
+    assert store.read_or_none(workspace) == _CounterState(seen=["a"])
+
+    updated = store.update(
+        workspace,
+        _CounterState,
+        lambda current: _CounterState(seen=[*current.seen, "b"]),
+        updated_at=stamp,
+    )
+    assert updated == _CounterState(seen=["a", "b"])
+
+    with state_db(workspace).write() as conn:
+        kv_set(conn, KV_SCHEDULE, "{not json")
+
+    with caplog.at_level(logging.WARNING):
+        fallback = store.read(workspace, _CounterState())
+
+    assert fallback == _CounterState()
+    assert "schedule" in caplog.text
+    assert "is unreadable" in caplog.text
+    assert "starting empty" in caplog.text
+
+
+def test_concurrent_kv_state_writes_commit_cleanly_under_begin_immediate(
+    workspace_root: Path,
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    store = KvStore(KV_SCHEDULE, _CounterState)
+
+    def worker(worker_id: int) -> None:
+        for step in range(10):
+            tag = f"w{worker_id}-{step}"
+            store.update(
+                workspace,
+                _CounterState,
+                lambda current, item=tag: _CounterState(seen=[*current.seen, item]),
+            )
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [pool.submit(worker, idx) for idx in range(6)]
+        for future in futures:
+            future.result()
+
+    final = store.read(workspace, _CounterState())
+    assert len(final.seen) == 60
+    assert len(set(final.seen)) == 60
