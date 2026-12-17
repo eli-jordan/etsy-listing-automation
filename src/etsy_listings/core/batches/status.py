@@ -6,9 +6,11 @@ from dataclasses import dataclass
 from etsy_listings.core.batches.records import (
     UNDRAFTED,
     BatchRow,
-    BatchStatus,
     batch_status,
     has_listing,
+)
+from etsy_listings.core.batches.records import (
+    BatchStatus as BatchStatus,
 )
 
 
