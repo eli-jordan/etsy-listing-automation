@@ -31,6 +31,7 @@ from etsy_listings.core.clients.printify import (
 from etsy_listings.core.config.secrets import EtsyAppKey, Secrets
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 OAuthFactory = Callable[[str], OAuthClient]
@@ -52,9 +53,9 @@ def printify_client_for(token: str) -> PrintifyClient:
 
 
 def catalog_client(workspace: Workspace, *, credentials_root: Path | None = None) -> CatalogClient:
-    return CachedCatalogClient.in_workspace(
+    return CachedCatalogClient(
         HttpCatalogClient(printify_transport(credentials_root or workspace.root)),
-        workspace,
+        cache_db(workspace),
     )
 
 

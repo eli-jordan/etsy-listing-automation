@@ -26,7 +26,7 @@ from etsy_listings.core.clients.printify.resolve import (
     resolve_print_provider,
 )
 from etsy_listings.core.workspace import Workspace
-from etsy_listings.core.workspace.sqlite import cache_db_at, close_workspace_dbs
+from etsy_listings.core.workspace.sqlite import cache_db, cache_db_at, close_workspace_dbs
 
 BLUEPRINTS = [
     # Titles as Printify really returns them: generic, and shared between
@@ -393,14 +393,14 @@ def test_in_workspace_stores_catalog_in_cache_db_without_json_files(workspace: W
             return super().shipping(blueprint_id, provider_id)
 
     inner = CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS, SHIPPING)
-    first = CachedCatalogClient.in_workspace(inner, workspace)
+    first = CachedCatalogClient(inner, cache_db(workspace))
     assert first.blueprints() == BLUEPRINTS
     assert first.print_providers(6) == PROVIDERS[6]
     assert first.all_print_providers() == PROVIDERS[6]
     assert first.variants(6, 29) == VARIANTS[(6, 29)]
     assert first.shipping(6, 29) == SHIPPING[(6, 29)]
 
-    second = CachedCatalogClient.in_workspace(inner, workspace)
+    second = CachedCatalogClient(inner, cache_db(workspace))
     assert second.blueprints() == BLUEPRINTS
     assert second.print_providers(6) == PROVIDERS[6]
     assert second.all_print_providers() == PROVIDERS[6]
@@ -420,8 +420,8 @@ def test_wiping_cache_db_falls_back_to_catalog_cache_miss(workspace: Workspace) 
             calls.append("blueprints")
             return super().blueprints()
 
-    cached = CachedCatalogClient.in_workspace(
-        CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), workspace
+    cached = CachedCatalogClient(
+        CountingCatalog(BLUEPRINTS, PROVIDERS, VARIANTS), cache_db(workspace)
     )
     assert cached.blueprints() == BLUEPRINTS
     close_workspace_dbs(workspace.root)

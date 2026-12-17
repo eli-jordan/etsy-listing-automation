@@ -5,15 +5,18 @@ every open handle before ``remove_tree`` or pytest ``tmp_path`` cleanup unlinks 
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
 if TYPE_CHECKING:
     from etsy_listings.core.workspace.workspace import Workspace
@@ -427,3 +430,36 @@ def cache_db_at(path: Path) -> WorkspaceDb:
 def cache_db(workspace: Workspace) -> WorkspaceDb:
     """The workspace's disposable metadata and index cache database (`.cache/cache.db`)."""
     return cache_db_at(workspace.cache_db_file())
+
+
+class JsonTtlCache:
+    """Shared TTL, clock and schema-versioned JSON decoding for SQLite cache tables."""
+
+    def __init__(
+        self,
+        db: WorkspaceDb,
+        *,
+        schema: int,
+        ttl: timedelta,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.db = db
+        self.schema = schema
+        self.ttl_seconds = ttl.total_seconds()
+        self.clock = clock
+
+    def now(self) -> float:
+        return self.clock()
+
+    def age(self, fetched_at: float) -> float:
+        return self.clock() - fetched_at
+
+    def decode(self, raw: str) -> dict[str, Any] | None:
+        """The decoded JSON object, or ``None`` for invalid JSON or an older schema."""
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return None
+        if not isinstance(payload, dict) or payload.get("schema") != self.schema:
+            return None
+        return payload
