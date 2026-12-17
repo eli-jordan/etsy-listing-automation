@@ -1,10 +1,9 @@
 """The ``retention`` job (customizable designs technical design, *Retention and backups*;
-design.md, *Data retention*; ADR-0063; plan PR 20). 90 days after delivery, which covers the
+design.md, *Data retention*; ADR-0063; ADR-0076). 90 days after delivery, which covers the
 return and case window, a custom order loses the buyer's photo, its versions and its proofs, and
 the one-off product Printify made for its order, and the receipt's conversation keeps no words
-(ADR-0069). ``order.json``, ``events.jsonl`` and the approved print file stay for reprints, and
-the next backup rewrites the deleted folders and the conversation out of every snapshot before
-it prunes."""
+(ADR-0069). ``order.json``, ``events.jsonl`` and the approved print file stay for reprints; older
+backup snapshots age out on restic's normal retention schedule without history rewrites."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.application.orders.retention import (
     CLOSE_UNREPORTED_AFTER,
@@ -47,11 +45,7 @@ RECEIPT = 4271093384
 SHOP_ID = 28877318
 DELIVERED = AT + timedelta(days=9)
 DUE = DELIVERED + KEEP_FOR
-DELETED = (
-    f"orders/{RECEIPT}/{layout.ORDER_PHOTO_DIR}",
-    f"orders/{RECEIPT}/{layout.ORDER_VERSIONS_DIR}",
-    f"orders/{RECEIPT}/{layout.ORDER_PROOFS_DIR}",
-)
+LEGACY_REWRITES_FILE = "backup-rewrites.json"
 
 
 pytestmark = pytest.mark.usefixtures("no_ambient_backup")
@@ -156,7 +150,7 @@ def test_the_design_runs_lose_the_crops_and_candidates_but_keep_their_records(
     clear(DUE)
 
     assert sorted(p.name for p in run.iterdir()) == ["budget.json", "ledger.jsonl", "run.json"]
-    assert f"orders/{RECEIPT}/runs/{RECEIPT}-1/crop.png" in BackupRewrites(workspace).pending()
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
 def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
@@ -168,7 +162,7 @@ def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
 
     assert _files(workspace.order_dir(RECEIPT)) == before
     assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
-    assert BackupRewrites(workspace).pending() == ()
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
     assert products.deleted == []
 
 
@@ -219,9 +213,10 @@ def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_
     assert store.require_custom(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
 
 
-def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
+def test_retention_does_not_create_backup_rewrites_or_call_restic_rewrite(
     workspace: Workspace, store: OrderStore, tmp_path: Path, clear: Clear
 ) -> None:
+    _converse(workspace)
     clear(DUE)
     restic = InMemoryRestic(lambda: DUE)
     home = tmp_path / "home"
@@ -229,11 +224,12 @@ def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
     record = BackupRunner(
         workspace, ResticBinaries(home=home), home=home, restic=restic, now=lambda: DUE
     ).run()
+    clear(DUE + timedelta(days=1))
 
     assert record.outcome == "succeeded"
-    assert restic.rewritten == [DELETED]
-    assert restic.operations.index("rewrite") < restic.operations.index("prune")
-    assert BackupRewrites(workspace).pending() == ()
+    assert restic.operations == ["back_up", "forget", "prune", "check"]
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
+    assert ConversationStore(workspace).load(RECEIPT).redacted
 
 
 def _converse(workspace: Workspace) -> None:
@@ -258,35 +254,7 @@ def test_the_conversation_keeps_who_wrote_when_but_no_words(
     assert reading is not None
     assert (reading.value, reading.change_notes) == ("changes", None)
     assert b"Biscuit" not in workspace.conversation_file(RECEIPT).read_bytes()
-    assert BackupRewrites(workspace).pending() == (*DELETED, f"conversations/{RECEIPT}.jsonl")
-
-
-def test_the_backup_rewrites_the_conversation_out_of_every_snapshot(
-    workspace: Workspace, store: OrderStore, tmp_path: Path, clear: Clear
-) -> None:
-    _converse(workspace)
-    clear(DUE)
-    restic = InMemoryRestic(lambda: DUE)
-    home = tmp_path / "home"
-
-    BackupRunner(
-        workspace, ResticBinaries(home=home), home=home, restic=restic, now=lambda: DUE
-    ).run()
-
-    assert restic.rewritten == [(*DELETED, f"conversations/{RECEIPT}.jsonl")]
-    assert BackupRewrites(workspace).pending() == ()
-
-
-def test_a_second_sweep_asks_for_no_second_rewrite(
-    workspace: Workspace, store: OrderStore, clear: Clear
-) -> None:
-    _converse(workspace)
-    clear(DUE)
-    BackupRewrites(workspace).done(BackupRewrites(workspace).pending())
-
-    clear(DUE + timedelta(days=1))
-
-    assert BackupRewrites(workspace).pending() == ()
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
 def test_a_migration_after_retention_clears_only_this_receipts_copies(
@@ -309,7 +277,7 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
 
     assert not copied.exists()
     assert other.read_text(encoding="utf-8") == "keep"
-    assert original in BackupRewrites(workspace).pending()
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
     assert ConversationStore(workspace).load(RECEIPT).messages()[0].text == ""
 
 
@@ -317,7 +285,7 @@ def test_the_orders_migration_copies_of_a_cleared_order_go_too(
     workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
     """``migrate orders`` copied the old ``order.json`` (the buyer's answers) and follow-up
-    (ADR-0070); the live ``order.json`` stays, so only its copy goes, not its backups."""
+    (ADR-0070); the live ``order.json`` stays while its migration copies go."""
     folder = workspace.migrations_dir() / "orders-20261208T120000Z"
     copies = []
     for original in (
@@ -332,9 +300,7 @@ def test_the_orders_migration_copies_of_a_cleared_order_go_too(
     clear(DUE)
 
     assert [copy.exists() for copy in copies] == [False, False]
-    pending = BackupRewrites(workspace).pending()
-    assert f"follow-ups/{RECEIPT}.json" in pending
-    assert f"orders/{RECEIPT}/order.json" not in pending
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
 CANCELLED = AT + timedelta(days=2)
@@ -367,7 +333,7 @@ def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
     assert not versions.exists()
     assert store.require_custom(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
     assert products.deleted == []
-    assert BackupRewrites(workspace).pending() == ("orders/2/versions",)
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
 def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_cancelled(
@@ -428,7 +394,7 @@ def test_a_listing_s_samples_are_not_buyer_data_and_stay(
     clear(DUE)
 
     assert sample.is_file()
-    assert not any("samples" in pattern for pattern in BackupRewrites(workspace).pending())
+    assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
 def _shipped_never_delivered(store: OrderStore, printify: FakePrintifyOrderClient) -> datetime:

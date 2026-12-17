@@ -481,6 +481,8 @@ def test_layout_exposes_state_db_snapshot_and_legacy_backup_paths(workspace_root
     assert layout.STATE_DB_FILE == "state.db"
     assert layout.STATE_SNAPSHOT_FILE == "state.snapshot.db"
     assert layout.LEGACY_BACKUP_DIR == "legacy-backup"
+    assert not hasattr(layout, "BACKUP_REWRITES_FILE")
+    assert not hasattr(workspace, "backup_rewrites_file")
     assert workspace.state_db_file() == workspace.root / layout.STATE_DIR / "state.db"
     assert (
         workspace.state_snapshot_file() == workspace.root / layout.STATE_DIR / "state.snapshot.db"

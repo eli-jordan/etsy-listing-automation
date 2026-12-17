@@ -124,9 +124,6 @@ EXTENSION_HEALTH_FILE = "extension-health.json"
 SEND_WATCH_FILE = "send-watch.json"
 """Inside :data:`STATE_DIR`: the orders whose conversations the extension checks every minute
 after a send it can't see (a phone's)."""
-BACKUP_REWRITES_FILE = "backup-rewrites.json"
-"""Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
-out of every snapshot (ADR-0063)."""
 ORDERS_DIR = "orders"
 """Inside :data:`STATE_DIR` (ADR-0063, ADR-0070): one folder per Etsy receipt,
 ``.state/orders/<receipt_id>/``. Not cache: an order is the seller's real state and lasts

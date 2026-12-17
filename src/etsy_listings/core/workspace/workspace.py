@@ -511,7 +511,6 @@ class Workspace:
     intake_health_file = _at(layout.STATE_DIR, layout.INTAKE_HEALTH_FILE)
     extension_health_file = _at(layout.STATE_DIR, layout.EXTENSION_HEALTH_FILE)
     send_watch_file = _at(layout.STATE_DIR, layout.SEND_WATCH_FILE)
-    backup_rewrites_file = _at(layout.STATE_DIR, layout.BACKUP_REWRITES_FILE)
 
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         return _entries(self.cache(directory), directories=directories)
