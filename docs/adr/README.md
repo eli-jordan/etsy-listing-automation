@@ -94,3 +94,4 @@ so the trade-off remains visible.
 | 0074 | [One order page payload for every receipt](0074-one-order-page-payload.md) | 2026-12-09 |
 | 0075 | [Keep each deploy run's view on the server](0075-keep-each-deploy-runs-view-on-the-server.md) | 2026-12-09 |
 | 0076 | [Record the app's timings in a local SQLite file](0076-record-the-apps-timings-in-a-local-sqlite-file.md) | 2026-12-17 |
+| 0077 | [Show the timings in a pinned Grafana that runs on demand](0077-show-the-timings-in-a-pinned-grafana.md) | 2026-12-17 |

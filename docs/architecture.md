@@ -132,7 +132,7 @@ package never drags in OpenCV, FastAPI or Typer to reach one name.
 | `core/market` | Comparable-listing research, scoring and evidence snapshots | Read-only Etsy data informs wording rather than product facts |
 | `core/batches` | Upload validation, archive inspection, staging, name allocation and idempotent local creation | Creates ordinary listings; AI dispatch belongs to `application/ai` |
 | `core/backup` | The pinned restic release and which binary to run (`binary.py`, installing through the protected `installation.py`), the restic repository interface (`repository.py`) and its real adapter (`restic.py`, reached only through `core/application/backup_repository.py`), the copy to destinations with its sample check and repair (`destinations.py`, no restic), and this machine's `backup-state.json` and run history (`state.py`) | Knows no workspace; `core/application/backup_repository.py`'s `ConfiguredBackup` joins the `backup:` settings, the `.env` password and the binary |
-| `core/user_directory.py` | `user_directory(home)`: `~/.etsy-listings`, this machine's state outside every workspace (Marigold runtime, restic, backup state and history) | Every owner takes `home`, so tests never write to the real home directory |
+| `core/user_directory.py` | `user_directory(home)`: `~/.etsy-listings`, this machine's state outside every workspace (Marigold runtime, restic, Grafana, backup state and history) | Every owner takes `home`, so tests never write to the real home directory |
 | `core/bounded_cache.py` | `BoundedCache`: the one thread-safe least-recently-used cache, bounded by total `size(value)` (bytes, or entries without a size function), behind every in-process cache of decoded arrays, validation proofs and pixel digests | Locks only bookkeeping, never `get_or_compute`'s computation; an item larger than the whole budget is served, never kept, and evicts nothing; a replaced key counts only its new size |
 | `core/connections.py`, `core/errors.py` | Client and `RunContext` construction; `UserFacingError` and the refusal categories (`MissingError`, `ConflictError`, `StaleError`, `RefusedError`) | See the credential invariant below; core names a refusal's category, never its status code |
 
@@ -1447,6 +1447,8 @@ turns it on for the server and the simulator, and nothing records in the CLI or 
 inside it find it through a context variable. `Deployments`' worker and the scheduler open one for
 each run and job. `src/ui/src/telemetry/` times page views, resources and slow presses, and posts
 them to `/api/telemetry`. The [guide](guides/performance-timings.md) has the schema and queries.
+`core/performance_dashboard` installs Grafana and runs it on that file for
+`etsy-listings perf-dashboard` (ADR-0077).
 
 ## Workspace references and media ownership
 

@@ -5,6 +5,23 @@ The server and the web UI record how long things take in the workspace's
 Use it to find what is slow and to check that a change helped. It is safe to read while the app
 runs; open it read-only.
 
+## Looking at charts
+
+```bash
+uv run etsy-listings perf-dashboard
+```
+
+It opens a dashboard in the browser and runs until Ctrl-C. The first run downloads Grafana into
+`~/.etsy-listings/grafana`, which takes about a minute; you can delete that folder at any time. The
+charts follow a running server, and the filters at the top choose the versions, the device and the
+period. In **Slowest pages**, click a view id to see everything that page loaded in the trace below.
+
+To change a chart, edit
+`src/etsy_listings/core/performance_dashboard/dashboards/performance.json`. Run from a checkout,
+an open dashboard picks up the edit within a few seconds. Each query is there twice, as
+`queryText` and `rawQueryText`: keep the two the same. An agent should query the file directly,
+as below.
+
 ## What is in it
 
 Query these views. `started` is UTC text, `started_at` is Unix seconds, and every `_ms` column is
