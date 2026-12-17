@@ -100,6 +100,14 @@ SIMULATOR_UPLOADS_DIR = "uploads"
 STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
+STATE_DB_FILE = "state.db"
+"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0076)."""
+STATE_SNAPSHOT_FILE = "state.snapshot.db"
+"""Consistent single-file snapshot of :data:`STATE_DB_FILE` written before restic runs
+(ADR-0076)."""
+LEGACY_BACKUP_DIR = "legacy-backup"
+"""Inside :data:`STATE_DIR`: untouched copies of legacy JSON/JSONL records archived after import
+into :data:`STATE_DB_FILE` (ADR-0076)."""
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
 RECEIPTS_FILE = "receipts-sync.json"

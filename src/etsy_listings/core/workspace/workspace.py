@@ -502,6 +502,8 @@ class Workspace:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
 
     migrations_dir = _at(layout.STATE_DIR, layout.MIGRATIONS_DIR)
+    state_db_file = _at(layout.STATE_DIR, layout.STATE_DB_FILE)
+    state_snapshot_file = _at(layout.STATE_DIR, layout.STATE_SNAPSHOT_FILE)
     push_dir = _at(layout.STATE_DIR, layout.PUSH_DIR)
     follow_ups_sync_file = _at(layout.STATE_DIR, layout.FOLLOW_UPS_SYNC_FILE)
     schedule_file = _at(layout.STATE_DIR, layout.SCHEDULE_FILE)

@@ -13,12 +13,15 @@ import pytest
 from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.sqlite import (
     CACHE_MIGRATIONS,
+    STATE_MIGRATIONS,
     WorkspaceDb,
     backup_sqlite,
     cache_db,
     cache_db_at,
     close_all_dbs,
     close_workspace_dbs,
+    promote_state_snapshot,
+    state_db,
 )
 from etsy_listings.core.workspace.trees import remove_tree
 
@@ -470,3 +473,115 @@ def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> No
         with db.read() as conn:
             assert conn.execute("SELECT COUNT(*) FROM printify_catalog").fetchone() == (6,)
         close_all_dbs()
+
+
+def test_layout_exposes_state_db_snapshot_and_legacy_backup_paths(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+
+    assert layout.STATE_DB_FILE == "state.db"
+    assert layout.STATE_SNAPSHOT_FILE == "state.snapshot.db"
+    assert layout.LEGACY_BACKUP_DIR == "legacy-backup"
+    assert workspace.state_db_file() == workspace.root / layout.STATE_DIR / "state.db"
+    assert (
+        workspace.state_snapshot_file() == workspace.root / layout.STATE_DIR / "state.snapshot.db"
+    )
+
+
+def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = state_db(workspace)
+
+    with db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", ("schema_origin", "pr4"))
+
+    with db.read() as conn:
+        journal = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        busy = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        sync = conn.execute("PRAGMA synchronous").fetchone()[0]
+        fk = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+        temp = conn.execute("PRAGMA temp_store").fetchone()[0]
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        row = conn.execute("SELECT value FROM meta WHERE key = ?", ("schema_origin",)).fetchone()
+
+    assert journal.lower() == "wal"
+    assert busy == 5000
+    assert sync == 2  # FULL
+    assert fk == 1
+    assert temp == 2  # MEMORY
+    assert version == len(STATE_MIGRATIONS) == 1
+    assert row == ("pr4",)
+
+
+def test_corrupt_state_db_raises_backup_restore_guidance_without_deleting_file(
+    workspace_root: Path,
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db_path = workspace.state_db_file()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db_path.write_bytes(b"corrupt state database")
+
+    db = state_db(workspace)
+    with pytest.raises(sqlite3.DatabaseError, match="etsy-listings backup restore"), db.read():
+        pass
+
+    assert db_path.read_bytes() == b"corrupt state database"
+
+
+def test_mid_query_corrupt_state_db_raises_backup_restore_guidance(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = state_db(workspace)
+    with db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('k', 'v')")
+
+    def raise_corrupt() -> None:
+        with db.read():
+            raise sqlite3.DatabaseError("database disk image is malformed")
+
+    with pytest.raises(sqlite3.DatabaseError, match="etsy-listings backup restore"):
+        raise_corrupt()
+
+    assert workspace.state_db_file().is_file()
+
+
+def test_state_db_promotes_snapshot_on_open_for_manual_restore(
+    workspace_root: Path, tmp_path: Path
+) -> None:
+    live = Workspace.discover(root_override=workspace_root)
+    live_db = state_db(live)
+    with live_db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('restored', 'yes')")
+
+    restored_root = tmp_path / "manual-restore"
+    shutil.copytree(workspace_root, restored_root, ignore=shutil.ignore_patterns(".state"))
+    restored = Workspace.discover(root_override=restored_root)
+    backup_sqlite(live.state_db_file(), restored.state_snapshot_file())
+    # Stale WAL/SHM sidecars beside an absent state.db must be cleared before promotion.
+    restored.state_db_file().with_name("state.db-wal").write_bytes(b"stale wal")
+    restored.state_db_file().with_name("state.db-shm").write_bytes(b"stale shm")
+
+    db = state_db(restored)
+    with db.read() as conn:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'restored'").fetchone()
+
+    assert row == ("yes",)
+    assert restored.state_db_file().is_file()
+    assert not restored.state_snapshot_file().exists()
+
+
+def test_state_db_keeps_existing_database_when_snapshot_also_exists(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = state_db(workspace)
+    with db.write() as conn:
+        conn.execute("INSERT INTO meta (key, value) VALUES ('k', 'before-backup')")
+    backup_sqlite(workspace.state_db_file(), workspace.state_snapshot_file())
+    with db.write() as conn:
+        conn.execute("UPDATE meta SET value = 'after-backup' WHERE key = 'k'")
+    close_workspace_dbs(workspace.root)
+
+    assert not promote_state_snapshot(workspace.state_db_file(), workspace.state_snapshot_file())
+    reopened = state_db(workspace)
+    with reopened.read() as conn:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'k'").fetchone()
+
+    assert row == ("after-backup",)
+    assert workspace.state_snapshot_file().is_file()

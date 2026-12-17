@@ -18,6 +18,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
+from etsy_listings.core.workspace import layout
+
 if TYPE_CHECKING:
     from etsy_listings.core.workspace.workspace import Workspace
 
@@ -123,6 +125,30 @@ def close_all_dbs() -> None:
         _CONNECTIONS.clear()
         _MIGRATED.clear()
     _close_handles(handles)
+
+
+def _corrupt_state_error(path: Path) -> sqlite3.DatabaseError:
+    return sqlite3.DatabaseError(
+        f"Database {path} is corrupt; restore from backup with 'etsy-listings backup restore'."
+    )
+
+
+def promote_state_snapshot(db_path: Path, snapshot_path: Path) -> bool:
+    """Atomically promote a restored ``state.snapshot.db`` into ``state.db`` when ``state.db`` is
+    absent, clearing any stale WAL/SHM sidecars first (ADR-0076)."""
+    with _REGISTRY_LOCK:
+        if db_path.exists() or not snapshot_path.is_file():
+            return False
+        for sidecar in (*_sidecar_paths(db_path), *_sidecar_paths(snapshot_path)):
+            with suppress(OSError):
+                sidecar.unlink(missing_ok=True)
+        try:
+            snapshot_path.replace(db_path)
+        except FileNotFoundError:
+            if db_path.is_file():
+                return False
+            raise
+        return True
 
 
 def backup_sqlite(source: Path, dest: Path) -> None:
@@ -263,16 +289,17 @@ class WorkspaceDb:
             if not _is_corrupt_error(exc):
                 raise
             if not self._recover_on_corrupt:
-                raise sqlite3.DatabaseError(
-                    f"Database {self.path} is corrupt; restore from backup with "
-                    "'etsy-listings backup restore'."
-                ) from exc
+                raise _corrupt_state_error(self.path) from exc
             self._reset_corrupt_db()
             return self._open_or_reuse()
 
     def _handle_error(self, exc: sqlite3.DatabaseError) -> None:
-        if self._recover_on_corrupt and _is_corrupt_error(exc):
+        if not _is_corrupt_error(exc):
+            return
+        if self._recover_on_corrupt:
             self._reset_corrupt_db()
+            return
+        raise _corrupt_state_error(self.path) from exc
 
     def _reset_corrupt_db(self) -> None:
         _close_path(self.path)
@@ -312,8 +339,12 @@ class WorkspaceDb:
         _MIGRATED[(self._path_key, self._role)] = (self._target_version, updated)
         return updated
 
+    def _prepare_open(self) -> None:
+        return
+
     def _open_fresh(self, key: tuple[int, str, str]) -> sqlite3.Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._prepare_open()
         # check_same_thread=False lets teardown close idle handles from the main thread.
         conn = sqlite3.connect(
             str(self.path),
@@ -459,6 +490,53 @@ def cache_db_at(path: Path) -> WorkspaceDb:
 def cache_db(workspace: Workspace) -> WorkspaceDb:
     """The workspace's disposable metadata and index cache database (`.cache/cache.db`)."""
     return cache_db_at(workspace.cache_db_file())
+
+
+_STATE_V1_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _migrate_state_v1(conn: sqlite3.Connection) -> None:
+    for statement in _STATE_V1_TABLES:
+        conn.execute(statement)
+
+
+STATE_MIGRATIONS: tuple[Migration, ...] = ((1, _migrate_state_v1),)
+
+
+class _StateWorkspaceDb(WorkspaceDb):
+    """Durable state database that promotes ``state.snapshot.db`` before opening when absent."""
+
+    def __init__(self, path: Path, *, snapshot_path: Path) -> None:
+        super().__init__(
+            path,
+            role="state",
+            synchronous="FULL",
+            migrations=STATE_MIGRATIONS,
+            recover_on_corrupt=False,
+        )
+        self._snapshot_path = snapshot_path.resolve()
+
+    def _prepare_open(self) -> None:
+        promote_state_snapshot(self.path, self._snapshot_path)
+
+
+def state_db_at(path: Path, *, snapshot_path: Path | None = None) -> WorkspaceDb:
+    """Open a durable operational state database at ``path``."""
+    snapshot = snapshot_path or path.with_name(layout.STATE_SNAPSHOT_FILE)
+    promote_state_snapshot(path, snapshot)
+    return _StateWorkspaceDb(path, snapshot_path=snapshot)
+
+
+def state_db(workspace: Workspace) -> WorkspaceDb:
+    """The workspace's durable operational state database (`.state/state.db`, ADR-0076)."""
+    return state_db_at(workspace.state_db_file(), snapshot_path=workspace.state_snapshot_file())
 
 
 class JsonTtlCache:
