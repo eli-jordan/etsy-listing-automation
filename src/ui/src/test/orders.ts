@@ -33,7 +33,7 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     listing: "Western Pet Portrait Tee",
     ordered_at: "2026-12-01T10:00:00Z",
     buyer_first_name: "Hannah",
-    recipient: null,
+    people: { buyer: "Hannah", recipient: "Hannah Webb" },
     variant: "Ivory · L",
     ship_by: "2026-12-09T12:00:00Z",
     ship_by_risk: null,
@@ -175,7 +175,7 @@ const SHARED: readonly (keyof Shared)[] = [
   "entries",
   "asking",
   "printify_url",
-  "recipient",
+  "people",
   "ship_by",
 ];
 
@@ -309,7 +309,7 @@ export function regularPage(
     entries: [],
     asking: null,
     printify_url: "https://printify.com/app/store/123/orders/1?searchKey=123.4",
-    recipient: null,
+    people: { buyer: "Hannah", recipient: "Hannah Webb" },
     ship_by: null,
     ...shared,
     custom: null,
@@ -345,7 +345,7 @@ export function orderPage(
     entries: [],
     asking: null,
     printify_url: "https://printify.com/app/store/123/orders/1?searchKey=123.4",
-    recipient: null,
+    people: { buyer: "Hannah", recipient: "Hannah Webb" },
     ship_by: null,
     ...shared,
     custom: {

@@ -42,6 +42,17 @@ def risk(f: ReceiptFields, now: datetime) -> str | None:
     return late
 
 
+def unsaid(f: ReceiptFields, why: str | None) -> str | None:
+    """The risk ``why``, unless it is only Printify's later estimate: the list and the order page
+    show that date beside Etsy's, so saying it again tells the seller nothing."""
+    return None if why is None or why == _estimated_late(f) else why
+
+
+def _estimated_late(f: ReceiptFields) -> str | None:
+    ships_at = f.printify_ship.ships_at if f.printify_ship else None
+    return None if ships_at is None else _expects(ships_at)
+
+
 def waits_to_ship(f: ReceiptFields) -> bool:
     return f.shipped_at is None and f.cancelled_at is None
 
@@ -58,6 +69,10 @@ def _late(printify: PrintifyShip, due: datetime) -> str | None:
         return "Printify gives no ship date"
     if ships_at.date() <= local_day(due):
         return None
+    return _expects(ships_at)
+
+
+def _expects(ships_at: datetime) -> str:
     return f"Printify expects to ship it on {day_text(ships_at.date())}"
 
 

@@ -22,6 +22,7 @@ const shipBy = (overrides: Partial<ShipBy> = {}): ShipBy => ({
   moved_from: null,
   printify_ships_at: "2026-12-26T12:00:00Z",
   risk: RISK,
+  why: null,
   can_extend: true,
   dates: [DEC_28, DEC_30],
   suggested: DEC_28,
@@ -35,13 +36,20 @@ const atRisk = (overrides: Partial<ShipBy> = {}) =>
     next_step: { kind: "ship_by", ...nextCard({ title: "Ship-by date at risk", primary: null }) },
   });
 
+const ON_HOLD = "It's still on hold in Printify";
+
 const card = () => screen.findByRole("region", { name: "Ship-by date at risk" });
 
 describe("the ship-by date", () => {
-  it("warns with both dates and hands Etsy the suggested one, or another the seller picks", async () => {
+  it("says why when the dates don't", async () => {
+    renderOrderPage(atRisk({ risk: ON_HOLD, why: ON_HOLD }));
+    expect(await card()).toHaveTextContent(`${ON_HOLD}.`);
+  });
+
+  it("warns without repeating Printify's date, and hands Etsy the suggested one, or another the seller picks", async () => {
     const server = renderOrderPage(atRisk());
     const warning = await card();
-    expect(warning).toHaveTextContent(`${RISK}. Etsy's ship-by date is Mon 21 Dec.`);
+    expect(warning).not.toHaveTextContent(RISK);
     const link = within(warning).getByRole("link", { name: "Extend on Etsy" });
     expect(link).toHaveAttribute(
       "href",
@@ -143,22 +151,33 @@ describe("the ship-by date", () => {
 const sides = () => screen.findByRole("region", { name: "Buyer and ship dates" });
 
 describe("the buyer and ship dates at the top", () => {
-  const GIFT = { buyer: "Sarah Miller", name: "Dana Price", gift: true };
+  const PEOPLE = { buyer: "Sarah Miller", recipient: "Dana Price" };
 
   it.each([
-    ["regular", regularPage({ receipt: RECEIPT, recipient: GIFT })],
-    ["custom", orderPage({ receipt: RECEIPT }, { recipient: GIFT })],
+    ["regular", regularPage({ receipt: RECEIPT, people: PEOPLE })],
+    ["custom", orderPage({ receipt: RECEIPT }, { people: PEOPLE })],
   ])("names the Etsy buyer and the recipient on a %s order, once", async (_kind, page) => {
     renderOrderPage(page);
-    expect(await sides()).toHaveTextContent("Sarah Miller Etsy buyerDana Price gift recipient");
+    expect(await sides()).toHaveTextContent("Sarah Miller Etsy buyerDana Price recipient");
     expect(screen.getAllByText("Dana Price")).toHaveLength(1);
   });
 
-  it("says when Etsy hasn't given the buyer's name", async () => {
-    renderOrderPage(
-      regularPage({ receipt: RECEIPT, recipient: { ...GIFT, gift: false, buyer: null } }),
-    );
-    expect(await sides()).toHaveTextContent("Buyer's name not knownDana Price recipient");
+  it("says when a name isn't known", async () => {
+    renderOrderPage(regularPage({ receipt: RECEIPT, people: { buyer: null, recipient: null } }));
+    expect(await sides()).toHaveTextContent("name not known Etsy buyername not known recipient");
+  });
+
+  it("opens the date picker from how late it is", async () => {
+    renderOrderPage(regularPage({ receipt: RECEIPT, ship_by: shipBy({ risk: null }) }));
+    const late = await screen.findByRole("button", { name: /5 days late/ });
+    expect(screen.queryByLabelText("New date")).toBeNull();
+    await userEvent.click(late);
+    expect(screen.getByLabelText("New date")).toHaveValue(DEC_28);
+  });
+
+  it("has the date picker open when the list asks for it", async () => {
+    renderOrderPage(regularPage({ receipt: RECEIPT, ship_by: shipBy({ risk: null }) }), "?extend");
+    expect(await screen.findByLabelText("New date")).toHaveValue(DEC_28);
   });
 
   it.each([

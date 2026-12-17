@@ -43,7 +43,7 @@ export function OrderMenu({ menu, onClose }: { menu: OpenOrderMenu; onClose: () 
   const { width, height } = phone ? PHONE : DESKTOP;
   const left = Math.max(EDGE, Math.min(x, window.innerWidth - width - EDGE));
   const above = y + height > window.innerHeight - EDGE;
-  const name = `${row.recipient?.buyer ?? row.buyer_first_name ?? "Order"} · #${row.receipt}`;
+  const name = `${row.people.buyer ?? row.buyer_first_name ?? "Order"} · #${row.receipt}`;
 
   return createPortal(
     // Under the menu, so the press that closes it doesn't also open the order it lands on.

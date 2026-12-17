@@ -27,7 +27,7 @@ describe("the head", () => {
     expect(screen.getAllByText("Pick a proof")[0]).toHaveClass("co-state");
     expect(screen.getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Buyer and ship dates" })).toHaveTextContent(
-      "Hannah buyer",
+      "Hannah Etsy buyer",
     );
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
   });

@@ -154,22 +154,23 @@ class CustomPage(BaseModel):
     editor: DesignEditorFacts
 
 
-class OrderRecipient(BaseModel):
-    """Who an order goes to when that isn't the buyer."""
+class OrderPeople(BaseModel):
+    """Who bought an order and who it ships to, often the same person."""
 
     buyer: str | None
     """The name on the buyer's Etsy account; ``None`` when Etsy hasn't given it."""
-    name: str
-    """The name on the shipping address."""
-    gift: bool
-    """The buyer marked the order as a gift."""
+    recipient: str | None
+    """The name on the shipping address; ``None`` on an order taken in before it was read, and
+    once retention cleared it."""
 
     @classmethod
-    def of(cls, f: ReceiptFields) -> OrderRecipient | None:
-        if not f.recipient_name or not f.for_someone_else:
-            return None
-        account = f.buyer_name or (f.buyer_first_name if f.buyer_name_looked_up else None)
-        return cls(buyer=account, name=f.recipient_name, gift=bool(f.is_gift))
+    def of(cls, f: ReceiptFields) -> OrderPeople:
+        # Until it is looked up, the first name is the address's: on a gift, not the buyer's.
+        known = f.buyer_name_looked_up or not f.is_gift
+        return cls(
+            buyer=f.buyer_name or (f.buyer_first_name if known else None),
+            recipient=f.recipient_name,
+        )
 
 
 def printify_page(f: ReceiptFields, *, custom: bool) -> str | None:
@@ -192,6 +193,8 @@ class OrderShipBy(BaseModel):
     """When Printify expects to ship it."""
     risk: str | None
     """Why it may ship late, once the date is near."""
+    why: str | None
+    """The risk in words, unless the two dates already say it."""
     can_extend: bool
     """Etsy takes one change, before the original date passes."""
     dates: list[datetime]
@@ -209,6 +212,7 @@ class OrderShipBy(BaseModel):
             moved_from=f.ship_by_change.original if f.ship_by_change else None,
             printify_ships_at=f.printify_ship.ships_at if f.printify_ship else None,
             risk=shown.ship_by_risk,
+            why=shown.ship_by_why,
             can_extend=ship_by.can_extend(f, now),
             dates=ship_by.extension_dates(f, now),
             suggested=ship_by.suggested_date(f, now),
@@ -329,8 +333,7 @@ class OrderPage(BaseModel):
     follow_up: FollowUpRow
     printify_url: str | None
     """The order on Printify's website; ``None`` for a custom order not made there yet."""
-    recipient: OrderRecipient | None
-    """Set when the order ships to someone other than the buyer."""
+    people: OrderPeople
     ship_by: OrderShipBy | None
     """``None`` once the order shipped or was cancelled, or when Etsy gives no date."""
 
@@ -352,7 +355,7 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),
         printify_url=printify_page(found.follow_up, custom=found.order is not None),
-        recipient=OrderRecipient.of(found.follow_up),
+        people=OrderPeople.of(found.follow_up),
         ship_by=OrderShipBy.of(shown, now),
     )
 

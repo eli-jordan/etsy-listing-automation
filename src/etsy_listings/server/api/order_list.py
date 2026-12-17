@@ -28,7 +28,7 @@ from etsy_listings.core.orders.ship_by import waits_to_ship
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.order_page import OrderRecipient, printify_page
+from etsy_listings.server.api.order_page import OrderPeople, printify_page
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import from_object
 
@@ -65,8 +65,7 @@ class OrderRow(BaseModel):
     """The custom listing, or the regular order's item ("and N more" for the rest)."""
     ordered_at: datetime
     buyer_first_name: str | None
-    recipient: OrderRecipient | None
-    """Set when the order ships to someone other than the buyer."""
+    people: OrderPeople
     variant: str | None
     """Colour and size: "Ivory · L"."""
     ship_by: datetime | None
@@ -87,7 +86,8 @@ class OrderRow(BaseModel):
     waiting: bool
     """Nothing for the seller to do until someone else acts: the progress chain's look."""
     next: str
-    """What's next in a line: the Next card's title, or where the follow-ups stand."""
+    """What's next in a line: the Next card's title, or where the follow-ups stand; empty when
+    the status and dates say it all."""
     next_step: NextStep
     """The order page's Next step, which the row's Next column condenses."""
     photo: str | None
@@ -180,7 +180,7 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         listing=order.listing,
         ordered_at=shared.ordered_at,
         buyer_first_name=shared.buyer_first_name,
-        recipient=OrderRecipient.of(shared),
+        people=OrderPeople.of(shared),
         printify_ships_at=_expected(shared),
         printify_url=printify_page(shared, custom=True),
         variant=f"{order.variant.colour} · {order.variant.size}",
@@ -204,7 +204,7 @@ def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
         listing=product_name(f) or f"Order #{f.receipt}",
         ordered_at=f.ordered_at,
         buyer_first_name=f.buyer_first_name,
-        recipient=OrderRecipient.of(f),
+        people=OrderPeople.of(f),
         printify_ships_at=_expected(f),
         printify_url=printify_page(f, custom=False),
         variant=first.variant if first else None,

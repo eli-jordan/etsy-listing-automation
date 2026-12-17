@@ -67,19 +67,19 @@ skipping*. A closed order shows the reply and how it read, with *They're happy a
 The words that went out are kept with each message: the extension's report of the send, or the
 message as drafted when the seller marks it sent.
 
-**Etsy buyer and recipient.** When an order is a gift, or ships to a name that isn't the
-buyer's account name, the list and the order page show both people, the Etsy buyer by Etsy's
-favicon and the recipient by Printify's. A gift's recipient reads *Gift for* in the list and
-*gift recipient* on the order page. Searching
-Orders finds either name. "Kat" buying for "Katherine Price" counts as one person. Both full
-names are deleted with the rest of the buyer's data 90 days after delivery.
+**Etsy buyer and recipient.** Every order in the list and on the order page names both: the
+*Etsy buyer* (the name on the buyer's account) by Etsy's favicon and the *Recipient* (the name on
+the address) by Printify's, also when they are the same person. *Name not known* stands in for one
+the app hasn't read. Searching Orders finds either name. Both full names are deleted with the rest
+of the buyer's data 90 days after delivery.
 
 **The top of the order page.** Under the number, status and item, a panel has Etsy's side (the
 buyer and the ship-by date) beside Printify's (the recipient and when it will ship), each date as
 days from today and as a date. At its end, *4 days late* on red or *3 days early* on green says
 how Printify's date compares with Etsy's; an order at risk for another reason says *At risk* and
-why. The dates go once the order ships. **Extend** moves a ship-by date that isn't at risk. On a
-phone the parts stack.
+why. The dates go once the order ships. **Extend**, or how late it is, opens the dates
+a ship-by date not yet at risk can move to; how late an order is in the list opens its page with
+them open. On a phone the parts stack.
 
 **An order's menu.** Right-clicking an order in the list offers **Open on Etsy** and **Open in
 Printify**, in new tabs. On a phone, holding a finger on the card offers the same two, which open
@@ -159,7 +159,7 @@ sooner, the list says in green how many days early it is, unless the order is at
 **The warning.** From 36 hours before the ship-by date, an order needs the seller when Printify
 expects to ship it after that date, gives no date, reports a problem or a cancelled order, or
 has no order for it at all. The order joins *Needs you* as **Ship-by date at risk**, with the
-reason, and pushes once ("Sarah's order may ship late"). On an order that already needs
+reason unless it is only Printify's later date, already shown beside Etsy's, and pushes once ("Sarah's order may ship late"). On an order that already needs
 something else, the warning sits above its Next card. **Dismiss** ends the warning for that
 date.
 

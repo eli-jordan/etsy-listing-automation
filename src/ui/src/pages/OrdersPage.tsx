@@ -38,7 +38,7 @@ const GROUPS = [
 const DONE_SHOWN = 8;
 
 const names = (row: OrderRow) =>
-  [row.buyer_first_name, row.recipient?.buyer, row.recipient?.name].filter((name): name is string =>
+  [row.buyer_first_name, row.people.buyer, row.people.recipient].filter((name): name is string =>
     Boolean(name),
   );
 
@@ -123,17 +123,11 @@ function OrderRows({ rows, showMenu }: { rows: OrderRow[]; showMenu: ShowMenu })
                     #{row.receipt}
                   </Link>{" "}
                   <OrderKind custom={row.custom} />
-                  {row.recipient ? (
-                    <span className="my-[4px] block">
-                      <TwoNames recipient={row.recipient} />
-                    </span>
-                  ) : (
-                    <span className="block text-sm text-ink-soft">
-                      {buyerName(row.buyer_first_name)} · {since(row.ordered_at, now)}
-                    </span>
-                  )}
+                  <span className="my-[4px] block">
+                    <TwoNames people={row.people} />
+                  </span>
                   <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
-                    {[row.listing, row.variant, row.recipient && since(row.ordered_at, now)]
+                    {[row.listing, row.variant, since(row.ordered_at, now)]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -216,15 +210,17 @@ function OrderCard({
         <KindBadge custom={row.custom} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-[1px]">
-        {row.recipient ? <TwoNames recipient={row.recipient} /> : <strong>{who}</strong>}
+        <TwoNames people={row.people} />
         <span className="text-md text-ink-soft">
           {[row.listing, row.variant].filter(Boolean).join(" · ")}
         </span>
-        <span
-          className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
-        >
-          {row.next}
-        </span>
+        {row.next && (
+          <span
+            className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
+          >
+            {row.next}
+          </span>
+        )}
         {row.ship_by && (
           <span className="mt-[6px]">
             <ShipDates row={row} across />

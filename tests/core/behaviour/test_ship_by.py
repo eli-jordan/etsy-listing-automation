@@ -137,14 +137,25 @@ def _shown(workspace: Workspace, now: datetime = SOON) -> ReceiptShown:
     return shown
 
 
-def test_an_order_at_risk_needs_the_seller_and_says_why(workspace: Workspace) -> None:
+def test_an_order_at_risk_needs_the_seller_without_repeating_the_dates(
+    workspace: Workspace,
+) -> None:
     _save(workspace)
 
     shown = _shown(workspace)
 
     assert (shown.group, shown.tone, shown.label) == ("needs_you", "warn", "Ship-by date at risk")
-    assert shown.next == "Printify expects to ship it on 24 Dec"
-    assert shown.next_step.kind == "ship_by"
+    assert shown.ship_by_risk == "Printify expects to ship it on 24 Dec"
+    assert (shown.next, shown.next_step.kind, shown.next_step.body) == ("", "ship_by", "")
+
+
+def test_an_order_at_risk_says_why_when_the_dates_dont(workspace: Workspace) -> None:
+    _save(workspace, printify_ship=PrintifyShip(status="on-hold", ships_at=_estimate(24)))
+
+    shown = _shown(workspace)
+
+    assert shown.next == "It's still on hold in Printify"
+    assert shown.next_step.body == "It's still on hold in Printify."
 
 
 def test_approving_in_printify_stays_next_on_a_held_order_at_risk(workspace: Workspace) -> None:

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.follow_ups import FollowUp
 from etsy_listings.core.orders.model import PrintifyShip
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -52,13 +53,31 @@ def _row(client: TestClient) -> dict[str, object]:
     return dict(row)
 
 
-def test_a_gift_shows_the_etsy_buyer_and_the_recipient_on_the_list_and_the_page(
+def test_the_list_and_the_page_name_the_etsy_buyer_and_the_recipient(
     client: TestClient,
 ) -> None:
-    names = {"buyer": "Judy Rivera", "name": "Monica Bell", "gift": True}
+    names = {"buyer": "Judy Rivera", "recipient": "Monica Bell"}
 
-    assert _row(client)["recipient"] == names
-    assert client.get(PAGE).json()["recipient"] == names
+    assert _row(client)["people"] == names
+    assert client.get(PAGE).json()["people"] == names
+
+
+@pytest.mark.parametrize(
+    ("known", "buyer"),
+    [
+        ({"buyer_name_looked_up": False, "is_gift": False}, "Judy"),
+        ({"buyer_name_looked_up": False, "is_gift": True}, None),
+        ({"buyer_name_looked_up": True, "is_gift": True}, "Judy"),
+    ],
+)
+def test_a_gift_calls_nobody_the_buyer_until_etsy_names_them(
+    client: TestClient, workspace: Workspace, known: dict[str, bool], buyer: str | None
+) -> None:
+    OrderStore(workspace).update(
+        RECEIPT, lambda o: o.model_copy(update={"buyer_name": None, **known})
+    )
+
+    assert _row(client)["people"] == {"buyer": buyer, "recipient": "Monica Bell"}
 
 
 def test_an_order_at_risk_offers_only_dates_after_printifys_estimate(client: TestClient) -> None:

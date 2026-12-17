@@ -24,7 +24,8 @@ on the left, Send on the right, with Etsy's file input inside the image button's
 
 The ship-by page follows a structure-only look at the real one on 2026-12-16: the menu buttons'
 labels, the dialog's fields, its date values and its buttons. The rows' markup around the order
-number is a guess. Nobody has yet pressed the real dialog's confirm button with the extension
+number is a guess. The drawer sits in `#wt-portals`, which Etsy marks `aria-hidden` while the
+drawer shows: the dialog was seen there, the drawer is assumed to be. Nobody has yet pressed the real dialog's confirm button with the extension
 watching.
 
 How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the

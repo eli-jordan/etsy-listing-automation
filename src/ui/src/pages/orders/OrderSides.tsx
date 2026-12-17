@@ -1,9 +1,10 @@
 import { type ReactNode, useState } from "react";
-import { isCustomOrder, type OrderPage } from "../../api/orders";
+import { useSearchParams } from "react-router-dom";
+import type { OrderPage } from "../../api/orders";
 import { useNow } from "../../hooks/useNow";
 import { BrandIcon } from "./BrandIcon";
-import { dayHeading, daysAfter, monthDay, relativeDay, type Recipient } from "./orderText";
-import { canExtend, type ShipBy } from "./extension";
+import { dayHeading, daysAfter, monthDay, relativeDay, UNKNOWN } from "./orderText";
+import { canExtend, EXTEND, type ShipBy } from "./extension";
 import { ExtendShipBy } from "./ShipBy";
 import { Margin } from "./ShipDates";
 import { LINK } from "./ui";
@@ -14,9 +15,9 @@ const SOFT = "text-ink-muted";
  * ship-by date), Printify's (who it goes to, when it will ship), then how the two dates compare.
  * A date not at risk can be moved from here; one at risk has the warning's card for that. */
 export function OrderSides({ page }: { page: OrderPage }) {
-  const [extending, setExtending] = useState(false);
-  const { recipient, ship_by: shipBy } = page;
-  const buyer = buyerOf(page);
+  const [params] = useSearchParams();
+  const [extending, setExtending] = useState(params.has(EXTEND));
+  const { people, ship_by: shipBy } = page;
   const extendable = shipBy !== null && canExtend(shipBy);
   return (
     <section
@@ -25,11 +26,7 @@ export function OrderSides({ page }: { page: OrderPage }) {
     >
       <div className="flex @max-[760px]:flex-col">
         <Side brand="etsy">
-          {buyer ? (
-            <Person name={buyer} is={recipient ? "Etsy buyer" : "buyer"} />
-          ) : (
-            <span className={SOFT}>Buyer's name not known</span>
-          )}
+          <Person name={people.buyer} is="Etsy buyer" />
           {shipBy && (
             <EtsyDate shipBy={shipBy}>
               {extendable && (
@@ -45,8 +42,13 @@ export function OrderSides({ page }: { page: OrderPage }) {
             </EtsyDate>
           )}
         </Side>
-        <PrintifySide recipient={recipient} shipBy={shipBy} />
-        {shipBy && <Verdict shipBy={shipBy} />}
+        <Side brand="printify">
+          <Person name={people.recipient} is="recipient" />
+          {shipBy && <PrintifyDate shipBy={shipBy} />}
+        </Side>
+        {shipBy && (
+          <Verdict shipBy={shipBy} onPress={extendable ? () => setExtending(!extending) : null} />
+        )}
       </div>
       {shipBy && extendable && extending && (
         <div className="grid gap-2 border-t border-divider px-[20px] py-3 phone:px-[14px]">
@@ -54,26 +56,6 @@ export function OrderSides({ page }: { page: OrderPage }) {
         </div>
       )}
     </section>
-  );
-}
-
-function buyerOf(page: OrderPage): string | null | undefined {
-  if (page.recipient) return page.recipient.buyer;
-  return isCustomOrder(page) ? page.custom.order.buyer_first_name : page.follow_up.buyer_first_name;
-}
-
-/** Left out once an order that goes to its buyer has shipped: it would say nothing. */
-function PrintifySide({ recipient, shipBy }: { recipient: Recipient; shipBy: ShipBy | null }) {
-  if (!recipient && !shipBy) return null;
-  return (
-    <Side brand="printify">
-      {recipient ? (
-        <Person name={recipient.name} is={recipient.gift ? "gift recipient" : "recipient"} />
-      ) : (
-        <span className={SOFT}>Goes to the buyer</span>
-      )}
-      {shipBy && <PrintifyDate shipBy={shipBy} />}
-    </Side>
   );
 }
 
@@ -86,10 +68,11 @@ function Side({ brand, children }: { brand: "etsy" | "printify"; children: React
   );
 }
 
-function Person({ name, is }: { name: string; is: string }) {
+function Person({ name, is }: { name: string | null; is: string }) {
   return (
     <span>
-      <b className="text-base font-semibold">{name}</b> <span className={SOFT}>{is}</span>
+      {name ? <b className="text-base font-semibold">{name}</b> : UNKNOWN}{" "}
+      <span className={SOFT}>{is}</span>
     </span>
   );
 }
@@ -137,19 +120,30 @@ function PrintifyDate({ shipBy }: { shipBy: ShipBy }) {
   );
 }
 
-/** "4 days late" on red or "3 days early" on green; nothing when neither is so. */
-function Verdict({ shipBy }: { shipBy: ShipBy }) {
+/** "4 days late" on red or "3 days early" on green; nothing when neither is so. A late one that
+ * can be moved from here opens the picker when pressed. */
+function Verdict({ shipBy, onPress }: { shipBy: ShipBy; onPress: (() => void) | null }) {
   const late = daysLate(shipBy);
   const { risk } = shipBy;
   if (late === 0 && !risk) return null;
   const bad = late > 0 || risk !== null;
   const why = late > 0 ? "after Etsy's ship-by date" : (risk ?? "before Etsy's ship-by date");
-  return (
-    <div
-      className={`flex max-w-[230px] flex-none flex-col justify-center gap-x-2 px-[20px] py-[12px] @max-[760px]:max-w-none @max-[760px]:flex-row @max-[760px]:flex-wrap @max-[760px]:items-center @max-[760px]:justify-start @max-[760px]:px-[14px] @max-[760px]:py-[9px] ${bad ? "bg-[color-mix(in_srgb,var(--color-danger-700)_10%,var(--color-neutral-100))]" : "bg-[color-mix(in_srgb,var(--color-accent-2)_16%,var(--color-neutral-100))]"}`}
-    >
+  const className = `flex max-w-[230px] flex-none flex-col justify-center gap-x-2 px-[20px] py-[12px] text-left [border:0] [font:inherit] @max-[760px]:max-w-none @max-[760px]:flex-row @max-[760px]:flex-wrap @max-[760px]:items-center @max-[760px]:justify-start @max-[760px]:px-[14px] @max-[760px]:py-[9px] ${bad ? "bg-[color-mix(in_srgb,var(--color-danger-700)_10%,var(--color-neutral-100))]" : "bg-[color-mix(in_srgb,var(--color-accent-2)_16%,var(--color-neutral-100))]"}`;
+  const said = (
+    <>
       <Margin late={late} risk={risk} />
       <small className={`text-sm ${SOFT}`}>{why}</small>
-    </div>
+    </>
+  );
+  if (!bad || !onPress) return <div className={className}>{said}</div>;
+  return (
+    <button
+      type="button"
+      className={`${className} cursor-pointer hover:underline`}
+      title="Move the ship-by date"
+      onClick={onPress}
+    >
+      {said}
+    </button>
   );
 }

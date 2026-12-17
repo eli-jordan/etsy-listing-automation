@@ -8679,6 +8679,7 @@ export interface components {
       /** Label */
       label: string;
       next_step: components["schemas"]["NextStep"];
+      people: components["schemas"]["OrderPeople"];
       /**
        * Phase
        * @enum {string}
@@ -8688,7 +8689,6 @@ export interface components {
       printify_url: string | null;
       /** Receipt */
       receipt: number;
-      recipient: components["schemas"]["OrderRecipient"] | null;
       ship_by: components["schemas"]["OrderShipBy"] | null;
       /** Stages */
       stages: components["schemas"]["Stage"][];
@@ -8701,6 +8701,16 @@ export interface components {
       tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
       /** Waiting */
       waiting: boolean;
+    };
+    /**
+     * OrderPeople
+     * @description Who bought an order and who it ships to, often the same person.
+     */
+    OrderPeople: {
+      /** Buyer */
+      buyer: string | null;
+      /** Recipient */
+      recipient: string | null;
     };
     /**
      * OrderQuestion
@@ -8716,18 +8726,6 @@ export interface components {
        * @enum {string}
        */
       type: "photo" | "text" | "choice";
-    };
-    /**
-     * OrderRecipient
-     * @description Who an order goes to when that isn't the buyer.
-     */
-    OrderRecipient: {
-      /** Buyer */
-      buyer: string | null;
-      /** Gift */
-      gift: boolean;
-      /** Name */
-      name: string;
     };
     /**
      * OrderRow
@@ -8767,6 +8765,7 @@ export interface components {
        * Format: date-time
        */
       ordered_at: string;
+      people: components["schemas"]["OrderPeople"];
       /**
        * Phase
        * @enum {string}
@@ -8780,7 +8779,6 @@ export interface components {
       printify_url: string | null;
       /** Receipt */
       receipt: number;
-      recipient: components["schemas"]["OrderRecipient"] | null;
       /** Ship By */
       ship_by: string | null;
       /** Ship By Risk */
@@ -8913,6 +8911,8 @@ export interface components {
       risk: string | null;
       /** Suggested */
       suggested: string | null;
+      /** Why */
+      why: string | null;
     };
     /** OrderState */
     OrderState: {

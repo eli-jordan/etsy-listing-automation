@@ -51,6 +51,7 @@ const LIST: OrderList = {
     orderRow({
       receipt: 4271402275,
       buyer_first_name: "Noor",
+      people: { buyer: "Noor", recipient: "Noor" },
       listing: "Metal Pet Tee",
       status: "blocked",
       label: "Blocked",
@@ -60,6 +61,7 @@ const LIST: OrderList = {
     orderRow({
       receipt: 4269902218,
       buyer_first_name: "Lena",
+      people: { buyer: "Lena", recipient: "Lena" },
       status: "proof_sent",
       label: "Proof sent",
       group: "waiting",
@@ -177,11 +179,11 @@ describe("OrdersPage", () => {
     renderPage();
 
     const row = (await screen.findByText("#4271093384")).closest("tr") as HTMLElement;
-    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByText(/^Western Pet Portrait Tee · Ivory · L/)).toBeInTheDocument();
     expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
     expect(within(row).getByText("In 7 days")).toBeInTheDocument();
-    expect(within(row).getByText("Hannah · Yesterday")).toBeInTheDocument();
+    expect(within(row).getByText(/ · Yesterday$/)).toBeInTheDocument();
   });
 
   it("shows each row's stages as a chain under its status, without naming a stage beside it", async () => {
@@ -544,7 +546,7 @@ describe("Orders on a phone", () => {
           phase: "follow_ups",
           label: "Waiting to ship",
           group: "waiting",
-          next: "Printify ships it by 12 Dec",
+          next: "",
           stages: [
             { name: "Ordered", state: "done" },
             { name: "Shipped", state: "now" },
@@ -647,7 +649,7 @@ describe("Orders on a phone", () => {
       within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
     ).toHaveLength(5);
     pickFilter("Status", "Waiting");
-    expect(screen.getByText("Lena")).toBeInTheDocument();
+    expect(screen.getAllByText("Lena")[0]).toBeInTheDocument();
     expect(screen.queryByText("Hannah")).not.toBeInTheDocument();
   });
 
@@ -680,9 +682,9 @@ describe("Orders on a phone", () => {
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByText("Noor")).toBeInTheDocument();
+    expect(within(list).getAllByText("Noor")[0]).toBeInTheDocument();
     removeFilter("listing:Metal Pet Tee");
-    expect(screen.getByText("Hannah")).toBeInTheDocument();
+    expect(screen.getAllByText("Hannah")[0]).toBeInTheDocument();
   });
 });
 
@@ -766,11 +768,11 @@ describe("ship-by dates and recipients in the list", () => {
   const LATE = orderRow({
     receipt: 4271500001,
     buyer_first_name: "Sarah",
-    recipient: { buyer: "Sarah Miller", name: "Dana Price", gift: true },
+    people: { buyer: "Sarah Miller", recipient: "Dana Price" },
     ship_by: "2026-12-21T12:00:00Z",
     ship_by_risk: "Printify expects to ship it Sat 26 Dec",
     printify_ships_at: "2026-12-26T12:00:00Z",
-    next: "Printify expects to ship it Sat 26 Dec",
+    next: "",
     next_step: { kind: "ship_by", ...nextCard({ title: "Ship-by date at risk", primary: null }) },
   });
 
@@ -779,7 +781,7 @@ describe("ship-by dates and recipients in the list", () => {
     renderPage();
     const row = must((await screen.findByText("Dana Price", { exact: false })).closest("tr"));
     expect(row).toHaveTextContent("Etsy buyer Sarah Miller");
-    expect(row).toHaveTextContent("Gift for Dana Price");
+    expect(row).toHaveTextContent("Recipient Dana Price");
 
     for (const name of ["dana", "miller"]) {
       await userEvent.clear(screen.getByRole("searchbox"));
@@ -804,12 +806,39 @@ describe("ship-by dates and recipients in the list", () => {
     expect(await screen.findByText("order page")).toBeInTheDocument();
   });
 
+  it("names both on every order, and says when a name isn't known", async () => {
+    const people = { buyer: "Nik", recipient: "Nikolas Webb" };
+    serveOrders({
+      ...LIST,
+      orders: [
+        { ...REGULAR, people },
+        { ...LATE, people: { buyer: "Judy", recipient: null } },
+      ],
+    });
+    renderPage();
+    const same = must((await screen.findByText("Nik")).closest("tr"));
+    expect(same).toHaveTextContent("Etsy buyer Nik");
+    expect(same).toHaveTextContent("Recipient Nikolas Webb");
+    expect(must(screen.getByText("Judy").closest("tr"))).toHaveTextContent(
+      "Recipient name not known",
+    );
+  });
+
+  it("opens the order ready to move its date from how late it is", async () => {
+    serveOrders({ ...LIST, orders: [{ ...LATE, ship_by_risk: null }] });
+    renderPage();
+    const late = await screen.findByRole("link", { name: "5 days late" });
+    expect(late).toHaveAttribute("href", `/orders/${LATE.receipt}?extend`);
+    await userEvent.click(late);
+    expect(await screen.findByText("order page")).toBeInTheDocument();
+  });
+
   it("names both people on a phone's card", async () => {
     onPhone();
     serveOrders({ ...LIST, orders: [LATE] });
     renderPage();
     expect(await screen.findByText("Etsy buyer")).toBeInTheDocument();
-    expect(screen.getByText("Gift for")).toBeInTheDocument();
+    expect(screen.getByText("Recipient")).toBeInTheDocument();
     expect(screen.getByText("5 days late")).toBeInTheDocument();
   });
 
@@ -854,13 +883,12 @@ describe("ship-by dates and recipients in the list", () => {
     expect(await screen.findByTitle(/^Etsy's ship-by date/)).toHaveTextContent(words);
   });
 
-  it("says when Printify gives no date, and calls someone who isn't given a gift the recipient", async () => {
+  it("says when Printify gives no date", async () => {
     serveOrders({
       ...LIST,
       orders: [
         {
           ...LATE,
-          recipient: { buyer: "Sarah Miller", name: "Dana Price", gift: false },
           ship_by_risk: "Printify gives no ship date",
           printify_ships_at: null,
         },
@@ -869,6 +897,5 @@ describe("ship-by dates and recipients in the list", () => {
     renderPage();
     expect(await screen.findByText("No date")).toBeInTheDocument();
     expect(screen.getByText("At risk")).toBeInTheDocument();
-    expect(screen.getByText("Recipient")).toBeInTheDocument();
   });
 });

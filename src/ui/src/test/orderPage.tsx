@@ -84,9 +84,9 @@ export function fakeOrderPage(): OrderStream {
 
 /** The order page at the order's own address, the fake server answering it with `page`. A test
  * answers what comes next with `server.on`. */
-export function renderOrderPage(page: Page = orderPage()) {
+export function renderOrderPage(page: Page = orderPage(), query = "") {
   const server = fakeApi().on("GET", "/api/orders/{receipt}", () => page);
-  renderAt(`/orders/${page.receipt}`, {
+  renderAt(`/orders/${page.receipt}${query}`, {
     "/orders/:receipt": <OrderPage />,
     "/orders": <p>orders list</p>,
   });
