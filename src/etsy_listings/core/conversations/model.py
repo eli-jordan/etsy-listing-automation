@@ -1,5 +1,5 @@
-"""What each line of ``.state/conversations/<receipt>.jsonl`` says: one typed entry a line, each
-carrying the schema it was written in (ADR-0069)."""
+"""What each row of ``state.db``'s ``conversations`` says: one typed entry a row, each carrying
+the schema it was written in (ADR-0069, ADR-0076)."""
 
 from __future__ import annotations
 

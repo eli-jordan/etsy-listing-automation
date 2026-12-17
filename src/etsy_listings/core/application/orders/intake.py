@@ -405,7 +405,7 @@ class _Intake:
         ConversationStore(self.store.workspace).append(receipt.receipt_id, note)
 
     def _repair(self, order: CustomPart, items: Sequence[_Item]) -> None:
-        """A crash between ``order.json`` and its events left the order without them: they
+        """A crash between saving the order and its events left it without them: they
         are made again from the receipt, with the photos already saved."""
         events = self.store.events(order.receipt)
         if any(event.kind == "order" for event in events):

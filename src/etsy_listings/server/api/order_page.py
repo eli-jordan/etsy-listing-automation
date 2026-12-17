@@ -86,7 +86,7 @@ class OrderRun(BaseModel):
 
 
 class OrderEvent(Event):
-    """A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
+    """A timeline entry: one row of ``order_events``. Named apart from the preparation
     job's ``Event`` in the contract."""
 
 

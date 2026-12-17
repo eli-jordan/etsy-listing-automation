@@ -7699,7 +7699,7 @@
         "type": "object"
       },
       "Health": {
-        "description": "``.state/extension-health.json``: the last report and the alert it raised.",
+        "description": "``state.db``'s ``extension_health``: the last report and the alert it raised.",
         "properties": {
           "alert": {
             "anyOf": [
@@ -10919,7 +10919,7 @@
       },
       "OrderEvent": {
         "additionalProperties": false,
-        "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
+        "description": "A timeline entry: one row of ``order_events``. Named apart from the preparation\njob's ``Event`` in the contract.",
         "properties": {
           "at": {
             "format": "date-time",

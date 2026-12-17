@@ -57,7 +57,7 @@ class CaptureReport(BaseModel):
 
 
 class Health(BaseModel):
-    """``.state/extension-health.json``: the last report and the alert it raised."""
+    """``state.db``'s ``extension_health``: the last report and the alert it raised."""
 
     report: CaptureReport
     version: str | None

@@ -7203,7 +7203,7 @@ export interface components {
     };
     /**
      * Health
-     * @description ``.state/extension-health.json``: the last report and the alert it raised.
+     * @description ``state.db``'s ``extension_health``: the last report and the alert it raised.
      */
     Health: {
       /** Alert */
@@ -8622,7 +8622,7 @@ export interface components {
     };
     /**
      * OrderEvent
-     * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
+     * @description A timeline entry: one row of ``order_events``. Named apart from the preparation
      *     job's ``Event`` in the contract.
      */
     OrderEvent: {

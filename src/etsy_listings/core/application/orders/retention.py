@@ -4,8 +4,8 @@ designs technical design, *Retention and backups*; design.md, *Data retention*; 
 The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
 files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
 Printify made when the app created the order (spike 3). The receipt's conversation keeps who
-wrote when and how each reply read, with every word emptied (ADR-0069). ``order.json``,
-``events.jsonl``, each run's record, budget and ledger, and ``print/`` stay, so the approved
+wrote when and how each reply read, with every word emptied (ADR-0069). The order's
+row, its events, each run's record, budget and ledger, and ``print/`` stay, so the approved
 print file is there for a reprint. Older backup snapshots age out on restic's normal retention
 schedule without history rewrites (ADR-0076).
 

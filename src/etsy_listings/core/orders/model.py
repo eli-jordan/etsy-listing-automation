@@ -1,8 +1,8 @@
-"""An order and its events (technical design, *Orders › Model*; ADR-0063, ADR-0070).
+"""An order and its events (technical design, *Orders › Model*; ADR-0063, ADR-0070, ADR-0076).
 
-``Order`` is the snapshot in ``order.json``, one per paid receipt: what every order has at
-the top level, the follow-up's state in ``follow_up`` and, for a custom order, the design
-state in ``custom`` (``CustomPart``). ``Event`` is one line of ``events.jsonl``. Only
+``Order`` is the snapshot in ``state.db``'s ``orders``, one per paid receipt: what every order has
+at the top level, the follow-up's state in ``follow_up`` and, for a custom order, the design
+state in ``custom`` (``CustomPart``). ``Event`` is one row of ``order_events``. Only
 ``transitions`` changes the custom part's ``status``.
 """
 
@@ -396,7 +396,7 @@ def _turns_lifted(data: dict[str, object]) -> dict[str, object]:
 
 
 class Event(_Frozen):
-    """One line of ``events.jsonl``, stored as written; :attr:`body` reads its payload as the
+    """One row of ``order_events``, stored as written; :attr:`body` reads its payload as the
     kind's typed variant (``events``)."""
 
     id: str
