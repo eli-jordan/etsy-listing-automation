@@ -1,4 +1,4 @@
-import type { CustomOrderPage } from "../../api/orders";
+import type { CustomOrderPage, OrderPage, OrderRow } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
 type Order = CustomOrderPage["custom"]["order"];
@@ -26,6 +26,20 @@ function startOfDay(when: Date): number {
   return new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime();
 }
 
+/** How many calendar days `iso` is after `other`; negative when it is before. */
+export function daysAfter(iso: string, other: string): number {
+  return Math.round((startOfDay(new Date(iso)) - startOfDay(new Date(other))) / (24 * HOUR));
+}
+
+/** A day as it is from today: "Today", "Tomorrow", "In 3 days", "Yesterday", "3 days ago". */
+export function relativeDay(iso: string, now: number): string {
+  const days = daysAfter(iso, new Date(now).toISOString());
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return days > 0 ? `In ${days} days` : `${-days} days ago`;
+}
+
 /** "a moment ago", "14 minutes ago", "3 hours ago", "Yesterday", then "29 Nov". */
 export function since(iso: string, now: number): string {
   const elapsed = Math.max(0, now - new Date(iso).getTime());
@@ -44,6 +58,14 @@ export function since(iso: string, now: number): string {
 
 export function buyerName(first: string | null | undefined): string {
   return first ?? "The buyer";
+}
+
+/** What's next on a row of the list, less the day it shipped, which the Ship by column shows:
+ * "Shipped 2 Dec with UPS" is "With UPS" there. */
+export function nextLine({ next, shipped_at: at }: OrderRow): string {
+  const said = at ? `Shipped ${monthDay(at)}` : null;
+  if (said === null || !next.startsWith(said)) return next;
+  return next.slice(said.length).trim().replace(/^w/, "W");
 }
 
 /** A photo answer is stored as its path in the order folder. */
@@ -82,3 +104,8 @@ export function removedNote(order: Order): string | null {
   if (!order.buyer_data_deleted_at) return null;
   return `Removed 90 days after ${order.status === "cancelled" ? "cancellation" : "delivery"}`;
 }
+
+/** Who bought an order and who it ships to, as the list and the page both carry them. */
+export type People = OrderPage["people"];
+
+export const UNKNOWN = "name not known";

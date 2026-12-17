@@ -331,8 +331,14 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
 def test_the_messages_tab_gets_defaults_and_placeholders(client: TestClient) -> None:
     shown = client.get("/api/follow-ups/messages").json()
 
-    assert [t["kind"] for t in shown["templates"]] == ["shipped", "delivered", "review-request"]
-    assert "{tracking_url}" in shown["templates"][0]["default_text"]
+    assert [t["kind"] for t in shown["templates"]] == [
+        "ship-by-extended",
+        "shipped",
+        "delivered",
+        "review-request",
+    ]
+    assert "{new_ship_by}" in shown["templates"][0]["default_text"]
+    assert "{tracking_url}" in shown["templates"][1]["default_text"]
     assert {"name": "signature", "label": "Your name"} in shown["placeholders"]
 
 
@@ -365,7 +371,7 @@ def test_the_messages_take_their_text_from_common_copy_files(
     client: TestClient, workspace: Workspace
 ) -> None:
     shown = client.get("/api/follow-ups/messages").json()
-    [shipped] = [f for f in shown["files"] if f["ref"] == shown["templates"][0]["default_ref"]]
+    [shipped] = [f for f in shown["files"] if f["ref"] == shown["templates"][1]["default_ref"]]
 
     files = "/api/message-files/follow-ups"
     absent = {"If-Match": "absent"}

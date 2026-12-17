@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Final
 
+import httpx
 from pydantic import BaseModel
 
 from etsy_listings.core.application.orders.receipt_fields import skip_late
@@ -25,7 +26,8 @@ from etsy_listings.core.application.orders.shipping import close_delivered
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
-from etsy_listings.core.clients.printify import PrintifyOrderClient
+from etsy_listings.core.clients.printify import PrintifyApiError, PrintifyOrderClient
+from etsy_listings.core.clients.printify.orders import printify_time
 from etsy_listings.core.config.follow_ups import (
     DELIVERED_TOO_LATE,
     DELIVERY_WAIT,
@@ -36,8 +38,9 @@ from etsy_listings.core.follow_ups.model import (
     Review,
     on_follow_up,
 )
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import Order, PrintifyShip
 from etsy_listings.core.orders.presentation import printify_order_url
+from etsy_listings.core.orders.ship_by import needs_fixing
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
@@ -148,6 +151,48 @@ def _sync_printify(
         if found:
             _identify(store, f.receipt, found)
         _update_from_printify(store, f, found, now=now)
+    _ship_dates(store, orders, shop_id, {f.receipt: by_receipt.get(f.receipt, []) for f in waiting})
+
+
+def _ship_dates(
+    store: OrderStore,
+    orders: PrintifyOrderClient,
+    shop_id: int,
+    found: dict[int, list[PrintifyOrder]],
+) -> None:
+    """What Printify expects of each order not yet shipped. The list leaves the estimates out, so
+    each is read on its own; one that fails doesn't stop the others."""
+    failed: list[str] = []
+    for receipt, listed in found.items():
+        if store.require(receipt).shipped_at is not None:
+            continue
+        try:
+            read = [orders.get_order(shop_id, o.id) or o for o in listed]
+        except (PrintifyApiError, httpx.TransportError) as exc:
+            failed.append(f"#{receipt} ({exc})")
+            continue
+        ship = printify_ship(read)
+        store.update(receipt, partial(_expects, ship=ship))
+    if failed:
+        raise RuntimeError(f"no ship date read for {', '.join(failed)}")
+
+
+def _expects(order: Order, *, ship: PrintifyShip) -> Order:
+    return order.model_copy(update={"printify_ship": ship})
+
+
+def printify_ship(orders: list[PrintifyOrder]) -> PrintifyShip:
+    """The order furthest behind speaks for a receipt whose items print at several providers."""
+    behind = [o for o in orders if o.status != "fulfilled"]
+    if not orders or not behind:
+        return PrintifyShip(status="fulfilled" if orders else None)
+    items = [i for o in behind for i in o.line_items if i.fulfilled_at is None]
+    dates = [printify_time(i.estimated_ship_at) for i in items]
+    known = [d for d in dates if d is not None]
+    return PrintifyShip(
+        status=next((o.status for o in behind if needs_fixing(o.status)), behind[0].status),
+        ships_at=max(known) if known and len(known) == len(dates) else None,
+    )
 
 
 def _identify(store: OrderStore, receipt: int, orders: list[PrintifyOrder]) -> None:

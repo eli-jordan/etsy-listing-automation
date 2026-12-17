@@ -248,6 +248,23 @@ class FollowUpPart(_Frozen):
     before a reply that isn't happy closed the order by itself."""
 
 
+class PrintifyShip(_Frozen):
+    """What Printify last said of an order not yet shipped."""
+
+    status: str | None
+    """Printify's status; ``None`` when it has no order for the receipt."""
+    ships_at: datetime | None = None
+    """When it expects to ship the last item; ``None`` while an item has no estimate."""
+
+
+class ShipByChange(_Frozen):
+    """Etsy's ship-by date moved, which it allows once per order."""
+
+    original: datetime
+    to: datetime
+    at: datetime
+
+
 class ReceiptFields(BaseModel):
     """What every order has, whatever it sold: the order's own fields, which the follow-ups
     read too (``core/follow_ups/model.py`` ``FollowUp``)."""
@@ -261,9 +278,20 @@ class ReceiptFields(BaseModel):
     then, or when the account has none."""
     buyer_user_id: int | None = None
     buyer_name_looked_up: bool = False
+    buyer_name: str | None = None
+    """The buyer's whole name on their Etsy account, once looked up."""
+    recipient_name: str | None = None
+    """The name on the shipping address."""
+    is_gift: bool | None = None
+    """The buyer marked the order as a gift; ``None`` on an order taken in before this was read."""
     items: list[Item] = []
     ship_by: datetime | None = None
     """Etsy's expected ship date: the earliest of the receipt's items."""
+    ship_by_change: ShipByChange | None = None
+    ship_by_dismissed: datetime | None = None
+    """The ship-by date the seller dismissed the late warning for; a later one warns again."""
+    printify_ship: PrintifyShip | None = None
+    """``None`` until the Printify sync has asked about the order."""
     conversation_id: int | None = None
     """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
     Sell on Etsy app."""
@@ -279,6 +307,15 @@ class ReceiptFields(BaseModel):
     replies: list[ReplyTurn] = []
     """The messages being read, in every vocabulary, in the order they came. Changed only
     through :meth:`with_turns_added`, :meth:`with_turns_replaced` and :meth:`with_turn`."""
+
+    @property
+    def due_to_ship(self) -> datetime | None:
+        """The ship-by date that holds now: the one the seller moved it to while Etsy's API
+        still answers with the original."""
+        change = self.ship_by_change
+        if change is None or (self.ship_by is not None and self.ship_by > change.original):
+            return self.ship_by
+        return change.to
 
     def turns(self, vocabulary: ReadingVocabulary) -> list[ReplyTurn]:
         return [turn for turn in self.replies if turn.vocabulary == vocabulary]

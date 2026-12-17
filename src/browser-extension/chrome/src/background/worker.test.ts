@@ -68,6 +68,18 @@ describe("app client", () => {
     await expect(answer).rejects.toThrow("cannot leave approved");
   });
 
+  it("asks for the ship-by note and reports the date Etsy took", async () => {
+    const fetcher = respond(200, { to: 1798498740, note: "Hi" });
+    const app = appClient("http://a", "b1", fetcher);
+
+    await app.shipByNote(1, 1798498740);
+    await app.shipByMoved(1, 1798498740);
+
+    expect(fetcher.mock.calls[0]![0]).toBe("http://a/api/extension/orders/1/ship-by?to=1798498740");
+    expect(fetcher.mock.calls[1]![0]).toBe("http://a/api/extension/orders/1/ship-by");
+    expect(fetcher.mock.calls[1]![1]).toMatchObject({ method: "POST", body: '{"to":1798498740}' });
+  });
+
   it("fetches attachments from the app's address", async () => {
     const fetcher = respond(200, {});
     await appClient("http://localhost:8000", "b1", fetcher).image("/api/orders/1/proof-design/v1");

@@ -189,6 +189,37 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
     return stopped
 
 
+def test_a_shipped_custom_order_keeps_its_ship_by_date_in_the_list(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store, "awaiting_review")
+    store.update_custom(
+        RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5), "shipped_at": NOW}
+    )
+
+    [row] = client.get("/api/orders").json()["orders"]
+
+    assert datetime.fromisoformat(row["ship_by"]) == NOW + timedelta(days=5)
+    assert datetime.fromisoformat(row["shipped_at"]) == NOW
+
+
+def test_the_list_and_page_link_a_custom_order_to_printify_once_it_is_made_there(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store, "awaiting_review")
+    [row] = client.get("/api/orders").json()["orders"]
+    assert row["printify_url"] is None
+    assert client.get(f"/api/orders/{RECEIPT}").json()["printify_url"] is None
+
+    made = {"printify_order_id": "abc", "printify_order_label": "28877318.6"}
+    store.update_custom(RECEIPT, lambda o: o, shared=made)
+    [row] = client.get("/api/orders").json()["orders"]
+    assert row["printify_url"] == (
+        "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6"
+    )
+    assert client.get(f"/api/orders/{RECEIPT}").json()["printify_url"] == row["printify_url"]
+
+
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
     store: OrderStore, client: TestClient
 ) -> None:

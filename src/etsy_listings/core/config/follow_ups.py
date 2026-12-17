@@ -1,5 +1,5 @@
-"""``settings.yaml``'s ``follow_ups:`` section: whether each of the three messages every Etsy
-order gets after it ships is sent, the check-in's delay and the signature (order follow-ups spec,
+"""``settings.yaml``'s ``follow_ups:`` section: whether each of the messages an Etsy order gets
+is sent, the check-in's delay and the signature (order follow-ups spec,
 *Settings*), and which ``common-copy/`` file each one's text comes from
 (``follow_ups.templates``)."""
 
@@ -10,9 +10,10 @@ from typing import Final, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-FollowUpKind = Literal["shipped", "delivered", "review-request"]
-"""In the order a buyer meets them: the parcel is on its way, a check-in once it arrives, and a
-review request after a happy reply."""
+FollowUpKind = Literal["ship-by-extended", "shipped", "delivered", "review-request"]
+"""In the order a buyer meets them: Etsy's note when the ship-by date moves, the parcel is on its
+way, a check-in once it arrives, and a review request after a happy reply. The first is never
+due: it goes out with the new date, in Etsy's own dialog."""
 
 FOLLOW_UP_KINDS: Final[tuple[FollowUpKind, ...]] = get_args(FollowUpKind)
 
@@ -23,6 +24,7 @@ def as_follow_up_kind(kind: str | None) -> FollowUpKind | None:
 
 
 FOLLOW_UP_TITLES: Final[dict[FollowUpKind, str]] = {
+    "ship-by-extended": "Ship-by date extended",
     "shipped": "Shipped",
     "delivered": "Delivered check-in",
     "review-request": "Review request",
@@ -41,6 +43,7 @@ DELIVERY_WAIT: Final = timedelta(days=45)
 FOLLOW_UP_PLACEHOLDERS: Final[dict[str, str]] = {
     "buyer_first_name": "Buyer's first name",
     "product": "Product",
+    "new_ship_by": "New ship-by date",
     "tracking_url": "Tracking link",
     "tracking_number": "Tracking number",
     "carrier": "Carrier",
@@ -80,19 +83,24 @@ class DeliveredMessage(FollowUpMessage):
 class FollowUpsSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
+    ship_by_extended: FollowUpMessage = Field(default_factory=FollowUpMessage)
+    """Off, Etsy's own note goes out with the new date."""
     shipped: FollowUpMessage = Field(default_factory=FollowUpMessage)
     delivered: DeliveredMessage = Field(default_factory=DeliveredMessage)
     review_request: FollowUpMessage = Field(default_factory=FollowUpMessage)
     signature: str | None = None
     """``{signature}``: the name the messages are signed with. Empty, its line is left out."""
 
+    _ship_by_absent = field_validator("ship_by_extended", mode="before")(_absent_is_empty)
     _shipped_absent = field_validator("shipped", mode="before")(_absent_is_empty)
     _delivered_absent = field_validator("delivered", mode="before")(_absent_is_empty)
     _review_absent = field_validator("review_request", mode="before")(_absent_is_empty)
 
     def message(self, kind: FollowUpKind) -> FollowUpMessage:
-        if kind == "shipped":
-            return self.shipped
-        if kind == "delivered":
-            return self.delivered
-        return self.review_request
+        messages: dict[FollowUpKind, FollowUpMessage] = {
+            "ship-by-extended": self.ship_by_extended,
+            "shipped": self.shipped,
+            "delivered": self.delivered,
+            "review-request": self.review_request,
+        }
+        return messages[kind]

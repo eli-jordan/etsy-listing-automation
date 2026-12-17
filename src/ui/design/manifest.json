@@ -135,6 +135,11 @@
       "description": "Three directions for opening a just-deployed listing on Etsy; A (footer Open on Etsy button) won and is built in ApplyFooter."
     },
     {
+      "name": "order-header-directions",
+      "title": "Order header: round 2",
+      "description": "Three takes on B, the header with a section of its own, beside B itself. G won and is built in the app (2026-12-16)."
+    },
+    {
       "name": "order-list-phone-layouts",
       "title": "Order list phone layouts",
       "description": "Three calmer phone Orders rows beside the old six-line row; C (stage cards) won and is built in the app."
@@ -621,6 +626,20 @@
       "brief": "design/scenes/multi-artwork-v2/_brief.md",
       "title": "Multi-artwork listings · v2",
       "description": "Multi-artwork listings v2 - Recent designs panel for base slots, plus five mode-switch options (A switch, B link, C in the picker, D linked pair, E dropdown); D won"
+    },
+    {
+      "name": "order-header-directions",
+      "frames": 12,
+      "brief": "design/scenes/order-header-directions/_brief.md",
+      "description": "Order header directions - B (two sides) and three takes on it, desktop and phone. G, verdict at the end, won and is built in OrderSides.tsx",
+      "note": "**G won and is in the app (`OrderSides.tsx`), with Extend beside the ship-by date.**\n\n**Round 2: B, and three takes on it.** The seller liked B's separate section best, but something was off, and wants no line of days.\n\nWhat looks wrong in B: each name sits at one end and its date at the other, the pill cuts through the dividing line, and \"4 days late\" floats between the two dates instead of belonging to one.\n\n- **E · One strip**: four facts in a row, every label over its value.\n- **F · People and dates**: one card for who, one for when.\n- **G · Verdict at the end**: closest to B. Each side's facts stay together and how late gets its own tinted part.\n\n**Open in** is now a menu on the desktop, as on a listing. Click it to see the menu.\n\nRound 1 is on the archive board."
+    },
+    {
+      "name": "order-header-directions-v1",
+      "frames": 12,
+      "brief": "design/scenes/order-header-directions-v1/_brief.md",
+      "description": "Order header directions v1 - the first four headers; B was liked best, C's line of days rejected. Superseded by the round on B.",
+      "note": "**Round 1. B was liked best, so round 2 works on it.** Four headers for the order page. Only the header changes, and in D the stages too. Etsy's icon marks the buyer and the ship-by date, Printify's the recipient and its estimate, as in the list.\n\n- **A · Like the list**: the same two blocks as the Orders list. One row, so it takes little more room than today.\n- **B · Two sides**: Etsy facing Printify, with how late in the middle. Shows the calendar dates too.\n- **C · Date line**: you see the gap. Takes the most room, and there is nothing to draw once it ships.\n- **D · Buyer to recipient**: no row of its own. Names and dates sit on the stages, so they are spread out.\n\nRows: desktop, phone, then other kinds of order.\n\nOpen question: the order's facts lower down repeat these names and dates. Drop them there?"
     },
     {
       "name": "order-list-phone-layouts",
@@ -5491,6 +5510,270 @@
       "title": "Artwork — back to one design",
       "viewport": "laptop",
       "description": "Pressing Link on an unlinked pair asks which design every shirt should print; nothing changes until one is picked."
+    },
+    {
+      "id": "order-header-directions-v1/desktop/a-like-the-list",
+      "file": "design/scenes/order-header-directions-v1/desktop/a-like-the-list.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "A · Like the list · v1",
+      "viewport": "laptop",
+      "description": "The list's two blocks of names and dates, beside the order number. The smallest change.",
+      "variantGroup": "order-header-directions-v1/desktop",
+      "variant": "a"
+    },
+    {
+      "id": "order-header-directions-v1/desktop/b-two-sides",
+      "file": "design/scenes/order-header-directions-v1/desktop/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "B · Two sides · v1",
+      "viewport": "laptop",
+      "description": "Etsy's side facing Printify's, each with its person and its date, and how late between them.",
+      "variantGroup": "order-header-directions-v1/desktop",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions-v1/desktop/c-date-line",
+      "file": "design/scenes/order-header-directions-v1/desktop/c-date-line.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "C · Date line · v1",
+      "viewport": "laptop",
+      "description": "Both ship dates on one line of days, so the gap is something you see.",
+      "variantGroup": "order-header-directions-v1/desktop",
+      "variant": "c"
+    },
+    {
+      "id": "order-header-directions-v1/desktop/d-buyer-to-recipient",
+      "file": "design/scenes/order-header-directions-v1/desktop/d-buyer-to-recipient.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "D · Buyer to recipient · v1",
+      "viewport": "laptop",
+      "description": "The stages run from the buyer to the recipient, and the ship dates hang off Shipped.",
+      "variantGroup": "order-header-directions-v1/desktop",
+      "variant": "d"
+    },
+    {
+      "id": "order-header-directions-v1/orders/a-like-the-list",
+      "file": "design/scenes/order-header-directions-v1/orders/a-like-the-list.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "A · Like the list · other orders · v1",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions-v1/orders",
+      "variant": "a"
+    },
+    {
+      "id": "order-header-directions-v1/orders/b-two-sides",
+      "file": "design/scenes/order-header-directions-v1/orders/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "B · Two sides · other orders · v1",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions-v1/orders",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions-v1/orders/c-date-line",
+      "file": "design/scenes/order-header-directions-v1/orders/c-date-line.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "C · Date line · other orders · v1",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions-v1/orders",
+      "variant": "c"
+    },
+    {
+      "id": "order-header-directions-v1/orders/d-buyer-to-recipient",
+      "file": "design/scenes/order-header-directions-v1/orders/d-buyer-to-recipient.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "D · Buyer to recipient · other orders · v1",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions-v1/orders",
+      "variant": "d"
+    },
+    {
+      "id": "order-header-directions-v1/phone/a-like-the-list",
+      "file": "design/scenes/order-header-directions-v1/phone/a-like-the-list.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "A · Like the list · phone · v1",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions-v1/phone",
+      "variant": "a"
+    },
+    {
+      "id": "order-header-directions-v1/phone/b-two-sides",
+      "file": "design/scenes/order-header-directions-v1/phone/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "B · Two sides · phone · v1",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions-v1/phone",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions-v1/phone/c-date-line",
+      "file": "design/scenes/order-header-directions-v1/phone/c-date-line.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "C · Date line · phone · v1",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions-v1/phone",
+      "variant": "c"
+    },
+    {
+      "id": "order-header-directions-v1/phone/d-buyer-to-recipient",
+      "file": "design/scenes/order-header-directions-v1/phone/d-buyer-to-recipient.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions-v1",
+      "title": "D · Buyer to recipient · phone · v1",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions-v1/phone",
+      "variant": "d"
+    },
+    {
+      "id": "order-header-directions/desktop/b-two-sides",
+      "file": "design/scenes/order-header-directions/desktop/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "B · Two sides",
+      "viewport": "laptop",
+      "description": "Etsy's side facing Printify's, each with its person and its date, and how late between them.",
+      "variantGroup": "order-header-directions/desktop",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions/desktop/e-one-strip",
+      "file": "design/scenes/order-header-directions/desktop/e-one-strip.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "E · One strip",
+      "viewport": "laptop",
+      "description": "One panel of four facts, every label over its value, so the eye reads straight across.",
+      "variantGroup": "order-header-directions/desktop",
+      "variant": "e"
+    },
+    {
+      "id": "order-header-directions/desktop/f-people-and-dates",
+      "file": "design/scenes/order-header-directions/desktop/f-people-and-dates.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "F · People and dates",
+      "viewport": "laptop",
+      "description": "Two cards: who it is between, and when it ships.",
+      "variantGroup": "order-header-directions/desktop",
+      "variant": "f"
+    },
+    {
+      "id": "order-header-directions/desktop/g-verdict-at-the-end",
+      "file": "design/scenes/order-header-directions/desktop/g-verdict-at-the-end.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "G · Verdict at the end",
+      "viewport": "laptop",
+      "description": "B's two sides with each side's facts kept together, and how late in a tinted part of its own.",
+      "variantGroup": "order-header-directions/desktop",
+      "variant": "g"
+    },
+    {
+      "id": "order-header-directions/orders/b-two-sides",
+      "file": "design/scenes/order-header-directions/orders/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "B · Two sides · other orders",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions/orders",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions/orders/e-one-strip",
+      "file": "design/scenes/order-header-directions/orders/e-one-strip.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "E · One strip · other orders",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions/orders",
+      "variant": "e"
+    },
+    {
+      "id": "order-header-directions/orders/f-people-and-dates",
+      "file": "design/scenes/order-header-directions/orders/f-people-and-dates.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "F · People and dates · other orders",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions/orders",
+      "variant": "f"
+    },
+    {
+      "id": "order-header-directions/orders/g-verdict-at-the-end",
+      "file": "design/scenes/order-header-directions/orders/g-verdict-at-the-end.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "G · Verdict at the end · other orders",
+      "viewport": "laptop",
+      "description": "The header on an early order, one with no Printify date, and one that has shipped.",
+      "variantGroup": "order-header-directions/orders",
+      "variant": "g"
+    },
+    {
+      "id": "order-header-directions/phone/b-two-sides",
+      "file": "design/scenes/order-header-directions/phone/b-two-sides.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "B · Two sides · phone",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions/phone",
+      "variant": "b"
+    },
+    {
+      "id": "order-header-directions/phone/e-one-strip",
+      "file": "design/scenes/order-header-directions/phone/e-one-strip.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "E · One strip · phone",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions/phone",
+      "variant": "e"
+    },
+    {
+      "id": "order-header-directions/phone/f-people-and-dates",
+      "file": "design/scenes/order-header-directions/phone/f-people-and-dates.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "F · People and dates · phone",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions/phone",
+      "variant": "f"
+    },
+    {
+      "id": "order-header-directions/phone/g-verdict-at-the-end",
+      "file": "design/scenes/order-header-directions/phone/g-verdict-at-the-end.tsx",
+      "kind": "tsx",
+      "scene": "order-header-directions",
+      "title": "G · Verdict at the end · phone",
+      "viewport": "mobile",
+      "description": "The same header on a phone, under the order's picture.",
+      "variantGroup": "order-header-directions/phone",
+      "variant": "g"
     },
     {
       "id": "order-list-phone-layouts/a-tidy-stack",

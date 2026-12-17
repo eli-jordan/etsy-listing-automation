@@ -1,7 +1,7 @@
 import { useMenuDismiss } from "../hooks/useMenuDismiss";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { useCallback, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Menu, MenuLink } from "./ui/Menu";
 import { etsyListingUrl, printifyProductUrl } from "./openOn";
 
@@ -15,6 +15,40 @@ interface Props {
 }
 
 export function OpenInMenu({ etsyListingId, printifyProductId, variant = "row" }: Props) {
+  const action = variant === "action";
+  return (
+    <OpenIn variant={variant}>
+      {(close) => (
+        <>
+          {etsyListingId !== null && etsyListingId !== undefined && (
+            <MenuLink href={etsyListingUrl(etsyListingId)} onClick={close}>
+              <span className={`${BADGE} bg-[#f1641e]`}>E</span>
+              {action ? "Etsy" : "Open in Etsy"}
+            </MenuLink>
+          )}
+          {printifyProductId !== null && printifyProductId !== undefined && (
+            <MenuLink href={printifyProductUrl(printifyProductId)} onClick={close}>
+              <span className={`${BADGE} bg-[#1a1a1a]`}>P</span>
+              {action ? "Printify" : "Open in Printify"}
+            </MenuLink>
+          )}
+        </>
+      )}
+    </OpenIn>
+  );
+}
+
+/** The **Open in** button (or a row's ▾) and its menu. `children` gets the menu's close; `side`
+ * is the button's edge that the menu lines up with. */
+export function OpenIn({
+  variant = "action",
+  side = "left",
+  children,
+}: {
+  variant?: "row" | "action";
+  side?: "left" | "right";
+  children: (close: () => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const action = variant === "action";
@@ -50,19 +84,10 @@ export function OpenInMenu({ etsyListingId, printifyProductId, variant = "row" }
         </button>
       )}
       {open && (
-        <Menu className="absolute top-[calc(100%+6px)] left-0 z-[25]">
-          {etsyListingId !== null && etsyListingId !== undefined && (
-            <MenuLink href={etsyListingUrl(etsyListingId)}>
-              <span className={`${BADGE} bg-[#f1641e]`}>E</span>
-              {action ? "Etsy" : "Open in Etsy"}
-            </MenuLink>
-          )}
-          {printifyProductId !== null && printifyProductId !== undefined && (
-            <MenuLink href={printifyProductUrl(printifyProductId)}>
-              <span className={`${BADGE} bg-[#1a1a1a]`}>P</span>
-              {action ? "Printify" : "Open in Printify"}
-            </MenuLink>
-          )}
+        <Menu
+          className={`absolute top-[calc(100%+6px)] z-[25] ${side === "left" ? "left-0" : "right-0"}`}
+        >
+          {children(close)}
         </Menu>
       )}
     </div>

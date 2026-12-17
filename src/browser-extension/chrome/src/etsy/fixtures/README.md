@@ -20,6 +20,13 @@ on the left, Send on the right, with Etsy's file input inside the image button's
 | `conversation.html` | `/messages/<id>` | A buyer's thread with an image attachment, the sidebar's `#<receipt>` link and an empty reply box |
 | `sent-proof.html` | `/messages/<id>` | The same thread after the seller sent a proof: two images and the proof text |
 | `conversation-new-photo.html` | `/messages/<id>` | A photo request, then the buyer's reply that is only a photo, linked to its full-size file |
+| `order-ship-by.html` | `/your/orders/sold/new?order_id=<id>` | Two order rows and the order's drawer, each with an *Order actions* menu, and the *Update ship by date* dialog in a template the test opens |
+
+The ship-by page follows a structure-only look at the real one on 2026-12-16: the menu buttons'
+labels, the dialog's fields, its date values and its buttons. The rows' markup around the order
+number is a guess. The drawer sits in `#wt-portals`, which Etsy marks `aria-hidden` while the
+drawer shows: the dialog was seen there, the drawer is assumed to be. Nobody has yet pressed the real dialog's confirm button with the extension
+watching.
 
 How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the
 buyer's bubble, and the link to a full-size file, are guesses until the launch checklist's

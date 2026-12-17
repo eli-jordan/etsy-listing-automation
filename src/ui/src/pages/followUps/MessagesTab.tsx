@@ -22,26 +22,36 @@ import { LoadingLine } from "../../components/ui/EmptyState";
 type Changes = Record<string, unknown>;
 
 type Settings = WorkspaceSettings["follow_ups"];
-type Key = "shipped" | "delivered" | "review_request";
+type Key = "ship_by_extended" | "shipped" | "delivered" | "review_request";
 
 const KEY: Record<FollowUpKind, Key> = {
+  "ship-by-extended": "ship_by_extended",
   shipped: "shipped",
   delivered: "delivered",
   "review-request": "review_request",
 };
 
 const WHEN: Record<FollowUpKind, string> = {
+  "ship-by-extended": "You move an order's ship-by date",
   shipped: "Etsy marks the order shipped",
   delivered: "Printify reports the parcel delivered",
   "review-request": "The buyer's reply to the check-in reads happy",
 };
 
 const DETAIL: Record<FollowUpKind, string> = {
+  "ship-by-extended":
+    "Etsy sends it with the new date: Studio assist fills it into Etsy's Update ship by date dialog.",
   shipped: "Offered with its tracking as soon as Etsy marks the order shipped.",
   delivered: "Offered once Printify reports the parcel delivered.",
   "review-request":
     "Offered when the buyer answers the check-in happily and hasn't left a review. Nobody unhappy is ever asked.",
 };
+
+function sendLabel(kind: FollowUpKind, send: boolean): string {
+  if (kind === "ship-by-extended")
+    return send ? "Sent when you move a date" : "Off: Etsy's own note goes out";
+  return send ? "Offered on every order" : "Off: never offered";
+}
 
 type Template = FollowUpTemplate;
 
@@ -52,7 +62,7 @@ function chosen(files: MessageFiles, settings: Settings, template: Template) {
   return { ref, file: files.files[ref], text: files.textOf(ref, template.default_text) };
 }
 
-/** The three messages: each on or off, when it goes, and its text beside a preview. Every
+/** The messages: each on or off, when it goes, and its text beside a preview. Every
  * field saves on its own: the switches, the delay and the signature through `settings.yaml`'s
  * `follow_ups` section, each message's text to its file in `common-copy/follow_up_messages/`. */
 export function MessagesTab() {
@@ -218,7 +228,7 @@ function FollowUpPane({
                 onSave({ send: event.target.checked });
               }}
             />
-            <span>{send ? "Offered on every order" : "Off: never offered"}</span>
+            <span>{sendLabel(kind, send)}</span>
           </label>
           {kind === "delivered" && <CheckInDelay settings={settings} onSave={onSave} />}
         </div>

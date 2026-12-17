@@ -25,6 +25,7 @@ from etsy_listings.core.application.orders.receipt_fields import (
     record_receipt,
 )
 from etsy_listings.core.clients.etsy.receipts import (
+    AccountName,
     EtsyReceiptClient,
     Receipt,
     Transaction,
@@ -50,6 +51,7 @@ from etsy_listings.core.orders.model import (
     Variant,
     new_event,
 )
+from etsy_listings.core.orders.ship_by import waits_to_ship
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
@@ -197,9 +199,44 @@ def _take_in_receipts(
             # Without Etsy's change time, hold the watermark where this run read from.
             failed.append(receipt.updated_timestamp or since + _OVERLAP)
     watermark.advance(started, failed)
+    _read_again(intake, etsy, shop_id, done, listings)
     _name_buyers(intake.store, etsy)
     result = IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
     return result, intake.errors
+
+
+REREAD_BEFORE: Final = timedelta(hours=48)
+
+
+def _read_again(
+    intake: _Intake,
+    etsy: EtsyReceiptClient,
+    shop_id: int,
+    done: dict[Outcome, list[int]],
+    listings: _Listings | None,
+) -> None:
+    """The orders whose receipt must be read though Etsy didn't list it as changed: one near its
+    ship-by date, which the seller may have moved on Etsy, and one taken in before the app read
+    gifts. A refusal stops the pass; the next sync tries again."""
+    seen = {receipt for receipts in done.values() for receipt in receipts}
+    wanted = [o for o in intake.store.all() if o.receipt not in seen and _stale(o, intake.at)]
+    if not wanted:
+        return
+    listings = listings or _Listings.read(intake.store.workspace)
+    for order in wanted:
+        try:
+            receipt = etsy.get_receipt(shop_id, order.receipt)
+        except (EtsyApiError, EtsyAuthError):
+            logger.warning("Etsy refused receipt %s; its dates are as last read", order.receipt)
+            return
+        intake.handle(receipt, listings)
+
+
+def _stale(order: Order, now: datetime) -> bool:
+    if order.is_gift is None and now - order.ordered_at <= FIRST_LOOKBACK:
+        return True
+    near = order.ship_by is not None and order.ship_by - now <= REREAD_BEFORE
+    return near and waits_to_ship(order)
 
 
 def _name_buyers(store: OrderStore, etsy: EtsyReceiptClient) -> None:
@@ -211,15 +248,19 @@ def _name_buyers(store: OrderStore, etsy: EtsyReceiptClient) -> None:
         if order.buyer_name_looked_up or order.buyer_user_id is None:
             continue
         try:
-            name = etsy.buyer_first_name(order.buyer_user_id)
+            name = etsy.buyer_name(order.buyer_user_id)
         except (EtsyApiError, EtsyAuthError):
             logger.warning("Etsy refused the buyer's name; messages keep the ship-to name")
             return
         store.update(order.receipt, partial(_named, name=name))
 
 
-def _named(order: Order, *, name: str | None) -> Order:
-    update = {"buyer_name_looked_up": True, "buyer_first_name": name or order.buyer_first_name}
+def _named(order: Order, *, name: AccountName) -> Order:
+    update = {
+        "buyer_name_looked_up": True,
+        "buyer_name": name.full,
+        "buyer_first_name": name.first or order.buyer_first_name,
+    }
     return order.model_copy(update=update)
 
 

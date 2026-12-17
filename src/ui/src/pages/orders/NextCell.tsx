@@ -5,9 +5,12 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
+import { EXTEND } from "./extension";
+import { nextLine } from "./orderText";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff } from "./etsyHandOff";
 import { useReceiptAction } from "./useOrderPage";
@@ -56,7 +59,7 @@ function Mini({
 }) {
   return (
     <span className="grid min-w-0 gap-[4px]">
-      <span className="font-semibold text-text">{title}</span>
+      {title && <span className="font-semibold text-text">{title}</span>}
       {body && (
         <span
           className={
@@ -117,6 +120,20 @@ function DueMini({ row, kind, step }: { row: OrderRow; kind: FollowUpKind; step:
       >
         Mark as sent
       </button>
+    </Mini>
+  );
+}
+
+function ShipByMini({ row }: { row: OrderRow }) {
+  return (
+    <Mini title={row.next} body={null}>
+      <Link
+        className="btn btn-primary btn-sm"
+        to={`/orders/${row.receipt}?${EXTEND}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        Extend ship-by date
+      </Link>
     </Mini>
   );
 }
@@ -221,11 +238,13 @@ export function NextCell({ row }: { row: OrderRow }) {
       ) : (
         <Mini title={row.next} body={null} />
       );
+    case "ship_by":
+      return <ShipByMini row={row} />;
     case "reply":
       return <ReplyMini row={row} />;
     case "review_request":
       return <PrepareReviewMini row={row} />;
     default:
-      return <Mini title={row.next} body={null} />;
+      return <Mini title={nextLine(row)} body={null} />;
   }
 }

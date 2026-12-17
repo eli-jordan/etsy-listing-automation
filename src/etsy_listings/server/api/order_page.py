@@ -37,9 +37,10 @@ from etsy_listings.core.orders import (
     OrderStore,
     Parcel,
     ReceiptFields,
+    ship_by,
     transitions,
 )
-from etsy_listings.core.orders.presentation import Presentation, Tone
+from etsy_listings.core.orders.presentation import Presentation, Tone, printify_order_url
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunJob,
@@ -129,6 +130,7 @@ class OrderView(CustomPart):
     @classmethod
     def of(cls, custom: CustomPart, order: ReceiptFields) -> OrderView:
         shared = order.model_dump(include=set(cls.model_fields) - set(CustomPart.model_fields))
+        shared["ship_by"] = order.due_to_ship
         return cls.model_validate({**custom.model_dump(), **shared})
 
 
@@ -150,6 +152,71 @@ class CustomPage(BaseModel):
     thread: AgentThread | None
     """The order's one T3 thread, which **Open agent session** links to once it exists."""
     editor: DesignEditorFacts
+
+
+class OrderPeople(BaseModel):
+    """Who bought an order and who it ships to, often the same person."""
+
+    buyer: str | None
+    """The name on the buyer's Etsy account; ``None`` when Etsy hasn't given it."""
+    recipient: str | None
+    """The name on the shipping address; ``None`` on an order taken in before it was read, and
+    once retention cleared it."""
+
+    @classmethod
+    def of(cls, f: ReceiptFields) -> OrderPeople:
+        # Until it is looked up, the first name is the address's: on a gift, not the buyer's.
+        known = f.buyer_name_looked_up or not f.is_gift
+        return cls(
+            buyer=f.buyer_name or (f.buyer_first_name if known else None),
+            recipient=f.recipient_name,
+        )
+
+
+def printify_page(f: ReceiptFields, *, custom: bool) -> str | None:
+    """The order on Printify's website; ``None`` for a custom order not made there yet.
+    Printify takes a regular order from Etsy itself, so one it hasn't numbered opens its order
+    list."""
+    if custom and f.printify_order_id is None:
+        return None
+    return printify_order_url(f.printify_order_label)
+
+
+class OrderShipBy(BaseModel):
+    """An unshipped order's dates: Etsy's, Printify's, and the ones Etsy would still take."""
+
+    due: datetime
+    """The ship-by date that holds now, the moved one when it was moved."""
+    moved_from: datetime | None
+    """Etsy's first date, once the seller moved it."""
+    printify_ships_at: datetime | None
+    """When Printify expects to ship it."""
+    risk: str | None
+    """Why it may ship late, once the date is near."""
+    why: str | None
+    """The risk in words, unless the two dates already say it."""
+    can_extend: bool
+    """Etsy takes one change, before the original date passes."""
+    dates: list[datetime]
+    """The later dates to offer, each after Printify's estimate; empty when Etsy's limit comes
+    before the estimate."""
+    suggested: datetime | None
+
+    @classmethod
+    def of(cls, shown: ReceiptShown, now: datetime) -> OrderShipBy | None:
+        f = shown.receipt.follow_up
+        if f.due_to_ship is None or not ship_by.waits_to_ship(f):
+            return None
+        return cls(
+            due=f.due_to_ship,
+            moved_from=f.ship_by_change.original if f.ship_by_change else None,
+            printify_ships_at=f.printify_ship.ships_at if f.printify_ship else None,
+            risk=shown.ship_by_risk,
+            why=shown.ship_by_why,
+            can_extend=ship_by.can_extend(f, now),
+            dates=ship_by.extension_dates(f, now),
+            suggested=ship_by.suggested_date(f, now),
+        )
 
 
 class FollowUpParcel(BaseModel):
@@ -264,10 +331,16 @@ class OrderPage(BaseModel):
     custom: CustomPage | None
     """``None`` for a regular order."""
     follow_up: FollowUpRow
+    printify_url: str | None
+    """The order on Printify's website; ``None`` for a custom order not made there yet."""
+    people: OrderPeople
+    ship_by: OrderShipBy | None
+    """``None`` once the order shipped or was cancelled, or when Etsy gives no date."""
 
 
 def order_page(workspace: Workspace, receipt: int) -> OrderPage:
-    shown = receipt_shown(workspace, receipt, now=datetime.now(UTC))
+    now = datetime.now(UTC)
+    shown = receipt_shown(workspace, receipt, now=now)
     if shown is None:
         raise OrderNotFoundError(receipt, custom=False)
     store = OrderStore(workspace)
@@ -281,6 +354,9 @@ def order_page(workspace: Workspace, receipt: int) -> OrderPage:
         ended=transitions.finished(store.require(receipt)),
         custom=_custom(workspace, shown),
         follow_up=_follow_up(workspace, shown),
+        printify_url=printify_page(found.follow_up, custom=found.order is not None),
+        people=OrderPeople.of(found.follow_up),
+        ship_by=OrderShipBy.of(shown, now),
     )
 
 
@@ -337,7 +413,7 @@ def _follow_up(workspace: Workspace, receipt: ReceiptShown) -> FollowUpRow:
             for i in f.items
         ],
         ordered_at=f.ordered_at,
-        ship_by=f.ship_by,
+        ship_by=f.due_to_ship,
         shipped_at=f.shipped_at,
         delivered_at=f.delivered_at,
         parcels=f.parcels,

@@ -3,7 +3,7 @@
 Studio assist puts custom orders' proofs into Etsy Messages and brings buyers' replies back
 to the app. It runs in the seller's Chrome and talks only to the app on this computer
 ([ADR-0066](../adr/0066-ship-a-chrome-extension-as-a-local-client.md)). It never presses
-Etsy's Send.
+Etsy's Send, or the button that moves a ship-by date.
 
 ## Install once
 
@@ -41,6 +41,10 @@ click on `chrome://extensions`.
   check** opens Etsy's **All Messages** in a background tab and checks read and unread conversations.
   It loads earlier messages through the latest order date Etsy shows and restores the
   unread marks it found.
+- **On an order's page**, when you press **Extend on Etsy** in the app, it opens Etsy's *Update
+  ship by date* dialog and fills in the date and your message. Check both and press Etsy's
+  **Update and message buyer**. Etsy takes one change per order. The app records the new date
+  once the dialog closes.
 - **The popup** shows the app connection, the last hourly check and what it did,
   **Check now**, **Open app**, and the **App URL** setting (default
   `http://localhost:8000`). If **Check now** reports that older messages were still loading,
@@ -61,4 +65,5 @@ back at `http://localhost:8000` afterwards.
 | "Not connected" in the panel | Start the app, or fix the App URL in the popup |
 | "Extension out of date, reloading" on the Orders page | Wait a few seconds; it reloads itself |
 | Chrome's warning about developer-mode extensions | Dismiss it; the extension stays loaded |
+| "Etsy's Update ship by date dialog wasn't found" | Move the date yourself from the order's menu on Etsy, then press **I changed it on Etsy** in the app |
 | The app's alert that a capture found no messages | Etsy changed its page; the selectors in `src/browser-extension/chrome/src/etsy/selectors.ts` need updating |

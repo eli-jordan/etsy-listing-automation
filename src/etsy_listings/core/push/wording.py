@@ -21,9 +21,11 @@ WEEK: Final = 7
 """The roll-up names the weekday an order joined within a week, else its date."""
 
 # Title, body and the summary's noun. ``{name}`` is the first name or "A buyer", ``{whose}``
-# its possessive; ``{item}`` the shortened listing title. Kept consistent with the Orders list's
-# labels (``core/orders/presentation.py`` ``_LABEL``, ``core/follow_ups/progress.py``).
+# its possessive; ``{item}`` the shortened listing title, ``{detail}`` the need's own.
+# Kept consistent with the Orders list's labels (``core/orders/presentation.py`` ``_LABEL``,
+# ``core/follow_ups/progress.py``).
 _WORDS: Final[dict[Reason, tuple[str, str, str]]] = {
+    "ship_by_risk": ("{whose} order may ship late", "{detail}", "late order"),
     "question": ("{name} has a question", "About the {item}", "question"),
     "needs_photo": ("{whose} order needs a photo", "{item}", "photo"),
     "awaiting_review": ("{whose} designs are ready to review", "{item}", "designs"),
@@ -113,6 +115,7 @@ def _fill(template: str, need: Need) -> str:
         whose=_whose(need),
         object=need.first_name or "a buyer",
         item=need.item,
+        detail=need.detail,
     )
 
 

@@ -22,11 +22,13 @@ from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
-from etsy_listings.core.orders import CustomPart, Status
+from etsy_listings.core.orders import CustomPart, ReceiptFields, Status
 from etsy_listings.core.orders.presentation import Group, Tone
+from etsy_listings.core.orders.ship_by import ship_by_shown, waits_to_ship
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.order_page import OrderPeople, printify_page
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import from_object
 
@@ -63,9 +65,19 @@ class OrderRow(BaseModel):
     """The custom listing, or the regular order's item ("and N more" for the rest)."""
     ordered_at: datetime
     buyer_first_name: str | None
+    people: OrderPeople
     variant: str | None
     """Colour and size: "Ivory · L"."""
     ship_by: datetime | None
+    """The date Etsy gave to ship by; None when it isn't known for an order that shipped, and
+    for one cancelled before it did."""
+    shipped_at: datetime | None
+    ship_by_risk: str | None
+    """Why the order may miss its ship-by date, once that is near."""
+    printify_ships_at: datetime | None
+    """When Printify expects to ship an order still waiting to."""
+    printify_url: str | None
+    """The order on Printify's website; None for a custom order not made there yet."""
     answers: dict[str, str] = {}
     """A custom order's answers, for search by pet or name."""
     status: Status | None
@@ -76,7 +88,8 @@ class OrderRow(BaseModel):
     waiting: bool
     """Nothing for the seller to do until someone else acts: the progress chain's look."""
     next: str
-    """What's next in a line: the Next card's title, or where the follow-ups stand."""
+    """What's next in a line: the Next card's title, or where the follow-ups stand; empty when
+    the status and dates say it all."""
     next_step: NextStep
     """The order page's Next step, which the row's Next column condenses."""
     photo: str | None
@@ -169,8 +182,12 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) ->
         listing=order.listing,
         ordered_at=shared.ordered_at,
         buyer_first_name=shared.buyer_first_name,
+        people=OrderPeople.of(shared),
+        printify_ships_at=_expected(shared),
+        printify_url=printify_page(shared, custom=True),
         variant=f"{order.variant.colour} · {order.variant.size}",
-        ship_by=shared.ship_by,
+        ship_by=ship_by_shown(shared),
+        shipped_at=shared.shipped_at,
         answers=order.answers,
         status=order.status,
         photo=_row_photo(workspace, order),
@@ -190,14 +207,22 @@ def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
         listing=product_name(f) or f"Order #{f.receipt}",
         ordered_at=f.ordered_at,
         buyer_first_name=f.buyer_first_name,
+        people=OrderPeople.of(f),
+        printify_ships_at=_expected(f),
+        printify_url=printify_page(f, custom=False),
         variant=first.variant if first else None,
-        ship_by=f.ship_by if f.shipped_at is None and f.cancelled_at is None else None,
+        ship_by=ship_by_shown(f),
+        shipped_at=f.shipped_at,
         status=None,
         photo=None,
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
     )
+
+
+def _expected(f: ReceiptFields) -> datetime | None:
+    return f.printify_ship.ships_at if f.printify_ship and waits_to_ship(f) else None
 
 
 def _followed(shown: ReceiptShown) -> OrderFollowUp | None:

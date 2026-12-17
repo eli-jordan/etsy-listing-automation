@@ -74,7 +74,28 @@ describe.each([
       "href",
       "https://www.etsy.com/messages/1489203317",
     );
-    expect(within(links).getByRole("link", { name: "Open order on Printify" })).toBeInTheDocument();
+    expect(within(links).getByRole("link", { name: "Open order on Printify" })).toHaveAttribute(
+      "href",
+      "https://printify.com/app/store/123/orders/1?searchKey=123.4",
+    );
+  });
+
+  it("opens the order in Printify's app from ⋯ on an iPhone", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    renderOrderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("link", { name: "Open order on Printify" })).toHaveAttribute(
+      "href",
+      "shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=4271093384",
+    );
+  });
+
+  it("says in ⋯ when Printify has no order yet", async () => {
+    renderOrderPage(orderPage({}, { printify_url: null }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    expect(screen.getByRole("button", { name: "Not in Printify yet" })).toBeDisabled();
   });
 });
 

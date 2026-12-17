@@ -125,12 +125,19 @@ def _files(folder: Path) -> set[str]:
 def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
     workspace: Workspace, store: OrderStore, clear: Clear
 ) -> None:
+    store.update(
+        RECEIPT,
+        lambda o: o.model_copy(update={"buyer_name": "Sam Buyer", "recipient_name": "Dana Price"}),
+    )
+
     clear(DUE)
 
     folder = workspace.root / ".state" / "orders" / str(RECEIPT)
     assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
     order = store.require_custom(RECEIPT)
     assert (order.status, order.buyer_data_deleted_at) == ("closed", DUE)
+    receipt = store.require(RECEIPT)
+    assert (receipt.buyer_name, receipt.recipient_name) == (None, None)
     [note] = [e for e in store.events(RECEIPT) if e.at == DUE]
     assert note.kind == "app"
     assert "print file is kept" in str(note.payload["note"])

@@ -31,6 +31,7 @@ from etsy_listings.core.orders.timeline import (
 from etsy_listings.core.workspace.workspace import Workspace
 
 TAGS: Final = {
+    "ship-by-extended": "New ship-by date",
     "shipped": "Shipped note",
     "delivered": "Check-in",
     "review-request": "Review request",

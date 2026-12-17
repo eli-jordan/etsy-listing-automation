@@ -6655,6 +6655,33 @@
         "title": "ExtensionOrder",
         "type": "object"
       },
+      "ExtensionShipBy": {
+        "description": "What Etsy's *Update ship by date* dialog is filled with.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``None`` leaves Etsy's own note: the message is off in the app.",
+            "title": "Note"
+          },
+          "to": {
+            "title": "To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to",
+          "note"
+        ],
+        "title": "ExtensionShipBy",
+        "type": "object"
+      },
       "ExtensionVersion": {
         "properties": {
           "version": {
@@ -6834,6 +6861,7 @@
         "properties": {
           "kind": {
             "enum": [
+              "ship-by-extended",
               "shipped",
               "delivered",
               "review-request"
@@ -7110,6 +7138,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -7355,6 +7384,7 @@
           },
           "kind": {
             "enum": [
+              "ship-by-extended",
               "shipped",
               "delivered",
               "review-request"
@@ -7424,6 +7454,7 @@
           },
           "kind": {
             "enum": [
+              "ship-by-extended",
               "shipped",
               "delivered",
               "review-request"
@@ -7453,6 +7484,10 @@
           },
           "review_request": {
             "$ref": "#/components/schemas/FollowUpMessage"
+          },
+          "ship_by_extended": {
+            "$ref": "#/components/schemas/FollowUpMessage",
+            "description": "Off, Etsy's own note goes out with the new date."
           },
           "shipped": {
             "$ref": "#/components/schemas/FollowUpMessage"
@@ -10040,6 +10075,7 @@
               "anyOf": [
                 {
                   "enum": [
+                    "ship-by-extended",
                     "shipped",
                     "delivered",
                     "review-request"
@@ -10123,6 +10159,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -10545,6 +10582,7 @@
               },
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -10736,6 +10774,7 @@
           },
           "kind": {
             "enum": [
+              "ship_by",
               "printify_approval",
               "custom",
               "due_message",
@@ -10943,6 +10982,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -11174,6 +11214,9 @@
           "next_step": {
             "$ref": "#/components/schemas/NextStep"
           },
+          "people": {
+            "$ref": "#/components/schemas/OrderPeople"
+          },
           "phase": {
             "enum": [
               "custom",
@@ -11182,9 +11225,30 @@
             "title": "Phase",
             "type": "string"
           },
+          "printify_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Url"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"
+          },
+          "ship_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderShipBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "stages": {
             "items": {
@@ -11232,9 +11296,45 @@
           "entries",
           "asking",
           "custom",
-          "follow_up"
+          "follow_up",
+          "printify_url",
+          "people",
+          "ship_by"
         ],
         "title": "OrderPage",
+        "type": "object"
+      },
+      "OrderPeople": {
+        "description": "Who bought an order and who it ships to, often the same person.",
+        "properties": {
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          }
+        },
+        "required": [
+          "buyer",
+          "recipient"
+        ],
+        "title": "OrderPeople",
         "type": "object"
       },
       "OrderQuestion": {
@@ -11353,6 +11453,9 @@
             "title": "Ordered At",
             "type": "string"
           },
+          "people": {
+            "$ref": "#/components/schemas/OrderPeople"
+          },
           "phase": {
             "enum": [
               "custom",
@@ -11372,6 +11475,29 @@
             ],
             "title": "Photo"
           },
+          "printify_ships_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Ships At"
+          },
+          "printify_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Url"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"
@@ -11387,6 +11513,29 @@
               }
             ],
             "title": "Ship By"
+          },
+          "ship_by_risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By Risk"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
           },
           "stages": {
             "items": {
@@ -11464,8 +11613,13 @@
           "listing",
           "ordered_at",
           "buyer_first_name",
+          "people",
           "variant",
           "ship_by",
+          "shipped_at",
+          "ship_by_risk",
+          "printify_ships_at",
+          "printify_url",
           "status",
           "label",
           "tone",
@@ -11633,6 +11787,98 @@
           "queued_at"
         ],
         "title": "OrderRun",
+        "type": "object"
+      },
+      "OrderShipBy": {
+        "description": "An unshipped order's dates: Etsy's, Printify's, and the ones Etsy would still take.",
+        "properties": {
+          "can_extend": {
+            "title": "Can Extend",
+            "type": "boolean"
+          },
+          "dates": {
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Dates",
+            "type": "array"
+          },
+          "due": {
+            "format": "date-time",
+            "title": "Due",
+            "type": "string"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved From"
+          },
+          "printify_ships_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Ships At"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk"
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "due",
+          "moved_from",
+          "printify_ships_at",
+          "risk",
+          "why",
+          "can_extend",
+          "dates",
+          "suggested"
+        ],
+        "title": "OrderShipBy",
         "type": "object"
       },
       "OrderState": {
@@ -11919,6 +12165,7 @@
               },
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -15874,6 +16121,7 @@
               },
               {
                 "enum": [
+                  "ship-by-extended",
                   "shipped",
                   "delivered",
                   "review-request"
@@ -16127,6 +16375,34 @@
           }
         },
         "title": "ShadeConfig",
+        "type": "object"
+      },
+      "ShipByMove": {
+        "properties": {
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "ShipByMove",
+        "type": "object"
+      },
+      "ShipByMoved": {
+        "properties": {
+          "to": {
+            "description": "The new ship-by date in epoch seconds, as the dialog's options carry it.",
+            "title": "To",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "title": "ShipByMoved",
         "type": "object"
       },
       "ShopChanges": {
@@ -21630,6 +21906,7 @@
                 },
                 {
                   "enum": [
+                    "ship-by-extended",
                     "shipped",
                     "delivered",
                     "review-request"
@@ -21703,6 +21980,181 @@
           }
         },
         "summary": "Extension Order",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/orders/{receipt}/ship-by": {
+      "get": {
+        "description": "The note to the buyer Etsy's *Update ship by date* dialog is filled with. ``to`` is the\nnew date as Etsy writes its dates, in epoch seconds.",
+        "operationId": "extension_ship_by_api_extension_orders__receipt__ship_by_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "title": "To",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionShipBy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order or follow-up with that receipt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extension Ship By",
+        "tags": [
+          "extension"
+        ]
+      },
+      "post": {
+        "description": "The seller pressed the dialog's button, so Etsy has the new date and sent the note.",
+        "operationId": "extension_ship_by_moved_api_extension_orders__receipt__ship_by_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipByMoved"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipByMoved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order or follow-up with that receipt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Etsy wouldn't take that date"
+          }
+        },
+        "summary": "Extension Ship By Moved",
         "tags": [
           "extension"
         ]
@@ -27031,6 +27483,122 @@
           }
         },
         "summary": "Watch Send",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/ship-by": {
+      "post": {
+        "description": "**I changed it on Etsy**: the seller moved the ship-by date without the extension.",
+        "operationId": "record_ship_by_api_orders__receipt__ship_by_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipByMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Etsy wouldn't take that date"
+          }
+        },
+        "summary": "Record Ship By",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/ship-by/dismiss": {
+      "post": {
+        "description": "No more late warnings about the order's present ship-by date.",
+        "operationId": "dismiss_ship_by_api_orders__receipt__ship_by_dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Ship By",
         "tags": [
           "orders"
         ]

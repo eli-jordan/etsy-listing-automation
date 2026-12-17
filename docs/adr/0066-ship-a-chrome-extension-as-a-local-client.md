@@ -16,6 +16,11 @@ token, matching the rest of the app, which serves the seller's own network
 without auth. A pairing token was considered and left out: it would protect
 only these endpoints while every other endpoint stays open.
 
+**It fills, the seller confirms.** Ship-by dates have no API either, so since 2026-12-16 the
+extension also opens Etsy's *Update ship by date* dialog and fills in the date and the note. As
+with Send, it never presses the button that commits: the change messages the buyer and Etsy
+allows it once per order.
+
 **Why not the Chrome Web Store.** Store updates go through review, and a
 self-hosted update URL needs enterprise policy on a PC that isn't joined to a
 domain. Shipping the extension with the app keeps it on the app's version.

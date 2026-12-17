@@ -54,7 +54,7 @@ There are four kinds, and each can be switched off in Admin.
 
 | Kind | Pushes when | Opens |
 |---|---|---|
-| **Orders that need you** | An order joins Needs you for any reason other than a follow-up message: a custom order's decision (question, photo to check, proof to send, extra revision, blocked, on hold in Printify, awaiting the seller), a regular order awaiting Printify approval, or a buyer reply the app couldn't read | That order |
+| **Orders that need you** | An order joins Needs you for any reason other than a follow-up message: a custom order's decision (question, photo to check, proof to send, extra revision, blocked, on hold in Printify, awaiting the seller), a regular order awaiting Printify approval, a ship-by date at risk, or a buyer reply the app couldn't read | That order |
 | **Follow-ups due** | A shipped note, delivered check-in or review request becomes due | That order |
 | **Shop alerts** | One of four problems starts (below) | What fixes it |
 | **Morning roll-up** | Once a day at the roll-up time, if anything is waiting | Orders, on Needs you |
@@ -62,7 +62,8 @@ There are four kinds, and each can be switched off in Admin.
 Nothing else pushes: no new sale, no proof approval, no review, no shipped or delivered news.
 
 **Re-entry pushes again.** An order that leaves Needs you and later joins it again pushes again.
-An order that stays in Needs you does not push again; the roll-up reminds.
+An order that stays in Needs you does not push again; the roll-up reminds. A ship-by date at risk
+is the exception: it pushes even when the order already needed the seller for something else.
 
 **Several at once make one push.** When more than one order joins Needs you in the same check
 (an hourly sync often brings several), they arrive as one summary push: "3 orders need you",
@@ -77,6 +78,7 @@ holding the phone.
 | Buyer asked a question | Sarah has a question | About the Western Pet Portrait Tee |
 | Photo needed | Mei's order needs a photo | Western Pet Portrait Tee |
 | Proof ready to send | Priya's proof is ready to send | Metal Pet Portrait Tee |
+| Ship-by date at risk | Sarah's order may ship late | Printify expects to ship it on 26 Dec |
 | Follow-up due | Tom's shipped note is ready | Hiking Club Tee |
 | Several | 3 orders need you | Tom's shipped note, Priya's proof and Mei's photo |
 

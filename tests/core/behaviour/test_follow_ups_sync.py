@@ -12,6 +12,7 @@ import pytest
 from etsy_listings.core.application.follow_ups.sync import (
     SyncSources,
     SyncState,
+    printify_ship,
     sync_follow_ups,
     sync_state,
 )
@@ -24,11 +25,17 @@ from etsy_listings.core.clients.etsy.receipts import (
     TransactionVariation,
 )
 from etsy_listings.core.clients.etsy.reviews import ShopReview
+from etsy_listings.core.clients.printify import PrintifyApiError
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
-from etsy_listings.core.clients.printify.orders import Order, OrderMetadata, Shipment
+from etsy_listings.core.clients.printify.orders import (
+    Order,
+    OrderLineItem,
+    OrderMetadata,
+    Shipment,
+)
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
 from etsy_listings.core.follow_ups import SentOrSkipped
-from etsy_listings.core.orders.model import CustomPart, Variant
+from etsy_listings.core.orders.model import CustomPart, PrintifyShip, Variant
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -489,3 +496,150 @@ def test_without_an_etsy_shop_nothing_is_read(workspace_root: Path, sources: Syn
     state = sync_follow_ups(workspace, sources, now=NOW)
 
     assert state.error == "No Etsy shop is set up yet."
+
+
+def _due(at: datetime) -> tuple[Transaction, ...]:
+    return (Transaction(transaction_id=TRANSACTION, title="Tee", expected_ship_date=_epoch(at)),)
+
+
+def _item(**fields: object) -> OrderLineItem:
+    known = {"id": "i", "blueprint_id": 1, "print_provider_id": 1, "variant_id": 1}
+    return OrderLineItem.model_validate({**known, **fields})
+
+
+def _making(*items: OrderLineItem, number: int = 1, status: str = "in-production") -> Order:
+    return Order(
+        id=f"po-{number}",
+        status=status,
+        metadata=OrderMetadata(shop_order_id=str(RECEIPT)),
+        created_at="2026-12-03 10:00:00+00:00",
+        line_items=items,
+    )
+
+
+def test_a_gift_keeps_both_names(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_user(900, first_name="Judy", last_name="Rivera")
+    receipts.seed_receipt(ETSY_SHOP, _receipt(name="Monica Bell", is_gift=True))
+
+    _sync(workspace, receipts, sources, now=NOW)
+
+    found = FollowUps(workspace).require(RECEIPT)
+    assert (found.buyer_name, found.recipient_name) == ("Judy Rivera", "Monica Bell")
+    assert found.is_gift
+
+
+def test_an_order_from_before_gifts_were_read_learns_its_names_though_etsy_lists_no_change(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    receipts.seed_user(900, first_name="Judy", last_name="Rivera")
+    receipts.seed_receipt(ETSY_SHOP, _receipt(name="Monica Bell", is_gift=True))
+    _sync(workspace, receipts, sources, now=NOW)
+    before = {"is_gift": None, "recipient_name": None, "buyer_name": None}
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update=before))
+
+    _sync(workspace, receipts, sources, now=NOW + timedelta(days=3))
+
+    found = FollowUps(workspace).require(RECEIPT)
+    assert (found.buyer_name, found.recipient_name) == ("Judy Rivera", "Monica Bell")
+
+
+def test_a_date_moved_on_etsy_is_found_near_the_ship_by_date(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    first = NOW + timedelta(days=3)
+    receipts.seed_receipt(ETSY_SHOP, _receipt(transactions=_due(first)))
+    _sync(workspace, receipts, sources, now=NOW)
+    later = first + timedelta(days=5)
+    receipts.seed_receipt(ETSY_SHOP, _receipt(transactions=_due(later)))
+
+    _sync(workspace, receipts, sources, now=NOW + timedelta(days=2))
+
+    found = FollowUps(workspace).require(RECEIPT)
+    assert found.due_to_ship == later
+    assert found.ship_by_change is not None
+    assert (found.ship_by_change.original, found.ship_by_change.to) == (first, later)
+
+
+def test_shipping_keeps_the_ship_by_date_etsy_replaces(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    due, shipped = NOW + timedelta(days=3), NOW + timedelta(days=1)
+    receipts.seed_receipt(ETSY_SHOP, _receipt(transactions=_due(due)))
+    _sync(workspace, receipts, sources, now=NOW)
+    receipts.seed_receipt(
+        ETSY_SHOP,
+        _receipt(transactions=_due(shipped), is_shipped=True, updated_timestamp=_epoch(shipped)),
+    )
+
+    for hours in (1, 2):
+        _sync(workspace, receipts, sources, now=shipped + timedelta(hours=hours))
+
+    found = FollowUps(workspace).require(RECEIPT)
+    assert (found.shipped_at, found.ship_by, found.ship_by_change) == (shipped, due, None)
+
+
+def test_the_last_unshipped_item_says_when_printify_ships_the_order(
+    workspace: Workspace,
+    receipts: FakeEtsyReceiptClient,
+    orders: FakePrintifyOrderClient,
+    sources: SyncSources,
+) -> None:
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    orders.seed_order(
+        PRINTIFY_SHOP,
+        _making(
+            _item(estimated_ship_at="2026-12-08T00:00:00.000Z"),
+            _item(estimated_ship_at="2026-12-10T00:00:00.000Z"),
+            _item(fulfilled_at="2026-12-04 10:00:00+00:00"),
+        ),
+    )
+
+    _sync(workspace, receipts, sources, now=NOW)
+
+    ship = FollowUps(workspace).require(RECEIPT).printify_ship
+    assert ship == PrintifyShip(status="in-production", ships_at=datetime(2026, 12, 10, tzinfo=UTC))
+
+
+@pytest.mark.parametrize(
+    ("made", "expected"),
+    [
+        ([], PrintifyShip(status=None)),
+        ([_making(_item())], PrintifyShip(status="in-production")),
+        ([_making(_item(), status="fulfilled")], PrintifyShip(status="fulfilled")),
+        (
+            [_making(_item()), _making(_item(), number=2, status="has-issues")],
+            PrintifyShip(status="has-issues"),
+        ),
+    ],
+    ids=["no order", "no estimate", "shipped", "one of two has a problem"],
+)
+def test_what_printify_says_of_an_order_without_a_date(
+    made: list[Order], expected: PrintifyShip
+) -> None:
+    assert printify_ship(made) == expected
+
+
+def test_an_order_whose_estimate_cant_be_read_is_named_and_the_rest_are_read(
+    workspace: Workspace,
+    receipts: FakeEtsyReceiptClient,
+    orders: FakePrintifyOrderClient,
+    sources: SyncSources,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    receipts.seed_receipt(ETSY_SHOP, _receipt(RECEIPT + 1))
+    orders.seed_order(PRINTIFY_SHOP, _making(_item()))
+
+    def refuse(shop_id: int, order_id: str) -> Order | None:
+        raise PrintifyApiError(500, code=None, reason="down")
+
+    monkeypatch.setattr(orders, "get_order", refuse)
+
+    state = _sync(workspace, receipts, sources, now=NOW)
+
+    assert state.error is not None
+    assert f"#{RECEIPT}" in state.error
+    assert FollowUps(workspace).require(RECEIPT).printify_ship is None
+    assert FollowUps(workspace).require(RECEIPT + 1).printify_ship == PrintifyShip(status=None)

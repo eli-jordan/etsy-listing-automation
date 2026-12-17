@@ -74,6 +74,13 @@ describe("route", () => {
     },
   );
 
+  it("takes a new ship-by date, and keeps it through Etsy's redirect", () => {
+    for (const path of ["sold?order_id=42", "sold/new?order_id=42&search_query=42"]) {
+      const r = route(new URL(`https://www.etsy.com/your/orders/${path}#studio-assist-ship-by=1798498740`));
+      expect(r).toEqual({ page: "order", receipt: 42, shipBy: 1798498740, mode: "assist" });
+    }
+  });
+
   it("ignores a hand-off kind the app doesn't send", () => {
     const r = route(new URL("https://www.etsy.com/your/orders/sold?order_id=42#studio-assist=x"));
     expect(r).toEqual({ page: "order", receipt: 42, mode: "assist" });

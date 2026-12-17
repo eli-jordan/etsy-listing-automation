@@ -1381,6 +1381,19 @@ class ExtensionOrder(ApiModel):
     """The buyer's latest message, as the app read it."""
 
 
+class ShipByMoved(ApiModel):
+    to: int
+    """The new ship-by date in epoch seconds, as the dialog's options carry it."""
+
+
+class ExtensionShipBy(ApiModel):
+    """What Etsy's *Update ship by date* dialog is filled with."""
+
+    to: int
+    note: str | None
+    """``None`` leaves Etsy's own note: the message is off in the app."""
+
+
 class NeedsYouOrder(ApiModel):
     """An order waiting on the seller, for the extension popup's *Waiting on you* list."""
 
