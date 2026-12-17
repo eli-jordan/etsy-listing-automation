@@ -532,7 +532,7 @@ def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: P
     assert sync == 2  # FULL
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == len(STATE_MIGRATIONS) == 3
+    assert version == len(STATE_MIGRATIONS) == 4
     assert row == ("pr4",)
     assert {
         "meta",
@@ -543,6 +543,9 @@ def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: P
         "batches",
         "batch_rows",
         "proposals",
+        "orders",
+        "order_events",
+        "conversations",
     } <= tables
 
 
@@ -636,7 +639,7 @@ def test_state_db_migrates_v1_database_to_v2_and_enforces_constraints(tmp_path: 
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert conn.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone() == ("v1",)
 
     with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
@@ -765,7 +768,7 @@ def test_state_db_migrates_v2_database_to_v3_with_cascade_and_index(tmp_path: Pa
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
         assert kv_get(conn, KV_SCHEDULE) == '{"kept": true}'
         indexes = {
             row[0]
@@ -882,3 +885,76 @@ def test_export_state_tables_copies_only_requested_tables_and_sets_meta(tmp_path
     with state_db_at(v2_dest).read() as conn:
         assert conn.execute("SELECT COUNT(*) FROM batches").fetchone() == (0,)
         assert conn.execute("SELECT key, value FROM meta").fetchall() == [("legacy_imported", "1")]
+
+
+def test_state_db_migrates_v3_database_to_v4_with_orders_events_and_conversations(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "state.db"
+    v3_db = WorkspaceDb(
+        path,
+        role="state",
+        synchronous="FULL",
+        migrations=STATE_MIGRATIONS[:3],
+        recover_on_corrupt=False,
+    )
+    with v3_db.write() as conn:
+        conn.execute(
+            "INSERT INTO proposals (listing_name, updated_at, payload_json) VALUES (?, ?, ?)",
+            ("cedar", "2026-12-17T00:00:00+00:00", "{}"),
+        )
+    close_all_dbs()
+
+    upgraded = state_db_at(path)
+    with upgraded.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert conn.execute(
+            "SELECT payload_json FROM proposals WHERE listing_name = ?", ("cedar",)
+        ).fetchone() == ("{}",)
+        indexes = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            ).fetchall()
+        }
+        assert {"idx_orders_custom", "idx_conversations_msg"} <= indexes
+
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO order_events (receipt, seq, at, payload_json) VALUES (?, ?, ?, ?)",
+            (999, 1, "2026-12-17T00:00:00+00:00", "{}"),
+        )
+
+    with upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO orders (receipt, has_custom, updated_at, payload_json) "
+            "VALUES (?, ?, ?, ?)",
+            (42, 1, "2026-12-17T00:00:00+00:00", "{}"),
+        )
+        conn.execute(
+            "INSERT INTO order_events (receipt, seq, at, payload_json) VALUES (?, ?, ?, ?)",
+            (42, 1, "2026-12-17T00:00:00+00:00", "{}"),
+        )
+        conn.execute(
+            "INSERT INTO conversations (receipt, seq, entry_kind, message_id, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (999, 1, "message", "m1", "{}"),
+        )
+        conn.execute("DELETE FROM orders WHERE receipt = ?", (42,))
+        remaining_events = conn.execute(
+            "SELECT COUNT(*) FROM order_events WHERE receipt = ?", (42,)
+        ).fetchone()[0]
+        conversation_row = conn.execute(
+            "SELECT entry_kind, message_id FROM conversations WHERE receipt = ? AND seq = 1",
+            (999,),
+        ).fetchone()
+
+    assert remaining_events == 0
+    assert conversation_row == ("message", "m1")
+
+    with pytest.raises(ValueError, match="not exportable"):
+        export_state_tables(path, tmp_path / "out.db", ("orders",))
+    with pytest.raises(ValueError, match="not exportable"):
+        export_state_tables(path, tmp_path / "out.db", ("order_events",))
+    with pytest.raises(ValueError, match="not exportable"):
+        export_state_tables(path, tmp_path / "out.db", ("conversations",))

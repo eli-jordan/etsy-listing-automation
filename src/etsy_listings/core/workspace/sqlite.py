@@ -578,10 +578,50 @@ def _migrate_state_v3(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
+_STATE_V4_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS orders (
+        receipt INTEGER PRIMARY KEY,
+        has_custom INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_orders_custom ON orders(has_custom) WHERE has_custom = 1",
+    """
+    CREATE TABLE IF NOT EXISTS order_events (
+        receipt INTEGER NOT NULL REFERENCES orders(receipt) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        at TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        PRIMARY KEY (receipt, seq)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS conversations (
+        receipt INTEGER NOT NULL,
+        seq INTEGER NOT NULL,
+        entry_kind TEXT NOT NULL,
+        message_id TEXT,
+        payload_json TEXT NOT NULL,
+        PRIMARY KEY (receipt, seq)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_conversations_msg "
+    "ON conversations(receipt, message_id) WHERE message_id IS NOT NULL",
+)
+
+
+def _migrate_state_v4(conn: sqlite3.Connection) -> None:
+    for statement in _STATE_V4_TABLES:
+        conn.execute(statement)
+
+
 STATE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_state_v1),
     (2, _migrate_state_v2),
     (3, _migrate_state_v3),
+    (4, _migrate_state_v4),
 )
 
 _EXPORTABLE_STATE_TABLES: dict[str, tuple[str, ...]] = {
