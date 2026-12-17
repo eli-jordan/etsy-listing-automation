@@ -12,6 +12,7 @@ import pytest
 
 from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.sqlite import (
+    CACHE_MIGRATIONS,
     WorkspaceDb,
     backup_sqlite,
     cache_db,
@@ -247,6 +248,36 @@ def test_remove_tree_closes_sqlite_handles_inside_deleted_subtree(tmp_path: Path
     assert not cache_dir.exists()
     with db.read() as conn:
         assert conn.execute("SELECT COUNT(*) FROM items").fetchone() == (0,)
+
+
+def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> None:
+    """Multiple threads opening a brand-new WAL database simultaneously must not race on
+    ``PRAGMA journal_mode = WAL``."""
+    for iteration in range(10):
+        db = WorkspaceDb(
+            tmp_path / f"fresh-{iteration}.db",
+            role="cache",
+            synchronous="OFF",
+            migrations=CACHE_MIGRATIONS,
+            recover_on_corrupt=True,
+        )
+
+        def write_one(worker_id: int, target: WorkspaceDb = db) -> None:
+            with target.write() as conn:
+                conn.execute(
+                    "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) "
+                    "VALUES (?, ?, ?)",
+                    (f"art-{worker_id}.png", "v1", "dark"),
+                )
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futures = [pool.submit(write_one, worker) for worker in range(6)]
+            for future in futures:
+                future.result()
+
+        with db.read() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM design_backdrops").fetchone() == (6,)
+        close_all_dbs()
 
 
 def test_close_all_dbs_closes_handles_and_allows_reopen(tmp_path: Path) -> None:
