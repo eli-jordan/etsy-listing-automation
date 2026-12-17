@@ -23,6 +23,7 @@ from etsy_listings.core.render.config import (
     ColourMatrixTemplate,
     MultipleTemplate,
 )
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.file_version import TreeVersion, file_version, tree_version
 from etsy_listings.core.workspace.template_state import template_state
@@ -68,6 +69,7 @@ class WorkspaceFacts:
         return self._settings
 
     @classmethod
+    @timed("facts.gather")
     def gather(cls, workspace: Workspace) -> WorkspaceFacts:
         templates, token = _template_info_map(workspace)
         return cls(

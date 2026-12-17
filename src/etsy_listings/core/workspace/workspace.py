@@ -411,6 +411,9 @@ class Workspace:
     def resolve_frozen_template_ref(self, ref: str, *, frozen_dir: Path) -> Path:
         return self._resolve_owned_ref(ref, frozen_dir, layout.TEMPLATE_FILE)
 
+    def telemetry_file(self) -> Path:
+        return self.cache(layout.TELEMETRY_DIR, layout.TELEMETRY_FILE)
+
     # Batch creation's staging sessions (cache) and batches (state): ids come from URLs, so each
     # one is a `_segment`.
 
