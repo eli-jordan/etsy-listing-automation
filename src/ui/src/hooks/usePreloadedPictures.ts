@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { backgroundFetch } from "../telemetry/session";
 
 /** The server composes an uncached scene on the request's thread: two leaves room for a click. */
 export const PRELOAD_CONCURRENCY = 2;
@@ -26,7 +27,7 @@ async function preload(urls: string[], signal: AbortSignal): Promise<void> {
 
 async function fetchQuietly(url: string, signal: AbortSignal): Promise<void> {
   try {
-    const response = await fetch(url, { signal });
+    const response = await backgroundFetch(url, { signal });
     // The cache entry is complete only once the body has been read.
     await response.arrayBuffer();
   } catch {

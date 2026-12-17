@@ -2,14 +2,14 @@
 
 Written 2026-12-17 from the [specification](spec.md), the
 [technical design](technical-design.md) and
-[ADR-0076](../../adr/0076-store-workspace-state-and-caches-in-sqlite.md). Status: ready for
+[ADR-0078](../../adr/0078-store-workspace-state-and-caches-in-sqlite.md). Status: ready for
 `/implement-stack` on stack base `feat/sqlite-storage-0-docs`. This plan owns the delivery
 order:
 
 - **spec.md** owns requirements, boundaries and invariants;
 - **technical-design.md** owns the SQLite helper, schemas, module mappings, backup/restore
   and importer mechanics;
-- **ADR-0076** records the architectural rationale and amends ADRs 0063, 0069, 0070 and 0071.
+- **ADR-0078** records the architectural rationale and amends ADRs 0063, 0069, 0070 and 0071.
 
 Cite their sections rather than restating them. There are no UI changes, so there is no
 interactions document or UI mockup.
@@ -30,13 +30,13 @@ interactions document or UI mockup.
 
 ## Delivery sequence
 
-Commit `spec.md`, `technical-design.md`, this plan, `ADR-0076`, the amendments on ADRs 0063,
+Commit `spec.md`, `technical-design.md`, this plan, `ADR-0078`, the amendments on ADRs 0063,
 0069, 0070 and 0071, `docs/adr/README.md`, and the `docs/README.md` row as PR 0. That commit is
 the stack base. Each PR branches from the preceding tip.
 
 | PR | Title | Difficulty | Branch |
 |---|---|---|---|
-| 0 | Stack base: SQLite spec, technical design, plan and ADR-0076 | — | `feat/sqlite-storage-0-docs` |
+| 0 | Stack base: SQLite spec, technical design, plan and ADR-0078 | — | `feat/sqlite-storage-0-docs` |
 | 1 | Shared SQLite layer and `.cache/cache.db` metadata caches | hard | `feat/sqlite-storage-1-cache-core` |
 | 2 | Printify catalog and market research caches in `cache.db` | standard | `feat/sqlite-storage-2-catalog-market` |
 | 3 | Persistent `listing_index` in `cache.db` with stat-stamped revalidation | hard | `feat/sqlite-storage-3-listing-index` |
@@ -49,7 +49,7 @@ the stack base. Each PR branches from the preceding tip.
 Size: aim for under about 1,500 changed lines per PR. A PR that cannot fit splits at a clean
 module seam agreed with the orchestrator.
 
-### PR 0 — Stack base: SQLite spec, technical design, plan and ADR-0076
+### PR 0 — Stack base: SQLite spec, technical design, plan and ADR-0078
 
 Not implemented by a delegate; committed on `feat/sqlite-storage-0-docs` and opened as the
 stack's base PR.
@@ -57,7 +57,7 @@ stack's base PR.
 Scope:
 
 - `docs/features/sqlite-storage-20261217/{spec.md,technical-design.md,plan.md}`.
-- `docs/adr/0076-store-workspace-state-and-caches-in-sqlite.md`, row in `docs/adr/README.md`,
+- `docs/adr/0078-store-workspace-state-and-caches-in-sqlite.md`, row in `docs/adr/README.md`,
   and amendment notes in ADRs 0063, 0069, 0070 and 0071.
 - *SQLite workspace storage* row in `docs/README.md`.
 

@@ -16,6 +16,8 @@ from typing import Any
 
 import httpx
 
+from etsy_listings.core import telemetry
+from etsy_listings.core.clients.call_span import call_span
 from etsy_listings.core.clients.etsy import oauth
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.retry import DEFAULT_POLICY, RetryPolicy, with_retries
@@ -153,12 +155,18 @@ class Transport:
 
         def send() -> httpx.Response:
             # Paced per attempt, so a retry waits its turn like any call.
-            self._gate.wait()
-            response = self._client.request(method, path, headers=headers, **kwargs)
+            with telemetry.tally("pacing"):
+                self._gate.wait()
+            with telemetry.tally("attempt"):
+                response = self._client.request(method, path, headers=headers, **kwargs)
             self._gate.observe(response.headers)
             return response
 
-        response = with_retries(send, method, self._policy, sleep=self._sleep, random=self._random)
+        with call_span("etsy", method, path) as call:
+            response = with_retries(
+                send, method, self._policy, sleep=self._sleep, random=self._random
+            )
+            call.attributes["status"] = response.status_code
 
         if response.status_code in (401, 403):
             raise EtsyAuthError(

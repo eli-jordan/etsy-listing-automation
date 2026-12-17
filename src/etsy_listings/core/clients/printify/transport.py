@@ -13,6 +13,8 @@ from typing import Any
 
 import httpx
 
+from etsy_listings.core import telemetry
+from etsy_listings.core.clients.call_span import call_span
 from etsy_listings.core.clients.retry import DEFAULT_POLICY, RetryPolicy, with_retries
 from etsy_listings.core.config.secrets import PRINTIFY_TOKEN_VAR
 from etsy_listings.core.errors import UserFacingError
@@ -116,11 +118,14 @@ class Transport:
         token = self._token if isinstance(self._token, str) else self._token()
 
         def send() -> httpx.Response:
-            return self._client.request(
-                method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs
-            )
+            with telemetry.tally("attempt"):
+                return self._client.request(
+                    method, path, headers={"Authorization": f"Bearer {token}"}, **kwargs
+                )
 
-        response = with_retries(send, method, self._policy, sleep=self._sleep)
+        with call_span("printify", method, path) as call:
+            response = with_retries(send, method, self._policy, sleep=self._sleep)
+            call.attributes["status"] = response.status_code
 
         if response.status_code in (401, 403):
             raise PrintifyAuthError(response.status_code)

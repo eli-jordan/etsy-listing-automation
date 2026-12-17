@@ -2,7 +2,7 @@
 
 Status: written 2026-12-17 against `perf/speed-up-slow-pages` (`65dedd21c`). The
 [spec](spec.md) owns requirements and invariants, the [plan](plan.md) owns the PR sequence, and
-[ADR-0076](../../adr/0076-store-workspace-state-and-caches-in-sqlite.md) records the decision
+[ADR-0078](../../adr/0078-store-workspace-state-and-caches-in-sqlite.md) records the decision
 rationale.
 
 ## Shape

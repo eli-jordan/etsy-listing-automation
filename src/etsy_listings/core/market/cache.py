@@ -1,4 +1,4 @@
-"""The 7-day market caches in `.cache/cache.db` (ADR-0076), wrapping any
+"""The 7-day market caches in `.cache/cache.db` (ADR-0078), wrapping any
 :class:`~etsy_listings.core.clients.etsy.market.EtsyMarketClient`.
 
 Research calls from several threads, so each SQLite write runs in ``BEGIN IMMEDIATE`` while

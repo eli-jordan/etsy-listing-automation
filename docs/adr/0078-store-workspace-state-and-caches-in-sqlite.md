@@ -1,4 +1,4 @@
-# ADR-0076: Store workspace state and metadata caches in SQLite
+# ADR-0078: Store workspace state and metadata caches in SQLite
 
 Status: accepted. First recorded 2026-12-17. Amends [ADR-0063](0063-keep-custom-orders-as-workspace-records.md),
 [ADR-0069](0069-keep-the-buyer-conversation-in-one-record-per-receipt.md),

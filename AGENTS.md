@@ -27,6 +27,8 @@ src/etsy_listings/
       images; files.py (LayerFiles) is the only way to read, save or search layer files, components.py owns the
       graphic components, renderer.py is the Node worker
     market/ market-informed SEO research
+    telemetry/ timings of requests, runs and slow work, in `.cache/telemetry/telemetry.db`; read docs/guides/performance-timings.md before looking for what is slow
+    performance_dashboard/ the Grafana that charts those timings; its charts are dashboards/performance.json
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation
     application/ operations shared by server and CLI, one module per workflow, no re-exports: listing reads, edits,
@@ -93,6 +95,7 @@ apply <listing>|--all make those changes (--publish, which plan also takes: publ
 unlock <listing> clear a Printify product stuck publishing
 ui [--host --port] serve the web UI over HTTP in the foreground; no native window
 simulator [--workspace --reset --port --host --static] serve a buyer simulator: fake Etsy and Printify on a copy of the workspace, for testing custom and stock orders and their follow-ups by hand; Vite hot reload in a checkout unless --static
+perf-dashboard [--port --no-browser] show the recorded timings as charts in Grafana, downloaded on the first run
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
 ```
