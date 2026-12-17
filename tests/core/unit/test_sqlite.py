@@ -3,6 +3,7 @@ corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0076, P3
 
 from __future__ import annotations
 
+import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -224,9 +225,28 @@ def test_close_workspace_dbs_allows_remove_tree_on_windows(tmp_path: Path) -> No
         assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
     close_workspace_dbs(root)
-    remove_tree(root)
+    shutil.rmtree(root)
 
     assert not root.exists()
+
+
+def test_remove_tree_closes_sqlite_handles_inside_deleted_subtree(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    cache_dir = root / ".cache"
+    db = WorkspaceDb(
+        cache_dir / "cache.db",
+        role="cache",
+        synchronous="OFF",
+        migrations=((1, _create_items),),
+    )
+    with db.write() as conn:
+        conn.execute("INSERT INTO items (id, label) VALUES (1, 'open')")
+
+    remove_tree(cache_dir)
+
+    assert not cache_dir.exists()
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM items").fetchone() == (0,)
 
 
 def test_close_all_dbs_closes_handles_and_allows_reopen(tmp_path: Path) -> None:

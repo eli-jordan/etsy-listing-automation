@@ -20,6 +20,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.ai.proposals import ProposalStore
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
 from etsy_listings.core.engine.run import plan_listings
 from etsy_listings.core.engine.stages import STAGES
@@ -280,6 +281,7 @@ def test_clearing_the_cache_keeps_the_batches_and_the_workspace(
     assert accepted.status_code == 200, accepted.text
     assert client.app.state.services.scene_warmer.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
     assert client.app.state.services.ai.queue.wait_idle(timeout=30)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
+    wait_for_measuring()
 
     remove_tree(workspace.cache())
 
