@@ -25,6 +25,7 @@ from PIL import Image
 
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.layers.runtime import LayerRuntime, LayerRuntimeError
+from etsy_listings.core.telemetry import timed
 
 RENDER_TIMEOUT: Final = 120.0
 """A 2048 px render takes about a second warm; a cold start and many pictures get ample room."""
@@ -237,6 +238,7 @@ class LayerRenderer:
         """The worker's ``issues`` answer, which :class:`Inspection` reads."""
         return self._call({"op": "issues", **scene.request()})
 
+    @timed("layers.node")
     def _call(self, request: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             worker = self._started()

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { viewHeader } from "../telemetry/session";
 import { openEventStream } from "./sse";
 
 /** A response body the test writes chunk by chunk, then ends. */
@@ -90,7 +91,7 @@ describe("openEventStream", () => {
 
     expect(fetch).toHaveBeenCalledWith(
       "/api/runs/1/events",
-      expect.objectContaining({ headers: { "Last-Event-ID": "7" } }),
+      expect.objectContaining({ headers: { ...viewHeader(), "Last-Event-ID": "7" } }),
     );
   });
 

@@ -1,4 +1,4 @@
-"""Shared SQLite connection, migration, backup and handle-teardown layer (ADR-0076).
+"""Shared SQLite connection, migration, backup and handle-teardown layer (ADR-0078).
 
 Connections are thread-local and tracked under a module lock so Windows teardown can close
 every open handle before ``remove_tree`` or pytest ``tmp_path`` cleanup unlinks the files."""
@@ -135,7 +135,7 @@ def _corrupt_state_error(path: Path) -> sqlite3.DatabaseError:
 
 def promote_state_snapshot(db_path: Path, snapshot_path: Path) -> bool:
     """Atomically promote a restored ``state.snapshot.db`` into ``state.db`` when ``state.db`` is
-    absent, clearing any stale WAL/SHM sidecars first (ADR-0076)."""
+    absent, clearing any stale WAL/SHM sidecars first (ADR-0078)."""
     with _REGISTRY_LOCK:
         if db_path.exists() or not snapshot_path.is_file():
             return False
@@ -535,7 +535,7 @@ def state_db_at(path: Path, *, snapshot_path: Path | None = None) -> WorkspaceDb
 
 
 def state_db(workspace: Workspace) -> WorkspaceDb:
-    """The workspace's durable operational state database (`.state/state.db`, ADR-0076)."""
+    """The workspace's durable operational state database (`.state/state.db`, ADR-0078)."""
     return state_db_at(workspace.state_db_file(), snapshot_path=workspace.state_snapshot_file())
 
 

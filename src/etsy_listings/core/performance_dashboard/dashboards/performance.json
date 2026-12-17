@@ -1,0 +1,563 @@
+{
+  "uid": "performance",
+  "title": "App performance",
+  "schemaVersion": 41,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Where the server's time goes",
+      "description": "All the time spent answering each route, added up.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT route, SUM(duration_ms) / 1000 AS seconds FROM requests WHERE NOT stream AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY route ORDER BY seconds DESC LIMIT 12",
+          "queryText": "SELECT route, SUM(duration_ms) / 1000 AS seconds FROM requests WHERE NOT stream AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY route ORDER BY seconds DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "route"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 2,
+      "title": "Page ready, median, by version",
+      "description": "From opening a page until its last call or visible picture. The four newest versions that are chosen above, oldest first.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH r AS (SELECT page, version, ready_ms, PERCENT_RANK() OVER (PARTITION BY page, version ORDER BY ready_ms) AS rank FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(ready_ms) FILTER (WHERE rank <= 0.5) AS p50 FROM r GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = r.version), page",
+          "queryText": "WITH r AS (SELECT page, version, ready_ms, PERCENT_RANK() OVER (PARTITION BY page, version ORDER BY ready_ms) AS rank FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(ready_ms) FILTER (WHERE rank <= 0.5) AS p50 FROM r GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = r.version), page",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "page",
+            "valueField": "p50"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "page\\version": "page"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "What the browser waited for, average per request",
+      "description": "Queued means the browser held the request back, usually because six others were already running.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT route, AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download FROM resources WHERE wait_ms IS NOT NULL AND server_ms IS NOT NULL AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY route ORDER BY AVG(duration_ms) DESC LIMIT 12",
+          "queryText": "SELECT route, AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download FROM resources WHERE wait_ms IS NOT NULL AND server_ms IS NOT NULL AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY route ORDER BY AVG(duration_ms) DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "route",
+        "stacking": "normal"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "title": "Every page opened",
+      "description": "One point per page opened, at the time it took to be ready.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 11,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, page, ready_ms FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "queryText": "SELECT started_at AS time, page, ready_ms FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 8
+          },
+          "unit": "ms",
+          "displayName": "${__field.labels.page}"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "page"
+            ],
+            "keepFields": false,
+            "naming": {
+              "asLabels": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "How request times are spread",
+      "description": "Darker means more requests took about that long.",
+      "type": "heatmap",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, duration_ms FROM requests WHERE NOT stream AND route LIKE 'GET /api/%' AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "queryText": "SELECT started_at AS time, duration_ms FROM requests WHERE NOT stream AND route LIKE 'GET /api/%' AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "calculate": true,
+        "calculation": {
+          "yBuckets": {
+            "mode": "count",
+            "scale": {
+              "type": "log",
+              "log": 2
+            }
+          }
+        },
+        "yAxis": {
+          "unit": "ms"
+        },
+        "color": {
+          "scheme": "Blues",
+          "mode": "scheme"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "title": "Where a plan or deploy's time goes",
+      "description": "Seconds per step in total, over every listing, for the four newest versions that are chosen above.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT w.kind || ' ' || w.name AS step, w.version, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step, w.version ORDER BY seconds DESC LIMIT 24",
+          "queryText": "SELECT w.kind || ' ' || w.name AS step, w.version, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step, w.version ORDER BY seconds DESC LIMIT 24",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "auto",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "step"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "step",
+            "valueField": "seconds"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "step\\version": "step"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Slowest pages",
+      "description": "Click a view id to see everything that page loaded, below.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, page, subject, ready_ms, resources, bytes, device, version, view_id FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY ready_ms DESC LIMIT 50",
+          "queryText": "SELECT started_at AS time, page, subject, ready_ms, resources, bytes, device, version, view_id FROM page_views WHERE settled = 1 AND hidden = 0 AND version IN (${version:singlequote}) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY ready_ms DESC LIMIT 50",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready_ms"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "view_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything this page loaded",
+                    "url": "/d/performance?kiosk&var-view=${__value.raw}&${__url_time_range}&${version:queryparam}&${device:queryparam}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "subject"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 300
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 8,
+      "title": "One page, browser and server together",
+      "description": "The page chosen above: each request as the browser saw it, the server's answer, and the work inside it.",
+      "type": "traces",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 24,
+        "h": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT * FROM event WHERE kind = 'view' AND view_id = '$view'),\nt AS (SELECT DISTINCT trace_id FROM event WHERE view_id = '$view' AND kind = 'resource')\nSELECT v.view_id AS traceID, v.id AS spanID, NULL AS parentSpanID, v.name AS operationName, 'page' AS serviceName, v.started_at * 1000 AS startTime, v.duration_ms AS duration FROM v\nUNION ALL SELECT e.view_id, 'r' || e.id, v.id, COALESCE(q.name, e.name), 'browser', e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id LEFT JOIN event q ON q.trace_id = e.trace_id AND q.kind = 'request' WHERE e.kind = 'resource'\nUNION ALL SELECT '$view', e.id, CASE WHEN e.kind = 'request' THEN 'r' || (SELECT id FROM event c WHERE c.trace_id = e.trace_id AND c.kind = 'resource') ELSE e.parent_id END, e.name, CASE WHEN e.kind = 'request' THEN 'server' ELSE e.kind END, e.started_at * 1000, e.duration_ms FROM event e JOIN t USING (trace_id) WHERE e.kind NOT IN ('resource', 'view')\nORDER BY startTime",
+          "queryText": "WITH v AS (SELECT * FROM event WHERE kind = 'view' AND view_id = '$view'),\nt AS (SELECT DISTINCT trace_id FROM event WHERE view_id = '$view' AND kind = 'resource')\nSELECT v.view_id AS traceID, v.id AS spanID, NULL AS parentSpanID, v.name AS operationName, 'page' AS serviceName, v.started_at * 1000 AS startTime, v.duration_ms AS duration FROM v\nUNION ALL SELECT e.view_id, 'r' || e.id, v.id, COALESCE(q.name, e.name), 'browser', e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id LEFT JOIN event q ON q.trace_id = e.trace_id AND q.kind = 'request' WHERE e.kind = 'resource'\nUNION ALL SELECT '$view', e.id, CASE WHEN e.kind = 'request' THEN 'r' || (SELECT id FROM event c WHERE c.trace_id = e.trace_id AND c.kind = 'resource') ELSE e.parent_id END, e.name, CASE WHEN e.kind = 'request' THEN 'server' ELSE e.kind END, e.started_at * 1000, e.duration_ms FROM event e JOIN t USING (trace_id) WHERE e.kind NOT IN ('resource', 'view')\nORDER BY startTime",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "transformations": []
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "version",
+        "label": "Version",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT DISTINCT device FROM event WHERE device IS NOT NULL",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "view",
+        "label": "Page view",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT view_id AS __value, page || ' ' || ROUND(ready_ms / 1000, 1) || ' s ' || device AS __text FROM page_views WHERE settled = 1 AND hidden = 0 AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY ready_ms DESC LIMIT 100",
+        "refresh": 2
+      }
+    ]
+  }
+}

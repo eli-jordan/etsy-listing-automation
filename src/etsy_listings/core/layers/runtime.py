@@ -17,9 +17,7 @@ import hashlib
 import platform
 import shutil
 import subprocess
-import tarfile
 import uuid
-import zipfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +30,7 @@ from etsy_listings.core.pinned_release import (
     download,
     fetch_verified,
     install_release,
+    unpack_folder,
 )
 from etsy_listings.core.user_directory import user_directory
 
@@ -233,7 +232,7 @@ class LayerRuntime:
             archive = staging.parent / f".{uuid.uuid4().hex}-{asset.name}"
             try:
                 fetch_verified(self._tools.fetch, f"{NODE_URL}/{asset.name}", archive, asset.sha256)
-                _unpack(archive, asset.folder, staging)
+                unpack_folder(archive, asset.folder, staging)
             finally:
                 archive.unlink(missing_ok=True)
 
@@ -267,33 +266,3 @@ def _copy_atomically(source: Path, target: Path) -> None:
     partial = target.with_name(f".{uuid.uuid4().hex}.partial")
     shutil.copyfile(source, partial)
     partial.replace(target)
-
-
-def _unpack(archive: Path, folder: str, staging: Path) -> None:
-    """Unpacks the archive's ``folder`` into ``staging``, dropping that top level."""
-    if archive.name.endswith(".zip"):
-        _unzip(archive, f"{folder}/", staging)
-    else:
-        _untar(archive, f"{folder}/", staging)
-
-
-def _unzip(archive: Path, prefix: str, staging: Path) -> None:
-    with zipfile.ZipFile(archive) as bundle:
-        for member in bundle.infolist():
-            if member.filename.startswith(prefix) and not member.is_dir():
-                target = staging / member.filename.removeprefix(prefix)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with bundle.open(member) as source, target.open("wb") as out:
-                    shutil.copyfileobj(source, out)
-
-
-def _untar(archive: Path, prefix: str, staging: Path) -> None:
-    def strip(member: tarfile.TarInfo, path: str) -> tarfile.TarInfo | None:
-        if not member.name.startswith(prefix):
-            return None
-        linkname = member.linkname.removeprefix(prefix) if member.islnk() else member.linkname
-        renamed = member.replace(name=member.name.removeprefix(prefix), linkname=linkname)
-        return tarfile.data_filter(renamed, path)
-
-    with tarfile.open(archive) as bundle:
-        bundle.extractall(staging, filter=strip)

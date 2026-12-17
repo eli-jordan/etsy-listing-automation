@@ -1,16 +1,20 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { loadAppConfig } from "./api/appConfig";
+import { loadAppConfig, recordsTimings } from "./api/appConfig";
 import "./index.css";
 // After index.css and before the phone and Tailwind sheets: the pages' own stylesheets sit there.
 import { routes } from "./routes";
 import { registerServiceWorker } from "./push/support";
 import { listenForPushOpens } from "./push/useOpenFromPush";
+import { stopReporting } from "./telemetry/report";
+import { startTelemetry } from "./telemetry/start";
 import "./phone/index.css";
 import "./tailwind.css";
 
-void loadAppConfig();
+void loadAppConfig().then(() => {
+  if (!recordsTimings()) stopReporting();
+});
 registerServiceWorker();
 listenForPushOpens();
 
@@ -21,6 +25,7 @@ if (!container) {
 
 // A data router: React Router's blocker, which useUnsavedWarning needs, exists only there.
 const router = createBrowserRouter(routes);
+startTelemetry(router);
 
 createRoot(container).render(
   <StrictMode>

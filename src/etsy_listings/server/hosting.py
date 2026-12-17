@@ -9,11 +9,14 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
+from subprocess import SubprocessError
 
 import uvicorn
 
-from etsy_listings.core.ai.host import LOCAL_CLI_HOST
+from etsy_listings import __about__
+from etsy_listings.core.ai.host import LOCAL_CLI_HOST, CliHost
 from etsy_listings.core.application.follow_up_jobs import server_jobs
 from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.orders.t3_project import SERVER_VAR
@@ -26,6 +29,7 @@ from etsy_listings.core.application.scene_previews import (
 from etsy_listings.core.application.simulator.clients import local_only_context, simulator_clients
 from etsy_listings.core.batches import BatchStore
 from etsy_listings.core.push.sender import NoSender, WebPushSender
+from etsy_listings.core.telemetry import Recorder, recording
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import SIMULATOR_PAGE, create_app
@@ -39,6 +43,8 @@ from etsy_listings.server.api.simulator import SimulatorMode
 from etsy_listings.server.simulator_dev import serve_development
 
 SIMULATOR_HOST = "127.0.0.1"
+TELEMETRY_VAR = "ETSY_LISTINGS_TELEMETRY"
+"""``off`` records no timings (ADR-0076)."""
 _WARM_BATCH_LIMIT = 5
 _WARM_HERO_PER_BATCH = 3
 logger = logging.getLogger(__name__)
@@ -91,6 +97,26 @@ def _start_workspace_warmup(workspace: Workspace) -> None:
     ).start()
 
 
+def timings(
+    workspace: Workspace, app: str, *, host: CliHost = LOCAL_CLI_HOST
+) -> AbstractContextManager[object]:
+    if os.environ.get(TELEMETRY_VAR, "").lower() == "off":
+        return nullcontext()
+    return recording(Recorder(workspace.telemetry_file(), app=app, version=_version(host)))
+
+
+def _version(host: CliHost) -> str:
+    """The checkout's commit, so timings can be compared across changes."""
+    checkout = str(Path(__file__).parent)
+    try:
+        described = host.run(
+            ["git", "-C", checkout, "describe", "--always", "--dirty", "--exclude=*"], timeout=10
+        )
+    except (OSError, SubprocessError):
+        return __about__.VERSION
+    return described.stdout.strip() or __about__.VERSION
+
+
 def serve(
     workspace: Workspace,
     *,
@@ -101,7 +127,8 @@ def serve(
     os.environ[SERVER_VAR] = f"http://127.0.0.1:{port}"
     _start_workspace_warmup(workspace)
     app = create_app(workspace, timed_jobs=server_jobs, push_sender=WebPushSender(workspace))
-    uvicorn.run(app, host=host, port=port)
+    with timings(workspace, "server"):
+        uvicorn.run(app, host=host, port=port)
 
 
 def serve_simulator(
@@ -129,13 +156,14 @@ def serve_simulator(
         push_sender=WebPushSender(workspace) if push else NoSender(),
     )
     ui = SIMULATOR_PAGE.parents[1]
-    if (
-        not static
-        and host in {SIMULATOR_HOST, "localhost"}
-        and (ui / "scripts/simulator/start.mjs").is_file()
-    ):
-        serve_development(
-            uvicorn.Config(app, host=SIMULATOR_HOST, port=0), ui, port, LOCAL_CLI_HOST
-        )
-        return
-    uvicorn.run(app, host=host, port=port)
+    with timings(workspace, "simulator"):
+        if (
+            not static
+            and host in {SIMULATOR_HOST, "localhost"}
+            and (ui / "scripts/simulator/start.mjs").is_file()
+        ):
+            serve_development(
+                uvicorn.Config(app, host=SIMULATOR_HOST, port=0), ui, port, LOCAL_CLI_HOST
+            )
+        else:
+            uvicorn.run(app, host=host, port=port)

@@ -154,6 +154,10 @@ def _tile_from_editor(scope: str, identity: str, cache_dir: Path | None) -> byte
     editor_hit = _read_cached_webp(scope, identity, "editor", cache_dir)
     if editor_hit is None:
         return None
+    # A render that finished since the caller missed the tile stored its own, from the scene itself.
+    stored = _read_cached_webp(scope, identity, "tile", cache_dir)
+    if stored is not None:
+        return stored
     with Image.open(BytesIO(editor_hit)) as decoded:
         tile_img: Image.Image = decoded.convert("RGB")
     tile_img.thumbnail((TILE_MAX_EDGE, TILE_MAX_EDGE))
@@ -183,12 +187,13 @@ def _encode_shrunk_webp(
     editor_bytes = _encode_webp(
         editor_img, quality=CACHED_EDITOR_WEBP_QUALITY, method=CACHED_EDITOR_WEBP_METHOD
     )
-    _store_cached_webp(scope, identity, "editor", editor_bytes, cache_dir)
     editor_img.thumbnail((TILE_MAX_EDGE, TILE_MAX_EDGE))
     tile_bytes = _encode_webp(
         editor_img, quality=TILE_WEBP_QUALITY, method=CACHED_EDITOR_WEBP_METHOD
     )
+    # The tile first: a request that finds only the editor frame makes a softer tile from it.
     _store_cached_webp(scope, identity, "tile", tile_bytes, cache_dir)
+    _store_cached_webp(scope, identity, "editor", editor_bytes, cache_dir)
     return tile_bytes if scale == "tile" else editor_bytes
 
 

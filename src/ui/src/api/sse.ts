@@ -5,6 +5,7 @@
  */
 
 import { createParser } from "eventsource-parser";
+import { viewHeader } from "../telemetry/session";
 
 export interface EventStreamOptions<Event> {
   lastEventId?: number;
@@ -35,8 +36,10 @@ export function openEventStream<Event>(
   options: EventStreamOptions<Event>,
 ): EventStreamHandle {
   const controller = new AbortController();
-  const headers =
-    options.lastEventId !== undefined ? { "Last-Event-ID": String(options.lastEventId) } : {};
+  const headers = {
+    ...viewHeader(),
+    ...(options.lastEventId !== undefined && { "Last-Event-ID": String(options.lastEventId) }),
+  };
 
   async function read(): Promise<void> {
     let response: Response;

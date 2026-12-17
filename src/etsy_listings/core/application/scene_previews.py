@@ -69,6 +69,7 @@ from etsy_listings.core.render.identity import (
 )
 from etsy_listings.core.render.maps import DerivedMapCache
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.calibration import Calibration, CalibrationStore, MaskEdit
 from etsy_listings.core.workspace.file_version import (
@@ -414,6 +415,7 @@ def _full_photo_warp(
         photo_pixels=photo_pixels, layers=[(cfg, decoded[path][1]) for cfg, path in painted]
     )
 
+    @timed("photo_warp.render")
     def compose() -> bytes:
         maps = DerivedMapCache(scene.derived_dir)
         image = compose_preview(

@@ -64,6 +64,10 @@ WRITERS: dict[str, tuple[str, str]] = {
         'STAGING_ARCHIVE_FILE = "upload.zip"',
         ".cache/staging/s1/upload.zip",
     ),
+    "core/workspace/workspace.py": (
+        "self.cache(layout.TELEMETRY_DIR, layout.TELEMETRY_FILE)",
+        ".cache/telemetry/telemetry.db-wal",
+    ),
     "core/preparation/artifacts.py": (
         "template_map_generation_dir(name, generation, staging=True)",
         "mockup-templates/tees/_renderer/maps/staging/g1/placement.npz",
