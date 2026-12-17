@@ -86,6 +86,9 @@ EXCLUDES: tuple[str, ...] = (
     ".*.renaming.png",
     ".cache/staging/*/uploads/incoming.png",
     ".cache/staging/*/upload.zip",
+    ".cache/cache.db",
+    ".cache/cache.db-wal",
+    ".cache/cache.db-shm",
     "_renderer/maps/staging",
     "_renderer/calibration-transaction",
 )

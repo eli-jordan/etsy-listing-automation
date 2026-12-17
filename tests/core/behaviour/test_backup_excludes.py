@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 import etsy_listings
-from etsy_listings.core.application.backup_run import BackupRunner
+from etsy_listings.core.application.backup_run import EXCLUDES, BackupRunner
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.backup.restic import Restic, tree_path
 from etsy_listings.core.workspace.workspace import Workspace
@@ -71,7 +71,17 @@ WRITERS: dict[str, tuple[str, str]] = {
         "template_calibration_transaction(name)",
         "mockup-templates/tees/_renderer/calibration-transaction/manifest.json",
     ),
+    "core/workspace/sqlite.py": (
+        '_SIDECAR_SUFFIXES = ("-wal", "-shm")',
+        ".cache/cache.db-wal",
+    ),
 }
+
+SQLITE_CACHE_FILES = (
+    ".cache/cache.db",
+    ".cache/cache.db-wal",
+    ".cache/cache.db-shm",
+)
 
 KEPT = (
     ".env",
@@ -96,6 +106,14 @@ def test_each_writer_still_names_its_temporaries_as_the_list_expects(writer: str
     )
 
 
+def test_sqlite_cache_files_are_excluded_from_backups() -> None:
+    assert 'CACHE_DB_FILE = "cache.db"' in (SOURCE / "core/workspace/layout.py").read_text(
+        encoding="utf-8"
+    )
+    for pattern in SQLITE_CACHE_FILES:
+        assert pattern in EXCLUDES
+
+
 @pytest.mark.restic
 def test_the_backup_leaves_out_every_temporary_and_keeps_its_neighbours(
     restic_binary: Path, workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -104,7 +122,8 @@ def test_the_backup_leaves_out_every_temporary_and_keeps_its_neighbours(
     workspace = configure_backups(workspace_root, tmp_path / "backups", password=None)
     binaries = ResticBinaries(home=tmp_path / "home")
     initialise(workspace, tmp_path / "home")
-    for relative in [sample for _, sample in WRITERS.values()] + list(KEPT[1:]):
+    excluded_samples = sorted({sample for _, sample in WRITERS.values()} | set(SQLITE_CACHE_FILES))
+    for relative in excluded_samples + list(KEPT[1:]):
         path = workspace_root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x")
@@ -114,7 +133,7 @@ def test_the_backup_leaves_out_every_temporary_and_keeps_its_neighbours(
 
     assert record.outcome == "succeeded", record.message
     assert sorted(set(KEPT) - stored) == []
-    assert sorted(stored & {sample for _, sample in WRITERS.values()}) == []
+    assert sorted(stored & set(excluded_samples)) == []
 
 
 def _snapshot_files(workspace: Workspace, restic: Restic) -> set[str]:

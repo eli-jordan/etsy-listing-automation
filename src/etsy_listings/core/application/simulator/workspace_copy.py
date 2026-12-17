@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.sqlite import backup_sqlite, close_workspace_dbs
 from etsy_listings.core.workspace.trees import remove_tree
 
 LEFT_OUT: Final = frozenset(
@@ -34,6 +35,13 @@ LEFT_OUT: Final = frozenset(
 nothing in it can rotate the live shop's refresh token."""
 
 DROPPED_SECRETS: Final = frozenset({"ETSY_LISTINGS_BACKUP_PASSWORD"})
+_LIVE_CACHE_DB_FILES: Final = frozenset(
+    {
+        layout.CACHE_DB_FILE,
+        f"{layout.CACHE_DB_FILE}-wal",
+        f"{layout.CACHE_DB_FILE}-shm",
+    }
+)
 SUFFIX: Final = "-sim"
 
 
@@ -82,16 +90,24 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
             )
         if not reset:
             return Prepared(copy, record, copied=False)
+        close_workspace_dbs(copy)
         remove_tree(copy)
     if not (live / layout.SHOP_FILE).is_file():
         raise RefusedError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
-    shutil.copytree(live, copy, ignore=_top_level(live))
+    shutil.copytree(live, copy, ignore=_ignored(live))
+    _copy_cache_db(live, copy)
     _copy_kept_records(live, copy)
     _drop_backups(copy / layout.SETTINGS_FILE)
     _drop_secrets(copy / layout.ENV_FILE)
     record = CopyRecord(copied_from=str(live), copied_at=now)
     write_json_atomic(marker(copy), record.model_dump(mode="json"))
     return Prepared(copy, record, copied=True)
+
+
+def _copy_cache_db(live: Path, copy: Path) -> None:
+    source = live / layout.CACHE_DIR / layout.CACHE_DB_FILE
+    if source.is_file():
+        backup_sqlite(source, copy / layout.CACHE_DIR / layout.CACHE_DB_FILE)
 
 
 def _copy_kept_records(live: Path, copy: Path) -> None:
@@ -101,9 +117,16 @@ def _copy_kept_records(live: Path, copy: Path) -> None:
             shutil.copytree(live / records, copy / records)
 
 
-def _top_level(live: Path) -> Callable[[str, list[str]], set[str]]:
+def _ignored(live: Path) -> Callable[[str, list[str]], set[str]]:
+    live_cache = live / layout.CACHE_DIR
+
     def ignore(folder: str, names: list[str]) -> set[str]:
-        return set(names) & LEFT_OUT if Path(folder) == live else set()
+        current = Path(folder)
+        if current == live:
+            return set(names) & LEFT_OUT
+        if current == live_cache:
+            return set(names) & _LIVE_CACHE_DB_FILES
+        return set()
 
     return ignore
 

@@ -16,6 +16,7 @@ from etsy_listings.core.application.simulator.workspace_copy import (
     read_record,
 )
 from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.workspace.sqlite import CACHE_MIGRATIONS, WorkspaceDb
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 LATER = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
@@ -108,3 +109,48 @@ def test_refuses_a_copy_that_overlaps_the_live_workspace(live: Path, inside: str
 def test_refuses_a_folder_that_is_not_a_workspace(tmp_path: Path) -> None:
     with pytest.raises(RefusedError, match="not a workspace"):
         prepare(tmp_path / "nothing", tmp_path / "copy", reset=False, now=NOW)
+
+
+def test_snapshots_cache_db_cleanly_without_wal_or_shm_artifacts(live: Path) -> None:
+    live_db = WorkspaceDb(
+        live / ".cache" / "cache.db",
+        role="cache",
+        synchronous="OFF",
+        migrations=CACHE_MIGRATIONS,
+        recover_on_corrupt=True,
+    )
+    with live_db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("art.png", "v1", "dark"),
+        )
+
+    copy = default_copy(live)
+    # Keep a live read handle open while copying so -wal and -shm exist in live/.cache/.
+    with live_db.read():
+        assert (live / ".cache" / "cache.db-wal").is_file()
+        prepared = prepare(live, copy, reset=False, now=NOW)
+
+    assert prepared.copied
+    assert (copy / ".cache" / "cache.db").is_file()
+    assert not (copy / ".cache" / "cache.db-wal").exists()
+    assert not (copy / ".cache" / "cache.db-shm").exists()
+
+    copy_db = WorkspaceDb(
+        copy / ".cache" / "cache.db",
+        role="cache",
+        synchronous="OFF",
+        migrations=CACHE_MIGRATIONS,
+        recover_on_corrupt=True,
+    )
+    with copy_db.read() as conn:
+        row = conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'art.png'"
+        ).fetchone()
+    assert row == ("dark",)
+
+    # Resetting closes copy's open SQLite handles before removing the directory on Windows.
+    reset = prepare(live, copy, reset=True, now=LATER)
+    assert reset.copied
+    assert not (copy / ".cache" / "cache.db-wal").exists()
+    assert not (copy / ".cache" / "cache.db-shm").exists()
