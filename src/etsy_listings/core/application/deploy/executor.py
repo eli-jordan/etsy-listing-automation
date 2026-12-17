@@ -7,6 +7,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, fields
 from functools import singledispatch
 
+from etsy_listings.core import telemetry
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.dependencies import ContextFactory
 from etsy_listings.core.application.deploy.events import (
@@ -98,7 +99,8 @@ class RunExecutor:
         with ticket:
             # A plan cancelled while it was held has already ended.
             if run.phase not in TERMINAL_PHASES:
-                self._execute(run)
+                with telemetry.span("run", f"{run.kind} {run.scope}", run=run.id):
+                    self._execute(run)
 
     def _should_stop(self, run: Run) -> bool:
         return run.cancel_requested or self._stop.is_set()

@@ -64,6 +64,7 @@ uv run etsy-listings apply <listing>|--all         # make those changes; --publi
 uv run etsy-listings unlock <listing>              # clear a Printify product stuck publishing
 uv run etsy-listings ui                            # serve the web UI (--host, --port)
 uv run etsy-listings simulator                     # fake buyers on a copy of the workspace (--reset, --port, --static)
+uv run etsy-listings perf-dashboard                # charts of how long pages, requests and deploys take
 uv run etsy-listings backup init|run|check         # set up, run or check the restic backup
 uv run etsy-listings backup snapshots|status       # list snapshots; show the configuration
 uv run etsy-listings backup restore <snapshot> <folder>  # restore into a new folder
