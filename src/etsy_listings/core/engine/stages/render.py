@@ -6,6 +6,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
+from contextvars import copy_context
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
@@ -909,7 +910,8 @@ class _Previews:
                 self._announce(image)
             else:
                 bench = _Bench(self.workspace, self.listing, previewing=True)
-                self._drawing[pool.submit(_draw_preview, image, bench, target)] = image
+                drawing = pool.submit(copy_context().run, _draw_preview, image, bench, target)
+                self._drawing[drawing] = image
 
     def _can_draw(self, image: ImageWork) -> bool:
         drawing = self._drawing.values()

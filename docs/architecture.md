@@ -1439,6 +1439,15 @@ workspace copy leaves `.state/push/` out, so it has its own key and devices.
 `src/ui/public/sw.js`. The phone reaches the live app through Tailscale Serve
 ([guide](guides/iphone-notifications.md)).
 
+## Performance timings
+
+`core/telemetry` records timings to `.cache/telemetry/telemetry.db` (ADR-0076); `hosting.timings`
+turns it on for the server and the simulator, and nothing records in the CLI or in tests.
+`RequestTiming`, the outermost middleware, makes each request a span, and the spans and tallies
+inside it find it through a context variable. `Deployments`' worker and the scheduler open one for
+each run and job. `src/ui/src/telemetry/` times page views, resources and slow presses, and posts
+them to `/api/telemetry`. The [guide](guides/performance-timings.md) has the schema and queries.
+
 ## Workspace references and media ownership
 
 `Workspace.discover()` honors an explicit root, then `ETSY_LISTINGS_ROOT`, then

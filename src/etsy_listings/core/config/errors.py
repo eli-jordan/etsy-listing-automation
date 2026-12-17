@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.telemetry import tallied
 
 
 class ConfigLoadError(UserFacingError, ValueError):
@@ -33,6 +34,7 @@ def load_model[Model: BaseModel](
         raise format_validation_error(path, exc) from exc
 
 
+@tallied("yaml")
 def parse_yaml(path: Path, text: str) -> Any:
     try:
         return yaml.safe_load(text)

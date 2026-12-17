@@ -3372,6 +3372,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/telemetry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Report
+     * @description Records a browser's timings. Does nothing while the server records none.
+     */
+    post: operations["report_api_telemetry_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/templates": {
     parameters: {
       query?: never;
@@ -3991,6 +4011,8 @@ export interface components {
       etsy_url: string;
       /** Simulator */
       simulator: boolean;
+      /** Telemetry */
+      telemetry: boolean;
     };
     /** Applied */
     Applied: {
@@ -5146,6 +5168,33 @@ export interface components {
       message?: string | null;
       /** Ok */
       ok: boolean;
+    };
+    /** ClientEvent */
+    ClientEvent: {
+      /** Attributes */
+      attributes?: {
+        [key: string]: number | boolean | string | null;
+      };
+      /** Duration Ms */
+      duration_ms: number;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "view" | "resource" | "interaction";
+      /** Name */
+      name: string;
+      /** Started At */
+      started_at: number;
+      /** Trace */
+      trace?: string | null;
+      /** View */
+      view: string;
+    };
+    /** ClientReport */
+    ClientReport: {
+      /** Events */
+      events: components["schemas"]["ClientEvent"][];
     };
     /**
      * ColourAssignment
@@ -19338,6 +19387,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  report_api_telemetry_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ClientReport"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

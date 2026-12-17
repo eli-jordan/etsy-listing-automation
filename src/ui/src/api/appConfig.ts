@@ -6,7 +6,9 @@ export type AppConfig = components["schemas"]["AppConfig"];
 
 export const ETSY_URL = "https://www.etsy.com";
 
-let config: AppConfig = { etsy_url: ETSY_URL, simulator: false };
+const UNKNOWN: AppConfig = { etsy_url: ETSY_URL, simulator: false, telemetry: false };
+
+let config = UNKNOWN;
 const listeners = new Set<() => void>();
 
 function set(next: AppConfig) {
@@ -16,6 +18,9 @@ function set(next: AppConfig) {
 
 /** Where the app's Etsy links point: Etsy itself, or a buyer simulator's pages. */
 export const currentEtsyUrl = () => config.etsy_url;
+
+/** Whether the server records timings, so the browser's are worth sending. */
+export const recordsTimings = () => config.telemetry;
 
 /** The server's config, re-rendering when it arrives. */
 export function useAppConfig(): AppConfig {
@@ -39,6 +44,6 @@ export async function loadAppConfig(): Promise<void> {
       set({ ...data, etsy_url: url });
     }
   } catch {
-    set({ etsy_url: ETSY_URL, simulator: false });
+    set(UNKNOWN);
   }
 }

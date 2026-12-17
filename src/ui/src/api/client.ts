@@ -1,6 +1,7 @@
 import { type QueryFunction, type QueryKey, queryOptions } from "@tanstack/react-query";
 import createClient, { type Middleware } from "openapi-fetch";
 import createQueryHooks from "openapi-react-query";
+import { viewFetch } from "../telemetry/session";
 import type { paths } from "./schema";
 
 /** What a refusal carries beside its sentence. */
@@ -118,7 +119,7 @@ const throwFailures: Middleware = {
  * The typed client. Same origin: Vite's dev proxy forwards /api, and production is served by
  * the FastAPI app. It looks `fetch` up on each call, so a test's fake server answers it.
  */
-export const client = createClient<paths>({ baseUrl: "", fetch: (request) => fetch(request) });
+export const client = createClient<paths>({ baseUrl: "", fetch: (request) => viewFetch(request) });
 client.use(throwFailures);
 
 /** Typed TanStack Query options for `client`'s calls, keyed `[method, path, init]`. */

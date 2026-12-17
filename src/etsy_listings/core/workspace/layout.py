@@ -212,6 +212,10 @@ listing (``{name}.json``), which moves and goes with the listing as
 MARKET_SEARCH_DIR = "search"
 MARKET_STATS_DIR = "stats"
 MARKET_SNAPSHOTS_DIR = "snapshots"
+TELEMETRY_DIR = "telemetry"
+TELEMETRY_FILE = "telemetry.db"
+"""Inside :data:`TELEMETRY_DIR`, in the cache (ADR-0076): how long the app's work took, kept 30
+days. Left out of backups: it changes constantly and nothing depends on it."""
 STAGING_DIR = "staging"
 """Batch creation's staging sessions, one directory per session:
 :data:`STAGING_SESSION_FILE`, the frozen listing template's own files in

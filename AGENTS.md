@@ -27,6 +27,7 @@ src/etsy_listings/
       images; files.py (LayerFiles) is the only way to read, save or search layer files, components.py owns the
       graphic components, renderer.py is the Node worker
     market/ market-informed SEO research
+    telemetry/ timings of requests, runs and slow work, in `.cache/telemetry/telemetry.db`; read docs/guides/performance-timings.md before looking for what is slow
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation
     application/ operations shared by server and CLI, one module per workflow, no re-exports: listing reads, edits,
