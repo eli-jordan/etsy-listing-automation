@@ -89,9 +89,7 @@ export function ShipByCard({ page }: { page: OrderPage }) {
       <h2 className={NEXT_TITLE}>
         <WarningIcon className={WARN_ICON} weight="fill" aria-hidden="true" /> Ship-by date at risk
       </h2>
-      <p className={NEXT_BODY}>
-        {shipBy.risk}. Etsy's ship-by date is {dayHeading(shipBy.due)}.
-      </p>
+      {shipBy.why && <p className={NEXT_BODY}>{shipBy.why}.</p>}
       <ExtendShipBy receipt={page.receipt} shipBy={shipBy} />
       <div>
         <button

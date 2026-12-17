@@ -1,5 +1,8 @@
 import type { OrderPage } from "../../api/orders";
 
+/** In an order page's address, opens it with its ship-by date ready to move. */
+export const EXTEND = "extend";
+
 export type ShipBy = NonNullable<OrderPage["ship_by"]>;
 
 /** Why the date can't move now, or null while it can. */

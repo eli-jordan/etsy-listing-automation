@@ -116,7 +116,7 @@ function Body({ a, order, open, close }: { a: AssistState; order: ExtensionOrder
         </Strip>
       ) : a.sentAt ? (
         <Strip tone="info" icon={<Icon name="check" size={16} />}>
-          <span><strong>Sent {clock(a.sentAt)}</strong> and logged in the app. {order.next}.</span>
+          <span><strong>Sent {clock(a.sentAt)}</strong> and logged in the app.{order.next && ` ${order.next}.`}</span>
           <button type="button" className="sa-link" onClick={a.dismissSent}>OK</button>
         </Strip>
       ) : (
@@ -140,7 +140,7 @@ function Tray({ a, order, close }: { a: AssistState; order: ExtensionOrder; clos
   return (
     <section className="sa-tray">
       <header className="sa-tray__head">
-        <span className="sa-tray__title">{order.next}</span>
+        <span className="sa-tray__title">{order.next || order.label}</span>
         <span className="sa-muted sa-num">#{order.receipt}</span>
         <button type="button" className="sa-iconbtn" title="Capture thread" aria-label="Capture thread" disabled={a.busy} onClick={() => void a.capture()}>
           <Icon name="refresh" />

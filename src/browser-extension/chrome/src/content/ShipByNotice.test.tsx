@@ -32,7 +32,7 @@ function etsy() {
       document.querySelector("#drawer-menu")!.replaceChildren(clone("drawer-items"));
     } else if (el.getAttribute("role") === "menuitem") {
       pressedFor.push(el.dataset.order);
-      document.querySelector("#wt-portals")!.replaceChildren(clone("dialog"));
+      document.querySelector("#wt-modal-container")!.replaceChildren(clone("dialog"));
     }
   });
   document.body.addEventListener("submit", (event) => {
@@ -47,7 +47,7 @@ const button = (name: string) =>
   [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find(
     (b) => b.textContent === name,
   )!;
-const closeDialog = () => document.querySelector("#wt-portals")!.replaceChildren();
+const closeDialog = () => document.querySelector("#wt-modal-container")!.replaceChildren();
 const settle = (ms = 40) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
 
 async function handOff(to = DEC_28, props: Partial<Parameters<typeof ShipByNotice>[0]> = {}) {
@@ -151,7 +151,7 @@ describe("the ship-by hand-off", () => {
     document.querySelector("aside")!.remove();
     document.querySelectorAll(".order-row")[1]!.remove();
     await handOff();
-    await vi.waitFor(() => expect(notice.textContent).toContain("wasn't found for this order"));
+    await vi.waitFor(() => expect(notice.textContent).toContain("The order's menu wasn't found"));
     expect(pressedFor).toEqual([]);
   });
 

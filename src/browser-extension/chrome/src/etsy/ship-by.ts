@@ -21,12 +21,13 @@ export function orderMenu(doc: Document, receipt: number): HTMLElement | null {
   return ours.at(-1) ?? null;
 }
 
-/** The menu's "Update ship by date", in the menu that is open. The list keeps its closed
- * menus in the page, hidden. */
+/** The menu's "Update ship by date", in the menu that is open. Each menu marks itself hidden or
+ * not, so only the nearest mark counts: the order's drawer sits in a container Etsy marks hidden
+ * while the drawer is on the screen. */
 function menuItem(doc: Document): HTMLElement | null {
   const items = [...doc.querySelectorAll<HTMLElement>(SEL.menuItem)];
   return (
-    items.find((el) => SEL.updateShipBy.test((el.textContent ?? "").trim()) && !el.closest('[aria-hidden="true"]')) ??
+    items.find((el) => SEL.updateShipBy.test((el.textContent ?? "").trim()) && el.closest("[aria-hidden]")?.getAttribute("aria-hidden") !== "true") ??
     null
   );
 }
@@ -62,7 +63,9 @@ function choose(date: HTMLSelectElement, value: string) {
 
 export type ShipByFilled = { ok: true; dialog: ShipByDialog } | { ok: false; error: string };
 
-const NOT_FOUND = "Etsy's Update ship by date dialog wasn't found for this order.";
+const NO_MENU = "The order's menu wasn't found on Etsy's page.";
+const NO_ITEM = "The order's menu didn't offer Update ship by date.";
+const NO_DIALOG = "Etsy's Update ship by date dialog didn't open.";
 const LEFT = "The page moved on to another order before the date was filled in.";
 
 /** Opens the order's dialog, or takes the one already open, and fills it in. A null `note`
@@ -75,15 +78,15 @@ export async function fillShipBy(
   if (!shipByDialog(doc)) {
     const menu = await waitFor(() => orderMenu(doc, receipt), { timeoutMs: 20_000, ...timing });
     if (!stillHere()) return { ok: false, error: LEFT };
-    if (!menu) return { ok: false, error: NOT_FOUND };
+    if (!menu) return { ok: false, error: NO_MENU };
     press(menu);
     const item = await waitFor(() => menuItem(doc), { timeoutMs: 5000, ...timing });
-    if (!item) return { ok: false, error: NOT_FOUND };
+    if (!item) return { ok: false, error: NO_ITEM };
     press(item);
   }
   const dialog = await waitFor(() => shipByDialog(doc), { timeoutMs: 10_000, ...timing });
   if (!stillHere()) return { ok: false, error: LEFT };
-  if (!dialog) return { ok: false, error: NOT_FOUND };
+  if (!dialog) return { ok: false, error: NO_DIALOG };
   const value = optionFor(dialog.date, to);
   if (!value) return { ok: false, error: "Etsy doesn't offer that date for this order." };
   choose(dialog.date, value);

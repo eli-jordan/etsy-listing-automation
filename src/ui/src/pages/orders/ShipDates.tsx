@@ -1,17 +1,19 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { OrderRow } from "../../api/orders";
 import { useNow } from "../../hooks/useNow";
 import { BrandIcon } from "./BrandIcon";
+import { EXTEND } from "./extension";
 import { dayHeading, daysAfter, relativeDay } from "./orderText";
 
 const LINE = "flex items-center gap-[6px] whitespace-nowrap [&>svg]:size-[16px] [&>svg]:flex-none";
 
 /** When Etsy expects the order to ship and when Printify says it will, each by its site's
- * favicon, as days from today with the date itself on hover. Printify's turns red when it is the later, with by how much; when it is the
- * sooner, how early is in green. `across` sets them
- * side by side, for the phone's card. */
+ * favicon, as days from today with the date itself on hover. Printify's turns red when it is the
+ * later, with by how much, which opens the order with its ship-by date ready to move; when it is
+ * the sooner, how early is in green. `across` sets them side by side, for the phone's card. */
 export function ShipDates({ row, across = false }: { row: OrderRow; across?: boolean }) {
   const now = useNow();
   if (!row.ship_by) return null;
@@ -44,7 +46,18 @@ export function ShipDates({ row, across = false }: { row: OrderRow; across?: boo
           )}
         </span>
       )}
-      <Margin late={late} risk={risk} />
+      {late > 0 || risk ? (
+        <Link
+          className="relative z-[2] self-start text-inherit no-underline hover:underline"
+          to={`/orders/${row.receipt}?${EXTEND}`}
+          title="Move the ship-by date"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Margin late={late} risk={risk} />
+        </Link>
+      ) : (
+        <Margin late={late} risk={risk} />
+      )}
     </span>
   );
 }

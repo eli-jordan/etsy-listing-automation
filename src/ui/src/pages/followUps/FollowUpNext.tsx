@@ -249,7 +249,7 @@ function Standing({ page }: { page: OrderPage }) {
       <div>
         <span className="eyebrow text-accent-700">Follow-ups</span>
         <h2 className={NEXT_TITLE}>{page.next_step.title}</h2>
-        <p className={NEXT_BODY}>
+        <p className={`${NEXT_BODY} empty:hidden`}>
           {page.next_step.body}
           {row.review && (
             <span className="tracking-[1px] text-accent" aria-label={`${row.review.rating} stars`}>

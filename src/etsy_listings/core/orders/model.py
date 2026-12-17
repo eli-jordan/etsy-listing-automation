@@ -317,18 +317,6 @@ class ReceiptFields(BaseModel):
             return self.ship_by
         return change.to
 
-    @property
-    def for_someone_else(self) -> bool:
-        """A gift, or an address under another name than the buyer's account. "Kat" buying for
-        "Katherine Price" is one person."""
-        if self.is_gift:
-            return True
-        if not self.buyer_name_looked_up or not self.buyer_first_name or not self.recipient_name:
-            return False
-        buyer = self.buyer_first_name.casefold()
-        recipient = self.recipient_name.split()[0].casefold()
-        return not (buyer.startswith(recipient) or recipient.startswith(buyer))
-
     def turns(self, vocabulary: ReadingVocabulary) -> list[ReplyTurn]:
         return [turn for turn in self.replies if turn.vocabulary == vocabulary]
 

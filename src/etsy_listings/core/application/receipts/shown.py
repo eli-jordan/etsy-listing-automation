@@ -115,6 +115,11 @@ class ReceiptShown:
         return ship_by.risk(self.receipt.follow_up, self._context.now)
 
     @property
+    def ship_by_why(self) -> str | None:
+        """The risk where both dates are on show: ``None`` when they already say it."""
+        return ship_by.unsaid(self.receipt.follow_up, self.ship_by_risk)
+
+    @property
     def late_leads(self) -> bool:
         """The late warning is the order's Next only when nothing else needs the seller: what
         does, such as approving it in Printify, may be what gets it shipped in time."""
@@ -149,9 +154,10 @@ class ReceiptShown:
 
     @property
     def next(self) -> str:
-        """The Next card's title, or the follow-up's Next sentence."""
-        if self.late_leads and self.ship_by_risk is not None:
-            return self.ship_by_risk
+        """The Next card's title, or the follow-up's Next sentence; empty when the status and
+        the dates beside it say it all."""
+        if self.late_leads:
+            return self.ship_by_why or ""
         custom = self._custom_now
         return custom.next.title if custom else self.follow_up.progress.next
 
@@ -259,9 +265,10 @@ def _from_card(kind: NextKind, card: NextCard) -> NextStep:
 
 
 def _ship_by(shown: ReceiptShown) -> NextStep | None:
-    if not shown.late_leads or shown.ship_by_risk is None:
+    if not shown.late_leads:
         return None
-    return NextStep(kind="ship_by", title=LATE, body=f"{shown.ship_by_risk}.")
+    why = shown.ship_by_why
+    return NextStep(kind="ship_by", title=LATE, body=f"{why}." if why else "")
 
 
 def _printify_approval(shown: ReceiptShown) -> NextStep | None:

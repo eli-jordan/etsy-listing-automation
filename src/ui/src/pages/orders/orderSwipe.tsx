@@ -134,5 +134,5 @@ function ownActions(row: OrderRow, acts: ListActs): SwipeAction[] {
 export function orderActions(row: OrderRow, acts: ListActs): SwipeAction[] {
   const actions = ownActions(row, acts);
   if (actions.length > 0 || row.group !== "needs_you") return actions;
-  return [openAction(row.next, acts.open)];
+  return [openAction(row.next || row.label, acts.open)];
 }

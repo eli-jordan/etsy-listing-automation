@@ -97,7 +97,7 @@ export function removedNote(order: Order): string | null {
   return `Removed 90 days after ${order.status === "cancelled" ? "cancellation" : "delivery"}`;
 }
 
-/** Who an order goes to when that isn't the buyer, as the list and the page both carry it. */
-export type Recipient = OrderPage["recipient"];
+/** Who bought an order and who it ships to, as the list and the page both carry them. */
+export type People = OrderPage["people"];
 
-export const UNKNOWN = "name not known yet";
+export const UNKNOWN = "name not known";

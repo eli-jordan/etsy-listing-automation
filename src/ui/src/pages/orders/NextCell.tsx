@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
+import { EXTEND } from "./extension";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff } from "./etsyHandOff";
 import { useReceiptAction } from "./useOrderPage";
@@ -57,7 +58,7 @@ function Mini({
 }) {
   return (
     <span className="grid min-w-0 gap-[4px]">
-      <span className="font-semibold text-text">{title}</span>
+      {title && <span className="font-semibold text-text">{title}</span>}
       {body && (
         <span
           className={
@@ -127,7 +128,7 @@ function ShipByMini({ row }: { row: OrderRow }) {
     <Mini title={row.next} body={null}>
       <Link
         className="btn btn-primary btn-sm"
-        to={`/orders/${row.receipt}`}
+        to={`/orders/${row.receipt}?${EXTEND}`}
         onClick={(event) => event.stopPropagation()}
       >
         Extend ship-by date

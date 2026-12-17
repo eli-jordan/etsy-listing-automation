@@ -528,28 +528,6 @@ def test_a_gift_keeps_both_names(
     found = FollowUps(workspace).require(RECEIPT)
     assert (found.buyer_name, found.recipient_name) == ("Judy Rivera", "Monica Bell")
     assert found.is_gift
-    assert found.for_someone_else
-
-
-def _ships_to(
-    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources, name: str
-) -> bool:
-    receipts.seed_user(900, first_name="Judi")
-    receipts.seed_receipt(ETSY_SHOP, _receipt(name=name))
-    _sync(workspace, receipts, sources, now=NOW)
-    return FollowUps(workspace).require(RECEIPT).for_someone_else
-
-
-def test_an_address_under_another_name_is_for_someone_else(
-    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
-) -> None:
-    assert _ships_to(workspace, receipts, sources, "Monica Bell")
-
-
-def test_the_buyers_longer_name_on_the_address_is_still_the_buyer(
-    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
-) -> None:
-    assert not _ships_to(workspace, receipts, sources, "Judith Rivera")
 
 
 def test_an_order_from_before_gifts_were_read_learns_its_names_though_etsy_lists_no_change(

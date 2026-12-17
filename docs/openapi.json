@@ -11127,6 +11127,9 @@
           "next_step": {
             "$ref": "#/components/schemas/NextStep"
           },
+          "people": {
+            "$ref": "#/components/schemas/OrderPeople"
+          },
           "phase": {
             "enum": [
               "custom",
@@ -11149,16 +11152,6 @@
           "receipt": {
             "title": "Receipt",
             "type": "integer"
-          },
-          "recipient": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OrderRecipient"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "ship_by": {
             "anyOf": [
@@ -11218,10 +11211,43 @@
           "custom",
           "follow_up",
           "printify_url",
-          "recipient",
+          "people",
           "ship_by"
         ],
         "title": "OrderPage",
+        "type": "object"
+      },
+      "OrderPeople": {
+        "description": "Who bought an order and who it ships to, often the same person.",
+        "properties": {
+          "buyer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient"
+          }
+        },
+        "required": [
+          "buyer",
+          "recipient"
+        ],
+        "title": "OrderPeople",
         "type": "object"
       },
       "OrderQuestion": {
@@ -11251,37 +11277,6 @@
           "label"
         ],
         "title": "OrderQuestion",
-        "type": "object"
-      },
-      "OrderRecipient": {
-        "description": "Who an order goes to when that isn't the buyer.",
-        "properties": {
-          "buyer": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer"
-          },
-          "gift": {
-            "title": "Gift",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "buyer",
-          "name",
-          "gift"
-        ],
-        "title": "OrderRecipient",
         "type": "object"
       },
       "OrderRow": {
@@ -11371,6 +11366,9 @@
             "title": "Ordered At",
             "type": "string"
           },
+          "people": {
+            "$ref": "#/components/schemas/OrderPeople"
+          },
           "phase": {
             "enum": [
               "custom",
@@ -11416,16 +11414,6 @@
           "receipt": {
             "title": "Receipt",
             "type": "integer"
-          },
-          "recipient": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OrderRecipient"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "ship_by": {
             "anyOf": [
@@ -11526,7 +11514,7 @@
           "listing",
           "ordered_at",
           "buyer_first_name",
-          "recipient",
+          "people",
           "variant",
           "ship_by",
           "ship_by_risk",
@@ -11767,6 +11755,17 @@
               }
             ],
             "title": "Suggested"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
           }
         },
         "required": [
@@ -11774,6 +11773,7 @@
           "moved_from",
           "printify_ships_at",
           "risk",
+          "why",
           "can_extend",
           "dates",
           "suggested"

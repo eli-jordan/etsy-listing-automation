@@ -323,8 +323,7 @@ def _before_shipping(f: FollowUp) -> _Shown:
             "Approve this order to start production.",
             NextAction(label=label, does="printify", url=f.printify_approval_url),
         )
-    ship_by = f" by {_day(f.due_to_ship)}" if f.due_to_ship else ""
-    return _Shown("waiting_to_ship", "Waiting to ship", f"Printify ships it{ship_by}")
+    return _Shown("waiting_to_ship", "Waiting to ship", "")
 
 
 def _after_delivery(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Shown:

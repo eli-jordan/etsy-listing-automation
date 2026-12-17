@@ -1,7 +1,7 @@
 not shipped:
   standing: waiting_to_ship
   label: Waiting to ship
-  next: Printify ships it
+  next: ''
   due: null
   due_since: null
   steps:
@@ -20,7 +20,7 @@ not shipped:
 not shipped with a ship-by date:
   standing: waiting_to_ship
   label: Waiting to ship
-  next: Printify ships it by 23 Nov
+  next: ''
   due: null
   due_since: null
   steps:
