@@ -231,7 +231,8 @@ document's ``./`` refs resolve (spec, *Frozen staging*)."""
 AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""
-RUNS_DB = "runs.db"
+CACHE_DB_FILE = "cache.db"
+"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0076)."""
 FX_CACHE_FILE = "fx.json"
 
 ROOT_ENV_VAR = "ETSY_LISTINGS_ROOT"

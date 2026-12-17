@@ -1,0 +1,328 @@
+"""Shared SQLite layer: WAL pragmas, user_version migrations, transactions, concurrency,
+corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0076, P3, P6)."""
+
+from __future__ import annotations
+
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pytest
+
+from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace.sqlite import (
+    WorkspaceDb,
+    backup_sqlite,
+    cache_db,
+    close_all_dbs,
+    close_workspace_dbs,
+)
+from etsy_listings.core.workspace.trees import remove_tree
+
+
+def _create_items(conn: sqlite3.Connection) -> None:
+    conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+
+
+def _add_note_column(conn: sqlite3.Connection) -> None:
+    conn.execute("ALTER TABLE items ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+
+
+def test_layout_exposes_cache_db_and_removes_unused_runs_db(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+
+    assert layout.CACHE_DB_FILE == "cache.db"
+    assert not hasattr(layout, "RUNS_DB")
+    assert workspace.cache_db_file() == workspace.root / layout.CACHE_DIR / "cache.db"
+
+
+def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = cache_db(workspace)
+
+    with db.read() as conn:
+        journal = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        busy = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        sync = conn.execute("PRAGMA synchronous").fetchone()[0]
+        fk = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+        temp = conn.execute("PRAGMA temp_store").fetchone()[0]
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+
+    assert journal.lower() == "wal"
+    assert busy == 5000
+    assert sync == 0  # OFF
+    assert fk == 1
+    assert temp == 2  # MEMORY
+    assert version == 1
+    assert {"design_backdrops", "template_swatches", "pixel_digests", "fit_digests"} <= tables
+
+
+def test_migrations_run_once_in_order_and_upgrade_existing_databases(tmp_path: Path) -> None:
+    path = tmp_path / "app.db"
+    ran: list[int] = []
+
+    def m1(conn: sqlite3.Connection) -> None:
+        ran.append(1)
+        _create_items(conn)
+
+    def m2(conn: sqlite3.Connection) -> None:
+        ran.append(2)
+        _add_note_column(conn)
+
+    db_v1 = WorkspaceDb(path, role="test", synchronous="FULL", migrations=((1, m1),))
+    with db_v1.write() as conn:
+        conn.execute("INSERT INTO items (id, label) VALUES (1, 'first')")
+    with db_v1.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert conn.execute("PRAGMA synchronous").fetchone()[0] == 2  # FULL
+
+    db_v2 = WorkspaceDb(path, role="test", synchronous="FULL", migrations=((1, m1), (2, m2)))
+    with db_v2.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("SELECT id, label, note FROM items").fetchall() == [(1, "first", "")]
+
+    assert ran == [1, 2]
+
+
+def test_write_transaction_rolls_back_on_exception(tmp_path: Path) -> None:
+    db = WorkspaceDb(
+        tmp_path / "tx.db",
+        role="test",
+        synchronous="FULL",
+        migrations=((1, _create_items),),
+    )
+
+    def _failing_write() -> None:
+        with db.write() as conn:
+            conn.execute("INSERT INTO items (id, label) VALUES (1, 'rolled-back')")
+            raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        _failing_write()
+
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+
+
+def test_concurrent_multithread_reads_and_writes_succeed(tmp_path: Path) -> None:
+    db = WorkspaceDb(
+        tmp_path / "concurrent.db",
+        role="test",
+        synchronous="OFF",
+        migrations=((1, _create_items),),
+    )
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0
+
+    def worker(worker_id: int) -> int:
+        for offset in range(15):
+            row_id = worker_id * 100 + offset
+            with db.write() as conn:
+                conn.execute(
+                    "INSERT INTO items (id, label) VALUES (?, ?)", (row_id, f"w{worker_id}")
+                )
+            with db.read() as conn:
+                count: int = conn.execute("SELECT COUNT(*) FROM items").fetchone()[0]
+                assert count >= 1
+        return worker_id
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(worker, range(6)))
+
+    assert results == list(range(6))
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 90
+
+
+def test_corrupt_cache_db_is_automatically_recreated(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db_path = workspace.cache_db_file()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db_path.write_bytes(b"not a valid sqlite database header")
+    db_path.with_name("cache.db-wal").write_bytes(b"stale wal")
+    db_path.with_name("cache.db-shm").write_bytes(b"stale shm")
+
+    db = cache_db(workspace)
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("a.png", "v1", "dark"),
+        )
+    with db.read() as conn:
+        row = conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
+        ).fetchone()
+
+    assert row == ("dark",)
+
+
+def test_non_recoverable_corrupt_db_raises_without_deleting_file(tmp_path: Path) -> None:
+    db_path = tmp_path / "state.db"
+    db_path.write_bytes(b"corrupt durable state")
+    db = WorkspaceDb(
+        db_path,
+        role="state",
+        synchronous="FULL",
+        migrations=((1, _create_items),),
+        recover_on_corrupt=False,
+    )
+
+    with pytest.raises(sqlite3.DatabaseError, match="backup restore"), db.read():
+        pass
+
+    assert db_path.read_bytes() == b"corrupt durable state"
+
+
+def test_backup_sqlite_produces_valid_snapshot_without_wal_or_shm(tmp_path: Path) -> None:
+    source_path = tmp_path / "live" / "cache.db"
+    dest_path = tmp_path / "copy" / "cache.db"
+    db = WorkspaceDb(
+        source_path,
+        role="cache",
+        synchronous="OFF",
+        migrations=((1, _create_items),),
+    )
+    with db.write() as conn:
+        conn.execute("INSERT INTO items (id, label) VALUES (7, 'kept')")
+
+    # Keep a live read handle open while snapshotting, as the server does.
+    with db.read():
+        backup_sqlite(source_path, dest_path)
+
+    assert dest_path.is_file()
+    assert not dest_path.with_name("cache.db-wal").exists()
+    assert not dest_path.with_name("cache.db-shm").exists()
+
+    copied = WorkspaceDb(dest_path, role="cache", synchronous="OFF")
+    with copied.read() as conn:
+        assert conn.execute("SELECT id, label FROM items").fetchall() == [(7, "kept")]
+
+
+def test_close_workspace_dbs_allows_remove_tree_on_windows(tmp_path: Path) -> None:
+    root = tmp_path / "ws"
+    db_path = root / ".cache" / "cache.db"
+    db = WorkspaceDb(
+        db_path,
+        role="cache",
+        synchronous="OFF",
+        migrations=((1, _create_items),),
+    )
+
+    def write_on_worker() -> None:
+        with db.write() as conn:
+            conn.execute("INSERT INTO items (id, label) VALUES (1, 'from-worker')")
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(write_on_worker).result()
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+
+    close_workspace_dbs(root)
+    remove_tree(root)
+
+    assert not root.exists()
+
+
+def test_close_all_dbs_closes_handles_and_allows_reopen(tmp_path: Path) -> None:
+    db_path = tmp_path / "reopen.db"
+    db = WorkspaceDb(
+        db_path,
+        role="test",
+        synchronous="OFF",
+        migrations=((1, _create_items),),
+    )
+    with db.write() as conn:
+        conn.execute("INSERT INTO items (id, label) VALUES (1, 'ok')")
+
+    close_all_dbs()
+
+    with db.read() as conn:
+        assert conn.execute("SELECT label FROM items WHERE id = 1").fetchone() == ("ok",)
+
+
+def test_read_and_write_with_recovery_recreate_on_mid_query_corrupt(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = cache_db(workspace)
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("a.png", "v1", "light"),
+        )
+
+    calls = 0
+
+    def corrupt_once(conn: sqlite3.Connection) -> tuple[str] | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise sqlite3.DatabaseError("database disk image is malformed")
+        return conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
+        ).fetchone()
+
+    assert db.read_with_recovery(corrupt_once) is None
+    assert calls == 2
+
+    write_calls = 0
+
+    def corrupt_write_once(conn: sqlite3.Connection) -> None:
+        nonlocal write_calls
+        write_calls += 1
+        if write_calls == 1:
+            raise sqlite3.DatabaseError("database disk image is malformed")
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("b.png", "v2", "dark"),
+        )
+
+    db.write_with_recovery(corrupt_write_once)
+    assert write_calls == 2
+    with db.read() as conn:
+        assert conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'b.png'"
+        ).fetchone() == ("dark",)
+
+
+def test_integrity_error_is_not_treated_as_corruption(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = cache_db(workspace)
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("a.png", "v1", "light"),
+        )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        db.write_with_recovery(
+            lambda conn: conn.execute(
+                "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+                ("a.png", "v1", "dark"),
+            )
+        )
+
+    with db.read() as conn:
+        assert conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
+        ).fetchone() == ("light",)
+
+
+def test_recreates_schema_after_external_file_replacement(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    db = cache_db(workspace)
+    with db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("a.png", "v1", "light"),
+        )
+
+    close_workspace_dbs(workspace.root)
+    workspace.cache_db_file().unlink()
+
+    with db.read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM design_backdrops").fetchone() == (0,)

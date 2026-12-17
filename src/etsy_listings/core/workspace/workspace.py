@@ -320,6 +320,8 @@ class Workspace:
     def cache(self, *parts: str) -> Path:
         return self.root.joinpath(layout.CACHE_DIR, *parts)
 
+    cache_db_file = _at(layout.CACHE_DIR, layout.CACHE_DB_FILE)
+
     def listing_names(self) -> list[str]:
         return sorted(
             path.name

@@ -1,0 +1,380 @@
+"""Shared SQLite connection, migration, backup and handle-teardown layer (ADR-0076).
+
+Connections are thread-local and tracked under a module lock so Windows teardown can close
+every open handle before ``remove_tree`` or pytest ``tmp_path`` cleanup unlinks the files."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import tempfile
+import threading
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, TypeVar
+
+from etsy_listings.core.workspace.workspace import Workspace
+
+MigrationFn = Callable[[sqlite3.Connection], None]
+Migration = tuple[int, MigrationFn]
+SyncMode = Literal["OFF", "FULL"]
+_T = TypeVar("_T")
+
+BUSY_TIMEOUT_MS = 5000
+_SIDECAR_SUFFIXES = ("-wal", "-shm")
+# SQLite primary result codes: SQLITE_CORRUPT (11) and SQLITE_NOTADB (26).
+_CORRUPT_RESULT_CODES = frozenset({11, 26})
+_CORRUPT_MESSAGES = ("database disk image is malformed", "file is not a database")
+
+
+@dataclass(frozen=True)
+class _Handle:
+    conn: sqlite3.Connection
+    path: Path
+    identity: tuple[int, int] | None
+
+
+_REGISTRY_LOCK = threading.Lock()
+_CONNECTIONS: dict[tuple[int, str, str], _Handle] = {}
+_MIGRATED: dict[tuple[str, str], tuple[int, tuple[int, int] | None]] = {}
+
+
+def _path_key(path: Path) -> str:
+    return str(path.resolve()).casefold()
+
+
+def _file_identity(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return (stat.st_dev, stat.st_ino)
+
+
+def _is_corrupt_error(exc: sqlite3.DatabaseError) -> bool:
+    if isinstance(
+        exc,
+        sqlite3.IntegrityError
+        | sqlite3.ProgrammingError
+        | sqlite3.DataError
+        | sqlite3.NotSupportedError,
+    ):
+        return False
+    code = getattr(exc, "sqlite_errorcode", None)
+    if isinstance(code, int) and (code & 0xFF) in _CORRUPT_RESULT_CODES:
+        return True
+    lowered = str(exc).lower()
+    return any(marker in lowered for marker in _CORRUPT_MESSAGES)
+
+
+def _sidecar_paths(path: Path) -> tuple[Path, ...]:
+    return tuple(path.with_name(path.name + suffix) for suffix in _SIDECAR_SUFFIXES)
+
+
+def _unlink_db_files(path: Path) -> None:
+    for target in (path, *_sidecar_paths(path)):
+        with suppress(OSError):
+            target.unlink(missing_ok=True)
+
+
+def _close_handles(handles: list[_Handle]) -> None:
+    for handle in handles:
+        with suppress(sqlite3.Error):
+            handle.conn.close()
+
+
+def _pop_for_path_locked(path_key: str) -> list[_Handle]:
+    keys = [key for key in _CONNECTIONS if key[1] == path_key]
+    handles = [_CONNECTIONS.pop(key) for key in keys]
+    for mkey in [key for key in _MIGRATED if key[0] == path_key]:
+        _MIGRATED.pop(mkey, None)
+    return handles
+
+
+def _close_path(path: Path) -> None:
+    key = _path_key(path)
+    with _REGISTRY_LOCK:
+        handles = _pop_for_path_locked(key)
+    _close_handles(handles)
+
+
+def close_workspace_dbs(root: Path) -> None:
+    """Close every open SQLite handle under ``root`` so Windows can unlink the tree (P3)."""
+    resolved = root.resolve()
+    with _REGISTRY_LOCK:
+        keys = [key for key, handle in _CONNECTIONS.items() if handle.path.is_relative_to(resolved)]
+        handles = [_CONNECTIONS.pop(key) for key in keys]
+        removed_paths = {key[1] for key in keys}
+        for mkey in [key for key in _MIGRATED if key[0] in removed_paths]:
+            _MIGRATED.pop(mkey, None)
+    _close_handles(handles)
+
+
+def close_all_dbs() -> None:
+    """Close every tracked SQLite handle in this process (server shutdown and test teardown)."""
+    with _REGISTRY_LOCK:
+        handles = list(_CONNECTIONS.values())
+        _CONNECTIONS.clear()
+        _MIGRATED.clear()
+    _close_handles(handles)
+
+
+def backup_sqlite(source: Path, dest: Path) -> None:
+    """Snapshot ``source`` into ``dest`` via SQLite's online backup API, leaving no WAL sidecars."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(
+        dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp"
+    )
+    os.close(descriptor)
+    temp_path = Path(temporary)
+    src_conn: sqlite3.Connection | None = None
+    dst_conn: sqlite3.Connection | None = None
+    try:
+        src_conn = sqlite3.connect(str(source), timeout=BUSY_TIMEOUT_MS / 1000)
+        src_conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        dst_conn = sqlite3.connect(str(temp_path), timeout=BUSY_TIMEOUT_MS / 1000)
+        src_conn.backup(dst_conn)
+    except BaseException:
+        _close_pair(dst_conn, src_conn)
+        _unlink_db_files(temp_path)
+        raise
+    _close_pair(dst_conn, src_conn)
+    temp_path.replace(dest)
+    for sidecar in _sidecar_paths(dest):
+        with suppress(OSError):
+            sidecar.unlink(missing_ok=True)
+
+
+def _close_pair(first: sqlite3.Connection | None, second: sqlite3.Connection | None) -> None:
+    for conn in (first, second):
+        if conn is not None:
+            with suppress(sqlite3.Error):
+                conn.close()
+
+
+def _configure_connection(conn: sqlite3.Connection, synchronous: SyncMode) -> None:
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    conn.execute(f"PRAGMA synchronous = {synchronous}")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA temp_store = MEMORY")
+
+
+def _apply_migrations(conn: sqlite3.Connection, migrations: tuple[Migration, ...]) -> None:
+    if not migrations:
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        current = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        for version, apply in migrations:
+            if version > current:
+                apply(conn)
+                conn.execute(f"PRAGMA user_version = {version}")
+                current = version
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            with suppress(sqlite3.Error):
+                conn.execute("ROLLBACK")
+        raise
+
+
+class WorkspaceDb:
+    """Thread-local SQLite access for one workspace database file."""
+
+    def __init__(
+        self,
+        path: Path,
+        *,
+        role: str,
+        synchronous: SyncMode,
+        migrations: Sequence[Migration] = (),
+        recover_on_corrupt: bool = False,
+    ) -> None:
+        self.path = path.resolve()
+        self._path_key = _path_key(self.path)
+        self._role = role
+        self._synchronous = synchronous
+        self._migrations = tuple(sorted(migrations, key=lambda item: item[0]))
+        self._target_version = self._migrations[-1][0] if self._migrations else 0
+        self._recover_on_corrupt = recover_on_corrupt
+
+    @contextmanager
+    def read(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connection()
+        try:
+            yield conn
+        except sqlite3.DatabaseError as exc:
+            self._handle_error(exc)
+            raise
+
+    @contextmanager
+    def write(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connection()
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+            conn.execute("COMMIT")
+        except BaseException as exc:
+            if conn.in_transaction:
+                with suppress(sqlite3.Error):
+                    conn.execute("ROLLBACK")
+            if isinstance(exc, sqlite3.DatabaseError):
+                self._handle_error(exc)
+            raise
+
+    def read_with_recovery(self, action: Callable[[sqlite3.Connection], _T]) -> _T:
+        """Run ``action`` inside ``read()``, recreating a recoverable DB once on mid-query
+        corruption."""
+        try:
+            with self.read() as conn:
+                return action(conn)
+        except sqlite3.DatabaseError as exc:
+            if not (self._recover_on_corrupt and _is_corrupt_error(exc)):
+                raise
+            with self.read() as conn:
+                return action(conn)
+
+    def write_with_recovery(self, action: Callable[[sqlite3.Connection], _T]) -> _T:
+        """Run ``action`` inside ``write()``, recreating a recoverable DB once on mid-query
+        corruption."""
+        try:
+            with self.write() as conn:
+                return action(conn)
+        except sqlite3.DatabaseError as exc:
+            if not (self._recover_on_corrupt and _is_corrupt_error(exc)):
+                raise
+            with self.write() as conn:
+                return action(conn)
+
+    def _connection(self) -> sqlite3.Connection:
+        try:
+            return self._open_or_reuse()
+        except sqlite3.DatabaseError as exc:
+            if not _is_corrupt_error(exc):
+                raise
+            if not self._recover_on_corrupt:
+                raise sqlite3.DatabaseError(
+                    f"Database {self.path} is corrupt; restore from backup with "
+                    "'etsy-listings backup restore'."
+                ) from exc
+            self._reset_corrupt_db()
+            return self._open_or_reuse()
+
+    def _handle_error(self, exc: sqlite3.DatabaseError) -> None:
+        if self._recover_on_corrupt and _is_corrupt_error(exc):
+            self._reset_corrupt_db()
+
+    def _reset_corrupt_db(self) -> None:
+        _close_path(self.path)
+        _unlink_db_files(self.path)
+
+    def _open_or_reuse(self) -> sqlite3.Connection:
+        key = (threading.get_ident(), self._path_key, self._role)
+        current_id = _file_identity(self.path)
+        with _REGISTRY_LOCK:
+            reused, stale = self._lookup_locked(key, current_id)
+        if reused is not None:
+            return reused
+        if stale is not None:
+            _close_handles([stale])
+        return self._open_fresh(key)
+
+    def _lookup_locked(
+        self, key: tuple[int, str, str], current_id: tuple[int, int] | None
+    ) -> tuple[sqlite3.Connection | None, _Handle | None]:
+        existing = _CONNECTIONS.get(key)
+        if existing is None:
+            return None, None
+        if current_id is None or existing.identity != current_id:
+            return None, _CONNECTIONS.pop(key)
+        self._ensure_migrated_locked(existing.conn, current_id)
+        return existing.conn, None
+
+    def _ensure_migrated_locked(
+        self, conn: sqlite3.Connection, identity: tuple[int, int] | None
+    ) -> tuple[int, int] | None:
+        if not self._migrations:
+            return identity
+        if _MIGRATED.get((self._path_key, self._role)) == (self._target_version, identity):
+            return identity
+        _apply_migrations(conn, self._migrations)
+        updated = _file_identity(self.path)
+        _MIGRATED[(self._path_key, self._role)] = (self._target_version, updated)
+        return updated
+
+    def _open_fresh(self, key: tuple[int, str, str]) -> sqlite3.Connection:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        # check_same_thread=False lets teardown close idle handles from the main thread.
+        conn = sqlite3.connect(
+            str(self.path),
+            timeout=BUSY_TIMEOUT_MS / 1000,
+            isolation_level=None,
+            check_same_thread=False,
+        )
+        try:
+            _configure_connection(conn, self._synchronous)
+            identity = _file_identity(self.path)
+            with _REGISTRY_LOCK:
+                identity = self._ensure_migrated_locked(conn, identity)
+                _CONNECTIONS[key] = _Handle(conn=conn, path=self.path, identity=identity)
+        except BaseException:
+            with suppress(sqlite3.Error):
+                conn.close()
+            raise
+        return conn
+
+
+_CACHE_V1_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS design_backdrops (
+        path_key TEXT PRIMARY KEY,
+        file_stamp TEXT NOT NULL,
+        backdrop TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS template_swatches (
+        path_key TEXT PRIMARY KEY,
+        file_stamp TEXT NOT NULL,
+        hex TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pixel_digests (
+        kind TEXT NOT NULL,
+        path_key TEXT NOT NULL,
+        file_stamp TEXT NOT NULL,
+        digest TEXT NOT NULL,
+        PRIMARY KEY (kind, path_key)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS fit_digests (
+        fit_key TEXT PRIMARY KEY,
+        fit_stamp TEXT NOT NULL,
+        digest TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _migrate_cache_v1(conn: sqlite3.Connection) -> None:
+    for statement in _CACHE_V1_TABLES:
+        conn.execute(statement)
+
+
+CACHE_MIGRATIONS: tuple[Migration, ...] = ((1, _migrate_cache_v1),)
+
+
+def cache_db(workspace: Workspace) -> WorkspaceDb:
+    """The workspace's disposable metadata and index cache database (`.cache/cache.db`)."""
+    return WorkspaceDb(
+        workspace.cache_db_file(),
+        role="cache",
+        synchronous="OFF",
+        migrations=CACHE_MIGRATIONS,
+        recover_on_corrupt=True,
+    )

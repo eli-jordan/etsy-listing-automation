@@ -27,6 +27,7 @@ from etsy_listings.core.application.dependencies import (
     TimedJobFactory,
 )
 from etsy_listings.core.application.deploy.deployments import Deployments
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
@@ -38,6 +39,7 @@ from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
+from etsy_listings.core.workspace.sqlite import close_all_dbs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.app_state import Services
@@ -166,6 +168,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             ai.stop()
             deployments.stop()
             await run_in_threadpool(preparations.close)
+            await run_in_threadpool(wait_for_measuring)
+            close_all_dbs()
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
     app.state.services = Services(
