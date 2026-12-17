@@ -156,6 +156,10 @@ ship it. The list shows both too, each by its site's favicon, as days from today
 turns red with how many days late it is, however far off the ship-by date. When Printify's is the
 sooner, the list says in green how many days early it is, unless the order is at risk.
 
+Once it ships, the list shows the day it shipped and how many days early or late that was
+against the ship-by date. Etsy replaces a shipped order's date with the moment it shipped, so the
+app keeps the one it read before. An order without it shows only the day.
+
 **The warning.** From 36 hours before the ship-by date, an order needs the seller when Printify
 expects to ship it after that date, gives no date, reports a problem or a cancelled order, or
 has no order for it at all. The order joins *Needs you* as **Ship-by date at risk**, with the

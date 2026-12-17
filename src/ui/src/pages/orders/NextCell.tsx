@@ -10,6 +10,7 @@ import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../..
 import type { NextStep, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { EXTEND } from "./extension";
+import { nextLine } from "./orderText";
 import { EtsyHandOffButton } from "./EtsyHandOffButton";
 import { useEtsyHandOff } from "./etsyHandOff";
 import { useReceiptAction } from "./useOrderPage";
@@ -244,6 +245,6 @@ export function NextCell({ row }: { row: OrderRow }) {
     case "review_request":
       return <PrepareReviewMini row={row} />;
     default:
-      return <Mini title={row.next} body={null} />;
+      return <Mini title={nextLine(row)} body={null} />;
   }
 }

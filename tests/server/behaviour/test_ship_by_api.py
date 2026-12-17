@@ -107,6 +107,28 @@ def test_the_seller_says_they_moved_the_date_on_etsy(client: TestClient) -> None
     assert refused.status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("fields", "shown"),
+    [
+        pytest.param({"shipped_at": NOW}, (NOW, DUE), id="shipped"),
+        pytest.param({"shipped_at": NOW, "ship_by": NOW}, (NOW, None), id="date replaced by Etsy"),
+        pytest.param({"cancelled_at": NOW}, (None, None), id="cancelled"),
+    ],
+)
+def test_the_list_says_when_an_order_shipped_and_by_when_it_had_to(
+    client: TestClient,
+    workspace: Workspace,
+    fields: dict[str, datetime],
+    shown: tuple[datetime | None, datetime | None],
+) -> None:
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update=fields))
+
+    row = _row(client)
+
+    dates = [row["shipped_at"], row["ship_by"]]
+    assert tuple(datetime.fromisoformat(str(d)) if d else None for d in dates) == shown
+
+
 def test_a_dismissed_warning_leaves_the_order_waiting(client: TestClient) -> None:
     shown = client.post(f"{PAGE}/ship-by/dismiss").json()
 

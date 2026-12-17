@@ -36,6 +36,7 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     people: { buyer: "Hannah", recipient: "Hannah Webb" },
     variant: "Ivory · L",
     ship_by: "2026-12-09T12:00:00Z",
+    shipped_at: null,
     ship_by_risk: null,
     printify_ships_at: null,
     printify_url: "https://printify.com/app/store/123/orders/1?searchKey=123.4",
