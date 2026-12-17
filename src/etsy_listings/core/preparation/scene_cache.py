@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
-import json
 import os
 import re
+import sqlite3
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
@@ -17,8 +17,9 @@ from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.render import load_design, load_template_base
 from etsy_listings.core.render.identity import artwork_identity
 from etsy_listings.core.render.types import RGB, RGBA
-from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.sqlite import cache_db
 
 SCENE_CACHE_BYTES = 2 * 1024**3
 """About 400 full-size scenes. Past it the least recently read go first."""
@@ -199,27 +200,36 @@ PIXEL_DIGESTS = PixelDigests()
 
 
 class RememberedDigests:
-    """Pixel digests kept on disk under ``.cache/pixel-digests/`` with the file stamp each was
-    computed for, so a scene viewed before a restart is found again without decoding.
+    """Pixel digests kept in ``.cache/cache.db`` with the file stamp each was computed for,
+    so a scene viewed before a restart is found again without decoding (ADR-0076).
 
     Only the Listing Images preview reads them, and it verifies each answer afterwards; the
     render stage and deploy never do. Writing is safe from anywhere: an entry is only a digest
     just computed at that stamp."""
 
     def __init__(self, workspace: Workspace) -> None:
-        self._root = workspace.cache(layout.PIXEL_DIGESTS_DIR)
+        self._workspace = workspace
 
     def recall(self, kind: str, path: Path) -> str | None:
         """``path``'s remembered digest, while its stamp is the one recorded."""
         try:
-            stamp = file_version(path)
-            entry = json.loads(self._path(kind, path).read_bytes())
-        except (OSError, ValueError):
+            resolved = path.resolve()
+            file_stamp = repr(file_version(resolved))
+        except OSError:
             return None
-        if not isinstance(entry, dict) or entry.get("stamp") != list(stamp):
-            return None
-        digest = entry.get("digest")
-        return digest if isinstance(digest, str) else None
+        path_key = str(resolved).casefold()
+
+        def query(conn: sqlite3.Connection) -> str | None:
+            row = conn.execute(
+                "SELECT digest FROM pixel_digests "
+                "WHERE kind = ? AND path_key = ? AND file_stamp = ?",
+                (kind, path_key, file_stamp),
+            ).fetchone()
+            return row[0] if row is not None and isinstance(row[0], str) else None
+
+        with contextlib.suppress(OSError, sqlite3.Error):
+            return cache_db(self._workspace).read_with_recovery(query)
+        return None
 
     def remember(self, kind: str, path: Path) -> None:
         """Keep what this process computed for ``path``, if it computed one."""
@@ -227,10 +237,15 @@ class RememberedDigests:
         if known is None:
             return
         stamp, digest = known
-        entry = json.dumps({"stamp": list(stamp), "digest": digest}).encode()
-        with contextlib.suppress(OSError):
-            write_atomic(self._path(kind, path), entry)
+        path_key = str(path.resolve()).casefold()
+        file_stamp = repr(stamp)
 
-    def _path(self, kind: str, path: Path) -> Path:
-        key = hashlib.sha256(f"{kind}\0{path.resolve()}".encode()).hexdigest()
-        return self._root / f"{key}.json"
+        def persist(conn: sqlite3.Connection) -> None:
+            conn.execute(
+                "INSERT OR REPLACE INTO pixel_digests (kind, path_key, file_stamp, digest) "
+                "VALUES (?, ?, ?, ?)",
+                (kind, path_key, file_stamp, digest),
+            )
+
+        with contextlib.suppress(OSError, sqlite3.Error):
+            cache_db(self._workspace).write_with_recovery(persist)

@@ -10,7 +10,6 @@ deploy go on computing them.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -27,8 +26,9 @@ from etsy_listings.core.application.scene_previews import (
 )
 from etsy_listings.core.engine import build_plan, execute
 from etsy_listings.core.engine.stages.render import RenderStage
-from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS
+from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS, RememberedDigests
 from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace.sqlite import cache_db
 
 from tests.support.builders import FIXTURE_LISTING, a_context, a_lock
 from tests.support.marigold import listing_with_marigold
@@ -91,6 +91,7 @@ def test_after_a_restart_the_preview_finds_its_scene_without_decoding(
     assert shown.png == first.png
     assert shown.render_identity == first.render_identity
     assert shown.remembered
+    assert not workspace.cache(layout.PIXEL_DIGESTS_DIR).exists()
 
 
 def test_a_marigold_scene_after_a_restart_is_found_without_decoding(
@@ -137,13 +138,26 @@ def _forge_design_digest(workspace: Workspace, design: Path, digest: str) -> Non
     digest gone wrong while the file's stamp still matched."""
     current = PIXEL_DIGESTS.design(design)
     assert current is not None
-    for entry in workspace.cache(layout.PIXEL_DIGESTS_DIR).glob("*.json"):
-        content = json.loads(entry.read_bytes())
-        if content["digest"] == current:
-            content["digest"] = digest
-            entry.write_bytes(json.dumps(content).encode())
-            return
-    raise AssertionError("the design's digest was not remembered")
+    with cache_db(workspace).write() as conn:
+        updated = conn.execute(
+            "UPDATE pixel_digests SET digest = ? WHERE kind = 'design' AND path_key = ? "
+            "AND digest = ?",
+            (digest, str(design.resolve()).casefold(), current),
+        ).rowcount
+    assert updated == 1, "the design's digest was not remembered"
+
+
+def test_remembered_digest_invalidates_when_file_version_changes(workspace_root) -> None:
+    workspace = a_context(workspace_root).workspace
+    design = workspace.design_file("take-a-hike")
+    _saved(workspace)
+    store = RememberedDigests(workspace)
+    assert store.recall("design", design) is not None
+
+    Image.new("RGBA", (32, 32), "blue").save(design)
+    _restart()
+
+    assert store.recall("design", design) is None
 
 
 def test_a_wrong_remembered_digest_is_reported_and_corrected(workspace_root) -> None:
