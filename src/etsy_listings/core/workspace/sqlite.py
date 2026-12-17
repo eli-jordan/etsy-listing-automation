@@ -156,8 +156,11 @@ def _close_pair(first: sqlite3.Connection | None, second: sqlite3.Connection | N
 
 
 def _configure_connection(conn: sqlite3.Connection, synchronous: SyncMode) -> None:
-    conn.execute("PRAGMA journal_mode = WAL")
+    # Set busy_timeout before WAL activation so cross-process first-open waits cleanly.
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+    mode = conn.execute("PRAGMA journal_mode").fetchone()
+    if mode is None or str(mode[0]).lower() != "wal":
+        conn.execute("PRAGMA journal_mode = WAL")
     conn.execute(f"PRAGMA synchronous = {synchronous}")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA temp_store = MEMORY")
@@ -316,9 +319,9 @@ class WorkspaceDb:
             check_same_thread=False,
         )
         try:
-            _configure_connection(conn, self._synchronous)
-            identity = _file_identity(self.path)
             with _REGISTRY_LOCK:
+                _configure_connection(conn, self._synchronous)
+                identity = _file_identity(self.path)
                 identity = self._ensure_migrated_locked(conn, identity)
                 _CONNECTIONS[key] = _Handle(conn=conn, path=self.path, identity=identity)
         except BaseException:
