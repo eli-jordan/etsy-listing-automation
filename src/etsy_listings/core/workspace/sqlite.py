@@ -367,15 +367,60 @@ def _migrate_cache_v1(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
-CACHE_MIGRATIONS: tuple[Migration, ...] = ((1, _migrate_cache_v1),)
+_CACHE_V2_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS printify_catalog (
+        cache_key TEXT PRIMARY KEY,
+        fetched_at REAL NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS market_search (
+        query_key TEXT PRIMARY KEY,
+        fetched_at REAL NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS market_stats (
+        listing_id INTEGER PRIMARY KEY,
+        fetched_at REAL NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS market_snapshots (
+        listing_name TEXT PRIMARY KEY,
+        updated_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+)
 
 
-def cache_db(workspace: Workspace) -> WorkspaceDb:
-    """The workspace's disposable metadata and index cache database (`.cache/cache.db`)."""
+def _migrate_cache_v2(conn: sqlite3.Connection) -> None:
+    for statement in _CACHE_V2_TABLES:
+        conn.execute(statement)
+
+
+CACHE_MIGRATIONS: tuple[Migration, ...] = (
+    (1, _migrate_cache_v1),
+    (2, _migrate_cache_v2),
+)
+
+
+def cache_db_at(path: Path) -> WorkspaceDb:
+    """Open a disposable cache database at ``path``."""
     return WorkspaceDb(
-        workspace.cache_db_file(),
+        path,
         role="cache",
         synchronous="OFF",
         migrations=CACHE_MIGRATIONS,
         recover_on_corrupt=True,
     )
+
+
+def cache_db(workspace: Workspace) -> WorkspaceDb:
+    """The workspace's disposable metadata and index cache database (`.cache/cache.db`)."""
+    return cache_db_at(workspace.cache_db_file())

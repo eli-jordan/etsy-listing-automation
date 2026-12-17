@@ -12,9 +12,11 @@ import pytest
 
 from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.sqlite import (
+    CACHE_MIGRATIONS,
     WorkspaceDb,
     backup_sqlite,
     cache_db,
+    cache_db_at,
     close_all_dbs,
     close_workspace_dbs,
 )
@@ -60,8 +62,17 @@ def test_cache_db_applies_wal_pragmas_and_initial_schema(workspace_root: Path) -
     assert sync == 0  # OFF
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == 1
-    assert {"design_backdrops", "template_swatches", "pixel_digests", "fit_digests"} <= tables
+    assert version == 2
+    assert {
+        "design_backdrops",
+        "template_swatches",
+        "pixel_digests",
+        "fit_digests",
+        "printify_catalog",
+        "market_search",
+        "market_stats",
+        "market_snapshots",
+    } <= tables
 
 
 def test_migrations_run_once_in_order_and_upgrade_existing_databases(tmp_path: Path) -> None:
@@ -346,3 +357,37 @@ def test_recreates_schema_after_external_file_replacement(workspace_root: Path) 
 
     with db.read() as conn:
         assert conn.execute("SELECT COUNT(*) FROM design_backdrops").fetchone() == (0,)
+
+
+def test_cache_db_migrates_v1_database_to_v2(tmp_path: Path) -> None:
+    path = tmp_path / "cache.db"
+    v1_db = WorkspaceDb(
+        path,
+        role="cache",
+        synchronous="OFF",
+        migrations=(CACHE_MIGRATIONS[0],),
+        recover_on_corrupt=True,
+    )
+    with v1_db.write() as conn:
+        conn.execute(
+            "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) VALUES (?, ?, ?)",
+            ("a.png", "v1", "light"),
+        )
+    close_all_dbs()
+
+    upgraded = cache_db_at(path)
+    with upgraded.read() as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        backdrop = conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = 'a.png'"
+        ).fetchone()
+
+    assert version == 2
+    assert {"printify_catalog", "market_search", "market_stats", "market_snapshots"} <= tables
+    assert backdrop == ("light",)
