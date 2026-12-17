@@ -3,6 +3,9 @@
 Status: accepted. First recorded 2026-12-08. Amends the batch-creation spec's acceptance
 criterion 10 and A37 of the implementation plan, which called batches and proposals disposable
 cache, and ADR-0049, which accepted losing a proposal when the cache is cleared.
+Amended 2026-12-17 by [ADR-0076](0076-store-workspace-state-and-caches-in-sqlite.md): the
+`.state/` vs `.cache/` boundary remains intact, with structured records consolidated into
+`.state/state.db` and derived metadata caches consolidated into `.cache/cache.db`.
 
 Its migration command was retired by [ADR-0073](0073-retire-the-one-off-workspace-migrations.md).
 

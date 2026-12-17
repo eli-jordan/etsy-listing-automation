@@ -2,6 +2,9 @@
 
 Status: accepted. First recorded 2026-12-06. Amends ADR-0063. Amended 2026-12-08 by
 ADR-0070: the conversation record is `.state/conversations/<receipt>.jsonl`.
+Amended 2026-12-17 by [ADR-0076](0076-store-workspace-state-and-caches-in-sqlite.md):
+conversations move into `.state/state.db`; live 90-day redaction stays in place while
+`restic rewrite` history scrubbing is removed.
 
 Its migration command was retired by [ADR-0073](0073-retire-the-one-off-workspace-migrations.md).
 
