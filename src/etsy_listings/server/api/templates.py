@@ -25,7 +25,6 @@ from etsy_listings.core.application.scene_previews import (
     SceneDraft,
     SceneLayers,
     draft_scene,
-    saved_scene,
 )
 from etsy_listings.core.application.template_rename import RenameHosts
 from etsy_listings.core.application.template_rename import rename_template as rename
@@ -48,6 +47,7 @@ from etsy_listings.server.api.scene_responses import (
     PreviewQuery,
     PreviewScale,
     scene_response,
+    serve_saved_scene,
 )
 from etsy_listings.server.api.schemas import (
     AssignKindRequest,
@@ -307,14 +307,14 @@ def design_preview(
     """
     workspace, colour, scale = template.workspace, query.colour, query.scale
     design_resolved_once = cache(_preview_design(workspace, design, test_design))
-    picture = saved_scene(
+    return serve_saved_scene(
         workspace,
         template.name,
         SceneLayers(colour, lambda _colour: design_resolved_once()),
-        size=scale,
-        images=PREVIEW_IMAGES,
+        scale=scale,
+        if_none_match=request.headers.get("if-none-match"),
+        remembered=True,
     )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
 
 
 @router.get("/{name}/positioned-listings", response_model=list[PositionedListingResponse])

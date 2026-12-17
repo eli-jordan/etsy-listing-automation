@@ -77,7 +77,7 @@ function afterTileImage(
   if (scene === null) {
     // An entry id has no slash or dot; a file ref always has one.
     const file = ref.includes("/") || ref.includes(".");
-    const src = file ? pictureFor(ref, null, "full", listing.name || null) : null;
+    const src = file ? pictureFor(ref, null, "tile", listing.name || null) : null;
     return { src, pending: false };
   }
   const layers = layersOf(renderSnapshot, ref);
@@ -97,7 +97,7 @@ function afterTileImage(
   const versions = { scene: scene.scene_hash, layered: layers?.layers_hash ?? null };
   const picture = { id: ref, template: scene.template, colour: scene.colour };
   const reviewed = { name: listing.name, picture_versions: { [ref]: versions } };
-  return { src: galleryPicture(reviewed, picture, { size: "full" }), pending: false };
+  return { src: galleryPicture(reviewed, picture, { size: "tile" }), pending: false };
 }
 
 function AfterTile({
@@ -136,7 +136,7 @@ function AfterTile({
 }
 
 function layerPreviewUrl(listing: string, entry: string, layersHash: string): string {
-  return `/api/listings/${encodeURIComponent(listing)}/layer-previews/${encodeURIComponent(entry)}?hash=${encodeURIComponent(layersHash)}`;
+  return `/api/listings/${encodeURIComponent(listing)}/layer-previews/${encodeURIComponent(entry)}?hash=${encodeURIComponent(layersHash)}&scale=tile`;
 }
 
 /** Without `hash` the server re-plans the listing to find the preview. */
@@ -148,7 +148,7 @@ function previewUrl(
 ): string {
   const base = `/api/listings/${encodeURIComponent(listing)}/previews/${encodeURIComponent(template)}`;
   const path = colour !== null ? `${base}/${encodeURIComponent(colour)}` : base;
-  return `${path}?hash=${encodeURIComponent(sceneHash)}`;
+  return `${path}?hash=${encodeURIComponent(sceneHash)}&scale=tile`;
 }
 
 function BeforeTile({ tile }: { tile: BeforeImageTile }) {

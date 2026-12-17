@@ -55,5 +55,8 @@ describe("sampleFileUrl", () => {
     expect(sampleFileUrl("pet", "s1", "photo.jpg", "x", "thumbnail")).toBe(
       "/api/files/listings/pet/samples%2Fs1%2Fphoto.jpg?thumbnail=1&v=x",
     );
+    expect(sampleFileUrl("pet", "s1", "proofs/v1.png", "x", "editor")).toBe(
+      "/api/files/listings/pet/samples%2Fs1%2Fproofs%2Fv1.png?editor=1&v=x",
+    );
   });
 });

@@ -121,7 +121,7 @@ def test_photo_warp_tile_and_editor_previews_cache_with_etag_and_immutable(
 
     from PIL import Image
 
-    from etsy_listings.server.api import listings as listings_api
+    from etsy_listings.server.api import scene_responses
     from etsy_listings.server.api.scene_responses import IMMUTABLE_CACHE_CONTROL, TILE_MAX_EDGE
 
     params = {
@@ -146,7 +146,7 @@ def test_photo_warp_tile_and_editor_previews_cache_with_etag_and_immutable(
     def fail_compose(*_args, **_kwargs):
         raise AssertionError("cached photo-warp preview should not re-compose")
 
-    monkeypatch.setattr(listings_api, "remembered_scene", fail_compose)
+    monkeypatch.setattr(scene_responses, "remembered_scene", fail_compose)
     second = client.get(URL, params=params)
     assert second.status_code == 200
     assert second.content == first.content

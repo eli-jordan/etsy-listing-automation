@@ -298,8 +298,10 @@ function withReference(design: string | null): Preview | null {
 }
 
 function previewUrl(preview: Preview, value: MockupChoice, colour: string | null): string {
-  const url = mockupPreviewUrl(preview.design, value.template, colour, value.position);
-  return preview.version === null ? url : `${url}&v=${encodeURIComponent(preview.version)}`;
+  return mockupPreviewUrl(preview.design, value.template, colour, value.position, {
+    scale: "tile",
+    version: preview.version,
+  });
 }
 
 /** The reference as a mockup design: `./` is the listing's folder, anything else is rooted at

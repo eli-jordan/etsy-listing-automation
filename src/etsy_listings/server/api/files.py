@@ -183,13 +183,13 @@ def workspace_file(  # noqa: PLR0913 -- the path's three parts, three preview si
     found = _SCOPES[scope](request, owner, path)
     if not found.is_file():
         raise HTTPException(status_code=404, detail=f"no file {path!r}")
+    if_none_match = request.headers.get("if-none-match")
     if not (thumbnail or preview or editor):
-        return serve_file(found)
+        return serve_file(found, if_none_match=if_none_match)
     if media_kind(found.name) == "video":
         raise HTTPException(status_code=415, detail="a video has no thumbnail")
     cache_dir = app_state.workspace(request).cache("thumbnails")
-    if_none_match = request.headers.get("if-none-match")
-    immutable = bool(v)
+    immutable = bool(v) and scope != FileScope.STYLE_REFERENCES
     if editor:
         return editor_file_response(
             found, if_none_match=if_none_match, cache_dir=cache_dir, immutable=immutable
@@ -203,12 +203,19 @@ def workspace_file(  # noqa: PLR0913 -- the path's three parts, three preview si
     )
 
 
-def serve_file(path: Path) -> FileResponse:
+def serve_file(path: Path, *, if_none_match: str | None = None) -> Response:
     """The file as-is; `FileResponse` answers ``Range`` with ``206`` for ``<video>`` seeking."""
+    resolved = path.resolve()
+    stamp = file_version(resolved)
+    key = hashlib.sha256(f"raw|{str(resolved).casefold()}|{stamp!r}".encode()).hexdigest()
+    etag = f'"{key[:32]}"'
+    headers = {"Cache-Control": "no-cache", "ETag": etag}
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
     return FileResponse(
-        path,
-        media_type=_MEDIA_TYPES[path.suffix.lower()],
-        headers={"Cache-Control": "no-cache"},
+        resolved,
+        media_type=_MEDIA_TYPES[resolved.suffix.lower()],
+        headers=headers,
     )
 
 

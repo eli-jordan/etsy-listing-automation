@@ -9,7 +9,11 @@ import { errorMessage } from "../../../errors";
 import { loadFailure, showAnswer, useData } from "../../../shell/query";
 import { client, dataOf } from "../../../api/client";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
-import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
+import {
+  listingDesign,
+  type MockupPreviewScale,
+  mockupPreviewUrl,
+} from "../../../api/mockupPreviews";
 import {
   type Sample,
   type SampleDraft,
@@ -368,6 +372,8 @@ function Answer({
   return (
     <ZoomImage
       full={sampleFileUrl(listing, sample.id, value, sample.saved_at)}
+      preview={sampleFileUrl(listing, sample.id, value, sample.saved_at, "editor")}
+      placeholder={sampleFileUrl(listing, sample.id, value, sample.saved_at, "thumbnail")}
       label={`${sample.label}'s photo`}
     >
       <img
@@ -431,7 +437,7 @@ function SampleDetail({
         {sample.proofs.length ? (
           sample.proofs.map((proof) => {
             const label = modelInfo(proof.model).label;
-            const mockup = mockupOf(listing, sample, proof, custom, colour);
+            const mockup = mockupOf(listing, sample, proof, custom, colour, "tile");
             return (
               <figure key={proof.id} className="m-0 flex flex-col gap-[4px] text-sm text-ink-muted">
                 <span className="grid grid-cols-[1fr_1fr] gap-[4px]">
@@ -441,7 +447,7 @@ function SampleDetail({
                     onClick={() => onOpen(proof, "design")}
                     aria-label={`Open ${label} design`}
                   >
-                    <img src={designOf(listing, sample, proof)} alt="" />
+                    <img src={designOf(listing, sample, proof, "editor")} alt="" />
                   </button>
                   {mockup && (
                     <button
@@ -586,17 +592,26 @@ function lightboxItems(
   return samples.flatMap((s) =>
     s.proofs.flatMap((proof) => {
       const label = `${s.label} · ${modelInfo(proof.model).label}`;
-      const design = {
+      const design: LightboxItem = {
         id: itemId(s, proof, "design"),
         label: `${label} · design`,
-        url: designOf(listing, s, proof),
+        url: designOf(listing, s, proof, "editor"),
+        fullUrl: designOf(listing, s, proof, "file"),
+        placeholderUrl: designOf(listing, s, proof, "thumbnail"),
       };
-      const mockup = mockupOf(listing, s, proof, custom, colour);
+      const mockup = mockupOf(listing, s, proof, custom, colour, "editor");
       if (mockup === null) return [design];
       const on = colour ? ` on ${colourName(colour)}` : "";
+      const placeholderUrl = mockupOf(listing, s, proof, custom, colour, "tile");
       return [
         design,
-        { id: itemId(s, proof, "mockup"), label: `${label} · mockup${on}`, url: mockup },
+        {
+          id: itemId(s, proof, "mockup"),
+          label: `${label} · mockup${on}`,
+          url: mockup,
+          fullUrl: mockupOf(listing, s, proof, custom, colour, "full") ?? mockup,
+          ...(placeholderUrl === null ? {} : { placeholderUrl }),
+        },
       ];
     }),
   );
@@ -614,8 +629,13 @@ const itemId = (s: Sample, proof: SampleProof, kind: "design" | "mockup") =>
 
 const proofFile = (proof: SampleProof) => `proofs/${proof.id}.png`;
 
-function designOf(listing: string, s: Sample, proof: SampleProof): string {
-  return sampleFileUrl(listing, s.id, proofFile(proof), proof.made_at);
+function designOf(
+  listing: string,
+  s: Sample,
+  proof: SampleProof,
+  size: "file" | "thumbnail" | "editor" = "editor",
+): string {
+  return sampleFileUrl(listing, s.id, proofFile(proof), proof.made_at, size);
 }
 
 /** The proof on the listing's proof mockup in its first colour; none until one is chosen. */
@@ -625,12 +645,15 @@ function mockupOf(
   proof: SampleProof,
   custom: CustomListing,
   colour: string | null,
+  scale: MockupPreviewScale = "editor",
 ): string | null {
   const choice = custom.proof_mockup;
   if (!choice) return null;
   const design = listingDesign(listing, `samples/${s.id}/${proofFile(proof)}`);
-  const url = mockupPreviewUrl(design, choice.template, colour, choice.position ?? null);
-  return `${url}&v=${encodeURIComponent(proof.made_at)}`;
+  return mockupPreviewUrl(design, choice.template, colour, choice.position ?? null, {
+    scale,
+    version: proof.made_at,
+  });
 }
 
 /** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */

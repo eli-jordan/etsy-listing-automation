@@ -97,8 +97,16 @@ export function StyleReference({
       />
       {value !== null && named ? (
         <div className="flex items-start gap-3 [&_img]:h-[84px] [&_img]:w-[84px] [&_img]:flex-none [&_img]:rounded-sm [&_img]:bg-[#fd01fc] [&_img]:object-contain">
-          <ZoomImage full={styleReferenceUrl(listing, value, version)} label="the style reference">
-            <img src={styleReferenceUrl(listing, value, version)} alt="Style reference" />
+          <ZoomImage
+            full={styleReferenceUrl(listing, value, version)}
+            preview={styleReferenceUrl(listing, value, version, "editor")}
+            placeholder={styleReferenceUrl(listing, value, version, "thumbnail")}
+            label="the style reference"
+          >
+            <img
+              src={styleReferenceUrl(listing, value, version, "thumbnail")}
+              alt="Style reference"
+            />
           </ZoomImage>
           <div className="flex min-w-0 flex-col gap-[6px]">
             <span className="text-md font-semibold">{value.split("/").pop()}</span>

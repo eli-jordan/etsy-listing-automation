@@ -155,7 +155,13 @@ export function templatePicture(
     return galleryPicture(gallery, entry, { size });
   if (size === "tile") return templateThumbnailUrl(template, colour);
   if (artwork === null) return templatePhotoUrl(template, colour);
-  if (!isSceneSource(artwork)) return templateDesignPreviewUrl(template, artwork, colour);
+  if (!isSceneSource(artwork))
+    return templateDesignPreviewUrl(
+      template,
+      artwork,
+      colour,
+      size === "editor" ? "editor" : "full",
+    );
   const version = [artwork.version, artwork.positions?.[template]].filter(Boolean).join(".");
   return listingScenePreviewUrl(
     artwork.listing,

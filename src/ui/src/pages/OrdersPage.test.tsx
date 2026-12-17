@@ -269,7 +269,7 @@ describe("OrdersPage", () => {
     await waitFor(() =>
       expect(regular.querySelector("img")).toHaveAttribute(
         "src",
-        "/api/files/common-media/shop/cover.png?editor=1",
+        "/api/files/common-media/shop/cover.png?thumbnail=1",
       ),
     );
   });

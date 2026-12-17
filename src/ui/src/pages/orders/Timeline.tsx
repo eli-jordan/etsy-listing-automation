@@ -104,13 +104,18 @@ function TimelineItem({
   const pictures: (LightboxItem & { thumbnail: string; alt: string })[] = [
     ...versions.map((id) => ({ path: `versions/${id}.png`, alt: id })),
     ...photos,
-  ].map(({ path, alt }) => ({
-    id: path,
-    label: alt,
-    alt,
-    url: orderImageUrl(receipt, path),
-    thumbnail: orderImageUrl(receipt, path, "thumbnail"),
-  }));
+  ].map(({ path, alt }) => {
+    const thumbnail = orderImageUrl(receipt, path, "thumbnail");
+    return {
+      id: path,
+      label: alt,
+      alt,
+      url: orderImageUrl(receipt, path, "editor"),
+      fullUrl: orderImageUrl(receipt, path),
+      placeholderUrl: thumbnail,
+      thumbnail,
+    };
+  });
   return (
     <li className="ox-tl__item relative grid grid-cols-[28px_1fr] gap-[10px] pb-3 before:absolute before:top-[30px] before:bottom-[2px] before:left-[13.5px] before:w-[1px] before:bg-divider before:content-[''] last:before:hidden">
       <span

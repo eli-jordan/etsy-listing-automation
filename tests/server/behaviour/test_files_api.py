@@ -137,6 +137,36 @@ def test_versioned_resized_preview_is_cached_immutably(
     assert versioned.headers["cache-control"] == "private, max-age=31536000, immutable"
 
 
+def test_raw_file_answers_304_on_matching_etag(client: TestClient, workspace: Workspace) -> None:
+    _picture(workspace.common_media_dir() / "info-card.png")
+
+    first = client.get(f"{FILES}/common-media/shop/info-card.png")
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "no-cache"
+    assert "etag" in first.headers
+
+    second = client.get(
+        f"{FILES}/common-media/shop/info-card.png",
+        headers={"If-None-Match": first.headers["etag"]},
+    )
+    assert second.status_code == 304
+    assert second.content == b""
+
+
+def test_style_reference_with_counter_version_stays_no_cache(
+    client: TestClient, workspace: Workspace
+) -> None:
+    listing_dir = workspace.listing_dir("take-a-hike")
+    _picture(listing_dir / "ref.png")
+
+    response = client.get(
+        f"{FILES}/style-references/take-a-hike/.%2Fref.png",
+        params={"thumbnail": 1, "v": "1"},
+    )
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-cache"
+
+
 @pytest.mark.parametrize(
     ("name", "media_type"),
     [

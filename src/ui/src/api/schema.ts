@@ -16169,6 +16169,7 @@ export interface operations {
     parameters: {
       query: {
         hash: string;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -16386,6 +16387,7 @@ export interface operations {
     parameters: {
       query?: {
         hash?: string | null;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -16420,6 +16422,7 @@ export interface operations {
     parameters: {
       query?: {
         hash?: string | null;
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {
@@ -17126,8 +17129,9 @@ export interface operations {
         template: string;
         design: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
         position?: string | null;
+        v?: string | null;
       };
       header?: never;
       path?: never;
@@ -17209,7 +17213,7 @@ export interface operations {
       query: {
         template: string;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path?: never;
@@ -19674,7 +19678,7 @@ export interface operations {
         design?: string | null;
         test_design?: string | null;
         colour?: string | null;
-        scale?: "editor" | "full";
+        scale?: "tile" | "editor" | "full";
       };
       header?: never;
       path: {

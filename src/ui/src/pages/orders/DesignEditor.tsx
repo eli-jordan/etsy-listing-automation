@@ -267,10 +267,14 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
     <div className={`grid gap-2 ${place.refs}`}>
       <figure className={REF_FIGURE}>
         {photo ? (
-          <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
+          <ZoomImage
+            full={orderImageUrl(order.receipt, photo)}
+            preview={orderImageUrl(order.receipt, photo, "editor")}
+            label="the buyer's photo"
+          >
             <img
               className={`${REF} object-cover`}
-              src={orderImageUrl(order.receipt, photo)}
+              src={orderImageUrl(order.receipt, photo, "editor")}
               alt="The buyer's photo"
             />
           </ZoomImage>
@@ -281,9 +285,13 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
       </figure>
       <figure className={REF_FIGURE}>
         {page.custom.editor.style_reference ? (
-          <ZoomImage full={styleReferenceUrl(order.listing)} label="the listing's style reference">
+          <ZoomImage
+            full={styleReferenceUrl(order.listing)}
+            preview={styleReferenceUrl(order.listing, "", 0, "editor")}
+            label="the listing's style reference"
+          >
             <img
-              src={styleReferenceUrl(order.listing)}
+              src={styleReferenceUrl(order.listing, "", 0, "editor")}
               alt="The listing's style reference"
               className={`${REF} bg-[#fd01fc] object-contain`}
             />

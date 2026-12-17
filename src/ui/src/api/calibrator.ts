@@ -103,11 +103,13 @@ export function templateDesignPreviewUrl(
   name: string,
   design: string | { testDesign: string },
   colour?: string | null,
+  scale: "tile" | "editor" | "full" = "full",
 ): string {
   const params = new URLSearchParams(
     typeof design === "string" ? { design } : { test_design: design.testDesign },
   );
   if (colour) params.set("colour", colour);
+  if (scale !== "full") params.set("scale", scale);
   return `/api/templates/${encodeURIComponent(name)}/design-preview?${params.toString()}`;
 }
 

@@ -279,13 +279,18 @@ describe("design and versions", () => {
     renderOrderPage();
 
     const design = await screen.findByRole("img", { name: "Candidate A" });
-    expect(design).toHaveAttribute("src", "/api/files/orders/4271093384/versions%2Fv1.png");
+    expect(design).toHaveAttribute(
+      "src",
+      "/api/files/orders/4271093384/versions%2Fv1.png?editor=1&v=2026-12-02T14%3A10%3A00Z",
+    );
     const mockup = screen.getByRole("img", { name: "Candidate A on the Ivory mockup" });
     const src = new URL(mockup.getAttribute("src") ?? "", "https://app.test");
     expect(src.pathname).toBe("/api/mockup-preview");
     expect(src.searchParams.get("design")).toBe("orders/4271093384/versions/v1.png");
     expect(src.searchParams.get("template")).toBe("flat-lay-01");
     expect(src.searchParams.get("colour")).toBe("ivory");
+    expect(src.searchParams.get("scale")).toBe("editor");
+    expect(src.searchParams.get("v")).toBe("2026-12-02T14:10:00Z");
     expect(screen.getByText("Ivory · L · listing's mockup")).toBeInTheDocument();
   });
 
@@ -299,10 +304,19 @@ describe("design and versions", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Candidate A · design")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("img")[0]?.getAttribute("src")).toBe(
+      "/api/files/orders/4271093384/versions%2Fv1.png?editor=1&v=2026-12-02T14%3A10%3A00Z",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "1:1" }));
+    expect(within(dialog).getAllByRole("img")[0]?.getAttribute("src")).toBe(
       "/api/files/orders/4271093384/versions%2Fv1.png",
     );
     await userEvent.keyboard("{ArrowRight}");
     expect(within(dialog).getByText("Candidate A · Ivory mockup")).toBeInTheDocument();
+    const mockupUrl = new URL(
+      within(dialog).getAllByRole("img")[0]?.getAttribute("src") ?? "",
+      "https://app.test",
+    );
+    expect(mockupUrl.searchParams.get("scale")).toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(
@@ -550,7 +564,11 @@ describe("the timeline", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("The print file")).toBeInTheDocument();
     const shown = within(dialog).getAllByRole("img")[0];
-    expect(shown?.getAttribute("src")).toMatch(/print%2Fprint.png$/);
+    expect(shown?.getAttribute("src")).toMatch(/print%2Fprint\.png\?editor=1$/);
+    await userEvent.click(within(dialog).getByRole("button", { name: "1:1" }));
+    expect(within(dialog).getAllByRole("img")[0]?.getAttribute("src")).toMatch(
+      /print%2Fprint\.png$/,
+    );
   });
 
   it("shows messages and the app's steps by day", async () => {

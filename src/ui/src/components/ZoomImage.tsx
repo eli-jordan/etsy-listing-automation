@@ -3,14 +3,21 @@ import { useState, type ReactNode } from "react";
 import { Lightbox } from "./Lightbox";
 
 /** An image that opens full size in the app's Lightbox: `children` is the image as the page
- * shows it, often a thumbnail, and `full` the file the Lightbox shows. */
+ * shows it, often a thumbnail; `preview` (when given) is the lighter fit-to-screen WebP and
+ * `full` the untouched file for 1:1 inspection. */
 export function ZoomImage({
   full,
+  preview,
+  placeholder,
   label,
   fill = false,
   children,
 }: {
   full: string;
+  /** Fit-to-screen preview URL; defaults to `full`. */
+  preview?: string;
+  /** Already-cached thumbnail URL painted while `preview` decodes. */
+  placeholder?: string;
   label: string;
   /** Fills its box, for an image sized to its container. */
   fill?: boolean;
@@ -18,6 +25,13 @@ export function ZoomImage({
 }) {
   const [open, setOpen] = useState(false);
   const [actualSize, setActualSize] = useState(false);
+  const item = {
+    id: full,
+    label,
+    url: preview ?? full,
+    fullUrl: full,
+    ...(placeholder === undefined ? {} : { placeholderUrl: placeholder }),
+  };
   return (
     <>
       <button
@@ -32,7 +46,7 @@ export function ZoomImage({
       {open &&
         createPortal(
           <Lightbox
-            items={[{ id: full, label, url: full }]}
+            items={[item]}
             index={0}
             actualSize={actualSize}
             onActualSizeChange={setActualSize}

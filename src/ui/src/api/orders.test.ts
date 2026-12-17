@@ -40,5 +40,8 @@ describe("addresses", () => {
     expect(orderImageUrl(1, "versions/v 2.png", "thumbnail")).toBe(
       "/api/files/orders/1/versions%2Fv%202.png?thumbnail=1",
     );
+    expect(orderImageUrl(1, "versions/v2.png", "editor", "2026-12-02T14:10:00Z")).toBe(
+      "/api/files/orders/1/versions%2Fv2.png?editor=1&v=2026-12-02T14%3A10%3A00Z",
+    );
   });
 });

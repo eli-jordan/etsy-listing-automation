@@ -23,6 +23,7 @@ function orderImages(
   gallery: ReturnType<typeof useListingGallery>,
   variant: string | null,
   etsyImage: string | null | undefined,
+  size: "tile" | "editor",
 ) {
   if (!gallery) return [etsyImage];
   const { detail } = gallery;
@@ -38,7 +39,7 @@ function orderImages(
   );
   const swatch = matching.find((entry) => entry.template === detail.etsy.variation_images);
   const cover = detail.media.find((entry) => mediaKind(entry) === "image");
-  const picture = (entry: MediaEntry) => galleryPicture(detail, entry, { layers: false });
+  const picture = (entry: MediaEntry) => galleryPicture(detail, entry, { size, layers: false });
   return [swatch && picture(swatch), ...matching.map(picture), etsyImage, cover && picture(cover)];
 }
 
@@ -47,15 +48,17 @@ export function ItemPicture({
   variant,
   imageUrl,
   className,
+  size = "editor",
 }: {
   listing: string | null;
   variant: string | null;
   imageUrl: string | null | undefined;
   className: string;
+  size?: "tile" | "editor";
 }) {
   const [failed, setFailed] = useState<string[]>([]);
   const gallery = useListingGallery(listing);
-  const source = orderImages(gallery, variant, imageUrl).find(
+  const source = orderImages(gallery, variant, imageUrl, size).find(
     (url) => url && !failed.includes(url),
   );
   return source ? (

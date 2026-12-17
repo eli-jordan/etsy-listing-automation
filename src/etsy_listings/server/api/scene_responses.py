@@ -6,6 +6,7 @@ answered ``304`` without the body."""
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass
@@ -21,11 +22,18 @@ from etsy_listings.core.application.scene_previews import (
     CachedScene,
     RenderedScene,
     SceneFrame,
+    SceneLayers,
     ScenePicture,
+    peek_cached_scene,
+    photo_warp_preview_identity,
+    remembered_scene,
+    saved_scene,
 )
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
-from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE
+from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE, PREVIEW_IMAGES
 
 _WEBP_CACHE: BoundedCache[tuple[str, str, str], bytes] = BoundedCache(64 * 1024 * 1024, size=len)
 
@@ -58,7 +66,7 @@ width would quietly fill that directory with one pair per window size.
 @dataclass(frozen=True)
 class PreviewQuery:
     colour: str | None = None
-    scale: PreviewScale = "full"
+    scale: ScenePreviewScale = "full"
 
 
 @dataclass(frozen=True)
@@ -389,3 +397,83 @@ def scene_response(  # noqa: PLR0913 -- carries scale, ETag, cache dir, immutabi
             headers=headers,
         )
     return Response(picture.png, media_type="image/png", headers=headers)
+
+
+def serve_saved_scene(  # noqa: PLR0913 -- carries workspace, scene inputs and HTTP cache options
+    workspace: Workspace,
+    template: str,
+    layers: SceneLayers,
+    *,
+    scale: ScenePreviewScale = "full",
+    if_none_match: str | None = None,
+    immutable: bool = False,
+    remembered: bool = True,
+) -> Response:
+    """Serves a saved template scene using the full cache fast path: cached scene PNG,
+    cached photo-warp ``tile``/``editor`` WebP, ``ETag``/``304``, and remembered pixel digests."""
+    cache_dir = workspace.cache("scene-previews")
+    cached = peek_cached_scene(workspace, template, layers, remembered=remembered)
+    if cached is not None:
+        answered = cached_scene_response(
+            cached,
+            scale=scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=immutable,
+        )
+        if answered is not None:
+            return answered
+    preview_id = (
+        photo_warp_preview_identity(workspace, template, layers) if scale != "full" else None
+    )
+    if preview_id is not None and scale != "full":
+        answered = cached_webp_response(
+            preview_id,
+            scale=scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=immutable,
+        )
+        if answered is not None:
+            return answered
+    scene_size: PreviewScale = "full" if scale == "full" else "editor"
+    compose = remembered_scene if remembered else saved_scene
+    picture = compose(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES)
+    return scene_response(
+        picture,
+        scale=scale,
+        if_none_match=if_none_match,
+        cache_dir=cache_dir,
+        immutable=immutable,
+        frame_identity=preview_id,
+    )
+
+
+def cached_png_response(  # noqa: PLR0913 -- carries scale, ETag, cache dir, immutability and identity
+    path: Path,
+    *,
+    scale: ScenePreviewScale = "full",
+    if_none_match: str | None = None,
+    cache_dir: Path | None = None,
+    immutable: bool = False,
+    identity: str | None = None,
+) -> Response:
+    """Serves an already-rendered PNG on disk with ``ETag``/``304`` and cached WebP downscales."""
+    if identity is None:
+        resolved = path.resolve()
+        stamp = file_version(resolved)
+        identity = hashlib.sha256(f"{str(resolved).casefold()}|{stamp!r}".encode()).hexdigest()
+    etag = f'"{identity}"' if scale == "full" else f'"{identity}/{scale}"'
+    headers = {
+        "ETag": etag,
+        "Cache-Control": IMMUTABLE_CACHE_CONTROL if immutable else "no-cache",
+    }
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
+    if scale != "full":
+        return Response(
+            _shrunk_webp(identity, path.read_bytes, cache_dir, scale=scale),
+            media_type=EDITOR_MEDIA_TYPE,
+            headers=headers,
+        )
+    return Response(content=path.read_bytes(), media_type="image/png", headers=headers)

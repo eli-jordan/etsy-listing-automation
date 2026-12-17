@@ -14,6 +14,7 @@ from etsy_listings.core.application.calibration_designs import (
 )
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.scene_responses import cached_png_response
 from etsy_listings.server.api.schemas import DesignSummary
 
 router = APIRouter(prefix="/api/designs", tags=["designs"])
@@ -67,6 +68,4 @@ async def upload_design(request: Request, file: UploadFile) -> DesignSummary:
 def design_image(request: Request, design: str) -> Response:
     """Original RGBA artwork for responsive local placement, without rendering."""
     path = resolve_design(app_state.workspace(request), design)
-    return Response(
-        path.read_bytes(), media_type="image/png", headers={"Cache-Control": "no-cache"}
-    )
+    return cached_png_response(path, if_none_match=request.headers.get("if-none-match"))

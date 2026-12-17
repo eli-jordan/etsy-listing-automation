@@ -78,18 +78,59 @@ export function DesignSource({
   );
 }
 
+function StyleThumb({
+  styleUrl,
+  stylePreviewUrl,
+  styleFullUrl,
+}: {
+  styleUrl: string | null;
+  stylePreviewUrl?: string | null;
+  styleFullUrl?: string | null;
+}) {
+  if (styleUrl === null) {
+    return (
+      <span
+        className={`design-source__thumb--empty ${THUMB} text-ink-soft [background:transparent] [border:1.5px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]`}
+      >
+        <UserFocusIcon size={26} aria-hidden="true" />
+      </span>
+    );
+  }
+  const preview = stylePreviewUrl ? { preview: stylePreviewUrl } : {};
+  const placeholder = styleFullUrl || stylePreviewUrl ? { placeholder: styleUrl } : {};
+  return (
+    <span className={`${THUMB} [background:var(--color-surface)]`}>
+      <ZoomImage
+        full={styleFullUrl ?? styleUrl}
+        {...preview}
+        {...placeholder}
+        label="the style reference"
+        fill
+      >
+        <img src={styleUrl} alt="Style reference" />
+      </ZoomImage>
+    </span>
+  );
+}
+
 /** What stands where the design picker was while the listing designs per order: the style
  * reference, how far the setup has got, and the way to the Customisation tab. */
 export function CustomSummary({
   styleReference,
   styleUrl,
+  stylePreviewUrl,
+  styleFullUrl,
   counts,
   onOpen,
 }: {
   /** `custom.style_reference`, or `null` when none is set. */
   styleReference: string | null;
-  /** Where its picture loads from; `null` when it can't be shown yet. */
+  /** Where its thumbnail loads from; `null` when it can't be shown yet. */
   styleUrl: string | null;
+  /** Fit-to-screen WebP URL for Lightbox; defaults to `styleFullUrl ?? styleUrl`. */
+  stylePreviewUrl?: string | null;
+  /** Untouched file URL for Lightbox 1:1; defaults to `styleUrl`. */
+  styleFullUrl?: string | null;
   counts: SetupCounts;
   onOpen: () => void;
 }) {
@@ -99,21 +140,11 @@ export function CustomSummary({
     <div
       className={`${CARD} design-source__summary border-divider flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap`}
     >
-      <span
-        className={
-          styleUrl === null
-            ? `design-source__thumb--empty ${THUMB} text-ink-soft [background:transparent] [border:1.5px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]`
-            : `${THUMB} [background:var(--color-surface)]`
-        }
-      >
-        {styleUrl === null ? (
-          <UserFocusIcon size={26} aria-hidden="true" />
-        ) : (
-          <ZoomImage full={styleUrl} label="the style reference" fill>
-            <img src={styleUrl} alt="Style reference" />
-          </ZoomImage>
-        )}
-      </span>
+      <StyleThumb
+        styleUrl={styleUrl}
+        stylePreviewUrl={stylePreviewUrl ?? null}
+        styleFullUrl={styleFullUrl ?? null}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
         <div className={ROW_TITLE}>For every order</div>
         <div className={ROW_NAME}>A design made from the buyer&rsquo;s photo</div>

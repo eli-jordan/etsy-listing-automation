@@ -54,8 +54,6 @@ from etsy_listings.core.application.scene_previews import (
     SceneLayers,
     layer_artwork,
     peek_cached_scene,
-    photo_warp_preview_identity,
-    remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
 )
@@ -81,12 +79,12 @@ from etsy_listings.server.api.etsystate import etsy_states
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.scene_responses import (
-    PreviewScale,
     ScenePreviewQuery,
-    cached_scene_response,
-    cached_webp_response,
+    ScenePreviewScale,
+    cached_png_response,
     layered_response,
     scene_response,
+    serve_saved_scene,
 )
 from etsy_listings.server.api.schemas import (
     ApiModel,
@@ -377,8 +375,14 @@ def rename_listing(
     return _detail(request, body.new_name)
 
 
-def _preview_response(
-    request: Request, target: Target, template: str, colour: str | None, scene_hash: str | None
+def _preview_response(  # noqa: PLR0913 -- route path parameters, scene hash and preview scale
+    request: Request,
+    target: Target,
+    template: str,
+    colour: str | None,
+    *,
+    scene_hash: str | None,
+    scale: ScenePreviewScale,
 ) -> Response:
     """The preview a plan run already rendered for this scene (ADR-0040, ADR-0041).
 
@@ -386,11 +390,20 @@ def _preview_response(
     plan's file is served as it stands; without, the current hash is
     recomputed, which plans the whole listing again.
     """
+    cache_dir = target.workspace.cache("scene-previews")
+    if_none_match = request.headers.get("if-none-match")
     if scene_hash is not None:
         path = target.workspace.preview_file(target.name, template, colour, scene_hash)
         if not path.is_file():
             raise HTTPException(status_code=404, detail="no preview rendered yet for this scene")
-        return _png(path)
+        return cached_png_response(
+            path,
+            scale=scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=True,
+            identity=scene_hash,
+        )
     factory = app_state.services(request).context_factory
     found = lookup_preview(factory(target.workspace, None), target.name, template, colour)
     if found.miss == "blocked":
@@ -400,12 +413,8 @@ def _preview_response(
         raise HTTPException(status_code=404, detail=f"no scene for {where}")
     if found.path is None or not found.path.is_file():
         raise HTTPException(status_code=404, detail="no preview rendered yet for this scene")
-    return _png(found.path)
-
-
-def _png(path: Path) -> Response:
-    return Response(
-        content=path.read_bytes(), media_type="image/png", headers={"Cache-Control": "no-cache"}
+    return cached_png_response(
+        found.path, scale=scale, if_none_match=if_none_match, cache_dir=cache_dir
     )
 
 
@@ -415,22 +424,27 @@ def listing_preview(
     template: str,
     request: Request,
     content_hash: Annotated[str | None, Query(alias="hash")] = None,
+    scale: ScenePreviewScale = "full",
 ) -> Response:
     """A ``multiple``/``single``-kind scene: no per-colour photo, so no
     colour segment (ADR-0014's rule, mirrored from ``render_file``)."""
-    return _preview_response(request, target, template, None, content_hash)
+    return _preview_response(request, target, template, None, scene_hash=content_hash, scale=scale)
 
 
 @router.get("/{name}/previews/{template}/{colour}")
-def listing_preview_coloured(
+def listing_preview_coloured(  # noqa: PLR0913 -- route path parameters, scene hash and preview scale
     target: Annotated[Target, Depends(target)],
     template: str,
     colour: str,
     request: Request,
+    *,
     content_hash: Annotated[str | None, Query(alias="hash")] = None,
+    scale: ScenePreviewScale = "full",
 ) -> Response:
     """A ``colour-matrix``-kind scene: one preview per colour."""
-    return _preview_response(request, target, template, colour, content_hash)
+    return _preview_response(
+        request, target, template, colour, scene_hash=content_hash, scale=scale
+    )
 
 
 @router.get(
@@ -440,14 +454,23 @@ def listing_preview_coloured(
 def listing_layer_preview(
     target: Annotated[Target, Depends(target)],
     entry: str,
+    request: Request,
     content_hash: Annotated[str, Query(alias="hash")],
+    scale: ScenePreviewScale = "full",
 ) -> Response:
     """One gallery entry's layers drawn over its scene, as the reviewed plan's
     ``RenderLayerSnapshot.layers_hash`` names it (the deploy review's after tile)."""
     path = target.workspace.layer_preview_file(target.name, entry, content_hash)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="no layer preview rendered yet for this image")
-    return _png(path)
+    return cached_png_response(
+        path,
+        scale=scale,
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=target.workspace.cache("scene-previews"),
+        immutable=True,
+        identity=content_hash,
+    )
 
 
 @router.get(
@@ -503,60 +526,14 @@ def scene_preview(
             cache_dir=cache_dir,
             immutable=immutable,
         )
-    cached = peek_cached_scene(workspace, template, layers, remembered=True)
-    if cached is not None:
-        answered = cached_scene_response(
-            cached,
-            scale=query.scale,
-            if_none_match=if_none_match,
-            cache_dir=cache_dir,
-            immutable=immutable,
-        )
-        if answered is not None:
-            return answered
-    return _compose_scene_preview(
+    return serve_saved_scene(
         workspace,
         template,
         layers,
-        query,
-        if_none_match=if_none_match,
-        cache_dir=cache_dir,
-        immutable=immutable,
-    )
-
-
-def _compose_scene_preview(  # noqa: PLR0913 -- forwards workspace, scene inputs and HTTP cache options
-    workspace: Workspace,
-    template: str,
-    layers: SceneLayers,
-    query: ScenePreviewQuery,
-    *,
-    if_none_match: str | None,
-    cache_dir: Path,
-    immutable: bool,
-) -> Response:
-    preview_id = (
-        photo_warp_preview_identity(workspace, template, layers) if query.scale != "full" else None
-    )
-    if preview_id is not None and query.scale != "full":
-        answered = cached_webp_response(
-            preview_id,
-            scale=query.scale,
-            if_none_match=if_none_match,
-            cache_dir=cache_dir,
-            immutable=immutable,
-        )
-        if answered is not None:
-            return answered
-    scene_size: PreviewScale = "full" if query.scale == "full" else "editor"
-    picture = remembered_scene(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES)
-    return scene_response(
-        picture,
         scale=query.scale,
         if_none_match=if_none_match,
-        cache_dir=cache_dir,
         immutable=immutable,
-        frame_identity=preview_id,
+        remembered=True,
     )
 
 

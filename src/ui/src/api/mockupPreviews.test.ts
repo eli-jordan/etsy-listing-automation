@@ -22,5 +22,18 @@ describe("a mockup design's path", () => {
     );
     expect(url.searchParams.get("design")).toBe("orders/42/versions/a b.png");
     expect(url.searchParams.has("position")).toBe(false);
+    expect(url.searchParams.has("scale")).toBe(false);
+  });
+
+  it("carries scale and version tokens when asked for a tile or editor preview", () => {
+    const tile = new URL(
+      mockupPreviewUrl(orderDesign(42, "versions/v1.png"), "folded", "ivory", null, {
+        scale: "tile",
+        version: "2026-12-02T14:10:00Z",
+      }),
+      "https://app.test",
+    );
+    expect(tile.searchParams.get("scale")).toBe("tile");
+    expect(tile.searchParams.get("v")).toBe("2026-12-02T14:10:00Z");
   });
 });

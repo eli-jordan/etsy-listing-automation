@@ -21,6 +21,7 @@ from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api import scene_responses
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE
 
 from tests.support.scenes import expected_scene, stored_design
@@ -101,6 +102,75 @@ class TestComposesTheDesign:
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "image/webp"
+
+    def test_tile_and_editor_webps_cache_on_disk_and_answer_304_without_recomposing(
+        self, workspace_root: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        design = _image(workspace_root, VERSION)
+        params = {"design": design, "template": "flat-lay-01", "colour": "ivory", "scale": "tile"}
+
+        first = client.get(URL, params=params)
+        assert first.status_code == 200, first.text
+        assert first.headers["content-type"] == "image/webp"
+        assert "etag" in first.headers
+        assert first.headers["cache-control"] == "no-cache"
+        with Image.open(BytesIO(first.content)) as tile:
+            assert max(tile.size) <= scene_responses.TILE_MAX_EDGE
+
+        def must_not_recompose(*args: object, **kwargs: object) -> object:
+            raise AssertionError("cached mockup preview must not re-compose")
+
+        monkeypatch.setattr(scene_responses, "remembered_scene", must_not_recompose)
+        monkeypatch.setattr(scene_responses, "saved_scene", must_not_recompose)
+
+        not_modified = client.get(
+            URL, params=params, headers={"If-None-Match": first.headers["etag"]}
+        )
+        assert not_modified.status_code == 304
+
+        scene_responses._WEBP_CACHE.clear()
+        from_disk = client.get(URL, params={**params, "scale": "editor"})
+        assert from_disk.status_code == 200
+        assert from_disk.headers["content-type"] == "image/webp"
+        assert "etag" in from_disk.headers
+
+    def test_template_design_preview_caches_webp_and_answers_304(
+        self, workspace_root: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        url = "/api/templates/flat-lay-01/design-preview"
+        params = {"test_design": "bundled-grid", "colour": "ivory", "scale": "editor"}
+
+        first = client.get(url, params=params)
+        assert first.status_code == 200, first.text
+        assert first.headers["content-type"] == "image/webp"
+        assert "etag" in first.headers
+
+        def must_not_recompose(*args: object, **kwargs: object) -> object:
+            raise AssertionError("cached design-preview must not re-compose")
+
+        monkeypatch.setattr(scene_responses, "remembered_scene", must_not_recompose)
+        monkeypatch.setattr(scene_responses, "saved_scene", must_not_recompose)
+
+        not_modified = client.get(
+            url, params=params, headers={"If-None-Match": first.headers["etag"]}
+        )
+        assert not_modified.status_code == 304
+
+        scene_responses._WEBP_CACHE.clear()
+        tile = client.get(url, params={**params, "scale": "tile"})
+        assert tile.status_code == 200
+        assert tile.headers["content-type"] == "image/webp"
+
+    def test_test_design_image_returns_etag_and_304(self, client: TestClient) -> None:
+        first = client.get("/api/designs/bundled-grid/image")
+        assert first.status_code == 200
+        assert first.headers["content-type"] == "image/png"
+        assert "etag" in first.headers
+
+        second = client.get(
+            "/api/designs/bundled-grid/image", headers={"If-None-Match": first.headers["etag"]}
+        )
+        assert second.status_code == 304
 
 
 class TestKeyColourDesigns:
@@ -237,3 +307,23 @@ class TestPrintArea:
         response = client.get(f"{URL}/print-area", params={"template": "nope", "colour": "ivory"})
 
         assert response.status_code == 404
+
+    def test_print_area_caches_editor_webp_and_answers_304(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        params = {"template": "flat-lay-01", "colour": "ivory", "scale": "editor"}
+        first = client.get(f"{URL}/print-area", params=params)
+        assert first.status_code == 200, first.text
+        assert first.headers["content-type"] == "image/webp"
+        assert "etag" in first.headers
+
+        def must_not_recompose(*args: object, **kwargs: object) -> object:
+            raise AssertionError("cached print-area must not re-compose")
+
+        monkeypatch.setattr(scene_responses, "remembered_scene", must_not_recompose)
+        monkeypatch.setattr(scene_responses, "saved_scene", must_not_recompose)
+
+        not_modified = client.get(
+            f"{URL}/print-area", params=params, headers={"If-None-Match": first.headers["etag"]}
+        )
+        assert not_modified.status_code == 304

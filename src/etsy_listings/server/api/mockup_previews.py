@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from PIL import Image, ImageDraw, ImageFont
 from pydantic import TypeAdapter, ValidationError
 
-from etsy_listings.core.application.scene_previews import SceneFrame, SceneLayers, saved_scene
+from etsy_listings.core.application.scene_previews import SceneFrame, SceneLayers
 from etsy_listings.core.config.template_positions import (
     BoxPosition,
     PlacementPositions,
@@ -27,7 +27,11 @@ from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.scene_responses import PreviewScale, scene_response
+from etsy_listings.server.api.scene_responses import (
+    ScenePreviewScale,
+    scene_response,
+    serve_saved_scene,
+)
 
 router = APIRouter(prefix="/api/mockup-preview", tags=["mockup-preview"])
 
@@ -67,9 +71,11 @@ def _printable(workspace: Workspace, path: Path) -> Path:
 @dataclass(frozen=True)
 class MockupPreviewQuery:
     colour: str | None = None
-    scale: PreviewScale = "full"
+    scale: ScenePreviewScale = "full"
     position: str | None = None
     """A ``template_positions`` entry as JSON; absent prints at the template's own boxes."""
+    v: str | None = None
+    """Cache-buster token sent by the editor when a version/proof changes; revalidated via ETag."""
 
 
 def _boxes(position: str | None, template: str) -> LayerBoxes:
@@ -94,25 +100,20 @@ def mockup_preview(
     if template not in workspace.template_names():
         raise HTTPException(status_code=404, detail=f"no calibrated template {template!r}")
     boxes = _boxes(query.position, template)
-    picture = saved_scene(
+    return serve_saved_scene(
         workspace,
         template,
         SceneLayers(query.colour, lambda _colour: design, boxes),
-        size=query.scale,
-        images=PREVIEW_IMAGES,
-    )
-    return scene_response(
-        picture,
         scale=query.scale,
         if_none_match=request.headers.get("if-none-match"),
-        cache_dir=workspace.cache("scene-previews"),
+        remembered=True,
     )
 
 
 @dataclass(frozen=True)
 class PrintAreaQuery:
     colour: str | None = None
-    scale: PreviewScale = "full"
+    scale: ScenePreviewScale = "full"
 
 
 @router.get("/print-area", responses=refusals({404: "No such template or colour photo"}))
@@ -125,18 +126,13 @@ def mockup_print_area(
     if template not in workspace.template_names():
         raise HTTPException(status_code=404, detail=f"no calibrated template {template!r}")
     outline = _print_area_outline(workspace)
-    picture = saved_scene(
+    return serve_saved_scene(
         workspace,
         template,
         SceneLayers(query.colour, lambda _colour: outline, {}),
-        size=query.scale,
-        images=PREVIEW_IMAGES,
-    )
-    return scene_response(
-        picture,
         scale=query.scale,
         if_none_match=request.headers.get("if-none-match"),
-        cache_dir=workspace.cache("scene-previews"),
+        remembered=True,
     )
 
 

@@ -70,6 +70,7 @@ function Thumb({ row, size }: { row: OrderRow; size: string }) {
         listing={row.design}
         variant={row.variant}
         imageUrl={row.listing_image_url}
+        size="tile"
         className={`${THUMB} bg-neutral-100 object-contain ${size}`}
       />
     );

@@ -24605,6 +24605,21 @@
               "title": "Hash",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24929,6 +24944,21 @@
               ],
               "title": "Hash"
             }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -25003,6 +25033,21 @@
                 }
               ],
               "title": "Hash"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "tile",
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
             }
           }
         ],
@@ -26216,6 +26261,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -26237,6 +26283,22 @@
                 }
               ],
               "title": "Position"
+            }
+          },
+          {
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "V"
             }
           }
         ],
@@ -26364,6 +26426,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],
@@ -29915,6 +29978,7 @@
             "schema": {
               "default": "full",
               "enum": [
+                "tile",
                 "editor",
                 "full"
               ],

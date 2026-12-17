@@ -5,16 +5,27 @@ export type MockupChoice = components["schemas"]["ProofMockup"];
 
 const BASE = "/api/mockup-preview";
 
+export type MockupPreviewScale = "tile" | "editor" | "full";
+
+export interface MockupPreviewOptions {
+  scale?: MockupPreviewScale;
+  /** Cache-busting token (such as a proof's `made_at`) so replaced files reload. */
+  version?: string | null;
+}
+
 /** `design` (see `orderDesign` and `listingDesign`) on `template` in `colour`, at `position` or the template's own boxes. */
 export function mockupPreviewUrl(
   design: string,
   template: string,
   colour: string | null,
   position: MockupChoice["position"],
+  { scale, version }: MockupPreviewOptions = {},
 ): string {
   const params = new URLSearchParams({ design, template });
   if (colour !== null) params.set("colour", colour);
   if (position != null) params.set("position", JSON.stringify(position));
+  if (scale && scale !== "full") params.set("scale", scale);
+  if (version) params.set("v", version);
   return `${BASE}?${params.toString()}`;
 }
 

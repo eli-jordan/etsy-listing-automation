@@ -98,7 +98,12 @@ export function openOrderEvents(
 export function orderImageUrl(
   receipt: number,
   path: string,
-  size: "file" | "thumbnail" = "file",
+  size: "file" | "thumbnail" | "editor" = "file",
+  version?: string,
 ): string {
-  return fileUrl("orders", receipt, path, { thumbnail: size === "thumbnail" });
+  return fileUrl("orders", receipt, path, {
+    thumbnail: size === "thumbnail",
+    editor: size === "editor",
+    ...(version ? { version } : {}),
+  });
 }
