@@ -13,7 +13,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, TypeVar
@@ -35,11 +35,15 @@ _CORRUPT_RESULT_CODES = frozenset({11, 26})
 _CORRUPT_MESSAGES = ("database disk image is malformed", "file is not a database")
 
 
-@dataclass(frozen=True)
+@dataclass
 class _Handle:
     conn: sqlite3.Connection
     path: Path
     identity: tuple[int, int] | None
+    # Serializes queries on this thread's connection against cross-thread close_*_dbs teardown:
+    # CPython's sqlite3.Connection segfaults if close() races an active execute() on another thread.
+    lock: threading.RLock = field(default_factory=threading.RLock)
+    closed: bool = False
 
 
 _REGISTRY_LOCK = threading.Lock()
@@ -87,8 +91,12 @@ def _unlink_db_files(path: Path) -> None:
 
 def _close_handles(handles: list[_Handle]) -> None:
     for handle in handles:
-        with suppress(sqlite3.Error):
-            handle.conn.close()
+        with handle.lock:
+            if handle.closed:
+                continue
+            handle.closed = True
+            with suppress(sqlite3.Error):
+                handle.conn.close()
 
 
 def _pop_for_path_locked(path_key: str) -> list[_Handle]:
@@ -235,27 +243,39 @@ class WorkspaceDb:
         self._recover_on_corrupt = recover_on_corrupt
 
     @contextmanager
+    def _acquire(self) -> Iterator[sqlite3.Connection]:
+        while True:
+            handle = self._handle()
+            with handle.lock:
+                if handle.closed:
+                    continue
+                yield handle.conn
+                return
+
+    @contextmanager
     def read(self) -> Iterator[sqlite3.Connection]:
-        conn = self._connection()
         try:
-            yield conn
+            with self._acquire() as conn:
+                yield conn
         except sqlite3.DatabaseError as exc:
             self._handle_error(exc)
             raise
 
     @contextmanager
     def write(self) -> Iterator[sqlite3.Connection]:
-        conn = self._connection()
-        conn.execute("BEGIN IMMEDIATE")
         try:
-            yield conn
-            conn.execute("COMMIT")
-        except BaseException as exc:
-            if conn.in_transaction:
-                with suppress(sqlite3.Error):
-                    conn.execute("ROLLBACK")
-            if isinstance(exc, sqlite3.DatabaseError):
-                self._handle_error(exc)
+            with self._acquire() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    yield conn
+                    conn.execute("COMMIT")
+                except BaseException:
+                    if conn.in_transaction:
+                        with suppress(sqlite3.Error):
+                            conn.execute("ROLLBACK")
+                    raise
+        except sqlite3.DatabaseError as exc:
+            self._handle_error(exc)
             raise
 
     def read_with_recovery(self, action: Callable[[sqlite3.Connection], _T]) -> _T:
@@ -282,7 +302,7 @@ class WorkspaceDb:
             with self.write() as conn:
                 return action(conn)
 
-    def _connection(self) -> sqlite3.Connection:
+    def _handle(self) -> _Handle:
         try:
             return self._open_or_reuse()
         except sqlite3.DatabaseError as exc:
@@ -305,7 +325,7 @@ class WorkspaceDb:
         _close_path(self.path)
         _unlink_db_files(self.path)
 
-    def _open_or_reuse(self) -> sqlite3.Connection:
+    def _open_or_reuse(self) -> _Handle:
         key = (threading.get_ident(), self._path_key, self._role)
         current_id = _file_identity(self.path)
         with _REGISTRY_LOCK:
@@ -318,14 +338,14 @@ class WorkspaceDb:
 
     def _lookup_locked(
         self, key: tuple[int, str, str], current_id: tuple[int, int] | None
-    ) -> tuple[sqlite3.Connection | None, _Handle | None]:
+    ) -> tuple[_Handle | None, _Handle | None]:
         existing = _CONNECTIONS.get(key)
         if existing is None:
             return None, None
         if current_id is None or existing.identity != current_id:
             return None, _CONNECTIONS.pop(key)
         self._ensure_migrated_locked(existing.conn, current_id)
-        return existing.conn, None
+        return existing, None
 
     def _ensure_migrated_locked(
         self, conn: sqlite3.Connection, identity: tuple[int, int] | None
@@ -342,7 +362,7 @@ class WorkspaceDb:
     def _prepare_open(self) -> None:
         return
 
-    def _open_fresh(self, key: tuple[int, str, str]) -> sqlite3.Connection:
+    def _open_fresh(self, key: tuple[int, str, str]) -> _Handle:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._prepare_open()
         # check_same_thread=False lets teardown close idle handles from the main thread.
@@ -357,12 +377,13 @@ class WorkspaceDb:
                 _configure_connection(conn, self._synchronous)
                 identity = _file_identity(self.path)
                 identity = self._ensure_migrated_locked(conn, identity)
-                _CONNECTIONS[key] = _Handle(conn=conn, path=self.path, identity=identity)
+                handle = _Handle(conn=conn, path=self.path, identity=identity)
+                _CONNECTIONS[key] = handle
         except BaseException:
             with suppress(sqlite3.Error):
                 conn.close()
             raise
-        return conn
+        return handle
 
 
 _CACHE_V1_TABLES: tuple[str, ...] = (

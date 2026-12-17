@@ -958,3 +958,21 @@ def test_state_db_migrates_v3_database_to_v4_with_orders_events_and_conversation
         export_state_tables(path, tmp_path / "out.db", ("order_events",))
     with pytest.raises(ValueError, match="not exportable"):
         export_state_tables(path, tmp_path / "out.db", ("conversations",))
+
+
+def test_close_all_dbs_serializes_against_active_worker_queries(tmp_path: Path) -> None:
+    db = state_db_at(tmp_path / "state.db")
+    with db.write() as conn:
+        kv_set(conn, KV_SCHEDULE, '{"ok": true}')
+
+    def reader() -> None:
+        for _ in range(40):
+            with db.read() as conn:
+                assert kv_get(conn, KV_SCHEDULE) == '{"ok": true}'
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(reader) for _ in range(4)]
+        for _ in range(25):
+            close_all_dbs()
+        for future in futures:
+            future.result()
