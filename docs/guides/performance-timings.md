@@ -21,7 +21,9 @@ milliseconds.
 `work.kind` is `run` (a plan or deploy), `stage` (one listing's stage), `call` (Etsy or Printify),
 `job` (a timed job) or `work` (a render, a thumbnail, a fit).
 
-- `ready_ms` runs from the navigation until the page's last call or picture finished. Read it only
+- `ready_ms` runs from the navigation until the page's last call or visible picture finished.
+  Pictures off the screen, and those fetched ahead for a later click, count in `resources` and
+  `bytes` but not here. Their `resources` rows show how long they went on. Read `ready_ms` only
   where `settled = 1 AND hidden = 0`: otherwise the page was left, or was in the background.
 - `version` is the server's commit. Use it to compare before and after a change.
 - `device` is `phone`, `desktop`, `extension` or `other` (a script or the CLI).

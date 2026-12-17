@@ -1,5 +1,5 @@
 import { report } from "./report";
-import { pendingCalls } from "./session";
+import { inBackground, pendingCalls } from "./session";
 
 const CHECK_MS = 250;
 const QUIET_MS = 500;
@@ -21,10 +21,16 @@ function stillLoading(): boolean {
   return pendingCalls() > 0 || Array.from(document.images).some((i) => !i.complete && inView(i));
 }
 
+/** Whether anyone waits for it: not a picture off the screen, nor one fetched for later. */
+function awaited({ name, initiatorType }: PerformanceResourceTiming): boolean {
+  if (initiatorType !== "img") return !inBackground(name);
+  return Array.from(document.images).some((i) => i.currentSrc === name && inView(i));
+}
+
 /**
  * One page opened, from the navigation until it is ready: no call or visible picture is still
- * loading, and nothing has finished loading for half a second. Ready is when the last of them
- * finished, not when the half second was up.
+ * loading, and none has finished for half a second. Ready is when the last of them finished, not
+ * when the half second was up.
  */
 export class PageView {
   private resources = 0;
@@ -52,7 +58,7 @@ export class PageView {
   }
 
   loaded(entry: PerformanceResourceTiming, fromCache: boolean) {
-    this.finishedAt(entry.responseEnd);
+    if (awaited(entry)) this.finishedAt(entry.responseEnd);
     this.resources += 1;
     this.bytes += entry.transferSize;
     if (fromCache) this.cached += 1;
@@ -68,7 +74,8 @@ export class PageView {
 
   private readonly check = () => {
     const now = performance.now();
-    if (!stillLoading() && now - this.lastEnd >= QUIET_MS) this.end(true);
+    if (stillLoading()) this.finishedAt(now);
+    if (now - this.lastEnd >= QUIET_MS) this.end(true);
     else if (now - this.start >= GIVE_UP_MS) this.end(false);
     else this.timer = setTimeout(this.check, CHECK_MS);
   };

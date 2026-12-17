@@ -142,10 +142,19 @@ it("names another site's resource by its host, without the phases it hides", () 
   expect(resources()[0]?.attributes).not.toHaveProperty("wait_ms");
 });
 
+/** A picture on the page, on the screen or below it. */
+function picture(src: string, top: number) {
+  const image = document.createElement("img");
+  Object.defineProperty(image, "currentSrc", { value: src });
+  image.getBoundingClientRect = () => ({ top, bottom: top + 50, width: 50 }) as DOMRect;
+  document.body.append(image);
+  return image;
+}
+
 it("calls a page ready when its last load finished, once things are quiet", () => {
   observers.paint?.([{ name: "first-contentful-paint", startTime: 90.4 }]);
   observers.longtask?.([{ startTime: 20, duration: 70 }]);
-  observers.resource?.([resource({ responseEnd: 900 })]);
+  observers.resource?.([resource({ initiatorType: "fetch", responseEnd: 900 })]);
   vi.advanceTimersByTime(1250);
   expect(views()).toEqual([]);
 
@@ -164,11 +173,37 @@ it("calls a page ready when its last load finished, once things are quiet", () =
   ]);
 });
 
+it("is ready without the pictures nobody is waiting for", async () => {
+  const { backgroundFetch } = await import("./session");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response()));
+  const [shown, below, later] = ["/shown", "/below", "/later"].map(
+    (path) => location.origin + path,
+  );
+  picture(shown ?? "", 0);
+  picture(below ?? "", 5000);
+  await backgroundFetch("/later", {});
+  observers.resource?.([
+    resource({ name: shown, responseEnd: 300 }),
+    resource({ name: below, responseEnd: 600 }),
+    resource({ name: later, initiatorType: "fetch", responseEnd: 700 }),
+  ]);
+  vi.advanceTimersByTime(2000);
+
+  expect(views()[0]).toMatchObject({ duration_ms: 300, attributes: { resources: 3 } });
+});
+
+it("counts a load it saw running, though told of its end only after the page was quiet", () => {
+  const slow = picture("", 0);
+  const complete = vi.spyOn(slow, "complete", "get").mockReturnValue(false);
+  vi.advanceTimersByTime(3000);
+  complete.mockReturnValue(true);
+  vi.advanceTimersByTime(1000);
+
+  expect(views()[0]?.duration_ms).toBe(3000);
+});
+
 it("waits for a visible picture, but gives up after half a minute", () => {
-  const picture = document.createElement("img");
-  Object.defineProperty(picture, "complete", { value: false });
-  picture.getBoundingClientRect = () => ({ top: 0, bottom: 50, width: 50 }) as DOMRect;
-  document.body.append(picture);
+  Object.defineProperty(picture("", 0), "complete", { value: false });
 
   vi.advanceTimersByTime(29_000);
   expect(views()).toEqual([]);

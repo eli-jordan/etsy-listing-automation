@@ -32,6 +32,16 @@ export function nextViewId(): string {
   return viewId;
 }
 
+const background = new Set<string>();
+
+/** `fetch` for something the page may want later, so no page is kept waiting for it. */
+export function backgroundFetch(url: string, init: RequestInit): Promise<Response> {
+  background.add(new URL(url, location.href).href);
+  return fetch(url, init);
+}
+
+export const inBackground = (url: string) => background.has(url);
+
 /** Calls to the server still waiting for an answer. */
 export const pendingCalls = () => pending;
 
