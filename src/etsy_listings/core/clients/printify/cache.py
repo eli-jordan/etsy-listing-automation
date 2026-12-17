@@ -1,4 +1,4 @@
-"""TTL cache wrapping any :class:`CatalogClient`, stored in `.cache/cache.db` (ADR-0076)."""
+"""TTL cache wrapping any :class:`CatalogClient`, stored in `.cache/cache.db` (ADR-0078)."""
 
 from __future__ import annotations
 
