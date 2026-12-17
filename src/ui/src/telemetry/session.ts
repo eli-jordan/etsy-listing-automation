@@ -24,6 +24,7 @@ const session = storedSession();
 const newViewId = () => `${session}.${randomId()}`;
 let viewId = newViewId();
 let pending = 0;
+let reads = 0;
 
 export const currentViewId = () => viewId;
 
@@ -45,16 +46,22 @@ export const inBackground = (url: string) => background.has(url);
 /** Calls to the server still waiting for an answer. */
 export const pendingCalls = () => pending;
 
+/** Those of them that ask for something to show. */
+export const pendingReads = () => reads;
+
 export const viewHeader = () => ({ [VIEW_HEADER]: viewId });
 
 /** `fetch`, naming the page view the call is for. It looks the global up on each call, so a
  * test's fake server answers it. */
 export async function viewFetch(request: Request): Promise<Response> {
   request.headers.set(VIEW_HEADER, viewId);
+  const read = request.method === "GET" ? 1 : 0;
   pending += 1;
+  reads += read;
   try {
     return await fetch(request);
   } finally {
     pending -= 1;
+    reads -= read;
   }
 }

@@ -12,6 +12,7 @@ import { PANEL, PANEL_LEDE, PANEL_TITLE, Panel } from "./Panel";
 import { Range, SLIDER, SLIDER_STRONG, SLIDER_TICKS, SLIDER_VALUE } from "./Range";
 import { Alert } from "../../components/ui/Alert";
 import { LoadingLine } from "../../components/ui/EmptyState";
+import { usePageUsable } from "../../telemetry/usable";
 
 // Not the global fieldset card (index.css): its background would paint the gaps between panels.
 const FIELDS = "m-0 min-w-0 p-0 [border:0] [background:none] disabled:opacity-55";
@@ -23,13 +24,18 @@ export function SettingsPanel({
   section = "ai",
   backupPage = "status",
   onBackupPage = () => undefined,
+  shown = true,
 }: {
   section?: SettingsSection;
   backupPage?: BackupPage;
   onBackupPage?: (page: BackupPage) => void;
+  /** False while the panel waits, hidden, behind another section. */
+  shown?: boolean;
 }) {
   const state = useWorkspaceSettings();
   const { settings, status } = state;
+  // The backup section waits for its own status.
+  usePageUsable(shown && settings !== null && section !== "backup");
   // Outlives BackupSection, which the reload after set-up remounts.
   const [connected, setConnected] = useState<BackupConnected | null>(null);
   if (state.loadError)

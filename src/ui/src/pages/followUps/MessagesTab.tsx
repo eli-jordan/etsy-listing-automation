@@ -18,6 +18,7 @@ import { type MessageFiles, useMessageFiles } from "../editor/buyerMessages/useM
 import { pickerItems } from "../editor/buyerMessages/model";
 import { MUTED, PREVIEW, PREVIEW_HEAD } from "../editor/buyerMessages/ui";
 import { LoadingLine } from "../../components/ui/EmptyState";
+import { usePageUsable } from "../../telemetry/usable";
 
 type Changes = Record<string, unknown>;
 
@@ -73,6 +74,7 @@ export function MessagesTab() {
   const reread = useCallback(() => setReads((n) => n + 1), []);
   const files = useMessageFiles("follow-ups", reread);
   const { replace } = files;
+  usePageUsable(state.settings !== null && catalog !== null);
   useEffect(() => {
     getFollowUpMessages()
       .then((read) => {

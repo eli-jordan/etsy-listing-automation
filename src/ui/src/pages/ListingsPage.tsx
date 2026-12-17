@@ -31,6 +31,7 @@ import { CustomTag, OrdersLink } from "./listings/customListings";
 import { ListingCard } from "./listings/ListingCard";
 import { KIND_LABELS, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useData } from "../shell/query";
+import { usePageUsable } from "../telemetry/usable";
 
 function gestureLabel(row: ListingSummary, gesture: Gesture): string {
   return gesture === "delete" ? deleteLabel(row) : GESTURE_LABELS[gesture];
@@ -195,6 +196,7 @@ export function ListingsPage() {
     refetchInterval: pollWhileRunning(run.data),
   });
   const listings = loaded.data ?? null;
+  usePageUsable(listings !== null);
   const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
   const { groups, query, setQuery, shown } = useListFilters(listings ?? []);

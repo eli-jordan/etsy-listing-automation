@@ -22,6 +22,7 @@ import {
   useMockup,
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
+import { usePageUsable } from "../../telemetry/usable";
 
 const INSETS: Insets = { left: 112, right: 384, top: 64, bottom: 136 };
 
@@ -126,6 +127,7 @@ function LoadedEditor(image: EditedImage & LoadedLayers & { kept: KeptEdits }) {
   const load = usePictureLoader(detail.name);
   // Layer coordinates are the full-size scene's pixels.
   const { loaded: scene, failed, retry } = usePicture(background, load);
+  usePageUsable(Boolean(scene));
 
   const editComponent = async (id: string, copy: string) => {
     const { written } = await editor.flush();

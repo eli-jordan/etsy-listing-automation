@@ -57,6 +57,8 @@ import {
 } from "./editor/editorView";
 import { LoadingLine } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
+import { usePageUsable } from "../telemetry/usable";
+import { waitUntilQuiet } from "../telemetry/waits";
 
 /** The issue tabs, and Buyer messages, which no issue points at. */
 type Tab = IssueTab | "messages";
@@ -100,7 +102,7 @@ function forRoute(doc: ListingDetail | null, routeName: string | null): ListingD
 }
 
 export function ListingEditorPage() {
-  const { name } = useParams<{ name?: string }>();
+  const { name, entryId } = useParams<{ name?: string; entryId?: string }>();
   const navigate = useNavigate();
   const routeName = name ?? null;
   // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
@@ -112,6 +114,8 @@ export function ListingEditorPage() {
     routeName === null ? getListingDraft(draftKind) : getListing(routeName),
   );
   const initial = forRoute(read.data ?? null, routeName);
+  // The image editor opens over this page at an address of its own.
+  usePageUsable(initial !== null && entryId === undefined);
   const failure =
     routeName === null ? "could not start a new listing" : `failed to load listing ${routeName}`;
   // A failure stays up until another listing has loaded.
@@ -470,6 +474,7 @@ export function ListingEditorShell(props: ShellProps) {
 
   function pickTab(next: Tab) {
     flush();
+    if (next !== tab) waitUntilQuiet("switch tab");
     if (isPhone && next !== tab) scrollUnderStrip(tabStrip.current, pager.current, "up");
     setTab(next);
   }

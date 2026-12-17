@@ -41,6 +41,7 @@ import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { Spinner } from "../components/ui/Spinner";
 import { Alert } from "../components/ui/Alert";
+import { usePageUsable } from "../telemetry/usable";
 
 function formatGeneratedAt(value: string | null): string {
   if (value === null) return "";
@@ -357,6 +358,7 @@ export function BatchDeployPage() {
   // Until this URL's detail arrives, keep a previous route's plan out of the
   // approval surface; the detail replay resets the state itself.
   const shown = run?.id === runId ? run : null;
+  usePageUsable(shown !== null);
   const visibleState = shown === null ? INITIAL_STATE : state;
   const batchId = shown?.batch_id ?? null;
   const copy = scopeCopy(shown);

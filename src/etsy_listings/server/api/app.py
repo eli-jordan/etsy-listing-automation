@@ -64,7 +64,7 @@ from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
-from etsy_listings.server.api.request_timing import RequestTiming
+from etsy_listings.server.api.request_timing import RequestTiming, UnclaimedRequests
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -155,6 +155,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             await run_in_threadpool(preparations.close)
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
+    unclaimed_requests = UnclaimedRequests()
     app.state.services = Services(
         preparations=preparations,
         workspace=workspace,
@@ -173,6 +174,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         simulator=simulator,
         push_devices=push_devices,
         push_sender=sender,
+        unclaimed_requests=unclaimed_requests,
     )
 
     register_refusals(app)
@@ -183,7 +185,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", VERSION_HEADER],
     )
-    app.add_middleware(RequestTiming)
+    app.add_middleware(RequestTiming, unclaimed=unclaimed_requests)
 
     for router in API_ROUTERS:
         app.include_router(router)

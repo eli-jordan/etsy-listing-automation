@@ -21,6 +21,7 @@ import { ICON, ROW } from "./batches/ui";
 import { ComponentEditorDialog } from "./components/ComponentEditorDialog";
 import { detachAndDelete } from "./components/componentFiles";
 import { usePreviewImage } from "./components/usePreviewImage";
+import { usePageUsable } from "../telemetry/usable";
 
 const THUMBNAIL = { width: 268, height: 176 };
 const editorPath = (id: string) => `/graphic-components/${encodeURIComponent(id)}`;
@@ -29,6 +30,7 @@ const editorPath = (id: string) => `/graphic-components/${encodeURIComponent(id)
 export function GraphicComponentsPage() {
   const library = useData({ ...graphicComponentsQuery, meta: { refresh: "page" } });
   const { id } = useParams();
+  usePageUsable(library.data !== undefined && id === undefined);
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<ComponentSummary | null>(null);
   const [creating, setCreating] = useState(false);

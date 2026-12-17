@@ -41,10 +41,13 @@ CREATE INDEX IF NOT EXISTS event_view ON event (view_id) WHERE view_id IS NOT NU
 
 DROP VIEW IF EXISTS page_views;
 CREATE VIEW page_views AS
-SELECT {_STARTED} AS started, e.started_at, e.name AS page, e.duration_ms AS ready_ms,
+SELECT {_STARTED} AS started, e.started_at, e.name AS page, e.id,
+       u.duration_ms AS usable_ms, u.attributes ->> 'hidden' AS usable_hidden,
+       e.duration_ms AS ready_ms,
        e.attributes ->> 'settled' AS settled,
        e.attributes ->> 'hidden' AS hidden,
        e.attributes ->> 'initial' AS initial,
+       COALESCE(e.attributes ->> 'resumed', 0) AS resumed,
        e.attributes ->> 'subject' AS subject,
        e.attributes ->> 'resources' AS resources,
        e.attributes ->> 'cached' AS cached,
@@ -53,7 +56,8 @@ SELECT {_STARTED} AS started, e.started_at, e.name AS page, e.duration_ms AS rea
        e.attributes ->> 'fcp_ms' AS fcp_ms,
        e.attributes ->> 'lcp_ms' AS lcp_ms,
        e.device, e.session_id, e.view_id, l.version, l.app
-FROM event e JOIN launch l ON l.id = e.launch_id WHERE e.kind = 'view';
+FROM event e JOIN launch l ON l.id = e.launch_id
+LEFT JOIN event u ON u.view_id = e.view_id AND u.kind = 'usable' WHERE e.kind = 'view';
 
 DROP VIEW IF EXISTS resources;
 CREATE VIEW resources AS
@@ -67,8 +71,10 @@ SELECT {_STARTED} AS started, e.started_at,
        e.attributes ->> 'download_ms' AS download_ms,
        e.attributes ->> 'bytes' AS bytes,
        e.attributes ->> 'initiator' AS initiator,
+       COALESCE(e.started_at > v.started_at + v.duration_ms / 1000, 0) AS after_ready,
        e.device, e.session_id, e.view_id, e.trace_id, l.version, l.app
-FROM event e JOIN launch l ON l.id = e.launch_id WHERE e.kind = 'resource';
+FROM event e JOIN launch l ON l.id = e.launch_id
+LEFT JOIN event v ON v.view_id = e.view_id AND v.kind = 'view' WHERE e.kind = 'resource';
 
 DROP VIEW IF EXISTS requests;
 CREATE VIEW requests AS
@@ -97,6 +103,15 @@ SELECT {_STARTED} AS started, e.started_at, e.name AS interaction, e.duration_ms
        e.attributes ->> 'processing_ms' AS processing_ms,
        e.device, e.session_id, e.view_id, l.version, l.app
 FROM event e JOIN launch l ON l.id = e.launch_id WHERE e.kind = 'interaction';
+
+DROP VIEW IF EXISTS waits;
+CREATE VIEW waits AS
+SELECT {_STARTED} AS started, e.started_at, e.name AS wait, e.duration_ms,
+       e.attributes ->> 'page' AS page,
+       e.attributes ->> 'finished' AS finished,
+       e.attributes ->> 'hidden' AS hidden,
+       e.device, e.session_id, e.view_id, l.version, l.app
+FROM event e JOIN launch l ON l.id = e.launch_id WHERE e.kind = 'wait';
 
 DROP VIEW IF EXISTS work;
 CREATE VIEW work AS

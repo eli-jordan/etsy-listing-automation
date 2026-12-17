@@ -21,6 +21,7 @@ import { queryClient, useEditorDoc } from "../shell/query";
 import { Alert } from "../components/ui/Alert";
 import { LoadingLine } from "../components/ui/EmptyState";
 import { plural } from "../plural";
+import { usePageUsable } from "../telemetry/usable";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -76,6 +77,7 @@ export function ListingTemplateEditorPage() {
   );
   const initial = read.data ?? null;
   const loadError = read.error === null ? "" : errorMessage(read.error);
+  usePageUsable(key === null || initial !== null);
 
   if (key === null) return <p className="app__status">{HOW_TO}</p>;
   if (loadError) return <p className="app__status">{loadError}</p>;

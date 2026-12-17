@@ -12,6 +12,7 @@ import { loadFailure, useEditorDoc } from "../../shell/query";
 import { PreviewOn } from "./PreviewOn";
 import { ComponentDocument } from "./componentFiles";
 import { usePreviewImage } from "./usePreviewImage";
+import { usePageUsable } from "../../telemetry/usable";
 
 const INSETS: Insets = { left: 40, right: 384, top: 96, bottom: 136 };
 
@@ -54,6 +55,7 @@ function LoadedComponent({ file }: { file: VersionedComponent }) {
   const load = usePictureLoader(context.listing?.name);
 
   const component = state.component ?? file.component;
+  usePageUsable(true);
   return (
     <EditorDialog
       title={component.name}

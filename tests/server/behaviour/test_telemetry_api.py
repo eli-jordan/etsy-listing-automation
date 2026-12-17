@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from etsy_listings import __about__
@@ -98,6 +101,123 @@ def test_page_views_and_interactions_read_back(client: TestClient, tmp_path: Pat
     ]
     assert timings.query("SELECT interaction, page FROM interactions") == [
         {"interaction": "click", "page": "/listings"}
+    ]
+
+
+def test_a_page_view_carries_when_its_page_was_usable(client: TestClient, tmp_path: Path) -> None:
+    usable = _event(kind="usable", name="/listings", duration_ms=40.0, attributes={"hidden": False})
+    ready = _event(kind="view", name="/listings")
+    left_early = _event(kind="view", name="/orders", view="5e551011.0e1f")
+    with recorded(tmp_path) as timings:
+        client.post("/api/telemetry", json={"events": [usable, ready, left_early]})
+
+    assert timings.query(
+        "SELECT page, usable_ms, usable_hidden, ready_ms FROM page_views ORDER BY page"
+    ) == [
+        {"page": "/listings", "usable_ms": 40.0, "usable_hidden": 0, "ready_ms": 80.5},
+        {"page": "/orders", "usable_ms": None, "usable_hidden": None, "ready_ms": 80.5},
+    ]
+
+
+def _picture(**changes: Any) -> dict[str, Any]:
+    """What Safari can say of a lazy picture: when it loaded, and where from."""
+    return _event(
+        started_at=time.time() * 1000,
+        duration_ms=1300.0,
+        address="/api/listings?thumbnail=true",
+        attributes={"initiator": "img"},
+        **changes,
+    )
+
+
+def test_a_picture_without_a_trace_finds_its_request_by_address(
+    client: TestClient, tmp_path: Path
+) -> None:
+    phone = {"User-Agent": IPHONE}
+    with recorded(tmp_path) as timings:
+        for address in ("/api/listings?thumbnail=true", "/api/listings"):
+            client.get(address, headers=phone)
+        client.get("/api/listings?thumbnail=true")  # another device
+        client.post("/api/telemetry", json={"events": [_picture()]}, headers=phone)
+
+    [resource] = timings.query("SELECT * FROM resources")
+    assert (resource["route"], resource["duration_ms"]) == ("GET /api/listings", 1300.0)
+    assert resource["server_ms"] > 0
+    assert resource["bytes"] > 0
+    requests = timings.query("SELECT view_id, device FROM requests ORDER BY started_at")
+    assert requests == [
+        {"view_id": VIEW, "device": "phone"},
+        {"view_id": None, "device": "phone"},
+        {"view_id": None, "device": "other"},
+    ]
+    assert timings.query("SELECT 1 FROM event WHERE attributes LIKE '%thumbnail%'") == []
+
+
+def test_a_picture_shown_from_memory_is_no_load(client: TestClient, tmp_path: Path) -> None:
+    """Its address was asked for once, so the second picture came from the browser's memory."""
+    phone = {"User-Agent": IPHONE}
+    with recorded(tmp_path) as timings:
+        client.get("/api/listings?thumbnail=true", headers=phone)
+        client.post("/api/telemetry", json={"events": [_picture(), _picture()]}, headers=phone)
+
+    assert len(timings.query("SELECT 1 FROM resources")) == 1
+
+
+def test_loads_after_the_page_was_ready_are_marked(client: TestClient, tmp_path: Path) -> None:
+    start = 1_797_500_000_000.0
+    events = [
+        _event(kind="view", name="/listings", duration_ms=900.0),
+        _event(started_at=start + 100),
+        _event(started_at=start + 5000),
+        _event(started_at=start + 5000, view="5e551011.0pen"),
+    ]
+    with recorded(tmp_path) as timings:
+        client.post("/api/telemetry", json={"events": events})
+
+    assert timings.query("SELECT after_ready FROM resources ORDER BY started_at, view_id") == [
+        {"after_ready": 0},
+        {"after_ready": 0},
+        {"after_ready": 1},
+    ]
+
+
+def test_waits_and_returns_to_the_app_read_back(client: TestClient, tmp_path: Path) -> None:
+    wait = _event(
+        kind="wait", name="switch tab", attributes={"page": "/listings/:name", "finished": True}
+    )
+    back = _event(kind="view", name="/orders", attributes={"resumed": True})
+    with recorded(tmp_path) as timings:
+        client.post("/api/telemetry", json={"events": [wait, back]})
+
+    assert timings.query("SELECT wait, page, duration_ms, finished FROM waits") == [
+        {"wait": "switch tab", "page": "/listings/:name", "duration_ms": 80.5, "finished": 1}
+    ]
+    assert timings.query("SELECT page, resumed FROM page_views") == [
+        {"page": "/orders", "resumed": 1}
+    ]
+
+
+def test_an_open_event_stream_is_not_a_running_request(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    app = create_app(workspace)
+    client = TestClient(app)
+
+    @app.get("/api/stream")
+    def stream() -> StreamingResponse:
+        def frames() -> Iterator[str]:
+            client.get("/api/health")
+            yield "data: 1\n\n"
+
+        return StreamingResponse(frames(), media_type="text/event-stream")
+
+    app.router.routes.insert(0, app.router.routes.pop())
+    with recorded(tmp_path) as timings:
+        client.get("/api/stream")
+
+    assert timings.query("SELECT route, concurrent FROM requests ORDER BY route") == [
+        {"route": "GET /api/health", "concurrent": 1},
+        {"route": "GET /api/stream", "concurrent": 1},
     ]
 
 

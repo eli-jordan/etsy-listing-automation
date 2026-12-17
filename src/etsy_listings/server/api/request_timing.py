@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import re
-from typing import Final
+import threading
+import time
+from collections import deque
+from typing import Final, NamedTuple
+from urllib.parse import unquote
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -16,6 +20,9 @@ VIEW_HEADER: Final = "X-Page-View"
 tied to a page view by the trace id the browser reports back from ``Server-Timing``."""
 REPORT_PATH: Final = "/api/telemetry"
 EVENT_STREAM: Final = "text/event-stream"
+_UNCLAIMED_KEPT: Final = 2000
+_CLOCK_SKEW_SECONDS: Final = 5.0
+"""How far the phone's clock and this one's may differ."""
 _VIEW = re.compile(r"([A-Za-z0-9-]{1,40})\.[A-Za-z0-9-]{1,40}")
 _PHONE = re.compile(r"iPhone|iPod|Android.*Mobile")
 
@@ -34,36 +41,84 @@ def device_of(headers: Headers) -> Device:
     return "desktop" if agent.startswith("Mozilla/") else "other"
 
 
+class _Unclaimed(NamedTuple):
+    address: tuple[str, str]
+    device: Device
+    started_at: float
+    request: Span
+
+
+class UnclaimedRequests:
+    """The latest requests that named no page view, until the browser that asked claims them.
+    WebKit hides a lazy picture's answer from the page, trace id included, so such a picture is
+    found by its address. The address stays in memory: it can name an order."""
+
+    def __init__(self) -> None:
+        self._requests: deque[_Unclaimed] = deque(maxlen=_UNCLAIMED_KEPT)
+        self._lock = threading.Lock()
+
+    def add(self, request: Span, scope: Scope, started_at: float) -> None:
+        address = (scope["path"], scope["query_string"].decode("latin-1"))
+        device = request.device or "other"
+        with self._lock:
+            self._requests.append(_Unclaimed(address, device, started_at, request))
+
+    def claim(self, address: str, device: Device, started_at: float, seconds: float) -> Span | None:
+        """The request for ``address`` that began closest to ``started_at``, if any began within
+        the ``seconds`` the browser waited."""
+        path, _, query = address.partition("?")
+        wanted = (unquote(path), query)
+        with self._lock:
+            near = [
+                entry
+                for entry in self._requests
+                if entry.address == wanted
+                and entry.device == device
+                and -_CLOCK_SKEW_SECONDS
+                <= entry.started_at - started_at
+                <= seconds + _CLOCK_SKEW_SECONDS
+            ]
+            if not near:
+                return None
+            found = min(near, key=lambda entry: abs(entry.started_at - started_at))
+            self._requests.remove(found)
+        return found.request
+
+
 class RequestTiming:
     """Plain ASGI: Starlette's ``BaseHTTPMiddleware`` adds a task and a queue per response.
     Added last, so it is outermost and times and weighs what is really sent."""
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, unclaimed: UnclaimedRequests) -> None:
         self.app = app
-        self._running = 0
+        self._unclaimed = unclaimed
+        self._running: set[Span] = set()
+        """Without the event streams: one is open for as long as its page."""
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or active() is None or scope["path"] == REPORT_PATH:
+        recorder = active()
+        if scope["type"] != "http" or recorder is None or scope["path"] == REPORT_PATH:
             await self.app(scope, receive, send)
             return
-        self._running += 1
-        try:
-            with span("request", "", concurrent=self._running) as request:
-                _identify(request, Headers(scope=scope))
-                try:
-                    await self.app(scope, receive, _Response(request, scope, send))
-                finally:
-                    # A crash is answered outside this middleware, so `_Response` sees nothing.
-                    request.name = _name(scope)
-        finally:
-            self._running -= 1
+        with span("request", "", concurrent=len(self._running) + 1) as request:
+            self._running.add(request)
+            _identify(request, Headers(scope=scope))
+            if request.view_id is None and scope["method"] == "GET":
+                self._unclaimed.add(request, scope, recorder.wall(time.perf_counter()))
+            try:
+                await self.app(scope, receive, _Response(request, scope, send, self._running))
+            finally:
+                # A crash is answered outside this middleware, so `_Response` sees nothing.
+                request.name = _name(scope)
+                self._running.discard(request)
 
 
 class _Response:
-    def __init__(self, request: Span, scope: Scope, send: Send) -> None:
+    def __init__(self, request: Span, scope: Scope, send: Send, running: set[Span]) -> None:
         self._request = request
         self._scope = scope
         self._send = send
+        self._running = running
         self._bytes = 0
 
     async def __call__(self, message: Message) -> None:
@@ -87,6 +142,7 @@ class _Response:
         if headers.get("content-type", "").startswith(EVENT_STREAM):
             # An event stream lasts as long as its page: what counts is how soon it opened.
             request.attributes["stream"] = 1
+            self._running.discard(request)
             request.finish()
 
 

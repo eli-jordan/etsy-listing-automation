@@ -17,6 +17,7 @@ import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
 import { errorMessage } from "../errors";
 import { ICON, ROW } from "./batches/ui";
+import { usePageUsable } from "../telemetry/usable";
 
 /** The gallery as a fanned stack of prints: the first whole in front (and first in the DOM, so
  * a screen reader meets them in order), the next two fanned behind it. */
@@ -204,6 +205,7 @@ export function ListingTemplatesPage() {
     queryFn: () => dataOf(client.GET("/api/listing-templates")),
   });
   const templates = catalog.data ?? null;
+  usePageUsable(templates !== null);
   const [actionError, setError] = useState("");
   const error = actionError || (catalog.error ? "Could not load listing templates" : "");
   const [deleting, setDeleting] = useState<string | null>(null);
