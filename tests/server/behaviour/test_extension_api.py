@@ -417,8 +417,8 @@ def test_make_it_anyway_is_refused_without_an_extra_revision_request(
     assert order_runs(store.workspace, RECEIPT) == []
 
 
-def _events_file(store: OrderStore) -> Path:
-    return store.workspace.order_dir(RECEIPT) / "events.jsonl"
+def _event_rows(store: OrderStore) -> list[tuple[int, str]]:
+    return [(seq, event.model_dump_json()) for seq, event in store.events_after(RECEIPT, 0)]
 
 
 def _message_lines(store: OrderStore) -> list[bytes]:
@@ -438,21 +438,21 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     _revised(store, 2)
     _version_files(store)
     _sent(client, None, "13021990020", text="Here is revision 2.")
-    before = _events_file(store).read_bytes()
+    before = _event_rows(store)
     messages = _message_lines(store)
 
     _reply_and_classify(client, workspace, "changes", message="13021991560")
-    after_revision = _events_file(store).read_bytes()
+    after_revision = _event_rows(store)
     _sent(client, "extra-revised-proof", "13021990021")
     _reply_and_classify(client, workspace, "changes", message="13021991561")
     _sent(client, "extra-revision-price", "13021990022")
-    after_price = _events_file(store).read_bytes()
+    after_price = _event_rows(store)
     assert _make_it_anyway(client).status_code == 201
-    after_making = _events_file(store).read_bytes()
+    after_making = _event_rows(store)
 
-    assert after_revision.startswith(before)
-    assert after_price.startswith(after_revision)
-    assert after_making.startswith(after_price)
+    assert after_revision[: len(before)] == before
+    assert after_price[: len(after_revision)] == after_revision
+    assert after_making[: len(after_price)] == after_price
     assert _message_lines(store)[: len(messages)] == messages
     assert store.require_custom(RECEIPT).status == "generating"
 

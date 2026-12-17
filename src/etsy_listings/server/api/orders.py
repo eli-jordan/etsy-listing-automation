@@ -57,8 +57,8 @@ class ShipByMove(BaseModel):
 
 
 class OrderStreamEvent(Event):
-    """An order event on its SSE stream: ``seq`` is its 1-based place in ``events.jsonl``,
-    the frame's id, so ``Last-Event-ID`` replays what came after it."""
+    """An order event on its SSE stream: ``seq`` is its 1-based sequence number in
+    ``order_events``, the frame's id, so ``Last-Event-ID`` replays what came after it."""
 
     seq: int
 
@@ -68,10 +68,11 @@ class OrderStreamEvent(Event):
 
 
 class OrderEventLog:
-    """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
-    appended and a torn last line is never counted, so a position names one event for good.
-    Every order has a log (ADR-0070), done once the order is cancelled: nothing it shows
-    happens after. A delivered custom order's carries on with its follow-up.
+    """``order_events`` in ``state.db`` as the blocking log ``sse.event_stream`` reads (ADR-0076).
+    Events are appended with monotonic 1-based ``seq`` inside ``BEGIN IMMEDIATE``, so a sequence
+    number names one event for good. Every order has a log (ADR-0070), done once the order is
+    cancelled: nothing it shows happens after. A delivered custom order's carries on with its
+    follow-up.
 
     The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
     carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
@@ -101,12 +102,11 @@ class OrderEventLog:
         end = time.monotonic() + timeout
         while True:
             done = self._done()
-            events = self._store.events(self._receipt)[after:]
+            events = self._store.events_after(self._receipt, after)
             grew = [] if events else self._conversation_grew(after)
             if events or grew or done or time.monotonic() >= end:
                 streamed = grew or [
-                    OrderStreamEvent(seq=seq, **event.model_dump())
-                    for seq, event in enumerate(events, start=after + 1)
+                    OrderStreamEvent(seq=seq, **event.model_dump()) for seq, event in events
                 ]
                 return streamed, done
             time.sleep(self.POLL_SECONDS)

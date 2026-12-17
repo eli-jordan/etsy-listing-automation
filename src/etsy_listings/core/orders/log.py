@@ -1,6 +1,6 @@
 """One order's event log, asked: what the order's jobs, its page and the extension's panel
-want to know of ``events.jsonl``, read through the typed variants in ``events``. What the buyer
-and the seller said is the receipt's conversation's (``core/conversations``)."""
+want to know of ``order_events`` in ``state.db``, read through the typed variants in ``events``.
+What the buyer and the seller said is the receipt's conversation's (``core/conversations``)."""
 
 from __future__ import annotations
 

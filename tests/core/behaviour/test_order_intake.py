@@ -35,6 +35,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.runs import order_runs
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -171,13 +172,15 @@ def test_a_receipt_with_a_custom_and_a_stock_item_is_one_order_with_both_and_a_c
     assert [i.transaction_id for i in order.items] == [custom["transaction_id"], 5328706840]
     assert order.custom is not None
     assert order.custom.listing == LISTING
-    snapshot = workspace.order_file(receipt.receipt_id).read_bytes()
+    snapshot = store.require(receipt.receipt_id).model_dump_json(by_alias=True)
     events = store.events(receipt.receipt_id)
 
     _intake(workspace, etsy)
 
-    assert workspace.order_file(receipt.receipt_id).read_bytes() == snapshot
+    assert store.require(receipt.receipt_id).model_dump_json(by_alias=True) == snapshot
     assert store.events(receipt.receipt_id) == events
+    assert not workspace.order_file(receipt.receipt_id).exists()
+    assert not workspace.order_events_file(receipt.receipt_id).exists()
 
 
 def test_a_receipt_with_only_stock_items_is_an_order_without_a_custom_part(
@@ -198,13 +201,15 @@ def test_a_receipt_with_only_stock_items_is_an_order_without_a_custom_part(
     assert (order.buyer_first_name, order.custom) == ("Test", None)
     assert [i.transaction_id for i in order.items] == [stock_transaction["transaction_id"]]
     assert (result.created, photos.fetched) == ((), [])
-    folder = workspace.order_dir(stock.receipt_id)
-    snapshot = {p.name: p.read_bytes() for p in folder.iterdir()}
+    assert not workspace.order_dir(stock.receipt_id).exists()
+    before_order = store.require(stock.receipt_id).model_dump_json(by_alias=True)
+    before_events = store.events(stock.receipt_id)
 
     _intake(workspace, etsy)
 
-    assert {p.name: p.read_bytes() for p in folder.iterdir()} == snapshot
-    assert sorted(snapshot) == ["events.jsonl", "order.json"]
+    assert store.require(stock.receipt_id).model_dump_json(by_alias=True) == before_order
+    assert store.events(stock.receipt_id) == before_events
+    assert not workspace.order_dir(stock.receipt_id).exists()
 
 
 def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace) -> None:
@@ -575,11 +580,17 @@ def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
     receipt = _paid(message_from_buyer="It's Biscuit!")
     _intake(workspace, _etsy(receipt))
     store = OrderStore(workspace)
-    order_file = workspace.order_file(receipt.receipt_id)
-    snapshot = json.loads(order_file.read_bytes())
-    snapshot["custom"]["status"] = "paid"
-    order_file.write_bytes(json.dumps(snapshot).encode())
-    workspace.order_events_file(receipt.receipt_id).write_bytes(b"")
+    with state_db(workspace).write() as conn:
+        raw = conn.execute(
+            "SELECT payload_json FROM orders WHERE receipt = ?", (receipt.receipt_id,)
+        ).fetchone()[0]
+        snapshot = json.loads(raw)
+        snapshot["custom"]["status"] = "paid"
+        conn.execute(
+            "UPDATE orders SET payload_json = ? WHERE receipt = ?",
+            (json.dumps(snapshot), receipt.receipt_id),
+        )
+        conn.execute("DELETE FROM order_events WHERE receipt = ?", (receipt.receipt_id,))
     photos = Photos()
 
     _intake(workspace, _etsy(receipt), photos)

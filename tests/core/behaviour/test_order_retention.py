@@ -127,7 +127,7 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
     clear(DUE)
 
     folder = workspace.root / ".state" / "orders" / str(RECEIPT)
-    assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
+    assert _files(folder) == {"print/print.png"}
     order = store.require_custom(RECEIPT)
     assert (order.status, order.buyer_data_deleted_at) == ("closed", DUE)
     receipt = store.require(RECEIPT)
@@ -204,7 +204,7 @@ def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_
     monkeypatch.setattr(products, "delete_product", unavailable)
     clear(DUE)
 
-    assert _files(workspace.order_dir(RECEIPT)) == {"order.json", "events.jsonl", "print/print.png"}
+    assert _files(workspace.order_dir(RECEIPT)) == {"print/print.png"}
     assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
     monkeypatch.setattr(products, "delete_product", working)
     clear(DUE + timedelta(days=1))
