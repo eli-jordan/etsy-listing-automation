@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
+import sqlite3
 from collections.abc import Callable
 from contextlib import suppress
 from functools import cache
@@ -14,8 +14,8 @@ from etsy_listings.core.render.config import BoundingBox, ColourMatrixTemplate
 from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.render.swatch import sample_swatch
 from etsy_listings.core.render.types import RGB
-from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -28,20 +28,44 @@ _SWATCH_CACHE: BoundedCache[
 ] = BoundedCache(4096)
 
 
-def _disk_swatch(
+def _load_swatch(workspace: Workspace, path_key: str, file_stamp: str) -> str | None:
+    def query(conn: sqlite3.Connection) -> str | None:
+        row = conn.execute(
+            "SELECT hex FROM template_swatches WHERE path_key = ? AND file_stamp = ?",
+            (path_key, file_stamp),
+        ).fetchone()
+        if row is None:
+            return None
+        saved = str(row[0])
+        return saved if len(saved) == _HEX_LENGTH and saved.startswith("#") else None
+
+    with suppress(OSError, sqlite3.Error):
+        return cache_db(workspace).read_with_recovery(query)
+    return None
+
+
+def _save_swatch(workspace: Workspace, path_key: str, file_stamp: str, value: str) -> None:
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO template_swatches (path_key, file_stamp, hex) VALUES (?, ?, ?)",
+            (path_key, file_stamp, value),
+        )
+
+    with suppress(OSError, sqlite3.Error):
+        cache_db(workspace).write_with_recovery(persist)
+
+
+def _cached_swatch(
     workspace: Workspace,
-    key: tuple[str, tuple[int | str, ...], tuple[tuple[float, float], ...]],
+    path_key: str,
+    file_stamp: str,
     compute: Callable[[], str],
 ) -> str:
-    digest = hashlib.sha256(repr(key).encode()).hexdigest()
-    record = workspace.cache("swatches", f"{digest}.txt")
-    with suppress(OSError):
-        saved = record.read_text(encoding="ascii").strip()
-        if len(saved) == _HEX_LENGTH and saved.startswith("#"):
-            return saved
+    saved = _load_swatch(workspace, path_key, file_stamp)
+    if saved is not None:
+        return saved
     value = compute()
-    with suppress(OSError):
-        write_bytes_atomic(record, value.encode("ascii"))
+    _save_swatch(workspace, path_key, file_stamp, value)
     return value
 
 
@@ -57,11 +81,17 @@ def template_swatch(
     if photo is load_template_base:
         resolved = scene.path.resolve()
         box = tuple((p.x, p.y) for p in config.bounding_box)
-        key = (str(resolved).casefold(), file_version(resolved), box)
+        path_key = str(resolved).casefold()
+        version = file_version(resolved)
+        key = (path_key, version, box)
+        file_stamp = repr((version, box))
         return _SWATCH_CACHE.get_or_compute(
             key,
-            lambda: _disk_swatch(
-                workspace, key, lambda: _sample_hex(photo(scene.path), config.bounding_box)
+            lambda: _cached_swatch(
+                workspace,
+                path_key,
+                file_stamp,
+                lambda: _sample_hex(photo(scene.path), config.bounding_box),
             ),
         )
     return _sample_hex(photo(scene.path), config.bounding_box)

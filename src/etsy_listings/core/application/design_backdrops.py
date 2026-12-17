@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
 from typing import Literal
 
@@ -11,9 +12,8 @@ from PIL import Image
 
 from etsy_listings.core.ai.viewable import mean_luminance
 from etsy_listings.core.bounded_cache import BoundedCache
-from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 Backdrop = Literal["light", "dark"]
@@ -40,34 +40,67 @@ def design_backdrop(workspace: Workspace, path: Path) -> Backdrop | None:
     """``None`` until the design has been measured (it is queued now), and for a file that
     cannot be read as an image."""
     try:
-        key = (str(path).casefold(), *file_version(path))
+        resolved = path.resolve()
+        version = file_version(resolved)
     except OSError:
         return None
+    path_key = str(resolved).casefold()
+    key = (path_key, *version)
     cached = _BY_FILE.get(key)
     if cached is not None:
         return cached
-    record = workspace.cache(
-        layout.DESIGN_BACKDROPS_DIR, f"{hashlib.sha256(repr(key).encode()).hexdigest()}.txt"
-    )
-    try:
-        saved = _SAVED.get(record.read_text(encoding="ascii").strip())
-    except OSError:
-        saved = None
+    file_stamp = repr(version)
+    saved = _load_backdrop(workspace, path_key, file_stamp)
     if saved is not None:
         _BY_FILE.put(key, saved)
         return saved
     if key not in _MEASURING:
         _MEASURING.add(key)
-        _MEASURER.submit(_measure, path, record, key)
+        _MEASURER.submit(_measure, workspace, resolved, path_key, file_stamp, key)
     return None
 
 
-def _measure(path: Path, record: Path, key: tuple[str | int, ...]) -> None:
+def _load_backdrop(workspace: Workspace, path_key: str, file_stamp: str) -> Backdrop | None:
+    def query(conn: sqlite3.Connection) -> Backdrop | None:
+        row = conn.execute(
+            "SELECT backdrop FROM design_backdrops WHERE path_key = ? AND file_stamp = ?",
+            (path_key, file_stamp),
+        ).fetchone()
+        return _SAVED.get(row[0]) if row is not None else None
+
+    with suppress(OSError, sqlite3.Error):
+        return cache_db(workspace).read_with_recovery(query)
+    return None
+
+
+def _save_backdrop(
+    workspace: Workspace, path_key: str, file_stamp: str, backdrop: Backdrop
+) -> None:
+    if not workspace.root.is_dir():
+        return
+
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO design_backdrops (path_key, file_stamp, backdrop) "
+            "VALUES (?, ?, ?)",
+            (path_key, file_stamp, backdrop),
+        )
+
+    cache_db(workspace).write_with_recovery(persist)
+
+
+def _measure(
+    workspace: Workspace,
+    path: Path,
+    path_key: str,
+    file_stamp: str,
+    key: tuple[str | int, ...],
+) -> None:
     try:
         backdrop = measure_backdrop(path)
-        write_bytes_atomic(record, backdrop.encode("ascii"))
+        _save_backdrop(workspace, path_key, file_stamp, backdrop)
         _BY_FILE.put(key, backdrop)
-    except (OSError, ValueError):
+    except (OSError, ValueError, sqlite3.Error):
         pass  # not an image: it stays without a backdrop until the file changes
     finally:
         _MEASURING.discard(key)
