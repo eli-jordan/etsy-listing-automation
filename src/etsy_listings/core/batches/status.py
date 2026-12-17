@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Literal
 
-from etsy_listings.core.batches.records import DRAFTING, AiState, BatchRow, has_listing
-
-BatchStatus = Literal["drafting", "in_review", "complete", "stopped"]
-
-_UNDRAFTED: frozenset[AiState | None] = frozenset({"stopped", "cancelled"})
+from etsy_listings.core.batches.records import (
+    UNDRAFTED,
+    BatchRow,
+    BatchStatus,
+    batch_status,
+    has_listing,
+)
 
 
 @dataclass(frozen=True)
@@ -24,23 +25,12 @@ class Standing:
 
 def standing(rows: Sequence[BatchRow]) -> Standing:
     live = [row for row in rows if has_listing(row)]
-    reviewed = sum(row.reviewed for row in live)
-    undrafted = sum(row.ai in _UNDRAFTED for row in live)
-    status: BatchStatus
-    if any(row.ai in DRAFTING for row in live):
-        status = "drafting"
-    elif live and reviewed == len(live):
-        status = "complete"
-    elif undrafted:
-        status = "stopped"
-    else:
-        status = "in_review"
     return Standing(
-        status=status,
+        status=batch_status(rows),
         listings=len(live),
         drafted=sum(row.ai == "done" for row in live),
-        reviewed=reviewed,
-        undrafted=undrafted,
+        reviewed=sum(row.reviewed for row in live),
+        undrafted=sum(row.ai in UNDRAFTED for row in live),
         failures=sum(
             row.creation == "failed" or (has_listing(row) and row.ai == "failed") for row in rows
         ),

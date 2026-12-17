@@ -11,6 +11,7 @@ renaming or deleting one must not reach the other's row.
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,17 +19,20 @@ from typing import Any
 import pytest
 
 from etsy_listings.core.batches import Batch, BatchRow, BatchStore, NotReviewableError
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
-
-from tests.support.refusals import refuse_reads
 
 CREATED = datetime(2026, 9, 27, 11, 42, tzinfo=UTC)
 
 
 def _row(name: str, **fields: Any) -> BatchRow:
-    values: dict[str, Any] = {"creation": "created", "ai": "done", "design": name} | fields
+    values: dict[str, Any] = {
+        "id": f"row-{name}",
+        "creation": "created",
+        "ai": "done",
+        "design": name,
+    } | fields
     return BatchRow(
-        id=f"row-{name}",
         sha256="0" * 64,
         sources=[f"{name}.png"],
         base=name,
@@ -193,8 +197,12 @@ def test_remove_forgets_the_record_and_its_directory(
     store.remove("b1")
 
     assert store.load("b1") is None
+    assert store.all() == []
     assert workspace.batch_ids() == []
     assert not workspace.batch_dir("b1").exists()
+    with state_db(workspace).read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM batches").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM batch_rows").fetchone() == (0,)
 
 
 def test_a_restore_brings_back_only_the_rows_for_that_listing_s_design(
@@ -211,27 +219,77 @@ def test_a_restore_brings_back_only_the_rows_for_that_listing_s_design(
     assert [r.deleted for r in _rows(store, "b2")] == [True]
 
 
-# ---------------------------------------------------------------- reading
+# ---------------------------------------------------------------- storage & reading
 
 
-def test_a_batch_read_while_the_queue_replaces_it_is_still_there(
-    store: BatchStore, monkeypatch: pytest.MonkeyPatch
+def test_batches_and_rows_persist_in_state_db_without_legacy_json(
+    store: BatchStore, workspace_root: Path
 ) -> None:
-    """Windows refuses to open a record mid-replace; the summary poll that
-    lands there waits the save out rather than finding no batch."""
-    _save(store, "b1", _row("cedar-trail"))
-    refuse_reads(monkeypatch, 3)
+    workspace = Workspace.discover(root_override=workspace_root)
+    _save(store, "b1", _row("cedar-trail"), _row("lake-loop"))
 
-    assert [r.name for r in _rows(store, "b1")] == ["cedar-trail"]
+    assert workspace.state_db_file().is_file()
+    assert workspace.batch_ids() == []
+    assert not workspace.batch_file("b1").exists()
+    with state_db(workspace).read() as conn:
+        batch_meta = conn.execute(
+            "SELECT id, label, status FROM batches WHERE id = ?", ("b1",)
+        ).fetchone()
+        rows = conn.execute(
+            "SELECT row_id, position, listing_name FROM batch_rows "
+            "WHERE batch_id = ? ORDER BY position",
+            ("b1",),
+        ).fetchall()
+    assert batch_meta == ("b1", "b1", "in_review")
+    assert rows == [("row-cedar-trail", 0, "cedar-trail"), ("row-lake-loop", 1, "lake-loop")]
+
+    store.review("b1", "row-cedar-trail", reviewed=True)
+    store.review("b1", "row-lake-loop", reviewed=True)
+    with state_db(workspace).read() as conn:
+        assert conn.execute("SELECT status FROM batches WHERE id = ?", ("b1",)).fetchone() == (
+            "complete",
+        )
 
 
-def test_a_batch_that_stays_unreadable_is_no_batch(
-    store: BatchStore, monkeypatch: pytest.MonkeyPatch
+def test_unreadable_or_unknown_schema_batch_is_no_batch(
+    store: BatchStore, workspace_root: Path
 ) -> None:
-    _save(store, "b1", _row("cedar-trail"))
-    refuse_reads(monkeypatch, 1000)
+    workspace = Workspace.discover(root_override=workspace_root)
+    with state_db(workspace).write() as conn:
+        conn.execute(
+            "INSERT INTO batches (id, created_at, label, status, payload_json) "
+            "VALUES ('bad-json', ?, 'bad', 'in_review', 'not json')",
+            (CREATED.isoformat(),),
+        )
+        conn.execute(
+            "INSERT INTO batches (id, created_at, label, status, payload_json) "
+            "VALUES ('future', ?, 'future', 'in_review', '{\"schema\": 99}')",
+            (CREATED.isoformat(),),
+        )
 
-    assert store.load("b1") is None
+    assert store.load("bad-json") is None
+    assert store.load("future") is None
+    assert store.all() == []
+
+
+def test_concurrent_readers_and_writers_share_state_db_cleanly(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    store = BatchStore(workspace)
+    _save(store, "b1", *[_row(f"item-{i}") for i in range(6)])
+
+    def toggle(index: int) -> None:
+        local = BatchStore(workspace)
+        local.review("b1", f"row-item-{index}", reviewed=True)
+        loaded = local.load("b1")
+        assert loaded is not None
+        assert len(loaded.rows) == 6
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(toggle, range(6)))
+
+    final = BatchStore(workspace).load("b1")
+    assert final is not None
+    assert all(row.reviewed for row in final.rows)
 
 
 # ---------------------------------------------------------------- deployed
@@ -250,7 +308,12 @@ def test_mark_deployed_marks_the_listing_s_row_reviewed_in_every_batch(store: Ba
 def test_mark_deployed_leaves_a_row_mark_reviewed_would_refuse(store: BatchStore) -> None:
     """A CLI apply beside the UI server's queue can deploy a listing whose
     row is still drafting; a deleted row's listing is not this one."""
-    _save(store, "b1", _row("cedar", ai="running"), _row("cedar", deleted=True))
+    _save(
+        store,
+        "b1",
+        _row("cedar", ai="running"),
+        _row("cedar", id="row-cedar-deleted", deleted=True),
+    )
 
     store.mark_deployed("cedar")
 

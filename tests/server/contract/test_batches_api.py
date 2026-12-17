@@ -22,7 +22,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.design_backdrops import wait_for_measuring
-from etsy_listings.core.batches import StagingStore, stage_pngs
+from etsy_listings.core.batches import BatchStore, StagingStore, stage_pngs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -220,7 +220,7 @@ class TestAiReadiness:
             "AI drafting can't run yet. prompts/brief.md is missing."
         )
         assert workspace.listing_names() == ["take-a-hike"]
-        assert workspace.batch_ids() == []
+        assert BatchStore(workspace).all() == []
         assert client.get(f"/api/staging/{staged['id']}").status_code == 200
 
 

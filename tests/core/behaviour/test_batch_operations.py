@@ -349,7 +349,7 @@ class TestConfirm:
 
         assert str(refused.value) == "AI drafting can't run yet. prompts/brief.md is missing."
         assert isinstance(refused.value, ConfirmRefusedError)
-        assert workspace.batch_ids() == []
+        assert batches.all() == []
         assert workspace.listing_names() == ["take-a-hike"]
         assert read_staging(workspace, staging, session.id) == session
         assert not _woken(queue)
@@ -383,7 +383,7 @@ class TestConfirm:
         with ThreadPoolExecutor(max_workers=2) as pool:
             one, two = (f.result() for f in [pool.submit(confirm), pool.submit(confirm)])
 
-        assert workspace.batch_ids() == [session.id]
+        assert [b.id for b in batches.all()] == [session.id]
         assert [r.name for r in one.rows] == [r.name for r in two.rows] == ["a", "b"]
         assert workspace.listing_names() == ["a", "b", "take-a-hike"]
 
@@ -553,7 +553,7 @@ class TestSteerAndKeep:
 
         delete_batch(workspace, BatchRecords(staging, batches), batch.id, queue=queue)
 
-        assert workspace.batch_ids() == []
+        assert batches.all() == []
         assert queue.order() == []
         assert _woken(queue)
         assert workspace.listing_file("a").is_file()
@@ -594,7 +594,7 @@ class TestSteerAndKeep:
             wait_for(lambda: run.finished)
             assert (run.stop_reason, run.phase) == ("cancelled", "cancelled")
             assert provider.cancelled == ["brief"]
-            assert workspace.batch_ids() == []
+            assert batches.all() == []
         finally:
             ai.stop()
 

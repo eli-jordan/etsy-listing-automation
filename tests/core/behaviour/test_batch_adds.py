@@ -138,7 +138,7 @@ class TestConfirmAnAdd:
         ]
         assert workspace.design_file("c").read_bytes() == png(3)
         assert _listing(workspace, "d")["design"] == {"default": "designs/d.png"}
-        assert workspace.batch_ids() == [batch.id]
+        assert [b.id for b in records.batches.all()] == [batch.id]
         assert workspace.staging_ids() == []
         assert queue.order()[-2:] == [(batch.id, row.id) for row in added.rows[-2:]]
 
@@ -211,7 +211,7 @@ class TestBatchGone:
         with pytest.raises(ConfirmRefusedError, match="no longer exists"):
             confirm_batch(workspace, records, session.id, queue=queue)
 
-        assert workspace.batch_ids() == []
+        assert records.batches.all() == []
         assert workspace.listing_names() == ["a", "take-a-hike"]
         assert not workspace.design_file("b").exists()
 
@@ -246,22 +246,32 @@ class TestConfirmingTwice:
             records, batch.id, uploads(("b.png", png(2)), ("c.png", png(3)))
         )
         real_replace = os.replace
+        real_save = records.batches.save
         calls = 0
 
         class Crash(BaseException):
             pass
 
-        def replace(source: str, target: str) -> None:
+        def step() -> None:
             nonlocal calls
             calls += 1
             if calls == crash_at:
                 raise Crash
+
+        def replace(source: str, target: str) -> None:
+            step()
             real_replace(source, target)
 
+        def save(record: Batch) -> None:
+            step()
+            real_save(record)
+
         monkeypatch.setattr(os, "replace", replace)
+        monkeypatch.setattr(records.batches, "save", save)
         with contextlib.suppress(Crash):
             confirm_batch(workspace, records, session.id, queue=queue)
         monkeypatch.setattr(os, "replace", real_replace)
+        monkeypatch.setattr(records.batches, "save", real_save)
 
         added = confirm_batch(workspace, records, session.id, queue=queue)
 
@@ -400,7 +410,7 @@ class TestOneAddPerBatch:
 
         delete_batch(workspace, records, batch.id, queue=queue)
 
-        assert workspace.batch_ids() == []
+        assert records.batches.all() == []
         assert workspace.staging_ids() == [waiting.id]
 
     def test_an_expired_add_goes_and_leaves_the_batch(

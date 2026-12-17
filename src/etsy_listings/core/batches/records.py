@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+import json
+import sqlite3
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from etsy_listings.core.config.template_refs import rename_template_refs
 from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.locks import keyed_lock
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -135,6 +138,8 @@ class BatchRow(BaseModel):
 
 
 DRAFTING: frozenset[AiState | None] = frozenset({"queued", "running"})
+UNDRAFTED: frozenset[AiState | None] = frozenset({"stopped", "cancelled"})
+BatchStatus = Literal["drafting", "in_review", "complete", "stopped"]
 
 
 def has_listing(row: BatchRow) -> bool:
@@ -143,6 +148,17 @@ def has_listing(row: BatchRow) -> bool:
 
 def reviewable(row: BatchRow) -> bool:
     return has_listing(row) and row.ai not in DRAFTING
+
+
+def batch_status(rows: Sequence[BatchRow]) -> BatchStatus:
+    live = [row for row in rows if has_listing(row)]
+    if any(row.ai in DRAFTING for row in live):
+        return "drafting"
+    if live and all(row.reviewed for row in live):
+        return "complete"
+    if any(row.ai in UNDRAFTED for row in live):
+        return "stopped"
+    return "in_review"
 
 
 class NotReviewableError(ValueError): ...
@@ -241,15 +257,126 @@ class StagingStore(_Store[StagingSession]):
                     self.remove(session)
 
 
+def _decode_batch(meta_json: str, row_payloads: Sequence[str]) -> Batch | None:
+    try:
+        meta = json.loads(meta_json)
+        if not isinstance(meta, dict):
+            return None
+        rows = [BatchRow.model_validate_json(payload) for payload in row_payloads]
+        batch = Batch.model_validate({**meta, "rows": rows})
+    except (ValidationError, ValueError):
+        return None
+    return batch if batch.schema_version == SCHEMA else None
+
+
+def _write_batch(conn: sqlite3.Connection, batch: Batch) -> None:
+    meta = batch.model_dump(mode="json", by_alias=True, exclude={"rows"})
+    conn.execute(
+        "INSERT INTO batches (id, created_at, label, status, payload_json) "
+        "VALUES (?, ?, ?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET "
+        "created_at = excluded.created_at, label = excluded.label, "
+        "status = excluded.status, payload_json = excluded.payload_json",
+        (
+            batch.id,
+            batch.created_at.isoformat(),
+            batch.label,
+            batch_status(batch.rows),
+            json.dumps(meta),
+        ),
+    )
+    conn.execute("DELETE FROM batch_rows WHERE batch_id = ?", (batch.id,))
+    conn.executemany(
+        "INSERT INTO batch_rows (batch_id, row_id, position, listing_name, payload_json) "
+        "VALUES (?, ?, ?, ?, ?)",
+        [
+            (batch.id, row.id, position, row.name, row.model_dump_json())
+            for position, row in enumerate(batch.rows)
+        ],
+    )
+
+
+def _rename_rows_in_db(conn: sqlite3.Connection, old: str, new: str) -> None:
+    rows = conn.execute(
+        "SELECT batch_id, row_id, payload_json FROM batch_rows WHERE listing_name = ?",
+        (old,),
+    ).fetchall()
+    updates: list[tuple[str, str, str, str]] = []
+    for batch_id, row_id, payload_json in rows:
+        try:
+            row = BatchRow.model_validate_json(str(payload_json))
+        except (ValidationError, ValueError):
+            continue
+        if row.name == old and not row.deleted:
+            updated = row.model_copy(update={"name": new})
+            updates.append((new, updated.model_dump_json(), str(batch_id), str(row_id)))
+    if updates:
+        conn.executemany(
+            "UPDATE batch_rows SET listing_name = ?, payload_json = ? "
+            "WHERE batch_id = ? AND row_id = ?",
+            updates,
+        )
+
+
 class BatchStore(_Store[Batch]):
+    """Persists confirmed batches and their rows in ``state.db`` while keeping frozen templates
+    and failed uploads under ``.state/batches/<id>/`` (ADR-0076, P5)."""
+
     def __init__(self, workspace: Workspace) -> None:
-        super().__init__(workspace, Batch, workspace.batch_file, workspace.batch_ids)
+        self._db = state_db(workspace)
+        super().__init__(workspace, Batch, workspace.batch_file, self._batch_ids)
+
+    def _batch_ids(self) -> list[str]:
+        with self._db.read() as conn:
+            rows = conn.execute("SELECT id FROM batches ORDER BY id").fetchall()
+        return [str(row[0]) for row in rows]
+
+    def _ids_for_listing(self, listing: str) -> list[str]:
+        with self._db.read() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT batch_id FROM batch_rows WHERE listing_name = ? ORDER BY batch_id",
+                (listing,),
+            ).fetchall()
+        return [str(row[0]) for row in rows]
+
+    def load(self, record: str) -> Batch | None:
+        with self._db.read() as conn:
+            meta = conn.execute(
+                "SELECT payload_json FROM batches WHERE id = ?", (record,)
+            ).fetchone()
+            if meta is None:
+                return None
+            row_payloads = [
+                str(row[0])
+                for row in conn.execute(
+                    "SELECT payload_json FROM batch_rows WHERE batch_id = ? ORDER BY position",
+                    (record,),
+                ).fetchall()
+            ]
+        return _decode_batch(str(meta[0]), row_payloads)
+
+    def save(self, record: Batch) -> None:
+        with self._db.write() as conn:
+            _write_batch(conn, record)
 
     def all(self) -> list[Batch]:
-        return [batch for id_ in self._workspace.batch_ids() if (batch := self.load(id_))]
+        with self._db.read() as conn:
+            metas = conn.execute("SELECT id, payload_json FROM batches ORDER BY id").fetchall()
+            rows_by_batch: dict[str, list[str]] = {}
+            for batch_id, payload_json in conn.execute(
+                "SELECT batch_id, payload_json FROM batch_rows ORDER BY batch_id, position"
+            ).fetchall():
+                rows_by_batch.setdefault(str(batch_id), []).append(str(payload_json))
+        loaded: list[Batch] = []
+        for batch_id, meta_json in metas:
+            batch = _decode_batch(str(meta_json), rows_by_batch.get(str(batch_id), ()))
+            if batch is not None:
+                loaded.append(batch)
+        return loaded
 
     def remove(self, batch: str) -> None:
-        self._file(batch).unlink(missing_ok=True)
+        with self._db.write() as conn:
+            conn.execute("DELETE FROM batches WHERE id = ?", (batch,))
         directory = self._workspace.batch_dir(batch)
         if directory.is_dir():
             remove_tree(directory)
@@ -275,15 +402,11 @@ class BatchStore(_Store[Batch]):
     def following_rename(self, old: str, new: str) -> Iterator[None]:
         # Lock order: every batch's lock, then the listing write locks, as creating a row
         # takes them; the rows follow only if the body (the move) returns.
-        ids = sorted(self._workspace.batch_ids())
+        ids = self._ids_for_listing(old)
         with self._every_lock(ids):
             yield
-            for batch_id in ids:
-                self._change_rows_locked(
-                    batch_id,
-                    lambda row: row.name == old and not row.deleted,
-                    lambda _: {"name": new},
-                )
+            with self._db.write() as conn:
+                _rename_rows_in_db(conn, old, new)
 
     @contextmanager
     def _every_lock(self, ids: list[str]) -> Iterator[None]:
@@ -293,19 +416,22 @@ class BatchStore(_Store[Batch]):
             yield
 
     def mark_deployed(self, listing: str) -> None:
-        self._each_row(
+        self._each_row_for_listing(
+            listing,
             lambda row: row.name == listing and reviewable(row) and not row.reviewed,
             lambda _: {"reviewed": True},
         )
 
     def mark_deleted(self, listing: str) -> None:
-        self._each_row(
+        self._each_row_for_listing(
+            listing,
             lambda row: row.name == listing and has_listing(row),
             lambda row: {"deleted": True} | ({"ai": "cancelled"} if row.ai == "queued" else {}),
         )
 
     def restore_listing(self, listing: str, design: str | None) -> None:
-        self._each_row(
+        self._each_row_for_listing(
+            listing,
             lambda row: (
                 row.deleted
                 and row.name == listing
@@ -314,12 +440,13 @@ class BatchStore(_Store[Batch]):
             lambda _: {"deleted": False},
         )
 
-    def _each_row(
+    def _each_row_for_listing(
         self,
+        listing: str,
         which: Callable[[BatchRow], bool],
         change: Callable[[BatchRow], dict[str, object]],
     ) -> None:
-        for batch_id in self._workspace.batch_ids():
+        for batch_id in self._ids_for_listing(listing):
             with self.lock(batch_id):
                 self._change_rows_locked(batch_id, which, change)
 
