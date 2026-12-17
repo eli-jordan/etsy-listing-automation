@@ -22,6 +22,9 @@ the foreground on the workspace's timings file and stops it on Ctrl-C.
 - **The charts live in the repository**, at
   `src/etsy_listings/core/performance_dashboard/dashboards/`. Grafana's own screens can't save
   changes to them, so a change is reviewed like code.
+- **Several small dashboards, each for one question**, instead of one with every chart.
+- **Visitors are editors, without signing in.** Grafana gives Explore, where the seller writes
+  their own queries, only to editors. An editor still can't save over the repository's charts.
 - **It can't change the timings.** The file is opened read-only, and Grafana listens on this
   machine only.
 - **It can't be left running.** Grafana runs in a process group that Windows ends with the
