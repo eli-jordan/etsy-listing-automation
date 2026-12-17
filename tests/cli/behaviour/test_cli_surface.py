@@ -58,6 +58,7 @@ def test_top_level_help_lists_every_command() -> None:
         "apply",
         "new",
         "ui",
+        "perf-dashboard",
         "marigold",
         "backup",
         "design",

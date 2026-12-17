@@ -1,5 +1,5 @@
 """Shared SQLite layer: WAL pragmas, user_version migrations, transactions, concurrency,
-corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0076, P3, P6)."""
+corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0078, P3, P6)."""
 
 from __future__ import annotations
 
@@ -280,6 +280,36 @@ def test_remove_tree_closes_sqlite_handles_inside_deleted_subtree(tmp_path: Path
         assert conn.execute("SELECT COUNT(*) FROM items").fetchone() == (0,)
 
 
+def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> None:
+    """Multiple threads opening a brand-new WAL database simultaneously must not race on
+    ``PRAGMA journal_mode = WAL``."""
+    for iteration in range(10):
+        db = WorkspaceDb(
+            tmp_path / f"fresh-{iteration}.db",
+            role="cache",
+            synchronous="OFF",
+            migrations=CACHE_MIGRATIONS,
+            recover_on_corrupt=True,
+        )
+
+        def write_one(worker_id: int, target: WorkspaceDb = db) -> None:
+            with target.write() as conn:
+                conn.execute(
+                    "INSERT INTO design_backdrops (path_key, file_stamp, backdrop) "
+                    "VALUES (?, ?, ?)",
+                    (f"art-{worker_id}.png", "v1", "dark"),
+                )
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futures = [pool.submit(write_one, worker) for worker in range(6)]
+            for future in futures:
+                future.result()
+
+        with db.read() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM design_backdrops").fetchone() == (6,)
+        close_all_dbs()
+
+
 def test_close_all_dbs_closes_handles_and_allows_reopen(tmp_path: Path) -> None:
     db_path = tmp_path / "reopen.db"
     db = WorkspaceDb(
@@ -464,30 +494,6 @@ def test_cache_db_migrates_v2_database_to_v3_with_cascade_delete(tmp_path: Path)
     assert version == 3
     assert remaining_deps == 0
     assert snapshot == ("{}",)
-
-
-def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> None:
-    """Multiple threads opening a brand-new WAL database simultaneously must not race on
-    ``PRAGMA journal_mode = WAL``."""
-    for iteration in range(10):
-        db = cache_db_at(tmp_path / f"fresh-{iteration}.db")
-
-        def write_one(worker_id: int, target: WorkspaceDb = db) -> None:
-            with target.write() as conn:
-                conn.execute(
-                    "INSERT INTO printify_catalog (cache_key, fetched_at, payload_json) "
-                    "VALUES (?, ?, ?)",
-                    (f"k-{worker_id}", 1.0, "{}"),
-                )
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = [pool.submit(write_one, worker) for worker in range(6)]
-            for future in futures:
-                future.result()
-
-        with db.read() as conn:
-            assert conn.execute("SELECT COUNT(*) FROM printify_catalog").fetchone() == (6,)
-        close_all_dbs()
 
 
 def test_layout_exposes_state_db_snapshot_and_legacy_backup_paths(workspace_root: Path) -> None:

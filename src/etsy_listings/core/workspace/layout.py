@@ -101,13 +101,13 @@ STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
 STATE_DB_FILE = "state.db"
-"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0076)."""
+"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0078)."""
 STATE_SNAPSHOT_FILE = "state.snapshot.db"
 """Consistent single-file snapshot of :data:`STATE_DB_FILE` written before restic runs
-(ADR-0076)."""
+(ADR-0078)."""
 LEGACY_BACKUP_DIR = "legacy-backup"
 """Inside :data:`STATE_DIR`: untouched copies of legacy JSON/JSONL records archived after import
-into :data:`STATE_DB_FILE` (ADR-0076)."""
+into :data:`STATE_DB_FILE` (ADR-0078)."""
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
 RECEIPTS_FILE = "receipts-sync.json"
@@ -217,6 +217,10 @@ listing (``{name}.json``), which moves and goes with the listing as
 MARKET_SEARCH_DIR = "search"
 MARKET_STATS_DIR = "stats"
 MARKET_SNAPSHOTS_DIR = "snapshots"
+TELEMETRY_DIR = "telemetry"
+TELEMETRY_FILE = "telemetry.db"
+"""Inside :data:`TELEMETRY_DIR`, in the cache (ADR-0076): how long the app's work took, kept 30
+days. Left out of backups: it changes constantly and nothing depends on it."""
 STAGING_DIR = "staging"
 """Batch creation's staging sessions, one directory per session:
 :data:`STAGING_SESSION_FILE`, the frozen listing template's own files in
@@ -237,7 +241,7 @@ AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""
 CACHE_DB_FILE = "cache.db"
-"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0076)."""
+"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0078)."""
 FX_CACHE_FILE = "fx.json"
 
 ROOT_ENV_VAR = "ETSY_LISTINGS_ROOT"

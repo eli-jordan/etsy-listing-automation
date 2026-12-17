@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from etsy_listings import __about__
+from etsy_listings.core import telemetry
 from etsy_listings.core.engine.context import Event, RunContext
 from etsy_listings.core.engine.events import (
     EngineEventSink,
@@ -90,7 +91,8 @@ def execute(
         if should_stop():
             stopped = True
             break
-        result = run.apply(state, remote, result_lock)
+        with telemetry.span("stage", f"apply {state.stage.name}", listing=listing):
+            result = run.apply(state, remote, result_lock)
         result_lock = result_lock.fold(state.stage.name, result)
         remote = {**remote, **result.remote}
         record(_stamp(result_lock))
