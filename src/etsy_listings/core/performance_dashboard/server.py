@@ -19,7 +19,8 @@ from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.performance_dashboard.release import GrafanaRelease
 
 HOST: Final = "127.0.0.1"
-DASHBOARD_UID: Final = "performance"
+DASHBOARD_UID: Final = "pages"
+"""The dashboard that opens first; it links to the others."""
 DATASOURCE_UID: Final = "telemetry"
 DASHBOARDS: Final = Path(__file__).parent / "dashboards"
 """Grafana reads this folder again every few seconds, so an edit shows without a restart."""
@@ -54,7 +55,7 @@ class DashboardServer:
 
     @property
     def url(self) -> str:
-        return f"http://{HOST}:{self.port}/d/{DASHBOARD_UID}?kiosk"
+        return f"http://{HOST}:{self.port}/d/{DASHBOARD_UID}"
 
     def run(self, on_ready: Callable[[str], None]) -> None:
         """Blocks until Grafana ends or the caller is interrupted, which ends it too.
@@ -131,11 +132,14 @@ class DashboardServer:
                 "provisioning": provisioning.as_posix(),
             },
             "server": {"http_addr": HOST, "http_port": str(self.port)},
-            # Anyone on this machine may look; only the provisioned files change anything.
-            "auth.anonymous": {"enabled": "true"},
+            # Explore needs an editor. The provisioned dashboards and the timings stay read-only.
+            "auth.anonymous": {"enabled": "true", "org_role": "Editor"},
             "auth.basic": {"enabled": "false"},
             "auth": {"disable_login_form": "true"},
-            "users": {"default_theme": "system"},
+            "users": {"default_theme": "dark"},
+            "dashboards": {
+                "default_home_dashboard_path": (DASHBOARDS / f"{DASHBOARD_UID}.json").as_posix()
+            },
             "log": {"mode": "file"},
             "analytics": {
                 "reporting_enabled": "false",
@@ -159,7 +163,9 @@ class DashboardServer:
                     "jsonData": {
                         "path": self.database.as_posix(),
                         "pathPrefix": "file:",
-                        "pathOptions": "mode=ro",
+                        # Panels load at once, and with no server running the first of them
+                        # locks the file for a moment to read its write-ahead log.
+                        "pathOptions": "mode=ro&_pragma=busy_timeout(5000)",
                     },
                 }
             ],

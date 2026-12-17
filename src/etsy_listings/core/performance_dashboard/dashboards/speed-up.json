@@ -1,0 +1,393 @@
+{
+  "uid": "speed-up",
+  "title": "What to speed up next",
+  "description": "Where time goes over every page, on the server and for the people waiting.",
+  "tags": [
+    "timings"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "timings"
+      ],
+      "title": "Dashboards",
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Server time by route",
+      "description": "Busy: how long the server had at least one such request running. Added up counts requests that ran together once each. Busy time is what a faster route can give back.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH i AS (SELECT route, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY route ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM requests WHERE stream = 0 AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT route, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) AS busy, SUM(d) AS \"added up\" FROM i GROUP BY route ORDER BY busy DESC LIMIT 12",
+          "queryText": "WITH i AS (SELECT route, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY route ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM requests WHERE stream = 0 AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT route, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) AS busy, SUM(d) AS \"added up\" FROM i GROUP BY route ORDER BY busy DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "route"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 2,
+      "title": "Time people spent waiting on each route",
+      "description": "For each visit, how long at least one such load was running, then all visits added up. Loads that began after the page was ready are apart: polls, presses and pictures scrolled to.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH i AS (SELECT route, after_ready, view_id, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY route, after_ready, view_id ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM resources WHERE view_id IS NOT NULL AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT route, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) FILTER (WHERE after_ready = 0) AS \"until ready\", SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) FILTER (WHERE after_ready = 1) AS \"after ready\" FROM i GROUP BY route ORDER BY \"until ready\" DESC NULLS LAST LIMIT 12",
+          "queryText": "WITH i AS (SELECT route, after_ready, view_id, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY route, after_ready, view_id ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM resources WHERE view_id IS NOT NULL AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT route, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) FILTER (WHERE after_ready = 0) AS \"until ready\", SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) FILTER (WHERE after_ready = 1) AS \"after ready\" FROM i GROUP BY route ORDER BY \"until ready\" DESC NULLS LAST LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "route",
+        "stacking": "normal"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 3,
+      "title": "Work the server does",
+      "description": "Busy time of each kind of work, wherever it ran: in a request, a deploy or a timed job.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH w AS (SELECT kind || ' ' || name AS step, duration_ms, started_at FROM work WHERE kind NOT IN ('run', 'job') AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), i AS (SELECT step, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY step ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM w) SELECT step, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) AS busy, SUM(d) AS \"added up\" FROM i GROUP BY step ORDER BY busy DESC LIMIT 12",
+          "queryText": "WITH w AS (SELECT kind || ' ' || name AS step, duration_ms, started_at FROM work WHERE kind NOT IN ('run', 'job') AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), i AS (SELECT step, duration_ms / 1000 AS d, started_at AS s, started_at + duration_ms / 1000 AS e, MAX(started_at + duration_ms / 1000) OVER (PARTITION BY step ORDER BY started_at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS p FROM w) SELECT step, SUM(MAX(0, e - MAX(s, COALESCE(p, s)))) AS busy, SUM(d) AS \"added up\" FROM i GROUP BY step ORDER BY busy DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "step"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "title": "What the browser waited for, average per load",
+      "description": "Loads that began before their page was ready. Queued means the browser held the request back, usually because six others were already running. The number is how many loads the bar rests on.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT route || ' (' || COUNT(*) || ')' AS route, AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download FROM resources WHERE wait_ms IS NOT NULL AND server_ms IS NOT NULL AND after_ready = 0 AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY resources.route ORDER BY AVG(duration_ms) DESC LIMIT 12",
+          "queryText": "SELECT route || ' (' || COUNT(*) || ')' AS route, AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download FROM resources WHERE wait_ms IS NOT NULL AND server_ms IS NOT NULL AND after_ready = 0 AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY resources.route ORDER BY AVG(duration_ms) DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "route",
+        "stacking": "normal"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 5,
+      "title": "Where a plan or deploy's time goes",
+      "description": "Seconds per step in total, over every listing.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT w.kind || ' ' || w.name AS step, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step ORDER BY seconds DESC LIMIT 12",
+          "queryText": "SELECT w.kind || ' ' || w.name AS step, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step ORDER BY seconds DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "step"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "title": "How request times are spread",
+      "description": "Brighter means more requests took about that long.",
+      "type": "heatmap",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, duration_ms FROM requests WHERE stream = 0 AND route LIKE 'GET /api/%' AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "queryText": "SELECT started_at AS time, duration_ms FROM requests WHERE stream = 0 AND route LIKE 'GET /api/%' AND device IN (${device:singlequote}) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "calculate": true,
+        "calculation": {
+          "yBuckets": {
+            "mode": "count",
+            "scale": {
+              "type": "log",
+              "log": 2
+            }
+          }
+        },
+        "yAxis": {
+          "unit": "ms"
+        },
+        "color": {
+          "scheme": "Blues",
+          "mode": "scheme"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "transformations": []
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "version",
+        "label": "Version",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT DISTINCT device FROM event WHERE device IS NOT NULL",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  }
+}
