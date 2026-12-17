@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
@@ -12,6 +13,7 @@ import pytest
 
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.workspace.sqlite import KV_SCHEDULE, kv_set, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.gates import GATE_TIMEOUT, STAYS_OUT
@@ -171,15 +173,17 @@ def test_a_failed_run_does_not_count_as_completed(workspace: Workspace) -> None:
 def test_an_unreadable_schedule_runs_every_job_once_at_start(
     workspace: Workspace, caplog: pytest.LogCaptureFixture
 ) -> None:
-    workspace.schedule_file().parent.mkdir(parents=True)
-    workspace.schedule_file().write_bytes(b"{not json")
+    with state_db(workspace).write() as conn:
+        kv_set(conn, KV_SCHEDULE, "{not json")
     probe = Probe()
     with (
         caplog.at_level(logging.WARNING),
         running(workspace, FixedClock(START), TimedJob("receipts", HOUR, probe, label="Receipts")),
     ):
         assert probe.wait_for(1)
-    assert "schedule.json is unreadable" in caplog.text
+    assert "schedule" in caplog.text
+    assert "is unreadable" in caplog.text
+    assert not workspace.schedule_file().exists()
 
 
 def test_running_a_job_now_runs_it_once_and_records_it_completed(workspace: Workspace) -> None:
@@ -229,3 +233,20 @@ def test_a_job_run_now_never_overlaps_its_scheduled_run(workspace: Workspace) ->
         release.set()
         manual.join(GATE_TIMEOUT)
     assert overlapped == [False, False]
+
+
+def test_concurrent_job_completions_persist_in_state_db_without_legacy_schedule_json(
+    workspace: Workspace,
+) -> None:
+    names = [f"job_{i}" for i in range(6)]
+    jobs = tuple(TimedJob(name, HOUR, lambda: None, label=name) for name in names)
+    scheduler = Scheduler(workspace, jobs, gate=JobGate(), clock=FixedClock(START))
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(scheduler.run_now, names))
+
+    assert results == [True] * 6
+    for name in names:
+        assert scheduler.last_completed(name) == START
+    assert workspace.state_db_file().is_file()
+    assert not workspace.schedule_file().exists()

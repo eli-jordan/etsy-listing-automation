@@ -54,3 +54,4 @@ def test_an_app_given_no_timed_jobs_starts_no_scheduler(workspace_root: Path) ->
         assert client.get("/api/health").json()["status"] == "ok"
         assert "APScheduler" not in {thread.name for thread in threading.enumerate()}
     assert not workspace.schedule_file().exists()
+    assert not workspace.state_db_file().exists()

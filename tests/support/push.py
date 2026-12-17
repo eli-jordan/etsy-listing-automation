@@ -3,6 +3,7 @@ app writes them: custom orders through ``transitions``, the rest as follow-ups."
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -24,7 +25,7 @@ from etsy_listings.core.orders.model import (
 )
 from etsy_listings.core.push.alerts import AlertId
 from etsy_listings.core.push.needs import Reason
-from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.sqlite import KV_INTAKE_HEALTH, kv_set, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
@@ -250,7 +251,8 @@ class ShopAlerts:
     def _syncs(self, failures: int) -> None:
         """As ``orders.intake`` records the syncs it ran: three failures in a row raise it."""
         health = {"failures": failures, "error": "Etsy is down" if failures else None}
-        write_json_atomic(self.workspace.intake_health_file(), health)
+        with state_db(self.workspace).write() as conn:
+            kv_set(conn, KV_INTAKE_HEALTH, json.dumps(health))
 
     def _capture(self, messages: int) -> None:
         report = CaptureReport(page="conversation", messages=messages)

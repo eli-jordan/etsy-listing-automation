@@ -49,6 +49,7 @@ from etsy_listings.core.orders.runs import (
     save_run,
     save_thread,
 )
+from etsy_listings.core.workspace.sqlite import KV_INTAKE_HEALTH, kv_set, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.orders import OrderEventLog
@@ -846,14 +847,14 @@ def test_supply_a_print_file_and_print_anyway_over_http(
 
 
 def test_the_order_list_carries_the_intake_alert(store: OrderStore, client: TestClient) -> None:
-    health = store.workspace.intake_health_file()
-    health.parent.mkdir(parents=True, exist_ok=True)
-    health.write_text(json.dumps({"failures": 3, "error": "Etsy is down"}), encoding="utf-8")
+    with state_db(store.workspace).write() as conn:
+        kv_set(conn, KV_INTAKE_HEALTH, json.dumps({"failures": 3, "error": "Etsy is down"}))
 
     alert = client.get("/api/orders").json()["intake_alert"]
 
     assert "last 3 order syncs" in alert
     assert "Etsy is down" in alert
+    assert not store.workspace.intake_health_file().exists()
 
 
 def _versions(workspace: Workspace, store: OrderStore) -> dict[str, str]:

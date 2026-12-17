@@ -643,3 +643,13 @@ def test_an_order_whose_estimate_cant_be_read_is_named_and_the_rest_are_read(
     assert f"#{RECEIPT}" in state.error
     assert FollowUps(workspace).require(RECEIPT).printify_ship is None
     assert FollowUps(workspace).require(RECEIPT + 1).printify_ship == PrintifyShip(status=None)
+
+
+def test_follow_ups_sync_persists_state_in_state_db_without_legacy_json(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    _sync(workspace, receipts, sources, now=NOW)
+
+    assert sync_state(workspace).synced_at == NOW
+    assert workspace.state_db_file().is_file()
+    assert not workspace.follow_ups_sync_file().exists()

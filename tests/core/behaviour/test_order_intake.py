@@ -629,3 +629,19 @@ def test_a_sync_where_a_receipt_failed_counts_as_failed(workspace: Workspace) ->
     alert = intake_alert(workspace)
     assert alert is not None
     assert f"receipt {receipt.receipt_id}" in alert
+
+
+def test_intake_stores_watermark_and_health_in_state_db_without_legacy_json_files(
+    workspace: Workspace,
+) -> None:
+    for _ in range(3):
+        with pytest.raises(EtsyApiError):
+            _intake(workspace, Down())
+    assert intake_alert(workspace) is not None
+
+    _intake(workspace, _etsy())
+
+    assert intake_alert(workspace) is None
+    assert workspace.state_db_file().is_file()
+    assert not workspace.receipts_file().exists()
+    assert not workspace.intake_health_file().exists()
