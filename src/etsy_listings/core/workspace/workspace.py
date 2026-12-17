@@ -501,7 +501,9 @@ class Workspace:
     def conversation_file(self, receipt: int | str) -> Path:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
 
+    state_dir = _at(layout.STATE_DIR)
     migrations_dir = _at(layout.STATE_DIR, layout.MIGRATIONS_DIR)
+    legacy_backup_dir = _at(layout.STATE_DIR, layout.LEGACY_BACKUP_DIR)
     state_db_file = _at(layout.STATE_DIR, layout.STATE_DB_FILE)
     state_snapshot_file = _at(layout.STATE_DIR, layout.STATE_SNAPSHOT_FILE)
     push_dir = _at(layout.STATE_DIR, layout.PUSH_DIR)
