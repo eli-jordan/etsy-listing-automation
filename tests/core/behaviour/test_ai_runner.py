@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import threading
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -35,6 +34,7 @@ from etsy_listings.core.listing_artifacts import remove_listing
 from etsy_listings.core.market import snapshot as market_snapshot
 from etsy_listings.core.market.block import MARKET_BEGIN
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import (
@@ -338,7 +338,8 @@ def test_a_failed_search_keeps_the_previous_snapshot(chain: Chain) -> None:
     before = market_snapshot.load(chain.workspace, LISTING)
     assert chain.market is not None
     chain.market.fail("search_active", server_error(503), times=12)
-    shutil.rmtree(chain.workspace.market_search_cache_dir())
+    with cache_db(chain.workspace).write() as conn:
+        conn.execute("DELETE FROM market_search")
 
     run = chain.run(draft_brief=False)
 

@@ -18,7 +18,8 @@ from etsy_listings.core.clients.etsy import market
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient, market_listing
 from etsy_listings.core.market import research
 from etsy_listings.core.market.cache import CachedEtsyMarketClient
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace import Workspace, layout
+from etsy_listings.core.workspace.sqlite import cache_db_at, close_workspace_dbs
 
 DAY = 86_400.0
 WEEK = 7 * DAY
@@ -43,9 +44,7 @@ def _market() -> FakeEtsyMarketClient:
 
 
 def _cached(fake: FakeEtsyMarketClient, tmp_path: Path, clock: Clock) -> CachedEtsyMarketClient:
-    return CachedEtsyMarketClient(
-        fake, search_dir=tmp_path / "search", stats_dir=tmp_path / "stats", clock=clock
-    )
+    return CachedEtsyMarketClient(fake, db=cache_db_at(tmp_path / "cache.db"), clock=clock)
 
 
 def test_a_repeated_search_is_answered_from_the_cache(tmp_path: Path) -> None:
@@ -113,12 +112,12 @@ def test_text_comes_back_from_the_cache_exactly_as_decoded(tmp_path: Path) -> No
     assert again[0].tags == ("r&amp;b tee",)
 
 
-def test_an_unreadable_cache_file_is_a_miss_not_an_error(tmp_path: Path) -> None:
+def test_an_unreadable_cache_entry_is_a_miss_not_an_error(tmp_path: Path) -> None:
     fake, clock = _market(), Clock()
     cached = _cached(fake, tmp_path, clock)
     cached.search_active("hiking shirt")
-    for entry in (tmp_path / "search").iterdir():
-        entry.write_text("{not json", encoding="utf-8")
+    with cache_db_at(tmp_path / "cache.db").write() as conn:
+        conn.execute("UPDATE market_search SET payload_json = ?", ("{not json",))
 
     assert [c.listing_id for c in cached.search_active("hiking shirt")] == [1, 2, 3]
     assert fake.count("search_active") == 2
@@ -207,17 +206,18 @@ def test_a_stats_entry_of_the_wrong_shape_is_a_miss(tmp_path: Path) -> None:
     cached = _cached(fake, tmp_path, clock)
     cached.listings_by_ids([1])
     cached.review_count(1)
-    entry = tmp_path / "stats" / "1.json"
-    entry.write_text(
-        json.dumps(
-            {
-                "schema": 1,
-                "listing": {"fetched_at": clock.now, "data": {"title": "no ids"}},
-                "reviews": {"fetched_at": clock.now, "data": "ten"},
-            }
-        ),
-        encoding="utf-8",
+    bad_payload = json.dumps(
+        {
+            "schema": 1,
+            "listing": {"fetched_at": clock.now, "data": {"title": "no ids"}},
+            "reviews": {"fetched_at": clock.now, "data": "ten"},
+        }
     )
+    with cache_db_at(tmp_path / "cache.db").write() as conn:
+        conn.execute(
+            "UPDATE market_stats SET payload_json = ? WHERE listing_id = 1",
+            (bad_payload,),
+        )
 
     assert [listing.listing_id for listing in cached.listings_by_ids([1])] == [1]
     assert cached.review_count(1) == 10
@@ -273,22 +273,57 @@ def test_research_asks_etsy_again_once_the_week_is_up(tmp_path: Path) -> None:
     assert len(fake.calls) == 2 * (3 + 1 + 20)
 
 
-def test_in_a_workspace_the_caches_live_under_cache_market(workspace_root: Path) -> None:
+def test_in_a_workspace_the_caches_live_in_cache_db_without_json_files(
+    workspace_root: Path,
+) -> None:
     workspace = Workspace.discover(root_override=workspace_root)
     fake = _market()
     cached = CachedEtsyMarketClient.in_workspace(fake, workspace)
 
     cached.search_active("hiking shirt")
+    cached.listings_by_ids([1])
     cached.review_count(1)
 
-    assert len(list(workspace.market_search_cache_dir().glob("*.json"))) == 1
-    assert (workspace.market_stats_cache_dir() / "1.json").is_file()
+    reopened = CachedEtsyMarketClient.in_workspace(fake, workspace)
+    reopened.search_active("hiking shirt")
+    reopened.listings_by_ids([1])
+    reopened.review_count(1)
+
+    assert fake.count("search_active") == 1
+    assert fake.count("listings_by_ids") == 1
+    assert fake.count("review_count") == 1
+    assert workspace.cache_db_file().is_file()
+    assert not workspace.cache(layout.MARKET_DIR).exists()
+
+
+def test_wiping_cache_db_falls_back_to_market_cache_misses(workspace_root: Path) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    fake = _market()
+    cached = CachedEtsyMarketClient.in_workspace(fake, workspace)
+
+    cached.search_active("hiking shirt")
+    cached.listings_by_ids([1])
+    assert cached.review_count(1) == 10
+
+    close_workspace_dbs(workspace.root)
+    workspace.cache_db_file().unlink()
+
+    assert [c.listing_id for c in cached.search_active("hiking shirt")] == [1, 2, 3]
+    assert [listing.listing_id for listing in cached.listings_by_ids([1])] == [1]
+    assert cached.review_count(1) == 10
+    assert fake.count("search_active") == 2
+    assert fake.count("listings_by_ids") == 2
+    assert fake.count("review_count") == 2
 
 
 def _rewrite_search_entry(tmp_path: Path, **changes: object) -> None:
-    (entry,) = (tmp_path / "search").iterdir()
-    payload = json.loads(entry.read_text(encoding="utf-8"))
-    entry.write_text(json.dumps(payload | changes), encoding="utf-8")
+    with cache_db_at(tmp_path / "cache.db").write() as conn:
+        (row,) = conn.execute("SELECT query_key, payload_json FROM market_search").fetchall()
+        payload = json.loads(row[1])
+        conn.execute(
+            "UPDATE market_search SET payload_json = ? WHERE query_key = ?",
+            (json.dumps(payload | changes), row[0]),
+        )
 
 
 def test_a_search_entry_of_the_wrong_shape_is_a_miss(tmp_path: Path) -> None:
