@@ -13,9 +13,10 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, TypeVar
+from typing import TYPE_CHECKING, Literal, TypeVar
 
-from etsy_listings.core.workspace.workspace import Workspace
+if TYPE_CHECKING:
+    from etsy_listings.core.workspace.workspace import Workspace
 
 MigrationFn = Callable[[sqlite3.Connection], None]
 Migration = tuple[int, MigrationFn]

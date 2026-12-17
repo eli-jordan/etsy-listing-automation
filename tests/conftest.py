@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import NoReturn
 
 import pytest
 
-from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.layers.fonts import using_font_client
 from etsy_listings.core.layers.renderer import LayerRenderer, using_renderer
@@ -100,11 +100,18 @@ def upscaler_named(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, "realesrgan-ncnn-vulkan")
 
 
+def _drain_backdrop_measurer() -> None:
+    """Wait for any queued backdrop write without eagerly importing numpy at conftest load."""
+    module = sys.modules.get("etsy_listings.core.application.design_backdrops")
+    if module is not None:
+        module.wait_for_measuring()
+
+
 @pytest.fixture(autouse=True)
 def close_sqlite_dbs(tmp_path: Path) -> Iterator[None]:
     """Close open SQLite handles before tmp_path cleanup on Windows (ADR-0076, P3)."""
     yield
-    wait_for_measuring()
+    _drain_backdrop_measurer()
     close_all_dbs()
 
 
@@ -117,7 +124,7 @@ def workspace_root(tmp_path: Path) -> Iterator[Path]:
     try:
         yield dest
     finally:
-        wait_for_measuring()
+        _drain_backdrop_measurer()
         close_workspace_dbs(dest)
 
 
