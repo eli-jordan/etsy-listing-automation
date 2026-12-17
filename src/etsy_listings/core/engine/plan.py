@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from etsy_listings.core import telemetry
 from etsy_listings.core.engine.change import Plan, StagePlan
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.events import (
@@ -64,7 +65,8 @@ def build_plan(
             on_event(EngineStagePlanned(listing, state.stage_plan))
             states.append(state)
             continue
-        state = _walk(ctx, listing, lock, stage, on_event=on_event)
+        with telemetry.span("stage", f"plan {stage.name}", listing=listing):
+            state = _walk(ctx, listing, lock, stage, on_event=on_event)
         states.append(state)
         rewrites = _rewrites(ctx, state)
         if rewrites:

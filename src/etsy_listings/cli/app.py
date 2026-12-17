@@ -19,6 +19,7 @@ from etsy_listings.cli.design import app as design_app
 from etsy_listings.cli.marigold import app as marigold_app
 from etsy_listings.cli.new import run_new
 from etsy_listings.cli.options import RootOption, open_workspace
+from etsy_listings.cli.performance import perf_dashboard
 from etsy_listings.cli.render import format_blocked, format_plan
 from etsy_listings.cli.setup import run_setup
 from etsy_listings.cli.ui import simulator, ui
@@ -410,6 +411,7 @@ def new(
 
 app.command(epilog=EPILOG)(ui)
 app.command(epilog=EPILOG)(simulator)
+app.command(epilog=EPILOG)(perf_dashboard)
 
 
 def main() -> None:

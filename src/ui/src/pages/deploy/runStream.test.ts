@@ -95,7 +95,7 @@ describe("openRunStream", () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(init.headers).toEqual({});
+    expect(init.headers).not.toHaveProperty("Last-Event-ID");
   });
 
   it("reports an HTTP error instead of silently doing nothing", async () => {

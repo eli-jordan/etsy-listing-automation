@@ -1,5 +1,5 @@
 """Shared SQLite layer: WAL pragmas, user_version migrations, transactions, concurrency,
-corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0076, P3, P6)."""
+corrupt-cache recovery, online backup, and Windows handle teardown (ADR-0078, P3, P6)."""
 
 from __future__ import annotations
 
