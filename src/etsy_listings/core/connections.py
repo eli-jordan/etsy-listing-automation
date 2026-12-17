@@ -52,9 +52,9 @@ def printify_client_for(token: str) -> PrintifyClient:
 
 
 def catalog_client(workspace: Workspace, *, credentials_root: Path | None = None) -> CatalogClient:
-    return CachedCatalogClient(
+    return CachedCatalogClient.in_workspace(
         HttpCatalogClient(printify_transport(credentials_root or workspace.root)),
-        workspace.catalog_cache_dir(),
+        workspace,
     )
 
 

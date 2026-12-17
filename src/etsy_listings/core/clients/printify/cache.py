@@ -1,16 +1,16 @@
-"""TTL file cache wrapping any :class:`CatalogClient`, one file per
-read under ``.cache/catalog/``."""
+"""TTL cache wrapping any :class:`CatalogClient`, stored in `.cache/cache.db` (ADR-0076)."""
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from etsy_listings.core.clients.printify.models import (
     Blueprint,
@@ -19,6 +19,10 @@ from etsy_listings.core.clients.printify.models import (
     VariantSet,
 )
 from etsy_listings.core.clients.printify.protocol import CatalogClient
+from etsy_listings.core.workspace.sqlite import WorkspaceDb, cache_db
+
+if TYPE_CHECKING:
+    from etsy_listings.core.workspace.workspace import Workspace
 
 DEFAULT_TTL = timedelta(days=1)
 
@@ -36,68 +40,107 @@ _SHIPPING = TypeAdapter(ShippingRates)
 more than the read it is wrapping."""
 
 
+def _parse_payload(raw: str) -> Any | None:
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(payload, dict) or payload.get("schema") != CACHE_SCHEMA:
+        return None
+    return payload.get("data")
+
+
 class CachedCatalogClient(CatalogClient):
     def __init__(
         self,
         inner: CatalogClient,
-        cache_dir: Path,
+        db: WorkspaceDb,
         *,
         ttl: timedelta = DEFAULT_TTL,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._inner = inner
-        self._cache_dir = cache_dir
+        self._db = db
         self._ttl_seconds = ttl.total_seconds()
         self._clock = clock
 
-    def _read(self, name: str) -> Any | None:
-        path = self._cache_dir / name
-        if not path.is_file():
-            return None
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        if payload.get("schema") != CACHE_SCHEMA:
-            return None
-        if self._clock() - payload["fetched_at"] > self._ttl_seconds:
-            return None
-        return payload["data"]
+    @classmethod
+    def in_workspace(
+        cls,
+        inner: CatalogClient,
+        workspace: Workspace,
+        *,
+        ttl: timedelta = DEFAULT_TTL,
+        clock: Callable[[], float] = time.time,
+    ) -> CachedCatalogClient:
+        return cls(inner, cache_db(workspace), ttl=ttl, clock=clock)
 
-    def _write(self, name: str, data: Any) -> None:
-        self._cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self._cache_dir / name
-        payload = {"schema": CACHE_SCHEMA, "fetched_at": self._clock(), "data": data}
-        path.write_text(json.dumps(payload), encoding="utf-8")
+    def _read(self, cache_key: str) -> Any | None:
+        def query(conn: sqlite3.Connection) -> tuple[float, str] | None:
+            row = conn.execute(
+                "SELECT fetched_at, payload_json FROM printify_catalog WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+            if row is None:
+                return None
+            return (float(row[0]), str(row[1]))
 
-    def _cached[T](self, name: str, adapter: TypeAdapter[T], fetch: Callable[[], T]) -> T:
-        cached = self._read(name)
+        with suppress(OSError, sqlite3.Error):
+            found = self._db.read_with_recovery(query)
+            if found is None:
+                return None
+            fetched_at, payload_json = found
+            if self._clock() - fetched_at > self._ttl_seconds:
+                return None
+            return _parse_payload(payload_json)
+        return None
+
+    def _write(self, cache_key: str, data: Any) -> None:
+        fetched_at = self._clock()
+        payload_json = json.dumps({"schema": CACHE_SCHEMA, "data": data})
+
+        def persist(conn: sqlite3.Connection) -> None:
+            conn.execute(
+                "INSERT OR REPLACE INTO printify_catalog (cache_key, fetched_at, payload_json) "
+                "VALUES (?, ?, ?)",
+                (cache_key, fetched_at, payload_json),
+            )
+
+        with suppress(OSError, sqlite3.Error):
+            self._db.write_with_recovery(persist)
+
+    def _cached[T](self, cache_key: str, adapter: TypeAdapter[T], fetch: Callable[[], T]) -> T:
+        cached = self._read(cache_key)
         if cached is not None:
-            return adapter.validate_python(cached)
+            with suppress(ValidationError):
+                return adapter.validate_python(cached)
         value = fetch()
-        self._write(name, adapter.dump_python(value, mode="json"))
+        self._write(cache_key, adapter.dump_python(value, mode="json"))
         return value
 
     def blueprints(self) -> list[Blueprint]:
-        return self._cached("blueprints.json", _BLUEPRINTS, self._inner.blueprints)
+        return self._cached("blueprints", _BLUEPRINTS, self._inner.blueprints)
 
     def print_providers(self, blueprint_id: int) -> list[PrintProvider]:
         return self._cached(
-            f"providers-{blueprint_id}.json",
+            f"blueprint:{blueprint_id}:providers",
             _PROVIDERS,
             lambda: self._inner.print_providers(blueprint_id),
         )
 
     def all_print_providers(self) -> list[PrintProvider]:
-        return self._cached("providers.json", _PROVIDERS, self._inner.all_print_providers)
+        return self._cached("providers", _PROVIDERS, self._inner.all_print_providers)
 
     def variants(self, blueprint_id: int, provider_id: int) -> VariantSet:
         return self._cached(
-            f"{blueprint_id}-{provider_id}.json",
+            f"variants:{blueprint_id}:{provider_id}",
             _VARIANTS,
             lambda: self._inner.variants(blueprint_id, provider_id),
         )
 
     def shipping(self, blueprint_id: int, provider_id: int) -> ShippingRates:
         return self._cached(
-            f"shipping-{blueprint_id}-{provider_id}.json",
+            f"shipping:{blueprint_id}:{provider_id}",
             _SHIPPING,
             lambda: self._inner.shipping(blueprint_id, provider_id),
         )

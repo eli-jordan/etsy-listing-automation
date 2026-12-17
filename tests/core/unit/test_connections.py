@@ -129,9 +129,8 @@ def test_a_run_can_borrow_credentials_without_borrowing_the_workspace_cache(
         brand="Comfort Colors",
         model="1717",
     )
-    CachedCatalogClient(
-        FakeCatalogClient([expected], {}, {}), workspace.catalog_cache_dir()
-    ).blueprints()
+    CachedCatalogClient.in_workspace(FakeCatalogClient([expected], {}, {}), workspace).blueprints()
+    assert not workspace.catalog_cache_dir().exists()
     credentials_root = tmp_path / "credentials"
     credentials_root.mkdir()
     _env(credentials_root, KEY_PAIR)
