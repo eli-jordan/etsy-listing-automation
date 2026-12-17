@@ -30,6 +30,7 @@ from etsy_listings.core.workspace.sqlite import (
     cache_db_at,
     close_all_dbs,
     close_workspace_dbs,
+    export_state_tables,
     kv_delete,
     kv_get,
     kv_set,
@@ -531,9 +532,18 @@ def test_state_db_applies_full_sync_wal_pragmas_and_meta_table(workspace_root: P
     assert sync == 2  # FULL
     assert fk == 1
     assert temp == 2  # MEMORY
-    assert version == len(STATE_MIGRATIONS) == 2
+    assert version == len(STATE_MIGRATIONS) == 3
     assert row == ("pr4",)
-    assert {"meta", "kv_state", "push_keys", "push_devices", "push_notified"} <= tables
+    assert {
+        "meta",
+        "kv_state",
+        "push_keys",
+        "push_devices",
+        "push_notified",
+        "batches",
+        "batch_rows",
+        "proposals",
+    } <= tables
 
 
 def test_corrupt_state_db_raises_backup_restore_guidance_without_deleting_file(
@@ -626,7 +636,7 @@ def test_state_db_migrates_v1_database_to_v2_and_enforces_constraints(tmp_path: 
 
     upgraded = state_db_at(path)
     with upgraded.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
         assert conn.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone() == ("v1",)
 
     with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
@@ -738,3 +748,137 @@ def test_concurrent_kv_state_writes_commit_cleanly_under_begin_immediate(
     final = store.read(workspace, _CounterState())
     assert len(final.seen) == 60
     assert len(set(final.seen)) == 60
+
+
+def test_state_db_migrates_v2_database_to_v3_with_cascade_and_index(tmp_path: Path) -> None:
+    path = tmp_path / "state.db"
+    v2_db = WorkspaceDb(
+        path,
+        role="state",
+        synchronous="FULL",
+        migrations=STATE_MIGRATIONS[:2],
+        recover_on_corrupt=False,
+    )
+    with v2_db.write() as conn:
+        kv_set(conn, KV_SCHEDULE, '{"kept": true}')
+    close_all_dbs()
+
+    upgraded = state_db_at(path)
+    with upgraded.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert kv_get(conn, KV_SCHEDULE) == '{"kept": true}'
+        indexes = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'index'"
+            ).fetchall()
+        }
+        assert "idx_batch_rows_listing" in indexes
+
+    with pytest.raises(sqlite3.IntegrityError), upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO batch_rows (batch_id, row_id, position, listing_name, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("missing-batch", "r1", 0, "cedar", "{}"),
+        )
+
+    with upgraded.write() as conn:
+        conn.execute(
+            "INSERT INTO batches (id, created_at, label, status, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("b1", "2026-12-17T00:00:00+00:00", "Batch 1", "in_review", "{}"),
+        )
+        conn.execute(
+            "INSERT INTO batch_rows (batch_id, row_id, position, listing_name, payload_json) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("b1", "r1", 0, "cedar", "{}"),
+        )
+        conn.execute(
+            "INSERT INTO proposals (listing_name, updated_at, payload_json) VALUES (?, ?, ?)",
+            ("cedar", "2026-12-17T00:00:00+00:00", "{}"),
+        )
+        conn.execute("DELETE FROM batches WHERE id = ?", ("b1",))
+        remaining_rows = conn.execute(
+            "SELECT COUNT(*) FROM batch_rows WHERE batch_id = ?", ("b1",)
+        ).fetchone()[0]
+        proposal = conn.execute(
+            "SELECT payload_json FROM proposals WHERE listing_name = ?", ("cedar",)
+        ).fetchone()
+
+    assert remaining_rows == 0
+    assert proposal == ("{}",)
+
+
+def test_export_state_tables_copies_only_requested_tables_and_sets_meta(tmp_path: Path) -> None:
+    source_path = tmp_path / "live" / "state.db"
+    dest_path = tmp_path / "copy" / "state.db"
+    source = state_db_at(source_path)
+    with source.write() as conn:
+        kv_set(conn, KV_SCHEDULE, '{"n": 1}')
+        conn.execute("INSERT INTO push_keys (id, payload_json) VALUES (1, '{\"k\": 1}')")
+        conn.execute(
+            "INSERT INTO push_devices (id, endpoint, payload_json) "
+            "VALUES ('d1', 'https://p/1', '{}')"
+        )
+        conn.execute("INSERT INTO push_notified (id, payload_json) VALUES (1, '{}')")
+        conn.execute("INSERT INTO meta (key, value) VALUES ('other', 'secret')")
+        conn.execute(
+            "INSERT INTO batches (id, created_at, label, status, payload_json) "
+            "VALUES ('b1', '2026-12-17T00:00:00+00:00', 'B1', 'in_review', '{}')"
+        )
+        conn.execute(
+            "INSERT INTO batch_rows (batch_id, row_id, position, listing_name, payload_json) "
+            "VALUES ('b1', 'r1', 0, 'cedar', '{}')"
+        )
+        conn.execute(
+            "INSERT INTO proposals (listing_name, updated_at, payload_json) "
+            "VALUES ('cedar', '2026-12-17T00:00:00+00:00', '{}')"
+        )
+
+    export_state_tables(
+        source_path,
+        dest_path,
+        ("batches", "batch_rows", "proposals"),
+        meta={"legacy_imported": "1"},
+    )
+
+    assert not dest_path.with_name("state.db-wal").exists()
+    assert not dest_path.with_name("state.db-shm").exists()
+
+    dest = state_db_at(dest_path)
+    with dest.read() as conn:
+        assert conn.execute("SELECT id, label FROM batches").fetchall() == [("b1", "B1")]
+        assert conn.execute("SELECT batch_id, row_id, listing_name FROM batch_rows").fetchall() == [
+            ("b1", "r1", "cedar")
+        ]
+        assert conn.execute("SELECT listing_name FROM proposals").fetchall() == [("cedar",)]
+        assert conn.execute("SELECT key, value FROM meta").fetchall() == [("legacy_imported", "1")]
+        assert conn.execute("SELECT COUNT(*) FROM kv_state").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM push_keys").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM push_devices").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM push_notified").fetchone() == (0,)
+
+    with pytest.raises(ValueError, match="not exportable"):
+        export_state_tables(source_path, dest_path, ("push_keys",))
+
+    # Exporting from an older v2 source skips missing tables without mutating source.
+    v2_source = tmp_path / "v2" / "state.db"
+    v2_db = WorkspaceDb(
+        v2_source,
+        role="state",
+        synchronous="FULL",
+        migrations=STATE_MIGRATIONS[:2],
+        recover_on_corrupt=False,
+    )
+    with v2_db.write() as conn:
+        kv_set(conn, KV_SCHEDULE, '{"v": 2}')
+    close_all_dbs()
+    v2_dest = tmp_path / "v2-copy" / "state.db"
+    export_state_tables(
+        v2_source, v2_dest, ("batches", "batch_rows", "proposals"), meta={"legacy_imported": "1"}
+    )
+    with v2_db.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    with state_db_at(v2_dest).read() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM batches").fetchone() == (0,)
+        assert conn.execute("SELECT key, value FROM meta").fetchall() == [("legacy_imported", "1")]

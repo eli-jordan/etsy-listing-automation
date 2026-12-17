@@ -11,7 +11,7 @@ import sqlite3
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -542,10 +542,115 @@ def _migrate_state_v2(conn: sqlite3.Connection) -> None:
         conn.execute(statement)
 
 
+_STATE_V3_TABLES: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS batches (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        label TEXT NOT NULL,
+        status TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS batch_rows (
+        batch_id TEXT NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+        row_id TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        listing_name TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        PRIMARY KEY (batch_id, row_id)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_batch_rows_listing ON batch_rows(listing_name)",
+    """
+    CREATE TABLE IF NOT EXISTS proposals (
+        listing_name TEXT PRIMARY KEY,
+        updated_at TEXT NOT NULL,
+        payload_json TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _migrate_state_v3(conn: sqlite3.Connection) -> None:
+    for statement in _STATE_V3_TABLES:
+        conn.execute(statement)
+
+
 STATE_MIGRATIONS: tuple[Migration, ...] = (
     (1, _migrate_state_v1),
     (2, _migrate_state_v2),
+    (3, _migrate_state_v3),
 )
+
+_EXPORTABLE_STATE_TABLES: dict[str, tuple[str, ...]] = {
+    "batches": ("id", "created_at", "label", "status", "payload_json"),
+    "batch_rows": ("batch_id", "row_id", "position", "listing_name", "payload_json"),
+    "proposals": ("listing_name", "updated_at", "payload_json"),
+}
+
+
+def _read_exported_tables(
+    source: Path, tables: tuple[str, ...]
+) -> list[tuple[str, tuple[str, ...], list[tuple[Any, ...]]]]:
+    src = sqlite3.connect(str(source), timeout=BUSY_TIMEOUT_MS / 1000)
+    try:
+        src.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
+        src.execute("PRAGMA query_only = ON")
+        present = {
+            str(row[0])
+            for row in src.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+        }
+        collected: list[tuple[str, tuple[str, ...], list[tuple[Any, ...]]]] = []
+        for table in tables:
+            if table not in present:
+                continue
+            columns = _EXPORTABLE_STATE_TABLES[table]
+            cols = ", ".join(columns)
+            rows = src.execute(f"SELECT {cols} FROM {table}").fetchall()
+            collected.append((table, columns, rows))
+        return collected
+    finally:
+        with suppress(sqlite3.Error):
+            src.close()
+
+
+def export_state_tables(
+    source: Path,
+    dest: Path,
+    tables: Sequence[str],
+    *,
+    meta: Mapping[str, str] | None = None,
+) -> None:
+    """Copy selected non-buyer tables from ``source`` into a fresh ``state.db`` at ``dest``
+    without mutating ``source`` and leaving no open handles on ``dest`` (ADR-0076)."""
+    requested = tuple(tables)
+    unknown = [table for table in requested if table not in _EXPORTABLE_STATE_TABLES]
+    if unknown:
+        raise ValueError(f"tables are not exportable: {', '.join(unknown)}")
+    copied = _read_exported_tables(source, requested)
+    dest_db = state_db_at(dest)
+    try:
+        with dest_db.write() as dst:
+            for table, columns, rows in copied:
+                if not rows:
+                    continue
+                cols = ", ".join(columns)
+                placeholders = ", ".join("?" for _ in columns)
+                dst.executemany(
+                    f"INSERT INTO {table} ({cols}) VALUES ({placeholders})",
+                    rows,
+                )
+            for key, value in (meta or {}).items():
+                dst.execute(
+                    "INSERT INTO meta (key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (key, value),
+                )
+    finally:
+        _close_path(dest)
+
 
 KV_SCHEDULE = "schedule"
 KV_RECEIPTS_SYNC = "receipts_sync"
