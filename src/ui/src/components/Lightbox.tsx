@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCheckedPicture } from "../hooks/useCheckedPicture";
 import { LAYERS_FAILED, useLayersShown } from "../hooks/useLayersShown";
 import { useCarousel } from "../phone/useCarousel";
 import { useIsPhone } from "../phone/usePhone";
 import { useSheetDrag } from "../phone/useSheetDrag";
+import { useWait } from "../telemetry/waits";
 import { ErrorText } from "./ui/ErrorText";
 
 /** Has a 1:1 view: at fit-to-screen the browser's downsampling hides the
@@ -137,13 +138,13 @@ export function Lightbox({
                   aria-hidden={at === "current" ? undefined : true}
                   inert={at !== "current"}
                 >
-                  <Picture item={slide} />
+                  <Picture item={slide} current={at === "current"} />
                 </div>
               );
             })}
           </div>
         ) : (
-          <Picture key={item.id} item={item} />
+          <Picture key={item.id} item={item} current />
         )}
       </div>
     </div>
@@ -175,8 +176,11 @@ function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
   return `lightbox__stage flex-1 min-h-0 flex pt-0 px-3 pb-3 ${actualSize ? ACTUAL : "items-center justify-center"} ${overflow} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`;
 }
 
-function Picture({ item }: { item: LightboxItem }) {
+function Picture({ item, current }: { item: LightboxItem; current: boolean }) {
   const { src, failed } = useLayersShown(useCheckedPicture(item.url));
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const awaited = current && item.kind !== "video" && loaded !== item.url;
+  useWait("open picture", awaited ? item.url : null);
   return item.kind === "video" ? (
     <video
       src={item.url}
@@ -192,6 +196,7 @@ function Picture({ item }: { item: LightboxItem }) {
         src={src}
         alt={item.label}
         className="lightbox__image max-w-full max-h-full object-contain"
+        onLoad={() => setLoaded(item.url)}
       />
       {failed && (
         <ErrorText className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-sm bg-bg px-3 py-2">

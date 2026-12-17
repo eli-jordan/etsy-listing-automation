@@ -3047,6 +3047,18 @@
       },
       "ClientEvent": {
         "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
           "attributes": {
             "additionalProperties": {
               "anyOf": [
@@ -3079,8 +3091,10 @@
           "kind": {
             "enum": [
               "view",
+              "usable",
               "resource",
-              "interaction"
+              "interaction",
+              "wait"
             ],
             "title": "Kind",
             "type": "string"

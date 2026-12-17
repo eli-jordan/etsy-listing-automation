@@ -11,6 +11,7 @@ import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { LIST, ROW, ROW_MAIN, ROW_NAME, ROW_SUB, ROW_TEXT } from "./phoneLists/styles";
 import { useData } from "../shell/query";
 import { EmptyState } from "../components/ui/EmptyState";
+import { usePageUsable } from "../telemetry/usable";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -184,6 +185,7 @@ function useBatchIndex() {
 
 export function BatchesPage() {
   const { entries, error } = useBatchIndex();
+  usePageUsable(entries !== null);
   const all = entries ?? [];
   const filters = useBatchFilters(all);
   const isPhone = useIsPhone();

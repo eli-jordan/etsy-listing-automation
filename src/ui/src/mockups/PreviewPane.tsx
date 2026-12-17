@@ -4,6 +4,7 @@ import { PositionStage } from "../pages/editor/positions/PositionStage";
 import type { LiveSource } from "../pages/editor/positions/useLiveScene";
 import type { Positioning } from "../pages/editor/positions/usePositioning";
 import type { FocusView } from "../pages/editor/focus";
+import { useWait } from "../telemetry/waits";
 
 /** What the pane shows: a picture or clip, its title, file and notes. */
 export type PaneView = Pick<FocusView, "title" | "path" | "picture" | "kind" | "notes">;
@@ -78,7 +79,12 @@ export function PreviewPane({
             title={opener.title}
             onClick={opener.onOpen}
           >
-            <StagePicture src={view.picture} alt={view.title} positioning={positioning} />
+            <StagePicture
+              src={view.picture}
+              path={view.path}
+              alt={view.title}
+              positioning={positioning}
+            />
           </button>
         )}
       </div>
@@ -115,15 +121,29 @@ export function PreviewPane({
   );
 }
 
+/** Times a picture that takes another's place: the same file drawn anew, or another file. The
+ * first is part of opening the page or the tab. */
+function usePictureWait(src: string, path: string): () => void {
+  const [shown, setShown] = useState({ src, path, redrawn: false, waiting: false });
+  if (shown.src !== src) {
+    setShown({ src, path, redrawn: shown.path === path, waiting: true });
+  }
+  useWait(shown.redrawn ? "redraw preview" : "open picture", shown.waiting ? shown.src : null);
+  return () => setShown((now) => (now.waiting ? { ...now, waiting: false } : now));
+}
+
 function StagePicture({
   src,
+  path,
   alt,
   positioning,
 }: {
   src: string;
+  path: string;
   alt: string;
   positioning: Positioning | null;
 }) {
+  const onLoaded = usePictureWait(src, path);
   const [failed, setFailed] = useState<string | null>(null);
   const attempt = `${positioning?.attempt ?? 0}:${src}`;
   if (failed === attempt) {
@@ -140,6 +160,7 @@ function StagePicture({
       key={attempt}
       src={src}
       alt={alt}
+      onLoad={onLoaded}
       onError={() => {
         setFailed(attempt);
         positioning?.recheck();

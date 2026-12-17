@@ -36,6 +36,7 @@ import {
   STATUS_TEXT,
   Status,
 } from "./batches/ui";
+import { usePageUsable } from "../telemetry/usable";
 
 function time(iso: string): string {
   return clock(new Date(iso));
@@ -281,6 +282,7 @@ export function StagingPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [session, setSession] = useState<StagingDetail | null>(null);
+  usePageUsable(session?.id === id);
   const [label, setLabel] = useState("");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);

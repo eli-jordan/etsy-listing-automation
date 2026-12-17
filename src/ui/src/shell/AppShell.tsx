@@ -21,6 +21,7 @@ import { MoreTab, MockupsIcon } from "./MoreTab";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
 import { Alert } from "../components/ui/Alert";
+import { ShownPath } from "../telemetry/usable";
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
@@ -151,7 +152,9 @@ export function AppShell() {
             </Link>
           </Alert>
         )}
-        <Outlet />
+        <ShownPath value={pathname}>
+          <Outlet />
+        </ShownPath>
       </main>
     </div>
   );

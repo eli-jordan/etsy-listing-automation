@@ -47,6 +47,7 @@ import { errorMessage } from "../../../errors";
 import { Alert } from "../../../components/ui/Alert";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { LoadingLine } from "../../../components/ui/EmptyState";
+import { usePageUsable } from "../../../telemetry/usable";
 
 export type BackupPage = "status" | "setup";
 
@@ -86,6 +87,7 @@ export function BackupSection({
   onConnectedSeen?: () => void;
 }) {
   const { view, readAt, refresh } = useBackupStatus();
+  usePageUsable(view.state === "off" || view.state === "on");
   const [creating, setCreating] = useState(false);
 
   if (view.state === "loading") return <LoadingLine>Loading backups…</LoadingLine>;

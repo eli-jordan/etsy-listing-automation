@@ -21,8 +21,16 @@ Both go to `.cache/telemetry/telemetry.db`. The
   the requests, so every response also names its trace id in `Server-Timing`. The browser reports
   that id back with the picture's timing. A cookie would reach pictures too, but the tabs of a
   browser share it, so it cannot say which tab or page asked.
-- **Names are patterns.** Events hold route patterns and the listing or template name. They never hold an order number, a query string or a file's address, because this file does not
-  follow the orders' retention rules.
+- **Names are patterns.** Events hold route patterns and the listing or template name. They never hold an order
+  number, a query string or a file's address, because this file does not follow the orders'
+  retention rules.
+- **A picture Safari hides is found by its address.** For a `loading="lazy"` picture, WebKit writes
+  the timing entry as the load starts, with no end, size or `Server-Timing`, and never corrects it.
+  The browser times such a picture by its `load` event and sends its address. The server keeps the
+  addresses of its latest 2,000 unclaimed requests in memory, matches the two by address, device
+  and time, and records neither. An address with no request was a picture already in memory, so it
+  is dropped. A file WebKit took from its cache is found the same way, because its
+  `Server-Timing` can be that of the request that first fetched it.
 - **The file is cache, left out of backups.** Events last 30 days and nothing depends on them,
   which is ADR-0071's test for `.cache`. The backup leaves the folder out because it changes all
   the time.
@@ -30,6 +38,5 @@ Both go to `.cache/telemetry/telemetry.db`. The
 `ETSY_LISTINGS_TELEMETRY=off` in the server's environment turns both sides off.
 
 **What it misses.** A picture still loading when its page is left is not tied to a page view: the
-browser drops the answer, and its trace id with it. The same goes for pictures in a browser that
-keeps `Server-Timing` from a page. Chrome gives it to every page, plain `http://` included; Safari
-has not been tried.
+browser drops the answer, and its trace id with it. The phases of a picture in
+Safari are unknown: only its whole time, the server's part and its size are recorded.

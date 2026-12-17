@@ -1,0 +1,488 @@
+{
+  "uid": "versions",
+  "title": "By version",
+  "description": "The same pages before and after a change.",
+  "tags": [
+    "timings"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "timings"
+      ],
+      "title": "Dashboards",
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Page usable, median",
+      "description": "The four newest versions that are chosen above, oldest first.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH g AS (SELECT page || ' ' || device AS page, version, usable_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY usable_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, AVG(t) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "queryText": "WITH g AS (SELECT page || ' ' || device AS page, version, usable_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY usable_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, AVG(t) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "page",
+            "valueField": "value"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "page\\version": "page"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Page usable, 95th percentile",
+      "description": "The four newest versions that are chosen above, oldest first. Below 20 visits this is the slowest one.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH g AS (SELECT page || ' ' || device AS page, version, usable_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY usable_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(t) FILTER (WHERE i = (95 * n + 99) / 100) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "queryText": "WITH g AS (SELECT page || ' ' || device AS page, version, usable_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY usable_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(t) FILTER (WHERE i = (95 * n + 99) / 100) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "page",
+            "valueField": "value"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "page\\version": "page"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Page ready, median",
+      "description": "The four newest versions that are chosen above, oldest first.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH g AS (SELECT page || ' ' || device AS page, version, ready_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE settled = 1 AND hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, AVG(t) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "queryText": "WITH g AS (SELECT page || ' ' || device AS page, version, ready_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE settled = 1 AND hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, AVG(t) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "page",
+            "valueField": "value"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "page\\version": "page"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Page ready, 95th percentile",
+      "description": "The four newest versions that are chosen above, oldest first. Below 20 visits this is the slowest one.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 16
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH g AS (SELECT page || ' ' || device AS page, version, ready_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE settled = 1 AND hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(t) FILTER (WHERE i = (95 * n + 99) / 100) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "queryText": "WITH g AS (SELECT page || ' ' || device AS page, version, ready_ms AS t, ROW_NUMBER() OVER (PARTITION BY page, device, version ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device, version) AS n FROM page_views WHERE settled = 1 AND hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0) SELECT page, version, MAX(t) FILTER (WHERE i = (95 * n + 99) / 100) AS value FROM g GROUP BY page, version ORDER BY (SELECT MIN(started_at) FROM launch WHERE launch.version = g.version), page",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "page",
+            "valueField": "value"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "page\\version": "page"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Visits behind those bars",
+      "description": "Don't trust a difference between versions with fewer than about 20 visits each. Not usable: left, hidden or failed before the content was on screen.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT page, device, version, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable_ms IS NULL OR usable_hidden = 1) / COUNT(*) AS \"not usable\" FROM page_views WHERE resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) GROUP BY page, device, version ORDER BY page, device, MIN(started_at)",
+          "queryText": "SELECT page, device, version, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable_ms IS NULL OR usable_hidden = 1) / COUNT(*) AS \"not usable\" FROM page_views WHERE resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 AND version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND device IN (${device:singlequote}) GROUP BY page, device, version ORDER BY page, device, MIN(started_at)",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "title": "Plan and deploy steps",
+      "description": "Seconds per step in total, over every listing. The four newest versions that are chosen above, oldest first.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT w.kind || ' ' || w.name AS step, w.version, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step, w.version ORDER BY seconds DESC LIMIT 24",
+          "queryText": "SELECT w.kind || ' ' || w.name AS step, w.version, SUM(w.duration_ms) / 1000 AS seconds FROM work w JOIN work r ON r.id = w.trace_id AND r.kind = 'run' WHERE w.kind <> 'run' AND w.version IN (${version:singlequote}) AND w.version IN (SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC LIMIT 4) AND w.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY step, w.version ORDER BY seconds DESC LIMIT 24",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "step"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "version",
+            "rowField": "step",
+            "valueField": "seconds"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "step\\version": "step"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "version",
+        "label": "Version",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT DISTINCT device FROM event WHERE device IS NOT NULL",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  }
+}

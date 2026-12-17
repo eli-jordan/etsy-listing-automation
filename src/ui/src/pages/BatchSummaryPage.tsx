@@ -39,6 +39,7 @@ import { BatchDeployButton, BatchRunStatus } from "./batchDeploy/BatchDeployRevi
 import { addDesignsPath } from "./batches/batchIndex";
 import { Chip } from "../components/ui/Chip";
 import { CELL, COUNTS, Count, END, ICON, MUTED_ROW, ROW } from "./batches/ui";
+import { usePageUsable } from "../telemetry/usable";
 
 export const POLL_MS = 2000;
 
@@ -165,6 +166,7 @@ export function BatchSummaryPage() {
     refetchInterval: (polled) => drafting(polled.state.data) && POLL_MS,
   });
   const batch = read.data ?? null;
+  usePageUsable(batch !== null);
   const setBatch = (next: BatchDetail) => showAnswer(query.queryKey, next);
   const [actionError, setError] = useState("");
   const error = actionError || loadFailure(read);
