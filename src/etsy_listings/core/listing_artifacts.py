@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from etsy_listings.core.ai import ProposalStore
+from etsy_listings.core.market import snapshot as market_snapshot
 from etsy_listings.core.workspace.listing_documents import (
     ListingDocuments,
     ListingMissingError,
@@ -34,6 +35,7 @@ def move_listing(workspace: Workspace, old: str, new: str) -> None:
             if target.is_dir():
                 remove_tree(target)
             source.replace(target)
+        market_snapshot.move(workspace, old, new)
         ProposalStore(workspace).move(old, new)
 
 
@@ -43,14 +45,13 @@ def remove_listing(workspace: Workspace, name: str) -> None:
             path = path_of(workspace, name)
             if path.is_dir():
                 remove_tree(path)
-            else:
-                path.unlink(missing_ok=True)
+        market_snapshot.remove(workspace, name)
         ProposalStore(workspace).remove(name)
 
 
 def discard_research(workspace: Workspace, name: str) -> None:
     with ListingDocuments(workspace).lock(name):
-        workspace.market_snapshot_file(name).unlink(missing_ok=True)
+        market_snapshot.remove(workspace, name)
         ProposalStore(workspace).remove(name)
 
 
@@ -60,7 +61,6 @@ _KEYED_PATHS: tuple[Callable[[Workspace, str], Path], ...] = (
     Workspace.preview_dir,
     Workspace.layer_renders_dir,
     Workspace.layer_previews_dir,
-    Workspace.market_snapshot_file,
 )
-"""The listing's own paths. The proposal is not one: its record names its
-listing, so :class:`ProposalStore` moves it."""
+"""The listing's own directories. Market snapshots live in ``cache.db`` and proposals in
+:class:`ProposalStore`, which move and delete them by listing name."""

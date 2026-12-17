@@ -1,12 +1,16 @@
+"""Latest market research snapshot per listing, stored in `.cache/cache.db` (ADR-0076)."""
+
 from __future__ import annotations
 
+import contextlib
+import sqlite3
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.market.block import market_block
 from etsy_listings.core.market.models import MarketResult, PhraseScore, ScoredListing
-from etsy_listings.core.workspace.atomic import read_model, write_bytes_atomic
+from etsy_listings.core.workspace.sqlite import cache_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -42,12 +46,57 @@ class MarketSnapshot(BaseModel):
 
 
 def save(workspace: Workspace, name: str, snapshot: MarketSnapshot) -> None:
-    write_bytes_atomic(
-        workspace.market_snapshot_file(name),
-        snapshot.model_dump_json(indent=2).encode("utf-8"),
-    )
+    updated_at = snapshot.searched_at.isoformat()
+    payload_json = snapshot.model_dump_json()
+
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute(
+            "INSERT OR REPLACE INTO market_snapshots (listing_name, updated_at, payload_json) "
+            "VALUES (?, ?, ?)",
+            (name, updated_at, payload_json),
+        )
+
+    cache_db(workspace).write_with_recovery(persist)
 
 
 def load(workspace: Workspace, name: str) -> MarketSnapshot | None:
     """``name``'s snapshot, or ``None`` when it has none or it is unreadable."""
-    return read_model(workspace.market_snapshot_file(name), MarketSnapshot, None)
+
+    def query(conn: sqlite3.Connection) -> str | None:
+        row = conn.execute(
+            "SELECT payload_json FROM market_snapshots WHERE listing_name = ?",
+            (name,),
+        ).fetchone()
+        return str(row[0]) if row is not None else None
+
+    with contextlib.suppress(OSError, sqlite3.Error):
+        raw = cache_db(workspace).read_with_recovery(query)
+        if raw is None:
+            return None
+        with contextlib.suppress(ValidationError, ValueError):
+            return MarketSnapshot.model_validate_json(raw)
+    return None
+
+
+def move(workspace: Workspace, old: str, new: str) -> None:
+    """Rename ``old``'s snapshot row to ``new``, replacing any stale row at ``new``."""
+    if old == new:
+        return
+
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM market_snapshots WHERE listing_name = ?", (new,))
+        conn.execute(
+            "UPDATE market_snapshots SET listing_name = ? WHERE listing_name = ?",
+            (new, old),
+        )
+
+    with contextlib.suppress(OSError, sqlite3.Error):
+        cache_db(workspace).write_with_recovery(persist)
+
+
+def remove(workspace: Workspace, name: str) -> None:
+    def persist(conn: sqlite3.Connection) -> None:
+        conn.execute("DELETE FROM market_snapshots WHERE listing_name = ?", (name,))
+
+    with contextlib.suppress(OSError, sqlite3.Error):
+        cache_db(workspace).write_with_recovery(persist)

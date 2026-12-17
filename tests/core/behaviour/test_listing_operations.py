@@ -39,6 +39,7 @@ from etsy_listings.core.application.refusals import (
 )
 from etsy_listings.core.batches import BatchStore
 from etsy_listings.core.config.listing import EMPTY_DRAFT
+from etsy_listings.core.market import snapshot as market_snapshot
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
@@ -319,7 +320,9 @@ class TestRenameListing:
         assert (workspace.renders_dir("hike-away") / "flat-lay-01" / "black.png").is_file()
         assert workspace.preview_file("hike-away", "flat-lay-01", "black", "deadbeef").is_file()
         assert not workspace.preview_dir(NAME).exists()
-        assert workspace.market_snapshot_file("hike-away").is_file()
+        assert market_snapshot.load(workspace, "hike-away") is not None
+        assert market_snapshot.load(workspace, NAME) is None
+        assert not workspace.market_snapshot_file("hike-away").exists()
         assert not workspace.market_snapshot_file(NAME).exists()
         assert has_proposal(workspace.root, "hike-away")
         assert not has_proposal(workspace.root, NAME)
@@ -376,6 +379,7 @@ class TestDeleteListing:
 
         assert deletion.wiped
         assert not workspace.listing_dir(NAME).exists()
+        assert market_snapshot.load(workspace, NAME) is None
         assert not workspace.market_snapshot_file(NAME).exists()
         assert not has_proposal(workspace.root, NAME)
 
@@ -390,6 +394,7 @@ class TestDeleteListing:
 
         assert not deletion.wiped
         assert _document(workspace)["lifecycle"] == "deleted"
+        assert market_snapshot.load(workspace, NAME) is None
         assert not workspace.market_snapshot_file(NAME).exists()
         assert not has_proposal(workspace.root, NAME)
 

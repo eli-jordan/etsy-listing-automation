@@ -13,12 +13,13 @@ import threading
 import pytest
 
 from etsy_listings.core.listing_artifacts import discard_research, move_listing, remove_listing
+from etsy_listings.core.market import snapshot as market_snapshot
+from etsy_listings.core.workspace import Workspace, layout
 from etsy_listings.core.workspace.listing_documents import (
     ListingDocuments,
     ListingMissingError,
     ListingNameTakenError,
 )
-from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.ai_runs import has_proposal, seed_proposal, seed_snapshot
 from tests.support.builders import FIXTURE_LISTING as NAME
@@ -50,7 +51,7 @@ def _keyed_by(workspace: Workspace, name: str) -> dict[str, bool]:
         "layer previews": workspace.layer_preview_file(
             name, "flat-lay-01-black", "deadbeef"
         ).is_file(),
-        "snapshot": workspace.market_snapshot_file(name).is_file(),
+        "snapshot": market_snapshot.load(workspace, name) is not None,
         "proposal": has_proposal(workspace.root, name),
     }
 
@@ -68,14 +69,19 @@ class TestMove:
         """A free name's caches belong to no listing. They must not block the
         move or survive it."""
         _seed_caches(workspace)
+        original_snapshot = market_snapshot.load(workspace, NAME)
         stale = workspace.preview_file("hike-away", "flat-lay-01", "black", "stale")
         stale.parent.mkdir(parents=True)
         stale.write_bytes(b"stale")
+        seed_snapshot(workspace.root, "hike-away", scored=0)
 
         move_listing(workspace, NAME, "hike-away")
 
         assert not stale.exists()
         assert workspace.preview_file("hike-away", "flat-lay-01", "black", "deadbeef").is_file()
+        assert market_snapshot.load(workspace, "hike-away") == original_snapshot
+        assert market_snapshot.load(workspace, NAME) is None
+        assert not workspace.cache(layout.MARKET_DIR).exists()
 
     def test_refuses_a_missing_listing(self, workspace: Workspace) -> None:
         with pytest.raises(ListingMissingError):
