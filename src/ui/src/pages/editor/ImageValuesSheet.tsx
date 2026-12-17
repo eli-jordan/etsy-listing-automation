@@ -24,6 +24,7 @@ import {
 } from "./imageLayers";
 import { EntrySample, type EntrySampleProps } from "./SampleSelect";
 import { SaveMeta } from "./saveMeta";
+import { usePageUsable } from "../../telemetry/usable";
 
 interface Props extends Omit<EntrySampleProps & EditedImage, "entry" | "onEditor"> {
   entryId: string;
@@ -78,6 +79,7 @@ function SheetBody({
   EditedImage & { editor: LayerEditor | null }) {
   const { detail, entry } = props;
   const { failure, loaded } = useImageLayers(detail, entry.id);
+  usePageUsable(loaded !== null);
   return (
     <>
       <div className="sticky top-[25px] z-1 -mx-4 flex flex-col gap-2 bg-bg px-4 pb-2">

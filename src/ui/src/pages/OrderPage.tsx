@@ -18,6 +18,7 @@ import type { Tool } from "./orders/tools";
 import { useOrderPage } from "./orders/useOrderPage";
 import { BUYER_WRAP } from "./orders/ui";
 import "./orders/orders.css";
+import { usePageUsable } from "../telemetry/usable";
 
 function OrderLeft({ page, onTool }: { page: OrderPage; onTool: (tool: Tool) => void }) {
   if (!isCustomOrder(page))
@@ -55,6 +56,7 @@ function OrderTop({ page }: { page: OrderPage }) {
  * *Phone*). */
 function OrderView({ receipt }: { receipt: number }) {
   const { page, error } = useOrderPage(receipt);
+  usePageUsable(Boolean(page));
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
   if (error)

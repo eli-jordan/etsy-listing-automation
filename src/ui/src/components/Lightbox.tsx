@@ -5,6 +5,7 @@ import { LAYERS_FAILED, useLayersShown } from "../hooks/useLayersShown";
 import { useCarousel } from "../phone/useCarousel";
 import { useIsPhone } from "../phone/usePhone";
 import { useSheetDrag } from "../phone/useSheetDrag";
+import { useWait } from "../telemetry/waits";
 import { ErrorText } from "./ui/ErrorText";
 
 /** Has a 1:1 view: at fit-to-screen the browser's downsampling hides the
@@ -240,6 +241,9 @@ function Picture({
   const checked = useCheckedPicture(targetUrl, active && DECODED_URLS.has(targetUrl));
   const { src, failed } = useLayersShown(checked);
   const imgRef = useRef<HTMLImageElement>(null);
+  const shown = DECODED_URLS.has(src) || failedUrl === src;
+  const awaited = active && item.kind !== "video" && !shown;
+  useWait("open picture", awaited ? targetUrl : null);
 
   useEffect(() => {
     const el = imgRef.current;
@@ -266,7 +270,6 @@ function Picture({
     );
   }
 
-  const shown = DECODED_URLS.has(src) || failedUrl === src;
   const placeholder = !shown && !actualSize ? item.placeholderUrl : undefined;
   return (
     <>

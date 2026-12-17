@@ -71,6 +71,7 @@ does not imply a missing implementation.
 | [Architecture audit, 2026-09-30](research/architecture-audit-20260930.html) | Current module/dependency inventory, invariant violations, reproductions and proposed repairs |
 | [Marigold experiments, 2026-10-01](research/marigold-20261001/README.md) | Native Windows model trials, rendering comparisons, performance data and prototypes |
 | [Extra revision pricing, 2026-12](research/extra-revision-pricing-2026-12.md) | What comparable Etsy sellers charge for a revision past the free ones, and the seller's choice of USD 5.50 |
+| [Performance timings review, 2026-12-17](research/performance-timings-review-20261217.md) | What the timings hold, which of them mislead, and what to measure next |
 
 Research records evidence from the investigation date. Consult the current
 feature requirements and client code for application behaviour; a measurement

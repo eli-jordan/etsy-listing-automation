@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { renderPreview } from "../api/calibrator";
+import { startWait, type Wait } from "../telemetry/waits";
 
 /** Skips a request for the first pixel of a drag that is about to travel two
  * hundred more; {@link usePreview}'s one-at-a-time rule protects the server. */
@@ -57,6 +58,7 @@ export function usePreview(
     current.current = url;
   }, [url]);
 
+  const redraw = useRef<Wait | null>(null);
   const queued = useRef<Job | null>(null);
   const busy = useRef(false);
   const generation = useRef(0);
@@ -79,10 +81,14 @@ export function usePreview(
         }
         setDisplayedTemplate(job.templateName);
         setUrl(replacingUrl(next));
+        if (latest.current === job.identity) redraw.current?.done();
         pendingListener.current?.(false);
       } catch {
         const current = sent === generation.current;
-        if (current && latest.current === job.identity) pendingListener.current?.(false);
+        if (current && latest.current === job.identity) {
+          redraw.current?.unfinished();
+          pendingListener.current?.(false);
+        }
         if (strictMode.current && current) setUrl(replacingUrl(null));
       }
     }
@@ -106,6 +112,7 @@ export function usePreview(
     return () => {
       generation.current += 1;
       queued.current = null;
+      redraw.current?.unfinished();
       notify?.(false);
     };
   }, [templateName]);
@@ -124,6 +131,9 @@ export function usePreview(
       return;
     }
     pendingListener.current?.(true);
+    redraw.current?.replaced();
+    // The first picture is part of opening the page.
+    redraw.current = current.current === null ? null : startWait("redraw preview");
     const timer = setTimeout(() => {
       queued.current = {
         templateName,

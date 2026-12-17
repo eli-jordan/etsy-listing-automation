@@ -5209,6 +5209,8 @@ export interface components {
     };
     /** ClientEvent */
     ClientEvent: {
+      /** Address */
+      address?: string | null;
       /** Attributes */
       attributes?: {
         [key: string]: number | boolean | string | null;
@@ -5219,7 +5221,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "view" | "resource" | "interaction";
+      kind: "view" | "usable" | "resource" | "interaction" | "wait";
       /** Name */
       name: string;
       /** Started At */

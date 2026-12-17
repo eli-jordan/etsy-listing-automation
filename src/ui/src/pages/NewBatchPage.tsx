@@ -19,6 +19,7 @@ import { loadFailure, useData } from "../shell/query";
 import { errorMessage } from "../errors";
 import { Alert } from "../components/ui/Alert";
 import { CELL_TEXT, ROW } from "./batches/ui";
+import { usePageUsable } from "../telemetry/usable";
 
 const STEP_TITLE = "text-lg mt-0 mx-0 mb-1";
 const STEP_NOTE = "mt-0 mx-0 mb-3";
@@ -190,6 +191,7 @@ function NewBatch() {
     queryFn: () => dataOf(client.GET("/api/listing-templates")),
   });
   const templates = read.data ?? null;
+  usePageUsable(templates !== null);
   const [picked, setChosen] = useState(params.get("template") ?? "");
   // The first template when the one picked (or named in the address) isn't there.
   const chosen =
@@ -277,6 +279,7 @@ function AddDesigns({ batchId }: { batchId: string }) {
   // An add already staging goes on where it was.
   const pending = read.data?.pending_add;
   const batch = pending ? null : (read.data ?? null);
+  usePageUsable(batch !== null);
   useEffect(() => {
     if (pending) navigate(`/batches/staging/${encodeURIComponent(pending)}`, { replace: true });
   }, [pending, navigate]);

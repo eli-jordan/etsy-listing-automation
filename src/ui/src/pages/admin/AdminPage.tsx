@@ -37,6 +37,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
 import { type SaveStatus, SaveState } from "../../components/ui/SaveState";
 import { Alert } from "../../components/ui/Alert";
+import { usePageUsable } from "../../telemetry/usable";
 
 const SHOP_FILE = {
   key: ["admin-shop"],
@@ -105,6 +106,9 @@ export function AdminPage() {
   }, [currencyOpen]);
 
   const { file: shop, save } = settings;
+  usePageUsable(
+    !isSettings(section) && shop !== null && (section !== "connected" || connections !== null),
+  );
   const changeCurrency = async (code: string) => {
     const outcome = await save({ currency: code }, { retain: false });
     if (outcome?.kind === "refused") return outcome.fieldErrors.currency ?? outcome.message;
@@ -191,6 +195,7 @@ export function AdminPage() {
           <div hidden={!isSettings(section)}>
             <SettingsPanel
               section={isSettings(section) ? section : "ai"}
+              shown={isSettings(section)}
               backupPage={backupPage}
               onBackupPage={(page) => pick("backup", page)}
             />

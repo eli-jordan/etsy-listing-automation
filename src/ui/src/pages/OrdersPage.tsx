@@ -27,6 +27,7 @@ import { orderActions, type ListActs, type Run } from "./orders/orderSwipe";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tabs } from "../components/ui/Tabs";
+import { usePageUsable } from "../telemetry/usable";
 
 const GROUPS = [
   { key: "needs_you", title: "Needs you", hint: "" },
@@ -415,6 +416,7 @@ export function OrdersPage() {
   const { list, setList } = orderList;
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "messages" ? "messages" : "orders";
+  usePageUsable(tab === "orders" && list !== null);
   const now = useNow();
   const phone = useIsPhone();
   const pick = (next: typeof tab) =>

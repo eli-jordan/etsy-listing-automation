@@ -1,3 +1,5 @@
+import { startWait } from "../telemetry/waits";
+
 export const AUTOSAVE_DEBOUNCE_MS = 800;
 
 export type Settled = { written: true } | { written: false; message: string };
@@ -105,8 +107,11 @@ export class WriteLoop<Edit> {
 
   private async write(edit: Edit): Promise<Settled> {
     this.waiting = null;
+    const wait = startWait("save");
     const settled = await this.attempt(() => this.send(edit));
-    if (!settled.written) {
+    if (settled.written) wait.done();
+    else {
+      wait.unfinished();
       this.waiting = this.waiting === null ? edit : this.merge(edit, this.waiting);
     }
     return settled;

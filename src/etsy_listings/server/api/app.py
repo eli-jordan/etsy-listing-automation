@@ -7,11 +7,13 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
+from starlette.middleware.gzip import GZipResponder, IdentityResponder
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from etsy_listings.core import connections
 from etsy_listings.core.ai.proposals import ProposalStore
@@ -69,7 +71,7 @@ from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
-from etsy_listings.server.api.request_timing import RequestTiming
+from etsy_listings.server.api.request_timing import EVENT_STREAM, RequestTiming, UnclaimedRequests
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.scene_responses import warm_rendered_webp
@@ -176,6 +178,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             close_all_dbs()
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
+    unclaimed_requests = UnclaimedRequests()
     app.state.services = Services(
         preparations=preparations,
         workspace=workspace,
@@ -194,10 +197,11 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         simulator=simulator,
         push_devices=push_devices,
         push_sender=sender,
+        unclaimed_requests=unclaimed_requests,
     )
 
     register_refusals(app)
-    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
+    app.add_middleware(_GZipResponses, minimum_size=1024, compresslevel=5)
     # ADR-0066: only the pinned extension calls from another origin (the SPA is same-origin).
     app.add_middleware(
         CORSMiddleware,
@@ -205,7 +209,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", VERSION_HEADER],
     )
-    app.add_middleware(RequestTiming)
+    app.add_middleware(RequestTiming, unclaimed=unclaimed_requests)
 
     for router in API_ROUTERS:
         app.include_router(router)
@@ -331,3 +335,48 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
                 root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix), headers=headers
             )
         return FileResponse(dist / "index.html")
+
+
+def _is_event_stream(message: Message) -> bool:
+    media_type = Headers(raw=message["headers"]).get("content-type", "").partition(";")[0]
+    return media_type.strip().lower() == EVENT_STREAM
+
+
+class _GZipResponses:
+    """Compresses eligible HTTP responses without holding ``text/event-stream`` headers.
+
+    Starlette's ``GZipMiddleware`` buffers ``http.response.start`` until the first body
+    chunk even for excluded media types, which stalls SSE streams and keeps
+    ``RequestTiming`` counting an open stream as an active request."""
+
+    def __init__(self, app: ASGIApp, *, minimum_size: int = 1024, compresslevel: int = 5) -> None:
+        self._app = app
+        self._minimum_size = minimum_size
+        self._compresslevel = compresslevel
+
+    def _responder(self, scope: Scope, send: Send) -> IdentityResponder:
+        headers = Headers(scope=scope)
+        responder = (
+            GZipResponder(self._app, self._minimum_size, compresslevel=self._compresslevel)
+            if "gzip" in headers.get("Accept-Encoding", "")
+            else IdentityResponder(self._app, self._minimum_size)
+        )
+        responder.send = send
+        return responder
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        responder: IdentityResponder | None = None
+
+        async def _send(message: Message) -> None:
+            nonlocal responder
+            if message["type"] == "http.response.start" and not _is_event_stream(message):
+                responder = self._responder(scope, send)
+            if responder is None:
+                await send(message)
+                return
+            await responder.send_with_compression(message)
+
+        await self._app(scope, receive, _send)

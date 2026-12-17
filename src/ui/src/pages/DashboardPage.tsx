@@ -8,6 +8,7 @@ import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
 import { useData } from "../shell/query";
 import type { ListingStatus } from "../types";
+import { usePageUsable } from "../telemetry/usable";
 
 /** `stat-row` and `stat-card` are the tests' hooks. Two columns on a phone, four sideways. */
 const ROW =
@@ -24,6 +25,7 @@ export function DashboardPage() {
   const status = read.error ? "failed to load listings" : "";
   const isPhone = useIsPhone();
   const orders = useOrderList();
+  usePageUsable(listings !== null);
 
   const counts = (status: ListingStatus) =>
     listings?.filter((l) => l.status === status).length ?? 0;

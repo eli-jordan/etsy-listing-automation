@@ -35,6 +35,7 @@ import type {
   TemplateSummary,
 } from "./types";
 import { EmptyState, LoadingLine } from "./components/ui/EmptyState";
+import { usePageUsable } from "./telemetry/usable";
 
 const KIND_LABELS: Record<TemplateKind, string> = {
   "colour-matrix": "Colour Matrix",
@@ -356,6 +357,7 @@ export function CalibratorPage() {
 
   const session = useTemplateSession(templateName, { onCatalogChanged: refreshTemplates });
   const { config, preparation, preparing, save, update: setConfig, reloadPreparation } = session;
+  usePageUsable(templateName === null ? catalogState === "ready" : session.load === "ready");
   const rename = useTemplateRename(templateName, session.flush, (newName) => {
     queryClient.setQueryData(templatesQuery.queryKey, (current = NO_TEMPLATES) =>
       current.map((t) => (t.name === templateName ? { ...t, name: newName } : t)),

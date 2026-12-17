@@ -1432,8 +1432,8 @@ generates its own key and keeps no real devices.
 turns it on for the server and the simulator, and nothing records in the CLI or in tests.
 `RequestTiming`, the outermost middleware, makes each request a span, and the spans and tallies
 inside it find it through a context variable. `Deployments`' worker and the scheduler open one for
-each run and job. `src/ui/src/telemetry/` times page views, resources and slow presses, and posts
-them to `/api/telemetry`. The [guide](guides/performance-timings.md) has the schema and queries.
+each run and job. `src/ui/src/telemetry/` times page views, resources, waits inside a page
+and slow presses, and posts them to `/api/telemetry`. The [guide](guides/performance-timings.md) has the schema and queries.
 `core/performance_dashboard` installs Grafana and runs it on that file for
 `etsy-listings perf-dashboard` (ADR-0077).
 

@@ -1,0 +1,471 @@
+{
+  "uid": "page-time",
+  "title": "Where a page's time goes",
+  "description": "One page: its main call split into server, network, queue and browser, and any one visit in full.",
+  "tags": [
+    "timings"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "timings"
+      ],
+      "title": "Dashboards",
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Until the page is usable, average per visit",
+      "description": "The page's main call is the last one to finish before its content showed. Before: starting the app and the calls ahead of it. Queued: the browser held it back. After: drawing the page. Visits that showed a list still in memory have no such call and are left out.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 14,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT view_id, device, started_at, usable_ms FROM page_views WHERE page = '${page:raw}' AND usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), m AS (SELECT v.*, r.route, r.started_at AS s, r.duration_ms AS d, r.queued_ms, r.wait_ms, r.server_ms, r.download_ms, ROW_NUMBER() OVER (PARTITION BY v.view_id ORDER BY r.started_at + r.duration_ms / 1000 DESC) AS last FROM v JOIN resources r ON r.view_id = v.view_id AND r.initiator = 'fetch' AND r.wait_ms IS NOT NULL AND r.server_ms IS NOT NULL AND r.started_at + r.duration_ms / 1000 <= v.started_at + v.usable_ms / 1000 + 0.02) SELECT device || ' (' || COUNT(*) || ')' AS device, AVG(MAX(0, (s - started_at) * 1000)) AS \"before the call\", AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download, AVG(MAX(0, usable_ms - (s - started_at) * 1000 - d)) AS \"after the call\" FROM m WHERE last = 1 GROUP BY m.device",
+          "queryText": "WITH v AS (SELECT view_id, device, started_at, usable_ms FROM page_views WHERE page = '${page:raw}' AND usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), m AS (SELECT v.*, r.route, r.started_at AS s, r.duration_ms AS d, r.queued_ms, r.wait_ms, r.server_ms, r.download_ms, ROW_NUMBER() OVER (PARTITION BY v.view_id ORDER BY r.started_at + r.duration_ms / 1000 DESC) AS last FROM v JOIN resources r ON r.view_id = v.view_id AND r.initiator = 'fetch' AND r.wait_ms IS NOT NULL AND r.server_ms IS NOT NULL AND r.started_at + r.duration_ms / 1000 <= v.started_at + v.usable_ms / 1000 + 0.02) SELECT device || ' (' || COUNT(*) || ')' AS device, AVG(MAX(0, (s - started_at) * 1000)) AS \"before the call\", AVG(queued_ms) AS queued, AVG(MAX(0, wait_ms - server_ms)) AS network, AVG(server_ms) AS server, AVG(download_ms) AS download, AVG(MAX(0, usable_ms - (s - started_at) * 1000 - d)) AS \"after the call\" FROM m WHERE last = 1 GROUP BY m.device",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "never",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "device",
+        "stacking": "normal"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 2,
+      "title": "Which call it was",
+      "description": "How often each call was the last one the page waited for.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 10,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT view_id, device, started_at, usable_ms FROM page_views WHERE page = '${page:raw}' AND usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), m AS (SELECT v.*, r.route, r.started_at AS s, r.duration_ms AS d, r.queued_ms, r.wait_ms, r.server_ms, r.download_ms, ROW_NUMBER() OVER (PARTITION BY v.view_id ORDER BY r.started_at + r.duration_ms / 1000 DESC) AS last FROM v JOIN resources r ON r.view_id = v.view_id AND r.initiator = 'fetch' AND r.wait_ms IS NOT NULL AND r.server_ms IS NOT NULL AND r.started_at + r.duration_ms / 1000 <= v.started_at + v.usable_ms / 1000 + 0.02) SELECT route, device, COUNT(*) AS visits, AVG(d) AS average, AVG(server_ms) AS server FROM m WHERE last = 1 GROUP BY route, device ORDER BY visits DESC",
+          "queryText": "WITH v AS (SELECT view_id, device, started_at, usable_ms FROM page_views WHERE page = '${page:raw}' AND usable_hidden = 0 AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), m AS (SELECT v.*, r.route, r.started_at AS s, r.duration_ms AS d, r.queued_ms, r.wait_ms, r.server_ms, r.download_ms, ROW_NUMBER() OVER (PARTITION BY v.view_id ORDER BY r.started_at + r.duration_ms / 1000 DESC) AS last FROM v JOIN resources r ON r.view_id = v.view_id AND r.initiator = 'fetch' AND r.wait_ms IS NOT NULL AND r.server_ms IS NOT NULL AND r.started_at + r.duration_ms / 1000 <= v.started_at + v.usable_ms / 1000 + 0.02) SELECT route, device, COUNT(*) AS visits, AVG(d) AS average, AVG(server_ms) AS server FROM m WHERE last = 1 GROUP BY route, device ORDER BY visits DESC",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "server"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "route"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 3,
+      "title": "What the server does for this page",
+      "description": "Average per call of the steps inside it, added up, for every call and picture this page asked for. Steps can overlap or hold one another, so they need not add up to the call.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH c AS (SELECT DISTINCT q.trace_id, q.route FROM requests q JOIN page_views v ON v.view_id = q.view_id WHERE v.page = '${page:raw}' AND q.route LIKE 'GET /api/%' AND q.stream = 0 AND q.version IN (${version:singlequote}) AND q.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), n AS (SELECT route, COUNT(*) AS calls FROM c GROUP BY route) SELECT c.route, w.kind || ' ' || w.name AS step, n.calls, 1.0 * COUNT(*) / n.calls AS \"times per call\", SUM(w.duration_ms) / n.calls AS \"time per call\" FROM c JOIN n USING (route) JOIN work w ON w.trace_id = c.trace_id GROUP BY c.route, step ORDER BY \"time per call\" DESC LIMIT 50",
+          "queryText": "WITH c AS (SELECT DISTINCT q.trace_id, q.route FROM requests q JOIN page_views v ON v.view_id = q.view_id WHERE v.page = '${page:raw}' AND q.route LIKE 'GET /api/%' AND q.stream = 0 AND q.version IN (${version:singlequote}) AND q.started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), n AS (SELECT route, COUNT(*) AS calls FROM c GROUP BY route) SELECT c.route, w.kind || ' ' || w.name AS step, n.calls, 1.0 * COUNT(*) / n.calls AS \"times per call\", SUM(w.duration_ms) / n.calls AS \"time per call\" FROM c JOIN n USING (route) JOIN work w ON w.trace_id = c.trace_id GROUP BY c.route, step ORDER BY \"time per call\" DESC LIMIT 50",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time per call"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "times per call"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "route"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "title": "Its slowest visits",
+      "description": "Click a view id to see everything that visit loaded, below.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, subject, usable_ms AS usable, ready_ms AS ready, CASE WHEN settled = 1 THEN 'yes' ELSE 'no' END AS finished, resources AS loads, bytes, long_tasks_ms AS \"long tasks\", device, version, view_id FROM page_views WHERE page = '${page:raw}' AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY COALESCE(usable_ms, ready_ms) DESC LIMIT 50",
+          "queryText": "SELECT started_at AS time, subject, usable_ms AS usable, ready_ms AS ready, CASE WHEN settled = 1 THEN 'yes' ELSE 'no' END AS finished, resources AS loads, bytes, long_tasks_ms AS \"long tasks\", device, version, view_id FROM page_views WHERE page = '${page:raw}' AND resumed = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY COALESCE(usable_ms, ready_ms) DESC LIMIT 50",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "long tasks"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bytes"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "view_id"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Everything this visit loaded",
+                    "url": "/d/page-time?var-page=${page:percentencode}&var-view=${__value.raw}&${__url_time_range}&${version:queryparam}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "subject"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "version"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 5,
+      "title": "One visit, browser and server together",
+      "description": "The visit chosen above: each load as the browser saw it, the server's answer, and the work inside it. Loads that began after the page was ready, and waits inside the page, have names of their own.",
+      "type": "traces",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 20
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT * FROM page_views WHERE view_id = '$view'),\nt AS (SELECT DISTINCT trace_id FROM event WHERE view_id = '$view' AND kind = 'resource')\nSELECT v.view_id AS traceID, v.id AS spanID, NULL AS parentSpanID, v.page AS operationName, 'page' AS serviceName, v.started_at * 1000 AS startTime, v.ready_ms AS duration FROM v\nUNION ALL SELECT v.view_id, e.id, v.id, CASE e.kind WHEN 'usable' THEN 'until usable' ELSE e.name END, CASE e.kind WHEN 'usable' THEN 'page' ELSE 'wait' END, e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id WHERE e.kind IN ('usable', 'wait')\nUNION ALL SELECT e.view_id, 'r' || e.id, v.id, COALESCE(q.name, e.name), CASE WHEN e.started_at > v.started_at + v.ready_ms / 1000 THEN 'browser, after ready' ELSE 'browser' END, e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id LEFT JOIN event q ON q.trace_id = e.trace_id AND q.kind = 'request' WHERE e.kind = 'resource'\nUNION ALL SELECT '$view', e.id, CASE WHEN e.kind = 'request' THEN 'r' || (SELECT id FROM event c WHERE c.trace_id = e.trace_id AND c.kind = 'resource') ELSE e.parent_id END, e.name, CASE WHEN e.kind = 'request' THEN 'server' ELSE e.kind END, e.started_at * 1000, e.duration_ms FROM event e JOIN t USING (trace_id) WHERE e.kind NOT IN ('resource', 'view', 'usable', 'wait')\nORDER BY startTime",
+          "queryText": "WITH v AS (SELECT * FROM page_views WHERE view_id = '$view'),\nt AS (SELECT DISTINCT trace_id FROM event WHERE view_id = '$view' AND kind = 'resource')\nSELECT v.view_id AS traceID, v.id AS spanID, NULL AS parentSpanID, v.page AS operationName, 'page' AS serviceName, v.started_at * 1000 AS startTime, v.ready_ms AS duration FROM v\nUNION ALL SELECT v.view_id, e.id, v.id, CASE e.kind WHEN 'usable' THEN 'until usable' ELSE e.name END, CASE e.kind WHEN 'usable' THEN 'page' ELSE 'wait' END, e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id WHERE e.kind IN ('usable', 'wait')\nUNION ALL SELECT e.view_id, 'r' || e.id, v.id, COALESCE(q.name, e.name), CASE WHEN e.started_at > v.started_at + v.ready_ms / 1000 THEN 'browser, after ready' ELSE 'browser' END, e.started_at * 1000, e.duration_ms FROM event e JOIN v ON e.view_id = v.view_id LEFT JOIN event q ON q.trace_id = e.trace_id AND q.kind = 'request' WHERE e.kind = 'resource'\nUNION ALL SELECT '$view', e.id, CASE WHEN e.kind = 'request' THEN 'r' || (SELECT id FROM event c WHERE c.trace_id = e.trace_id AND c.kind = 'resource') ELSE e.parent_id END, e.name, CASE WHEN e.kind = 'request' THEN 'server' ELSE e.kind END, e.started_at * 1000, e.duration_ms FROM event e JOIN t USING (trace_id) WHERE e.kind NOT IN ('resource', 'view', 'usable', 'wait')\nORDER BY startTime",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "transformations": []
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "page",
+        "label": "Page",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT page FROM page_views WHERE started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 GROUP BY page ORDER BY COUNT(*) DESC",
+        "refresh": 2
+      },
+      {
+        "name": "version",
+        "label": "Version",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "view",
+        "label": "Visit",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT view_id AS __value, device || ' ' || ROUND(COALESCE(usable_ms, ready_ms) / 1000, 1) || ' s' AS __text FROM page_views WHERE page = '${page:raw}' AND resumed = 0 AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY COALESCE(usable_ms, ready_ms) DESC LIMIT 100",
+        "refresh": 2
+      }
+    ]
+  }
+}

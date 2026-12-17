@@ -1,0 +1,705 @@
+{
+  "uid": "pages",
+  "title": "How pages feel",
+  "description": "Start here: which pages are slow to use, on the phone and on the desktop.",
+  "tags": [
+    "timings"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "timings"
+      ],
+      "title": "Dashboards",
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "icon": "external link",
+      "targetBlank": false,
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Phone: page usable",
+      "description": "From opening a page until what it is for is on screen: its list, its editor, its order. The number after a page is how many visits the bars rest on. Below 20 visits the 95th percentile is the slowest one.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 9,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'phone' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page || ' (' || (SELECT COUNT(*) FROM u WHERE u.page = c.page) || ')' AS page, us.median, us.p95 AS \"95th percentile\" FROM c JOIN us USING (page) ORDER BY us.median DESC LIMIT 12",
+          "queryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'phone' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page || ' (' || (SELECT COUNT(*) FROM u WHERE u.page = c.page) || ')' AS page, us.median, us.p95 AS \"95th percentile\" FROM c JOIN us USING (page) ORDER BY us.median DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 2,
+      "title": "Phone: every page",
+      "description": "Not usable: visits that were left, hidden or failed before the page's content was on screen. Not ready: the same, or still loading after half a minute. The medians leave those visits out, so read them together. Click a page to see where its time goes.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 15,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'phone' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page, c.visits, us.median AS \"usable\", us.p95 AS \"usable p95\", c.never AS \"not usable\", rs.median AS \"ready\", rs.p95 AS \"ready p95\", c.unready AS \"not ready\" FROM c LEFT JOIN us USING (page) LEFT JOIN rs USING (page) ORDER BY us.median DESC NULLS LAST",
+          "queryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'phone' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page, c.visits, us.median AS \"usable\", us.p95 AS \"usable p95\", c.never AS \"not usable\", rs.median AS \"ready\", rs.p95 AS \"ready p95\", c.unready AS \"not ready\" FROM c LEFT JOIN us USING (page) LEFT JOIN rs USING (page) ORDER BY us.median DESC NULLS LAST",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usable p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not ready"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Where its time goes",
+                    "url": "/d/page-time?var-page=${__value.raw}&${__url_time_range}&${version:queryparam}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 3,
+      "title": "Desktop: page usable",
+      "description": "From opening a page until what it is for is on screen: its list, its editor, its order. The number after a page is how many visits the bars rest on. Below 20 visits the 95th percentile is the slowest one.",
+      "type": "barchart",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 9,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'desktop' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page || ' (' || (SELECT COUNT(*) FROM u WHERE u.page = c.page) || ')' AS page, us.median, us.p95 AS \"95th percentile\" FROM c JOIN us USING (page) ORDER BY us.median DESC LIMIT 12",
+          "queryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'desktop' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page || ' (' || (SELECT COUNT(*) FROM u WHERE u.page = c.page) || ')' AS page, us.median, us.p95 AS \"95th percentile\" FROM c JOIN us USING (page) ORDER BY us.median DESC LIMIT 12",
+          "timeColumns": []
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xField": "page"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {},
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "transformations": []
+    },
+    {
+      "id": 4,
+      "title": "Desktop: every page",
+      "description": "Not usable: visits that were left, hidden or failed before the page's content was on screen. Not ready: the same, or still loading after half a minute. The medians leave those visits out, so read them together. Click a page to see where its time goes.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 12,
+        "w": 15,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'desktop' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page, c.visits, us.median AS \"usable\", us.p95 AS \"usable p95\", c.never AS \"not usable\", rs.median AS \"ready\", rs.p95 AS \"ready p95\", c.unready AS \"not ready\" FROM c LEFT JOIN us USING (page) LEFT JOIN rs USING (page) ORDER BY us.median DESC NULLS LAST",
+          "queryText": "WITH v AS (SELECT page, CASE WHEN usable_hidden = 0 THEN usable_ms END AS usable, CASE WHEN settled = 1 AND hidden = 0 THEN ready_ms END AS ready FROM page_views WHERE device = 'desktop' AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), u AS (SELECT page, usable, ROW_NUMBER() OVER (PARTITION BY page ORDER BY usable) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE usable IS NOT NULL), r AS (SELECT page, ready, ROW_NUMBER() OVER (PARTITION BY page ORDER BY ready) AS i, COUNT(*) OVER (PARTITION BY page) AS n FROM v WHERE ready IS NOT NULL), us AS (SELECT page, AVG(usable) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(usable) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM u GROUP BY page), rs AS (SELECT page, AVG(ready) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM r GROUP BY page), c AS (SELECT page, COUNT(*) AS visits, 100.0 * COUNT(*) FILTER (WHERE usable IS NULL) / COUNT(*) AS never, 100.0 * COUNT(*) FILTER (WHERE ready IS NULL) / COUNT(*) AS unready FROM v GROUP BY page) SELECT c.page, c.visits, us.median AS \"usable\", us.p95 AS \"usable p95\", c.never AS \"not usable\", rs.median AS \"ready\", rs.p95 AS \"ready p95\", c.unready AS \"not ready\" FROM c LEFT JOIN us USING (page) LEFT JOIN rs USING (page) ORDER BY us.median DESC NULLS LAST",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "usable p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ready p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not usable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not ready"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Where its time goes",
+                    "url": "/d/page-time?var-page=${__value.raw}&${__url_time_range}&${version:queryparam}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 5,
+      "title": "Waits inside a page",
+      "description": "Pressing a tab until its pictures are loaded, opening a picture until it shows, an edit until its preview is redrawn, and how long a save takes. Unfinished: the person moved on first, or it failed.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 13,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT wait, page, device, finished, duration_ms FROM waits WHERE hidden = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), g AS (SELECT wait, page, device, duration_ms, ROW_NUMBER() OVER (PARTITION BY wait, page, device ORDER BY duration_ms) AS i, COUNT(*) OVER (PARTITION BY wait, page, device) AS n FROM v WHERE finished = 1), s AS (SELECT wait, page, device, AVG(duration_ms) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(duration_ms) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM g GROUP BY wait, page, device) SELECT v.wait, v.page, v.device, COUNT(*) AS times, s.median, s.p95, 100.0 * COUNT(*) FILTER (WHERE v.finished = 0) / COUNT(*) AS \"not done\" FROM v LEFT JOIN s USING (wait, page, device) GROUP BY v.wait, v.page, v.device ORDER BY s.median DESC NULLS LAST",
+          "queryText": "WITH v AS (SELECT wait, page, device, finished, duration_ms FROM waits WHERE hidden = 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), g AS (SELECT wait, page, device, duration_ms, ROW_NUMBER() OVER (PARTITION BY wait, page, device ORDER BY duration_ms) AS i, COUNT(*) OVER (PARTITION BY wait, page, device) AS n FROM v WHERE finished = 1), s AS (SELECT wait, page, device, AVG(duration_ms) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(duration_ms) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM g GROUP BY wait, page, device) SELECT v.wait, v.page, v.device, COUNT(*) AS times, s.median, s.p95, 100.0 * COUNT(*) FILTER (WHERE v.finished = 0) / COUNT(*) AS \"not done\" FROM v LEFT JOIN s USING (wait, page, device) GROUP BY v.wait, v.page, v.device ORDER BY s.median DESC NULLS LAST",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not done"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "wait"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 6,
+      "title": "Coming back to the app",
+      "description": "From the app coming to the front on a page already open until its newer data has loaded. Returns that loaded nothing are left out.",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 24,
+        "w": 11,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "WITH v AS (SELECT page, device, ready_ms, settled = 1 AND hidden = 0 AS done FROM page_views WHERE resumed = 1 AND resources > 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), g AS (SELECT page, device, ready_ms, ROW_NUMBER() OVER (PARTITION BY page, device ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device) AS n FROM v WHERE done), s AS (SELECT page, device, AVG(ready_ms) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready_ms) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM g GROUP BY page, device) SELECT v.page, v.device, COUNT(*) AS returns, s.median, s.p95, 100.0 * COUNT(*) FILTER (WHERE NOT v.done) / COUNT(*) AS \"not done\" FROM v LEFT JOIN s USING (page, device) GROUP BY v.page, v.device ORDER BY s.median DESC NULLS LAST",
+          "queryText": "WITH v AS (SELECT page, device, ready_ms, settled = 1 AND hidden = 0 AS done FROM page_views WHERE resumed = 1 AND resources > 0 AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0), g AS (SELECT page, device, ready_ms, ROW_NUMBER() OVER (PARTITION BY page, device ORDER BY ready_ms) AS i, COUNT(*) OVER (PARTITION BY page, device) AS n FROM v WHERE done), s AS (SELECT page, device, AVG(ready_ms) FILTER (WHERE i IN ((n + 1) / 2, (n + 2) / 2)) AS median, MAX(ready_ms) FILTER (WHERE i = (95 * n + 99) / 100) AS p95 FROM g GROUP BY page, device) SELECT v.page, v.device, COUNT(*) AS returns, s.median, s.p95, 100.0 * COUNT(*) FILTER (WHERE NOT v.done) / COUNT(*) AS \"not done\" FROM v LEFT JOIN s USING (page, device) GROUP BY v.page, v.device ORDER BY s.median DESC NULLS LAST",
+          "timeColumns": []
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "minWidth": 66,
+            "wrapHeaderText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "median"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "not done"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": []
+    },
+    {
+      "id": 7,
+      "title": "Every page opened",
+      "description": "One point per page opened, at the time it took to be usable.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "telemetry"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "telemetry"
+          },
+          "queryType": "table",
+          "rawQueryText": "SELECT started_at AS time, page || ' ' || device AS page, usable_ms FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "queryText": "SELECT started_at AS time, page || ' ' || device AS page, usable_ms FROM page_views WHERE usable_hidden = 0 AND resumed = 0 AND page <> '/listings/:name/deploy' AND version IN (SELECT version FROM page_views WHERE usable_ms IS NOT NULL) AND version IN (${version:singlequote}) AND started_at BETWEEN $__from / 1000.0 AND $__to / 1000.0 ORDER BY time",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "points",
+            "pointSize": 8
+          },
+          "unit": "ms",
+          "displayName": "${__field.labels.page}"
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "page"
+            ],
+            "keepFields": false,
+            "naming": {
+              "asLabels": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "version",
+        "label": "Version",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "telemetry"
+        },
+        "query": "SELECT version FROM launch GROUP BY version ORDER BY MAX(started_at) DESC",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  }
+}

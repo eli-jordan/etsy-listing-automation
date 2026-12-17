@@ -26,6 +26,7 @@ from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import PushSender
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.server.api.request_timing import UnclaimedRequests
 
 if TYPE_CHECKING:
     from etsy_listings.server.api.simulator import SimulatorMode
@@ -53,6 +54,7 @@ class Services:
     """Set only on a server ``etsy-listings simulator`` started."""
     push_devices: DeviceStore
     push_sender: PushSender
+    unclaimed_requests: UnclaimedRequests
 
 
 def services(request: Request) -> Services:

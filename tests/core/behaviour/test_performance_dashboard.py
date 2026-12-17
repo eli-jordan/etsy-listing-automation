@@ -26,7 +26,7 @@ from etsy_listings.core.performance_dashboard.server import DASHBOARD_UID, DASHB
 from tests.support.cli_host import ScriptedCliHost, finished
 from tests.support.telemetry import recorded
 
-DASHBOARD = json.loads((DASHBOARDS / "performance.json").read_text(encoding="utf-8"))
+ALL = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(DASHBOARDS.glob("*.json"))]
 
 
 @pytest.fixture
@@ -64,12 +64,15 @@ def test_runs_grafana_on_the_timings_read_only_and_reports_its_address(
     with pytest.raises(KeyboardInterrupt):
         server.run(on_ready)
 
-    assert addresses == [f"http://127.0.0.1:{server.port}/d/{DASHBOARD_UID}?kiosk"]
+    assert addresses == [f"http://127.0.0.1:{server.port}/d/{DASHBOARD_UID}"]
     argv = host.last_managed.argv
     assert argv[0] == str(release.binary)
     settings = configparser.ConfigParser(interpolation=None)
     settings.read(argv[argv.index("--config") + 1], encoding="utf-8")
     assert settings["server"]["http_addr"] == "127.0.0.1"
+    assert settings["users"]["default_theme"] == "dark"
+    assert settings["auth.anonymous"]["org_role"] == "Editor", "Explore needs it"
+    assert Path(settings["dashboards"]["default_home_dashboard_path"]).is_file()
     provisioning = Path(settings["paths"]["provisioning"])
     [source] = json.loads((provisioning / "datasources" / "telemetry.yaml").read_text("utf-8"))[
         "datasources"
@@ -77,7 +80,7 @@ def test_runs_grafana_on_the_timings_read_only_and_reports_its_address(
     assert source["jsonData"] == {
         "path": database.as_posix(),
         "pathPrefix": "file:",
-        "pathOptions": "mode=ro",
+        "pathOptions": "mode=ro&_pragma=busy_timeout(5000)",
     }
 
 
@@ -114,6 +117,7 @@ def _filled_in(sql: str) -> str:
         "$__from": "0",
         "$__to": "9999999999999",
         "$view": "a.b",
+        "${page:raw}": "/listings",
     }.items():
         sql = sql.replace(name, value)
     assert "$" not in sql
@@ -122,13 +126,15 @@ def _filled_in(sql: str) -> str:
 
 def _queries() -> list[Any]:
     charts = [
-        pytest.param(target["queryText"], id=panel["title"])
-        for panel in DASHBOARD["panels"]
+        pytest.param(target["queryText"], id=f"{dashboard['uid']}: {panel['title']}")
+        for dashboard in ALL
+        for panel in dashboard["panels"]
         for target in panel["targets"]
     ]
     filters = [
-        pytest.param(variable["query"], id=variable["label"])
-        for variable in DASHBOARD["templating"]["list"]
+        pytest.param(variable["query"], id=f"{dashboard['uid']}: {variable['label']}")
+        for dashboard in ALL
+        for variable in dashboard["templating"]["list"]
     ]
     return charts + filters
 
@@ -139,10 +145,11 @@ def test_every_query_runs_on_a_timings_file(database: Path, sql: str) -> None:
         db.execute(_filled_in(sql)).fetchall()
 
 
-def test_the_dashboard_is_the_one_the_server_opens() -> None:
-    assert DASHBOARD["uid"] == DASHBOARD_UID
+def test_the_dashboards_hold_the_one_the_server_opens() -> None:
+    assert DASHBOARD_UID in [dashboard["uid"] for dashboard in ALL]
     assert all(
         target["rawQueryText"] == target["queryText"]
-        for panel in DASHBOARD["panels"]
+        for dashboard in ALL
+        for panel in dashboard["panels"]
         for target in panel["targets"]
     )
