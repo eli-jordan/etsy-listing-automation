@@ -1,4 +1,4 @@
-"""The devices that turned notifications on, kept in ``state.db`` (ADR-0076).
+"""The devices that turned notifications on, kept in ``state.db`` (ADR-0078).
 
 A subscription's endpoint is a secret capability URL: log its host and the device's id, never
 the endpoint itself."""
@@ -46,7 +46,7 @@ class Device(BaseModel):
 
 
 class DeviceStore:
-    """Persists subscribed push devices in ``state.db`` under ``BEGIN IMMEDIATE`` (ADR-0076)."""
+    """Persists subscribed push devices in ``state.db`` under ``BEGIN IMMEDIATE`` (ADR-0078)."""
 
     def __init__(self, workspace: Workspace) -> None:
         self._db = state_db(workspace)

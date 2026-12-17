@@ -1,5 +1,5 @@
 """Automatic idempotent startup import from legacy ``.state/`` JSON/JSONL files into
-``.state/state.db`` (ADR-0076, plan PR 8)."""
+``.state/state.db`` (ADR-0078, plan PR 8)."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 """Startup wiring for ``ensure_state_imported`` in the server lifespan and CLI commands
-that read or snapshot ``state.db`` (ADR-0076, plan PR 8)."""
+that read or snapshot ``state.db`` (ADR-0078, plan PR 8)."""
 
 from __future__ import annotations
 

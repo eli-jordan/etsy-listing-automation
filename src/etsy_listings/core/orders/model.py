@@ -1,4 +1,4 @@
-"""An order and its events (technical design, *Orders › Model*; ADR-0063, ADR-0070, ADR-0076).
+"""An order and its events (technical design, *Orders › Model*; ADR-0063, ADR-0070, ADR-0078).
 
 ``Order`` is the snapshot in ``state.db``'s ``orders``, one per paid receipt: what every order has
 at the top level, the follow-up's state in ``follow_up`` and, for a custom order, the design

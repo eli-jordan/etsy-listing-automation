@@ -1,4 +1,4 @@
-"""Orders in ``.state/state.db`` (ADR-0063, ADR-0070, ADR-0076): each paid receipt's validated
+"""Orders in ``.state/state.db`` (ADR-0063, ADR-0070, ADR-0078): each paid receipt's validated
 pydantic snapshot in ``orders`` and its append-only event log in ``order_events`` with 1-based
 monotonic ``seq`` assigned inside ``BEGIN IMMEDIATE``. Binary attachment folders stay on disk
 under ``.state/orders/<receipt>/{photo,versions,proofs,print,runs}/``.
@@ -155,7 +155,7 @@ def _save_custom_in_tx(
 
 class OrderStore:
     """Persists orders and their append-only events in ``state.db`` while keeping binary
-    attachment folders under ``.state/orders/<receipt>/`` (ADR-0076, P5)."""
+    attachment folders under ``.state/orders/<receipt>/`` (ADR-0078, P5)."""
 
     def __init__(self, workspace: Workspace) -> None:
         self._workspace = workspace
@@ -179,7 +179,7 @@ class OrderStore:
 
     def all_custom(self) -> list[CustomPart]:
         """Every custom order's custom part: queries ``WHERE has_custom = 1`` without scanning
-        regular orders (ADR-0076)."""
+        regular orders (ADR-0078)."""
         with self._db.read() as conn:
             rows = conn.execute(
                 "SELECT receipt, payload_json FROM orders WHERE has_custom = 1 ORDER BY receipt"
@@ -327,12 +327,12 @@ class OrderStore:
 
     def append(self, receipt: int, event: Event, *more: Event) -> None:
         """One transaction for every event given, assigning 1-based ``seq`` inside
-        ``BEGIN IMMEDIATE`` (ADR-0076)."""
+        ``BEGIN IMMEDIATE`` (ADR-0078)."""
         with self.lock(receipt), self._db.write() as conn:
             _append_events(conn, receipt, (event, *more))
 
     def events_after(self, receipt: int, after_seq: int = 0) -> list[tuple[int, Event]]:
-        """Events with ``seq > after_seq`` in ascending ``seq`` order for SSE replay (ADR-0076)."""
+        """Events with ``seq > after_seq`` in ascending ``seq`` order for SSE replay (ADR-0078)."""
         with self._db.read() as conn:
             return _read_events_after(conn, receipt, after_seq)
 

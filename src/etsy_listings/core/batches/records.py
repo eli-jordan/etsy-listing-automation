@@ -320,7 +320,7 @@ def _rename_rows_in_db(conn: sqlite3.Connection, old: str, new: str) -> None:
 
 class BatchStore(_Store[Batch]):
     """Persists confirmed batches and their rows in ``state.db`` while keeping frozen templates
-    and failed uploads under ``.state/batches/<id>/`` (ADR-0076, P5)."""
+    and failed uploads under ``.state/batches/<id>/`` (ADR-0078, P5)."""
 
     def __init__(self, workspace: Workspace) -> None:
         self._db = state_db(workspace)

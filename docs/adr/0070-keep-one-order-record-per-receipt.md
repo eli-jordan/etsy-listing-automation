@@ -3,7 +3,7 @@
 Status: accepted. First recorded 2026-12-08. Amends ADR-0063 and ADR-0069. Amended
 2026-12-08: orders and conversations move under `.state/` in the same migration (see
 *Where the records live*). Amended 2026-12-17 by
-[ADR-0076](0076-store-workspace-state-and-caches-in-sqlite.md): structured order and
+[ADR-0078](0078-store-workspace-state-and-caches-in-sqlite.md): structured order and
 conversation records move into `.state/state.db`, keeping binary attachments on disk under
 `.state/orders/<receipt>/`.
 

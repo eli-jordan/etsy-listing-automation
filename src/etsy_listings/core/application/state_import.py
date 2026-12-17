@@ -1,5 +1,5 @@
 """Automatic idempotent startup import of legacy ``.state/`` JSON/JSONL records into
-``.state/state.db`` (ADR-0076, P6).
+``.state/state.db`` (ADR-0078, P6).
 
 A file is archived only once every complete record in it is in ``state.db``. One that is not (it
 won't parse, or ``state.db`` already holds newer rows) stays where it was, and every start logs it.
@@ -125,7 +125,7 @@ def ensure_state_imported(
     clock: Callable[[], datetime] = utc_now,
 ) -> StateImportResult:
     """Import legacy ``.state/`` JSON/JSONL records into ``state.db`` once, transactionally, then
-    archive the imported files under ``.state/legacy-backup/<UTC-timestamp>/`` (ADR-0076). Safe
+    archive the imported files under ``.state/legacy-backup/<UTC-timestamp>/`` (ADR-0078). Safe
     to call from several processes at once: one imports and the others wait for it."""
     deadline = time.monotonic() + BUSY_WAIT_SECONDS
     while True:

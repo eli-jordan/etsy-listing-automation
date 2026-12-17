@@ -15,7 +15,7 @@ src/etsy_listings/
       locks.py the process-wide keyed locks (listing, mockup-template, listing-template);
       listing_documents.py is the only way to read/edit/write listing.yaml, and takes each listing's lock;
       template_state.py is the only way to read template.yaml (absent, unreadable, needs repair, loaded);
-      sqlite.py (ADR-0076) the shared WAL SQLite layer for .cache/cache.db and .state/state.db (with .state/state.snapshot.db promotion and handle teardown); state_kv.py typed kv_state persistence
+      sqlite.py (ADR-0078) the shared WAL SQLite layer for .cache/cache.db and .state/state.db (with .state/state.snapshot.db promotion and handle teardown); state_kv.py typed kv_state persistence
     config/ pydantic models, Money, slugs, listing_validation.py (every local refusal),
       artwork.py (ADR-0053: which file each garment colour prints; every reader asks it)
     engine/ Stage protocol, Change vocabulary, lockfile, plan/apply/run, lifecycle, stages/
@@ -28,6 +28,8 @@ src/etsy_listings/
       images; files.py (LayerFiles) is the only way to read, save or search layer files, components.py owns the
       graphic components, renderer.py is the Node worker
     market/ market-informed SEO research
+    telemetry/ timings of requests, runs and slow work, in `.cache/telemetry/telemetry.db`; read docs/guides/performance-timings.md before looking for what is slow
+    performance_dashboard/ the Grafana that charts those timings; its charts are dashboards/performance.json
     listing_templates/ template conversion, validation and frozen content capture
     batches/ staging, naming, archive inspection and ordinary listing creation
     application/ operations shared by server and CLI, one module per workflow, no re-exports: listing reads, edits,
@@ -50,7 +52,7 @@ scripts/ agent_lint.py (lint hook) + agent_lint_gate.py and agent_lint_rules.txt
 
 Each package's `__all__` lists its exports, and its `__init__.py` docstring states its purpose and anything it withholds that the Import Linter contracts in `pyproject.toml` do not already enforce. Read both, and those contracts, before reaching into a submodule.
 
-The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.state/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Derived metadata and the listing index live in `.cache/cache.db` (disposable, excluded from restic); operational records live in `.state/state.db` (snapshotted via `sqlite3.backup()` to `.state/state.snapshot.db` before backup, promoted on restore/open, `ADR-0076`). Never write user data into this repo or assume cwd is the workspace.
+The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.state/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Derived metadata and the listing index live in `.cache/cache.db` (disposable, excluded from restic); operational records live in `.state/state.db` (snapshotted via `sqlite3.backup()` to `.state/state.snapshot.db` before backup, promoted on restore/open, `ADR-0078`). Never write user data into this repo or assume cwd is the workspace.
 
 <important if="you need to run commands to build, test, lint, or generate code">
 
@@ -94,6 +96,7 @@ apply <listing>|--all make those changes (--publish, which plan also takes: publ
 unlock <listing> clear a Printify product stuck publishing
 ui [--host --port] serve the web UI over HTTP in the foreground; no native window
 simulator [--workspace --reset --port --host --static] serve a buyer simulator: fake Etsy and Printify on a copy of the workspace, for testing custom and stock orders and their follow-ups by hand; Vite hot reload in a checkout unless --static
+perf-dashboard [--port --no-browser] show the recorded timings as charts in Grafana, downloaded on the first run
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
 ```

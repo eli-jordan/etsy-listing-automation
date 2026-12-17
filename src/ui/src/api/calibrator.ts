@@ -1,3 +1,4 @@
+import { viewHeader } from "../telemetry/session";
 import { fileUrl, SHOP } from "./files";
 import type { MaskEdit } from "./preparation";
 import { ApiError, client, dataOf, formBody, withTuples } from "./client";
@@ -136,7 +137,7 @@ export async function renderPreview(
     `/api/templates/${encodeURIComponent(name)}/preview?scale=${scale}`,
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...viewHeader() },
       body: JSON.stringify({ ...body, design }),
     },
   );

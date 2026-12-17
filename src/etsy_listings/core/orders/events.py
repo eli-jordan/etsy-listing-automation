@@ -1,4 +1,4 @@
-"""What each of an order's events says: one typed variant per kind (ADR-0063, ADR-0076).
+"""What each of an order's events says: one typed variant per kind (ADR-0063, ADR-0078).
 
 ``Event.body`` reads a stored event's payload as one of these, and writers build one for
 ``new_event``. The log is append-only, so every variant reads what earlier versions wrote:

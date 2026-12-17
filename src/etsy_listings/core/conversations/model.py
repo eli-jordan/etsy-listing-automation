@@ -1,5 +1,5 @@
 """What each row of ``state.db``'s ``conversations`` says: one typed entry a row, each carrying
-the schema it was written in (ADR-0069, ADR-0076)."""
+the schema it was written in (ADR-0069, ADR-0078)."""
 
 from __future__ import annotations
 

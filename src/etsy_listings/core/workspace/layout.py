@@ -67,7 +67,7 @@ keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
 # Per order, inside STATE_DIR/ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
-"""Legacy, like :data:`ORDER_EVENTS_FILE`: orders live in :data:`STATE_DB_FILE` (ADR-0076). Only
+"""Legacy, like :data:`ORDER_EVENTS_FILE`: orders live in :data:`STATE_DB_FILE` (ADR-0078). Only
 ``state_import`` reads either, and retention deletes a cleared order's."""
 ORDER_EVENTS_FILE = "events.jsonl"
 """Legacy: the order's history, one JSON event per line."""
@@ -102,15 +102,15 @@ STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""
 STATE_DB_FILE = "state.db"
-"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0076)."""
+"""Durable operational state SQLite database inside :data:`STATE_DIR` (ADR-0078)."""
 STATE_SNAPSHOT_FILE = "state.snapshot.db"
 """Consistent single-file snapshot of :data:`STATE_DB_FILE` written before restic runs
-(ADR-0076)."""
+(ADR-0078)."""
 LEGACY_BACKUP_DIR = "legacy-backup"
 """Inside :data:`STATE_DIR`: untouched copies of legacy JSON/JSONL records archived after import
-into :data:`STATE_DB_FILE` (ADR-0076)."""
+into :data:`STATE_DB_FILE` (ADR-0078)."""
 # This file and the five below are legacy: the records live in STATE_DB_FILE's ``kv_state`` and only
-# ``state_import`` reads the files (ADR-0076).
+# ``state_import`` reads the files (ADR-0078).
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
 RECEIPTS_FILE = "receipts-sync.json"
@@ -133,23 +133,23 @@ ORDERS_DIR = "orders"
 days, so ``.state`` is backed up. At the workspace's top level before 2026-12-08."""
 CONVERSATIONS_DIR = "conversations"
 """Inside :data:`STATE_DIR` (ADR-0069): legacy, one ``<receipt_id>.jsonl`` of the buyer's words per
-Etsy receipt. Conversations live in :data:`STATE_DB_FILE` (ADR-0076): only ``state_import`` reads
+Etsy receipt. Conversations live in :data:`STATE_DB_FILE` (ADR-0078): only ``state_import`` reads
 these files, and retention deletes a cleared order's."""
 BATCHES_DIR = "batches"
 """Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. The record is in
-:data:`STATE_DB_FILE`; ``<id>.json`` is legacy, read only by ``state_import`` (ADR-0076).
+:data:`STATE_DB_FILE`; ``<id>.json`` is legacy, read only by ``state_import`` (ADR-0078).
 ``<id>/`` keeps the frozen listing template for Retry, plus the upload of any row whose creation
 failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
 PROPOSALS_DIR = "proposals"
 """Inside :data:`STATE_DIR` (ADR-0071): legacy, read only by ``state_import``: proposals live
-in :data:`STATE_DB_FILE` (ADR-0076). The latest AI SEO proposal per listing,
+in :data:`STATE_DB_FILE` (ADR-0078). The latest AI SEO proposal per listing,
 ``<listing>.json``, with the seller's accept or dismiss choice per section until it is
 applied (ADR-0049). The exact name, like the market snapshot, so two listings that differ
 only in case -- possible on a case-sensitive filesystem -- never share a record. Moves and
 goes with the listing. In ``.cache/`` before 2026-12-08."""
 PUSH_DIR = "push"
 """Inside :data:`STATE_DIR` (ADR-0072): legacy, read only by ``state_import``: the server's VAPID
-key, the devices that receive push notifications, and what was last pushed (ADR-0076)."""
+key, the devices that receive push notifications, and what was last pushed (ADR-0078)."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a retired one-off migration rewrote, one folder
 per run (ADR-0073); retention still clears a buyer's files from them."""
@@ -221,6 +221,10 @@ listing (``{name}.json``), which moves and goes with the listing as
 MARKET_SEARCH_DIR = "search"
 MARKET_STATS_DIR = "stats"
 MARKET_SNAPSHOTS_DIR = "snapshots"
+TELEMETRY_DIR = "telemetry"
+TELEMETRY_FILE = "telemetry.db"
+"""Inside :data:`TELEMETRY_DIR`, in the cache (ADR-0076): how long the app's work took, kept 30
+days. Left out of backups: it changes constantly and nothing depends on it."""
 STAGING_DIR = "staging"
 """Batch creation's staging sessions, one directory per session:
 :data:`STAGING_SESSION_FILE`, the frozen listing template's own files in
@@ -241,7 +245,7 @@ AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""
 CACHE_DB_FILE = "cache.db"
-"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0076)."""
+"""Derived metadata and index SQLite database inside :data:`CACHE_DIR` (ADR-0078)."""
 FX_CACHE_FILE = "fx.json"
 
 ROOT_ENV_VAR = "ETSY_LISTINGS_ROOT"

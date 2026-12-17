@@ -1,5 +1,5 @@
 """The minute check that decides what to push (technical design, *The notifier*; ADR-0072): what
-needs the seller now, compared with what it last pushed about in ``state.db`` (ADR-0076).
+needs the seller now, compared with what it last pushed about in ``state.db`` (ADR-0078).
 
 There is no event bus for orders, so comparing is also how it catches what the clock changes on
 its own, what changed on the desktop and what changed while the server was down (spec,

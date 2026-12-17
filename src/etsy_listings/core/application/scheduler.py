@@ -12,6 +12,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from pydantic import BaseModel
 
+from etsy_listings.core import telemetry
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.clock import utc_now
 from etsy_listings.core.workspace.sqlite import KV_SCHEDULE
@@ -111,7 +112,8 @@ class Scheduler:
             return False
         with ticket:
             try:
-                job.run()
+                with telemetry.span("job", job.name):
+                    job.run()
             except Exception:
                 logger.exception("timed job %r failed", job.name)
                 return False

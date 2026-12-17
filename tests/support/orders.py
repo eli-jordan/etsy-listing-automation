@@ -68,7 +68,7 @@ REGULAR_ORDER = 4270999001
 def seed_regular_order(workspace: Workspace, *, at: datetime) -> tuple[str, list[tuple[int, str]]]:
     """A regular order shipped, delivered and cancelled long before ``at``: every sweep over
     custom orders would act on it if it read it as one. Its snapshot and events in ``state.db``
-    as written (ADR-0070, ADR-0076)."""
+    as written (ADR-0070, ADR-0078)."""
     long_ago = at - timedelta(days=365)
     FollowUps(workspace).save(
         FollowUp(

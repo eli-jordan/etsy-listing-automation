@@ -1,5 +1,5 @@
 """The ``retention`` job (customizable designs technical design, *Retention and backups*;
-design.md, *Data retention*; ADR-0063; ADR-0076). 90 days after delivery, which covers the
+design.md, *Data retention*; ADR-0063; ADR-0078). 90 days after delivery, which covers the
 return and case window, a custom order loses the buyer's photo, its versions and its proofs, and
 the one-off product Printify made for its order, and the receipt's conversation keeps no words
 (ADR-0069). ``order.json``, ``events.jsonl`` and the approved print file stay for reprints; older

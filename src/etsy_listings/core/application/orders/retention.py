@@ -1,5 +1,5 @@
 """The ``retention`` job: 90 days after delivery, a custom order's buyer data goes (customizable
-designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063; ADR-0076).
+designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063; ADR-0078).
 
 The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
 files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
@@ -7,7 +7,7 @@ Printify made when the app created the order (spike 3). The receipt's conversati
 wrote when and how each reply read, with every word emptied (ADR-0069). The order's
 row, its events, each run's record, budget and ledger, and ``print/`` stay, so the approved
 print file is there for a reprint. Older backup snapshots age out on restic's normal retention
-schedule without history rewrites (ADR-0076).
+schedule without history rewrites (ADR-0078).
 
 A cancelled order never delivers, so its clock starts at cancellation; design.md keeps no buyer
 data for good. Its Printify product goes only once fulfilment has cancelled the Printify order.
