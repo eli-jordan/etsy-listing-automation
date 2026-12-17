@@ -1,4 +1,4 @@
-"""Shared SQLite connection, migration, backup and handle-teardown layer (ADR-0076).
+"""Shared SQLite connection, migration, backup and handle-teardown layer (ADR-0078).
 
 Connections are thread-local and tracked under a module lock so Windows teardown can close
 every open handle before ``remove_tree`` or pytest ``tmp_path`` cleanup unlinks the files."""

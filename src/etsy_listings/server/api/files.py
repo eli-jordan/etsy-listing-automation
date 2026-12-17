@@ -22,6 +22,7 @@ from etsy_listings.core.application.style_references import reference_file, styl
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.file_version import file_version
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
@@ -303,6 +304,7 @@ def _resized_response(
     return Response(content=payload, media_type=spec.media_type, headers=headers)
 
 
+@timed("thumbnail")
 def thumbnail_response(
     source: Path,
     longest: int = THUMBNAIL_MAX,

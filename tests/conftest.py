@@ -109,7 +109,7 @@ def _drain_backdrop_measurer() -> None:
 
 @pytest.fixture(autouse=True)
 def close_sqlite_dbs(tmp_path: Path) -> Iterator[None]:
-    """Close open SQLite handles before tmp_path cleanup on Windows (ADR-0076, P3)."""
+    """Close open SQLite handles before tmp_path cleanup on Windows (ADR-0078, P3)."""
     yield
     _drain_backdrop_measurer()
     close_all_dbs()

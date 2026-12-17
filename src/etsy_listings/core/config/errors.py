@@ -9,6 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.telemetry import tallied
 
 _YAML_LOADER: type[Any] = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _MAX_CACHED_BYTES = 64 * 1024
@@ -73,6 +74,7 @@ def load_model[Model: BaseModel](
     return cached.model_copy(deep=True)  # type: ignore[return-value]  # -- cache key includes the exact model type
 
 
+@tallied("yaml")
 def parse_yaml(path: Path, text: str) -> Any:
     try:
         return safe_load_yaml(text)
