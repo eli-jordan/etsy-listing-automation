@@ -421,13 +421,14 @@ def _event_rows(store: OrderStore) -> list[tuple[int, str]]:
     return [(seq, event.model_dump_json()) for seq, event in store.events_after(RECEIPT, 0)]
 
 
-def _message_lines(store: OrderStore) -> list[bytes]:
-    conversation = store.workspace.conversation_file(RECEIPT)
-    return [
-        line
-        for line in conversation.read_bytes().splitlines(keepends=True)
-        if json.loads(line)["type"] == "message"
-    ]
+def _message_lines(store: OrderStore) -> list[tuple[int, str]]:
+    with state_db(store.workspace).read() as conn:
+        rows = conn.execute(
+            "SELECT seq, payload_json FROM conversations "
+            "WHERE receipt = ? AND entry_kind = 'message' ORDER BY seq",
+            (RECEIPT,),
+        ).fetchall()
+    return [(int(seq), str(payload)) for seq, payload in rows]
 
 
 def test_no_revision_path_changes_a_message_already_on_the_order(
@@ -454,6 +455,8 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     assert after_price[: len(after_revision)] == after_revision
     assert after_making[: len(after_price)] == after_price
     assert _message_lines(store)[: len(messages)] == messages
+    assert not workspace.order_events_file(RECEIPT).exists()
+    assert not workspace.conversation_file(RECEIPT).exists()
     assert store.require_custom(RECEIPT).status == "generating"
 
 

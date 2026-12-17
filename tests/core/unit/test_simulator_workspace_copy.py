@@ -21,7 +21,9 @@ from etsy_listings.core.application.simulator.workspace_copy import (
     read_record,
 )
 from etsy_listings.core.batches import Batch, BatchRow, BatchStore
+from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, new_event
 from etsy_listings.core.push.devices import DeviceStore, Subscription, SubscriptionKeys
 from etsy_listings.core.push.keys import vapid_keys
 from etsy_listings.core.workspace import Workspace
@@ -251,6 +253,19 @@ def _seed_live_state_db(live: Path) -> None:
             "INSERT OR REPLACE INTO push_notified (id, payload_json) VALUES (1, '{\"n\": 1}')"
         )
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('live_only', 'yes')")
+    OrderStore(ws).create_custom(
+        CustomPart(
+            receipt=9001,
+            listing="tee",
+            variant=Variant(colour="Ivory", size="L"),
+            answers={"photo": "photo/1.jpg"},
+        ),
+        new_event("status", NOW, to="paid", trigger="intake"),
+    )
+    ConversationStore(ws).append(
+        9001,
+        Message(message_id="m1", sender="buyer", text="Real buyer note", at=NOW, recorded_at=NOW),
+    )
 
 
 def test_exports_only_batches_and_proposals_into_simulator_state_db(live: Path) -> None:
@@ -285,14 +300,9 @@ def test_exports_only_batches_and_proposals_into_simulator_state_db(live: Path) 
         assert conn.execute("SELECT COUNT(*) FROM push_keys").fetchone() == (0,)
         assert conn.execute("SELECT COUNT(*) FROM push_devices").fetchone() == (0,)
         assert conn.execute("SELECT COUNT(*) FROM push_notified").fetchone() == (0,)
-        tables = {
-            row[0]
-            for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
-        }
-        assert "orders" not in tables
-        assert "conversations" not in tables
+        assert conn.execute("SELECT COUNT(*) FROM orders").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM order_events").fetchone() == (0,)
+        assert conn.execute("SELECT COUNT(*) FROM conversations").fetchone() == (0,)
 
     reset = prepare(live, copy, reset=True, now=LATER)
     assert reset.copied

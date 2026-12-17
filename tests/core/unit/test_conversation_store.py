@@ -1,7 +1,7 @@
-"""`ConversationStore`: one append-only ``conversations/<receipt>.jsonl`` per receipt (ADR-0069):
+"""`ConversationStore`: one receipt's conversation in ``.state/state.db`` (ADR-0069, ADR-0076):
 each Etsy message once by its id, each send the app recorded, each reading in either vocabulary,
 a hand-marked send linked to the message the extension later reads, and the retention job's
-redaction."""
+in-place redaction."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from etsy_listings.core.conversations import (
     Redacted,
     Sent,
 )
+from etsy_listings.core.conversations.model import ThreadOrder
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 AT = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
@@ -46,7 +48,7 @@ def test_a_receipt_with_no_conversation_reads_as_empty(store: ConversationStore)
     assert store.load(RECEIPT).entries == ()
 
 
-def test_entries_round_trip_oldest_first_as_one_json_line_each(
+def test_entries_round_trip_oldest_first_in_state_db(
     store: ConversationStore, workspace: Workspace
 ) -> None:
     read = CustomRead(
@@ -58,10 +60,19 @@ def test_entries_round_trip_oldest_first_as_one_json_line_each(
 
     assert [type(e) for e in loaded.entries] == [Message, CustomRead]
     assert loaded.custom_reading("m1") == read
-    data = workspace.conversation_file(RECEIPT).read_bytes()
-    assert data.count(b"\n") == 2
-    assert b"\r" not in data
-    assert b'"schema":1' in data
+    assert store.size(RECEIPT) == 2
+    assert not workspace.conversation_file(RECEIPT).exists()
+    with state_db(workspace).read() as conn:
+        rows = conn.execute(
+            "SELECT seq, entry_kind, message_id, payload_json "
+            "FROM conversations WHERE receipt = ? ORDER BY seq",
+            (RECEIPT,),
+        ).fetchall()
+    assert [(seq, kind, msg_id) for seq, kind, msg_id, _ in rows] == [
+        (1, "message", "m1"),
+        (2, "reading", None),
+    ]
+    assert all('"schema":1' in payload for _, _, _, payload in rows)
 
 
 def test_each_etsy_message_is_recorded_once_by_its_id(store: ConversationStore) -> None:
@@ -131,7 +142,9 @@ def test_who_spoke_last(store: ConversationStore) -> None:
     assert not store.load(RECEIPT).buyer_spoke_last()
 
 
-def test_redaction_empties_every_word_and_keeps_who_wrote_when(store: ConversationStore) -> None:
+def test_redaction_empties_every_word_and_keeps_who_wrote_when(
+    store: ConversationStore, workspace: Workspace
+) -> None:
     read = CustomRead(
         at=AT, recorded_at=AT, messages=["m1"], by="ai", value="changes", change_notes="Red collar"
     )
@@ -142,25 +155,58 @@ def test_redaction_empties_every_word_and_keeps_who_wrote_when(store: Conversati
 
     conversation = store.load(RECEIPT)
     assert conversation.redacted
-    assert [m.text for m in conversation.messages()] == [""]
+    assert [(m.message_id, m.sender, m.at, m.text) for m in conversation.messages()] == [
+        ("m1", "buyer", AT, "")
+    ]
     assert [s.text for s in conversation.sends()] == [None]
     reading = conversation.custom_reading("m1")
     assert reading is not None
     assert (reading.value, reading.change_notes) == ("changes", None)
     assert isinstance(conversation.entries[-1], Redacted)
     assert store.append(RECEIPT, _message("m1", "Red collar?")) == []
+    assert not workspace.conversation_file(RECEIPT).exists()
+    with state_db(workspace).read() as conn:
+        rows = conn.execute(
+            "SELECT seq, entry_kind, message_id, payload_json "
+            "FROM conversations WHERE receipt = ? ORDER BY seq",
+            (RECEIPT,),
+        ).fetchall()
+    assert [(seq, kind, msg_id) for seq, kind, msg_id, _ in rows] == [
+        (1, "message", "m1"),
+        (2, "sent", None),
+        (3, "reading", None),
+        (4, "redacted", None),
+    ]
+    all_payloads = "\n".join(str(payload) for _, _, _, payload in rows)
+    assert "Red collar" not in all_payloads
+    assert "On its way" not in all_payloads
 
 
-def test_a_torn_last_line_is_skipped_and_the_next_append_replaces_it(
+def test_observe_records_thread_order_and_skips_unchanged_observations(
     store: ConversationStore, workspace: Workspace
 ) -> None:
-    store.append(RECEIPT, _message("m1", "Hi"))
-    with workspace.conversation_file(RECEIPT).open("ab") as stream:
-        stream.write(b'{"schema":1,"type":"mess')
+    store.append(RECEIPT, _message("m1", "Hi"), _message("m2", "Again", minutes=1))
+    observation = ThreadOrder(
+        at=AT,
+        recorded_at=AT,
+        conversation_id=77,
+        message_ids=["m2", "m1"],
+        times={"m1": AT, "m2": AT + timedelta(minutes=1)},
+        verified=True,
+    )
 
-    assert len(store.load(RECEIPT).entries) == 1
-    store.append(RECEIPT, _message("m2", "Again"))
-    assert [m.message_id for m in store.load(RECEIPT).messages()] == ["m1", "m2"]
+    first = store.observe(RECEIPT, observation)
+    second = store.observe(RECEIPT, observation)
+
+    assert [m.message_id for m in first.messages()] == ["m2", "m1"]
+    assert second.entries == first.entries
+    assert store.size(RECEIPT) == 3
+    with state_db(workspace).read() as conn:
+        row = conn.execute(
+            "SELECT entry_kind, message_id FROM conversations WHERE receipt = ? AND seq = 3",
+            (RECEIPT,),
+        ).fetchone()
+    assert row == ("thread_order", None)
 
 
 def test_concurrent_appends_of_the_same_message_record_it_once(store: ConversationStore) -> None:

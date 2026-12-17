@@ -33,6 +33,7 @@ from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePr
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
 from etsy_listings.core.orders import OrderStore, Parcel, transitions
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.sqlite import state_db
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
@@ -253,7 +254,16 @@ def test_the_conversation_keeps_who_wrote_when_but_no_words(
     reading = conversation.custom_reading("m1")
     assert reading is not None
     assert (reading.value, reading.change_notes) == ("changes", None)
-    assert b"Biscuit" not in workspace.conversation_file(RECEIPT).read_bytes()
+    assert not workspace.conversation_file(RECEIPT).exists()
+    with state_db(workspace).read() as conn:
+        payloads = [
+            str(row[0])
+            for row in conn.execute(
+                "SELECT payload_json FROM conversations WHERE receipt = ?", (RECEIPT,)
+            ).fetchall()
+        ]
+    assert payloads
+    assert all("Biscuit" not in payload for payload in payloads)
     assert not (workspace.root / layout.STATE_DIR / LEGACY_REWRITES_FILE).exists()
 
 
