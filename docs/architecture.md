@@ -119,9 +119,9 @@ package never drags in OpenCV, FastAPI or Typer to reach one name.
 |---|---|---|
 | `cli` | Typer commands, terminal presentation of engine reports (`cli/render.py`), command options, prompts and the `auth`/`setup`/`new` wizards' question order (`cli/auth.py`, `cli/setup.py`, `cli/new.py`, with `cli/credentials.py` and `cli/pickers.py`) | Uses engine reports rather than computing a second diff; wizards call core operations for every decision and write; only `cli/ui.py` imports the server, and only `server.hosting` |
 | `server` | FastAPI routing and wire schemas (`server/api/`), the one refusal-to-status table (`REFUSAL_STATUS` in `server/api/refusal_status.py`), SSE framing (`server/api/sse.py`), reconnect and disconnect polling, request-serving caches (`imagecache`, `etsystate`), workspace files and their thumbnails (`server/api/files.py`), static SPA serving and app startup/shutdown (`server/hosting.py`, the lifespan in `server/api/app.py`) | Constructs one of each core coordinator and store per process and starts and stops them; decides no workflow rule itself |
-| `core/application` | Operations shared by server and CLI: listing reads, edits, creation, rename/delete and pricing plans; the wizards' reusable operations (credentials, workspace setup, shop discovery, garment profiles); mockup-template calibration and preview scenes; listing-template library; batch staging and workflow; deployment runs (`deploy/`); AI runs, batch AI queue, readiness and proposals (`ai/`); host-supplied seams (`dependencies.py`) and typed refusals (`refusals.py`) | Owns the records that follow a listing or listing template, and holds a listing template's lock around each of its check-then-writes; listing documents and listing-keyed files are edited only through `core/workspace/listing_documents.py` and `core/listing_artifacts.py`; answers with results or typed refusals, never status codes or terminal text; constructing a coordinator starts no thread; takes decoded images and upload streams, never request objects or caches |
+| `core/application` | Operations shared by server and CLI: listing reads, edits, creation, rename/delete and pricing plans; the wizards' reusable operations (credentials, workspace setup, shop discovery, garment profiles); mockup-template calibration and preview scenes; listing-template library; batch staging and workflow; startup legacy state import (`state_import.py`); deployment runs (`deploy/`); AI runs, batch AI queue, readiness and proposals (`ai/`); host-supplied seams (`dependencies.py`) and typed refusals (`refusals.py`) | Owns the records that follow a listing or listing template, and holds a listing template's lock around each of its check-then-writes; listing documents and listing-keyed files are edited only through `core/workspace/listing_documents.py` and `core/listing_artifacts.py`; answers with results or typed refusals, never status codes or terminal text; constructing a coordinator starts no thread; takes decoded images and upload streams, never request objects or caches |
 | `core/engine` | Stage protocol, comparison, lockfile, lifecycle, runs, previews and status; `stages/etsy_settings.py` resolves a listing's Etsy settings (shipping profile, return policy, production partner, section, processing profile) for the draft, listing and inventory stages | Stages return values; the engine decides execution and records progress. A setting the shop lacks refuses every asking stage with the same reason after that stage's consequence |
-| `core/workspace` | Root discovery, layout, reference resolution, file loading, atomic writes, in-place YAML edits (ADR-0055), video probes, Cygwin path translation and request facts; `locks.py`, the process-wide keyed locks for listings, mockup templates and listing templates; `listing_documents.py` is the one reader and writer of `listing.yaml` and takes each listing's lock | Owns workspace layout and containment; callers may do I/O on paths it supplies, except `listing.yaml`, which every writer edits through `ListingDocuments` |
+| `core/workspace` | Root discovery, layout, reference resolution, file loading, atomic writes, in-place YAML edits (ADR-0055), video probes, Cygwin path translation and request facts; `locks.py`, the process-wide keyed locks for listings, mockup templates and listing templates; `listing_documents.py` is the one reader and writer of `listing.yaml` and takes each listing's lock; `sqlite.py` and `state_kv.py` own every SQLite connection to `.cache/cache.db` and `.state/state.db` (ADR-0076) | Owns workspace layout, containment and SQLite connections; callers may do I/O on paths it supplies, except `listing.yaml`, which every writer edits through `ListingDocuments`, and SQLite databases, which every store opens through `core/workspace/sqlite.py` |
 | `core/listing_artifacts.py` | Moving and removing everything keyed by a listing's name: its directory, render cache, previews, market snapshot and cached proposal | One list serves rename, wipe and a pending delete; every operation holds the listing's lock. Designs, garment profiles and pricing plans are reusable and stay. A delete pending its remote retraction (ADR-0035) drops only the snapshot and proposal, since the seller has finished researching the listing. Batch rows and AI runs stay with `core/application/listing_identity.py` |
 | `core/render` | Configuration and pure image passes | No workspace knowledge; callers supply images and geometry |
 | `core/clients` | Typed protocols, transports, Printify catalog/product and Etsy APIs, OAuth tokens and fakes | Shared transport per vendor; separate caller authority through protocols |
@@ -589,14 +589,7 @@ main thread, which owns Ctrl-C. `create_app` constructs one
 `ProposalStore`, staging and batch store, `AiCoordinator`
 (`core/application/ai`: run registry, runner and batch queue) and
 `Deployments` (`core/application/deploy`: registry, FIFO executor and review
-check) per server process. Constructing them starts nothing. The lifespan
-sweeps expired staging, starts deployments, then starts AI work (returning
-interrupted batch rows to the queue). On shutdown it stops AI work first — the
-batch queue starts nothing more, then every run is cancelled and its provider
-subprocess tree killed — and then stops deployments: a queued run is
-cancelled, a plan stops at its next safe point and an apply finishes its
-current stage, recording it (ADR-0037). uvicorn waits for the lifespan without
-a timeout.
+check) per server process. Constructing them starts nothing. The lifespan runs `ensure_state_imported` first (importing any legacy `.state/` JSON/JSONL records into `.state/state.db` once), starts preparations, sweeps expired staging, starts deployments, then starts AI work (returning interrupted batch rows to the queue), scene warming, backups and timed jobs. On shutdown it stops the job gate, scheduler, backups, scene warmer, AI work, deployments, preparations, and backdrop measurements, then calls `close_all_dbs()` so every SQLite handle closes cleanly on Windows. uvicorn waits for the lifespan without a timeout.
 
 FastAPI serves the generated-contract routes and the built SPA. React Router
 provides the dashboard, listings and editor, individual/workspace deployment,
@@ -687,9 +680,9 @@ as it is.
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
 every read (`core/application/ai/listing_proposals.py`), never stored; stale
-proposals remain reviewable. A proposal is persisted, in `.state/proposals/<listing>.json`,
+proposals remain reviewable. A proposal is persisted in `.state/state.db` (`proposals` table)
 before its streamed event, and full successful apply clears it through the engine, including
-CLI apply (ADR-0049, ADR-0050). It is one of the app's records, so a cache wipe keeps the
+CLI apply (ADR-0049, ADR-0050, ADR-0076). It is one of the app's records, so a cache wipe keeps the
 seller's choices on it (ADR-0071).
 
 In the editor, `useProposalReview` (`pages/editor/aiSeo/`) is the one owner of
@@ -719,12 +712,11 @@ idempotently, without deploying (ADR-0047, ADR-0051). Only a new batch asks
 whether AI could draft; a confirm finishing a batch an earlier one began does
 not, because its listings are already half made. Each row's upload is kept
 beside the batch, so Retry and the summary of a never-created row still have it
-after the staging session has gone. A staging session
-(`.cache/staging/<id>/session.json`) and a batch (`.state/batches/<id>.json`)
-are schema-versioned JSON written atomically; a record with an unknown
-`schema`, or one that will not parse, is absent. Staging is cache. A batch is one of the
-app's records, kept in `.state/` with its frozen template and kept uploads so a cache wipe
-can't take Retry away (ADR-0071). A batch
+after the staging session has gone. A staging session (`.cache/staging/<id>/session.json`) is schema-versioned JSON written
+atomically; a confirmed batch lives in `.state/state.db` (`batches` and `batch_rows`, with an
+index on `listing_name` for atomic renames, ADR-0076), while `.state/batches/<id>/` keeps its
+frozen template files and failed-row uploads on disk so Retry works after a cache wipe (ADR-0071).
+A record with an unknown `schema`, or one that will not parse, is absent. Staging is cache. A batch
 keeps its staging session's id, so a second confirm finds the batch the first
 wrote. A staging session may instead target an existing batch, adding designs
 to it; its id is then a fresh one, never the batch's. Such an add freezes the
@@ -988,15 +980,16 @@ reviewed and cancelled, status changes, design runs and their versions, warnings
 app's notes). A custom order keeps the buyer's photo, the versions, the sent proofs, the
 print file and each design run's files beside them. What the buyer and the seller said,
 and how each message read, is the receipt's conversation's, not the log's (ADR-0069,
-*The conversation* below). `core/orders/store.py` reuses the batch record pattern: a
-pydantic model with a schema version, a per-order lock and an atomic snapshot write;
-events append under the same lock and a reader tolerates a torn last line. `load`,
-`require`, `all`, `save`, `update` and `upsert` read and write the whole order, and
-`save` appends to the log each fact the write makes true (`core/orders/facts.py`), before
-the snapshot, so a crash between the two never loses a fact. The `_custom` methods
+*The conversation* below). `core/orders/store.py` stores each paid receipt's validated pydantic `Order` snapshot in
+`.state/state.db` (`orders`, with a partial index on `has_custom = 1`) and its append-only
+`Event` history in `order_events` with 1-based monotonic `seq` assigned inside `BEGIN IMMEDIATE`
+(ADR-0076). Binary attachment folders stay on disk under
+`.state/orders/<receipt>/{photo,versions,proofs,print,runs}/`. `load`, `require`, `all`, `save`,
+`update` and `upsert` read and write the whole order, and `save` appends to `order_events` each
+fact the write makes true (`core/orders/facts.py`) in the same transaction. The `_custom` methods
 (`load_custom`, `all_custom`, `update_custom`, `create_custom`, `commit_custom`) read and
-write the custom part, so a sweep over custom orders never reaches a regular one. The
-follow-ups read an order as `FollowUp.of(order)` (`core/follow_ups/model.py`) and write it
+write the custom part; `all_custom` queries `WHERE has_custom = 1` without scanning regular orders.
+The follow-ups read an order as `FollowUp.of(order)` (`core/follow_ups/model.py`) and write it
 back with `follow_up.onto(order)`.
 Every status change goes through one transition table,
 `core/orders/transitions.py`; nothing else writes `status`, and the store
@@ -1018,23 +1011,16 @@ timeline merges with the conversation and the follow-up (*One receipt* below), s
 API and the UI agree and the UI keeps no rules of its own. The daily `retention` job
 (`core/application/orders/retention.py`) clears an order 90 days after it closed on
 delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
-Printify made for the order, empties every word of the receipt's conversation
-(`ConversationStore.redact`: who wrote when, each send's kind and each reading stay, so
-a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`, the
-run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
-`core/application/backup_rewrites.py` to have the backup rewrite those folders and
-the conversation out of its snapshots, each named from `.state/` (`orders/<receipt>/photo`,
-`conversations/<receipt>.jsonl`, `retention.record_name`) so the pattern also matches
-snapshots taken before orders moved there; the requests wait in
-`.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
-conversation with that rewrite, and the next backup takes it in again.
-The job also deletes this receipt's migration copies. It asks the backup to
-rewrite the corresponding paths so snapshots taken before migration release
-the original messages. This applies even if the order was cleared before migration.
+Printify made for the order, empties every word of the receipt's conversation in place inside
+`.state/state.db` (`ConversationStore.redact`: who wrote when, each send's kind and each reading
+stay, so a message read again on Etsy is still known), keeps the order row, its events, the run
+records and `print/`, sets `buyer_data_deleted_at`, and clears any matching files under
+`.state/migrations/`. Historical restic snapshots age out on the normal retention schedule
+without `restic rewrite` (ADR-0076).
 
-**The conversation** (`core/conversations/`, ADR-0069). The buyer's Etsy conversation is
-one record per receipt, custom or regular: `.state/conversations/<receipt>.jsonl`, append-only,
-one typed entry a line, each carrying its schema version. A `message` is one Etsy message
+**The conversation** (`core/conversations/`, ADR-0069, ADR-0076). The buyer's Etsy conversation is
+one ordered stream per receipt in `.state/state.db` (`conversations` table, keyed by
+`(receipt, seq)` with a partial index on `(receipt, message_id)` for deduplication). A `message` is one Etsy message
 either way, kept once by Etsy's message id (the checkout note's id is `checkout`); a `sent`
 entry is a send the app recorded, with the kind it drafted, how it learned (the extension
 saw it go, or the seller marked it sent by hand with the drafted words) and, for a proof,
@@ -1043,13 +1029,12 @@ vocabularies, `custom` (approval, changes, question, note) or `follow_up` (happy
 unhappy, question, unclear), by the AI or the seller. `ConversationStore` is the
 module's interface: `load` answers a `Conversation` to ask (a message by id, who spoke
 last, a message's latest reading in either vocabulary, the send a message is, the sends
-since a time), `append` writes in one write what the conversation lacks (a message
-already recorded, or a send the extension already reported, is dropped) and links a seller
-message read on Etsy to the hand-marked send whose words it is, and `redact` is the
-retention job's. It appends with the order log's torn-tail rule (`core/workspace/jsonl.py`)
-under the receipt's `conversation` lock in `core/workspace/locks.py`, which callers may
-take while holding the order's lock, never the other way round. The order points into it
-by message id and keeps only its own state, so it holds none of the buyer's words.
+since a time), `append` writes in one `BEGIN IMMEDIATE` transaction what the conversation lacks
+(a message already recorded, or a send the extension already reported, is dropped) and links a
+seller message read on Etsy to the hand-marked send whose words it is, and `redact` is the
+retention job's. Operations take the receipt's `conversation` lock in `core/workspace/locks.py`,
+which callers may take while holding the order's lock, never the other way round. The order points
+into it by message id and keeps only its own state, so it holds none of the buyer's words.
 
 **Retired migrations** (ADR-0073). The one-off `migrate conversations`, `migrate orders` and
 `migrate cache-records` commands that moved a workspace kept before 2026-12-08 to this layout
@@ -1420,21 +1405,22 @@ so the SPA never re-derives the handover from a status.
 ## Push notifications
 
 `core/push/` sends Declarative Web Push to the seller's iPhone, signed with the server's own
-VAPID key (ADR-0072; the [technical design](features/push-notifications-20261208/technical-design.md)
-has the detail). Its records are in `.state/push/`:
+VAPID key (ADR-0072, ADR-0076; the [technical design](features/push-notifications-20261208/technical-design.md)
+has the detail). Its records live in `.state/state.db`:
 
-- `vapid.json`: the VAPID key pair, made on first use (`keys.py`). Losing it orphans every
+- `push_keys`: the VAPID key pair, made on first use (`keys.py`). Losing it orphans every
   subscription; each iPhone then turns on again.
-- `devices.json`: the subscribed devices (`devices.py`), one per push endpoint, with the
+- `push_devices`: the subscribed devices (`devices.py`), one per unique push endpoint, with the
   HTTPS origin each subscribed on. A 404 or 410 from the push service removes the device.
-- `notified.json`: what the notifier last pushed about (`notifier.py`): the needs-you orders,
+- `push_notified`: what the notifier last pushed about (`notifier.py`): the needs-you orders,
   the open alerts and the day of the last roll-up.
 
 The `push` timed job (`core/application/push_jobs.py`) runs `Notifier.check` every minute and
-compares what needs the seller now with `notified.json`, so restarts, the clock and desktop
+compares what needs the seller now with `push_notified`, so restarts, the clock and desktop
 changes all push the same way. `create_app` takes the sender: `hosting.serve` passes
 `WebPushSender`, the simulator `NoSender` unless started with `--push`. The simulator's
-workspace copy leaves `.state/push/` out, so it has its own key and devices.
+workspace copy exports only `batches`, `batch_rows` and `proposals` into its `state.db`, so it
+generates its own key and keeps no real devices.
 `server/api/push.py` stores and tests devices; the SPA's side is `src/ui/src/push/` and
 `src/ui/public/sw.js`. The phone reaches the live app through Tailscale Serve
 ([guide](guides/iphone-notifications.md)).
@@ -1443,6 +1429,31 @@ workspace copy leaves `.state/push/` out, so it has its own key and devices.
 
 `Workspace.discover()` honors an explicit root, then `ETSY_LISTINGS_ROOT`, then
 walks upward for `shop.yaml`; user data belongs outside the application checkout.
+
+### SQLite workspace storage (`core/workspace/sqlite.py`)
+
+Derived metadata caches and operational records live in two stdlib `sqlite3` databases opened
+only through `core/workspace/sqlite.py` (ADR-0076). Both run in WAL mode with
+`busy_timeout = 5000`, `foreign_keys = ON`, explicit `BEGIN IMMEDIATE` write transactions,
+versioned `PRAGMA user_version` migrations, and thread-local connection tracking with explicit
+`close_workspace_dbs` / `close_all_dbs` teardown so Windows can unlink temporary workspaces.
+
+| Database | Durability & backup | Holds |
+|---|---|---|
+| `.cache/cache.db` | Disposable (`synchronous = OFF`), auto-recreated on corruption, excluded from restic | Stat-stamped `listing_index` + `listing_index_deps` (including `lead_picture_json`), `design_backdrops`, `template_swatches`, `pixel_digests`, `fit_digests`, `printify_catalog`, `market_search`, `market_stats`, `market_snapshots` |
+| `.state/state.db` | Crash-safe (`synchronous = FULL`), never auto-deleted on corruption, snapshotted via `sqlite3.backup()` to `.state/state.snapshot.db` before restic | `meta`, `kv_state` (`schedule`, `receipts_sync`, `intake_health`, `follow_ups_sync`, `extension_health`, `send_watch`), `push_keys`, `push_devices`, `push_notified`, `batches`, `batch_rows`, `proposals`, `orders`, `order_events`, `conversations` |
+
+Seller-edited YAML, `state.lock.json`, and all binary assets stay as plain files on disk.
+On first open against a restored workspace containing `.state/state.snapshot.db` and no
+`.state/state.db`, `state_db()` atomically promotes the snapshot into `.state/state.db`.
+
+`core/application/state_import.py` (`ensure_state_imported`) runs at the start of the FastAPI
+lifespan and before CLI commands that touch `state.db` (`apply`, `backup run`). When
+`meta['legacy_imported']` is absent and legacy `.state/` JSON/JSONL files exist, it imports every
+record in one `BEGIN IMMEDIATE` transaction and moves the legacy files into
+`.state/legacy-backup/<UTC-timestamp>/` only after commit, leaving binary folders
+(`.state/orders/<receipt>/{photo,versions,proofs,print,runs}/`, `.state/batches/<id>/`) in place.
+Subsequent startups take the `meta['legacy_imported']` fast path without scanning the filesystem.
 The layout includes garment/pricing profiles, common media/copy, test designs,
 prompts, listing templates and `settings.yaml` as well as the original listing,
 design and mockup directories. Cache accessors cover catalog data, renders,
@@ -2113,15 +2124,16 @@ file holds this machine's only copy of the password.
 recorded.
 
 `core/application/backup_run.py`'s `BackupRunner.run` is one backup. Given the
-server's `JobGate`, it pauses, waits for work in flight, and resumes jobs as
-soon as `restic backup` ends, whether it succeeded or not. `forget`, any rewrite the
-custom orders' retention asked for (`restic rewrite --forget --exclude`, drained from
-`.state/backup-rewrites.json` so deleted buyer data and the conversations' words leave
-the snapshots before the prune), and the weekly `prune` and `check`, run after the resume. A restore holding the
-repository skips them all and leaves the requests for the next run. The CLI's `backup run`
+server's `JobGate`, it pauses, waits for work in flight, snapshots `.state/state.db` to
+`.state/state.snapshot.db` via `sqlite3.backup()`, runs `restic backup` (excluding live
+`.state/state.db*` and `.cache/cache.db*`), and resumes jobs as soon as `restic backup` ends,
+whether it succeeded or not. `forget` and the weekly `prune` and `check` run after the resume.
+`PreparedRestore.run()` and `state_db()` both promote `.state/state.snapshot.db` back to
+`.state/state.db` after a restore (ADR-0076). A restore holding the
+repository skips maintenance. The CLI's `backup run`
 passes no gate. A failed or interrupted check blocks copying and repair until
-the repository passes a check. `EXCLUDES` leaves out the temporary names the app's own
-writers use, and `tests/core/behaviour/test_backup_excludes.py` fails when a
+the repository passes a check. `EXCLUDES` leaves out live SQLite files and the temporary names the
+app's own writers use, and `tests/core/behaviour/test_backup_excludes.py` fails when a
 writer renames its temporaries. A backup that skipped unreadable files (restic's
 exit code 3) still counts, with those files as warnings. `core/backup/state.py` keeps the last prune and check in
 `~/.etsy-listings/backup-state.json`, with each destination's last copy, last
