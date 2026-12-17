@@ -16,6 +16,7 @@ from typing import Any
 
 import yaml
 
+from etsy_listings.core.config.errors import compose_yaml, safe_load_yaml
 from etsy_listings.core.config.layers import layer_ref_entry, raw_layer_refs
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.media import new_entry_id
@@ -67,7 +68,7 @@ def _with_layers(document: Document, refs: Mapping[str, str | None]) -> Document
 
 def _fields_node(source: bytes) -> yaml.MappingNode | None:
     try:
-        root = yaml.compose(source)
+        root = compose_yaml(source)
     except yaml.YAMLError:
         return None
     if not isinstance(root, yaml.MappingNode):
@@ -138,7 +139,7 @@ class ListingDocuments:
             source = read_bytes_retrying(path)
         except FileNotFoundError:
             raise ListingMissingError(name) from None
-        raw = yaml.safe_load(source.decode("utf-8"))
+        raw = safe_load_yaml(source.decode("utf-8"))
         return (raw if isinstance(raw, dict) else {}), source
 
     def edit(

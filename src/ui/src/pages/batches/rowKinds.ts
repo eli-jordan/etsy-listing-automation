@@ -6,7 +6,7 @@ export const isOpen = (row: BatchRow) => row.creation === "created" && !row.dele
 
 export const rowThumbnail = (batch: string, row: BatchRow) =>
   row.creation === "created"
-    ? listingDesignThumbnailUrl(row.design)
+    ? listingDesignThumbnailUrl(row.design, row.design_version)
     : batchRowThumbnailUrl(batch, row.id);
 
 export const editorUrl = (batch: string, row: BatchRow) =>

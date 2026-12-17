@@ -436,3 +436,40 @@ def test_a_blocked_stage_has_no_snapshot(workspace_root: Path, etsy) -> None:
 
     assert stage_plan.blocked is not None
     assert stage_plan.snapshot is None
+
+
+def test_plan_deduplicates_shop_catalog_across_listings_and_listing_get_across_stages(
+    root: Path, etsy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from etsy_listings.core.engine.run import plan_listings
+    from etsy_listings.core.engine.stages.etsy_media import EtsyMediaStage
+
+    _lock_with_listing_id().write(root / "listings" / LISTING / "state.lock.json")
+    counts = {"shipping": 0, "policies": 0, "listing": 0}
+    real_shipping = etsy.shipping_profiles
+    real_policies = etsy.return_policies
+    real_get = etsy.get_listing
+
+    def counted_shipping(shop_id: int):
+        counts["shipping"] += 1
+        return real_shipping(shop_id)
+
+    def counted_policies(shop_id: int):
+        counts["policies"] += 1
+        return real_policies(shop_id)
+
+    def counted_get(listing_id: int, *, include_images: bool = False):
+        counts["listing"] += 1
+        return real_get(listing_id, include_images=include_images)
+
+    monkeypatch.setattr(etsy, "shipping_profiles", counted_shipping)
+    monkeypatch.setattr(etsy, "return_policies", counted_policies)
+    monkeypatch.setattr(etsy, "get_listing", counted_get)
+
+    report = plan_listings(_ctx(root, etsy), [LISTING, LISTING], [STAGE, EtsyMediaStage()])
+
+    assert not report.failed
+    assert counts["shipping"] == 1
+    assert counts["policies"] == 1
+    # One get_listing(include_images=True) per build_plan, shared by lifecycle, listing and media.
+    assert counts["listing"] == 2

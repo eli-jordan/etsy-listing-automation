@@ -93,20 +93,25 @@ class EtsySettings:
         client: EtsyDeployClient,
         shop_id: int,
         configured_profile: Callable[[], int | None] = lambda: None,
+        *,
+        catalog: EtsyShopCatalog | None = None,
     ) -> None:
         self._client = client
         self._shop_id = shop_id
         self._configured_profile = configured_profile
+        self._catalog = catalog
         """Read only when a processing profile is asked for, so a stock listing never reads
         ``settings.yaml``'s custom designs."""
 
     @classmethod
     def of(cls, ctx: RunContext) -> EtsySettings:
         workspace = ctx.workspace
+        shop_id = workspace.defaults.etsy.require_shop_id()
         return cls(
             ctx.require_etsy(),
-            workspace.defaults.etsy.require_shop_id(),
+            shop_id,
             lambda: workspace.capture_settings().custom_designs.processing_profile_id,
+            catalog=ctx.shop_catalog(shop_id),
         )
 
     def resolve(self, wanted: WantedSettings, *, consequence: str) -> ResolvedSettings | Blocked:
@@ -114,7 +119,11 @@ class EtsySettings:
         refusal follows it with the same reason, whichever stage asks."""
         if wanted.shipping_profile is None:
             return Blocked(f"{consequence}: {NO_SHIPPING_PROFILE}")
-        catalog = EtsyShopCatalog(self._client, self._shop_id)
+        catalog = (
+            self._catalog
+            if self._catalog is not None
+            else EtsyShopCatalog(self._client, self._shop_id)
+        )
         try:
             section = None if wanted.section is None else catalog.shop_section(wanted.section)
             shipping = catalog.shipping_profile(wanted.shipping_profile)

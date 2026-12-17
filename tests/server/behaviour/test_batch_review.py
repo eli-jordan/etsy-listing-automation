@@ -307,4 +307,20 @@ def test_a_listing_removed_outside_the_app_does_not_break_its_batch_summary(
     summary = _summary(client, batch_id)
 
     assert summary["rows"][0]["proposal"] is None
+    assert summary["rows"][0]["lead_picture"] is None
     assert store.load(row["name"]) == cached
+
+
+def test_batch_detail_includes_lead_picture_for_open_rows(
+    client: TestClient,
+) -> None:
+    batch_id = _batch(client, "night-hike-club")
+    summary = _drafted(client, batch_id)
+    row = summary["rows"][0]
+    detail = client.get(f"/api/listings/{row['name']}").json()
+
+    lead = row["lead_picture"]
+    assert lead is not None
+    assert lead["entry"] == detail["media"][0]
+    entry_id = lead["entry"]["id"]
+    assert lead["versions"] == detail["picture_versions"][entry_id]

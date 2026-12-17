@@ -31,6 +31,9 @@ class SceneCache:
         self._root = workspace.scene_cache_dir()
         self._budget = budget
 
+    def has(self, identity: str) -> bool:
+        return self._path(identity).is_file()
+
     def read(self, identity: str) -> bytes | None:
         path = self._path(identity)
         try:

@@ -4,13 +4,27 @@ import type { ListingSummary } from "../types";
 import { StatusTag } from "./StatusTag";
 
 /** Decorative: the row's name beside it is what a screen reader reads. */
-function DesignThumb({ design }: { design: string | null }) {
+function DesignThumb({
+  design,
+  version,
+  eager = false,
+}: {
+  design: string | null;
+  version?: string | null;
+  eager?: boolean;
+}) {
   if (design === null)
     return (
       <span className="listing-thumb block [background:linear-gradient(135deg,var(--color-neutral-200),var(--color-neutral-300))]" />
     );
   return (
-    <img className="listing-thumb" src={listingDesignThumbnailUrl(design)} alt="" loading="lazy" />
+    <img
+      className="listing-thumb"
+      src={listingDesignThumbnailUrl(design, version)}
+      alt=""
+      loading={eager ? "eager" : "lazy"}
+      decoding={eager ? "sync" : "async"}
+    />
   );
 }
 
@@ -22,9 +36,10 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
       {listing.design !== null && (
         <img
           className="w-full h-[100px] object-contain rounded-sm mb-2 bg-neutral-200"
-          src={listingDesignThumbnailUrl(listing.design)}
+          src={listingDesignThumbnailUrl(listing.design, listing.design_version)}
           alt=""
           loading="lazy"
+          decoding="async"
         />
       )}
       <span className="font-bold text-md mb-[2px]">{listing.name}</span>
@@ -41,16 +56,25 @@ function ListingCard({ listing }: { listing: ListingSummary }) {
 
 export function ListingHover({
   listing,
-  thumb,
+  design,
+  designVersion,
+  eager = false,
   children,
 }: {
   listing: ListingSummary | null;
-  thumb?: ReactNode;
+  /** Fallback design name while `listing` is still loading, keeping one stable `<img>` element. */
+  design?: string | null;
+  designVersion?: string | null;
+  eager?: boolean;
   children: ReactNode;
 }) {
   return (
     <span className="listing-hover group/card relative inline-flex cursor-pointer items-center gap-[10px] [&:hover_.listing-row\_\_link]:text-accent-700">
-      {listing !== null ? <DesignThumb design={listing.design} /> : thumb}
+      <DesignThumb
+        design={listing !== null ? listing.design : (design ?? null)}
+        version={listing?.design_version ?? designVersion ?? null}
+        eager={eager}
+      />
       {children}
       {listing !== null && <ListingCard listing={listing} />}
     </span>

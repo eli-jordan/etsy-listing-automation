@@ -7,7 +7,12 @@ from typing import Any, Final, Literal, get_args
 
 import yaml
 
+from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.config.custom_designs import BUYER_MESSAGE_KINDS, BuyerMessageKind
+from etsy_listings.core.config.errors import safe_load_yaml
+
+_MAX_CACHED_CHARS = 64 * 1024
+_PARSED_CACHE: BoundedCache[tuple[str, str], CommonCopyDocument] = BoundedCache(256)
 
 FRONT_MATTER_DELIMITER = "---"
 CommonCopyTarget = Literal["description", "buyer-message", "follow-up-message"]
@@ -46,7 +51,7 @@ def _front_matter(ref: str, lines: list[str]) -> tuple[dict[str, Any], int]:
         raise CommonCopyError(f"{ref!r}: front matter is never closed with '---'") from exc
 
     try:
-        header = yaml.safe_load("\n".join(lines[1:end])) or {}
+        header = safe_load_yaml("\n".join(lines[1:end])) or {}
     except yaml.YAMLError as exc:
         raise CommonCopyError(f"{ref!r}: front matter is not valid YAML: {exc}") from exc
     if not isinstance(header, dict):
@@ -89,6 +94,12 @@ def require_target(ref: str, document: CommonCopyDocument, target: CommonCopyTar
 
 
 def parse_common_copy(ref: str, raw: str) -> CommonCopyDocument:
+    if len(raw) > _MAX_CACHED_CHARS:
+        return _parse_common_copy(ref, raw)
+    return _PARSED_CACHE.get_or_compute((ref, raw), lambda: _parse_common_copy(ref, raw))
+
+
+def _parse_common_copy(ref: str, raw: str) -> CommonCopyDocument:
     lines = raw.splitlines()
     header, end = _front_matter(ref, lines)
 

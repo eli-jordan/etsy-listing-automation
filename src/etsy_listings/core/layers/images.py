@@ -37,12 +37,12 @@ from etsy_listings.core.layers.renderer import (
     shared_renderer,
 )
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.file_version import file_sha256
 from etsy_listings.core.workspace.listing_documents import (
     Document,
     ListingDocuments,
     duplicate_field_names,
 )
-from etsy_listings.core.workspace.revisions import content_revision
 from etsy_listings.core.workspace.template_swatch import swatches
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -120,7 +120,7 @@ ImageLayers = NoLayers | BrokenLayers | DrawableLayers
 
 
 def _file_hash(path: Path) -> str:
-    return f"sha256:{content_revision(read_bytes_retrying(path))}"
+    return f"sha256:{file_sha256(path)}"
 
 
 def _inspect(workspace: Workspace, scene: LayerScene) -> Inspection:

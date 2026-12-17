@@ -9,6 +9,7 @@ from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.position_fit_pruning import prune_position_fits
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
+    RenderedScene,
     SceneLayers,
     saved_scene,
 )
@@ -40,15 +41,16 @@ def gallery_scenes(workspace: Workspace, name: str) -> list[SceneId]:
 
 def warm_scene(
     workspace: Workspace, name: str, template: str, colour: str | None, sample: SampleChoice | None
-) -> None:
+) -> RenderedScene | None:
     listing = listing_scenes(workspace, name)
-    saved_scene(
+    picture = saved_scene(
         workspace,
         template,
         SceneLayers(colour, listing.artwork(sample), listing.boxes(template)),
         size="full",
         images=DISK_IMAGES,
     )
+    return picture if isinstance(picture, RenderedScene) else None
 
 
 class SceneWarmer(Worker):
@@ -57,7 +59,7 @@ class SceneWarmer(Worker):
         workspace: Workspace,
         *,
         scenes: Callable[[Workspace, str], list[SceneId]] = gallery_scenes,
-        warm: Callable[[Workspace, str, str, str | None, SampleChoice | None], None] = warm_scene,
+        warm: Callable[[Workspace, str, str, str | None, SampleChoice | None], object] = warm_scene,
         prune: Callable[[Workspace], object] = prune_position_fits,
         gate: JobGate | None = None,
     ) -> None:

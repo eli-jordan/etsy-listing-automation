@@ -94,7 +94,7 @@ def published_on_etsy(ctx: RunContext, lock: Lockfile) -> EtsyPublication:
         return "never_live"
     if ctx.etsy is None:
         return "unknown"
-    live = ctx.etsy.get_listing(listing_id)
+    live = ctx.read_etsy_listing(listing_id)
     if live is None:
         return "deleted"
     if live.state is None or not is_live_etsy_state(live.state):

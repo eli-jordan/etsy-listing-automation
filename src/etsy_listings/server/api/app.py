@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -30,10 +31,11 @@ from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.push_jobs import push_jobs
-from etsy_listings.core.application.scene_warming import SceneWarmer
+from etsy_listings.core.application.scene_warming import SceneWarmer, warm_scene
 from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingRefusedError, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.push.devices import DeviceStore
 from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
@@ -65,6 +67,7 @@ from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
+from etsy_listings.server.api.scene_responses import warm_rendered_webp
 from etsy_listings.server.api.seo import router as seo_router
 from etsy_listings.server.api.shop import router as shop_router
 from etsy_listings.server.api.simulator import SimulatorMode, add_pages
@@ -85,6 +88,18 @@ def _frontend_dist() -> Path:
 
 FRONTEND_DIST = _frontend_dist()
 SIMULATOR_PAGE = FRONTEND_DIST / "simulator.html"
+
+
+def _warm_scene_with_webp(
+    workspace: Workspace,
+    name: str,
+    template: str,
+    colour: str | None,
+    sample: SampleChoice | None,
+) -> None:
+    rendered = warm_scene(workspace, name, template, colour, sample)
+    if rendered is not None:
+        warm_rendered_webp(rendered, workspace.cache("scene-previews"))
 
 
 def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
@@ -120,7 +135,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         gate=job_gate,
     )
     deployments = Deployments(workspace, context_factory, ai=ai, gate=job_gate)
-    scene_warmer = SceneWarmer(workspace, gate=job_gate)
+    scene_warmer = SceneWarmer(workspace, warm=_warm_scene_with_webp, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     push_devices = DeviceStore(workspace)
     sender = NoSender() if push_sender is None else push_sender
@@ -174,6 +189,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     )
 
     register_refusals(app)
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     # ADR-0066: only the pinned extension calls from another origin (the SPA is same-origin).
     app.add_middleware(
         CORSMiddleware,

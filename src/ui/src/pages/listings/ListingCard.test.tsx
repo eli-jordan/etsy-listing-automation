@@ -62,3 +62,14 @@ it("shows the plain mockup when the layers can't be drawn", async () => {
     LAYERED.replace("&layers=1", ""),
   );
 });
+
+it("switches to the lossless full-resolution scene when 1:1 is toggled", async () => {
+  const slideshow = await openSlideshow();
+
+  fireEvent.click(slideshow.getByRole("button", { name: "1:1" }));
+
+  expect(slideshow.getByAltText("flat-lay-01 · black")).toHaveAttribute(
+    "src",
+    LAYERED.replace("&scale=editor", ""),
+  );
+});

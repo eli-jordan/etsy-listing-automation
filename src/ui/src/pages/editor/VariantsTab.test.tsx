@@ -97,7 +97,7 @@ describe("VariantsTab's preview", () => {
   const stage = (colour = "black") => screen.findByAltText(`${colour} on flat-lay-01`);
   const photo = (colour = "black") => `/api/files/templates/flat-lay-01/${colour}`;
   const scene = (colour: string, v: string) =>
-    `/api/listings/take-a-hike/scene-preview?template=flat-lay-01&colour=${colour}&v=${v}`;
+    `/api/listings/take-a-hike/scene-preview?template=flat-lay-01&colour=${colour}&scale=editor&v=${v}`;
 
   it("previews the first enabled colour's real photo", async () => {
     renderWithFlatLay();
@@ -128,23 +128,23 @@ describe("VariantsTab's preview", () => {
     expect(await stage()).toHaveAttribute("src", scene("black", "abc123"));
   });
 
-  it("preloads every colour's stage picture, so clicking through colours does not wait", async () => {
-    /* Each colour is a full-size render the first time; fetching them all
-       into the browser's cache while the seller looks at the first means
-       the next click is a local decode. */
+  it("preloads other colours' stage pictures, so clicking through colours does not wait", async () => {
+    /* Each colour is rendered at editor scale; fetching the other colours into
+       the browser's cache while the seller looks at the first means the next
+       click is a local decode without duplicating the active colour's request. */
     const server = globalThis.fetch;
     const preloaded: string[] = [];
     // The client's own requests (a `Request`) still go to the fake server.
     vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
       if (typeof input !== "string") return server(input, init);
       preloaded.push(input);
-      return Promise.resolve(new Response("png"));
+      return Promise.resolve(new Response("webp"));
     });
     onTestFinished(() => void vi.unstubAllGlobals());
     renderWithFlatLay({ ...SAVED, design_content_hash: "abc" });
 
-    await waitFor(() => expect(preloaded).toHaveLength(2));
-    expect(preloaded).toEqual([scene("black", "abc"), scene("ivory", "abc")]);
+    await waitFor(() => expect(preloaded).toHaveLength(1));
+    expect(preloaded).toEqual([scene("ivory", "abc")]);
   });
 
   it("asks for each colour's scene, so a light/dark pair is never a bare photo", async () => {

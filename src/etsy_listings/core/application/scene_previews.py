@@ -1,3 +1,5 @@
+import hashlib
+import json
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -22,8 +24,14 @@ from etsy_listings.core.application.preparation.draft_rules import (
     prepared_renderer,
 )
 from etsy_listings.core.application.preparation.previews import editor_preview
-from etsy_listings.core.errors import MissingError
-from etsy_listings.core.preparation.artifacts import ArtifactError, Artifacts, PreparationInputs
+from etsy_listings.core.bounded_cache import BoundedCache
+from etsy_listings.core.errors import MissingError, UserFacingError
+from etsy_listings.core.preparation.artifacts import (
+    ArtifactError,
+    Artifacts,
+    Manifest,
+    PreparationInputs,
+)
 from etsy_listings.core.preparation.position_fits import (
     FitRequest,
     PositionFits,
@@ -31,7 +39,7 @@ from etsy_listings.core.preparation.position_fits import (
     scene_map_content,
 )
 from etsy_listings.core.preparation.predictions import PredictionError
-from etsy_listings.core.preparation.readiness import template_readiness
+from etsy_listings.core.preparation.readiness import check_colour_photo_sizes
 from etsy_listings.core.preparation.scene_cache import (
     PIXEL_DIGESTS,
     RememberedDigests,
@@ -44,6 +52,7 @@ from etsy_listings.core.render import (
     LayerBoxes,
     MarigoldAppearance,
     MarigoldRenderer,
+    MultipleTemplate,
     PreparationRequiredError,
     RenderConfig,
     encode_png,
@@ -61,7 +70,13 @@ from etsy_listings.core.render.identity import (
 from etsy_listings.core.render.maps import DerivedMapCache
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
 from etsy_listings.core.workspace import Workspace
-from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
+from etsy_listings.core.workspace.calibration import Calibration, CalibrationStore, MaskEdit
+from etsy_listings.core.workspace.file_version import (
+    TreeVersion,
+    file_version,
+    image_size,
+    tree_version,
+)
 
 SceneSize = Literal["editor", "full"]
 """How big a picture to answer. ``full`` is the photo's own resolution, what
@@ -80,6 +95,21 @@ class RenderedScene:
     remembered: bool = False
     """Found under a digest from :class:`RememberedDigests`, not one this
     process computed: likely right, but not yet checked."""
+
+
+@dataclass(frozen=True)
+class CachedScene:
+    """A scene already sitting in :class:`SceneCache`, with its identity known before any PNG
+    bytes are read off disk."""
+
+    render_identity: str
+    _cache: SceneCache = field(repr=False)
+    generation_id: str | None = None
+    config_revision: str | None = None
+    remembered: bool = False
+
+    def png(self) -> bytes | None:
+        return self._cache.read(self.render_identity)
 
 
 @dataclass(frozen=True)
@@ -171,12 +201,67 @@ def saved_scene(
 
 
 def remembered_scene(
-    workspace: Workspace, name: str, layers: SceneLayers, *, images: SceneImages
+    workspace: Workspace,
+    name: str,
+    layers: SceneLayers,
+    *,
+    size: SceneSize = "full",
+    images: SceneImages,
 ) -> ScenePicture:
     """May answer from digests kept from before a restart, so only a viewer
     that checks with :func:`remembered_scene_was_wrong` asks; nothing that
     renders or deploys does."""
-    return _saved_scene(workspace, name, layers, _Asked("full", images, remembered=True))
+    return _saved_scene(workspace, name, layers, _Asked(size, images, remembered=True))
+
+
+def peek_cached_scene(
+    workspace: Workspace,
+    name: str,
+    layers: SceneLayers,
+    *,
+    remembered: bool = True,
+) -> CachedScene | None:
+    """The already-cached full scene's identity and metadata without reading its PNG bytes."""
+    require_template(workspace, name)
+    config = CalibrationStore(workspace).state(name).require()
+    if isinstance(config.renderer, MarigoldRenderer):
+        return _peek_prepared(workspace, name, layers, remembered=remembered)
+    scene = saved_preview(
+        workspace, name, colour=layers.colour, design=layers.design, boxes=layers.boxes
+    )
+    return _peek_photo_warp(workspace, scene, remembered=remembered)
+
+
+def photo_warp_preview_identity(workspace: Workspace, name: str, layers: SceneLayers) -> str | None:
+    """File-version identity for a saved photo-warp preview when no full scene is cached yet;
+    ``None`` for Marigold templates, whose previews cache through :class:`SceneCache`."""
+    require_template(workspace, name)
+    config = CalibrationStore(workspace).state(name).require()
+    if isinstance(config.renderer, MarigoldRenderer):
+        return None
+    scene = saved_preview(
+        workspace, name, colour=layers.colour, design=layers.design, boxes=layers.boxes
+    )
+    return _photo_warp_preview_key(scene)
+
+
+def _photo_warp_preview_key(scene: PreviewScene) -> str | None:
+    try:
+        photo_stamp = file_version(scene.photo.path)
+        layer_parts = [
+            [cfg.canonical_json(), str(path.resolve()).casefold(), list(file_version(path))]
+            for cfg, path in zip(scene.layers, scene.designs, strict=True)
+            if path is not None
+        ]
+    except OSError:
+        return None
+    payload = {
+        "kind": "photo-warp-preview-v1",
+        "photo": [str(scene.photo.path.resolve()).casefold(), list(photo_stamp)],
+        "layers": layer_parts,
+    }
+    digest = hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+    return f"sha256:{digest}"
 
 
 def remembered_scene_was_wrong(
@@ -184,8 +269,8 @@ def remembered_scene_was_wrong(
 ) -> bool:
     """Computing the true scene also corrects the remembered digests, so a
     wrong answer is given once."""
-    shown = remembered_scene(workspace, name, layers, images=images)
-    if not isinstance(shown, RenderedScene) or not shown.remembered:
+    shown = peek_cached_scene(workspace, name, layers, remembered=True)
+    if shown is None or not shown.remembered:
         return False
     actual = saved_scene(workspace, name, layers, size="full", images=images)
     return isinstance(actual, RenderedScene) and actual.render_identity != shown.render_identity
@@ -346,22 +431,230 @@ def _full_photo_warp(
     return RenderedScene(cache.get_or_compose(identity, compose), identity)
 
 
+def _photo_warp_identity(
+    scene: PreviewScene,
+    painted: list[tuple[RenderConfig, Path]],
+    recall: _Recall,
+) -> str | None:
+    photo_pixels = recall.photo(scene.photo.path)
+    known = [digest for _, path in painted if (digest := recall.design(path)) is not None]
+    if photo_pixels is None or len(known) != len(painted):
+        return None
+    return photo_warp_scene_identity(
+        photo_pixels=photo_pixels,
+        layers=[(cfg, digest) for (cfg, _), digest in zip(painted, known, strict=True)],
+    )
+
+
+def _peek_photo_warp(
+    workspace: Workspace, scene: PreviewScene, *, remembered: bool
+) -> CachedScene | None:
+    painted = [
+        (cfg, path)
+        for cfg, path in zip(scene.layers, scene.designs, strict=True)
+        if path is not None
+    ]
+    recall = _Recall(RememberedDigests(workspace) if remembered else None)
+    identity = _photo_warp_identity(scene, painted, recall)
+    if identity is None:
+        return None
+    cache = SceneCache(workspace)
+    if not cache.has(identity):
+        return None
+    return CachedScene(identity, cache, remembered=recall.used)
+
+
 def _cached_photo_warp(
     cache: SceneCache,
     scene: PreviewScene,
     painted: list[tuple[RenderConfig, Path]],
     recall: _Recall,
 ) -> RenderedScene | None:
-    photo_pixels = recall.photo(scene.photo.path)
-    known = [digest for _, path in painted if (digest := recall.design(path)) is not None]
-    if photo_pixels is None or len(known) != len(painted):
+    identity = _photo_warp_identity(scene, painted, recall)
+    if identity is None:
         return None
-    identity = photo_warp_scene_identity(
-        photo_pixels=photo_pixels,
-        layers=[(cfg, digest) for (cfg, _), digest in zip(painted, known, strict=True)],
-    )
     png = cache.read(identity)
     return None if png is None else RenderedScene(png, identity, remembered=recall.used)
+
+
+_SKIP_DERIVED = frozenset({"derived"})
+
+
+@dataclass(frozen=True)
+class _VerifiedTemplate:
+    tree: TreeVersion
+    config_stamp: tuple[int | str, ...]
+    current_stamp: tuple[int | str, ...]
+    saved: Calibration
+    inputs: PreparationInputs
+    manifest: Manifest
+
+
+_VERIFIED_TEMPLATES: BoundedCache[tuple[str, str], _VerifiedTemplate] = BoundedCache(128)
+
+
+def _template_stamps(
+    workspace: Workspace, name: str
+) -> tuple[TreeVersion, tuple[int | str, ...], tuple[int | str, ...]] | None:
+    try:
+        return (
+            tree_version(workspace.template_dir(name), skip_dirs=_SKIP_DERIVED),
+            file_version(workspace.template_config_file(name)),
+            file_version(workspace.template_map_current(name)),
+        )
+    except OSError:
+        return None
+
+
+def _verified_saved_template(
+    workspace: Workspace, name: str
+) -> tuple[Calibration, PreparationInputs, Manifest]:
+    key = (str(workspace.root).casefold(), name)
+    stamps = _template_stamps(workspace, name)
+    cached = _VERIFIED_TEMPLATES.get(key)
+    if (
+        stamps is not None
+        and cached is not None
+        and (cached.tree, cached.config_stamp, cached.current_stamp) == stamps
+    ):
+        return cached.saved, cached.inputs, cached.manifest
+    with CalibrationStore(workspace).lock(name):
+        saved = CalibrationStore(workspace).read(name)
+        inputs, manifest = _verify_prepared_locked(
+            workspace, name, saved.config, Artifacts(workspace)
+        )
+    if stamps is not None:
+        _VERIFIED_TEMPLATES.put(key, _VerifiedTemplate(*stamps, saved, inputs, manifest))
+    return saved, inputs, manifest
+
+
+def _verify_prepared_locked(
+    workspace: Workspace,
+    name: str,
+    saved_config: AnyTemplate,
+    artifacts: Artifacts,
+) -> tuple[PreparationInputs, Manifest]:
+    if isinstance(saved_config, MultipleTemplate) and not saved_config.placements:
+        raise PreparationRequiredError("Add a placement before preparing the template")
+    try:
+        inputs = artifacts.saved_inputs(name)
+    except (UserFacingError, ValueError, OSError) as exc:
+        raise PreparationRequiredError(str(exc)) from exc
+    try:
+        manifest = artifacts.inspect(name, inputs)
+    except ArtifactError as exc:
+        readiness = artifacts.readiness(name, inputs)
+        raise PreparationRequiredError(readiness.message or str(exc)) from exc
+    with _unusable_files_need_preparation(ArtifactError):
+        check_colour_photo_sizes(workspace, name, saved_config, inputs)
+    return inputs, manifest
+
+
+@dataclass(frozen=True)
+class _PreparedLookup:
+    revision: str
+    inputs: PreparationInputs
+    manifest: Manifest
+    path: Path
+    sources: list[tuple[Path, str | None]]
+    appearance: MarigoldAppearance
+    identity: str | None
+    remembered: bool
+
+
+def _prepared_lookup_locked(
+    workspace: Workspace,
+    name: str,
+    requested_config: AnyTemplate | None,
+    painted: SceneLayers,
+    *,
+    remembered: bool,
+) -> _PreparedLookup:
+    saved = CalibrationStore(workspace).read(name)
+    inputs, manifest = _verify_prepared_locked(workspace, name, saved.config, Artifacts(workspace))
+    return _finish_prepared_lookup(
+        workspace,
+        name,
+        saved,
+        inputs,
+        manifest,
+        requested_config=requested_config,
+        painted=painted,
+        remembered=remembered,
+    )
+
+
+def _finish_prepared_lookup(  # noqa: PLR0913 -- groups the verified template snapshot with the requested scene
+    workspace: Workspace,
+    name: str,
+    saved: Calibration,
+    inputs: PreparationInputs,
+    manifest: Manifest,
+    *,
+    requested_config: AnyTemplate | None,
+    painted: SceneLayers,
+    remembered: bool,
+) -> _PreparedLookup:
+    requested = requested_config if requested_config is not None else saved.config
+    renderer = prepared_renderer(saved.config, requested)
+    check_prepared_geometry(requested, renderer, inputs)
+    depicted = painted.colour if isinstance(requested, ColourMatrixTemplate) else None
+    path = workspace.scene_photo(name, depicted).path
+    if not path.is_file():
+        raise MissingError("Selected target photo is missing")
+    if isinstance(requested, ColourMatrixTemplate) and image_size(path) != (
+        inputs.photo.width,
+        inputs.photo.height,
+    ):
+        raise PreparationRequiredError(
+            "Shared colour photo dimensions differ from the main photo. "
+            "Use matching photos or separate templates."
+        )
+    sources = _layer_sources(requested, depicted, painted.design)
+    appearance = renderer.config.appearance
+    with _unusable_files_need_preparation(ArtifactError):
+        fits = PositionFits(workspace).requests(
+            name, inputs, positioned_quads(saved.config, painted.boxes)
+        )
+        recall = _Recall(RememberedDigests(workspace) if remembered else None)
+        identity = _prepared_cached_identity(
+            workspace, manifest, _SceneFiles(path, sources, appearance, fits), recall
+        )
+    return _PreparedLookup(
+        saved.revision, inputs, manifest, path, sources, appearance, identity, recall.used
+    )
+
+
+def _peek_prepared(
+    workspace: Workspace,
+    name: str,
+    painted: SceneLayers,
+    *,
+    remembered: bool,
+) -> CachedScene | None:
+    saved, inputs, manifest = _verified_saved_template(workspace, name)
+    found = _finish_prepared_lookup(
+        workspace,
+        name,
+        saved,
+        inputs,
+        manifest,
+        requested_config=None,
+        painted=painted,
+        remembered=remembered,
+    )
+    if found.identity is None:
+        return None
+    cache = SceneCache(workspace)
+    if not cache.has(found.identity):
+        return None
+    return CachedScene(
+        found.identity,
+        cache,
+        generation_id=found.manifest.generation_id,
+        config_revision=found.revision,
+        remembered=found.remembered,
+    )
 
 
 def _prepared_preview(
@@ -372,54 +665,35 @@ def _prepared_preview(
     *,
     remembered: bool = False,
 ) -> RenderedScene:
-    colour, design, boxes = painted.colour, painted.design, painted.boxes
     require_template(workspace, name)
-    store = CalibrationStore(workspace)
-    artifacts = Artifacts(workspace)
+    cache = SceneCache(workspace)
     # Captured once under the lock; lease_scene re-checks them after decoding.
-    with store.lock(name):
-        saved = store.read(name)
-        requested = config if config is not None else saved.config
-        renderer = prepared_renderer(saved.config, requested)
-        readiness = template_readiness(workspace, name, saved.config)
-        if not readiness.can_render:
-            raise PreparationRequiredError(readiness.message or "Prepare the template first")
-        inputs = artifacts.saved_inputs(name)
-        check_prepared_geometry(requested, renderer, inputs)
-        depicted = colour if isinstance(requested, ColourMatrixTemplate) else None
-        path = workspace.scene_photo(name, depicted).path
-        if not path.is_file():
-            raise MissingError("Selected target photo is missing")
-        sources = _layer_sources(requested, depicted, design)
-        appearance = renderer.config.appearance
-        cache = SceneCache(workspace)
-        with _unusable_files_need_preparation(ArtifactError):
-            fits = PositionFits(workspace).requests(
-                name, inputs, positioned_quads(saved.config, boxes)
-            )
-            recall = _Recall(RememberedDigests(workspace) if remembered else None)
-            cached = _cached(
-                workspace, name, inputs, _SceneFiles(path, sources, appearance, fits), recall
-            )
-        if cached is not None:
-            png, identity, generation_id = cached
+    with CalibrationStore(workspace).lock(name):
+        found = _prepared_lookup_locked(workspace, name, config, painted, remembered=remembered)
+        if found.identity is not None and (png := cache.read(found.identity)) is not None:
             return RenderedScene(
-                png, identity, generation_id, saved.revision, remembered=recall.used
+                png,
+                found.identity,
+                found.manifest.generation_id,
+                found.revision,
+                remembered=found.remembered,
             )
-        base, photo_pixels = PIXEL_DIGESTS.decode_photo(path)
-        layers = _layers(sources)
-        _remember(workspace, path, [source for source, _ in sources])
+        base, photo_pixels = PIXEL_DIGESTS.decode_photo(found.path)
+        layers = _layers(found.sources)
+        _remember(workspace, found.path, [source for source, _ in found.sources])
     with (
         _unusable_files_need_preparation(ArtifactError),
         lease_scene(
             workspace,
             name,
-            Composition(base, layers, appearance, photo_pixels=photo_pixels, boxes=boxes),
-            expected=inputs,
+            Composition(
+                base, layers, found.appearance, photo_pixels=photo_pixels, boxes=painted.boxes
+            ),
+            expected=found.inputs,
         ) as scene,
     ):
         return RenderedScene(
-            scene.encoded(cache), scene.identity, scene.manifest.generation_id, saved.revision
+            scene.encoded(cache), scene.identity, scene.manifest.generation_id, found.revision
         )
 
 
@@ -443,14 +717,12 @@ class _SceneFiles:
     not looked up, but leased, which fits it."""
 
 
-def _cached(
+def _prepared_cached_identity(
     workspace: Workspace,
-    name: str,
-    inputs: PreparationInputs,
+    manifest: Manifest,
     files: _SceneFiles,
     recall: _Recall,
-) -> tuple[bytes, str, str] | None:
-    """``(png, identity, generation_id)``; the identity is the one :func:`lease_scene` computes."""
+) -> str | None:
     sources = files.sources
     photo_pixels = recall.photo(files.photo)
     artwork = [recall.design(path) for path, _ in sources]
@@ -460,8 +732,7 @@ def _cached(
     fits = {key: stored.read(request) for key, request in files.fits.items()}
     if None in fits.values():
         return None
-    manifest = Artifacts(workspace).inspect(name, inputs)
-    identity = prepared_scene_identity(
+    return prepared_scene_identity(
         map_content=scene_map_content(
             manifest.content_digest, {k: v for k, v in fits.items() if v is not None}
         ),
@@ -470,8 +741,6 @@ def _cached(
         photo_pixels=photo_pixels,
         appearance=files.appearance,
     )
-    png = SceneCache(workspace).read(identity)
-    return None if png is None else (png, identity, manifest.generation_id)
 
 
 def _layer_sources(

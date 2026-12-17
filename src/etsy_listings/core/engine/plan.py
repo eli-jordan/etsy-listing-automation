@@ -45,6 +45,7 @@ def build_plan(
     *,
     on_event: EngineEventSink = ignore_engine_event,
 ) -> PlannedRun:
+    ctx = ctx.with_plan_reads()
     decision = lifecycle_walk(ctx, listing, lock, stages)
     if decision.blocked is not None:
         planned = _all_blocked(

@@ -17,7 +17,11 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
+from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, MAGENTA, key_colour
+from etsy_listings.core.workspace.file_version import file_version
+
+_CUTOUT_CACHE: BoundedCache[tuple[str, tuple[int | str, ...]], bool] = BoundedCache(2048)
 
 CANVAS: Final = (4500, 5400)
 """The print canvas when no print area is given: the T-shirt front's."""
@@ -115,12 +119,18 @@ def on_key(design: Path, output: Path, canvas: tuple[int, int]) -> None:
     keyed.save(output, "PNG")
 
 
+def _check_cut_out(design: Path) -> bool:
+    with Image.open(design) as image:
+        return image.mode == "RGBA" and bool(image.getchannel("A").getextrema()[0] == 0)
+
+
 def is_cut_out(design: Path) -> bool:
     """Whether ``design`` has a transparent background. An alpha channel alone isn't one: some
     generators return their key colour as opaque RGBA. ``OSError`` for a file that is not a
     readable image."""
-    with Image.open(design) as image:
-        return image.mode == "RGBA" and bool(image.getchannel("A").getextrema()[0] == 0)
+    resolved = design.resolve()
+    key = (str(resolved).casefold(), file_version(resolved))
+    return _CUTOUT_CACHE.get_or_compute(key, lambda: _check_cut_out(resolved))
 
 
 def require_cut_out(design: Path) -> Path:

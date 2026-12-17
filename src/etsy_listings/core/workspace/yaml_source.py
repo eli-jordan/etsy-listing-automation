@@ -20,6 +20,7 @@ from ruamel.yaml.scalarstring import (
     SingleQuotedScalarString,
 )
 
+from etsy_listings.core.config.errors import safe_load_yaml
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.yaml_values import merge, plain, same
 
@@ -72,7 +73,7 @@ def names_value(source: bytes, value: str) -> bool:
     when they open a file. A document that isn't YAML names whatever its text contains, so a
     damaged file is never taken for one that doesn't."""
     try:
-        document = yaml.safe_load(source)
+        document = safe_load_yaml(source)
     except yaml.YAMLError:
         return _unfolded(value) in _unfolded(source.decode("utf-8", "replace"))
     return any(value.casefold() == text.casefold() for text in _strings(document))
@@ -97,7 +98,7 @@ def without_top_level_key(source: bytes, key: str) -> bytes:
     if key.encode("utf-8") not in source:
         return source
     try:
-        document = yaml.safe_load(source)
+        document = safe_load_yaml(source)
         if not isinstance(document, dict) or key not in document:
             return source
         return edit_yaml_bytes(source, {k: v for k, v in document.items() if k != key})
@@ -128,13 +129,13 @@ def _edited(
     before: object,
     sequence_keys: Mapping[tuple[str, ...], str] | None,
 ) -> str:
-    current = yaml.safe_load(source)
+    current = safe_load_yaml(source)
     wanted = plain(after)
     target = wanted if before is UNSET else merge(current, plain(before), wanted)
     if same(current, target):
         return source
     edited = _Editor(source, sequence_keys=sequence_keys).edit(current, target)
-    if not same(yaml.safe_load(edited), target):
+    if not same(safe_load_yaml(edited), target):
         raise UneditableYamlError("the edited text would not read back as the intended document")
     return edited
 
@@ -280,7 +281,7 @@ class _Editor:
         ``y`` the boolean ``True``."""
         if not isinstance(node, ScalarNode):
             raise UneditableYamlError("a mapping key that is not a scalar")
-        return yaml.safe_load(self.source[node.start_mark.index : node.end_mark.index])
+        return safe_load_yaml(self.source[node.start_mark.index : node.end_mark.index])
 
     def _entries(self, node: MappingNode, old: dict[Any, Any]) -> list[tuple[Any, Node, Node]]:
         entries = []

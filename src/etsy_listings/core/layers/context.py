@@ -54,6 +54,32 @@ class SavedListing:
         except (ConfigLoadError, OSError, ValueError):
             return {}
 
+    @cached_property
+    def designs(self) -> dict[str, str]:
+        return {
+            key: self.picture(path)
+            for key, ref in self.config.design.items()
+            if ref is not None and (path := self.file(ref)) is not None
+        }
+
+    @cached_property
+    def samples(self) -> tuple[Sample, ...]:
+        if self.config.custom is None:
+            return ()
+        return tuple(list_samples(self.workspace, self.name))
+
+    @cached_property
+    def sample_records(self) -> tuple[tuple[Sample, dict[str, Any]], ...]:
+        return tuple((sample, _sample_base(self, sample)) for sample in self.samples)
+
+    @cached_property
+    def gallery_entries(self) -> tuple[TemplateMediaEntry, ...]:
+        return tuple(e for e in self.config.media if isinstance(e, TemplateMediaEntry))
+
+    @cached_property
+    def fields_context(self) -> list[dict[str, Any]]:
+        return [{"name": name, **f.model_dump()} for name, f in self.config.fields.items()]
+
 
 @dataclass(frozen=True)
 class _Reading:
@@ -89,7 +115,7 @@ def entry_context(
     return {
         "listing": _listing(reading),
         "image": _image(reading, colour_hex),
-        "fields": [{"name": name, **f.model_dump()} for name, f in saved.config.fields.items()],
+        "fields": saved.fields_context,
     }
 
 
@@ -100,11 +126,7 @@ def _listing(reading: _Reading) -> dict[str, Any]:
         "title": config.etsy.title,
         "lead": config.etsy.description.lead,
         "section": config.etsy.section,
-        "designs": {
-            key: reading.saved.picture(path)
-            for key, ref in config.design.items()
-            if ref is not None and (path := reading.saved.file(ref)) is not None
-        },
+        "designs": reading.saved.designs,
         "raw": reading.saved.raw,
     }
     design = _design(reading)
@@ -116,8 +138,7 @@ def _listing(reading: _Reading) -> dict[str, Any]:
             for q in config.custom.questions
         ]
         found["samples"] = [
-            _sample(reading, sample)
-            for sample in list_samples(reading.saved.workspace, reading.saved.name)
+            _sample_for(reading, sample, base) for sample, base in reading.saved.sample_records
         ]
     return found
 
@@ -142,32 +163,33 @@ def _shown_proof(reading: _Reading, sample: Sample) -> str | None:
     """The proof the listing uses for ``sample``: the one this image prints, else the first in
     the gallery, else the newest."""
     made = {proof.id for proof in sample.proofs}
-    gallery = (e for e in reading.saved.config.media if isinstance(e, TemplateMediaEntry))
-    printed = (entry.sample for entry in (reading.entry, *gallery))
+    printed = (entry.sample for entry in (reading.entry, *reading.saved.gallery_entries))
     used = (c.proof for c in printed if c is not None and c.id == sample.id and c.proof in made)
     newest = max(sample.proofs, key=lambda proof: proof.made_at, default=None)
     return next(used, None if newest is None else newest.id)
 
 
-def _sample(reading: _Reading, sample: Sample) -> dict[str, Any]:
-    folder = reading.saved.workspace.listing_samples_dir(reading.saved.name) / sample.id
+def _sample_base(saved: SavedListing, sample: Sample) -> dict[str, Any]:
+    folder = saved.workspace.listing_samples_dir(saved.name) / sample.id
 
     def answer(value: str) -> str:
         photo = folder / value
-        return reading.saved.picture(photo) if value and photo.is_file() else value
+        return saved.picture(photo) if value and photo.is_file() else value
 
     proofs = {
-        proof.id: reading.saved.picture(folder / "proofs" / f"{proof.id}.png")
-        for proof in sample.proofs
+        proof.id: saved.picture(folder / "proofs" / f"{proof.id}.png") for proof in sample.proofs
     }
-    shown = _shown_proof(reading, sample)
     return {
         "id": sample.id,
         "label": sample.label,
         "answers": {question: answer(value) for question, value in sample.answers.items()},
         "proofs": proofs,
-        **({} if shown is None else {"proof": proofs[shown]}),
     }
+
+
+def _sample_for(reading: _Reading, sample: Sample, base: dict[str, Any]) -> dict[str, Any]:
+    shown = _shown_proof(reading, sample)
+    return base if shown is None else {**base, "proof": base["proofs"][shown]}
 
 
 def _image(reading: _Reading, colour_hex: ColourHex | None) -> dict[str, Any]:

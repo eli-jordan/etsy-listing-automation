@@ -19,6 +19,7 @@ from pydantic import with_config
 from etsy_listings.core.application.refusals import (
     TemplateAlreadyCalibratedError,
 )
+from etsy_listings.core.bounded_cache import BoundedCache
 from etsy_listings.core.config.slug import slug_map
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.render.config import (
@@ -40,7 +41,9 @@ from etsy_listings.core.render.config import (
 from etsy_listings.core.render.pipeline import Layer, render_scene
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
 from etsy_listings.core.wire import WIRE
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit
+from etsy_listings.core.workspace.file_version import TreeVersion, image_size, tree_version
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.template_state import (
     TemplateAbsent,
@@ -89,15 +92,30 @@ def require_template(workspace: Workspace, name: str) -> None:
         raise MissingError(f"no template {name!r}")
 
 
+_OVERVIEW_CACHE: BoundedCache[tuple[str, str, TreeVersion], TemplateOverview] = BoundedCache(256)
+_OVERVIEW_SKIP_DIRS = frozenset({layout.DERIVED_DIR})
+
+
 def list_templates(workspace: Workspace) -> list[TemplateOverview]:
     return [
-        _overview(workspace, name) for name in workspace.template_names(include_uncalibrated=True)
+        _cached_overview(workspace, name)
+        for name in workspace.template_names(include_uncalibrated=True)
     ]
+
+
+def _cached_overview(workspace: Workspace, name: str) -> TemplateOverview:
+    # A pending calibration transaction must run recovery through CalibrationStore.state().
+    if workspace.template_calibration_transaction(name).exists():
+        return _overview(workspace, name)
+    version = tree_version(workspace.template_dir(name), skip_dirs=_OVERVIEW_SKIP_DIRS)
+    key = (str(workspace.root).casefold(), name, version)
+    return _OVERVIEW_CACHE.get_or_compute(key, lambda: _overview(workspace, name))
 
 
 def _overview(workspace: Workspace, name: str) -> TemplateOverview:
     state = CalibrationStore(workspace).state(name)
-    width, height = _photo_size(_stand_in_photo(workspace, name, state))
+    colour_photos = workspace.template_photos(name)
+    width, height = _photo_size(_stand_in_photo(workspace, name, state, colour_photos))
     if not isinstance(state, TemplateLoaded):
         return TemplateOverview(
             name=name,
@@ -114,8 +132,8 @@ def _overview(workspace: Workspace, name: str) -> TemplateOverview:
     return TemplateOverview(
         name=name,
         kind=config.kind,
-        colours=_colours(workspace, name, config),
-        photos=_photos(workspace, name, config),
+        colours=_colours(colour_photos, config),
+        photos=_photos(workspace, name, config, colour_photos),
         has_config=True,
         status_reason=_status_reason(config),
         width=width,
@@ -125,9 +143,9 @@ def _overview(workspace: Workspace, name: str) -> TemplateOverview:
     )
 
 
-def _colours(workspace: Workspace, name: str, config: AnyTemplate) -> list[str]:
+def _colours(colour_photos: list[Path], config: AnyTemplate) -> list[str]:
     if isinstance(config, ColourMatrixTemplate):
-        return workspace.template_colours(name)
+        return [photo.stem for photo in colour_photos]
     if isinstance(config, MultipleTemplate):
         return [p.colour for p in config.placements]
     return [config.colour] if config.colour is not None else []
@@ -141,22 +159,36 @@ def _not_loaded_reason(state: TemplateState) -> str | None:
     return state.reason
 
 
-def _stand_in_photo(workspace: Workspace, name: str, state: TemplateState) -> Path | None:
+def _stand_in_photo(
+    workspace: Workspace,
+    name: str,
+    state: TemplateState,
+    colour_photos: list[Path] | None = None,
+) -> Path | None:
     if state.config is None:
-        return workspace.template_preview_photo(name)
-    try:
-        return workspace.template_main_photo(name, state.config)
-    except FileNotFoundError:
-        return workspace.template_preview_photo(name)
+        return _preview_photo(workspace, name, colour_photos)
+    if state.config.kind == "colour-matrix":
+        photos = colour_photos if colour_photos is not None else workspace.template_photos(name)
+        return photos[0] if photos else _preview_photo(workspace, name, photos)
+    scene = workspace.template_scene_image(name)
+    return scene if scene.is_file() else _preview_photo(workspace, name, colour_photos)
+
+
+def _preview_photo(
+    workspace: Workspace, name: str, colour_photos: list[Path] | None
+) -> Path | None:
+    scene = workspace.template_scene_image(name)
+    if scene.is_file():
+        return scene
+    photos = colour_photos if colour_photos is not None else workspace.template_photos(name)
+    return photos[0] if photos else None
 
 
 def _photo_size(photo: Path | None) -> tuple[int | None, int | None]:
-    """Header only: ``Image.open`` is lazy."""
     if photo is None:
         return None, None
     try:
-        with Image.open(photo) as image:
-            width, height = image.size
+        width, height = image_size(photo)
     except OSError:
         return None, None
     return int(width), int(height)
@@ -174,18 +206,17 @@ def _status_reason(config: AnyTemplate) -> str | None:
     return None
 
 
-def _photos(workspace: Workspace, name: str, config: AnyTemplate) -> list[TemplatePhoto]:
+def _photos(
+    workspace: Workspace, name: str, config: AnyTemplate, colour_photos: list[Path]
+) -> list[TemplatePhoto]:
     if not isinstance(config, ColourMatrixTemplate):
         scene = workspace.template_scene_image(name)
         return [TemplatePhoto(colour=None, file=workspace.relative_path(scene))]
-    photos: list[TemplatePhoto] = []
-    for colour in workspace.template_colours(name):
-        try:
-            path = workspace.scene_photo(name, colour).path
-        except AmbiguousColourSuffixError:
-            continue
-        photos.append(TemplatePhoto(colour=colour, file=workspace.relative_path(path)))
-    return photos
+    template_rel = workspace.relative_path(workspace.template_dir(name))
+    return [
+        TemplatePhoto(colour=photo.stem, file=f"{template_rel}/{photo.name}")
+        for photo in colour_photos
+    ]
 
 
 def template_photo(workspace: Workspace, name: str, colour: str | None) -> Path:

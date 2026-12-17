@@ -101,7 +101,12 @@ def mockup_preview(
         size=query.scale,
         images=PREVIEW_IMAGES,
     )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
+    return scene_response(
+        picture,
+        scale=query.scale,
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=workspace.cache("scene-previews"),
+    )
 
 
 @dataclass(frozen=True)
@@ -127,7 +132,12 @@ def mockup_print_area(
         size=query.scale,
         images=PREVIEW_IMAGES,
     )
-    return scene_response(picture, if_none_match=request.headers.get("if-none-match"))
+    return scene_response(
+        picture,
+        scale=query.scale,
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=workspace.cache("scene-previews"),
+    )
 
 
 _OUTLINE_EDGE = 1000

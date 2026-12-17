@@ -46,14 +46,26 @@ def picture_versions(
     layers: LayeredImages,
 ) -> dict[str, PictureVersions]:
     """Each entry's, by id. No picture is decoded or drawn."""
+    stamps: dict[Path | None, tuple[int | str, ...] | None] = {None: None}
+
+    def stamp(path: Path | None) -> tuple[int | str, ...] | None:
+        if path not in stamps:
+            stamps[path] = _stamp(path)
+        return stamps[path]
+
     found = {}
     for entry in entries:
-        scene = _scene_version(workspace, entry, inputs)
+        scene = _scene_version(workspace, entry, inputs, stamp)
         found[entry.id] = PictureVersions(scene, _layered_version(scene, layers.image(entry.id)))
     return found
 
 
-def _scene_version(workspace: Workspace, entry: TemplateMediaEntry, inputs: PictureInputs) -> str:
+def _scene_version(
+    workspace: Workspace,
+    entry: TemplateMediaEntry,
+    inputs: PictureInputs,
+    stamp: Callable[[Path | None], tuple[int | str, ...] | None],
+) -> str:
     info = inputs.templates.get(entry.template)
     if info is None or info.config is None:
         return digest({"template": None})
@@ -68,8 +80,8 @@ def _scene_version(workspace: Workspace, entry: TemplateMediaEntry, inputs: Pict
     boxes = inputs.boxes(entry.template)
     return digest(
         {
-            "template": [_stamp(path) for path in template],
-            "printed": [_stamp(path) for path in printed],
+            "template": [stamp(path) for path in template],
+            "printed": [stamp(path) for path in printed],
             "boxes": {at or "": [p.model_dump() for p in box] for at, box in boxes.items()},
         }
     )

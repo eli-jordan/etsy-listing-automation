@@ -10,6 +10,8 @@ interface FileOptions {
   thumbnail?: boolean;
   /** A picture big enough for a phone page's hero (1200px), still far lighter than the file. */
   preview?: boolean;
+  /** A 900px WebP for fit-to-screen lightbox review, far smaller than a raw multi-MB PNG. */
+  editor?: boolean;
   /** Changes the address, so a replaced file loads again. */
   version?: string;
 }
@@ -20,11 +22,12 @@ export function fileUrl(
   scope: FileScope,
   owner: string | number,
   path: string,
-  { thumbnail = false, preview = false, version }: FileOptions = {},
+  { thumbnail = false, preview = false, editor = false, version }: FileOptions = {},
 ): string {
   const query = new URLSearchParams();
   if (thumbnail) query.set("thumbnail", "1");
   if (preview) query.set("preview", "1");
+  if (editor) query.set("editor", "1");
   if (version) query.set("v", version);
   const search = query.toString();
   const url = `/api/files/${scope}/${encodeURIComponent(String(owner))}/${encodeURIComponent(path)}`;

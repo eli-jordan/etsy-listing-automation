@@ -21,6 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.design_backdrops import wait_for_measuring
 from etsy_listings.core.batches import StagingStore, stage_pngs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -164,7 +165,20 @@ class TestConfirm:
             ("night-hike-club", "created"),
             ("lake-loop", "created"),
         ]
-        assert client.get(f"/api/batches/{batch['id']}").json() == batch
+
+        def _without_backdrop(payload: dict[str, Any]) -> dict[str, Any]:
+            return {
+                **payload,
+                "rows": [
+                    {k: v for k, v in r.items() if k != "design_backdrop"} for r in payload["rows"]
+                ],
+            }
+
+        read_back = client.get(f"/api/batches/{batch['id']}").json()
+        assert _without_backdrop(read_back) == _without_backdrop(batch)
+        wait_for_measuring()
+        measured = client.get(f"/api/batches/{batch['id']}").json()
+        assert all(r["design_backdrop"] in {"light", "dark"} for r in measured["rows"])
         assert workspace.listing_file("lake-loop").is_file()
         cards = client.get("/api/listing-templates").json()
         assert cards[0]["batch_count"] == 1

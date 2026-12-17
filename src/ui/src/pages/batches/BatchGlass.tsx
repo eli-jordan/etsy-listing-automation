@@ -8,15 +8,14 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import type { BatchDetail, BatchRow } from "../../api/batches";
-import { deleteListing, getListing, listingDesignPreviewUrl } from "../../api/listings";
+import { deleteListing, listingDesignPreviewUrl } from "../../api/listings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { LayeredImage } from "../../components/LayeredImage";
 import { StatusTag } from "../../components/StatusTag";
 import { HeadMore } from "../../components/ui/HeadMore";
 import { errorMessage } from "../../errors";
-import { galleryPicture, mediaKind } from "../../media";
+import { galleryPicture } from "../../media";
 import { GlassDetail, KICKER, PANEL } from "../../phone/GlassDetail";
-import { useData } from "../../shell/query";
 import { type CardTint, ListCard, ListCards, type SwipeAction } from "../../phone/ListCard";
 import type { EtsySectionSummary, ListingSummary } from "../../types";
 import { BatchDeployButton, BatchRunStatus } from "../batchDeploy/BatchDeployReviewedButton";
@@ -42,19 +41,40 @@ const FAN: Record<number, string[]> = {
   ],
 };
 
-/** A listing's first gallery image (its lead mockup); its bare design until that loads, or
- * when the gallery has no image. */
+function leadPictureSrc(row: BatchRow): string | null {
+  const lead = row.lead_picture;
+  if (lead === null) return null;
+  const { entry, versions } = lead;
+  const picture_versions =
+    versions && typeof entry !== "string" && entry.id !== undefined ? { [entry.id]: versions } : {};
+  return galleryPicture({ name: row.name, picture_versions }, entry, { size: "tile" });
+}
+
+/** A listing's first gallery image (its lead mockup), fetched directly from the batch row's
+ * `lead_picture` at `tile` size with high priority. Falls back to the design preview only when
+ * the listing genuinely has no gallery image. */
 function MosaicPhoto({ row }: { row: BatchRow }) {
-  const detail = useData({
-    queryKey: ["listing-card", row.name, ""],
-    queryFn: () => getListing(row.name),
-  }).data;
-  const lead = detail?.media.find((entry) => mediaKind(entry) === "image");
   const shape = "size-full rounded-[12px]";
-  return lead && detail ? (
-    <LayeredImage className={`${shape} object-cover`} src={galleryPicture(detail, lead)} />
-  ) : (
-    <img className={`${shape} object-contain`} src={listingDesignPreviewUrl(row.design)} alt="" />
+  const src = leadPictureSrc(row);
+  if (src !== null) {
+    return (
+      <LayeredImage
+        className={`${shape} object-cover`}
+        src={src}
+        loading="eager"
+        fetchPriority="high"
+        decoding="async"
+      />
+    );
+  }
+  return (
+    <img
+      className={`${shape} object-contain`}
+      src={listingDesignPreviewUrl(row.design, row.design_version)}
+      alt=""
+      loading="eager"
+      decoding="async"
+    />
   );
 }
 
@@ -239,12 +259,14 @@ function BatchCard({
   row,
   listing,
   retryable,
+  eager,
   handlers,
 }: {
   batch: string;
   row: BatchRow;
   listing: ListingSummary | undefined;
   retryable: boolean;
+  eager: boolean;
   handlers: RowHandlers;
 }) {
   const open = isOpen(row);
@@ -261,9 +283,10 @@ function BatchCard({
     >
       <DesignPicture
         src={rowThumbnail(batch, row)}
-        backdrop={listing?.design_backdrop ?? null}
+        backdrop={row.design_backdrop ?? listing?.design_backdrop ?? null}
         name={open ? row.name : null}
         large
+        eager={eager}
       />
       <div className={CARD_TEXT}>
         {listing && <StatusTag status={listing.status} />}
@@ -411,6 +434,7 @@ export function BatchGlass(props: BatchGlassProps) {
             row={row}
             listing={listingOf(row)}
             retryable={isRetryable(kinds[index])}
+            eager={index < 12}
             handlers={handlers}
           />
         ))}

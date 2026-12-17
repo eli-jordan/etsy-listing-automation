@@ -275,6 +275,14 @@ def test_a_swatch_is_sampled_off_the_colour_s_own_photo(client: TestClient) -> N
     assert len(hex_value) == 7
 
 
+def test_swatches_returns_every_requested_colour_in_one_call_and_skips_missing(
+    client: TestClient,
+) -> None:
+    found = client.get(f"{FLAT}/swatches", params={"colours": "black,ivory,no-such-colour"}).json()
+    assert set(found) == {"black", "ivory"}
+    assert all(value.startswith("#") and len(value) == 7 for value in found.values())
+
+
 class TestPreviewScale:
     """The editor's canvas and the Preview tab are the same render at two
     sizes. Boxes arrive at the photo's true size, so rendering onto a

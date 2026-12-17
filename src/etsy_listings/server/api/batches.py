@@ -18,6 +18,8 @@ from fastapi.responses import Response
 from etsy_listings.core.application import batch_staging, batch_workflow
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.batch_workflow import RecentBatch
+from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
+from etsy_listings.core.application.listing_reads import design_file_version, listing_lead_picture
 from etsy_listings.core.batches import (
     Batch,
     BatchRecords,
@@ -31,6 +33,7 @@ from etsy_listings.core.batches import (
 )
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import StagingRefusal
 from etsy_listings.server.api.schemas import (
@@ -39,7 +42,9 @@ from etsy_listings.server.api.schemas import (
     BatchPatch,
     BatchRowDetail,
     BatchSectionRequest,
+    LeadPicture,
     ListingBatch,
+    PictureVersions,
     ReviewedRequest,
     StagingDetail,
     StagingPatch,
@@ -80,6 +85,29 @@ def _steps(request: Request, row: BatchRow) -> list[WorkflowStep]:
     return [WorkflowStep.model_validate(step.model_dump()) for step in row.ai_steps]
 
 
+def _lead_picture(workspace: Workspace, facts: WorkspaceFacts, row: BatchRow) -> LeadPicture | None:
+    if row.creation != "created" or row.deleted:
+        return None
+    lead = listing_lead_picture(workspace, facts, row.name)
+    if lead is None:
+        return None
+    versions = (
+        PictureVersions(scene=lead.versions.scene, layered=lead.versions.layered)
+        if lead.versions is not None
+        else None
+    )
+    return LeadPicture(entry=lead.entry, versions=versions)
+
+
+def _row_design_meta(workspace: Workspace, row: BatchRow) -> tuple[Backdrop | None, str | None]:
+    if row.creation != "created" or row.deleted:
+        return None, None
+    path = workspace.design_file(row.design)
+    if not path.is_file():
+        return None, None
+    return design_backdrop(workspace, path), design_file_version(path)
+
+
 def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
     queue = _queue(request)
     concurrency = queue.concurrency()
@@ -90,6 +118,7 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
     rows = []
     for row in batch.rows:
         proposal, stale = batch_workflow.row_proposal(workspace, proposals, row, facts=facts)
+        backdrop, design_version = _row_design_meta(workspace, row)
         rows.append(
             BatchRowDetail.model_validate(
                 {
@@ -101,6 +130,9 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
                     "stale_reasons": stale,
                     "reviewable": reviewable(row),
                     "deployable": batch_workflow.deployable(workspace, row),
+                    "lead_picture": _lead_picture(workspace, facts, row),
+                    "design_backdrop": backdrop,
+                    "design_version": design_version,
                 }
             )
         )

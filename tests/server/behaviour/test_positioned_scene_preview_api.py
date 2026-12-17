@@ -109,3 +109,49 @@ def test_saving_a_position_warms_the_positioned_scene(
             workspace_root, "colour-chart-01", None, files, boxes={"fixture-placement-2": placement}
         ),
     }
+    previews_dir = Workspace.discover(root_override=workspace_root).cache("scene-previews")
+    assert len(list(previews_dir.glob("*.tile.webp"))) == 2
+    assert len([p for p in previews_dir.glob("*.webp") if not p.name.endswith(".tile.webp")]) == 2
+
+
+def test_photo_warp_tile_and_editor_previews_cache_with_etag_and_immutable(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    from etsy_listings.server.api import listings as listings_api
+    from etsy_listings.server.api.scene_responses import IMMUTABLE_CACHE_CONTROL, TILE_MAX_EDGE
+
+    params = {
+        "template": "flat-lay-01",
+        "colour": "black",
+        "scale": "tile",
+        "v": "tok-1",
+        "entry": "flat-lay-01-black",
+    }
+    first = client.get(URL, params=params)
+    assert first.status_code == 200
+    assert first.headers["content-type"] == "image/webp"
+    assert first.headers["cache-control"] == IMMUTABLE_CACHE_CONTROL
+    etag = first.headers["etag"]
+    assert etag.endswith('/tile"')
+    with Image.open(BytesIO(first.content)) as img:
+        assert max(img.size) <= TILE_MAX_EDGE
+
+    not_modified = client.get(URL, params=params, headers={"If-None-Match": etag})
+    assert not_modified.status_code == 304
+
+    def fail_compose(*_args, **_kwargs):
+        raise AssertionError("cached photo-warp preview should not re-compose")
+
+    monkeypatch.setattr(listings_api, "remembered_scene", fail_compose)
+    second = client.get(URL, params=params)
+    assert second.status_code == 200
+    assert second.content == first.content
+
+    editor = client.get(URL, params={**params, "scale": "editor"})
+    assert editor.status_code == 200
+    assert editor.headers["content-type"] == "image/webp"
+    assert editor.headers["etag"].endswith('/editor"')

@@ -397,7 +397,7 @@ function ReelTile({
             </span>
           </>
         ) : (
-          <img src={src} alt={label} loading="lazy" draggable={false} />
+          <img src={src} alt={label} loading="lazy" decoding="async" draggable={false} />
         )}
         <span className="rtile__pos">{index + 1}</span>
         {suppliesSwatch && (

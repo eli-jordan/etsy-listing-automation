@@ -11,6 +11,8 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
+from etsy_listings.core.bounded_cache import BoundedCache
+from etsy_listings.core.config.errors import safe_load_yaml
 from etsy_listings.core.config.layers import (
     ComponentCopy,
     LayerFile,
@@ -85,11 +87,23 @@ _NamedPath = tuple[GalleryImage, Path, str | None]
 """An image, the file its entry names and its :attr:`_NamedFile.problem`."""
 
 
-def _parse(path: Path, data: bytes) -> LayerFile:
+_MAX_CACHED_BYTES = 64 * 1024
+_LAYER_FILE_CACHE: BoundedCache[bytes, LayerFile] = BoundedCache(512)
+
+
+def _parse_bytes(path: Path, data: bytes) -> LayerFile:
     try:
-        return parse_layer_file(yaml.safe_load(data) if data else None)
+        return parse_layer_file(safe_load_yaml(data) if data else None)
     except (yaml.YAMLError, ValidationError) as exc:
         raise UnreadableLayersError(path, str(exc).splitlines()[0]) from exc
+
+
+def _parse(path: Path, data: bytes) -> LayerFile:
+    if len(data) > _MAX_CACHED_BYTES:
+        return _parse_bytes(path, data)
+    return _LAYER_FILE_CACHE.get_or_compute(data, lambda: _parse_bytes(path, data)).model_copy(
+        deep=True
+    )
 
 
 def components_in(layers: LayerFile) -> set[str]:

@@ -30,7 +30,8 @@ def to_workspace_relative_posix(root: Path, path: Path) -> str:
 
 
 def hash_file(path: Path) -> str:
-    return hash_bytes(path.read_bytes())
+    with path.open("rb") as stream:
+        return f"{HASH_PREFIX}{hashlib.file_digest(stream, 'sha256').hexdigest()}"
 
 
 def hash_bytes(data: bytes) -> str:
@@ -117,7 +118,7 @@ class Lockfile(BaseModel):
     def read(cls, path: Path) -> Lockfile | None:
         if not path.is_file():
             return None
-        return cls.model_validate_json(path.read_text(encoding="utf-8"))
+        return cls.model_validate_json(path.read_bytes())
 
     def write(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

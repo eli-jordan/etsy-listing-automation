@@ -355,4 +355,9 @@ def proof_design_image(request: Request, receipt: int, version: str) -> Response
     design = workspace.order_image(receipt, f"{layout.ORDER_VERSIONS_DIR}/{version}.png")
     if not design.is_file():
         raise HTTPException(status_code=404, detail=f"order {receipt} has no version {version!r}")
-    return thumbnail_response(design, PROOF_DESIGN_MAX)
+    return thumbnail_response(
+        design,
+        PROOF_DESIGN_MAX,
+        if_none_match=request.headers.get("if-none-match"),
+        cache_dir=workspace.cache("thumbnails"),
+    )

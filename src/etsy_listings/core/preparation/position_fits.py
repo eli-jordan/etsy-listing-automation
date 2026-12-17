@@ -98,11 +98,15 @@ class PositionFit:
 
 
 def scene_map_content(content_digest: str, fits: Mapping[str | None, PositionFit]) -> str:
-    if not fits:
+    return scene_map_content_digests(content_digest, {key: fit.digest for key, fit in fits.items()})
+
+
+def scene_map_content_digests(content_digest: str, fit_digests: Mapping[str | None, str]) -> str:
+    if not fit_digests:
         return content_digest
     document = {
         "generation": content_digest,
-        "fits": {placement_key(key): fit.digest for key, fit in fits.items()},
+        "fits": {placement_key(key): digest for key, digest in fit_digests.items()},
     }
     return hashlib.sha256(json_bytes(document)).hexdigest()
 
@@ -152,6 +156,7 @@ _FITS: BoundedCache[tuple[Any, ...], PositionFit] = BoundedCache(
     256 * 1024 * 1024,
     size=lambda fit: sum(a.nbytes for a in arrays_of(fit.maps).values()),
 )
+_FIT_DIGESTS: BoundedCache[tuple[Any, ...], str] = BoundedCache(1024)
 
 
 class PositionFits:
@@ -215,26 +220,44 @@ class PositionFits:
                     if _LEASED[key] <= 0:
                         del _LEASED[key]
 
-    def read(self, request: FitRequest) -> PositionFit | None:
-        key = request.key
-        directory = self.workspace.position_fit(key)
+    def _fit_signature(self, request: FitRequest) -> tuple[Any, ...] | None:
+        directory = self.workspace.position_fit(request.key)
         try:
-            signature = (
+            return (
                 str(directory).casefold(),
                 *file_version(directory / _RECORD),
                 *file_version(directory / _ARCHIVE),
             )
         except OSError:
             return None
+
+    def read(self, request: FitRequest) -> PositionFit | None:
+        signature = self._fit_signature(request)
+        if signature is None:
+            return None
         cached = _FITS.get(signature)
         if cached is not None:
             return cached
+        directory = self.workspace.position_fit(request.key)
         try:
             fit = self._load(directory, request.inputs)
         except (OSError, ValueError):
             return None
         _FITS.put(signature, fit)
+        _FIT_DIGESTS.put(signature, fit.digest)
         return fit
+
+    def ensure_digest(self, request: FitRequest) -> str:
+        """The validated numerical digest of ``request``'s fit without pinning its float32 maps."""
+        signature = self._fit_signature(request)
+        if signature is not None:
+            cached = _FIT_DIGESTS.get(signature)
+            if cached is not None:
+                return cached
+        fit = self.ensure(request)
+        if (refreshed := self._fit_signature(request)) is not None:
+            _FIT_DIGESTS.put(refreshed, fit.digest)
+        return fit.digest
 
     def ensure(self, request: FitRequest) -> PositionFit:
         key = request.key

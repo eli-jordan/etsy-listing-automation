@@ -22,7 +22,6 @@ from PIL import Image
 from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import EtsyStates
-from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
 from etsy_listings.core.application.layer_previews import layered_scene
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
@@ -54,6 +53,8 @@ from etsy_listings.core.application.scene_previews import (
     SceneFrame,
     SceneLayers,
     layer_artwork,
+    peek_cached_scene,
+    photo_warp_preview_identity,
     remembered_scene,
     remembered_scene_was_wrong,
     saved_scene,
@@ -73,14 +74,17 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, gallery_version
-from etsy_listings.core.workspace.workspace import InvalidRefError, Workspace
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.editor_projections import garment_fields, wire_prices
 from etsy_listings.server.api.etsystate import etsy_states
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.scene_responses import (
+    PreviewScale,
     ScenePreviewQuery,
+    cached_scene_response,
+    cached_webp_response,
     layered_response,
     scene_response,
 )
@@ -164,18 +168,7 @@ def _representative_name(listing: Listing) -> str | None:
     return None if ref is None else Path(ref).stem
 
 
-def _backdrop(workspace: Workspace, name: str, listing: Listing | None) -> Backdrop | None:
-    ref = None if listing is None else representative(listing.design)
-    if ref is None:
-        return None
-    try:
-        path = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(name))
-    except InvalidRefError:
-        return None
-    return design_backdrop(workspace, path)
-
-
-def _summary(workspace: Workspace, row: ListingRow) -> ListingSummary:
+def _summary(row: ListingRow) -> ListingSummary:
     listing = row.listing
     return from_object(
         ListingSummary,
@@ -191,7 +184,8 @@ def _summary(workspace: Workspace, row: ListingRow) -> ListingSummary:
         section=listing.etsy.section if listing is not None else None,
         kind=listing.kind if listing is not None else "stock",
         deploy=deploy_change(row.status, row.etsy_listing_id),
-        design_backdrop=_backdrop(workspace, row.name, listing),
+        design_backdrop=row.design_backdrop,
+        design_version=row.design_version,
     )
 
 
@@ -228,7 +222,7 @@ def _detail(
     request: Request, name: str, *, field_errors: dict[str, str] | None = None
 ) -> ListingDetail:
     workspace = app_state.workspace(request)
-    view = read_listing(workspace, name, etsy_states=_etsy_states(request))
+    view = read_listing(workspace, name, etsy_states=_etsy_states_to_draw(request))
     if field_errors:
         view = dataclasses.replace(view, field_errors=field_errors)
     return _project(workspace, view)
@@ -249,7 +243,7 @@ def list_listings(request: Request, response: Response) -> list[ListingSummary]:
     timer = PhaseTimer()
     with timer.phase("total"):
         rows = listing_rows(workspace, etsy_states=_etsy_states_to_draw(request), timer=timer)
-        summaries = [_summary(workspace, row) for row in rows]
+        summaries = [_summary(row) for row in rows]
     response.headers["Server-Timing"] = server_timing(timer.seconds)
     return summaries
 
@@ -325,7 +319,7 @@ def delete_listing(
     )
     if deletion.wiped:
         return Response(status_code=204)
-    return _summary(workspace, listing_row(workspace, name, etsy_state=deletion.etsy_state))
+    return _summary(listing_row(workspace, name, etsy_state=deletion.etsy_state))
 
 
 @router.post(
@@ -489,18 +483,81 @@ def scene_preview(
     workspace = target.workspace
     if_none_match = request.headers.get("if-none-match")
     layers = _scene_layers(target, template, query.colour, query.entry)
-    scene = partial(saved_scene, workspace, template, layers, images=PREVIEW_IMAGES)
+    cache_dir = workspace.cache("scene-previews")
+    immutable = bool(query.v and query.entry is not None)
     image: ImageLayers = NoLayers()
     if query.layers and query.entry is not None:
         image = LayeredImages(workspace, target.name).image(query.entry)
     if not isinstance(image, NoLayers):
-        layered = layered_scene(workspace, image, partial(scene, size="full"))
-        return layered_response(layered, query.scale, if_none_match=if_none_match)
-    if query.scale == "full":
-        picture = remembered_scene(workspace, template, layers, images=PREVIEW_IMAGES)
-    else:
-        picture = scene(size=query.scale)
-    return scene_response(picture, if_none_match=if_none_match)
+        cached = peek_cached_scene(workspace, template, layers, remembered=True)
+        layered = layered_scene(
+            workspace,
+            image,
+            partial(saved_scene, workspace, template, layers, images=PREVIEW_IMAGES, size="full"),
+            cached_base=cached,
+        )
+        return layered_response(
+            layered,
+            query.scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=immutable,
+        )
+    cached = peek_cached_scene(workspace, template, layers, remembered=True)
+    if cached is not None:
+        answered = cached_scene_response(
+            cached,
+            scale=query.scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=immutable,
+        )
+        if answered is not None:
+            return answered
+    return _compose_scene_preview(
+        workspace,
+        template,
+        layers,
+        query,
+        if_none_match=if_none_match,
+        cache_dir=cache_dir,
+        immutable=immutable,
+    )
+
+
+def _compose_scene_preview(  # noqa: PLR0913 -- forwards workspace, scene inputs and HTTP cache options
+    workspace: Workspace,
+    template: str,
+    layers: SceneLayers,
+    query: ScenePreviewQuery,
+    *,
+    if_none_match: str | None,
+    cache_dir: Path,
+    immutable: bool,
+) -> Response:
+    preview_id = (
+        photo_warp_preview_identity(workspace, template, layers) if query.scale != "full" else None
+    )
+    if preview_id is not None and query.scale != "full":
+        answered = cached_webp_response(
+            preview_id,
+            scale=query.scale,
+            if_none_match=if_none_match,
+            cache_dir=cache_dir,
+            immutable=immutable,
+        )
+        if answered is not None:
+            return answered
+    scene_size: PreviewScale = "full" if query.scale == "full" else "editor"
+    picture = remembered_scene(workspace, template, layers, size=scene_size, images=PREVIEW_IMAGES)
+    return scene_response(
+        picture,
+        scale=query.scale,
+        if_none_match=if_none_match,
+        cache_dir=cache_dir,
+        immutable=immutable,
+        frame_identity=preview_id,
+    )
 
 
 @router.get("/{name}/scene-preview/check", response_model=SceneCheckResponse)

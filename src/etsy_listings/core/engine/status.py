@@ -27,13 +27,43 @@ ListingGesture = Literal["delete", "retire", "un-retire", "cancel", "renew"]
 DeployChange = Literal["add", "edit", "remove"]
 
 
-def remote_ids(workspace: Workspace, name: str) -> tuple[int | None, str | None]:
-    lock = Lockfile.read(workspace.lock_file(name))
+@dataclass(frozen=True)
+class RemoteState:
+    live: bool
+    lifecycle: ListingLifecycle | None = None
+    etsy_state: str | None = None
+
+
+def remote_ids_from(lock: Lockfile | None) -> tuple[int | None, str | None]:
     if lock is None:
         return None, None
     etsy = lock.remote.get(ETSY_LISTING_ID_KEY)
     product = lock.remote.get(PRODUCT_ID_KEY)
     return (int(etsy) if etsy else None), (str(product) if product else None)
+
+
+def remote_ids(workspace: Workspace, name: str) -> tuple[int | None, str | None]:
+    return remote_ids_from(Lockfile.read(workspace.lock_file(name)))
+
+
+def listing_status_with_lock(
+    workspace: Workspace,
+    name: str,
+    lock: Lockfile | None,
+    remote: RemoteState,
+) -> ListingStatus:
+    applied = lock.parse_applied_for("etsy_listing", AppliedEtsyListing) if lock else None
+    return listing_status(
+        StatusInputs(
+            applied=lock is not None and bool(lock.stages_completed),
+            edited=_edited(workspace, name),
+            live=remote.live,
+            lifecycle=remote.lifecycle,
+            etsy_state=remote.etsy_state,
+            last_applied_lifecycle="retired" if applied and applied.state == "inactive" else None,
+            incomplete=lock is not None and lock.incomplete is not None,
+        )
+    )
 
 
 def workspace_listing_status(
@@ -45,17 +75,8 @@ def workspace_listing_status(
     etsy_state: str | None = None,
 ) -> ListingStatus:
     lock = Lockfile.read(workspace.lock_file(name))
-    applied = lock.parse_applied_for("etsy_listing", AppliedEtsyListing) if lock else None
-    return listing_status(
-        StatusInputs(
-            applied=lock is not None and bool(lock.stages_completed),
-            edited=_edited(workspace, name),
-            live=live,
-            lifecycle=lifecycle,
-            etsy_state=etsy_state,
-            last_applied_lifecycle="retired" if applied and applied.state == "inactive" else None,
-            incomplete=lock is not None and lock.incomplete is not None,
-        )
+    return listing_status_with_lock(
+        workspace, name, lock, RemoteState(live=live, lifecycle=lifecycle, etsy_state=etsy_state)
     )
 
 

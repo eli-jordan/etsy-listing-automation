@@ -13,6 +13,15 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from PIL import Image
+
+from etsy_listings.core.bounded_cache import BoundedCache
+
+_SHA256_CACHE: BoundedCache[tuple[str, tuple[int | str, ...]], str] = BoundedCache(2048)
+_IMAGE_SIZE_CACHE: BoundedCache[tuple[str, tuple[int | str, ...]], tuple[int, int]] = BoundedCache(
+    4096
+)
+
 # USN_RECORD_V2 (winioctl.h): the version this reads, and the header bytes
 # up to and including its Usn field.
 _USN_RECORD_V2 = 2
@@ -110,14 +119,14 @@ if sys.platform == "win32":
 TreeVersion = tuple[tuple[str, int, int], ...]
 
 
-def tree_version(directory: Path) -> TreeVersion:
+def tree_version(directory: Path, *, skip_dirs: frozenset[str] = frozenset()) -> TreeVersion:
     """Stat-only: use it only where the reader that acts on the answer re-reads the files."""
     found: list[tuple[str, int, int]] = []
     visited: set[tuple[int, int]] = set()
     pending = [directory]
     while pending:
         for entry in _unvisited_entries(pending.pop(), visited):
-            _version_entry(entry, found, pending)
+            _version_entry(entry, found, pending, skip_dirs)
     return tuple(sorted(found))
 
 
@@ -134,11 +143,15 @@ def _unvisited_entries(directory: Path, visited: set[tuple[int, int]]) -> list[o
 
 
 def _version_entry(
-    entry: os.DirEntry[str], found: list[tuple[str, int, int]], pending: list[Path]
+    entry: os.DirEntry[str],
+    found: list[tuple[str, int, int]],
+    pending: list[Path],
+    skip_dirs: frozenset[str],
 ) -> None:
     try:
         if entry.is_dir():
-            pending.append(Path(entry.path))
+            if entry.name not in skip_dirs:
+                pending.append(Path(entry.path))
             return
         stat = entry.stat()
     except OSError:
@@ -158,3 +171,28 @@ def file_version(path: Path) -> tuple[int | str, ...]:
     if sys.platform == "win32":
         return _windows_version(path, stamp)
     return stamp
+
+
+def file_sha256(path: Path) -> str:
+    """SHA-256 hex digest of ``path``, memoised by its :func:`file_version`."""
+    resolved = path.resolve()
+    key = (str(resolved).casefold(), file_version(resolved))
+
+    def compute() -> str:
+        with resolved.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+
+    return _SHA256_CACHE.get_or_compute(key, compute)
+
+
+def image_size(path: Path) -> tuple[int, int]:
+    """``(width, height)`` of an image file, memoised by its :func:`file_version`."""
+    resolved = path.resolve()
+    key = (str(resolved).casefold(), file_version(resolved))
+
+    def read_size() -> tuple[int, int]:
+        with Image.open(resolved) as image:
+            width, height = image.size
+            return int(width), int(height)
+
+    return _IMAGE_SIZE_CACHE.get_or_compute(key, read_size)

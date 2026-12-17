@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCheckedPicture } from "../hooks/useCheckedPicture";
 import { LAYERS_FAILED, useLayersShown } from "../hooks/useLayersShown";
@@ -14,6 +14,10 @@ export interface LightboxItem {
   id: string;
   label: string;
   url: string;
+  /** Full-resolution URL shown when the user toggles 1:1 mode; defaults to `url`. */
+  fullUrl?: string;
+  /** Already-cached tile preview shown behind the image until it finishes decoding. */
+  placeholderUrl?: string;
   kind?: "image" | "video";
 }
 
@@ -73,7 +77,21 @@ export function Lightbox({
     onIndexChange,
   });
   useSheetDrag(root, { moves: stage, fade: true, enabled: !fingerPans, onDismiss: onClose });
-  usePreloadNeighbours(items, index);
+
+  const [, setReadyTick] = useState(0);
+  const markReady = useCallback((url: string) => {
+    if (rememberDecoded(url)) setReadyTick((tick) => tick + 1);
+  }, []);
+  const currentReady =
+    item === undefined || item.kind === "video" || DECODED_URLS.has(itemUrl(item, actualSize));
+  usePreloadNeighbours({
+    items,
+    index,
+    actualSize,
+    swipesEnabled,
+    waitForCurrent: swipesEnabled && !currentReady,
+    onDecoded: markReady,
+  });
 
   if (!item) return null;
 
@@ -137,13 +155,18 @@ export function Lightbox({
                   aria-hidden={at === "current" ? undefined : true}
                   inert={at !== "current"}
                 >
-                  <Picture item={slide} />
+                  <Picture
+                    item={slide}
+                    actualSize={actualSize}
+                    active={at === "current"}
+                    onReady={markReady}
+                  />
                 </div>
               );
             })}
           </div>
         ) : (
-          <Picture key={item.id} item={item} />
+          <Picture key={item.id} item={item} actualSize={actualSize} active onReady={markReady} />
         )}
       </div>
     </div>
@@ -175,23 +198,102 @@ function stageClass(actualSize: boolean, swipesEnabled: boolean): string {
   return `lightbox__stage flex-1 min-h-0 flex pt-0 px-3 pb-3 ${actualSize ? ACTUAL : "items-center justify-center"} ${overflow} phone-landscape:p-[0_max(var(--space-3),env(safe-area-inset-right,0px))_max(var(--space-2),env(safe-area-inset-bottom,0px))_max(var(--space-3),env(safe-area-inset-left,0px))]`;
 }
 
-function Picture({ item }: { item: LightboxItem }) {
-  const { src, failed } = useLayersShown(useCheckedPicture(item.url));
-  return item.kind === "video" ? (
-    <video
-      src={item.url}
-      aria-label={item.label}
-      className="lightbox__image max-w-full max-h-full object-contain"
-      controls
-      playsInline
-      preload="metadata"
-    />
-  ) : (
+const DECODED_URLS = new Set<string>();
+const MAX_DECODED_URLS = 200;
+const MAX_PRELOAD_IN_FLIGHT = 2;
+
+function rememberDecoded(url: string): boolean {
+  if (DECODED_URLS.has(url)) return false;
+  if (DECODED_URLS.size >= MAX_DECODED_URLS) {
+    const oldest = DECODED_URLS.values().next().value;
+    if (oldest !== undefined) DECODED_URLS.delete(oldest);
+  }
+  DECODED_URLS.add(url);
+  return true;
+}
+
+function revealDecoded(image: HTMLImageElement, done: () => void) {
+  if (typeof image.decode !== "function") {
+    done();
+    return;
+  }
+  image.decode().then(done, done);
+}
+
+function itemUrl(item: LightboxItem, actualSize: boolean): string {
+  return actualSize ? (item.fullUrl ?? item.url) : item.url;
+}
+
+function Picture({
+  item,
+  actualSize,
+  active,
+  onReady,
+}: {
+  item: LightboxItem;
+  actualSize: boolean;
+  active: boolean;
+  onReady: (url: string) => void;
+}) {
+  const targetUrl = itemUrl(item, actualSize);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const checked = useCheckedPicture(targetUrl, active && DECODED_URLS.has(targetUrl));
+  const { src, failed } = useLayersShown(checked);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el === null || !el.complete || el.naturalWidth === 0 || DECODED_URLS.has(src)) return;
+    let cancelled = false;
+    revealDecoded(el, () => {
+      if (!cancelled) onReady(src);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src, onReady]);
+
+  if (item.kind === "video") {
+    return (
+      <video
+        src={item.url}
+        aria-label={item.label}
+        className="lightbox__image max-w-full max-h-full object-contain"
+        controls
+        playsInline
+        preload="metadata"
+      />
+    );
+  }
+
+  const shown = DECODED_URLS.has(src) || failedUrl === src;
+  const placeholder = !shown && !actualSize ? item.placeholderUrl : undefined;
+  return (
     <>
+      {placeholder !== undefined && (
+        <img
+          src={placeholder}
+          alt=""
+          aria-hidden="true"
+          decoding="async"
+          className="lightbox__placeholder pointer-events-none absolute max-w-full max-h-full w-full h-full object-contain"
+        />
+      )}
+      {!shown && placeholder === undefined && active && (
+        <span
+          aria-hidden="true"
+          className="lightbox__spinner pointer-events-none absolute size-8 rounded-full border-2 border-bg/25 border-t-bg/85 animate-spin"
+        />
+      )}
       <img
+        ref={imgRef}
         src={src}
         alt={item.label}
-        className="lightbox__image max-w-full max-h-full object-contain"
+        decoding="async"
+        fetchPriority={active ? "high" : "low"}
+        onLoad={(event) => revealDecoded(event.currentTarget, () => onReady(src))}
+        onError={() => setFailedUrl(src)}
+        className={`lightbox__image max-w-full max-h-full object-contain transition-opacity duration-150 ${shown ? "opacity-100" : "opacity-0"}`}
       />
       {failed && (
         <ErrorText className="absolute inset-x-0 bottom-4 mx-auto w-fit rounded-sm bg-bg px-3 py-2">
@@ -202,23 +304,93 @@ function Picture({ item }: { item: LightboxItem }) {
   );
 }
 
-const PRELOAD_REACH = 2;
+interface PreloadOptions {
+  items: readonly LightboxItem[];
+  index: number;
+  actualSize: boolean;
+  swipesEnabled: boolean;
+  waitForCurrent: boolean;
+  onDecoded: (url: string) => void;
+}
+
+/** Ordered neighbour URLs to warm ahead of a step. On phone, `index - 1..index + 1` are
+ * already mounted in the carousel (which does not wrap), so lookahead reaches past them. */
+function preloadTargets(
+  items: readonly LightboxItem[],
+  index: number,
+  actualSize: boolean,
+  swipesEnabled: boolean,
+  direction: 1 | -1,
+): string[] {
+  const offsets = swipesEnabled
+    ? [2 * direction, 3 * direction, 4 * direction, -2 * direction]
+    : [1, -1, 2, -2];
+  const urls: string[] = [];
+  for (const delta of offsets) {
+    const raw = index + delta;
+    if (swipesEnabled && (raw < 0 || raw >= items.length)) continue;
+    const target = items[((raw % items.length) + items.length) % items.length];
+    if (target === undefined || target.kind === "video") continue;
+    const url = itemUrl(target, actualSize);
+    if (!urls.includes(url)) urls.push(url);
+  }
+  return urls;
+}
 
 /** The browser cache serves these to the `<img>`; the elements are kept so it holds them. */
-function usePreloadNeighbours(items: readonly LightboxItem[], index: number) {
+function usePreloadNeighbours({
+  items,
+  index,
+  actualSize,
+  swipesEnabled,
+  waitForCurrent,
+  onDecoded,
+}: PreloadOptions) {
   const loaded = useRef(new Map<string, HTMLImageElement>());
+  const lastIndex = useRef(index);
+  const direction = useRef<1 | -1>(1);
+
   useEffect(() => {
-    if (items.length < 2) return;
-    for (let delta = -PRELOAD_REACH; delta <= PRELOAD_REACH; delta += 1) {
-      if (delta === 0) continue;
-      const item = items[(((index + delta) % items.length) + items.length) % items.length];
-      if (item === undefined || item.kind === "video" || loaded.current.has(item.url)) continue;
+    if (index !== lastIndex.current) {
+      direction.current = index < lastIndex.current ? -1 : 1;
+      lastIndex.current = index;
+    }
+    if (items.length < 2 || waitForCurrent) return;
+    const pending = preloadTargets(
+      items,
+      index,
+      actualSize,
+      swipesEnabled,
+      direction.current,
+    ).filter((url) => !loaded.current.has(url));
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    const limit = swipesEnabled ? MAX_PRELOAD_IN_FLIGHT : pending.length;
+    let cursor = 0;
+
+    const launchNext = () => {
+      if (cancelled || cursor >= pending.length) return;
+      const url = pending[cursor] as string;
+      cursor += 1;
       const image = new Image();
       image.decoding = "async";
-      image.src = item.url;
-      // The visible <img> reports a failure.
-      image.decode().catch(() => {});
-      loaded.current.set(item.url, image);
-    }
-  }, [items, index]);
+      image.fetchPriority = "low";
+      const finish = () => {
+        if (!cancelled) launchNext();
+      };
+      image.onload = () => {
+        revealDecoded(image, () => onDecoded(url));
+        finish();
+      };
+      image.onerror = finish;
+      image.src = url;
+      loaded.current.set(url, image);
+    };
+
+    for (let i = 0; i < Math.min(limit, pending.length); i += 1) launchNext();
+    return () => {
+      cancelled = true;
+    };
+  }, [items, index, actualSize, swipesEnabled, waitForCurrent, onDecoded]);
 }

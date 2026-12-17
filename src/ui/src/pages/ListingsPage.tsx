@@ -1,8 +1,8 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageHead } from "../components/ui/PageHead";
 import { Link, useNavigate } from "react-router-dom";
-import { deleteListing, patchListing } from "../api/listings";
+import { deleteListing, getListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
 import { latestRun, startRun } from "../api/runs";
 import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
@@ -30,7 +30,7 @@ import {
 import { CustomTag, OrdersLink } from "./listings/customListings";
 import { ListingCard } from "./listings/ListingCard";
 import { KIND_LABELS, type OrderCount, useOrderCounts } from "./listings/listingKinds";
-import { useData } from "../shell/query";
+import { queryClient, useData } from "../shell/query";
 
 function gestureLabel(row: ListingSummary, gesture: Gesture): string {
   return gesture === "delete" ? deleteLabel(row) : GESTURE_LABELS[gesture];
@@ -55,6 +55,38 @@ function UndoMarkIcon() {
 const QUIET =
   "ml-1 border border-divider [background:transparent] p-[3px_8px] font-body text-sm leading-[1.2] font-medium text-ink-soft hover:not-disabled:[border-color:color-mix(in_srgb,var(--color-danger)_28%,transparent)] hover:not-disabled:[background:color-mix(in_srgb,var(--color-danger)_16%,var(--color-bg))] hover:not-disabled:text-danger-700";
 
+const PREFETCH_DELAY_MS = 60;
+const PREFETCH_FRESH_MS = 5_000;
+const PREFETCH_KEEP_MS = 10_000;
+
+/** Warms the editor query on a brief hover or focus pause so clicking opens without a load wait. */
+function useListingPrefetch() {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useCallback(() => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+  useEffect(() => cancel, [cancel]);
+  const schedule = useCallback(
+    (name: string) => {
+      cancel();
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        void queryClient.prefetchQuery({
+          queryKey: ["listing-editor", name],
+          queryFn: () => getListing(name),
+          staleTime: PREFETCH_FRESH_MS,
+          gcTime: PREFETCH_KEEP_MS,
+        });
+      }, PREFETCH_DELAY_MS);
+    },
+    [cancel],
+  );
+  return { schedule, cancel };
+}
+
 function ListingsTable({
   rows,
   orders,
@@ -65,6 +97,7 @@ function ListingsTable({
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
 }) {
   const navigate = useNavigate();
+  const prefetch = useListingPrefetch();
   return (
     <table className="listings">
       <thead>
@@ -76,14 +109,18 @@ function ListingsTable({
         </tr>
       </thead>
       <tbody>
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <tr key={row.name}>
             <td>
               <div className="flex items-center gap-[6px]">
-                <ListingHover listing={row}>
+                <ListingHover listing={row} eager={index < 20}>
                   <button
                     type="button"
                     className="listing-row__link"
+                    onMouseEnter={() => prefetch.schedule(row.name)}
+                    onMouseLeave={prefetch.cancel}
+                    onFocus={() => prefetch.schedule(row.name)}
+                    onBlur={prefetch.cancel}
                     onClick={() => navigate(`/listings/${encodeURIComponent(row.name)}`)}
                   >
                     {row.name}
@@ -308,12 +345,13 @@ export function ListingsPage() {
 
       {isPhone ? (
         <ListCards label="Listings">
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <ListingCard
               key={row.name}
               row={row}
               count={row.kind === "custom" ? orders.get(row.name) : undefined}
               onGesture={(listing, gesture) => void runGesture(listing, gesture)}
+              eager={index < 12}
             />
           ))}
         </ListCards>

@@ -45,7 +45,7 @@ from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPo
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
-from etsy_listings.core.config.media import ListingTemplateMedia, MediaKind
+from etsy_listings.core.config.media import ListingTemplateMedia, MediaEntry, MediaKind
 from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.config.settings import (
     AiProviderSettings,
@@ -260,6 +260,8 @@ class ListingSummary(ApiModel):
     design_backdrop: Literal["light", "dark"] | None = None
     """The backdrop ``design`` reads against in a list: ``light`` behind a dark design;
     ``None`` with no readable design."""
+    design_version: str | None = None
+    """File-stat cache token for ``design``, so its thumbnail URL can be cached immutably."""
 
 
 class ResolvedPrice(ApiModel):
@@ -601,6 +603,16 @@ class StagingPatch(ApiModel):
     remove: list[str] = []
 
 
+class LeadPicture(ApiModel):
+    """A listing's first gallery image, carried on a batch row so a mobile hero fetches its
+    mockup directly without waiting for a per-listing ``GET /api/listings/{name}`` round trip."""
+
+    entry: MediaEntry
+    """The first non-video entry of ``listing.media``."""
+    versions: PictureVersions | None = None
+    """Its scene/layered cache tokens when ``entry`` is a template mockup."""
+
+
 class BatchRowDetail(BatchRow):
     """A batch row as the Batches page shows it: the stored row less its bookkeeping, and
     what the queue and the listing say about it now."""
@@ -628,6 +640,14 @@ class BatchRowDetail(BatchRow):
     deployable: bool = False
     """Whether Deploy reviewed takes this row: reviewed, with changes its
     last apply did not deploy."""
+    lead_picture: LeadPicture | None = None
+    """The listing's first gallery image when open, or ``None`` if it has none."""
+    design_backdrop: Literal["light", "dark"] | None = None
+    """The backdrop ``design`` reads against in a batch card, available before the listings
+    list loads."""
+    design_version: str | None = None
+    """File-stat cache token for ``design`` when open, so the batch view shares the listings
+    table's immutable thumbnail URL."""
 
 
 BatchStatus = Literal["staging", "drafting", "in_review", "complete", "stopped"]

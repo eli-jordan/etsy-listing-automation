@@ -75,3 +75,70 @@ def test_a_saved_position_previews_its_fit_as_the_render_stage_renders_it(
     assert identity != unpositioned.headers["X-Render-Identity"]
     again = TestClient(create_app(workspace)).get(URL, params={"template": "shirt"})
     assert again.content == response.content
+
+
+def test_editor_scale_serves_webp_with_etag_304_and_invalidates_when_design_changes(
+    workspace_root: Path,
+) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    from etsy_listings.server.api.imagecache import EDITOR_MAX_EDGE
+
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    client = TestClient(create_app(workspace))
+
+    first = client.get(URL, params={"template": "shirt", "scale": "editor"})
+    assert first.status_code == 200, first.text
+    assert first.headers["content-type"] == "image/webp"
+    etag = first.headers["etag"]
+    assert etag.endswith('/editor"')
+    with Image.open(BytesIO(first.content)) as rendered:
+        assert max(rendered.size) <= EDITOR_MAX_EDGE
+
+    not_modified = client.get(
+        URL,
+        params={"template": "shirt", "scale": "editor"},
+        headers={"If-None-Match": etag},
+    )
+    assert not_modified.status_code == 304
+    assert not_modified.headers["etag"] == etag
+
+    design = workspace.design_file("take-a-hike")
+    Image.new("RGBA", (300, 300), (20, 180, 90, 255)).save(design)
+    updated = client.get(
+        URL,
+        params={"template": "shirt", "scale": "editor"},
+        headers={"If-None-Match": etag},
+    )
+    assert updated.status_code == 200
+    assert updated.headers["etag"] != etag
+    assert updated.content != first.content
+
+
+def test_tile_scale_serves_small_webp_and_versioned_entry_sets_immutable_cache_control(
+    workspace_root: Path,
+) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    from etsy_listings.server.api.scene_responses import IMMUTABLE_CACHE_CONTROL, TILE_MAX_EDGE
+
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    client = TestClient(create_app(workspace))
+    detail = client.get(f"/api/listings/{FIXTURE_LISTING}").json()
+    entry_id = detail["media"][0]["id"]
+    version = detail["picture_versions"][entry_id]["scene"]
+
+    tile = client.get(
+        URL,
+        params={"template": "shirt", "scale": "tile", "entry": entry_id, "v": version},
+    )
+    assert tile.status_code == 200, tile.text
+    assert tile.headers["content-type"] == "image/webp"
+    assert tile.headers["etag"].endswith('/tile"')
+    assert tile.headers["cache-control"] == IMMUTABLE_CACHE_CONTROL
+    with Image.open(BytesIO(tile.content)) as rendered:
+        assert max(rendered.size) <= TILE_MAX_EDGE

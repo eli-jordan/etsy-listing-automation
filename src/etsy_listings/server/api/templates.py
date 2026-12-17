@@ -33,6 +33,7 @@ from etsy_listings.core.batches.records import BatchRecords
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.preparation.readiness import NOT_REQUIRED, maps_required
 from etsy_listings.core.render.config import AnyTemplate, TemplateConfig
+from etsy_listings.core.render.io import load_template_base
 from etsy_listings.core.workspace.template_state import (
     TemplateConfigMissingError,
     TemplateConfigUnreadableError,
@@ -331,12 +332,37 @@ def get_positioned_listings(
 @router.get("/{name}/swatch", response_model=SwatchResponse)
 def swatch(template: Annotated[Target, Depends(target)], colour: str) -> SwatchResponse:
     """This colour's real garment shade, for a quick-glance dot next to its
-    name -- sampled off the colour's own photo, decoded through the preview
-    memo. Any kind but colour-matrix 404s, as a photo-less colour does."""
+    name -- sampled off the colour's own photo, memoised by file version.
+    Any kind but colour-matrix 404s, as a photo-less colour does."""
     hex_colour = template_swatch(
         template.workspace,
         template.name,
         colour,
-        photo=lambda path: PREVIEW_IMAGES.base(path).image,
+        photo=load_template_base,
     )
     return SwatchResponse(hex=hex_colour)
+
+
+@router.get("/{name}/swatches", response_model=dict[str, str])
+def swatches(
+    template: Annotated[Target, Depends(target)],
+    colours: str | None = None,
+) -> dict[str, str]:
+    """Garment shade hex strings for every requested colour (comma-separated, or every photo
+    in the template when omitted) in one request. Missing colours are left out."""
+    workspace, name = template.workspace, template.name
+    wanted = (
+        [c.strip() for c in colours.split(",") if c.strip()]
+        if colours is not None
+        else workspace.template_colours(name)
+    )
+    found: dict[str, str] = {}
+    for colour in wanted:
+        with suppress(UserFacingError, OSError, ValueError):
+            found[colour] = template_swatch(
+                workspace,
+                name,
+                colour,
+                photo=load_template_base,
+            )
+    return found

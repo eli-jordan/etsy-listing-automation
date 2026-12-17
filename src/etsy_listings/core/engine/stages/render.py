@@ -46,7 +46,12 @@ from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest, write_atomic
-from etsy_listings.core.preparation.scenes import Composition, PreparedLayer, lease_scene
+from etsy_listings.core.preparation.scenes import (
+    Composition,
+    PreparedLayer,
+    lease_scene,
+    plan_scene,
+)
 from etsy_listings.core.render.config import (
     AnyTemplate,
     BoundingBox,
@@ -246,24 +251,47 @@ class SceneWork:
                 yield partial(bench.draw_photo_warp, self, photo_warp)
             case PreparedRender() as prepared:
                 try:
-                    with self._leased(prepared, bench.workspace) as draw:
+                    with self._leased(prepared, bench) as draw:
                         yield draw
                 except ArtifactError as exc:
                     raise StageBlockedError(str(exc)) from exc
 
     @contextmanager
-    def _leased(self, render: PreparedRender, workspace: Workspace) -> Iterator[Draw]:
+    def _leased(self, render: PreparedRender, bench: _Bench) -> Iterator[Draw]:
+        workspace = bench.workspace
+        layer_paths = [(layer.design, layer.placement_id) for layer in self.layers]
+        planned = plan_scene(
+            workspace,
+            self.template,
+            self.base_image,
+            layer_paths,
+            render.appearance,
+            boxes=render.boxes,
+            expected=render.inputs,
+        )
+        if planned.identity != render.identity:
+            raise ArtifactError("Render inputs changed; plan the listing again")
+        cache = SceneCache(workspace)
+        cached_png = cache.read(planned.identity)
+        if cached_png is not None:
+            yield lambda target: write_atomic(target, cached_png)
+            return
+        base, photo_pixels = bench.photo_with_digest(self.base_image)
         composition = Composition(
-            base=load_template_base(self.base_image),
-            layers=_prepared_layers(self.layers, load_design),
+            base=base,
+            layers=[
+                PreparedLayer(*bench.design_for_layer(layer.design, layer.placement_id))
+                for layer in self.layers
+            ],
             appearance=render.appearance,
+            photo_pixels=photo_pixels,
             boxes=render.boxes,
         )
         with lease_scene(workspace, self.template, composition, expected=render.inputs) as scene:
             if scene.identity != render.identity:
                 raise ArtifactError("Render inputs changed; plan the listing again")
             # Keyed by the identity lease_scene computed from the decoded pixels.
-            yield lambda target: write_atomic(target, scene.encoded(SceneCache(workspace)))
+            yield lambda target: write_atomic(target, scene.encoded(cache))
 
     def swatches(self, bench: _Bench) -> tuple[Swatch, ...]:
         photo = bench.photo(self.base_image)
@@ -486,12 +514,6 @@ def _layer_specs(
     ]
 
 
-def _prepared_layers(
-    layers: Sequence[ResolvedLayer], design: Callable[[Path], RGBA]
-) -> list[PreparedLayer]:
-    return [PreparedLayer(design(layer.design), layer.placement_id) for layer in layers]
-
-
 @dataclass(frozen=True)
 class _SceneRef:
     template_name: str
@@ -532,23 +554,21 @@ def _scene_render(
         )
     appearance = renderer.config.appearance
     try:
-        with lease_scene(
+        planned = plan_scene(
             workspace,
             ref.template_name,
-            Composition(
-                base=load_template_base(photo),
-                layers=_prepared_layers(layers, load_design),
-                appearance=appearance,
-                boxes=ref.boxes,
-            ),
-        ) as scene:
-            return PreparedRender(
-                inputs=scene.inputs,
-                appearance=appearance,
-                identity=scene.identity,
-                map_content=scene.map_content,
-                boxes=ref.boxes,
-            )
+            photo,
+            [(layer.design, layer.placement_id) for layer in layers],
+            appearance,
+            boxes=ref.boxes,
+        )
+        return PreparedRender(
+            inputs=planned.inputs,
+            appearance=appearance,
+            identity=planned.identity,
+            map_content=planned.map_content,
+            boxes=ref.boxes,
+        )
     except ArtifactError as exc:
         return Blocked(str(exc))
 
@@ -808,7 +828,7 @@ class _Bench:
     listing: str
     previewing: bool
     designs: dict[Path, tuple[RGBA, str]] = field(default_factory=dict)
-    _last_photo: tuple[Path, RGB] | None = None
+    _last_photo: tuple[Path, RGB, str] | None = None
 
     def picture(self, scene: SceneWork) -> Path:
         """What layers are drawn over: the render apply has just written, or a preview's scene
@@ -818,9 +838,19 @@ class _Bench:
 
     def photo(self, path: Path) -> RGB:
         """Keeps only the last photo: each is a full-size array."""
+        return self.photo_with_digest(path)[0]
+
+    def photo_with_digest(self, path: Path) -> tuple[RGB, str]:
         if self._last_photo is None or self._last_photo[0] != path:
-            self._last_photo = (path, load_template_base(path))
-        return self._last_photo[1]
+            base = load_template_base(path)
+            self._last_photo = (path, base, photo_digest(base))
+        return self._last_photo[1], self._last_photo[2]
+
+    def design_for_layer(
+        self, path: Path, placement_id: str | None
+    ) -> tuple[RGBA, str | None, str]:
+        pixels, digest = self._design(path)
+        return pixels, placement_id, digest
 
     def _design(self, path: Path) -> tuple[RGBA, str]:
         if path not in self.designs:

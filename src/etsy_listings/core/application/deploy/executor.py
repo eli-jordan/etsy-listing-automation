@@ -134,7 +134,7 @@ class RunExecutor:
 
     def _run_plan(self, run: Run) -> None:
         run.transition_plan("planning")
-        ctx = self.context_factory(self.workspace.snapshot(), None)
+        ctx = self.context_factory(self.workspace.snapshot(), None).with_run_caches()
 
         def emit(event: EngineRunEvent) -> None:
             self._append_engine_event(run, event)

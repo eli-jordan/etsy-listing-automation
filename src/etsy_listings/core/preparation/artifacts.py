@@ -44,7 +44,7 @@ from etsy_listings.core.workspace.calibration import (
     MaskPhotoMismatchError,
     json_bytes,
 )
-from etsy_listings.core.workspace.file_version import file_version
+from etsy_listings.core.workspace.file_version import file_sha256, file_version
 from etsy_listings.core.workspace.template_state import template_state
 
 SCHEMA: Literal[2] = 2
@@ -383,8 +383,7 @@ def _manifest_digest(manifest: Manifest) -> str:
 
 
 def file_checksum(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+    return file_sha256(path)
 
 
 def read_maps(

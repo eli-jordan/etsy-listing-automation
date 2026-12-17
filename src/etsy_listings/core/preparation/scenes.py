@@ -2,6 +2,7 @@ import threading
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from PIL import Image
 
@@ -16,8 +17,9 @@ from etsy_listings.core.preparation.position_fits import (
     PositionFits,
     positioned_quads,
     scene_map_content,
+    scene_map_content_digests,
 )
-from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest
+from etsy_listings.core.preparation.scene_cache import PIXEL_DIGESTS, SceneCache, photo_digest
 from etsy_listings.core.render.config import LayerBoxes, MarigoldAppearance
 from etsy_listings.core.render.identity import artwork_identity, prepared_scene_identity
 from etsy_listings.core.render.io import MARIGOLD_PNG_COMPRESSION, encode_png
@@ -29,6 +31,7 @@ from etsy_listings.core.render.material import (
 )
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
 from etsy_listings.core.workspace import Workspace
+from etsy_listings.core.workspace.file_version import image_size
 from etsy_listings.core.workspace.template_state import template_state
 
 MAX_CONCURRENT_RENDERS = 4
@@ -124,6 +127,77 @@ class Composition:
     boxes: LayerBoxes = field(default_factory=dict)
     """The listing's saved position for this template (ADR-0058). A layer it
     moves renders with its own position fit, never the template's maps."""
+
+
+@dataclass(frozen=True)
+class PlannedScene:
+    """Validated preparation inputs and exact scene identity, computed without decompressing
+    already-validated material maps or re-decoding unchanged photos and designs."""
+
+    inputs: PreparationInputs
+    manifest: Manifest
+    map_content: str
+    identity: str
+
+
+def _photo_pixels_for(path: Path) -> str:
+    digest = PIXEL_DIGESTS.photo(path)
+    if digest is not None:
+        return digest
+    _, digest = PIXEL_DIGESTS.decode_photo(path)
+    return digest
+
+
+def _design_digest_for(path: Path) -> str:
+    digest = PIXEL_DIGESTS.design(path)
+    if digest is not None:
+        return digest
+    _, digest = PIXEL_DIGESTS.decode_design(path)
+    return digest
+
+
+def plan_scene(  # noqa: PLR0913 -- mirrors lease_scene's scene inputs using paths instead of decoded arrays
+    workspace: Workspace,
+    template: str,
+    photo: Path,
+    layers: Sequence[tuple[Path, str | None]],
+    appearance: MarigoldAppearance,
+    *,
+    boxes: LayerBoxes | None = None,
+    expected: PreparationInputs | None = None,
+) -> PlannedScene:
+    """Validates preparation and computes the exact :func:`prepared_scene_identity` without
+    decompressing already-validated material maps or re-decoding unchanged images.
+
+    Never reads ``RememberedDigests``: every pixel digest is computed by this process for the
+    file's current :func:`~etsy_listings.core.workspace.file_version.file_version`.
+    """
+    artifacts = Artifacts(workspace)
+    fits = PositionFits(workspace)
+    target_size = image_size(photo)
+    layer_boxes = {} if boxes is None else boxes
+    with ExitStack() as lease:
+        with artifacts.calibration.lock(template):
+            inputs = artifacts.saved_inputs(template)
+            if expected is not None and inputs.identity() != expected.identity():
+                raise StalePreparationError("Prepared maps are out of date; save and prepare again")
+            manifest = artifacts.inspect(template, inputs, target_size=target_size)
+            config = template_state(workspace, template).require()
+            requests = fits.requests(template, inputs, positioned_quads(config, layer_boxes))
+        lease.enter_context(fits.lease(request.key for request in requests.values()))
+        positioned = {key: fits.ensure_digest(request) for key, request in requests.items()}
+        map_content = scene_map_content_digests(manifest.content_digest, positioned)
+        digests = [_design_digest_for(path) for path, _ in layers]
+        identity = prepared_scene_identity(
+            map_content=map_content,
+            placement_ids=[placement_id for _, placement_id in layers],
+            artwork_digests=digests,
+            photo_pixels=_photo_pixels_for(photo),
+            appearance=appearance,
+        )
+        return PlannedScene(
+            inputs=inputs, manifest=manifest, map_content=map_content, identity=identity
+        )
 
 
 @contextmanager
