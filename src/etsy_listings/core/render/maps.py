@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import io
+import logging
 from collections.abc import Callable
 from pathlib import Path
 
@@ -8,6 +10,8 @@ import cv2
 import numpy as np
 
 from etsy_listings.core.render.types import RGB, FloatMap
+
+_log = logging.getLogger(__name__)
 
 _FLAT_RANGE = 1e-6
 
@@ -62,12 +66,23 @@ class DerivedMapCache:
         base_rgb: RGB,
         compute: Callable[[RGB], FloatMap],
     ) -> FloatMap:
+        from etsy_listings.core.workspace.atomic import (  # noqa: PLC0415 -- cycle
+            read_bytes_retrying,
+            write_bytes_atomic,
+        )
+
         key = _cache_key(base_rgb, kind, params)
         path = self._dir / f"{colour}-{kind}-{key}.npy"
-        if path.is_file():
-            loaded: FloatMap = np.load(path)
-            return loaded
+        try:
+            kept: FloatMap = np.load(io.BytesIO(read_bytes_retrying(path)))
+        except FileNotFoundError:
+            pass
+        except (EOFError, ValueError) as exc:
+            _log.warning("%s is cut short; making it again: %s", path, exc)
+        else:
+            return kept
         result = compute(base_rgb)
-        self._dir.mkdir(parents=True, exist_ok=True)
-        np.save(path, result)
+        stored = io.BytesIO()
+        np.save(stored, result)
+        write_bytes_atomic(path, stored.getvalue())
         return result
