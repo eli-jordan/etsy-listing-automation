@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.workspace.sqlite import KV_SCHEDULE, kv_get, state_db
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -54,4 +55,5 @@ def test_an_app_given_no_timed_jobs_starts_no_scheduler(workspace_root: Path) ->
         assert client.get("/api/health").json()["status"] == "ok"
         assert "APScheduler" not in {thread.name for thread in threading.enumerate()}
     assert not workspace.schedule_file().exists()
-    assert not workspace.state_db_file().exists()
+    with state_db(workspace).read() as conn:
+        assert kv_get(conn, KV_SCHEDULE) is None
