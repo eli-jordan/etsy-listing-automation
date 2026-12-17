@@ -117,7 +117,7 @@ def _copy_cache_db(live: Path, copy: Path) -> None:
 
 def _copy_kept_records(live: Path, copy: Path) -> None:
     """Keep batch asset folders and non-buyer SQLite tables (batches, batch_rows, proposals)
-    while leaving out orders, conversations, push records, watermarks and legacy JSON (ADR-0076)."""
+    while leaving out orders, conversations, push records, watermarks and legacy JSON (ADR-0078)."""
     batches_dir = live / layout.STATE_DIR / layout.BATCHES_DIR
     if batches_dir.is_dir():
         for entry in batches_dir.iterdir():

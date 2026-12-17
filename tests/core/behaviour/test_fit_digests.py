@@ -1,5 +1,5 @@
 """Position fit digests persist in `.cache/cache.db` across restarts without decompressing
-`.npz` archives, and invalidate whenever a fit file's version changes (ADR-0076, P4)."""
+`.npz` archives, and invalidate whenever a fit file's version changes (ADR-0078, P4)."""
 
 from __future__ import annotations
 

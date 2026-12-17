@@ -1,4 +1,4 @@
-"""The server's VAPID key pair, made on first use and kept in ``state.db`` (ADR-0076)."""
+"""The server's VAPID key pair, made on first use and kept in ``state.db`` (ADR-0078)."""
 
 from __future__ import annotations
 

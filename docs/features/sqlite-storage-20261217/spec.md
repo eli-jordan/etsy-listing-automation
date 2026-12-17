@@ -3,7 +3,7 @@
 Status: agreed with the seller 2026-12-17. Not yet implemented. The
 [technical design](technical-design.md) owns schema, module boundaries and backup/migration
 mechanics, the [plan](plan.md) owns the stacked PR delivery order, and
-[ADR-0076](../../adr/0076-store-workspace-state-and-caches-in-sqlite.md) records the
+[ADR-0078](../../adr/0078-store-workspace-state-and-caches-in-sqlite.md) records the
 architectural rationale.
 
 **No UI changes.** Every HTTP route shape, SPA screen, CLI command and seller-visible workflow

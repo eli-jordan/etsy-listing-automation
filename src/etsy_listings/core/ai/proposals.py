@@ -142,7 +142,7 @@ def _upsert_proposal(conn: sqlite3.Connection, record: ProposalRecord) -> None:
 
 
 class ProposalStore:
-    """The one reader and writer of proposal records in ``state.db`` (ADR-0076, P5). Every
+    """The one reader and writer of proposal records in ``state.db`` (ADR-0078, P5). Every
     mutation runs under the process-wide listing lock and a ``BEGIN IMMEDIATE`` transaction."""
 
     def __init__(self, workspace: Workspace) -> None:

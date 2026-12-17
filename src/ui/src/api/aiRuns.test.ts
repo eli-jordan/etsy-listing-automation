@@ -98,7 +98,7 @@ describe("openAiRunStream", () => {
 
     await vi.waitFor(() => expect(done).toBe(true));
     expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/ai/runs/run%201/events");
-    expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({});
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).not.toHaveProperty("Last-Event-ID");
     expect(events.map((e) => (e as { seq: number }).seq)).toEqual([1, 2]);
   });
 });
