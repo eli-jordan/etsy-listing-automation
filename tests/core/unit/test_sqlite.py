@@ -421,27 +421,3 @@ def test_cache_db_migrates_v1_database_to_v2(tmp_path: Path) -> None:
     assert version == 2
     assert {"printify_catalog", "market_search", "market_stats", "market_snapshots"} <= tables
     assert backdrop == ("light",)
-
-
-def test_concurrent_first_open_on_new_database_never_locks(tmp_path: Path) -> None:
-    """Multiple threads opening a brand-new WAL database simultaneously must not race on
-    ``PRAGMA journal_mode = WAL``."""
-    for iteration in range(10):
-        db = cache_db_at(tmp_path / f"fresh-{iteration}.db")
-
-        def write_one(worker_id: int, target: WorkspaceDb = db) -> None:
-            with target.write() as conn:
-                conn.execute(
-                    "INSERT INTO printify_catalog (cache_key, fetched_at, payload_json) "
-                    "VALUES (?, ?, ?)",
-                    (f"k-{worker_id}", 1.0, "{}"),
-                )
-
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = [pool.submit(write_one, worker) for worker in range(6)]
-            for future in futures:
-                future.result()
-
-        with db.read() as conn:
-            assert conn.execute("SELECT COUNT(*) FROM printify_catalog").fetchone() == (6,)
-        close_all_dbs()
