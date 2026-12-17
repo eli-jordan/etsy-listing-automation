@@ -41,6 +41,7 @@ from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.app_state import Services
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
+from etsy_listings.server.api.client_telemetry import router as client_telemetry_router
 from etsy_listings.server.api.custom_listings import router as custom_listings_router
 from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
@@ -63,6 +64,7 @@ from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS, NameTaken, StagingRefusal
+from etsy_listings.server.api.request_timing import RequestTiming
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
@@ -181,6 +183,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", VERSION_HEADER],
     )
+    app.add_middleware(RequestTiming)
 
     for router in API_ROUTERS:
         app.include_router(router)
@@ -242,6 +245,7 @@ API_ROUTERS = (
     simulator_router,
     simulator_orders_router,
     app_config_router,
+    client_telemetry_router,
 )
 
 

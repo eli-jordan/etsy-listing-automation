@@ -627,11 +627,16 @@
           "simulator": {
             "title": "Simulator",
             "type": "boolean"
+          },
+          "telemetry": {
+            "title": "Telemetry",
+            "type": "boolean"
           }
         },
         "required": [
           "etsy_url",
-          "simulator"
+          "simulator",
+          "telemetry"
         ],
         "title": "AppConfig",
         "type": "object"
@@ -3038,6 +3043,99 @@
           "ok"
         ],
         "title": "CheckResult",
+        "type": "object"
+      },
+      "ClientEvent": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 20,
+            "propertyNames": {
+              "maxLength": 200
+            },
+            "title": "Attributes",
+            "type": "object"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "view",
+              "resource",
+              "interaction"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "number"
+          },
+          "trace": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace"
+          },
+          "view": {
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "view",
+          "started_at",
+          "duration_ms"
+        ],
+        "title": "ClientEvent",
+        "type": "object"
+      },
+      "ClientReport": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ClientEvent"
+            },
+            "maxItems": 500,
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "title": "ClientReport",
         "type": "object"
       },
       "ColourAssignment": {
@@ -29292,6 +29390,41 @@
         "summary": "Upload Sticker",
         "tags": [
           "layer-assets"
+        ]
+      }
+    },
+    "/api/telemetry": {
+      "post": {
+        "description": "Records a browser's timings. Does nothing while the server records none.",
+        "operationId": "report_api_telemetry_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "telemetry"
         ]
       }
     },

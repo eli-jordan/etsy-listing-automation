@@ -18,6 +18,7 @@ from etsy_listings.core.application.mockup_templates import template_photo
 from etsy_listings.core.application.style_references import reference_file, style_reference_file
 from etsy_listings.core.config.media import media_kind
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace.listing_documents import ListingDocuments, ListingMissingError
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -181,6 +182,7 @@ def serve_file(path: Path) -> FileResponse:
     )
 
 
+@timed("thumbnail")
 def thumbnail_response(source: Path, longest: int = THUMBNAIL_MAX) -> Response:
     """``source`` downscaled to fit ``longest`` px, as a PNG response.
 

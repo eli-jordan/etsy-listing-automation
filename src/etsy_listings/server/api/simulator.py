@@ -30,6 +30,7 @@ from etsy_listings.core.application.simulator.order_controls import Controls, ad
 from etsy_listings.core.application.simulator.state import SimMessage, SimulatorState
 from etsy_listings.core.application.simulator.workspace_copy import read_record
 from etsy_listings.core.orders.transitions import Deadline
+from etsy_listings.core.telemetry import active
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import from_object
@@ -71,16 +72,20 @@ class AppConfig(BaseModel):
     etsy_url: str
     """Where the app's Etsy links point: Etsy, or a simulator's own pages."""
     simulator: bool
+    telemetry: bool
+    """Whether the server records timings, so the browser should send its own."""
 
 
 @config_router.get("/api/app-config")
 def app_config(request: Request) -> AppConfig:
     """What the web UI needs to know about the server it runs on. A simulator's Etsy links
     point at the address the page was opened on, so a phone on the network follows them."""
-    mode = app_state.services(request).simulator
-    if mode is None:
-        return AppConfig(etsy_url=ETSY_URL, simulator=False)
-    return AppConfig(etsy_url=str(request.base_url).rstrip("/"), simulator=True)
+    simulator = app_state.services(request).simulator is not None
+    return AppConfig(
+        etsy_url=str(request.base_url).rstrip("/") if simulator else ETSY_URL,
+        simulator=simulator,
+        telemetry=active() is not None,
+    )
 
 
 class OrderState(BaseModel):

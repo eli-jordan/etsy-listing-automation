@@ -45,6 +45,7 @@ from etsy_listings.core.render.config import (
 )
 from etsy_listings.core.render.material import MaterialMaps
 from etsy_listings.core.render.positions import PositionLimits, padded_box
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.calibration import CalibrationStore, json_bytes
@@ -248,6 +249,7 @@ class PositionFits:
                 raise ArtifactError("Position fit failed validation; prepare the template again")
             return found
 
+    @timed("position.fit")
     def _fit(self, request: FitRequest) -> MaterialMaps:
         inputs = request.inputs
         placement = inputs.placement

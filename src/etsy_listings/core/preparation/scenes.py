@@ -28,6 +28,7 @@ from etsy_listings.core.render.material import (
     render_marigold_scene,
 )
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
+from etsy_listings.core.telemetry import timed
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.template_state import template_state
 
@@ -91,6 +92,7 @@ class PreparedScene:
     digests: tuple[str, ...]
     """Each layer's ``artwork_identity``, in layer order."""
 
+    @timed("scene.render")
     def render(self) -> Image.Image:
         with _RENDER_SLOTS:
             return render_marigold_scene(

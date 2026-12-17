@@ -94,7 +94,11 @@ def test_the_app_points_its_etsy_links_at_the_simulator_where_it_was_opened(
     """A phone on the network opens the simulator by the computer's address, not localhost."""
     shown = client.get("/api/app-config", headers={"host": "192.168.1.20:8100"}).json()
 
-    assert shown == {"etsy_url": "http://192.168.1.20:8100", "simulator": True}
+    assert shown == {
+        "etsy_url": "http://192.168.1.20:8100",
+        "simulator": True,
+        "telemetry": False,
+    }
 
 
 def test_lists_the_deployed_custom_listings_a_buyer_can_buy(client: TestClient) -> None:
@@ -239,4 +243,5 @@ def test_a_server_that_is_not_a_simulator_answers_none_of_it(workspace: Workspac
     assert client.get("/api/app-config").json() == {
         "etsy_url": "https://www.etsy.com",
         "simulator": False,
+        "telemetry": False,
     }
