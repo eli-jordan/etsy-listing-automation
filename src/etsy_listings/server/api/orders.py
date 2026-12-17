@@ -68,7 +68,7 @@ class OrderStreamEvent(Event):
 
 
 class OrderEventLog:
-    """``order_events`` in ``state.db`` as the blocking log ``sse.event_stream`` reads (ADR-0076).
+    """``order_events`` in ``state.db`` as the blocking log ``sse.event_stream`` reads (ADR-0078).
     Events are appended with monotonic 1-based ``seq`` inside ``BEGIN IMMEDIATE``, so a sequence
     number names one event for good. Every order has a log (ADR-0070), done once the order is
     cancelled: nothing it shows happens after. A delivered custom order's carries on with its

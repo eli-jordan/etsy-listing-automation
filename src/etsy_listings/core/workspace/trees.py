@@ -22,7 +22,7 @@ def remove_tree(path: Path) -> None:
     read-only parent, so the parent is too, but only inside the tree.
 
     Closes any tracked SQLite handles inside ``path`` first so Windows does not
-    refuse to unlink open database files (ADR-0076, P3)."""
+    refuse to unlink open database files (ADR-0078, P3)."""
     root = Path(path)
     close_workspace_dbs(root)
 

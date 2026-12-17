@@ -1,4 +1,4 @@
-"""One latest proposal per listing, in ``state.db``'s ``proposals`` table (ADR-0049, ADR-0076).
+"""One latest proposal per listing, in ``state.db``'s ``proposals`` table (ADR-0049, ADR-0078).
 
 The store is the only reader and writer of those records: a proposal saved
 is the proposal loaded, a newer one replaces it with every section open
@@ -212,7 +212,7 @@ def test_an_unreadable_record_is_no_record(
 def test_the_record_is_schema_versioned_json_in_state_db_under_the_exact_name(
     workspace: Workspace, store: ProposalStore
 ) -> None:
-    """ADR-0076: proposals live in ``state.db`` keyed by exact ``listing_name`` with zero JSON
+    """ADR-0078: proposals live in ``state.db`` keyed by exact ``listing_name`` with zero JSON
     files written under ``.state/proposals/``."""
     _put(store, "Take-A-Hike")
 

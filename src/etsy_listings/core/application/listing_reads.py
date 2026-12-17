@@ -15,6 +15,7 @@ from weakref import WeakKeyDictionary
 
 from pydantic import ValidationError
 
+from etsy_listings.core import telemetry
 from etsy_listings.core.application import listing_index
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.design_backdrops import Backdrop, design_backdrop
@@ -289,7 +290,8 @@ class PhaseTimer:
     def phase(self, name: str) -> Iterator[None]:
         start = self._clock()
         try:
-            yield
+            with telemetry.tally(name):
+                yield
         finally:
             self.seconds[name] = self.seconds.get(name, 0.0) + self._clock() - start
 

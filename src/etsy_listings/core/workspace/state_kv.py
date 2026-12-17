@@ -1,4 +1,4 @@
-"""Typed Pydantic model persistence over ``state.db``'s ``kv_state`` table (ADR-0076)."""
+"""Typed Pydantic model persistence over ``state.db``'s ``kv_state`` table (ADR-0078)."""
 
 from __future__ import annotations
 

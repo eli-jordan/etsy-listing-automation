@@ -1,4 +1,4 @@
-"""Conversations in ``.state/state.db`` (ADR-0069, ADR-0076): each receipt's entries in the
+"""Conversations in ``.state/state.db`` (ADR-0069, ADR-0078): each receipt's entries in the
 ``conversations`` table with monotonic 1-based ``seq``, written under the receipt's conversation
 lock (``locks.hold``) and a ``BEGIN IMMEDIATE`` transaction.
 
@@ -98,7 +98,7 @@ class ConversationStore:
     def redact(self, receipt: int, *, at: datetime) -> bool:
         """Every entry's words emptied in place in ``state.db``, keeping who wrote when and how
         each reply read, so a message read again on Etsy is still known and not recorded twice.
-        ``False`` when there were no words left to empty (ADR-0076)."""
+        ``False`` when there were no words left to empty (ADR-0078)."""
         with self.lock(receipt), state_db(self.workspace).write() as conn:
             rows = conn.execute(
                 "SELECT seq, payload_json FROM conversations WHERE receipt = ? ORDER BY seq",

@@ -1,4 +1,4 @@
-"""`OrderStore`: every receipt's order in ``.state/state.db`` (ADR-0063, ADR-0070, ADR-0076).
+"""`OrderStore`: every receipt's order in ``.state/state.db`` (ADR-0063, ADR-0070, ADR-0078).
 
 Each order's snapshot lives in the ``orders`` table and its append-only log in ``order_events``
 with monotonic 1-based ``seq`` assigned inside ``BEGIN IMMEDIATE``. Binary attachment folders

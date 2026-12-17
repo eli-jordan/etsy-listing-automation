@@ -1,4 +1,4 @@
-"""SQLite-backed listing index persistence and serialization in ``.cache/cache.db`` (ADR-0076)."""
+"""SQLite-backed listing index persistence and serialization in ``.cache/cache.db`` (ADR-0078)."""
 
 from __future__ import annotations
 

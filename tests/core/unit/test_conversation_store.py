@@ -1,4 +1,4 @@
-"""`ConversationStore`: one receipt's conversation in ``.state/state.db`` (ADR-0069, ADR-0076):
+"""`ConversationStore`: one receipt's conversation in ``.state/state.db`` (ADR-0069, ADR-0078):
 each Etsy message once by its id, each send the app recorded, each reading in either vocabulary,
 a hand-marked send linked to the message the extension later reads, and the retention job's
 in-place redaction."""

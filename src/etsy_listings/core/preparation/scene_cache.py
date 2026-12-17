@@ -201,7 +201,7 @@ PIXEL_DIGESTS = PixelDigests()
 
 class RememberedDigests:
     """Pixel digests kept in ``.cache/cache.db`` with the file stamp each was computed for,
-    so a scene viewed before a restart is found again without decoding (ADR-0076).
+    so a scene viewed before a restart is found again without decoding (ADR-0078).
 
     Only the Listing Images preview reads them, and it verifies each answer afterwards; the
     render stage and deploy never do. Writing is safe from anywhere: an entry is only a digest
